@@ -97,6 +97,9 @@ import './pnm-phase8-complete-platform.law.test.mjs';
 import './pnm-phase9-complete-platform.law.test.mjs';
 import './pnm-phase10-complete-platform.law.test.mjs';
 import './pnm-phase11-complete-platform.law.test.mjs';
+import './pnm-phase12-full-us-coverage.law.test.mjs';
+import './pnm-phase13-complete-platform.law.test.mjs';
+import './us-poker-directory-completeness.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -1560,6 +1563,7 @@ import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs'
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
+import './academy-seo-quick-check-and-digest.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

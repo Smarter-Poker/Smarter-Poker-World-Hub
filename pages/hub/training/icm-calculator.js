@@ -85,13 +85,22 @@ const ICM_CALCULATOR_HOW_TO = {
   ],
 };
 
+const ICM_CALCULATOR_FEATURES = Object.freeze([
+  'Exact 9-Player Malmuth-Harville Tournament ICM Equity Model',
+  'PKO Bounty-Adjusted ICM Calling Odds And Covering Bounty Chip Values',
+  '9-Player Bubble Factor Matrix And Risk Premium Calculations',
+  'Final Table Deal Chop Equity And ICM Push-Fold Ranges',
+  '100% Free Offline Browser Calculation With Zero Sign-In Required',
+]);
+
 const ICM_CALCULATOR_SCHEMA = hubProductSchema({
   path: '/hub/training/icm-calculator',
-  name: 'Smarter.Poker Tournament ICM Calculator',
-  description: 'Free Tournament ICM Equity Calculator. Convert Chip Stacks To Real Dollar Values Using The Malmuth-Harville Model For Final Table And Bubble Decisions.',
+  name: 'Smarter.Poker Tournament ICM And PKO Bounty Calculator',
+  description: 'Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker.',
   applicationCategory: 'GameApplication',
   applicationSubCategory: 'Poker',
   trail: [['Hub', '/hub'], ['GTO Training', '/hub/training'], ['ICM Calculator', '/hub/training/icm-calculator']],
+  featureList: ICM_CALCULATOR_FEATURES,
   faqs: ICM_CALCULATOR_FAQS,
   howTo: {
     name: 'How To Calculate Tournament Independent Chip Model (ICM) Payouts',
@@ -363,11 +372,12 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     const canonicalPath = router.pathname === '/tools/icm-calculator' ? '/tools/icm-calculator' : '/hub/training/icm-calculator';
     return hubProductSchema({
       path: canonicalPath,
-      name: 'Smarter.Poker Tournament ICM Calculator',
-      description: 'Free Tournament ICM Equity Calculator. Convert Chip Stacks To Real Dollar Values Using The Malmuth-Harville Model For Final Table And Bubble Decisions.',
+      name: 'Smarter.Poker Tournament ICM And PKO Bounty Calculator',
+      description: 'Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker.',
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'Poker',
       trail: [['Hub', '/hub'], ['GTO Training', '/hub/training'], ['ICM Calculator', canonicalPath]],
+      featureList: ICM_CALCULATOR_FEATURES,
       faqs: ICM_CALCULATOR_FAQS,
       howTo: ICM_CALCULATOR_HOW_TO,
     });
@@ -376,8 +386,8 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   return (
     <>
       <SEOHead
-        title="Tournament ICM Calculator"
-        description="Free Tournament ICM Calculator. Convert Chip Stacks To Real Dollar Values Using The Malmuth-Harville Model For Final Table And Bubble Decisions."
+        title="Free Tournament ICM + PKO Bounty Calculator"
+        description="Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker."
         canonical={effectiveCanonical}
         jsonLd={schema}
         ogImage="/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=Malmuth-Harville+Final+Table+Chop+And+Bubble+Equity&statLabel=PRECISION&statValue=EXACT+MODEL"

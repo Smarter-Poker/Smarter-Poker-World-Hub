@@ -1345,6 +1345,12 @@
       "sha256": "0aa2b697367626fc20292ed1efad8b8c66483c6cae1d20f6fc13770c2c28575c",
       "installedVersion": "20261212024310",
       "installedName": "trivia_wave_h_indexes_telemetry_highlights_and_digest"
+    },
+    {
+      "path": "supabase/migrations/20261212030623_academy_no_diamond_multiplier.sql",
+      "sha256": "a649325eab0533ec5189e06f41b814dd08e4650822d95f2fc6a0d435c6e58fc5",
+      "installedVersion": "20261212030623",
+      "installedName": "academy_no_diamond_multiplier"
     }
   ]
 }

@@ -27,6 +27,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * threat intel loading, GTO solver, etc.) — it cannot run in the browser.
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
@@ -35,7 +36,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker-brain/decide');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -429,6 +430,7 @@ export default async function handler(req, res) {
     });
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     const isTimeout = err.message && err.message.includes('timed out');
     console.warn('[poker-brain/decide] error:', isTimeout ? 'TIMEOUT' : err.message);

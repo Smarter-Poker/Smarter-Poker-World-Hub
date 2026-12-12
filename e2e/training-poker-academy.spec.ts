@@ -18,6 +18,14 @@ test.setTimeout(60000);
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  await context.route(/\/api\/training\/academy\/(?:telemetry|tutor)(?:[/?#]|$)/, async (route) => {
+    await route.continue({
+      headers: {
+        ...route.request().headers(),
+        'x-academy-synthetic-test': '1',
+      },
+    });
+  });
 });
 
 const matchingText = (text: string) => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');

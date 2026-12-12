@@ -7,6 +7,7 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
  * caller with no standing with its name and picture only. The host and the
  * players the host approved send their session and get the page as before.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
@@ -25,7 +26,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('public/venue/[id]');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -621,6 +622,7 @@ export default async function handler(req, res) {
         }
       });
     } catch (error) {
+      if (sendServiceKeyMissing(res, error)) return;
       console.warn('Public venue API error:', error);
       reportApiError(error, req);
       return res.status(500).json({
@@ -630,6 +632,7 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

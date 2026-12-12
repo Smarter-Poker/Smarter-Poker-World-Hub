@@ -2128,12 +2128,22 @@ export default async function handler(req, res) {
                                   state: v.today_event?.state || v.state || null,
                                   starting_stack: todayTour.starting_stack || null,
                               };
-                              // Expose ALL today tournaments (up to 3) for multi-event display
-                              v.today_tournaments = todayTours.slice(0, 3).map(t => ({
+                              // Expose today tournaments (up to 10) with full structure details
+                              v.today_tournaments_count = todayTours.length;
+                              v.today_tournaments = todayTours.slice(0, 10).map(t => ({
                                   start_time: t.start_time || null,
                                   tournament_name: t.tournament_name || t.name || null,
                                   buy_in: resolveBuyIn(t),
+                                  guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
+                                  game_type: t.game_type || null,
+                                  format: t.format || null,
                                   starting_stack: t.starting_stack || null,
+                                  level_duration_minutes: t.level_duration_minutes || null,
+                                  late_registration: t.late_registration || null,
+                                  rebuy_addon: t.rebuy_addon || null,
+                                  bounty_amount: t.bounty_amount > 0 ? t.bounty_amount : null,
+                                  structure_sheet_url: t.structure_sheet_url || null,
+                                  source_url: t.source_url || null,
                               }));
                           } else {
                               v.is_today = false;
