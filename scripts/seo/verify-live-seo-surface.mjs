@@ -1383,6 +1383,42 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 57. Phase 17: Root Organization JSON-LD sameAs social profiles & knowsAbout entity authority
+  {
+    const r = await fetchImpl(`${origin}/about`);
+    const h = r.status === 200 ? await r.text() : '';
+    const hasBsky = h.includes('bsky.app/profile/smarterpoker.bsky.social');
+    const hasReddit = h.includes('reddit.com/r/SmarterPoker');
+    const hasKnowsAbout = h.includes('"knowsAbout"') && h.includes('Poker Odds And Equity');
+    const ok = r.status === 200 && hasBsky && hasReddit && hasKnowsAbout;
+    record(
+      'phase17-organization-sameas-and-knowsabout',
+      ok,
+      `status=${r.status} bsky=${hasBsky} reddit=${hasReddit} knowsAbout=${hasKnowsAbout}`,
+    );
+  }
+
+  // 58. Phase 17: 4 commercial "Best Free [Category]" comparison hubs return 200 with ItemList + FAQPage
+  {
+    const paths = [
+      '/compare/best-free-poker-odds-calculators',
+      '/compare/best-free-poker-icm-calculators',
+      '/compare/best-live-poker-room-finders',
+      '/compare/best-free-poker-courses',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allSchema = bodies.every(
+      (b) => /"@type"\s*:\s*"ItemList"/.test(b) && /"@type"\s*:\s*"FAQPage"/.test(b),
+    );
+    record(
+      'phase17-best-free-category-comparison-hubs',
+      all200 && allSchema,
+      `statuses=${responses.map((r) => r.status).join(',')} schemaOk=${allSchema}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
