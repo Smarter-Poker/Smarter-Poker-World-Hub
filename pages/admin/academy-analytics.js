@@ -16,6 +16,7 @@ import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
 
 const DAY_RANGES = [7, 30, 90];
+const FIRST_WEEK_DAY_NUMS = [1, 2, 3, 4, 5, 6, 7];
 
 function formatDateTime(iso) {
   if (!iso) return '-';
@@ -132,6 +133,12 @@ export default function AdminAcademyAnalyticsPage() {
   const topQuestionPages = Array.isArray(topQuestions?.pages) ? topQuestions.pages : [];
   const graduateSteps = Array.isArray(data?.graduateFunnel?.steps) ? data.graduateFunnel.steps : [];
   const course1 = data?.course1Summary || null;
+  const programHealth = data?.programHealth || null;
+  const firstWeekDaysMap = programHealth?.firstWeek?.dayCompletionsByDay || {};
+  const maxFirstWeekDay = Math.max(
+    1,
+    ...FIRST_WEEK_DAY_NUMS.map((dayNum) => Number(firstWeekDaysMap[dayNum] || 0))
+  );
   const biggestStops = lessonFunnel
     .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
     .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
@@ -290,6 +297,117 @@ export default function AdminAcademyAnalyticsPage() {
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* Wave 1-3 Program Health And Live 1x Diamond Cap Audit */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Program Health And 1x Diamond Cap Audit">
+              <h2 style={S.h2}>Program Health And 1x Diamond Cap Audit</h2>
+              <p style={S.sectionNote}>
+                Zero-PII Wave 1 To 3 Adoption And Live Flat 1x Diamond Cap Audit Across All Learners. Maximum Lifetime Cap Is 590 Diamonds Per Account.
+                {programHealth?.sampled ? ' Counts Come From A Capped Sample.' : ''}
+              </p>
+              {!programHealth ? (
+                <p style={S.emptyText}>Program Health Metrics Could Not Be Loaded.</p>
+              ) : (
+                <>
+                  <div style={S.kpiGrid} data-program-health="">
+                    <div className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Play Limits Saved</div>
+                      <div style={S.statValue}>{Number(programHealth.playLimits?.totalLearners || 0).toLocaleString('en-US')}</div>
+                      <div style={S.statSub}>
+                        {programHealth.playLimits?.tiltCheckPassRatePct || 0}% Tilt Pass · {programHealth.playLimits?.avgSessionMinutes || 0} Min · {programHealth.playLimits?.avgStopLossBuyins || 0} Buy-In Avg
+                      </div>
+                    </div>
+
+                    <div className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>First Week Active Learners</div>
+                      <div style={{ ...S.statValue, color: '#38BDF8' }}>
+                        {Number(programHealth.firstWeek?.activeLearners || 0).toLocaleString('en-US')}
+                      </div>
+                      <div style={S.statSub}>
+                        {countLabel(programHealth.firstWeek?.totalDaysCompleted || 0, 'Day')} Done · {programHealth.firstWeek?.handAccuracyPct || 0}% Hand Accuracy · {Number(programHealth.firstWeek?.completedAllSevenCount || 0).toLocaleString('en-US')} Finished All 7
+                      </div>
+                    </div>
+
+                    <div className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Study Groups</div>
+                      <div style={S.statValue}>{Number(programHealth.studyGroups?.totalGroups || 0).toLocaleString('en-US')}</div>
+                      <div style={S.statSub}>
+                        {countLabel(programHealth.studyGroups?.totalMembers || 0, 'Member')} · Avg Size {programHealth.studyGroups?.avgGroupSize || 0}
+                      </div>
+                    </div>
+
+                    <div className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Spaced Review Cards</div>
+                      <div style={{ ...S.statValue, color: '#00D4FF' }}>
+                        {Number(programHealth.spacedReview?.totalCards || 0).toLocaleString('en-US')}
+                      </div>
+                      <div style={S.statSub}>
+                        {Number(programHealth.spacedReview?.dueNowCards || 0).toLocaleString('en-US')} Due Now · {programHealth.spacedReview?.masteryRatePct || 0}% Mastered
+                      </div>
+                    </div>
+
+                    <div className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Course 2 Active Learners</div>
+                      <div style={S.statValue}>{Number(programHealth.course2?.learnersStarted || 0).toLocaleString('en-US')}</div>
+                      <div style={S.statSub}>
+                        {countLabel(programHealth.course2?.totalLessonsCompleted || 0, 'Lesson')} Completed · {Number(programHealth.course2?.learnersCompletedAll || 0).toLocaleString('en-US')} Completed All
+                      </div>
+                    </div>
+
+                    <div className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Diamond Cap Audit</div>
+                      <div style={{ ...S.statValue, color: programHealth.diamondCapAudit?.withinCap ? '#00D4FF' : '#F87171' }}>
+                        {Number(programHealth.diamondCapAudit?.maxDiamondsSingleLearner || 0).toLocaleString('en-US')} / {Number(programHealth.diamondCapAudit?.capDiamonds || 590).toLocaleString('en-US')}
+                      </div>
+                      <div
+                        style={{
+                          ...S.statSub,
+                          color: programHealth.diamondCapAudit?.withinCap ? '#00D4FF' : '#FCA5A5',
+                          fontWeight: 700,
+                        }}
+                        data-diamond-cap-status={programHealth.diamondCapAudit?.withinCap ? 'within_cap' : 'review_needed'}
+                      >
+                        {programHealth.diamondCapAudit?.withinCap
+                          ? 'Within 1x Cap'
+                          : `Cap Review Needed (${Number(programHealth.diamondCapAudit?.earnersAboveCapCount || 0).toLocaleString('en-US')} Above Cap)`}
+                      </div>
+                      <div style={S.statSub}>
+                        {Number(programHealth.diamondCapAudit?.totalDiamondsPaidInRange || 0).toLocaleString('en-US')} Paid ({countLabel(days, 'Day')}) · {Number(programHealth.diamondCapAudit?.totalDiamondsPaidAllTime || 0).toLocaleString('en-US')} All-Time
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, marginTop: 14 }} tabIndex={0} role="region" aria-label="First Week Day 1 To 7 Breakdown Table">
+                    <table style={S.table}>
+                      <thead>
+                        <tr>
+                          <th style={S.th}>First Week Day</th>
+                          <th style={S.thRight}>Completions</th>
+                          <th style={S.th}>Progress</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {FIRST_WEEK_DAY_NUMS.map((dayNum) => {
+                          const dayCount = Number(firstWeekDaysMap[dayNum] || 0);
+                          const pctWidth = dayCount > 0 ? Math.max(4, Math.round((dayCount / maxFirstWeekDay) * 100)) : 0;
+                          return (
+                            <tr key={dayNum} data-first-week-day={dayNum}>
+                              <td style={S.td}><div style={S.cellPrimary}>Day {dayNum}</div></td>
+                              <td style={S.tdRight}>{dayCount.toLocaleString('en-US')}</td>
+                              <td style={S.td}>
+                                <div style={S.barTrack}>
+                                  <div style={{ ...S.barFill, width: `${pctWidth}%` }} />
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </section>
 
             {/* Signup To Graduate Funnel */}

@@ -26,7 +26,6 @@ import {
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
-import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
 import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import { shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
@@ -38,6 +37,9 @@ const ChallengeFriendDuelCard = dynamic(
 );
 
 const DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
+// The static page wrapper matches PageTransition disableInitialAnimation
+// without shipping unused framer-motion JS in the Friend Duel bundle.
+const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 const DUEL_SELECT_COLUMNS =
   'duel_code, creator_name, mode, seed, score, total, signature, rematch_count, best_challenger_score, best_challenger_name, created_at, updated_at';
 
@@ -213,7 +215,7 @@ export default function AcademyDuelChallengePage({
   }
 
   return (
-    <PageTransition disableInitialAnimation>
+    <div style={STATIC_PAGE_STYLE}>
       <SEOHead
         title={seoTitle}
         description={seoDescription}
@@ -408,7 +410,7 @@ export default function AcademyDuelChallengePage({
           )}
         </main>
       </HubPageShell>
-    </PageTransition>
+    </div>
   );
 }
 

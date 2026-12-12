@@ -390,12 +390,22 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
     )
 
     failed = [c for c in checks if not c["ok"]]
+    enrichment_telemetry = {
+        "daily_total": len(tournaments),
+        "daily_states_covered": len(dt_c_counts),
+        "daily_with_stack": sum(1 for r in tournaments if isinstance(r, dict) and r.get("starting_stack")),
+        "daily_with_levels": sum(1 for r in tournaments if isinstance(r, dict) and r.get("level_duration_minutes")),
+        "daily_with_gtd": sum(1 for r in tournaments if isinstance(r, dict) and r.get("guaranteed")),
+        "tours_total": len(tours_list),
+        "tours_with_upcoming_total": len(tours_with_upcoming),
+    }
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "origin": base,
         "ok": len(failed) == 0,
         "passed": len(checks) - len(failed),
         "failed": len(failed),
+        "enrichment_telemetry": enrichment_telemetry,
         "checks": checks,
     }
 

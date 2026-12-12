@@ -1,7 +1,21 @@
-import { useMemo, useRef, type ReactNode } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { portalFrameUVs, portalFramePositions, portalFrameIndices } from '../portalFrame.js';
+import { useSafeTexture } from '../safeTexture.js';
+
+function applyCardCrop(tex: THREE.Texture, scaleX: number, scaleY: number) {
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    // If the image has built-in transparent padding, we scale it UP to crop it out
+    const repeatX = 1 / scaleX;
+    const repeatY = 1 / scaleY;
+    const offsetX = (1 - repeatX) / 2;
+    const offsetY = (1 - repeatY) / 2;
+    tex.repeat.set(repeatX, repeatY);
+    tex.offset.set(offsetX, offsetY);
+    tex.needsUpdate = true;
+}
 
 function FloatingCard({ children }: { children: ReactNode }) {
     const groupRef = useRef<THREE.Group>(null);
@@ -30,7 +44,8 @@ function FloatingCard({ children }: { children: ReactNode }) {
 }
 
 export function ArenaPortalFrame({ imageUrl }: { imageUrl: string }) {
-    const texture = useLoader(THREE.TextureLoader, imageUrl);
+    const { texture } = useSafeTexture(imageUrl);
+    if (!texture) return null;
     return (
         <mesh userData={{ hubPortalFrame: true }} renderOrder={1}>
             <bufferGeometry>
@@ -38,7 +53,7 @@ export function ArenaPortalFrame({ imageUrl }: { imageUrl: string }) {
                 <bufferAttribute attach="attributes-uv" args={[portalFrameUVs, 2]} />
                 <bufferAttribute attach="index" args={[portalFrameIndices, 1]} />
             </bufferGeometry>
-            <meshBasicMaterial map={texture} map-colorSpace={THREE.SRGBColorSpace}
+            <meshBasicMaterial map={texture}
                 transparent depthWrite={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
     );
@@ -52,27 +67,13 @@ interface OrbCoreProps {
 
 export function OrbCore({ imageUrl, scale = [1, 1], stationary }: OrbCoreProps) {
     const [scaleX, scaleY] = scale;
-    // Load texture if imageUrl is provided
-    const texture = useMemo(() => {
-        if (imageUrl) {
-            const loader = new THREE.TextureLoader();
-            const tex = loader.load(imageUrl, (loadedTex) => {
-                loadedTex.wrapS = THREE.ClampToEdgeWrapping;
-                loadedTex.wrapT = THREE.ClampToEdgeWrapping;
-                // If the image has built-in transparent padding, we scale it UP to crop it out
-                const repeatX = 1 / scaleX;
-                const repeatY = 1 / scaleY;
-                const offsetX = (1 - repeatX) / 2;
-                const offsetY = (1 - repeatY) / 2;
-                loadedTex.repeat.set(repeatX, repeatY);
-                loadedTex.offset.set(offsetX, offsetY);
-                loadedTex.needsUpdate = true;
-            });
-            tex.colorSpace = THREE.SRGBColorSpace;
-            return tex;
-        }
-        return null;
-    }, [imageUrl, scaleX, scaleY]);
+    const { texture } = useSafeTexture(imageUrl, {
+        configure: (loadedTex) => applyCardCrop(loadedTex, scaleX, scaleY),
+    });
+
+    useEffect(() => {
+        if (texture) applyCardCrop(texture, scaleX, scaleY);
+    }, [texture, scaleX, scaleY]);
 
     const poster = (
         <mesh>

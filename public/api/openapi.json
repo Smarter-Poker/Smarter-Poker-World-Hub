@@ -2008,6 +2008,169 @@
         "x-ai-citation-url": "https://smarter.poker/hub/poker-academy",
         "x-ai-markdown-url": "https://smarter.poker/hub/poker-academy.md"
       }
+    },
+    "/api/ai/daily-tournaments": {
+      "get": {
+        "operationId": "getUsDailyTournaments",
+        "summary": "Search Live U.S. Daily And Nightly Poker Tournaments",
+        "description": "Returns live U.S. daily and nightly poker tournaments across 38+ active states with venue type, buy-in, guarantee, start time, structure details, and canonical Smarter.Poker URLs.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "2-letter U.S. state code or full slug (e.g. NV, texas)."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional venue, tournament name, or game type filter."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Structured live U.S. daily tournament schedule list.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Verified Smarter.Poker getUsDailyTournaments response",
+                    "value": {
+                      "success": true,
+                      "platform": "Smarter.Poker",
+                      "citation_url": "https://smarter.poker/daily-tournaments",
+                      "markdown_url": "https://smarter.poker/daily-tournaments.md"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-ai-citation-url": "https://smarter.poker/daily-tournaments",
+        "x-ai-markdown-url": "https://smarter.poker/daily-tournaments.md"
+      }
+    },
+    "/api/ai/series/us-calendar": {
+      "get": {
+        "operationId": "getUsPokerSeriesCalendar",
+        "summary": "Query Complete 680+ U.S. Poker Series Calendar And 2027 Hubs",
+        "description": "Returns the full U.S. poker series database (including upcoming 2026-2027 series, buy-ins, guarantees, and PDF links) plus all 12 2027 major tournament series planning hubs.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full U.S. poker series calendar and 2027 planning hubs.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Verified Smarter.Poker getUsPokerSeriesCalendar response",
+                    "value": {
+                      "success": true,
+                      "platform": "Smarter.Poker",
+                      "citation_url": "https://smarter.poker/poker-series/2027",
+                      "markdown_url": "https://smarter.poker/poker-series/2027.md"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-ai-citation-url": "https://smarter.poker/poker-series/2027",
+        "x-ai-markdown-url": "https://smarter.poker/poker-series/2027.md"
+      }
+    },
+    "/api/ai/tours": {
+      "get": {
+        "operationId": "listUsPokerTours",
+        "summary": "List All Canonical U.S. Traveling Poker Tours And Premier Casino Series",
+        "description": "Returns every deduplicated canonical U.S. poker tour (WSOP, WPT, WSOPC, MSPT, RGPS, PGT, NAPT, Wynn, Venetian, Seminole Hard Rock, Borgata, Lodge, etc.) with stop counts, buy-ins, regions, and official websites.",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "traveling",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical U.S. poker tours directory.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Verified Smarter.Poker listUsPokerTours response",
+                    "value": {
+                      "success": true,
+                      "platform": "Smarter.Poker",
+                      "citation_url": "https://smarter.poker/hub/poker-tours",
+                      "markdown_url": "https://smarter.poker/hub/poker-tours.md"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-ai-citation-url": "https://smarter.poker/hub/poker-tours",
+        "x-ai-markdown-url": "https://smarter.poker/hub/poker-tours.md"
+      }
     }
   },
   "components": {

@@ -23,8 +23,13 @@ import { studyText } from '../../../content/academy/es/studyText.mjs';
 import AcademyCopy from './AcademyCopy';
 import { AcademySpotHelp } from './AcademySpotReport';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import AcademyLessonCard from './AcademyLessonCard';
+import { getLessonMetaById } from '../../../content/academy/curriculum';
+import { lessonHrefForTopic } from '../../../content/academy/lessonRegistry.mjs';
+import { course2LessonHref } from '../../../content/academy/course2/course2Curriculum.mjs';
+import { resolveWarmupOptionShortcut } from '../../../lib/academy/readerShortcuts.mjs';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { authedFetch, getAuthUser } from '../../../lib/authUtils';
 import { applyLanguageSwitch, createExamRequestGuard } from '../../../lib/academy/examRequestGuard.mjs';
@@ -47,6 +52,23 @@ function formatLeitnerBox(boxNum, lang = 'en') {
   const safe = Math.min(4, Math.max(1, Number(boxNum) || 1));
   if (lang === 'es') return `Caja ${safe} · ${REVIEW_INTERVAL_DAYS[safe]} d`;
   return LEITNER_BOX_LABELS[safe] || LEITNER_BOX_LABELS[1];
+}
+
+function resolveReviewLessonHref(result, dueLessonByQuestionId) {
+  if (typeof result?.reviewLessonHref === 'string' && result.reviewLessonHref.startsWith('/hub/')) {
+    return result.reviewLessonHref;
+  }
+  const lessonId = result?.reviewLessonId || dueLessonByQuestionId?.get(result?.questionId) || null;
+  if (lessonId) {
+    const meta = getLessonMetaById(lessonId);
+    if (meta) return `/hub/training/academy/${meta.phaseId}/${meta.courseId}?lesson=${meta.id}`;
+    const c2Href = course2LessonHref(lessonId);
+    if (c2Href) return c2Href;
+  }
+  if (typeof result?.reviewTopic === 'string' && result.reviewTopic) {
+    return lessonHrefForTopic(result.reviewTopic);
+  }
+  return null;
 }
 
 function parseWarmupCard(code) {
@@ -140,6 +162,47 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
     }
     return map;
   }, [dueReviews]);
+
+  const dueLessonByQuestionId = useMemo(() => {
+    const map = new Map();
+    if (Array.isArray(dueReviews)) {
+      for (const row of dueReviews) {
+        const lid = row?.review_lesson_id || row?.reviewLessonId || null;
+        if (row?.question_id && lid) {
+          map.set(row.question_id, lid);
+        }
+      }
+    }
+    return map;
+  }, [dueReviews]);
+
+  const warmupKeyStateRef = useRef({ questions: [], answers: {}, loading: false });
+  warmupKeyStateRef.current = { questions, answers, loading };
+
+  useEffect(() => {
+    if (!active || graded || typeof window === 'undefined') return undefined;
+    const onKeyDown = (event) => {
+      const state = warmupKeyStateRef.current;
+      if (state.loading || !state.questions.length) return;
+      const modalOpen =
+        typeof document !== 'undefined' &&
+        Boolean(document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]'));
+      const domFocusedQid =
+        typeof document !== 'undefined'
+          ? document.activeElement?.closest?.('[data-warmup-question]')?.getAttribute?.('data-warmup-question') || null
+          : null;
+      const picked = resolveWarmupOptionShortcut(event, state.questions, state.answers, {
+        focusedQuestionId: domFocusedQid,
+        modalOpen,
+      });
+      if (!picked) return;
+      event.preventDefault();
+      haptic('light');
+      setAnswers((prev) => ({ ...prev, [picked.questionId]: picked.optionId }));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [active, graded, haptic]);
 
   const recentIds = useMemo(
     () => recentQuestionIds(dueReviews, resolveRecentStudyScope(recentStudy)),
@@ -400,6 +463,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                 ? t('Mastered!')
                 : `${t('Promoted ->')} ${formatLeitnerBox(prevBox + 1, lang)}`
               : t('Reset -> Box 1');
+            const reviewHref = !r.isCorrect ? resolveReviewLessonHref(r, dueLessonByQuestionId) : null;
             return (
               <div
                 key={r.questionId}
@@ -437,6 +501,29 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                     </span>
                   </div>
                   <div style={{ color: '#CBD5E1', marginTop: 4 }}><AcademyCopy text={r.explanation} /></div>
+                  {reviewHref && (
+                    <div style={{ marginTop: 8 }}>
+                      <Link
+                        href={reviewHref}
+                        data-warmup-review-lesson="true"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          minHeight: 44,
+                          padding: '0 12px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          color: '#BAE6FD',
+                          fontSize: 12.5,
+                          fontWeight: 800,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        {lang === 'es' ? t('Review Lesson:').replace(/:$/, '') : 'Review This Lesson Page'}
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
             );

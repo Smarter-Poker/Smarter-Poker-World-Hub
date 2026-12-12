@@ -31,7 +31,7 @@ import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
 import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates } from '../../src/lib/poker-near-me/offlineCache';
-import { describeLateRegWindow, gradeTournamentStructure } from '../../src/lib/poker-near-me/tournamentValue.mjs';
+import { describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
@@ -1234,6 +1234,17 @@ export default function DailyTournaments() {
                                                 Track In Bankroll
                                             </a>
                                         </Link>
+                                        <Link
+                                            href="/hub/training/icm-calculator"
+                                            legacyBehavior
+                                        >
+                                            <a
+                                                data-testid="daily-plan-icm-link"
+                                                style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#e0f2fe', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                            >
+                                                ICM / Chop Calc
+                                            </a>
+                                        </Link>
                                         <button
                                             type="button"
                                             onClick={clearPlannedEvents}
@@ -1243,6 +1254,28 @@ export default function DailyTournaments() {
                                         </button>
                                     </div>
                                 </div>
+                                {(() => {
+                                    const backups = findBustOutBackups(plannedEvents, sortedTournaments, 3);
+                                    if (!backups.length) return null;
+                                    return (
+                                        <div
+                                            data-testid="daily-bustout-backups"
+                                            style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(148,163,184,0.2)', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}
+                                        >
+                                            <span style={{ fontSize: '12px', color: '#94a3b8', fontWeight: 700 }}>Plan B Bust-Out Backups:</span>
+                                            {backups.map((b, bi) => (
+                                                <button
+                                                    key={`backup-${b.id || bi}`}
+                                                    type="button"
+                                                    onClick={() => togglePlannedEvent(b)}
+                                                    style={{ minHeight: '36px', padding: '0 10px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(30,41,59,0.8)', color: '#e0f2fe', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                                                >
+                                                    + {b.start_time || 'Later'} {b.venue_name} (${b.buy_in || 0})
+                                                </button>
+                                            ))}
+                                        </div>
+                                    );
+                                })()}
                             </section>
                         )}
                         {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
@@ -1273,17 +1306,29 @@ export default function DailyTournaments() {
                                     />
                                 </div>
                                 <div className="tournament-list">
-                                    {sortedTournaments.slice(0, visibleCount).map((t, i) => {
-                                        const planKey = `${t.venue_id || t.venue_name || ''}|${t.start_time || ''}|${t.tournament_name || ''}|${t.buy_in || ''}`;
-                                        return (
-                                            <TournamentCard
-                                                key={`${t.id || t.venue_id || t.tournament_name || 't'}-${t.start_time}-${i}`}
-                                                tournament={t}
-                                                isPlanned={plannedKeySet.has(planKey)}
-                                                onTogglePlan={togglePlannedEvent}
-                                            />
-                                        );
-                                    })}
+                                    {(() => {
+                                        const highlightedId = router?.query?.event ? String(router.query.event) : '';
+                                        const baseSlice = sortedTournaments.slice(0, visibleCount);
+                                        const highlightedMatch = highlightedId
+                                            ? sortedTournaments.find((x) => String(x?.id || '') === highlightedId)
+                                            : null;
+                                        const renderList = highlightedMatch && !baseSlice.some((x) => String(x?.id || '') === highlightedId)
+                                            ? [highlightedMatch, ...baseSlice]
+                                            : baseSlice;
+                                        return renderList.map((t, i) => {
+                                            const planKey = `${t.venue_id || t.venue_name || ''}|${t.start_time || ''}|${t.tournament_name || ''}|${t.buy_in || ''}`;
+                                            const isHighlighted = Boolean(highlightedId && String(t?.id || '') === highlightedId);
+                                            return (
+                                                <TournamentCard
+                                                    key={`${t.id || t.venue_id || t.tournament_name || 't'}-${t.start_time}-${i}`}
+                                                    tournament={t}
+                                                    isPlanned={plannedKeySet.has(planKey)}
+                                                    isHighlighted={isHighlighted}
+                                                    onTogglePlan={togglePlannedEvent}
+                                                />
+                                            );
+                                        });
+                                    })()}
                                 </div>
                                 {visibleCount < sortedTournaments.length && (
                                     <div style={{ display: 'flex', justifyContent: 'center', marginTop: '18px' }}>
@@ -1312,6 +1357,21 @@ export default function DailyTournaments() {
                     </div>
 
                     
+                </div>
+                <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
+                    <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
+                            Browse Complete State-By-State Nightly Schedules &amp; 2027 Series Hubs:
+                        </span>
+                        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 14 }}>
+                            <Link href="/daily-tournaments" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'underline' }}>
+                                U.S. Daily Tournaments By State
+                            </Link>
+                            <Link href="/poker-series/2027" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'underline' }}>
+                                2027 Major Series Schedules
+                            </Link>
+                        </span>
+                    </div>
                 </div>
                 <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
                     <SmarterAccountUnlockGate
@@ -2203,7 +2263,7 @@ export default function DailyTournaments() {
 }
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
-const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, onTogglePlan = null }) {
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, onTogglePlan = null }) {
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -2213,7 +2273,11 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
         : null;
 
     return (
-        <div className="tournament-card">
+        <div
+            className="tournament-card"
+            data-testid={isHighlighted ? 'daily-highlighted-event' : undefined}
+            style={isHighlighted ? { outline: '2px solid #38bdf8', boxShadow: '0 0 0 4px rgba(56, 189, 248, 0.25)' } : undefined}
+        >
             {/* ── TOP ROW: Logo + Time badge (left) + Buy-in (right) ── */}
             <div className="card-top">
                 <div className="card-logo-wrap">
@@ -2304,6 +2368,21 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                 >
                     Share Plan Card
                 </a>
+                {t.id && (
+                    <button
+                        type="button"
+                        className="card-link"
+                        data-testid="daily-copy-event-link"
+                        onClick={() => {
+                            if (typeof window === 'undefined') return;
+                            const shareUrl = `${window.location.origin}/hub/daily-tournaments?event=${encodeURIComponent(String(t.id))}`;
+                            navigator.clipboard?.writeText?.(shareUrl).catch(() => {});
+                        }}
+                        style={{ cursor: 'pointer' }}
+                    >
+                        Copy Event Link
+                    </button>
+                )}
             </div>
         </div>
     );
