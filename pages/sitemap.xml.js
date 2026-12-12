@@ -36,6 +36,7 @@ import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../src/content/learn/stak
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../src/content/learn/famousHands';
 import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../src/content/learn/roadmaps';
 import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../src/content/guides/states';
+import { getActiveDailyTournamentStates, dailyTournamentsStatePath } from '../src/lib/seo/usDailyTournamentStates.mjs';
 import { PLAYER_ARCHETYPES, PLAYER_TYPES_AS_OF, playerTypePath } from '../src/content/learn/playerTypes';
 import { BOARD_TEXTURES, BOARD_TEXTURES_AS_OF, boardTexturePath } from '../src/content/learn/boardTextures';
 import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF, internationalGuidePath } from '../src/content/guides/internationalMarkets';
@@ -353,6 +354,12 @@ const staticPages = [
 
   { path: '/hub/events-calendar', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/daily-tournaments', priority: '0.7', changefreq: 'daily' },
+  { path: '/daily-tournaments', priority: '0.9', changefreq: 'daily' },
+  ...getActiveDailyTournamentStates().map((s) => ({
+    path: dailyTournamentsStatePath(s),
+    priority: '0.85',
+    changefreq: 'daily',
+  })),
   { path: '/hub/tournaments/this-weekend', priority: '0.8', changefreq: 'daily' },
   // These standalone map/card directories are distinct, self-canonical public
   // surfaces. Keep them discoverable alongside the unified PNM tour/series

@@ -150,6 +150,8 @@ _legacy_sql/
 /__tests__/reels-*.test.mjs
 /__tests__/otc-*.test.mjs
 /__tests__/social-*.test.mjs
+/__tests__/world-hub-phase*.test.mjs
+/__tests__/aeo-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
@@ -259,6 +261,9 @@ _legacy_sql/
 /scripts/horse-solver-v31/
 /scripts/qualification/
 /scripts/trivia-art/
+# Offline Trivia CLI, replica-test, and preflight scripts (run locally or in CI,
+# never imported by Next.js runtime or build:vercel; verified by check-vercelignore-parity).
+/scripts/trivia/
 # Offline Python tooling that measured the trainer table against its design
 # template. Nothing at build or run time reads it.
 /scripts/table-reference/

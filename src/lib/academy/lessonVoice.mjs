@@ -78,7 +78,42 @@ export function validVoiceManifest(data, group) {
   if (group && data.group !== group) return null;
   if (data.base !== VOICE_BASE) return null;
   if (!data.lessons || typeof data.lessons !== 'object' || Array.isArray(data.lessons)) return null;
+  if (data.timings !== undefined && (!data.timings || typeof data.timings !== 'object' || Array.isArray(data.timings))) return null;
   return data;
+}
+
+function validTimingSpans(raw) {
+  if (!Array.isArray(raw) || !raw.length) return null;
+  const spans = [];
+  let prevEnd = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!Array.isArray(item) || item.length !== 2) return null;
+    const startMs = item[0];
+    const endMs = item[1];
+    if (typeof startMs !== 'number' || typeof endMs !== 'number') return null;
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+    if (startMs < 0 || endMs <= startMs) return null;
+    if (i > 0 && startMs < prevEnd) return null;
+    spans.push([startMs, endMs]);
+    prevEnd = endMs;
+  }
+  return spans;
+}
+
+/** The exact sentence [startMs, endMs] timestamps for one reader page in one language, or null. */
+export function pageVoiceTimings(manifest, lessonId, pageIndex, lang) {
+  if (!validVoiceManifest(manifest) || !VOICE_LANGS.includes(lang)) return null;
+  if (lang !== voiceLangFor(lessonId, lang)) return null;
+  const key = authoredKeyFor(lessonId);
+  const index = Number(pageIndex);
+  if (!key || !Number.isInteger(index) || index < 0) return null;
+  const entry = manifest.lessons[key]?.[String(index)];
+  const hash = entry && typeof entry === 'object' ? entry[lang] : null;
+  if (typeof hash !== 'string' || !HASH.test(hash)) return null;
+  const timingsMap = manifest.timings;
+  if (!timingsMap || typeof timingsMap !== 'object' || Array.isArray(timingsMap)) return null;
+  return validTimingSpans(timingsMap[hash]);
 }
 
 /** The voice file URL for one reader page in one language, or null. */

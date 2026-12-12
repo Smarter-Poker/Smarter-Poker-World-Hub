@@ -26,7 +26,7 @@ function readRepoFile(relPath) {
     return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 }
 
-test('DEEP AUDIT 2026-12-11 LAW 1: 100% of static SEO quizzes (150 Qs), /api/ai/trivia, and seed scripts pass strict accuracy, balance & poker truth gates', () => {
+test('DEEP AUDIT 2026-12-11 LAW 1: 100% of static SEO quizzes (160 Qs), /api/ai/trivia, and seed scripts pass strict accuracy, balance & poker truth gates', () => {
     const topicList = Array.isArray(PUBLIC_QUIZ_TOPICS) ? PUBLIC_QUIZ_TOPICS : Object.values(PUBLIC_QUIZ_TOPICS);
     const allQuestions = topicList.flatMap((topic) =>
         topic.questions.map((q) => ({
@@ -36,8 +36,8 @@ test('DEEP AUDIT 2026-12-11 LAW 1: 100% of static SEO quizzes (150 Qs), /api/ai/
             topicSlug: topic.slug,
         })),
     );
-    assert.equal(topicList.length, 30);
-    assert.equal(allQuestions.length, 150);
+    assert.equal(topicList.length, 32);
+    assert.equal(allQuestions.length, 160);
 
     const lint = lintTriviaQuestionBatch(allQuestions);
     assert.equal(lint.errorCount, 0, `SEO quiz linter errors: ${JSON.stringify(lint.results.filter((r) => r.errors.length))}`);

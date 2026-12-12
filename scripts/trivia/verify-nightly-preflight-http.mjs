@@ -168,6 +168,57 @@ export function buildPreflightSpecs(base = DEFAULT_PREFLIGHT_BASE) {
                 };
             },
         },
+        {
+            id: 'embed_quiz_no_xfo',
+            url: `${root}/embed/trivia-quiz/pot-odds-and-equity`,
+            validate: async (res) => {
+                const xfo = res.headers.get('x-frame-options');
+                const csp = res.headers.get('content-security-policy') || '';
+                const text = await res.text();
+                const ok = res.status === 200 && xfo === null && /frame-ancestors/i.test(csp) && text.includes('data-trivia-embed-widget');
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | XFO=${xfo ?? 'none'} | FrameAncestors=${/frame-ancestors/i.test(csp)}`,
+                };
+            },
+        },
+        {
+            id: 'ai_trivia_accuracy',
+            url: `${root}/api/ai/trivia`,
+            validate: async (res) => {
+                const text = await res.text();
+                const ok = res.status === 200 && !text.includes('QhJh2c') && !text.includes('100% Free Forever');
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | Clean=${ok}`,
+                };
+            },
+        },
+        {
+            id: 'quiz_feed_json',
+            url: `${root}/api/trivia/quiz-feed.json`,
+            validate: async (res) => {
+                const body = await res.json().catch(() => null);
+                const items = Array.isArray(body?.items) ? body.items : [];
+                const ok = res.status === 200 && items.length >= 32 && items.every((it) => Boolean(it?.id && it?.summary));
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | Topics=${items.length}`,
+                };
+            },
+        },
+        {
+            id: 'plo_seo_quiz_topic',
+            url: `${root}/hub/trivia/quiz/pot-limit-omaha-wraps-and-outs`,
+            validate: async (res) => {
+                const text = await res.text();
+                const ok = res.status === 200 && text.includes('application/ld+json');
+                return {
+                    passed: ok,
+                    detail: `HTTP ${res.status} | PLO-JSON-LD=${text.includes('application/ld+json')}`,
+                };
+            },
+        },
     ];
 }
 

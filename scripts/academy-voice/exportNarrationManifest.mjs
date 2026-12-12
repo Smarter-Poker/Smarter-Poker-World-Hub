@@ -97,22 +97,103 @@ export function phraseManifestFile(entries) {
   return { [PHRASE_GROUP + '.json']: JSON.stringify({ group: PHRASE_GROUP, base: NARRATION_BASE, phrases: sorted }) + '\n' };
 }
 
+/**
+ * Validate a sentence timings array: non-empty list of monotonic integer
+ * millisecond [startMs, endMs] spans with 0 <= startMs < endMs.
+ */
+export function normalizeSentenceTimings(spans) {
+  if (!Array.isArray(spans) || !spans.length) return null;
+  const normalized = [];
+  let prevEnd = 0;
+  for (let i = 0; i < spans.length; i++) {
+    const pair = spans[i];
+    if (!Array.isArray(pair) || pair.length !== 2) return null;
+    const startMs = Math.round(Number(pair[0]));
+    const endMs = Math.round(Number(pair[1]));
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+    if (startMs < 0 || endMs <= startMs) return null;
+    if (i > 0 && startMs < prevEnd) return null;
+    normalized.push([startMs, endMs]);
+    prevEnd = endMs;
+  }
+  return normalized;
+}
+
+const TIMING_HASH = /^[0-9a-f]{8,128}$/;
+
+/**
+ * Load sentence timing metadata from either a combined JSON file
+ * ({ "<hash>": [[startMs, endMs], ...] } or renderNarration --stats JSON)
+ * or an output directory containing timings.json and/or <lang>/<hash>.timings.json.
+ */
+export function loadTimingsMetadata(timingsPath) {
+  if (!timingsPath || !fs.existsSync(timingsPath)) return {};
+  const map = {};
+  const record = (hash, spans) => {
+    if (typeof hash !== 'string' || !TIMING_HASH.test(hash)) return;
+    const clean = normalizeSentenceTimings(spans);
+    if (clean) map[hash] = clean;
+  };
+  const readJsonFile = (filePath) => {
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+    if (typeof parsed.hash === 'string' && Array.isArray(parsed.sentences)) {
+      record(parsed.hash, parsed.sentences);
+      return;
+    }
+    if (Array.isArray(parsed.files)) {
+      for (const item of parsed.files) {
+        if (item && typeof item.hash === 'string' && Array.isArray(item.timings)) {
+          record(item.hash, item.timings);
+        }
+      }
+      return;
+    }
+    for (const [hash, spans] of Object.entries(parsed)) record(hash, spans);
+  };
+  const stat = fs.statSync(timingsPath);
+  if (stat.isFile()) {
+    readJsonFile(timingsPath);
+    return map;
+  }
+  if (stat.isDirectory()) {
+    const combined = path.join(timingsPath, 'timings.json');
+    if (fs.existsSync(combined) && fs.statSync(combined).isFile()) readJsonFile(combined);
+    for (const lang of ['en', 'es']) {
+      const langDir = path.join(timingsPath, lang);
+      if (!fs.existsSync(langDir) || !fs.statSync(langDir).isDirectory()) continue;
+      for (const name of fs.readdirSync(langDir).sort()) {
+        if (name.endsWith('.timings.json')) readJsonFile(path.join(langDir, name));
+      }
+    }
+  }
+  return map;
+}
+
 /** Every manifest file (the six lesson groups and phrases.json) and every recording behind them. */
-export async function buildAllNarration() {
+export async function buildAllNarration({ timings = null } = {}) {
   const pages = await buildNarrationCatalog();
   const phrases = buildPhraseCatalog();
-  return { pages, phrases, files: { ...manifestFiles(pages), ...phraseManifestFile(phrases) }, recordings: uniqueRecordings([...pages, ...phrases]) };
+  return { pages, phrases, files: { ...manifestFiles(pages, { timings }), ...phraseManifestFile(phrases) }, recordings: uniqueRecordings([...pages, ...phrases]) };
 }
 
 /** The six manifest files, keyed by file name, as their exact bytes. */
-export function manifestFiles(entries) {
+export function manifestFiles(entries, { timings = null } = {}) {
   const groups = Object.fromEntries(NARRATION_GROUPS.map((group) => [group, {}]));
+  const groupHashes = Object.fromEntries(NARRATION_GROUPS.map((group) => [group, new Set()]));
   for (const entry of entries) {
     const lessons = groups[entry.group];
     if (!lessons) throw new Error('Unknown narration group for ' + entry.lessonId);
     const pages = (lessons[entry.key] ||= {});
     (pages[String(entry.pageIndex)] ||= {})[entry.lang] = entry.hash;
+    groupHashes[entry.group].add(entry.hash);
   }
+  const hasTimingsMap = timings && typeof timings === 'object' && !Array.isArray(timings);
   const files = {};
   for (const group of NARRATION_GROUPS) {
     const lessons = {};
@@ -124,7 +205,16 @@ export function manifestFiles(entries) {
         lessons[key][index] = Object.fromEntries(['en', 'es'].filter((lang) => langs[lang]).map((lang) => [lang, langs[lang]]));
       }
     }
-    files[group + '.json'] = JSON.stringify({ group, base: NARRATION_BASE, lessons }) + '\n';
+    const payload = { group, base: NARRATION_BASE, lessons };
+    if (hasTimingsMap) {
+      const groupTimings = {};
+      for (const hash of [...groupHashes[group]].sort()) {
+        const clean = normalizeSentenceTimings(timings[hash]);
+        if (clean) groupTimings[hash] = clean;
+      }
+      if (Object.keys(groupTimings).length > 0) payload.timings = groupTimings;
+    }
+    files[group + '.json'] = JSON.stringify(payload) + '\n';
   }
   return files;
 }
@@ -148,8 +238,15 @@ export function staleManifests(files, dir = VOICE_MANIFEST_DIR) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const { pages: entries, phrases, files, recordings } = await buildAllNarration();
   const args = process.argv.slice(2);
+  const timingsAt = args.indexOf('--timings');
+  let timings = null;
+  if (timingsAt !== -1) {
+    const timingsPath = args[timingsAt + 1];
+    if (!timingsPath) { console.error('--timings needs a file or directory path'); process.exit(2); }
+    timings = loadTimingsMetadata(timingsPath);
+  }
+  const { pages: entries, phrases, files, recordings } = await buildAllNarration({ timings });
   const jobsAt = args.indexOf('--jobs');
   if (jobsAt !== -1) {
     const out = args[jobsAt + 1];

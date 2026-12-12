@@ -279,6 +279,109 @@
 .coach h3 { margin: 0; font-size: 16px; color: #9ee3ff; }
 .coach p { margin: 0; color: var(--sd-text, #f2f7ff); line-height: 1.45; font-size: 15px; }
 
+.replayer {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(6, 16, 31, 0.94);
+  border: 1px solid rgba(92, 188, 255, 0.42);
+  min-width: 0;
+}
+.replayerHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.replayerTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f4f9ff;
+}
+.replayerMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.replayerMeta span {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(16, 37, 54, 0.9);
+  border: 1px solid rgba(172, 200, 228, 0.34);
+  color: #cfe4f5;
+  font-size: 12px;
+  font-weight: 700;
+}
+.replayerStreetBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(25, 129, 236, 0.24), rgba(12, 85, 192, 0.14));
+  border: 1px solid rgba(158, 227, 255, 0.45);
+  color: #f4f9ff;
+  font-size: 13px;
+}
+.replayerStreetBar span {
+  color: #9ee3ff;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.replayerActions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.replayerActionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(15, 29, 44, 0.88);
+  border: 1px solid rgba(172, 200, 228, 0.22);
+  font-size: 13px;
+  color: #dbe8f5;
+}
+.replayerActionRow[data-actor-hero='true'] {
+  background: rgba(12, 85, 192, 0.28);
+  border-color: rgba(158, 227, 255, 0.65);
+  color: #ffffff;
+}
+.replayerActor { font-weight: 800; }
+.replayerMove { font-weight: 700; font-variant-numeric: tabular-nums; }
+.replayerSummary {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(16, 37, 54, 0.85);
+  border: 1px solid rgba(92, 188, 255, 0.35);
+  color: #e6f2ff;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.replayerControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.replayerControls > button {
+  min-height: 44px;
+  flex: 1 1 130px;
+  font-size: 14px;
+}
+
 .pageText { display: grid; gap: 10px; }
 .pageText p, .pageText li { margin: 0; color: var(--sd-text, #f2f7ff); line-height: 1.55; font-size: 16px; }
 .pageText ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }

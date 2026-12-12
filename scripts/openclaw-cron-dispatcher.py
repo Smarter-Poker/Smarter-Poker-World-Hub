@@ -114,6 +114,7 @@ REQUEST_TIMEOUT = 120  # seconds — cron jobs can be slow
 # flat 120s stays the default for everything else.
 JOB_TIMEOUTS = {
     '/api/internal/login-bridge-probe': 90,   # relay: Commander's two-leg probe takes 10-30s, relay caps at 50s
+    '/api/internal/provider-account-watch': 90, # ~40 read-only provider calls, route caps at 60s
     '/api/internal/pnm-integrity-refresh': 300, # exact venue queue rebuild, including polygon assessment
     '/api/cron/trivia-theme-backfill': 300,
     '/api/cron/trivia-nightly-tournament': 90,  # worker loops <=50s of fenced ticks during live windows
@@ -569,6 +570,14 @@ ALL_CRONS = [
     # relay returns Commander's status verbatim; two non-200s in a row page
     # (CRITICAL_JOBS).
     ('/api/internal/login-bridge-probe',            dict(minute=22)),      # hourly at :22 - off the quarter-hours
+    # Provider account watch (2026-12-11, security swarm item 2, owner-approved:
+    # "Build a daily (and on-demand) job"). Reads GitHub, Vercel and database
+    # account state read-only and raises Production Alerts for a new token,
+    # member, role, integration, ruleset or login role (Club Arena migration
+    # 20261212000543 keeps the baseline). Hub route outside pages/api/cron
+    # (section 11.3 cap). Daily 12:41 UTC (6:41 AM Chicago): off :00/:30, clear
+    # of the :55 break. On demand: the same URL with ?trigger=on-demand.
+    ('/api/internal/provider-account-watch',       dict(hour=12, minute=41)),
     # Club Commander urgent floor call phone alerts (2026-12-11). An urgent call
     # left unclaimed for one minute pushes to on-shift floor staff, and once to
     # managers and owners at three minutes. An open Floor Calls screen triggers
