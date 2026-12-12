@@ -61,43 +61,47 @@ export async function getServerSideProps({ params, res }) {
 
     if (venueIds.length > 0) {
       const PAGE_SIZE = 1000;
-      for (let offset = 0; offset < 4000; offset += PAGE_SIZE) {
-        const { data: rows, error } = await supabase
-          .from('venue_daily_tournaments')
-          .select(
-            'id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, format, guaranteed, tournament_name, starting_stack, blind_levels, level_duration_minutes, late_registration, rebuy_addon, structure_sheet_url, source_url',
-          )
-          .eq('is_active', true)
-          .or('is_suppressed.is.null,is_suppressed.eq.false')
-          .in('venue_id', venueIds)
-          .order('buy_in', { ascending: true })
-          .order('id', { ascending: true })
-          .range(offset, offset + PAGE_SIZE - 1);
-        if (error || !rows || rows.length === 0) break;
-        for (const r of rows) {
-          const vInfo = venuesById.get(Number(r.venue_id));
-          tournaments.push({
-            id: r.id,
-            venueId: Number(r.venue_id),
-            venueName: vInfo?.name || r.venue_name || 'Poker Room',
-            city: vInfo?.city || '',
-            venueType: vInfo?.venueType || 'Poker Room',
-            dayOfWeek: r.day_of_week || r.event_date || 'Daily',
-            eventDate: r.event_date || null,
-            startTime: r.start_time || 'TBD',
-            buyIn: typeof r.buy_in === 'number' ? r.buy_in : null,
-            gameType: r.game_type || 'NLH',
-            format: r.format || null,
-            guaranteed: typeof r.guaranteed === 'number' && r.guaranteed > 0 ? r.guaranteed : null,
-            tournamentName: r.tournament_name || `${r.game_type || 'NLH'} Daily Tournament`,
-            startingStack: r.starting_stack || null,
-            blindLevels: r.blind_levels || (r.level_duration_minutes ? `${r.level_duration_minutes}m` : null),
-            lateRegistration: r.late_registration || null,
-            rebuyAddon: r.rebuy_addon || null,
-            sourceUrl: r.structure_sheet_url || r.source_url || null,
-          });
+      const VENUE_CHUNK = 200;
+      for (let vStart = 0; vStart < venueIds.length; vStart += VENUE_CHUNK) {
+        const chunkVenueIds = venueIds.slice(vStart, vStart + VENUE_CHUNK);
+        for (let offset = 0; offset < 4000; offset += PAGE_SIZE) {
+          const { data: rows, error } = await supabase
+            .from('venue_daily_tournaments')
+            .select(
+              'id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, format, guaranteed, tournament_name, starting_stack, blind_levels, level_duration_minutes, late_registration, rebuy_addon, structure_sheet_url, source_url',
+            )
+            .eq('is_active', true)
+            .or('is_suppressed.is.null,is_suppressed.eq.false')
+            .in('venue_id', chunkVenueIds.slice(0, VENUE_CHUNK))
+            .order('buy_in', { ascending: true })
+            .order('id', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
+          if (error || !rows || rows.length === 0) break;
+          for (const r of rows) {
+            const vInfo = venuesById.get(Number(r.venue_id));
+            tournaments.push({
+              id: r.id,
+              venueId: Number(r.venue_id),
+              venueName: vInfo?.name || r.venue_name || 'Poker Room',
+              city: vInfo?.city || '',
+              venueType: vInfo?.venueType || 'Poker Room',
+              dayOfWeek: r.day_of_week || r.event_date || 'Daily',
+              eventDate: r.event_date || null,
+              startTime: r.start_time || 'TBD',
+              buyIn: typeof r.buy_in === 'number' ? r.buy_in : null,
+              gameType: r.game_type || 'NLH',
+              format: r.format || null,
+              guaranteed: typeof r.guaranteed === 'number' && r.guaranteed > 0 ? r.guaranteed : null,
+              tournamentName: r.tournament_name || `${r.game_type || 'NLH'} Daily Tournament`,
+              startingStack: r.starting_stack || null,
+              blindLevels: r.blind_levels || (r.level_duration_minutes ? `${r.level_duration_minutes}m` : null),
+              lateRegistration: r.late_registration || null,
+              rebuyAddon: r.rebuy_addon || null,
+              sourceUrl: r.structure_sheet_url || r.source_url || null,
+            });
+          }
+          if (rows.length < PAGE_SIZE) break;
         }
-        if (rows.length < PAGE_SIZE) break;
       }
     }
   } catch {

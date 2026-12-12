@@ -73,28 +73,51 @@ export default async function handler(req, res) {
       });
     }
 
-    let q = supabase
-      .from('venue_daily_tournaments')
-      .select(
-        'id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, format, guaranteed, tournament_name, starting_stack, blind_levels, level_duration_minutes, late_registration, rebuy_addon, structure_sheet_url, source_url',
-      )
-      .eq('is_active', true)
-      .or('is_suppressed.is.null,is_suppressed.eq.false')
-      .order('guaranteed', { ascending: false, nullsFirst: false })
-      .order('buy_in', { ascending: true })
-      .limit(parsedLimit);
-
-    if (stateMeta) {
-      q = venueIds.length > 0 ? q.in('venue_id', venueIds) : q.eq('venue_id', -1);
-    }
-    if (queryTerm) {
-      q = q.or(`venue_name.ilike.%${queryTerm}%,tournament_name.ilike.%${queryTerm}%,game_type.ilike.%${queryTerm}%`);
+    if (stateMeta && venueIds.length === 0) {
+      return res.status(200).json({
+        success: true,
+        state: { code: stateMeta.code, name: stateMeta.name, slug: stateMeta.slug },
+        directoryUrl: 'https://smarter.poker/daily-tournaments',
+        interactiveUrl: 'https://smarter.poker/hub/daily-tournaments',
+        count: 0,
+        data: [],
+      });
     }
 
-    const { data, error } = await q;
-    if (error) {
-      return res.status(500).json({ success: false, error: 'Daily tournament lookup unavailable' });
+    const rawRows = [];
+    const CHUNK = 200;
+    const chunks = stateMeta
+      ? Array.from({ length: Math.ceil(venueIds.length / CHUNK) }, (_, idx) => venueIds.slice(idx * CHUNK, (idx + 1) * CHUNK))
+      : [null];
+
+    for (const chunkIds of chunks) {
+      let q = supabase
+        .from('venue_daily_tournaments')
+        .select(
+          'id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, format, guaranteed, tournament_name, starting_stack, blind_levels, level_duration_minutes, late_registration, rebuy_addon, structure_sheet_url, source_url',
+        )
+        .eq('is_active', true)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .order('guaranteed', { ascending: false, nullsFirst: false })
+        .order('buy_in', { ascending: true })
+        .limit(parsedLimit);
+
+      if (chunkIds) {
+        q = q.in('venue_id', chunkIds.slice(0, CHUNK));
+      }
+      if (queryTerm) {
+        q = q.or(`venue_name.ilike.%${queryTerm}%,tournament_name.ilike.%${queryTerm}%,game_type.ilike.%${queryTerm}%`);
+      }
+
+      const { data: chunkData, error } = await q;
+      if (error) {
+        return res.status(500).json({ success: false, error: 'Daily tournament lookup unavailable' });
+      }
+      if (chunkData && chunkData.length > 0) rawRows.push(...chunkData);
     }
+
+    rawRows.sort((a, b) => (b.guaranteed || 0) - (a.guaranteed || 0) || (a.buy_in || 0) - (b.buy_in || 0));
+    const data = rawRows.slice(0, parsedLimit);
 
     const tournaments = (data || []).map((t) => {
       const v = venueMap.get(Number(t.venue_id));
