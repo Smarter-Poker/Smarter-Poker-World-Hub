@@ -55,6 +55,37 @@ function WeaknessBackArrowIcon({ size=18 }) {
 
 export const WEAKNESS_SCANNER_ICON_COMPONENT = WeaknessBackArrowIcon;
 
+const WEAKNESS_SCANNER_FAQS = Object.freeze([
+  {
+    q: 'How Many Decisions Are Required Before Weakness Scanner Flags A Poker Leak?',
+    a: 'Weakness Scanner Requires At Least Three Server-Verified Training Decisions Inside A Specific Position, Street, Or Scenario Category With Measured Accuracy At Or Below 85 Percent Before Flagging A Weakness. This Minimum Sample Guard Prevents Single-Hand Misclicks From Distorting Your Diagnostic Priorities.',
+  },
+  {
+    q: 'How Does Exploit Archetype Matching Connect GTO Weaknesses To Live Poker Tables?',
+    a: 'Each Flagged Leak Is Automatically Mapped To A Real Table Opponent Archetype Such As An Overfolding Nit, Live 1/2 Calling Station, Hyper-LAG 3-Bettor, Or Underbluffing River Regular. You Can Launch Either A Baseline PioSOLVER Adaptive Fix Or An Exploit Archetype Drill To Learn Exact Counter-Adjustments.',
+  },
+  {
+    q: 'What Happens When I Click Assign As Coach Homework On A Flagged Weakness?',
+    a: 'Assigning A Weakness As Coach Homework Creates A Server-Tracked 20-Hand Quota At An 85 Percent Target Accuracy Inside Coach Mode. As You Complete Verified Hands In The Training Arena, Your Progress Bar And Accuracy Readout Update Automatically Until The Quota Reaches Verified Complete.',
+  },
+]);
+
+const WEAKNESS_SCANNER_FAQ_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': 'https://smarter.poker/hub/training/weakness-scanner#faq',
+  url: 'https://smarter.poker/hub/training/weakness-scanner',
+  inLanguage: 'en-US',
+  mainEntity: WEAKNESS_SCANNER_FAQS.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+});
+
 function resolveLeakGameId(leak) {
   const candidate = String(leak?.gameId || leak?._engineLeak?.drill?.gameId || '').trim();
   if (/^[a-z0-9-]+$/i.test(candidate)) return candidate;
@@ -208,9 +239,15 @@ export default function WeaknessScannerPage() {
   return (
     <>
       <SEOHead
-        title="Position & Street Weakness Scanner"
+        title="Position And Street Weakness Scanner"
         description="Scan Your Graded Poker Training History By Table Seat, Street, And Scenario Category To Pinpoint And Fix Expected Value Leaks On Smarter.Poker."
         canonical="/hub/training/weakness-scanner"
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(WEAKNESS_SCANNER_FAQ_SCHEMA).replace(/</g, '\\u003c'),
+        }}
       />
       <div className={`sp-analysis-weakness ${s.shell}`}>
         <TrainingPageHead slug="training-weakness-scanner" note="Verified Session Analysis" />
@@ -561,6 +598,113 @@ export default function WeaknessScannerPage() {
               />
             )
           )}
+
+          {/* Server-Rendered Educational Methodology & FAQ Guide */}
+          <section
+            data-weakness-seo-guide="true"
+            aria-labelledby="weakness-methodology-heading"
+            style={{
+              marginTop: 24,
+              padding: '22px 20px',
+              borderRadius: 8,
+              background: '#0a1a2b',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              color: '#E4E6EB',
+              display: 'grid',
+              gap: 18,
+            }}
+          >
+            <header style={{ display: 'grid', gap: 6 }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                Quantitative Poker Leak Diagnostics
+              </p>
+              <h2 id="weakness-methodology-heading" style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#E4E6EB', lineHeight: 1.3 }}>
+                How The Position And Street Weakness Scanner Isolates High-Impact EV Leaks
+              </h2>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: '#94a3b8' }}>
+                Generic Overall Accuracy Scores Hide Expensive Blind Spots Because Strong Preflop Habits Mask Costly Postflop Errors In Big Blind Defense, Turn Double-Barreling, And River Bluff-Catching. The Smarter.Poker Weakness Scanner Audits Your Server-Verified Training Decisions Across Every Seat, Street, And Pot Geometry So Your Next Study Session Targets The Exact Nodes Bleeding The Most Expected Value.
+              </p>
+            </header>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  1. Verified Severity Tiering
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Every Training Module With Three Or More Graded Decisions Is Classified Into High, Medium, Or Low Severity Based On Measured Accuracy Below The 85 Percent Mastery Benchmark. Rolling 7-Day, 30-Day, And All-Time Filters Let You Verify Whether Recent Study Fixed An Older Blind Spot Or If A New Leak Emerged At Deeper Stacks.
+                </p>
+              </article>
+
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  2. Adaptive 10-Hand Leak Fixes
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Instead Of Searching Manually Through Dozens Of Charts, Each Flagged Card Builds A Direct 10-Hand Adaptive Arena Drill Pre-Filtered To Your Weakest Position And Street. Focused Repetition On One Concrete Node Class Builds Reliable Pattern Recognition Much Faster Than Unstructured Multi-Spot Grinding.
+                </p>
+              </article>
+
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  3. Exploit Archetypes And Coach Quotas
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Pair Baseline Equilibrium Repairs With Opponent-Specific Exploit Drills And One-Click 20-Hand Coach Homework Quotas. Tracking Target Accuracy Inside Coach Mode Turns Abstract Leak Reports Into Concrete, Server-Verified Mastery Milestones Across Holdem Cash Games, Tournaments, And Pot-Limit Omaha.
+                </p>
+              </article>
+            </div>
+
+            <div style={{ display: 'grid', gap: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+                Building A Repeatable Weekly Leak-Elimination Cadence
+              </h3>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: '#94a3b8' }}>
+                High-Performing Poker Players Rarely Try To Overhaul Their Entire Game Tree In One Afternoon. Instead, Start Every Study Week By Checking Your Last 7 Days Filter Inside Weakness Scanner, Selecting Your Highest-Severity Seat And Street Leak, And Completing Two 10-Hand Adaptive Leak Fix Batches Before Moving On To A Paired Exploit Archetype Drill. Once Your Measured Accuracy On That Node Climbs Above 85 Percent Across Twenty Or More Verified Decisions, Your Assigned Coach Homework Quota Reaches Verified Complete And The Scanner Automatically Surfaces Your Next Highest-Leverage Improvement Opportunity Across Cash Games, Tournaments, And Pot-Limit Omaha.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <Link href="/hub/training/coach-mode" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Track Quotas In Coach Mode
+              </Link>
+              <Link href="/hub/training/hand-history-upload" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Audit Uploaded Hand Histories
+              </Link>
+              <Link href="/hub/training/custom-solve" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Query Custom Solver Spots
+              </Link>
+              <Link href="/hub/personal-assistant/leaks" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Open Personal Assistant Leak Finder
+              </Link>
+            </div>
+
+            <div style={{ display: 'grid', gap: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+                Frequently Asked Questions
+              </h3>
+              {WEAKNESS_SCANNER_FAQS.map((faq) => (
+                <article
+                  key={faq.q}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 6,
+                    background: '#040d18',
+                    border: '1px solid rgba(56, 189, 248, 0.16)',
+                    display: 'grid',
+                    gap: 6,
+                  }}
+                >
+                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#38BDF8', lineHeight: 1.4 }}>
+                    {faq.q}
+                  </h4>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                    {faq.a}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
         </div>
       </div>
       <ConnectionToast />

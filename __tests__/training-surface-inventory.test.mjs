@@ -14,7 +14,7 @@ test('Phase 2 Training surface inventory is exhaustive and current', () => {
   assert.equal(manifest.schemaVersion, 2);
   assert.equal(manifest.counts.canonicalGames, 107);
   assert.equal(manifest.games.length, 107);
-  assert.equal(manifest.counts.dynamicGameRouteExpansions, 214);
+  assert.equal(manifest.counts.dynamicGameRouteExpansions, 321); // 107 play + 107 arena + 107 public SEO drill briefing landers (/hub/training/drills/[gameId])
   assert.equal(manifest.routes.length, manifest.counts.trainingRouteTemplates);
   assert.equal(manifest.apiRoutes.length, manifest.counts.trainingApiRouteTemplates);
   assert.equal(manifest.routeCoverage.length, manifest.routes.length);
