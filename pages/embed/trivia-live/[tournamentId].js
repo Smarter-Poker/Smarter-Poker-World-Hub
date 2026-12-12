@@ -450,7 +450,7 @@ export default function EmbedTriviaLiveBroadcast() {
                                     {tournament?.state === 'live'
                                         ? 'Clock'
                                         : tournament?.state === 'held'
-                                            ? 'Hold — Standby'
+                                            ? 'Hold - Standby'
                                             : 'Starts In'}: {formatCountdown(clockSeconds)}
                                 </span>
                             ) : null}
@@ -554,7 +554,7 @@ export default function EmbedTriviaLiveBroadcast() {
                                         {tournament?.state === 'live'
                                             ? 'Round Clock'
                                             : tournament?.state === 'held'
-                                                ? 'Hold — Standby'
+                                                ? 'Hold - Standby'
                                                 : 'Starts In'}
                                     </div>
                                     <div style={{ fontSize: '1rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: clockSeconds <= 30 ? '#ff5b6e' : '#86daff' }}>
