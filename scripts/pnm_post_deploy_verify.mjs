@@ -44,6 +44,18 @@ async function probePng(url) {
   return res.status === 200 && ct.includes('image/png') && buf.length >= 100 && buf.subarray(0, 4).equals(PNG_MAGIC);
 }
 
+async function probeApiTelemetry(url) {
+  const start = Date.now();
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  await res.arrayBuffer();
+  return {
+    status: res.status,
+    latencyMs: Date.now() - start,
+    vercelCache: res.headers.get('x-vercel-cache') || null,
+    hasEtag: Boolean(res.headers.get('etag')),
+  };
+}
+
 async function main() {
   const { origin, expectedSha } = parseArgs(process.argv.slice(2));
   const healthRes = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(15000) });
@@ -89,12 +101,16 @@ async function main() {
     }
   }
 
-  const [compareOgOk, passportOgOk, planOgOk, compareMdRes, calRes] = await Promise.all([
+  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, dailyTel, toursTel, seriesTel] = await Promise.all([
     probePng(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`),
     probePng(`${origin}/api/og/passport-card?rooms=5&states=3`),
     probePng(`${origin}/api/og/plan-card?title=7PM%20Daily&venue=Bellagio&buyin=%24200`),
+    probePng(`${origin}/api/og/plan-card?title=Weekend%20Grind&events=7PM%20Bellagio|9PM%20ARIA&format=mobile`),
     fetch(`${origin}/hub/poker-near-me/compare?format=md`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/api/poker/calendar-feed?venue_id=1828`, { signal: AbortSignal.timeout(15000) }),
+    probeApiTelemetry(`${origin}/api/poker/daily-tournaments?day=all`),
+    probeApiTelemetry(`${origin}/api/poker/tours?limit=100`),
+    probeApiTelemetry(`${origin}/api/poker/series?limit=100`),
   ]);
   const compareMdCt = (compareMdRes.headers.get('content-type') || '').toLowerCase();
   const compareMdText = await compareMdRes.text();
@@ -114,11 +130,17 @@ async function main() {
     compareOgOk,
     passportOgOk,
     planOgOk,
+    planMobileOgOk,
     compareMdOk,
     calendarFeedOk,
+    apiTelemetry: {
+      dailyTournaments: dailyTel,
+      tours: toursTel,
+      series: seriesTel,
+    },
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !compareMdOk || !calendarFeedOk) {
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk) {
     process.exit(1);
   }
 }

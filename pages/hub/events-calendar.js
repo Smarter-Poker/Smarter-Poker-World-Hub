@@ -901,15 +901,20 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const groups = {};
     const order = [];
     
-    // Apply local day of week filter (empty string = show all)
+    // Apply local day of week filter (empty string = show all, 'weekend' = Fri-Sun)
+    const matchesDayFilter = (eventDate) => {
+      if (!dayOfWeek) return true;
+      if (!eventDate) return false;
+      const d = new Date(eventDate + 'T12:00:00');
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+      if (dayOfWeek === 'weekend') {
+        return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
+      }
+      return dayName === dayOfWeek.toLowerCase();
+    };
     const filteredEvents = !dayOfWeek
-      ? events 
-      : events.filter(e => {
-          if (!e.event_date) return false;
-          const d = new Date(e.event_date + 'T12:00:00');
-          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-          return dayName.toLowerCase() === dayOfWeek.toLowerCase();
-        });
+      ? events
+      : events.filter(e => matchesDayFilter(e.event_date));
         
     const visible = filteredEvents.slice(0, visibleCount);
     for (const evt of visible) {
@@ -946,8 +951,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       if (e.event_date !== selectedCalDate) return false;
       if (dayOfWeek) {
         const d = new Date(e.event_date + 'T12:00:00');
-        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-        if (dayName.toLowerCase() !== dayOfWeek.toLowerCase()) return false;
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        if (dayOfWeek === 'weekend') {
+          if (dayName !== 'friday' && dayName !== 'saturday' && dayName !== 'sunday') return false;
+        } else if (dayName !== dayOfWeek.toLowerCase()) {
+          return false;
+        }
       }
       return true;
     });
@@ -962,8 +971,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       : events.filter(e => {
           if (!e.event_date) return false;
           const d = new Date(e.event_date + 'T12:00:00');
-          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-          return dayName.toLowerCase() === dayOfWeek.toLowerCase();
+          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+          if (dayOfWeek === 'weekend') {
+            return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
+          }
+          return dayName === dayOfWeek.toLowerCase();
         });
     sourceEvents.forEach(e => {
       if (!e.latitude || !e.longitude) return;
@@ -1187,7 +1199,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 // [B2 FIX] Compute today index once for all 7 tabs instead of 7× per render
                 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
                 const todayIdx = todayDayIndex;
-                return DAYS.map(day => {
+                return [
+                  <button
+                    type="button"
+                    key="weekend"
+                    data-testid="calendar-weekend-filter-btn"
+                    className={`ec-day-tab${dayOfWeek === 'weekend' ? ' active' : ''}`}
+                    onClick={() => setDayOfWeek(dayOfWeek === 'weekend' ? '' : 'weekend')}
+                    aria-pressed={dayOfWeek === 'weekend'}
+                  >
+                    Weekend (Fri-Sun)
+                  </button>,
+                  ...DAYS.map(day => {
                   const dayIdx = DAYS.indexOf(day);
                   let daysAhead = dayIdx - todayIdx;
                   if (daysAhead < 0) daysAhead += 7;
@@ -1206,7 +1229,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                       <span className="ec-day-full">{day}</span>
                     </button>
                   );
-                });
+                }),
+                ];
               })()}
             </div>
           </div>
