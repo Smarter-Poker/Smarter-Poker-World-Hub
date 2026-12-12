@@ -873,6 +873,8 @@ export default function PvpCompetitiveExperience({
     const [shareModalOpen, setShareModalOpen] = useState(false);
     const [categoryBreakdown, setCategoryBreakdown] = useState([]);
     const [categoryBreakdownLoading, setCategoryBreakdownLoading] = useState(false);
+    const [lobbyChallengeCode, setLobbyChallengeCode] = useState('');
+    const [challengeCopyNotice, setChallengeCopyNotice] = useState('');
 
     const latestDtoRef = useRef(null);
     const joinNonceRef = useRef(null);
@@ -1759,6 +1761,153 @@ export default function PvpCompetitiveExperience({
         });
     }, [handlePlayAgain, onRequestRematch, quote]);
 
+    const handleInstantRematch = useCallback(async (stakeAmount) => {
+        if (busyAction || !user?.id) return;
+        const requestedStake = Number(stakeAmount);
+        if (!Number.isInteger(requestedStake) || requestedStake <= 0) return;
+
+        const authority = dtoAuthorityRef.current;
+        const actionGeneration = authority.beginAction();
+        setBusyAction('join');
+        setActionError(null);
+        setNotice(null);
+        try {
+            let activeQuote = isAuthoritativePvpQuote(quote) ? quote : null;
+            if (!activeQuote) {
+                activeQuote = await loadQuote();
+            }
+            if (!authority.isActionCurrent(actionGeneration)) return;
+            if (!isAuthoritativePvpQuote(activeQuote)) {
+                setActionError('Current Entry Terms Are Unavailable. Reload Entry Terms Before Re-Queueing.');
+                return;
+            }
+            if (!activeQuote.joinsEnabled) {
+                setActionError('New Head To Head Entries Are Paused. No Entry Was Created.');
+                return;
+            }
+            const matchingTier = activeQuote.stakes.find((entry) => entry.stake === requestedStake);
+            if (!matchingTier || matchingTier.stake > activeQuote.balance) {
+                setActionError('Your Current Diamond Balance Cannot Cover This Rematch Stake.');
+                return;
+            }
+            if (answerTransitionRef.current) {
+                window.clearTimeout(answerTransitionRef.current);
+                answerTransitionRef.current = null;
+            }
+            loadedMatchRef.current = null;
+            loadingMatchRef.current = null;
+            finishingMatchRef.current = null;
+            deadlineSyncMatchRef.current = null;
+            serverRun.reset();
+            setReviewDrawerOpen(false);
+            setShareModalOpen(false);
+            setSelectedStake(matchingTier.stake);
+            joinNonceRef.current = createPvpClientNonce();
+            const next = await requestPvp('join', {
+                body: {
+                    stake: matchingTier.stake,
+                    clientNonce: joinNonceRef.current,
+                    rulesVersion: activeQuote.rulesVersion,
+                },
+            });
+            if (!adoptActionDto(next, actionGeneration)) return;
+            joinNonceRef.current = null;
+            setShowLobby(false);
+            setNotice(`Instant Rematch Queued At ${formatDiamonds(matchingTier.stake)} Diamonds.`);
+        } catch (error) {
+            if (!authority.isActionCurrent(actionGeneration)) return;
+            try {
+                const restored = await readDto('resume', { method: 'GET', actionGeneration });
+                if (!authority.isActionCurrent(actionGeneration)) return;
+                if (restored && isActivePvpState(restored.state)) {
+                    joinNonceRef.current = null;
+                    setShowLobby(false);
+                    setNotice('Your Rematch Entry Was Already Accepted And Restored.');
+                    return;
+                }
+            } catch (_resumeErr) {
+                // Fall through to error message
+            }
+            setActionError(pvpErrorCopy(error));
+            if (error?.status === 402) await loadQuote();
+        } finally {
+            if (authority.finishAction(actionGeneration)) setBusyAction(null);
+        }
+    }, [adoptActionDto, busyAction, loadQuote, quote, readDto, serverRun, user?.id]);
+
+    const rawQueryChallenge = typeof router.query?.challenge === 'string'
+        ? router.query.challenge.trim().toUpperCase()
+        : '';
+    const queryChallengeCode = /^[A-Z0-9]{6,16}$/.test(rawQueryChallenge) ? rawQueryChallenge : '';
+    const effectiveChallengeCode = activeChallenge?.challengeCode || queryChallengeCode || lobbyChallengeCode || '';
+
+    const handleCopyChallengeLink = useCallback(async () => {
+        if (!user?.id) return;
+        setChallengeCopyNotice('');
+        const origin = typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://smarter.poker';
+        let codeToCopy = effectiveChallengeCode;
+
+        if (!codeToCopy) {
+            setBusyAction('challenge_link');
+            try {
+                const headers = {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                };
+                try {
+                    const token = await getFreshAccessToken();
+                    if (token) headers.Authorization = `Bearer ${token}`;
+                } catch (_tokenErr) {
+                    // Cookie fallback handled server-side.
+                }
+                const stakeToUse = [10, 25, 50, 100].includes(Number(selectedStake))
+                    ? Number(selectedStake)
+                    : 25;
+                const resp = await fetch('/api/trivia/challenges', {
+                    method: 'POST',
+                    headers,
+                    credentials: 'include',
+                    cache: 'no-store',
+                    body: JSON.stringify({
+                        action: 'create',
+                        stakeAmount: stakeToUse,
+                        expiresMinutes: 30,
+                    }),
+                });
+                const payload = await resp.json().catch(() => ({}));
+                if (resp.ok && payload?.success === true && payload?.challenge?.challengeCode) {
+                    codeToCopy = String(payload.challenge.challengeCode).trim().toUpperCase();
+                    setLobbyChallengeCode(codeToCopy);
+                }
+            } catch (_err) {
+                // Fall back to direct stake lobby link if challenge endpoint is unavailable
+            } finally {
+                setBusyAction((prev) => (prev === 'challenge_link' ? null : prev));
+            }
+        }
+
+        const link = codeToCopy
+            ? `${origin}/hub/trivia/pvp?challenge=${encodeURIComponent(codeToCopy)}`
+            : `${origin}/hub/trivia/pvp${selectedStake ? `?stake=${encodeURIComponent(String(selectedStake))}` : ''}`;
+
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(link);
+                setChallengeCopyNotice(
+                    codeToCopy
+                        ? `Friend Challenge Link Copied (${codeToCopy}).`
+                        : 'Direct PvP Challenge Link Copied.',
+                );
+                return;
+            }
+        } catch (_clipErr) {
+            // Fall through to inline status
+        }
+        setChallengeCopyNotice(`Share Link Ready: ${link}`);
+    }, [effectiveChallengeCode, selectedStake, user?.id]);
+
     const serverState = showLobby ? 'idle' : (dto?.state || 'idle');
     const effectiveState = finishing ? 'settling' : serverState;
     const selectedQuote = quote?.stakes?.find((entry) => entry.stake === selectedStake) || null;
@@ -2034,13 +2183,29 @@ export default function PvpCompetitiveExperience({
                     <p className="trivia-pvp-copy">
                         Choose A Diamond Stake. The Server Checks Your Balance, Searches For A Human First And Commits The Stake Only When A Match Is Made.
                     </p>
-                    {activeChallenge?.challengeCode ? (
-                        <p className="trivia-pvp-notice" data-tone="info">
+                    {activeChallenge?.challengeCode || queryChallengeCode ? (
+                        <p className="trivia-pvp-notice" data-tone="info" data-pvp-challenge-banner="true">
                             {isDirectDuelPaired
-                                ? `Direct Duel Active: Loading Live Match... (${activeChallenge.challengeCode}, ${formatDiamonds(activeChallenge.stakeAmount)} Diamonds)`
-                                : `Friend Duel ${activeChallenge.challengeCode} (${formatDiamonds(activeChallenge.stakeAmount)} Diamonds). Review The Server Quote Below And Join When Ready.`}
+                                ? `Direct Duel Active: Loading Live Match... (${effectiveChallengeCode}, ${formatDiamonds(activeChallenge?.stakeAmount)} Diamonds)`
+                                : activeChallenge?.challengeCode
+                                    ? `Friend Duel ${activeChallenge.challengeCode} (${formatDiamonds(activeChallenge.stakeAmount)} Diamonds). Review The Server Quote Below And Join When Ready.`
+                                    : `Friend Challenge Link Detected (${queryChallengeCode}). Accept Below Or Review The Server Quote To Join.`}
                         </p>
                     ) : null}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
+                        <TriviaGlassAction
+                            label={busyAction === 'challenge_link' ? 'Creating Link...' : 'Copy Challenge Link'}
+                            ink="blue"
+                            data-pvp-copy-challenge-link="true"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleCopyChallengeLink()}
+                        />
+                        {challengeCopyNotice ? (
+                            <span className="tc-ink--green" role="status" aria-live="polite" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                                {challengeCopyNotice}
+                            </span>
+                        ) : null}
+                    </div>
                     <LiveNotices {...reconnectProps} />
                     {quoteLoading ? <p className="trivia-pvp-state" aria-live="polite">Loading Current Terms.</p> : null}
                     {quoteError ? (
@@ -2198,7 +2363,7 @@ export default function PvpCompetitiveExperience({
                                 data-copy-protected="true"
                                 style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
                             >
-                                <TriviaCardText text={currentQuestion.question} structured />
+                                <TriviaCardText text={currentQuestion.question} structured cardStyle="mini" />
                             </p>
                             <div
                                 className="trivia-pvp-options"
@@ -2355,6 +2520,28 @@ export default function PvpCompetitiveExperience({
                                     className="trivia-pvp-result-actions"
                                     style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}
                                 >
+                                    {Number(result?.stake) > 0 && quote?.joinsEnabled !== false ? (
+                                        <button
+                                            type="button"
+                                            className="tc-word tc-ink--green"
+                                            data-pvp-instant-rematch="true"
+                                            disabled={busyAction !== null}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '8px 14px',
+                                                border: '1px solid #4ade80',
+                                                background: '#0a1829',
+                                                color: '#4ade80',
+                                                cursor: 'pointer',
+                                                fontWeight: 700,
+                                            }}
+                                            onClick={() => void handleInstantRematch(result.stake)}
+                                        >
+                                            {busyAction === 'join'
+                                                ? 'Queueing Rematch...'
+                                                : `Instant Rematch (${formatDiamonds(result.stake)} Diamonds)`}
+                                        </button>
+                                    ) : null}
                                     <button
                                         type="button"
                                         className="tc-word tc-ink--blue"

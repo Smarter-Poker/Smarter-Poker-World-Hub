@@ -21,10 +21,26 @@ import NightlyEnteredAlertPrompt from '../../../src/components/trivia/tournament
 import NightlyKnockedOutNextSteps, { NightlyPvpShortcut } from '../../../src/components/trivia/tournaments/NightlyKnockedOutNextSteps';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
 import ClubTriviaNightsPanel from '../../../src/components/trivia/ClubTriviaNightsPanel';
-import { RoundRecapPanel, TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
+import { TournamentCommandDeck, useTournamentFrameInsets } from '../../../src/components/trivia/tournaments/TournamentLiveDeck';
 import TournamentEventSwitcher from '../../../src/components/trivia/tournaments/TournamentEventSwitcher';
 import { eventClockLabel, eventEyebrow, isNightlySlot } from '../../../src/components/trivia/tournaments/eventSlots.mjs';
-import { RoundStartSplash, TournamentCelebration, TournamentDeskSkeleton } from '../../../src/components/trivia/tournaments/TournamentLiveMoments';
+import { RoundStartSplash, TournamentDeskSkeleton } from '../../../src/components/trivia/tournaments/TournamentLiveMoments';
+const RoundRecapPanel = dynamic(
+    () => import('../../../src/components/trivia/tournaments/TournamentLiveDeck').then((mod) => mod.RoundRecapPanel),
+    { ssr: false },
+);
+const TournamentCelebration = dynamic(
+    () => import('../../../src/components/trivia/tournaments/TournamentLiveMoments').then((mod) => mod.TournamentCelebration),
+    { ssr: false },
+);
+const TournamentBracketTree = dynamic(
+    () => import('../../../src/components/trivia/tournaments/TournamentBracketTree'),
+    { ssr: false },
+);
+const TournamentHighlightsCard = dynamic(
+    () => import('../../../src/components/trivia/tournaments/TournamentHighlightsCard'),
+    { ssr: false },
+);
 const MonthlyChampionshipPanel = dynamic(
     () => import('../../../src/components/trivia/MonthlyChampionshipPanel'),
     { ssr: false },
@@ -294,7 +310,10 @@ function TournamentPageExperience({ user, authLoading }) {
     const [viewingHistoricalId, setViewingHistoricalId] = useState(null);
     const [bracketFocusToken, setBracketFocusToken] = useState(0);
     const [eliminationLeak, setEliminationLeak] = useState(null);
+    const [pvpRivalries, setPvpRivalries] = useState([]);
+    const [queuedOfflineAnswer, setQueuedOfflineAnswer] = useState(null);
 
+    const pendingOfflineAnswerRef = useRef(null);
     const bracketTouchedRef = useRef(false);
     const pendingBracketOffsetRef = useRef(0);
     const fieldRequestedForIdRef = useRef(null);
@@ -486,6 +505,8 @@ function TournamentPageExperience({ user, authLoading }) {
         autoResumeRef.current.clear();
         timeoutSentRef.current = null;
         answerNonceRef.current.clear();
+        pendingOfflineAnswerRef.current = null;
+        setQueuedOfflineAnswer(null);
     }, []);
 
     const beginTournamentAction = useCallback(() => (
@@ -1349,6 +1370,19 @@ function TournamentPageExperience({ user, authLoading }) {
             }
         } catch (error) {
             if (!canAdoptTournamentAction(actionLease)) return;
+            const isOfflineDrop = (typeof navigator !== 'undefined' && !navigator.onLine)
+                || (!online && !(error instanceof TournamentApiError));
+            if (isOfflineDrop) {
+                pendingOfflineAnswerRef.current = {
+                    tournamentId: actionLease.tournamentId,
+                    questionId,
+                    displayIndex,
+                    clientNonce: nonce,
+                };
+                setQueuedOfflineAnswer({ questionId, displayIndex });
+                setPlayError('');
+                return;
+            }
             setPlayError(displayError(error));
             if (['answer_late', 'position_out_of_order', 'question_not_open', 'session_closed', 'session_expired'].includes(error?.code)) {
                 setSelectedAnswer(null);
@@ -1361,7 +1395,60 @@ function TournamentPageExperience({ user, authLoading }) {
                 setPending('');
             }
         }
-    }, [activeQuestion, beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, pending, tournamentId]);
+    }, [activeQuestion, beginTournamentAction, canAdoptTournamentAction, hydrateSession, loadCore, online, pending, tournamentId]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const flushQueuedAnswer = () => {
+            const queued = pendingOfflineAnswerRef.current;
+            if (!queued || answerInFlightRef.current || pending) return;
+            if (queued.tournamentId !== tournamentIdRef.current) {
+                pendingOfflineAnswerRef.current = null;
+                setQueuedOfflineAnswer(null);
+                return;
+            }
+            if (queued.questionId !== activeQuestion?.id) {
+                pendingOfflineAnswerRef.current = null;
+                setQueuedOfflineAnswer(null);
+                return;
+            }
+            pendingOfflineAnswerRef.current = null;
+            setQueuedOfflineAnswer(null);
+            void submitAnswer(queued.displayIndex);
+        };
+        if (online && pendingOfflineAnswerRef.current) {
+            flushQueuedAnswer();
+        }
+        window.addEventListener('online', flushQueuedAnswer);
+        return () => window.removeEventListener('online', flushQueuedAnswer);
+    }, [activeQuestion?.id, online, pending, submitAnswer]);
+
+    const currentOpponentKey = myRun?.current?.opponent?.entrantId || myRun?.current?.opponent?.displayName || '';
+    useEffect(() => {
+        if (!signedIn || !currentOpponentKey) {
+            setPvpRivalries([]);
+            return undefined;
+        }
+        const controller = new AbortController();
+        const { signal } = controller;
+        (async () => {
+            try {
+                const res = await authedFetch('/api/trivia/pvp/rivalries?limit=12', {
+                    method: 'GET',
+                    cache: 'no-store',
+                    signal,
+                });
+                if (!res.ok || signal.aborted) return;
+                const payload = await res.json().catch(() => null);
+                if (!signal.aborted && payload?.success === true && Array.isArray(payload.rivalries)) {
+                    setPvpRivalries(payload.rivalries);
+                }
+            } catch {
+                // Non-blocking rivalry lookup; bracket tree remains authoritative.
+            }
+        })();
+        return () => controller.abort();
+    }, [currentOpponentKey, signedIn]);
 
     useTriviaKeyboardControls({
         enabled: Boolean(activeQuestion && session && pageState === 'ready'),
@@ -1410,6 +1497,10 @@ function TournamentPageExperience({ user, authLoading }) {
         // Never overwrite an unresolved answer attempt (which already owns this
         // question's clientNonce) with a synthetic skip. Read authoritative server
         // state instead so an already-recorded choice is preserved.
+        if (pendingOfflineAnswerRef.current) {
+            void refreshSession();
+            return;
+        }
         if (selectedAnswer !== null || Boolean(playError)) {
             void refreshSession();
             return;
@@ -1421,6 +1512,10 @@ function TournamentPageExperience({ user, authLoading }) {
         setSelectedAnswer(null);
         timeoutSentRef.current = null;
         lastHeartbeatSecRef.current = null;
+        if (pendingOfflineAnswerRef.current && pendingOfflineAnswerRef.current.questionId !== activeQuestion?.id) {
+            pendingOfflineAnswerRef.current = null;
+            setQueuedOfflineAnswer(null);
+        }
         if (activeQuestion?.id) {
             try { questionSpotlightDeal(); } catch (_err) { /* audio optional */ }
         }
@@ -1711,7 +1806,15 @@ function TournamentPageExperience({ user, authLoading }) {
             );
         }
         if (activeTab === 'results') {
-            return <TournamentResults results={results} summary={summary} loading={loading.results} error={errors.results} onPage={offset => loadResults(offset)} onRetry={() => loadResults(results?.offset || 0)} />;
+            return (
+                <>
+                    <TournamentHighlightsCard
+                        tournamentId={tournamentId}
+                        settled={tournament?.state === 'settled'}
+                    />
+                    <TournamentResults results={results} summary={summary} loading={loading.results} error={errors.results} onPage={offset => loadResults(offset)} onRetry={() => loadResults(results?.offset || 0)} />
+                </>
+            );
         }
         if (activeTab === 'championship') {
             return <MonthlyChampionshipPanel />;
@@ -1745,22 +1848,37 @@ function TournamentPageExperience({ user, authLoading }) {
             return <TournamentHistory history={history} loading={loading.history} error={errors.history} signedIn={signedIn} pending={pending === 'history-receipt'} onSignIn={signIn} onOpenReceipt={openHistoricalReceipt} onPage={offset => loadHistory(offset)} onRetry={() => loadHistory(history?.offset || 0)} />;
         }
         return (
-            <TournamentBracketViewport
-                tournamentId={tournamentId}
-                bracket={bracket}
-                summary={summary}
-                myRun={myRun}
-                loading={loading.bracket}
-                error={errors.bracket}
-                round={bracketRound}
-                query={bracketQuery}
-                onQuery={setBracketQuery}
-                onRound={selectRound}
-                onPage={offset => loadBracket(offset)}
-                onRetry={() => loadBracket(bracket?.offset || 0)}
-                focusToken={bracketFocusToken}
-                onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
-            />
+            <>
+                {myRun?.entered ? (
+                    <TournamentBracketTree
+                        tournament={tournament}
+                        summary={summary}
+                        myRun={myRun}
+                        currentMatch={currentMatch}
+                        bracket={bracket}
+                        session={session}
+                        rivalries={pvpRivalries}
+                        onSelectRound={selectRound}
+                        onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
+                    />
+                ) : null}
+                <TournamentBracketViewport
+                    tournamentId={tournamentId}
+                    bracket={bracket}
+                    summary={summary}
+                    myRun={myRun}
+                    loading={loading.bracket}
+                    error={errors.bracket}
+                    round={bracketRound}
+                    query={bracketQuery}
+                    onQuery={setBracketQuery}
+                    onRound={selectRound}
+                    onPage={offset => loadBracket(offset)}
+                    onRetry={() => loadBracket(bracket?.offset || 0)}
+                    focusToken={bracketFocusToken}
+                    onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
+                />
+            </>
         );
     }
 
@@ -1907,6 +2025,16 @@ function TournamentPageExperience({ user, authLoading }) {
                                 headerAction={tournamentHelpAction}
                             >
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Your Answer State Remains On The Server. Reconnect And Resume Before Sending Another Action." tone="red" role="alert" /> : null}
+                                {queuedOfflineAnswer ? (
+                                    <div data-offline-answer-queued="true">
+                                        <TournamentStateBanner
+                                            title="Reconnecting - Answer Queued"
+                                            message="Your Selected Answer Is Safely Queued And Will Submit Automatically The Moment Your Connection Returns."
+                                            tone="blue"
+                                            role="status"
+                                        />
+                                    </div>
+                                ) : null}
                                 <TournamentQuestionStage
                                     session={session}
                                     question={activeQuestion}
@@ -2103,6 +2231,14 @@ function TournamentPageExperience({ user, authLoading }) {
                                     />
                                 </div>
                                 </div>
+                                {tournament?.state === 'settled' && activeTab !== 'results' ? (
+                                    <div style={{ marginTop: '12px' }}>
+                                        <TournamentHighlightsCard
+                                            tournamentId={tournamentId}
+                                            settled
+                                        />
+                                    </div>
+                                ) : null}
                                 {signedIn && (canShareResult || reviewableHistoryRounds.length > 0) ? (
                                     <div className="tt-actions" style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                                         {canShareResult ? (

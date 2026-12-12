@@ -26,6 +26,7 @@ import TriviaQuestionProgress from './TriviaQuestionProgress';
 import TriviaNetworkBanner from './TriviaNetworkBanner';
 import ReportQuestionButton from './ReportQuestionButton';
 import { isCardOnlyHandOption } from '../../lib/trivia/pokerCardText.mjs';
+import { isValidTriviaUuid } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
 import * as audio from '../../lib/trivia/triviaAudio';
@@ -202,6 +203,9 @@ export default function TriviaGame({
     // ══ NEW: Audio mute ══
     const [muted, setMuted] = useState(audio.isMuted());
 
+    // ══ Live Community Split (fail-open silent when unavailable or <25 answers) ══
+    const [communitySplits, setCommunitySplits] = useState({});
+
     const startTimeRef = useRef(Date.now());
     const gameContainerRef = useRef(null);
     const opponentDataRef = useRef({ score: null, name: null });
@@ -374,6 +378,38 @@ export default function TriviaGame({
         preloadTriviaDeckAhead(questions, currentIndex);
     }, [questions, currentIndex]);
 
+    // Batch-fetch live community answer splits (<=25 valid UUIDs) fail-open silently.
+    useEffect(() => {
+        if (!Array.isArray(questions) || questions.length === 0) {
+            setCommunitySplits({});
+            return undefined;
+        }
+        const validIds = Array.from(new Set(
+            questions
+                .map((q) => (typeof q?.id === 'string' ? q.id.trim().toLowerCase() : ''))
+                .filter((id) => isValidTriviaUuid(id)),
+        )).slice(0, 25);
+        if (validIds.length === 0) {
+            setCommunitySplits({});
+            return undefined;
+        }
+        const controller = new AbortController();
+        fetch(`/api/trivia/community-split?ids=${encodeURIComponent(validIds.join(','))}`, {
+            method: 'GET',
+            signal: controller.signal,
+        })
+            .then((resp) => (resp.ok ? resp.json() : null))
+            .then((payload) => {
+                if (!controller.signal.aborted && payload?.ok === true && payload.splits && typeof payload.splits === 'object') {
+                    setCommunitySplits(payload.splits);
+                }
+            })
+            .catch(() => {
+                // Fail-open silent when offline or unavailable.
+            });
+        return () => controller.abort();
+    }, [questions]);
+
     // Auto-complete game when timer expires (arcade mode).
     // Phase 67: completedRef guard prevents double-onComplete race. Race
     // scenario: user clicks answer at 1s left → selectAnswer auto-advances
@@ -420,6 +456,7 @@ export default function TriviaGame({
     // one. Factored out so the server path replays exactly the same effects
     // once the verdict arrives instead of duplicating this block.
     const applyVerdict = (correct, index, newAnswers) => {
+        audio.playCardSnap();
         setQuestionOutcomes((prev) => {
             const next = [...prev];
             next[currentIndex] = correct ? 'correct' : 'wrong';
@@ -651,6 +688,7 @@ export default function TriviaGame({
                 opponentName: opponentDataRef.current.name,
             });
         } else {
+            audio.playChipRiffle();
             audio.questionSpotlightDeal();
             triggerTriviaHaptic('deal');
             setCurrentIndex(prev => prev + 1);
@@ -782,6 +820,16 @@ export default function TriviaGame({
         onAdvance: advanceQuestion,
     });
 
+    const triggerReportButton = (container) => {
+        if (!enableReport || !currentQuestion?.id) return false;
+        const reportBtn = container?.querySelector?.('.trivia-coaching-actions button, .trivia-game__actions button[aria-label*="Report"], [data-report-question-btn="true"]');
+        if (reportBtn && !reportBtn.disabled) {
+            reportBtn.click();
+            return true;
+        }
+        return false;
+    };
+
     const isCorrectReveal = !isArcadeMode
         && canAdvanceQuestion
         && revealedCorrectIndex !== null
@@ -805,6 +853,33 @@ export default function TriviaGame({
         if (e.key === 'Escape' && cashOutBtnRef.current) {
             e.preventDefault();
             cashOutBtnRef.current.focus();
+            return;
+        }
+        if ((e.key === 'r' || e.key === 'R') && triggerReportButton(gameContainerRef.current)) {
+            e.preventDefault();
+        }
+    };
+
+    const onRevealKeyDown = (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const target = e.target;
+        if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+        if (target?.closest?.('[role="dialog"][aria-modal="true"]:not([data-reveal-dialog="true"])')) return;
+        if (e.key === 'm' || e.key === 'M') {
+            e.preventDefault();
+            audio.toggleMute();
+            return;
+        }
+        if ((e.key === 'r' || e.key === 'R') && triggerReportButton(e.currentTarget)) {
+            e.preventDefault();
+            return;
+        }
+        if (!isArcadeMode && canAdvanceQuestion && (e.key === 'Enter' || e.key === ' ')) {
+            const interactive = target?.closest?.('button:not(:disabled), a, summary');
+            if (!interactive) {
+                e.preventDefault();
+                advanceQuestion();
+            }
         }
     };
 
@@ -1139,7 +1214,7 @@ export default function TriviaGame({
                             }}
                             inlineFoot={typeof onLeaveAndSave === 'function'}
                         >
-                            <div className="trivia-reveal-modal-body" data-reveal-modal="true">
+                            <div className="trivia-reveal-modal-body" data-reveal-modal="true" onKeyDown={onRevealKeyDown}>
                                 {correctOptionText && (
                                     <ul className="tc-rows">
                                         <li className="tc-row">
@@ -1166,6 +1241,68 @@ export default function TriviaGame({
                                         />
                                     </div>
                                 )}
+                                {(() => {
+                                    const qidKey = typeof currentQuestion?.id === 'string'
+                                        ? currentQuestion.id.trim().toLowerCase()
+                                        : '';
+                                    const split = qidKey ? communitySplits[qidKey] : null;
+                                    if (!split || !(Number(split.totalAnswers) >= 25)) return null;
+                                    const pcts = Array.isArray(split.optionPcts) ? split.optionPcts : [];
+                                    let topIdx = 0;
+                                    let topPct = -1;
+                                    pcts.forEach((p, idx) => {
+                                        const val = Number(p) || 0;
+                                        if (val > topPct) {
+                                            topPct = val;
+                                            topIdx = idx;
+                                        }
+                                    });
+                                    const topLetter = String.fromCharCode(65 + topIdx);
+                                    return (
+                                        <div
+                                            data-community-split="true"
+                                            aria-label="Live Community Answer Split"
+                                            style={{
+                                                padding: '10px 12px',
+                                                borderRadius: '8px',
+                                                border: '1px solid #243951',
+                                                background: '#040d18',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: '6px',
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px' }}>
+                                                <strong className="tc-ink--cyan">
+                                                    {topPct >= 0
+                                                        ? `${Math.round(topPct)}% Of Players Picked ${topLetter}`
+                                                        : `Field: ${Math.round(Number(split.correctPct) || 0)}% Correct`}
+                                                </strong>
+                                                <span className="tc-ink--silver">
+                                                    Field: {Math.round(Number(split.correctPct) || 0)}% Correct ({split.totalAnswers} Answers)
+                                                </span>
+                                            </div>
+                                            {pcts.length > 0 ? (
+                                                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pcts.length}, minmax(0, 1fr))`, gap: '6px' }}>
+                                                    {pcts.map((pct, idx) => {
+                                                        const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                                                        const isTop = idx === topIdx;
+                                                        return (
+                                                            <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px' }}>
+                                                                <span className={isTop ? 'tc-ink--cyan' : 'tc-ink--muted'} style={{ fontWeight: 700 }}>
+                                                                    {String.fromCharCode(65 + idx)}: {clamped}%
+                                                                </span>
+                                                                <div style={{ height: '5px', borderRadius: '999px', background: '#0e2236', overflow: 'hidden' }} aria-hidden="true">
+                                                                    <div style={{ width: `${Math.max(4, clamped)}%`, height: '100%', background: isTop ? '#86daff' : '#1981ec' }} />
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    );
+                                })()}
                                 {enableReport && currentQuestion?.id ? (
                                     <div className="trivia-coaching-actions">
                                         <ReportQuestionButton

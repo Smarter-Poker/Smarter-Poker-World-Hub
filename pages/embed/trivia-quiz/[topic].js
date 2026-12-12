@@ -11,6 +11,8 @@ import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill'
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import useTriviaPreferenceRuntime from '../../../src/hooks/useTriviaPreferenceRuntime';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
+import { saveGuestQuizHandoff } from '../../../src/lib/trivia/guestQuizHandoff.mjs';
+import { cacheOfflineQuizTopic } from '../../../src/lib/trivia/offlineQuizCache.mjs';
 import { getPublicQuizTopic } from '../../../src/lib/trivia/publicQuizTopics.mjs';
 
 const EMBED_QUESTION_COUNT = 3;
@@ -21,6 +23,7 @@ export async function getServerSideProps({ params, res }) {
         return { notFound: true };
     }
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return {
         props: {
             topic: {
@@ -45,6 +48,31 @@ export default function EmbedTriviaQuizWidget({ topic }) {
         setAnswers({});
         setActiveIndex(0);
     }, [topic?.slug]);
+
+    useEffect(() => {
+        if (topic?.slug) {
+            cacheOfflineQuizTopic(topic);
+        }
+    }, [topic]);
+
+    const questionList = Array.isArray(topic?.questions) ? topic.questions : [];
+    const answeredForHandoff = questionList.filter((q) => Object.prototype.hasOwnProperty.call(answers, q.id)).length;
+    const correctForHandoff = questionList.reduce(
+        (sum, q) => sum + (answers[q.id] === q.correctIndex ? 1 : 0),
+        0,
+    );
+    const completedForHandoff = questionList.length > 0 && answeredForHandoff === questionList.length;
+
+    useEffect(() => {
+        if (!completedForHandoff || !topic?.slug) return;
+        saveGuestQuizHandoff({
+            topicSlug: topic.slug,
+            topicTitle: topic.title,
+            score: correctForHandoff,
+            total: questionList.length,
+            source: 'embed_quiz',
+        });
+    }, [completedForHandoff, topic?.slug, topic?.title, correctForHandoff, questionList.length]);
 
     if (!topic) return null;
 
@@ -328,11 +356,30 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                             color: '#f2f7ff',
                             fontSize: '13px',
                             fontWeight: 700,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
                         }}
                     >
-                        {correctCount === total
-                            ? `Perfect ${correctCount}/${total}! Ready For All 5 Questions And Tonight's 8 PM CT Nightly.`
-                            : `Mini Quiz Complete: ${correctCount}/${total} Correct. Take The Full 5-Question Quiz Below.`}
+                        <span>
+                            {correctCount === total
+                                ? `Perfect ${correctCount}/${total}! Ready For All 5 Questions And Tonight's 8 PM CT Nightly.`
+                                : `Mini Quiz Complete: ${correctCount}/${total} Correct. Take The Full 5-Question Quiz Below.`}
+                        </span>
+                        <a
+                            href="https://smarter.poker/auth/login?redirect=/hub/trivia/daily"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-guest-quiz-handoff-cta="true"
+                            style={{
+                                color: '#86daff',
+                                textDecoration: 'underline',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {`Save Your ${correctCount}/${total} Score & Start Your Daily Streak`}
+                        </a>
                     </div>
                 ) : null}
 

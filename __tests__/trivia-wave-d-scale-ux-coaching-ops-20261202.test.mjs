@@ -243,7 +243,7 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
     assert.equal(opts.timeoutMs, 8000);
     assert.throws(() => parsePreflightArgs(['--base=javascript:alert(1)']));
     const specs = buildPreflightSpecs('https://smarter.poker');
-    assert.equal(specs.length, 10);
+    assert.equal(specs.length, 14);
 
     const mockFetch = async (url) => {
         if (url.includes('/api/health')) {
@@ -285,6 +285,20 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
                 headers: { 'content-type': 'application/xml' },
             });
         }
+        if (url.includes('/embed/trivia-quiz/')) {
+            return new Response('<div data-trivia-embed-widget="true"></div>', {
+                status: 200,
+                headers: { 'content-security-policy': "frame-ancestors *" },
+            });
+        }
+        if (url.includes('/api/ai/trivia')) {
+            return new Response(JSON.stringify({ ok: true, sample: 'A♠ K♠ on Q♠ J♠ 2♣ 7♦' }), { status: 200 });
+        }
+        if (url.includes('/api/trivia/quiz-feed.json')) {
+            return new Response(JSON.stringify({
+                items: Array.from({ length: 32 }, (_, idx) => ({ id: `t-${idx}`, summary: 'Summary' })),
+            }), { status: 200 });
+        }
         if (url.endsWith('/hub/trivia/quiz')) {
             return new Response('<html><script type="application/ld+json">{"@type":"CollectionPage","ItemList":true}</script></html>', { status: 200 });
         }
@@ -295,5 +309,5 @@ test('D4: High-confidence bulk re-tiers, Smarter Horse realism & 7-day funnel sc
     };
     const report = await runPreflightChecks({ base: 'https://smarter.poker', fetchImpl: mockFetch });
     assert.equal(report.ok, true);
-    assert.equal(report.passedCount, 10);
+    assert.equal(report.passedCount, 14);
 });
