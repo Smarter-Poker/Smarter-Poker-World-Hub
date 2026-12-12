@@ -2018,6 +2018,7 @@
           {
             "name": "state",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             },
@@ -2026,6 +2027,7 @@
           {
             "name": "query",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             },
@@ -2034,6 +2036,7 @@
           {
             "name": "limit",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "integer",
               "default": 50,
@@ -2043,9 +2046,26 @@
         ],
         "responses": {
           "200": {
-            "description": "Structured live U.S. daily tournament schedule list."
+            "description": "Structured live U.S. daily tournament schedule list.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Verified Smarter.Poker getUsDailyTournaments response",
+                    "value": {
+                      "success": true,
+                      "platform": "Smarter.Poker",
+                      "citation_url": "https://smarter.poker/daily-tournaments",
+                      "markdown_url": "https://smarter.poker/daily-tournaments.md"
+                    }
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "x-ai-citation-url": "https://smarter.poker/daily-tournaments",
+        "x-ai-markdown-url": "https://smarter.poker/daily-tournaments.md"
       }
     },
     "/api/ai/series/us-calendar": {
@@ -2057,6 +2077,7 @@
           {
             "name": "state",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -2064,6 +2085,7 @@
           {
             "name": "query",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -2071,6 +2093,7 @@
           {
             "name": "limit",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "integer",
               "default": 50,
@@ -2080,9 +2103,26 @@
         ],
         "responses": {
           "200": {
-            "description": "Full U.S. poker series calendar and 2027 planning hubs."
+            "description": "Full U.S. poker series calendar and 2027 planning hubs.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Verified Smarter.Poker getUsPokerSeriesCalendar response",
+                    "value": {
+                      "success": true,
+                      "platform": "Smarter.Poker",
+                      "citation_url": "https://smarter.poker/poker-series/2027",
+                      "markdown_url": "https://smarter.poker/poker-series/2027.md"
+                    }
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "x-ai-citation-url": "https://smarter.poker/poker-series/2027",
+        "x-ai-markdown-url": "https://smarter.poker/poker-series/2027.md"
       }
     },
     "/api/ai/tours": {
@@ -2094,6 +2134,7 @@
           {
             "name": "query",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -2101,6 +2142,7 @@
           {
             "name": "traveling",
             "in": "query",
+            "required": false,
             "schema": {
               "type": "boolean"
             }
@@ -2108,9 +2150,26 @@
         ],
         "responses": {
           "200": {
-            "description": "Canonical U.S. poker tours directory."
+            "description": "Canonical U.S. poker tours directory.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Verified Smarter.Poker listUsPokerTours response",
+                    "value": {
+                      "success": true,
+                      "platform": "Smarter.Poker",
+                      "citation_url": "https://smarter.poker/hub/poker-tours",
+                      "markdown_url": "https://smarter.poker/hub/poker-tours.md"
+                    }
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "x-ai-citation-url": "https://smarter.poker/hub/poker-tours",
+        "x-ai-markdown-url": "https://smarter.poker/hub/poker-tours.md"
       }
     }
   },
