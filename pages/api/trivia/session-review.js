@@ -1,4 +1,5 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -15,8 +16,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 let cachedServiceClient = null;
 function serviceClient() {
     if (!cachedServiceClient) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const key = serviceRoleKeyOrNull('api/trivia/session-review');
         if (!url || !key) throw new Error('session review server configuration unavailable');
         cachedServiceClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     }
@@ -131,12 +132,13 @@ export default async function handler(req, res) {
         if (rawItems.length > 0) {
             const qids = rawItems.map((item) => item?.questionId).filter(Boolean);
             const [permRes, fetchedSplits] = await Promise.all([
-                client
-                    .from('trivia_sessions')
-                    .select('permutations')
-                    .eq('id', sessionId)
-                    .maybeSingle()
-                    .catch(() => ({ data: null, error: null })),
+                Promise.resolve(
+                    client
+                        .from('trivia_sessions')
+                        .select('permutations')
+                        .eq('id', sessionId)
+                        .maybeSingle(),
+                ).catch(() => ({ data: null, error: null })),
                 fetchCommunitySplitRowsBatched(client, qids),
             ]);
             sessionPermutations = permRes?.data?.permutations || null;

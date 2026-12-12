@@ -213,6 +213,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         }
         setRematchDraft({
             stake: validStake ?? 25,
+            matchId: typeof request.matchId === 'string' && request.matchId.trim() ? request.matchId.trim() : null,
             opponentId: typeof request.opponentId === 'string' && request.opponentId.trim() ? request.opponentId.trim() : null,
             opponentName,
             requestedAt: Date.now(),

@@ -17,7 +17,8 @@ export function escapeFeedXml(value) {
 
 export function buildQuizFeedJson(topics = listPublicQuizTopics(), { nowMs = Date.now() } = {}) {
     const list = Array.isArray(topics) ? topics : [];
-    const dayIndex = Math.floor(nowMs / 86_400_000) % Math.max(1, list.length);
+    const safeNowMs = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const dayIndex = Math.abs(Math.floor(safeNowMs / 86_400_000)) % Math.max(1, list.length);
     const featured = list[dayIndex] || list[0] || null;
 
     const items = list.map((topic) => {

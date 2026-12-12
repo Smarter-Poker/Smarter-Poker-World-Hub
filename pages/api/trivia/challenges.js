@@ -1,4 +1,5 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -15,8 +16,8 @@ const ALLOWED_STAKES = new Set([10, 25, 50, 100]);
 let cachedServiceClient = null;
 function serviceClient() {
     if (!cachedServiceClient) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const key = serviceRoleKeyOrNull('api/trivia/challenges');
         if (!url || !key) throw new Error('trivia challenges server configuration unavailable');
         cachedServiceClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     }
@@ -260,16 +261,17 @@ export default async function handler(req, res) {
 
             const pvpHandoff = buildPvpHandoff(data.challenge, data.pvpHandoff);
             const challengeCode = data.challenge?.challengeCode || pvpHandoff?.challengeCode || null;
+            const resolvedMatchId = data.challenge?.matchId || pvpHandoff?.matchId || matchId;
             const rematchSignal = {
-                type: 'state_change',
+                type: 'pvp_rematch_invite',
                 entityId: data.challenge?.id || challengeCode || matchId,
                 state: 'open',
                 action: 'rematch',
                 challengeCode,
-                stakeAmount,
+                matchId: resolvedMatchId,
                 fromMatchId: matchId,
-                challengerId: user.id,
-                challengedUserId: opponentId,
+                stakeAmount,
+                updatedAt: new Date().toISOString(),
             };
             await emitTriviaRealtimeBroadcasts([
                 {

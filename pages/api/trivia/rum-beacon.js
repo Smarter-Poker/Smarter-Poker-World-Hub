@@ -45,8 +45,13 @@ function parseBody(rawBody) {
 
 function validateOptionalMetric(value, max) {
     if (value === null || value === undefined) return { ok: true, value: null };
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
         return { ok: false, value: null };
+    }
+    // Drop out-of-range individual vitals (e.g. backgrounded-tab LCP > 120s or
+    // anomalous CLS > 50) without discarding valid sibling metrics/apiLatencies.
+    if (value < 0 || value > max) {
+        return { ok: true, value: null, dropped: true };
     }
     return { ok: true, value };
 }
@@ -110,6 +115,14 @@ export default async function handler(req, res) {
         const apiLatencies = validateApiLatencies(body.apiLatencies);
 
         if (!lcp.ok || !inp.ok || !cls.ok || !apiLatencies.ok) {
+            return res.status(400).json({ error: 'invalid_metrics' });
+        }
+
+        const hasAnyValidSample = lcp.value !== null
+            || inp.value !== null
+            || cls.value !== null
+            || apiLatencies.value.length > 0;
+        if (!hasAnyValidSample) {
             return res.status(400).json({ error: 'invalid_metrics' });
         }
 

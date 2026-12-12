@@ -24,6 +24,20 @@ import { loadDailyLeaderboard } from '../../../src/lib/trivia/dailyLeaderboardHe
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+function parseLimit(raw) {
+    if (raw === undefined || raw === null || raw === '') return 50;
+    const parsed = Number.parseInt(String(raw), 10);
+    if (!Number.isFinite(parsed)) return 50;
+    return Math.min(100, Math.max(1, parsed));
+}
+
+function parseOffset(raw) {
+    if (raw === undefined || raw === null || raw === '') return 0;
+    const parsed = Number.parseInt(String(raw), 10);
+    if (!Number.isFinite(parsed)) return 0;
+    return Math.min(5000, Math.max(0, parsed));
+}
+
 let cachedServiceClient = null;
 function getServiceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
@@ -52,11 +66,16 @@ export default async function handler(req, res) {
     }
 
     const rawDate = typeof req.query?.date === 'string' ? req.query.date.trim() : '';
-    if (rawDate && !DATE_RE.test(rawDate)) {
-        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
-        return res.status(400).json({ ok: false, success: false, error: 'invalid_date_format' });
+    if (rawDate) {
+        const parsed = DATE_RE.test(rawDate) ? new Date(`${rawDate}T00:00:00Z`) : null;
+        if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== rawDate) {
+            res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+            return res.status(400).json({ ok: false, success: false, error: 'invalid_date_format' });
+        }
     }
     const playDate = rawDate || getTodayCST();
+    const limit = parseLimit(req.query?.limit);
+    const offset = parseOffset(req.query?.offset);
 
     const sb = getServiceClient();
     if (!sb) {
@@ -79,7 +98,7 @@ export default async function handler(req, res) {
             if (user?.id) viewerId = user.id;
         }
 
-        const result = await loadDailyLeaderboard(sb, playDate, viewerId, 50);
+        const result = await loadDailyLeaderboard(sb, playDate, viewerId, limit, offset);
         if (!result.ok) {
             try { reportApiError(result.error, { route: 'trivia/daily-leaderboard', playDate }); } catch (_) {}
             res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -101,6 +120,8 @@ export default async function handler(req, res) {
             ok: true,
             success: true,
             date: playDate,
+            limit,
+            offset,
             totalFinishers: result.snapshot.totalFinishers,
             medianScore: result.snapshot.medianScore,
             meanAccuracyPct: result.snapshot.meanAccuracyPct,

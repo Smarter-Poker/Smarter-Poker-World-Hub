@@ -51,20 +51,16 @@ export async function recordPlayAttempt(sb, action, input, userId, built, outcom
     if (!tournamentId) return;
     // Always record every `open` attempt and every failed/refused/thrown `view`
     // attempt. Deduplicate only redundant successful mid-round `view` polls
-    // within 60 seconds so hot polling never multiplies DB writes while still
-    // recording presence for no-show review.
+    // within 60 seconds (scoped per round) so hot polling never multiplies DB
+    // writes while still recording presence for no-show review.
+    let dedupKey = null;
     if (playAction === 'view' && outcome === 'ok') {
         const now = Date.now();
-        const dedupKey = `${tournamentId}:${userId}`;
+        dedupKey = `${tournamentId}:${built?._projectedRound ?? 'unknown'}:${userId}`;
         const lastRecordedAt = recentOkViewAttempts.get(dedupKey);
         if (lastRecordedAt !== undefined && now - lastRecordedAt < OK_VIEW_ATTEMPT_DEDUP_MS) {
             return;
         }
-        if (recentOkViewAttempts.size >= MAX_OK_VIEW_DEDUP_KEYS) {
-            const oldestKey = recentOkViewAttempts.keys().next().value;
-            if (oldestKey !== undefined) recentOkViewAttempts.delete(oldestKey);
-        }
-        recentOkViewAttempts.set(dedupKey, now);
     }
     try {
         const { error } = await sb.rpc('trivia_tournament_record_play_attempt_v1', {
@@ -73,7 +69,15 @@ export async function recordPlayAttempt(sb, action, input, userId, built, outcom
             p_play_action: playAction,
             p_outcome: String(outcome || 'unknown').slice(0, 64),
         });
-        if (error) console.warn('[trivia nightly] play attempt not recorded:', error.message || error);
+        if (error) {
+            console.warn('[trivia nightly] play attempt not recorded:', error.message || error);
+        } else if (dedupKey) {
+            if (recentOkViewAttempts.size >= MAX_OK_VIEW_DEDUP_KEYS) {
+                const oldestKey = recentOkViewAttempts.keys().next().value;
+                if (oldestKey !== undefined) recentOkViewAttempts.delete(oldestKey);
+            }
+            recentOkViewAttempts.set(dedupKey, Date.now());
+        }
     } catch (e) {
         console.warn('[trivia nightly] play attempt not recorded:', e?.message || e);
     }
@@ -135,13 +139,19 @@ export async function runNightlyAction(action, req, res, sb) {
         return res.status(500).json({ success: false, error: 'internal_error' });
     }
     const projected = projectNightlyDto(action, data);
+    if (built && typeof built === 'object') {
+        built._projectedRound = projected?.round ?? null;
+    }
     await recordPlayAttempt(sb, action, input, user?.id, built, 'ok');
     if (isPublicEdgeCacheable) {
         res.setHeader('Cache-Control', 'public, s-maxage=3, stale-while-revalidate=10');
         res.setHeader('Vary', 'Authorization, Cookie');
     }
     if (action === 'enter' || action === 'play') {
-        const tournamentId = built.args?.p_tournament_id || projected?.tournament?.id || null;
+        const tournamentId = built.args?.p_tournament_id
+            || projected?.tournament?.tournamentId
+            || projected?.tournament?.id
+            || null;
         if (tournamentId) {
             const playAction = typeof input?.playAction === 'string'
                 ? input.playAction.trim().toLowerCase()

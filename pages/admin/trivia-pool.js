@@ -2361,6 +2361,7 @@ export default function TriviaPoolDashboard({
                     <section className="sd-panel" style={{ padding: 20 }}>
                         <AdminTelemetryAndDigestPanel
                             fetchWithAuth={adminPanelFetchWithAuth}
+                            onMutated={refreshPoolStatus}
                         />
                     </section>
                 )}

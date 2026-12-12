@@ -1037,8 +1037,8 @@ export default function TriviaOperationsPage() {
                 </Panel>
             ) : null}
 
-            <Panel title="Nightly Show-Up Report">
-                <NightlyShowUpPanel />
+            <Panel title="Matinee & Nightly Show-Up Report">
+                <NightlyShowUpPanel fetchWithAuth={fetchWithTokenRefresh} />
             </Panel>
 
             <Panel title="Next seven nightly events">

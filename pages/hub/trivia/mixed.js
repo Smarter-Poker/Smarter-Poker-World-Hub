@@ -37,10 +37,12 @@ import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import {
     isTriviaAutoAdvanceEnabled,
     isTriviaScreenShakeEnabled,
+    notifyTriviaPreferenceRuntime,
     TRIVIA_PREFERENCES_EVENT,
     TRIVIA_RUNTIME_SETTINGS_KEY,
 } from '../../../src/hooks/useTriviaPreferenceRuntime';
-import { recordSpacedReviewOutcome } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import { recordWrongAnswerIntoSpacedRepetition } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
@@ -152,9 +154,25 @@ export default function MixedModePage() {
     // once the server verdict arrives.
     const trivia = useTriviaQuestion(questions[currentQuestionIndex]);
     const { selectedAnswer, showResult } = trivia;
+    const [settings, setSettings] = useState({ timerEnabled: true, autoAdvanceOnCorrect: false });
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
 
     // TRAIN-WIRE-TRIVIA-TIMER-2 - first shared shot-clock hook adopter
-    const timer = useTriviaTimer({ initialTime: 24, showResult: trivia.showResult, gameState, onTimeout: handleTimeout });
+    const timer = useTriviaTimer({
+        initialTime: 24,
+        showResult: trivia.showResult || settings.timerEnabled === false,
+        gameState: settings.timerEnabled === false ? 'paused' : gameState,
+        onTimeout: handleTimeout,
+    });
+
+    const resetShotClock = () => {
+        if (settingsRef.current?.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            return;
+        }
+        timer.resetTimer();
+    };
 
     // Per-category stats for current session
     const [categoryStats, setCategoryStats] = useState(emptyCategoryStats);
@@ -186,7 +204,6 @@ export default function MixedModePage() {
     const advanceTimeoutRef = useRef(null);
     const shareStatusTimeoutRef = useRef(null);
     const [shareStatus, setShareStatus] = useState('');
-    const [settings, setSettings] = useState({ timerEnabled: true, autoAdvanceOnCorrect: false });
     const streakRef = useRef(0);
     const lastHeartbeatTickRef = useRef(null);
     const reduceMotion = usePhase9ReducedMotion();
@@ -233,7 +250,14 @@ export default function MixedModePage() {
     }, []);
 
     useEffect(() => {
-        if (gameState !== 'playing' || !timer.isTimerRunning || showResult || timer.timeLeft <= 0) {
+        if (settings.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            lastHeartbeatTickRef.current = null;
+        }
+    }, [settings.timerEnabled, timer.setIsTimerRunning]);
+
+    useEffect(() => {
+        if (settings.timerEnabled === false || gameState !== 'playing' || !timer.isTimerRunning || showResult || timer.timeLeft <= 0) {
             lastHeartbeatTickRef.current = null;
             return;
         }
@@ -241,7 +265,7 @@ export default function MixedModePage() {
             lastHeartbeatTickRef.current = timer.timeLeft;
             triviaAudio.clockHeartbeatTick(timer.timeLeft);
         }
-    }, [gameState, timer.isTimerRunning, showResult, timer.timeLeft]);
+    }, [settings.timerEnabled, gameState, timer.isTimerRunning, showResult, timer.timeLeft]);
 
     useEffect(() => {
         // Wait for AvatarContext to resolve — with an empty dep array this
@@ -431,7 +455,7 @@ export default function MixedModePage() {
                 // Keep pendingAnswerRef locked to the originally tapped option so retries stay binding.
                 trivia.setSelectedAnswer(null);
                 answerLockRef.current = false;
-                if (timer.timeLeft > 0) timer.setIsTimerRunning(true);
+                if (settingsRef.current?.timerEnabled !== false && timer.timeLeft > 0) timer.setIsTimerRunning(true);
                 setAnswerError('Could Not Submit That Answer. Tap Again To Retry Your Locked Choice.');
             }
         } finally {
@@ -445,13 +469,13 @@ export default function MixedModePage() {
         timer.setIsTimerRunning(false);
         setVerdict(v);
         trivia.setShowResult(true);
-        recordAnswer(q, displayIndex, v?.wasCorrect === true);
+        recordAnswer(q, displayIndex, v?.wasCorrect === true, v);
         if (v?.wasCorrect === true && (settings.autoAdvanceOnCorrect === true || isTriviaAutoAdvanceEnabled())) {
             advanceOrFinish(operationScope);
         }
     }
 
-    function recordAnswer(q, displayIndex, wasCorrect) {
+    function recordAnswer(q, displayIndex, wasCorrect, verdictObj = null) {
         const category = q.displayCategory || 'poker_history';
         setCategoryStats(prev => ({
             ...prev,
@@ -481,22 +505,8 @@ export default function MixedModePage() {
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(totalCorrect);
             if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
-            if (userId && q?.id) {
-                recordSpacedReviewOutcome(userId, q.id, false);
-            }
-            if (q?.id) {
-                const srsToken = accessToken || getAccessToken();
-                if (srsToken) {
-                    fetch('/api/trivia/study-srs', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Authorization: `Bearer ${srsToken}`,
-                        },
-                        credentials: 'include',
-                        body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
-                    }).catch(() => {});
-                }
+            if (!verdictObj?.voided && userId && isValidTriviaUuid(q?.id)) {
+                recordWrongAnswerIntoSpacedRepetition(userId, q.id, accessToken || getAccessToken());
             }
         }
     }
@@ -517,7 +527,7 @@ export default function MixedModePage() {
             setVerdict(null);
             trivia.reset();
             answerLockRef.current = false;
-            timer.resetTimer();
+            resetShotClock();
         }
     }
 
@@ -539,7 +549,7 @@ export default function MixedModePage() {
                 setVerdict(null);
                 trivia.reset();
                 answerLockRef.current = false;
-                timer.resetTimer();
+                resetShotClock();
             }
         }, 1200);
     }
@@ -625,7 +635,7 @@ export default function MixedModePage() {
             setSettlementResult(null);
             answerLockRef.current = false;
             trivia.reset();
-            timer.resetTimer();
+            resetShotClock();
 
             if (projection.complete) {
                 await finishGame({ roster: resumedQuestions, recordedAnswers: restoredAnswers });
@@ -721,7 +731,7 @@ export default function MixedModePage() {
         streakRef.current = 0;
         setStreak(0);
         setCategoryStats(emptyCategoryStats());
-        timer.resetTimer();
+        resetShotClock();
         setGameState('playing');
         } finally {
             if (startOperationRef.current === startOperation) {
@@ -733,6 +743,7 @@ export default function MixedModePage() {
 
     function handleTimeout() {
         timer.setIsTimerRunning(false);
+        if (settingsRef.current?.timerEnabled === false) return;
         gradeAnswer(-1); // records a skip server-side and reveals the answer
     }
 
@@ -1095,7 +1106,17 @@ export default function MixedModePage() {
                                         <button
                                             type="button"
                                             className="trivia-challenge-action trivia-sound-toggle"
-                                            onClick={() => triviaAudio.toggleMute()}
+                                            onClick={() => {
+                                                const nextMuted = triviaAudio.toggleMute();
+                                                try {
+                                                    const existing = JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}') || {};
+                                                    localStorage.setItem(TRIVIA_RUNTIME_SETTINGS_KEY, JSON.stringify({
+                                                        ...existing,
+                                                        soundEffects: !nextMuted,
+                                                    }));
+                                                    notifyTriviaPreferenceRuntime();
+                                                } catch {}
+                                            }}
                                             aria-label={muted ? 'Turn Sound On' : 'Turn Sound Off'}
                                             aria-pressed={muted}
                                         >

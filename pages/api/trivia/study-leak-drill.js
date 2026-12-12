@@ -131,16 +131,14 @@ export default async function handler(req, res) {
             ? Math.min(MAX_DRILL_COUNT, Math.max(1, rawCount))
             : DEFAULT_DRILL_COUNT;
 
-        const nowIso = new Date().toISOString();
+        const nowMs = Date.now();
         const [srsRes, masteryRes] = await Promise.all([
             sb
                 .from('trivia_user_study_srs')
                 .select('question_id, box, due_at')
                 .eq('user_id', userId)
-                .lt('box', 5)
-                .lte('due_at', nowIso)
                 .order('due_at', { ascending: true })
-                .limit(20),
+                .limit(500),
             categoryOverride
                 ? Promise.resolve({ data: [], error: null })
                 : sb
@@ -149,13 +147,33 @@ export default async function handler(req, res) {
                     .eq('user_id', userId),
         ]);
 
+        if (srsRes.error) {
+            try { reportApiError(srsRes.error, { route: 'trivia/study-leak-drill', operation: 'srs_lookup', userId }); } catch (_) {}
+            return res.status(503).json({ ok: false, success: false, error: 'leak_drill_unavailable' });
+        }
+
         const targetCategories = categoryOverride
             ? [categoryOverride]
             : pickWeakestCategories(masteryRes.error ? [] : masteryRes.data);
 
-        const srsIds = Array.isArray(srsRes.data)
-            ? srsRes.data.map((row) => row.question_id).filter(Boolean)
-            : [];
+        const allSrsRows = Array.isArray(srsRes.data) ? srsRes.data : [];
+        const srsIds = [];
+        const masteredIdSet = new Set();
+        for (const row of allSrsRows) {
+            if (!row?.question_id) continue;
+            const normId = String(row.question_id).toLowerCase();
+            const box = Math.trunc(Number(row.box) || 1);
+            const dueMs = row.due_at ? Date.parse(row.due_at) : 0;
+            if (box >= 5 && Number.isFinite(dueMs) && dueMs > nowMs) {
+                masteredIdSet.add(normId);
+                continue;
+            }
+            if (box < 5 && (box <= 1 || !Number.isFinite(dueMs) || dueMs <= nowMs)) {
+                if (srsIds.length < 40) {
+                    srsIds.push(row.question_id);
+                }
+            }
+        }
         const srsIdSet = new Set(srsIds.map((id) => String(id).toLowerCase()));
 
         const selectedIds = [];
@@ -176,8 +194,19 @@ export default async function handler(req, res) {
                 .from(ELIGIBLE_SERVING_SOURCE)
                 .select('id, category')
                 .in('category', targetCategories)
-                .limit(60),
+                .limit(180),
         ]);
+
+        if (eligibleSrsRes.error || categoryServingRes.error) {
+            try {
+                reportApiError(eligibleSrsRes.error || categoryServingRes.error, {
+                    route: 'trivia/study-leak-drill',
+                    operation: 'serving_lookup',
+                    userId,
+                });
+            } catch (_) {}
+            return res.status(503).json({ ok: false, success: false, error: 'leak_drill_unavailable' });
+        }
 
         // Prioritize due SRS items first, preserving due order.
         const eligibleSrsSet = new Set(
@@ -192,11 +221,12 @@ export default async function handler(req, res) {
             }
         }
 
-        // Fill remaining slots with randomized verified questions from target leak categories.
+        // Fill remaining slots with randomized verified questions from target leak categories,
+        // excluding Box-5 mastered cards so drills stay fresh and focused.
         if (selectedIds.length < targetCount && Array.isArray(categoryServingRes.data)) {
             for (const row of shuffleArray(categoryServingRes.data)) {
                 const norm = String(row?.id || '').toLowerCase();
-                if (!norm || seenIds.has(norm)) continue;
+                if (!norm || seenIds.has(norm) || masteredIdSet.has(norm)) continue;
                 seenIds.add(norm);
                 selectedIds.push(row.id);
                 if (selectedIds.length >= targetCount) break;
@@ -205,13 +235,17 @@ export default async function handler(req, res) {
 
         // Last-resort fill from any verified serving question if target category pool was small.
         if (selectedIds.length < targetCount) {
-            const { data: fallbackServing } = await sb
+            const { data: fallbackServing, error: fallbackErr } = await sb
                 .from(ELIGIBLE_SERVING_SOURCE)
                 .select('id')
-                .limit(40);
+                .limit(180);
+            if (fallbackErr) {
+                try { reportApiError(fallbackErr, { route: 'trivia/study-leak-drill', operation: 'fallback_serving', userId }); } catch (_) {}
+                return res.status(503).json({ ok: false, success: false, error: 'leak_drill_unavailable' });
+            }
             for (const row of shuffleArray(Array.isArray(fallbackServing) ? fallbackServing : [])) {
                 const norm = String(row?.id || '').toLowerCase();
-                if (!norm || seenIds.has(norm)) continue;
+                if (!norm || seenIds.has(norm) || masteredIdSet.has(norm)) continue;
                 seenIds.add(norm);
                 selectedIds.push(row.id);
                 if (selectedIds.length >= targetCount) break;
@@ -245,7 +279,14 @@ export default async function handler(req, res) {
 
         const questions = selectedIds
             .map((id) => rowById.get(String(id).toLowerCase()))
-            .filter((row) => row && Array.isArray(row.options) && row.options.length >= 2 && Number.isInteger(row.correct_index))
+            .filter((row) => (
+                row
+                && Array.isArray(row.options)
+                && row.options.length >= 2
+                && Number.isInteger(row.correct_index)
+                && row.correct_index >= 0
+                && row.correct_index < row.options.length
+            ))
             .map((row) => {
                 const spot = getTrainingSpotForCategory(row.category);
                 return {

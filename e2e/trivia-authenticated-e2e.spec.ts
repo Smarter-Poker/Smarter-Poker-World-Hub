@@ -37,10 +37,19 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     });
     expect(handoffStored).toBe(true);
 
-    // Navigate to Lobby and verify no errors and clean render
+    // Navigate to Lobby and verify guest quiz handoff carry-over banner renders cleanly
     const lobbyResp = await page.goto('/hub/trivia', { waitUntil: 'domcontentloaded' });
     expect(lobbyResp?.status()).toBe(200);
     await expect(page.locator('[data-lobby-extra-modes="true"]')).toBeVisible();
+    await expect(page.locator('[data-guest-quiz-handoff-banner="true"]')).toBeVisible();
+
+    // Navigate to Daily Trivia with explicit quiz handoff URL params and verify banner renders cleanly
+    const dailyResp = await page.goto(
+      '/hub/trivia/daily?quizTopic=icm-bubble-basics&quizScore=4&quizTotal=5',
+      { waitUntil: 'domcontentloaded' },
+    );
+    expect(dailyResp?.status()).toBe(200);
+    await expect(page.locator('[data-guest-quiz-handoff-banner="true"]')).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 
@@ -72,6 +81,21 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
 
     const unauthTelemetry = await request.get('/api/admin/trivia-telemetry');
     expect(unauthTelemetry.status()).toBe(401);
+
+    const unauthTelemetryPost = await request.post('/api/admin/trivia-telemetry', {
+      data: { action: 'quarantine_question', questionId: '00000000-0000-4000-8000-000000000000' },
+    });
+    expect(unauthTelemetryPost.status()).toBe(401);
+
+    const unauthStudySrs = await request.get('/api/trivia/study-srs');
+    expect(unauthStudySrs.status()).toBe(401);
+
+    const unauthStudyLeak = await request.get('/api/trivia/study-leak-drill');
+    expect(unauthStudyLeak.status()).toBe(401);
+
+    const badAiMethod = await request.post('/api/ai/trivia', { data: {} });
+    expect(badAiMethod.status()).toBe(405);
+    expect(badAiMethod.headers()['allow'] || '').toContain('GET');
 
     const badRumMethod = await request.get('/api/trivia/rum-beacon');
     expect(badRumMethod.status()).toBe(405);

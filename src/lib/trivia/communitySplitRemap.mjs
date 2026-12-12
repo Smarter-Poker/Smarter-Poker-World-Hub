@@ -30,10 +30,11 @@ export function remapCanonicalOptionPctsToDisplayOrder(canonicalOptionPcts, perm
     const raw = Array.isArray(canonicalOptionPcts) ? canonicalOptionPcts : [];
     const safeCanonical = raw.map(clampPct);
 
-    if (Array.isArray(permutation) && permutation.length > 0) {
-        const validPerm = permutation.every(
-            (origIdx) => Number.isInteger(origIdx) && origIdx >= 0 && origIdx < Math.max(safeCanonical.length, permutation.length),
-        );
+    if (Array.isArray(permutation) && permutation.length > 0 && safeCanonical.length > 0) {
+        const validPerm = new Set(permutation).size === permutation.length
+            && permutation.every(
+                (origIdx) => Number.isInteger(origIdx) && origIdx >= 0 && origIdx < safeCanonical.length,
+            );
         if (validPerm) {
             return permutation.map((origIdx) => clampPct(safeCanonical[origIdx]));
         }
@@ -81,6 +82,7 @@ export function buildPostAnswerCommunitySplit(row, permutation = null, { optionC
 
     return {
         totalAnswers,
+        totalResponses: totalAnswers,
         correctPct,
         displayOptionPcts,
         ...(includeCanonical ? { optionPcts: canonicalOptionPcts } : {}),
@@ -131,7 +133,9 @@ export async function fetchCommunitySplitRowsBatched(sb, questionIds) {
 
     try {
         const results = await Promise.all(
-            chunks.map((chunk) => sb.rpc('trivia_question_community_split_v1', { p_question_ids: chunk }).catch(() => ({ data: null, error: true }))),
+            chunks.map((chunk) => Promise.resolve(
+                sb.rpc('trivia_question_community_split_v1', { p_question_ids: chunk }),
+            ).catch(() => ({ data: null, error: true }))),
         );
         for (const res of results) {
             if (!res || res.error || !Array.isArray(res.data)) continue;

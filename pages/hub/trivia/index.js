@@ -197,7 +197,11 @@ function WeeklyWireTriviaBanner({ router }) {
     );
 }
 
-export default function TriviaHubPage({ modeAvailability }) {
+export default function TriviaHubPage({
+    modeAvailability,
+    featuredQuizTopics = [],
+    totalQuizTopics = 32,
+}) {
     const router = useRouter();
     useTrainingBus('trivia-hub');
     const { user, loading: authLoading } = useAvatar();
@@ -487,7 +491,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                 title="Poker Trivia - Test Your Knowledge"
                 description="Explore 12 Poker Trivia Games, Starting With 1v1 Battle And Daily Tournament. Play Free Daily Trivia, Strategy Challenges, Poker History, And More."
                 canonical="/hub/trivia"
-                ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+TRIVIA+ARENA&title=Smarter.Poker+Trivia+Arena&subtitle=1v1+PvP+Battles+%7C+8+PM+CT+Nightly+%7C+Free+Daily+Trivia"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+TRIVIA+ARENA&title=Smarter.Poker+Trivia+Arena&subtitle=1v1+PvP+Battles+%7C+1+PM+Matinee+%26+8+PM+Nightly+CT+%7C+Free+Daily+Trivia"
             />
             <HubPageSummarySchema page="trivia" />
 
@@ -513,11 +517,16 @@ export default function TriviaHubPage({ modeAvailability }) {
 
                 <main className={styles.content}>
                     <WeeklyWireTriviaBanner router={router} />
-                    <NightlyCountdownBanner
-                        enabled={modeAvailability?.tournaments === true}
-                        signedIn={Boolean(userId)}
-                        suppressed={seatTicketPillVisible}
-                    />
+                    <div
+                        style={modeAvailability?.tournaments === true ? { minHeight: seatTicketPillVisible ? '72px' : '132px' } : undefined}
+                        data-nightly-banner-slot="true"
+                    >
+                        <NightlyCountdownBanner
+                            enabled={modeAvailability?.tournaments === true}
+                            signedIn={Boolean(userId)}
+                            suppressed={false}
+                        />
+                    </div>
                     <TriviaLobby
                         userDiamonds={userDiamonds}
                         isVip={isVip}
@@ -537,87 +546,85 @@ export default function TriviaHubPage({ modeAvailability }) {
                     {!authLoading && !userId ? (
                         <GuestSampleQuizCard tournamentsEnabled={modeAvailability?.tournaments === true} />
                     ) : null}
-                    {(() => {
-                        const allPublicTopics = listPublicQuizTopics();
-                        const featuredPublicTopics = allPublicTopics.slice(0, 6);
-                        return (
-                            <section
-                                className="smarterdesign sd-panel"
-                                data-trivia-public-quiz-strip="true"
-                                aria-label="Free Poker Quizzes"
-                                style={{
-                                    maxWidth: 1100,
-                                    margin: '16px auto 0',
-                                    padding: '16px 18px',
-                                    borderRadius: 12,
-                                    background: '#0a1829',
-                                    border: '1px solid #445e77',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 12,
-                                }}
-                            >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                                    <div>
-                                        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
-                                            Free Topic Poker Quizzes ({allPublicTopics.length} Topics)
-                                        </h2>
-                                        <span style={{ fontSize: 12, color: '#bdd0e2' }}>
-                                            Zero Sign-In Required | Instant Explanations
-                                        </span>
-                                    </div>
+                    {featuredQuizTopics.length > 0 ? (
+                        <section
+                            className="smarterdesign sd-panel"
+                            data-trivia-public-quiz-strip="true"
+                            aria-label="Free Poker Quizzes"
+                            style={{
+                                maxWidth: 1100,
+                                margin: '16px auto 0',
+                                padding: '16px 18px',
+                                borderRadius: 12,
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 12,
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                                <div>
+                                    <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Free Topic Poker Quizzes ({totalQuizTopics} Topics)
+                                    </h2>
+                                    <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                        Zero Sign-In Required | Instant Explanations
+                                    </span>
+                                </div>
+                                <Link
+                                    href="/hub/trivia/quiz"
+                                    prefetch={false}
+                                    data-quiz-library-link="true"
+                                    className="sd-button sd-primary"
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '0 14px',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        color: '#f2f7ff',
+                                        background: '#0c4ea9',
+                                        border: '1px solid #86daff',
+                                        borderRadius: 8,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Browse All {totalQuizTopics} Free Quizzes
+                                </Link>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 8 }}>
+                                {featuredQuizTopics.map((topic) => (
                                     <Link
-                                        href="/hub/trivia/quiz"
+                                        key={topic.slug}
+                                        href={`/hub/trivia/quiz/${topic.slug}`}
                                         prefetch={false}
-                                        data-quiz-library-link="true"
-                                        className="sd-button sd-primary"
                                         style={{
                                             minHeight: 44,
-                                            padding: '0 14px',
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            color: '#f2f7ff',
-                                            background: '#0c4ea9',
-                                            border: '1px solid #86daff',
+                                            padding: '8px 12px',
                                             borderRadius: 8,
+                                            background: '#040d18',
+                                            border: '1px solid #445e77',
+                                            color: '#86daff',
+                                            fontSize: 13,
+                                            fontWeight: 600,
                                             textDecoration: 'none',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            justifyContent: 'center',
+                                            gap: 2,
                                         }}
                                     >
-                                        Browse All {allPublicTopics.length} Free Quizzes
+                                        <span style={{ color: '#f2f7ff', fontWeight: 700 }}>{topic.title}</span>
+                                        <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                            {topic.difficulty || 'Intermediate'} | {topic.questionCount || 5} Questions
+                                        </span>
                                     </Link>
-                                </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 8 }}>
-                                    {featuredPublicTopics.map((topic) => (
-                                        <Link
-                                            key={topic.slug}
-                                            href={`/hub/trivia/quiz/${topic.slug}`}
-                                            prefetch={false}
-                                            style={{
-                                                minHeight: 44,
-                                                padding: '8px 12px',
-                                                borderRadius: 8,
-                                                background: '#040d18',
-                                                border: '1px solid #445e77',
-                                                color: '#86daff',
-                                                fontSize: 13,
-                                                fontWeight: 600,
-                                                textDecoration: 'none',
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                justifyContent: 'center',
-                                                gap: 2,
-                                            }}
-                                        >
-                                            <span style={{ color: '#f2f7ff', fontWeight: 700 }}>{topic.title}</span>
-                                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>{topic.educationalLevel || 'Intermediate'} | 5 Questions</span>
-                                        </Link>
-                                    ))}
-                                </div>
-                            </section>
-                        );
-                    })()}
+                                ))}
+                            </div>
+                        </section>
+                    ) : null}
                     {userId && !authLoading ? (
                         <section
                             className="smarterdesign sd-panel"
@@ -637,7 +644,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                         >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#f2f7ff' }}>
-                                    Today's Trivia Checklist
+                                    {"Today's Trivia Checklist"}
                                 </h2>
                                 <span style={{ fontSize: 12, color: isEveningStreakAtRisk ? '#ef4444' : '#86daff', fontWeight: 700 }}>
                                     {isEveningStreakAtRisk
@@ -759,7 +766,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                             alignItems: 'center',
                                         }}
                                     >
-                                        Enter 8 PM CT Nightly
+                                        Enter 1 PM Matinee &amp; 8 PM Nightly CT
                                     </Link>
                                 ) : null}
                             </div>
@@ -789,12 +796,22 @@ export function getServerSideProps({ res } = {}) {
     if (res && typeof res.setHeader === 'function') {
         res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     }
+    const allTopics = listPublicQuizTopics();
+    const featuredQuizTopics = allTopics.slice(0, 6).map((topic) => ({
+        slug: topic.slug,
+        title: topic.title,
+        category: topic.category || topic.eyebrow || '',
+        difficulty: topic.educationalLevel || 'Intermediate',
+        questionCount: Array.isArray(topic.questions) ? topic.questions.length : 5,
+    }));
     return {
         props: {
             modeAvailability: {
                 pvp: isTriviaPvpReleased(process.env),
                 tournaments: areTriviaTournamentsReleased(process.env),
             },
+            featuredQuizTopics,
+            totalQuizTopics: allTopics.length,
         },
     };
 }

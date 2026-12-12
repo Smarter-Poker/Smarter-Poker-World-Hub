@@ -38,7 +38,11 @@ import ArticleReaderModal from '../../../src/components/social/ArticleReaderModa
 import ProfileSkeleton from '../../../src/components/skeletons/ProfileSkeleton';
 import ContentSkeleton from '../../../src/components/skeletons/ContentSkeleton';
 import PokerSkeleton from '../../../src/components/skeletons/PokerSkeleton';
-import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
+import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import { buildNightlyCareerScorecard } from '../../../src/lib/trivia/playerLedgerModel.mjs';
 import { usePresence } from '../../../src/hooks/usePresence';
 import EditPostModal from '../../../src/components/social/EditPostModal';
 import HashtagRenderer from '../../../src/components/social/HashtagRenderer';
@@ -64,6 +68,107 @@ const LiveSessionToggle = dynamic(
   () => import('../../../src/components/social/LiveSessionToggle'),
   { ssr: false }
 );
+const TriviaReadinessCard = dynamic(
+  () => import('../../../src/components/trivia/TriviaReadinessCard'),
+  { ssr: false }
+);
+
+function OwnProfileTriviaReadiness({ userId }) {
+  const [readiness, setReadiness] = useState({
+    dailyStreak: 0,
+    dailyCompleted: false,
+    eloTier: '',
+    eloRating: null,
+    dueLeaksCount: 0,
+    trophyCount: 0,
+  });
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    const today = getTodayCST();
+
+    // Seed local due leaks count immediately while server hydration runs.
+    try {
+      const localMap = readSpacedRepetitionMap(userId);
+      const now = Date.now();
+      let localDue = 0;
+      for (const qid of Object.keys(localMap)) {
+        const meta = getQuestionBoxMeta(localMap, qid, now);
+        if (meta.isDue && !meta.isMastered) localDue += 1;
+      }
+      setReadiness((prev) => ({ ...prev, dueLeaksCount: localDue }));
+    } catch {
+      // Ignore storage failures.
+    }
+
+    Promise.allSettled([
+      supabase
+        .from('trivia_streaks')
+        .select('current_streak')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      supabase
+        .from('daily_trivia_plays')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('played_date', today)
+        .limit(1),
+      authedFetch('/api/trivia/pvp/ratings?limit=1', {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+      }).then((r) => (r.ok ? r.json().catch(() => null) : null)),
+      authedFetch('/api/trivia/nightly/history?offset=0&limit=50', {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+      }).then((r) => (r.ok ? r.json().catch(() => null) : null)),
+      authedFetch('/api/trivia/study-srs', {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+      }).then((r) => (r.ok ? r.json().catch(() => null) : null)),
+    ]).then(([streakRes, dailyRes, ratingRes, nightlyRes, srsRes]) => {
+      if (!active) return;
+      const streakRow = streakRes.status === 'fulfilled' ? streakRes.value?.data : null;
+      const dailyRows = dailyRes.status === 'fulfilled' ? dailyRes.value?.data : null;
+      const ratingViewer = ratingRes.status === 'fulfilled' ? ratingRes.value?.viewer : null;
+      const nightlyItems = nightlyRes.status === 'fulfilled' && Array.isArray(nightlyRes.value?.items)
+        ? nightlyRes.value.items
+        : [];
+      const career = buildNightlyCareerScorecard(nightlyItems);
+      const srsPayload = srsRes.status === 'fulfilled' ? srsRes.value : null;
+      const serverDue = Number(srsPayload?.summary?.dueNow ?? srsPayload?.dueCount);
+      const isRated = Boolean(ratingViewer && !ratingViewer.unrated && Number.isFinite(Number(ratingViewer.elo)));
+
+      setReadiness((prev) => ({
+        dailyStreak: Math.max(0, Number(streakRow?.current_streak) || 0),
+        dailyCompleted: Array.isArray(dailyRows) && dailyRows.length > 0,
+        eloTier: isRated ? (ratingViewer.tier || eloTierForRating(Number(ratingViewer.elo))) : '',
+        eloRating: isRated ? Number(ratingViewer.elo) : null,
+        dueLeaksCount: Number.isFinite(serverDue) && serverDue >= 0 ? Math.trunc(serverDue) : prev.dueLeaksCount,
+        trophyCount: Math.max(0, Number(career?.titlesWon) || 0),
+      }));
+    }).catch(() => {});
+
+    return () => { active = false; };
+  }, [userId]);
+
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <TriviaReadinessCard
+        dailyStreak={readiness.dailyStreak}
+        dailyCompleted={readiness.dailyCompleted}
+        eloTier={readiness.eloTier}
+        eloRating={readiness.eloRating}
+        dueLeaksCount={readiness.dueLeaksCount}
+        trophyCount={readiness.trophyCount}
+        signedIn={true}
+      />
+    </div>
+  );
+}
 const LiveActivityFeed = dynamic(() => import('../../../src/components/social/LiveActivityFeed'), {
   ssr: false,
 });
@@ -5258,6 +5363,11 @@ export default function UserProfilePage() {
 
               {/* At The Tables: real hand numbers, the same block for every profile (Phase 8) */}
               <HandStatsCard userId={profile.id} isOwnProfile={isOwnProfile} />
+
+              {/* Poker Trivia Readiness & Trophy Showcase (owner's own profile) */}
+              {isOwnProfile && currentUser?.id ? (
+                <OwnProfileTriviaReadiness userId={currentUser.id} />
+              ) : null}
 
               {/* Player Notes Component */}
               {!isOwnProfile && currentUser && profile && (

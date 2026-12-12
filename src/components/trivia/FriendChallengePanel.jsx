@@ -113,7 +113,7 @@ export default function FriendChallengePanel({
     // Never auto-create or auto-charge: the player must explicitly tap Create Rematch Link.
     useEffect(() => {
         if (!rematchDraft) return;
-        const requestedStake = Number(rematchDraft.stake);
+        const requestedStake = Number(rematchDraft.stakeAmount ?? rematchDraft.stake);
         if (Number.isInteger(requestedStake) && VALID_CHALLENGE_STAKES.includes(requestedStake)) {
             setStake(requestedStake);
         }
@@ -172,16 +172,26 @@ export default function FriendChallengePanel({
         setStoreLinkError('');
         setNotice('');
         try {
+            const rawMatchId = typeof rematchDraft?.matchId === 'string' ? rematchDraft.matchId.trim() : '';
+            const rematchMatchId = UUID_RE.test(rawMatchId) ? rawMatchId : '';
             const rawOpponentId = typeof rematchDraft?.opponentId === 'string' ? rematchDraft.opponentId.trim() : '';
             const challengedUserId = UUID_RE.test(rawOpponentId) ? rawOpponentId : undefined;
-            const response = await authedFetch('/api/trivia/challenges', {
-                method: 'POST',
-                body: JSON.stringify({
+            const requestBody = rematchMatchId
+                ? {
+                    action: 'rematch',
+                    matchId: rematchMatchId,
+                    stakeAmount: stake,
+                    expiresMinutes: 30,
+                }
+                : {
                     action: 'create',
                     stakeAmount: stake,
                     expiresMinutes: 30,
                     ...(challengedUserId ? { challengedUserId } : {}),
-                }),
+                };
+            const response = await authedFetch('/api/trivia/challenges', {
+                method: 'POST',
+                body: JSON.stringify(requestBody),
             });
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || payload?.success !== true) {
@@ -191,7 +201,11 @@ export default function FriendChallengePanel({
             if (typeof onClearRematchDraft === 'function' && rematchDraft) {
                 onClearRematchDraft();
             }
-            setNotice(`Duel Invite ${payload.challenge.challengeCode} Created For ${payload.challenge.stakeAmount} Diamonds.`);
+            setNotice(
+                rematchMatchId
+                    ? `Rematch Invite ${payload.challenge.challengeCode} Sent For ${payload.challenge.stakeAmount} Diamonds.`
+                    : `Duel Invite ${payload.challenge.challengeCode} Created For ${payload.challenge.stakeAmount} Diamonds.`,
+            );
             void loadMyChallenges();
         } catch (err) {
             const refusal = friendChallengeCreateError(err?.message || '');

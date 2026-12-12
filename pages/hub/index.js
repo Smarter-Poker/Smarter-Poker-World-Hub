@@ -94,6 +94,36 @@ export default function HubPage() {
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
+    // Keep SeatTicketCountdownPill cleanly stacked below AcademyContinueHubCard
+    // whenever both top-band banners are visible so they never overlap at top: 54px.
+    const [seatTicketTopOffset, setSeatTicketTopOffset] = useState('54px');
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+        const measureAcademyBanner = () => {
+            const academyEl = document.querySelector('[data-academy-hub-resume]');
+            if (academyEl) {
+                const rect = academyEl.getBoundingClientRect();
+                if (rect.height > 0) {
+                    setSeatTicketTopOffset(`${Math.max(114, Math.ceil(rect.bottom) + 8)}px`);
+                    return;
+                }
+            }
+            setSeatTicketTopOffset('54px');
+        };
+        measureAcademyBanner();
+        const observer = typeof MutationObserver !== 'undefined'
+            ? new MutationObserver(measureAcademyBanner)
+            : null;
+        if (observer && document.body) {
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
+        window.addEventListener('resize', measureAcademyBanner);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', measureAcademyBanner);
+        };
+    }, [user?.id, redirectingToWelcome]);
 
     // ── PHONE VERIFICATION / WELCOME PACKAGE (2026-10-07, Dan) ────────────
     // The signup form no longer collects a phone. A brand-new player sees
@@ -288,12 +318,14 @@ export default function HubPage() {
             </HubErrorBoundary>
 
             {/* Client-only Seat Ticket reminder pill: renders null (zero DOM) unless signed in
-                and holding an unused Daily Seat Ticket within 60 minutes of lock. */}
+                and holding an unused Daily Seat Ticket within 60 minutes of lock. Stacked below
+                AcademyContinueHubCard whenever both are present so they never overlap. */}
             <HubErrorBoundary name="Seat Ticket Reminder" fallback={<></>}>
                 <SeatTicketCountdownPill
                     signedIn={Boolean(user?.id)}
                     enabled={!redirectingToWelcome}
                     placement="hub-top-band"
+                    topOffset={seatTicketTopOffset}
                 />
             </HubErrorBoundary>
 

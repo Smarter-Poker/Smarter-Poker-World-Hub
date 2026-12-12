@@ -96,24 +96,35 @@ export function evaluateSeatTicketCountdown(event, nowMs) {
 export default function SeatTicketCountdownPill({
     signedIn = false,
     enabled = true,
+    tournamentsEnabled = true,
     event: eventOverride = null,
     nowMs: nowMsOverride = null,
     onVisibilityChange = null,
     placement = 'inline',
+    topOffset = '54px',
 }) {
+    const envTournamentsDisabled = (
+        (typeof process !== 'undefined' && process?.env?.TRIVIA_TOURNAMENTS_ENABLED === 'false')
+        || (typeof process !== 'undefined' && process?.env?.NEXT_PUBLIC_TRIVIA_TOURNAMENTS_ENABLED === 'false')
+    );
+    const effectiveEnabled = Boolean(enabled && tournamentsEnabled && !envTournamentsDisabled);
     const [fetchedEvent, setFetchedEvent] = useState(null);
     const [serverOffsetMs, setServerOffsetMs] = useState(0);
     const [liveNowMs, setLiveNowMs] = useState(0);
     const [dismissedId, setDismissedId] = useState('');
 
     useEffect(() => {
-        if (!enabled || !signedIn || eventOverride) {
+        if (!effectiveEnabled || !signedIn || eventOverride) {
             setFetchedEvent(null);
             return undefined;
         }
         let active = true;
         loadNightlySchedule({ fetchImpl: authedFetch, scope: 'viewer' }).then((result) => {
             if (!active || !result) return;
+            if (result.payload?.tournamentsEnabled === false || result.payload?.enabled === false) {
+                setFetchedEvent(null);
+                return;
+            }
             const next = pickNextNightly(result.payload);
             if (!next) {
                 setFetchedEvent(null);
@@ -127,7 +138,7 @@ export default function SeatTicketCountdownPill({
         return () => {
             active = false;
         };
-    }, [enabled, signedIn, eventOverride]);
+    }, [effectiveEnabled, signedIn, eventOverride]);
 
     const activeEvent = eventOverride || fetchedEvent;
     const effectiveNowMs = Number.isFinite(Number(nowMsOverride)) ? Number(nowMsOverride) : liveNowMs;
@@ -146,7 +157,7 @@ export default function SeatTicketCountdownPill({
         return () => window.clearInterval(timer);
     }, [activeEvent, nowMsOverride, serverOffsetMs]);
 
-    const model = enabled && signedIn
+    const model = effectiveEnabled && signedIn
         ? evaluateSeatTicketCountdown(activeEvent, effectiveNowMs)
         : null;
     const isVisible = Boolean(model && dismissedId !== model.tournamentId);
@@ -275,9 +286,10 @@ export default function SeatTicketCountdownPill({
     if (placement === 'hub-top-band') {
         return (
             <div
+                data-seat-ticket-top-band="true"
                 style={{
                     position: 'fixed',
-                    top: '54px',
+                    top: topOffset || '54px',
                     left: '12px',
                     right: '12px',
                     zIndex: 8895,

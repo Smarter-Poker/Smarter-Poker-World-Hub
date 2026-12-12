@@ -123,6 +123,7 @@ export default function TriviaConsole({
     secondaryAction,
     inlineFoot = false,
     hideSeatTicketPill = false,
+    tournamentsEnabled = true,
     className = '',
     ...rest
 }) {
@@ -207,7 +208,7 @@ export default function TriviaConsole({
             {hasBody ? (
                 <div className={styles.body}>
                     {showConsoleSeatTicket ? (
-                        <SeatTicketCountdownPill signedIn={true} enabled={true} />
+                        <SeatTicketCountdownPill signedIn={true} enabled={tournamentsEnabled} tournamentsEnabled={tournamentsEnabled} />
                     ) : null}
                     {children}
                     {soleAction ? (

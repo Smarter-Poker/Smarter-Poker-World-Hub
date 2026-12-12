@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { getTrainingSpotForCategory } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
@@ -334,6 +334,7 @@ export default function TriviaStats() {
             setDueLeaksCount(0);
             return undefined;
         }
+        let active = true;
         const refreshDue = () => {
             const map = readSpacedRepetitionMap(userId);
             const now = Date.now();
@@ -345,8 +346,27 @@ export default function TriviaStats() {
             setDueLeaksCount(count);
         };
         refreshDue();
+        authedFetch('/api/trivia/study-srs', {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+        })
+            .then((res) => (res.ok ? res.json().catch(() => null) : null))
+            .then((payload) => {
+                if (!active || !payload || payload.ok !== true) return;
+                const serverDue = Number(payload?.summary?.dueNow ?? payload?.dueCount);
+                if (Number.isFinite(serverDue) && serverDue >= 0) {
+                    setDueLeaksCount(Math.trunc(serverDue));
+                }
+            })
+            .catch(() => {
+                // Keep local count when offline or unavailable.
+            });
         window.addEventListener('storage', refreshDue);
-        return () => window.removeEventListener('storage', refreshDue);
+        return () => {
+            active = false;
+            window.removeEventListener('storage', refreshDue);
+        };
     }, [userId]);
 
     useEffect(() => {
@@ -569,11 +589,11 @@ export default function TriviaStats() {
                                         <TriviaReadinessCard
                                             dailyStreak={currentStreak}
                                             dailyCompleted={mergedDailyPlayedDates.includes(today)}
-                                            eloTier={pvpViewerRating?.tier || (Number.isFinite(Number(pvpViewerRating?.elo)) ? eloTierForRating(Number(pvpViewerRating.elo)) : '')}
-                                            eloRating={pvpViewerRating?.elo ?? null}
+                                            eloTier={pvpViewerRating && !pvpViewerRating.unrated ? (pvpViewerRating.tier || (Number.isFinite(Number(pvpViewerRating.elo)) ? eloTierForRating(Number(pvpViewerRating.elo)) : '')) : ''}
+                                            eloRating={pvpViewerRating && !pvpViewerRating.unrated ? (pvpViewerRating.elo ?? null) : null}
                                             dueLeaksCount={dueLeaksCount}
                                             signedIn={Boolean(userId)}
-                                            trophyCount={nightlyCareer?.championships ?? null}
+                                            trophyCount={nightlyCareer?.titlesWon ?? 0}
                                         />
 
                                         <section

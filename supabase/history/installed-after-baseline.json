@@ -1357,6 +1357,12 @@
       "sha256": "5afdc27fee78961b0a547d0d95c5cf56a54494957fb5d2f39b79da994fbff920",
       "installedVersion": "20261212054443",
       "installedName": "trivia_wave_i_study_srs_table_and_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261212163455_trivia_wave_j_rpc_hardening_and_leaderboards.sql",
+      "sha256": "be065ae771f65287c6a62bd84d22c31fa08dc7f1ce96c5a13f412ae03104752a",
+      "installedVersion": "20261212163455",
+      "installedName": "trivia_wave_j_rpc_hardening_and_leaderboards"
     }
   ]
 }

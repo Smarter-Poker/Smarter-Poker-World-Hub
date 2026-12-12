@@ -15,6 +15,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { normalizeOperatorContext } from '../../../src/lib/trivia/operationsSnapshot.mjs';
 import { TRIVIA_STUDY_CATEGORIES } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import {
@@ -101,7 +102,7 @@ async function validateApprovalCandidates(client, questionIds) {
 let cachedClient = null;
 function serviceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const key = serviceRoleKeyOrNull('api/admin/trivia-pool-curate');
     if (!url || !key) return null;
     if (!cachedClient) {
         cachedClient = createClient(url, key, {
@@ -109,6 +110,15 @@ function serviceClient() {
         });
     }
     return cachedClient;
+}
+
+function isMissingRpcError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || err || '');
+    return code === '42883'
+        || code === 'PGRST202'
+        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
 }
 
 export async function requireTriviaOperator(req, res, client) {
@@ -586,12 +596,26 @@ async function handler(req, res) {
             }
         }
 
-        const { data, error } = await client.rpc('trivia_pool_batch_curate_v1', {
+        const curateRpcArgs = {
             p_operator_id: operator.user.id,
             p_question_ids: questionIds,
             p_action: action,
             p_reason: reason,
-        });
+        };
+        let curateRes;
+        try {
+            curateRes = await client.rpc('trivia_pool_batch_curate_v2', curateRpcArgs);
+            if (curateRes?.error && isMissingRpcError(curateRes.error)) {
+                curateRes = await client.rpc('trivia_pool_batch_curate_v1', curateRpcArgs);
+            }
+        } catch (rpcThrown) {
+            if (isMissingRpcError(rpcThrown)) {
+                curateRes = await client.rpc('trivia_pool_batch_curate_v1', curateRpcArgs);
+            } else {
+                throw rpcThrown;
+            }
+        }
+        const { data, error } = curateRes || {};
 
         if (error) {
             try { reportApiError(error, { route: '/api/admin/trivia-pool-curate', op: 'batch_curate' }); } catch (_) {}

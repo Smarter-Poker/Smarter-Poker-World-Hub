@@ -49,7 +49,6 @@ export async function getServerSideProps({ params, query, req, res }) {
     }
 
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     const allTopics = listPublicQuizTopics();
     const currentIdx = allTopics.findIndex((entry) => entry.slug === topic.slug);
     const orderedOthers = [
@@ -465,7 +464,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                             {allAnswered && !authLoading && !user?.id ? (
                                 <Link
-                                    href={`/auth/login?redirect=${encodeURIComponent(`/hub/trivia/daily?ref=trivia_seo_quiz&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${topic.questions.length}`)}&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${topic.questions.length}`}
+                                    href={`/auth/login?redirect=${encodeURIComponent(`/hub/trivia/daily?ref=trivia_seo_quiz&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${topic.questions.length}`)}`}
                                     prefetch={false}
                                     data-guest-quiz-handoff-cta="true"
                                     style={{

@@ -47,8 +47,15 @@ import { getAdaptiveDifficultyTier } from '../../../src/lib/trivia/adaptiveDiffi
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
-import { isTriviaAutoAdvanceEnabled, isTriviaScreenShakeEnabled } from '../../../src/hooks/useTriviaPreferenceRuntime';
-import { recordSpacedReviewOutcome } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import {
+    isTriviaAutoAdvanceEnabled,
+    isTriviaScreenShakeEnabled,
+    notifyTriviaPreferenceRuntime,
+    TRIVIA_PREFERENCES_EVENT,
+    TRIVIA_RUNTIME_SETTINGS_KEY,
+} from '../../../src/hooks/useTriviaPreferenceRuntime';
+import { recordWrongAnswerIntoSpacedRepetition } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -173,14 +180,47 @@ export default function SurvivalGamePage() {
     }, [gameState, questions, currentQuestionIndex]);
     const trivia = useTriviaQuestion(currentQuestion);
 
+    // Game Settings (persist to localStorage)
+    const [settings, setSettings] = useState({
+        haptics: true,      // Vibration feedback
+        audio: true,        // Heartbeat sounds
+        screenShake: true,  // Screen shake effect
+        intensity: 'high',  // 'low', 'medium', 'high'
+        timerEnabled: true, // Shot clock preference
+    });
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
+    const settingsLoadedRef = useRef(false);
+
     // TRAIN-WIRE-TRIVIA-TIMER-5 — shared shot-clock hook (autoResumeOnVisible=false: explicit Resume UI)
     const timer = useTriviaTimer({
         initialTime: 24,
-        showResult: trivia.showResult,
-        gameState,
+        showResult: trivia.showResult || settings.timerEnabled === false,
+        gameState: settings.timerEnabled === false ? 'paused' : gameState,
         onTimeout: handleTimeOut,
         autoResumeOnVisible: false,
     });
+
+    const resetShotClock = () => {
+        if (settingsRef.current?.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            return;
+        }
+        timer.resetTimer();
+    };
+
+    const syncSoundMutePreference = (nextMuted) => {
+        triviaAudio.setMuted(Boolean(nextMuted));
+        try {
+            let existing = {};
+            try { existing = JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}') || {}; } catch { existing = {}; }
+            localStorage.setItem(TRIVIA_RUNTIME_SETTINGS_KEY, JSON.stringify({
+                ...existing,
+                soundEffects: !nextMuted,
+            }));
+            notifyTriviaPreferenceRuntime();
+        } catch (e) { console.warn('[survival-game.js]', e); }
+    };
 
     // Server-authoritative run: one session PER LEVEL. session-start deals
     // the level's 20 questions, session-answer grades each tap, and
@@ -233,14 +273,6 @@ export default function SurvivalGamePage() {
         setGameState(previous => previous === 'lobby' ? previous : 'lobby');
     }, [authLoading, timer.setIsTimerRunning]);
 
-    // Game Settings (persist to localStorage)
-    const [settings, setSettings] = useState({
-        haptics: true,      // Vibration feedback
-        audio: true,        // Heartbeat sounds
-        screenShake: true,  // Screen shake effect
-        intensity: 'high'   // 'low', 'medium', 'high'
-    });
-    const settingsLoadedRef = useRef(false);
     const reduceMotion = usePhase9ReducedMotion();
 
     // NOTE: the speed-bonus diamonds are gone with the move to server
@@ -422,6 +454,39 @@ export default function SurvivalGamePage() {
         return () => { supabase.removeChannel(_ch); };
     }, [userId]);
 
+    useEffect(() => {
+        if (settings.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            setScreenShake(false);
+            lastHeartbeatTickRef.current = null;
+        }
+    }, [settings.timerEnabled, timer.setIsTimerRunning]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onPrefSync = (event) => {
+            if (event?.type === 'storage' && event.key && event.key !== TRIVIA_RUNTIME_SETTINGS_KEY) return;
+            try {
+                const raw = event?.detail || JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}');
+                if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+                    setSettings(prev => ({
+                        ...prev,
+                        ...(typeof raw.timerEnabled === 'boolean' ? { timerEnabled: raw.timerEnabled } : {}),
+                        ...(typeof raw.haptics === 'boolean' ? { haptics: raw.haptics } : {}),
+                        ...(typeof raw.screenShake === 'boolean' ? { screenShake: raw.screenShake } : {}),
+                        ...(typeof raw.intensity === 'string' ? { intensity: raw.intensity } : {}),
+                    }));
+                }
+            } catch {}
+        };
+        window.addEventListener('storage', onPrefSync);
+        window.addEventListener(TRIVIA_PREFERENCES_EVENT, onPrefSync);
+        return () => {
+            window.removeEventListener('storage', onPrefSync);
+            window.removeEventListener(TRIVIA_PREFERENCES_EVENT, onPrefSync);
+        };
+    }, []);
+
     // Save settings to localStorage when changed. Merged so this page never
     // clobbers keys owned by the settings page (difficulty / timerEnabled / ...).
     // Guarded by settingsLoadedRef so initial default state never wipes saved prefs.
@@ -434,10 +499,12 @@ export default function SurvivalGamePage() {
                 haptics: settings.haptics,
                 screenShake: settings.screenShake,
                 intensity: settings.intensity,
+                soundEffects: settings.audio,
             };
             localStorage.setItem('trivia_settings', JSON.stringify({ ...existing, ...ownedPersistable }));
+            notifyTriviaPreferenceRuntime();
         } catch (e) { console.warn("[survival-game.js]", e); }
-    }, [settings.haptics, settings.screenShake, settings.intensity]);
+    }, [settings.haptics, settings.screenShake, settings.intensity, settings.audio]);
 
     // Unmount-only cleanup for the question-advance timeout.
     //
@@ -467,7 +534,7 @@ export default function SurvivalGamePage() {
     // Side-effects only — reacts to timer.timeLeft ticks for haptics and screenShake.
     // triviaAudio.clockHeartbeatTick below owns the single global-mute-respecting heartbeat.
     useEffect(() => {
-        if (!timer.isTimerRunning || trivia.showResult || reduceMotion || isPaused) {
+        if (settings.timerEnabled === false || !timer.isTimerRunning || trivia.showResult || reduceMotion || isPaused) {
             setScreenShake(false);
             return;
         }
@@ -482,11 +549,11 @@ export default function SurvivalGamePage() {
         // Screen shake at 3 seconds (if enabled)
         if (settings.screenShake && t <= 3 && t > 0) setScreenShake(true);
         else setScreenShake(false);
-    }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings.haptics, settings.screenShake, reduceMotion, isPaused]);
+    }, [settings.timerEnabled, timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings.haptics, settings.screenShake, reduceMotion, isPaused]);
 
     // Single rising 5-second Millionaire heartbeat pulse (honors global mute, reduced motion, shot-clock preference & local audio setting)
     useEffect(() => {
-        if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
+        if (settings.timerEnabled === false || gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
             lastHeartbeatTickRef.current = null;
             return;
         }
@@ -494,7 +561,7 @@ export default function SurvivalGamePage() {
             lastHeartbeatTickRef.current = timer.timeLeft;
             triviaAudio.clockHeartbeatTick(timer.timeLeft);
         }
-    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft, reduceMotion, settings.audio]);
+    }, [settings.timerEnabled, gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft, reduceMotion, settings.audio]);
 
     // Handle timeout - recorded server-side as a skip (displayIndex -1),
     // which session-answer grades as wrong, so the verdict path counts the
@@ -503,6 +570,7 @@ export default function SurvivalGamePage() {
         timer.setIsTimerRunning(false);
         setScreenShake(false);
         if (authLoading) return;
+        if (settingsRef.current?.timerEnabled === false) return;
         if (!reduceMotion && settings.haptics) triggerTriviaHaptic('wrong');
         gradeAnswer(-1);
     }
@@ -757,7 +825,7 @@ export default function SurvivalGamePage() {
             setIsTimeoutRetrying(false);
             answerLockRef.current = false;
             trivia.reset();
-            timer.resetTimer();
+            resetShotClock();
 
             const remaining = resumedQuestions.length - projection.questionIndex;
             if (timeoutReplayTerminal || projection.complete || resumed.runMissLimitReached === true
@@ -896,7 +964,7 @@ export default function SurvivalGamePage() {
         ));
         setScreenShake(false);
         setGameState('playing');
-        timer.resetTimer();
+        resetShotClock();
         startTimeRef.current = Date.now();
         } finally {
             if (startOperationRef.current === startOperation) {
@@ -1180,22 +1248,8 @@ export default function SurvivalGamePage() {
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(correctCountRef.current);
             if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
-            if (userId && q?.id) {
-                recordSpacedReviewOutcome(userId, q.id, false);
-            }
-            if (q?.id) {
-                const srsToken = accessToken || getAccessToken();
-                if (srsToken) {
-                    fetch('/api/trivia/study-srs', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Authorization: `Bearer ${srsToken}`,
-                        },
-                        credentials: 'include',
-                        body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
-                    }).catch(() => {});
-                }
+            if (!v?.voided && userId && isValidTriviaUuid(q?.id)) {
+                recordWrongAnswerIntoSpacedRepetition(userId, q.id, accessToken || getAccessToken());
             }
             const maxPossibleCorrect = correctCountRef.current + remainingQuestions;
             const isTerminal = v?.runMissLimitReached === true
@@ -1284,7 +1338,7 @@ export default function SurvivalGamePage() {
         setVerdict(null);
         setSkipUsedThisQuestion(false);
         answerLockRef.current = false;
-        timer.resetTimer();
+        resetShotClock();
     }
 
     const [saveErrorPayload, setSaveErrorPayload] = useState(null);
@@ -1523,7 +1577,9 @@ export default function SurvivalGamePage() {
 
     const resumeGame = () => {
         setIsPaused(false);
-        timer.setIsTimerRunning(true);
+        if (settingsRef.current?.timerEnabled !== false) {
+            timer.setIsTimerRunning(true);
+        }
     };
 
     const pauseGame = () => {
@@ -1824,8 +1880,17 @@ export default function SurvivalGamePage() {
                                     <section className="trivia-challenge-state trivia-challenge-state--paused" role="status">
                                         <h2>Game Paused</h2>
                                         <p>
-                                            You Left The Screen With {formatTriviaDisplayNumber(timer.timeLeft)} Seconds Remaining.
+                                            {settings.timerEnabled !== false
+                                                ? `You Left The Screen With ${formatTriviaDisplayNumber(timer.timeLeft)} Seconds Remaining.`
+                                                : 'Your Survival Level Is Paused.'}
                                         </p>
+                                        <button
+                                            type="button"
+                                            className="trivia-challenge-action"
+                                            onClick={resumeGame}
+                                        >
+                                            Resume Game
+                                        </button>
                                     </section>
                                 )}
 
@@ -1900,7 +1965,7 @@ export default function SurvivalGamePage() {
                                             <button
                                                 type="button"
                                                 className="trivia-challenge-action trivia-sound-toggle"
-                                                onClick={() => triviaAudio.toggleMute()}
+                                                onClick={() => syncSoundMutePreference(settings.audio)}
                                                 aria-label={settings.audio ? 'Turn Sound Off' : 'Turn Sound On'}
                                                 aria-pressed={!settings.audio}
                                             >
@@ -1930,7 +1995,7 @@ export default function SurvivalGamePage() {
                                                         aria-labelledby="survival-audio-label"
                                                         aria-checked={settings.audio}
                                                         className="trivia-challenge-switch"
-                                                        onClick={() => triviaAudio.setMuted(settings.audio)}
+                                                        onClick={() => syncSoundMutePreference(settings.audio)}
                                                     >
                                                         {settings.audio ? 'On' : 'Off'}
                                                     </button>
@@ -2165,7 +2230,13 @@ export default function SurvivalGamePage() {
                                                 <dd>
                                                     {formatTriviaDisplayNumber(correctCount)}
                                                     {' Of '}
-                                                    {formatTriviaDisplayNumber(currentQuestionIndex + 1)}
+                                                    {formatTriviaDisplayNumber(
+                                                        Math.max(
+                                                            Number(settlementResult?.total) || 0,
+                                                            questions.length || QUESTIONS_PER_LEVEL,
+                                                            currentQuestionIndex + 1,
+                                                        ),
+                                                    )}
                                                 </dd>
                                             </div>
                                             <div className="trivia-challenge-stat">

@@ -93,7 +93,8 @@ test('WAVE I LAW 4: Cross-Hub readiness/countdown mounting, unified SRS + Leak D
     const readiness = read('src/components/trivia/TriviaReadinessCard.jsx');
     assert.match(readiness, /viewer\?\.entered\s*!==\s*true/);
     assert.match(read('pages/hub/trivia/stats.js'), /TriviaReadinessCard/);
-    assert.match(read('pages/hub/profile.js'), /TriviaReadinessCard/);
+    assert.match(read('pages/hub/user/\[username\]\.js'), /TriviaReadinessCard/);
+    assert.doesNotMatch(read('pages/hub/profile.js'), /TriviaReadinessCard/);
 
     const seatPill = read('src/components/trivia/SeatTicketCountdownPill.jsx');
     assert.match(seatPill, /sessionStorage/);

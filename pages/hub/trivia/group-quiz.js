@@ -111,6 +111,17 @@ export default function GroupQuizPage() {
 
     const effectiveCreatorCount = questionCount === 10 && totalAvailableForSelection < 10 ? 5 : questionCount;
 
+    useEffect(() => {
+        if (totalAvailableForSelection < questionCount) {
+            const clamped = totalAvailableForSelection >= 10
+                ? 10
+                : Math.min(5, Math.max(1, totalAvailableForSelection));
+            if (clamped !== questionCount) {
+                setQuestionCount(clamped);
+            }
+        }
+    }, [questionCount, totalAvailableForSelection]);
+
     const previewToken = useMemo(() => {
         if (selectedTopics.length === 0) return '';
         return encodeGroupQuizConfig({

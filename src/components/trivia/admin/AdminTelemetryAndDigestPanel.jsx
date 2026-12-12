@@ -175,7 +175,7 @@ function renderVerticalSpotCardDataUrl(questionRow, { revealAnswer = false } = {
     ctx.fillText('Daily Poker Trivia & 1 PM / 8 PM CT Tournaments', 96, height - 156);
     ctx.fillStyle = '#86daff';
     ctx.font = '800 34px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Smarter.Poker/Hub/Trivia', 96, height - 104);
+    ctx.fillText('smarter.poker/hub/trivia', 96, height - 104);
 
     return canvas.toDataURL('image/png');
 }
@@ -207,7 +207,7 @@ const TELEMETRY_FILTERS = [
  * Lazy-loaded Telemetry, Daily Slot Digest, Fair-Play Drill-Down, and 9:16 Spot Card
  * Exporter panel for /admin/trivia-pool.
  */
-export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
+export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated = null }) {
     const [subView, setSubView] = useState('digest');
     const [days, setDays] = useState(7);
     const [telemetryFilter, setTelemetryFilter] = useState('all');
@@ -216,9 +216,11 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [errorAuthHref, setErrorAuthHref] = useState('');
     const [exportStatus, setExportStatus] = useState('');
     const [obsCopyStatus, setObsCopyStatus] = useState('');
     const [rowActionState, setRowActionState] = useState({});
+    const [busyRowIds, setBusyRowIds] = useState({});
     const [actionFeedback, setActionFeedback] = useState(null);
     const requestIdRef = useRef(0);
     const obsCopyTimerRef = useRef(null);
@@ -235,12 +237,15 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
         requestIdRef.current = requestId;
         setLoading(true);
         setError('');
+        setErrorAuthHref('');
+        setRowActionState({});
         try {
             const resp = await fetchWithAuth(`/api/admin/trivia-telemetry?view=all&days=${targetDays}&limit=60`);
             const payload = await resp.json().catch(() => ({}));
             if (requestIdRef.current !== requestId) return;
             if (resp.status === 401) {
                 setError('Operator Session Expired. Please Sign In Again.');
+                setErrorAuthHref('/auth/login?redirect=%2Fadmin%2Ftrivia-pool');
                 return;
             }
             if (!resp.ok || !payload?.success) {
@@ -289,8 +294,9 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
     }, []);
 
     const handleTelemetryMutation = useCallback(async (row, action) => {
-        if (!row?.questionId) return;
+        if (!row?.questionId || busyRowIds[row.questionId]) return;
         const key = `${row.questionId}:${action}`;
+        setBusyRowIds((prev) => ({ ...prev, [row.questionId]: true }));
         setRowActionState((prev) => ({ ...prev, [key]: 'busy' }));
         setActionFeedback(null);
         try {
@@ -313,13 +319,28 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                 body: JSON.stringify(payloadBody),
             });
             const result = await resp.json().catch(() => ({}));
-            if (resp.status === 403 && result?.requiresMfa === true) {
+            if (resp.status === 401) {
                 setRowActionState((prev) => ({ ...prev, [key]: 'idle' }));
                 setActionFeedback({
                     kind: 'error',
-                    text: result.requiresEnrollment
+                    text: 'Operator Session Expired. Please Sign In Again.',
+                    actionHref: '/auth/login?redirect=%2Fadmin%2Ftrivia-pool',
+                    actionLabel: 'Sign In Again',
+                });
+                return;
+            }
+            if (resp.status === 403 && result?.requiresMfa === true) {
+                setRowActionState((prev) => ({ ...prev, [key]: 'idle' }));
+                const isEnrollment = result.requiresEnrollment === true;
+                setActionFeedback({
+                    kind: 'error',
+                    text: isEnrollment
                         ? 'MFA Enrollment Required Before Executing Telemetry Writes.'
                         : (result.error || 'MFA Verification Required Before Executing Telemetry Writes.'),
+                    actionHref: isEnrollment
+                        ? '/auth/mfa?enroll=1&next=%2Fadmin%2Ftrivia-pool'
+                        : '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-pool',
+                    actionLabel: isEnrollment ? 'Enroll MFA Now' : 'Verify MFA Step-Up',
                 });
                 return;
             }
@@ -359,11 +380,22 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                     ? `Updated Question ${String(row.questionId).slice(0, 8)} Difficulty To ${formatToken(result.difficulty || row.empiricalDifficulty)}.`
                     : `Quarantined Question ${String(row.questionId).slice(0, 8)} From Eligible Pool.`,
             });
+            try {
+                onMutated?.();
+            } catch {
+                // Non-blocking parent refresh callback
+            }
         } catch {
             setRowActionState((prev) => ({ ...prev, [key]: 'error' }));
             setActionFeedback({ kind: 'error', text: 'Could Not Reach Trivia Telemetry Endpoint For Write Action.' });
+        } finally {
+            setBusyRowIds((prev) => {
+                const next = { ...prev };
+                delete next[row.questionId];
+                return next;
+            });
         }
-    }, [fetchWithAuth]);
+    }, [busyRowIds, fetchWithAuth, onMutated]);
 
     const digestRows = useMemo(() => (Array.isArray(data?.digest) ? data.digest : []), [data]);
     const telemetryRows = useMemo(() => (Array.isArray(data?.telemetry) ? data.telemetry : []), [data]);
@@ -506,9 +538,31 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                         color: actionFeedback.kind === 'error' ? '#ff5b6e' : '#4ade80',
                         fontSize: '0.86rem',
                         fontWeight: 600,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
                     }}
                 >
-                    {actionFeedback.text}
+                    <span>{actionFeedback.text}</span>
+                    {actionFeedback.actionHref ? (
+                        <a
+                            href={actionFeedback.actionHref}
+                            className="sd-button sd-primary"
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 14px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                textDecoration: 'none',
+                                fontSize: '12.5px',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {actionFeedback.actionLabel || 'Continue'}
+                        </a>
+                    ) : null}
                 </div>
             ) : null}
 
@@ -521,7 +575,6 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                             type="button"
                             role="tab"
                             aria-selected={active}
-                            aria-pressed={active}
                             data-telemetry-subview={tab.id}
                             onClick={() => setSubView(tab.id)}
                             style={{
@@ -543,8 +596,39 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
             </div>
 
             {error ? (
-                <div role="alert" className="sd-panel" style={{ padding: '12px 14px', borderColor: '#ff5b6e', color: '#ff5b6e', fontSize: '0.88rem' }}>
-                    {error}
+                <div
+                    role="alert"
+                    className="sd-panel"
+                    style={{
+                        padding: '12px 14px',
+                        borderColor: '#ff5b6e',
+                        color: '#ff5b6e',
+                        fontSize: '0.88rem',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                    }}
+                >
+                    <span>{error}</span>
+                    {errorAuthHref ? (
+                        <a
+                            href={errorAuthHref}
+                            className="sd-button sd-primary"
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 14px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                textDecoration: 'none',
+                                fontSize: '12.5px',
+                                fontWeight: 700,
+                            }}
+                        >
+                            Sign In Again
+                        </a>
+                    ) : null}
                 </div>
             ) : null}
 
@@ -741,13 +825,16 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                                         const quarantineKey = `${row.questionId}:quarantine_question`;
                                         const applyStatus = rowActionState[applyKey] || 'idle';
                                         const quarantineStatus = rowActionState[quarantineKey] || 'idle';
+                                        const rowBusy = Boolean(busyRowIds[row.questionId]) || applyStatus === 'busy' || quarantineStatus === 'busy';
+                                        const safeOptionPcts = Array.isArray(row.optionPcts) ? row.optionPcts : [];
+                                        const hasHumanTelemetry = Number.isFinite(Number(row.humanAnswers)) && Number(row.humanAnswers) > 0;
                                         const isFlagged = Boolean(row.reportSpike || row.difficultyMismatched || row.deadDistractorCount > 0);
                                         return (
                                             <tr key={row.questionId} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                                                 <td style={{ padding: '10px', color: '#f2f7ff', maxWidth: '340px' }}>
                                                     <div style={{ lineHeight: 1.4 }}>{row.question}</div>
                                                     <div style={{ fontSize: '12px', color: '#bdd0e2', marginTop: '3px' }}>
-                                                        {`${formatToken(row.category)} | ${row.totalAnswers} Answers | Picks: ${row.optionPcts.map((p, i) => `${String.fromCharCode(65 + i)}:${p}%`).join(' ')}`}
+                                                        {`${formatToken(row.category)} | ${row.totalAnswers ?? 0} Answers${safeOptionPcts.length > 0 ? ` | Picks: ${safeOptionPcts.map((p, i) => `${String.fromCharCode(65 + i)}:${p}%`).join(' ')}` : ''}`}
                                                     </div>
                                                 </td>
                                                 <td style={{ padding: '10px', color: row.difficultyMismatched ? '#86daff' : '#bdd0e2' }}>
@@ -757,7 +844,15 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                                                     </div>
                                                 </td>
                                                 <td style={{ padding: '10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#f2f7ff' }}>
-                                                    <div>{row.accuracyPct !== null ? `${row.accuracyPct}%` : 'N/A'}</div>
+                                                    <div>{row.accuracyPct !== null && row.accuracyPct !== undefined ? `${row.accuracyPct}%` : 'N/A'}</div>
+                                                    {hasHumanTelemetry ? (
+                                                        <div
+                                                            data-human-telemetry-badge="true"
+                                                            style={{ fontSize: '11.5px', color: '#86daff', fontWeight: 700 }}
+                                                        >
+                                                            {`Human: ${row.humanAccuracyPct !== null && row.humanAccuracyPct !== undefined ? `${row.humanAccuracyPct}%` : 'N/A'} (${Number(row.humanAnswers).toLocaleString()})`}
+                                                        </div>
+                                                    ) : null}
                                                     <div style={{ fontSize: '12px', color: '#bdd0e2' }}>
                                                         {row.medianResponseMs > 0 ? `${row.medianResponseMs.toLocaleString()}ms` : 'N/A'}
                                                     </div>
@@ -791,7 +886,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                                                                 type="button"
                                                                 className="sd-button"
                                                                 data-apply-empirical-difficulty={row.questionId}
-                                                                disabled={applyStatus === 'busy' || applyStatus === 'done'}
+                                                                disabled={rowBusy || applyStatus === 'done'}
                                                                 onClick={() => void handleTelemetryMutation(row, 'apply_empirical_difficulty')}
                                                                 style={{
                                                                     minHeight: '44px',
@@ -813,7 +908,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                                                                 type="button"
                                                                 className="sd-button"
                                                                 data-quarantine-telemetry-question={row.questionId}
-                                                                disabled={quarantineStatus === 'busy' || quarantineStatus === 'done'}
+                                                                disabled={rowBusy || quarantineStatus === 'done'}
                                                                 onClick={() => void handleTelemetryMutation(row, 'quarantine_question')}
                                                                 style={{
                                                                     minHeight: '44px',
@@ -897,7 +992,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                                                 {`${row.tabBlurCount} / ${row.copyAttemptCount} / ${row.pasteAttemptCount}`}
                                             </td>
                                             <td style={{ padding: '10px', color: '#bdd0e2' }}>
-                                                {row.riskFlags.length > 0
+                                                {Array.isArray(row.riskFlags) && row.riskFlags.length > 0
                                                     ? row.riskFlags.map((flag) => formatToken(flag)).join(', ')
                                                     : 'Clean'}
                                             </td>

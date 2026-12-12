@@ -1,4 +1,5 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -8,18 +9,49 @@ const VALID_ACTIONS = new Set(['create', 'join', 'leave', 'cancel', 'start', 'su
 const VALID_GET_VIEWS = new Set(['questions', 'results']);
 const VALID_QUESTION_COUNTS = new Set([10, 20]);
 const VALID_ENTRY_FEES = new Set([0, 10, 25, 50]);
+const VALID_RECURRENCES = new Set(['once', 'one_time', 'weekly', 'biweekly', 'monthly']);
 
 let cachedServiceClient = null;
 function serviceClient() {
     if (!cachedServiceClient) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const key = serviceRoleKeyOrNull('api/trivia/club-nights');
         if (!url || !key) throw new Error('club nights server configuration unavailable');
         cachedServiceClient = createClient(url, key, {
             auth: { persistSession: false, autoRefreshToken: false },
         });
     }
     return cachedServiceClient;
+}
+
+function normalizeRecurrence(raw) {
+    if (raw === undefined || raw === null || raw === '') return 'once';
+    if (typeof raw !== 'string') return null;
+    const clean = raw.trim().toLowerCase();
+    if (!VALID_RECURRENCES.has(clean)) return null;
+    return clean === 'one_time' ? 'once' : clean;
+}
+
+function inferRecurrenceFromTitle(title, explicitRecurrence = null) {
+    if (explicitRecurrence && explicitRecurrence !== 'once') return explicitRecurrence;
+    const text = String(title || '');
+    if (/\bbiweekly\b/i.test(text)) return 'biweekly';
+    if (/\bmonthly\b/i.test(text)) return 'monthly';
+    if (/\bweekly\b/i.test(text)) return 'weekly';
+    return 'once';
+}
+
+function encodeRecurrenceInTitle(title, recurrence) {
+    if (recurrence === 'once') return title;
+    const tagMap = {
+        weekly: { re: /\bweekly\b/i, suffix: ' (Weekly)' },
+        biweekly: { re: /\bbiweekly\b/i, suffix: ' (Biweekly)' },
+        monthly: { re: /\bmonthly\b/i, suffix: ' (Monthly)' },
+    };
+    const cfg = tagMap[recurrence];
+    if (!cfg || cfg.re.test(title)) return title;
+    const maxBase = 80 - cfg.suffix.length;
+    return `${title.slice(0, maxBase).trimEnd()}${cfg.suffix}`;
 }
 
 function mapDomainErrorStatus(code) {
@@ -52,6 +84,7 @@ function mapDomainErrorStatus(code) {
         case 'invalid_entry_fee':
         case 'invalid_max_players':
         case 'invalid_question_count':
+        case 'invalid_recurrence':
         case 'invalid_scheduled_start_at':
         case 'invalid_title':
         case 'invalid_view':
@@ -68,14 +101,23 @@ function mapDomainErrorStatus(code) {
     }
 }
 
-function sanitizeAnswerFreeQuestions(data) {
+function sanitizeAnswerFreeQuestions(data, resolvedIdsByPosition = null) {
     const questions = Array.isArray(data?.questions)
-        ? data.questions.map((q) => ({
-            position: Number(q?.position || 0),
-            questionText: typeof q?.questionText === 'string' ? q.questionText : '',
-            options: Array.isArray(q?.options) ? q.options : [],
-            category: typeof q?.category === 'string' ? q.category : 'general',
-        }))
+        ? data.questions.map((q) => {
+            const position = Number(q?.position || 0);
+            const rawId = q?.questionId ?? q?.question_id ?? q?.id ?? resolvedIdsByPosition?.get(position) ?? null;
+            const questionId = typeof rawId === 'string' && UUID_RE.test(rawId.trim())
+                ? rawId.trim().toLowerCase()
+                : null;
+            return {
+                id: questionId,
+                questionId,
+                position,
+                questionText: typeof q?.questionText === 'string' ? q.questionText : '',
+                options: Array.isArray(q?.options) ? q.options : [],
+                category: typeof q?.category === 'string' ? q.category : 'general',
+            };
+        })
         : [];
     return {
         success: true,
@@ -86,6 +128,38 @@ function sanitizeAnswerFreeQuestions(data) {
         alreadySubmitted: Boolean(data.alreadySubmitted),
         questions,
     };
+}
+
+async function resolveMissingClubQuestionIds(client, rawQuestions) {
+    const resolved = new Map();
+    if (!client || typeof client.from !== 'function' || !Array.isArray(rawQuestions)) {
+        return resolved;
+    }
+    const missing = rawQuestions.filter((q) => {
+        const existing = q?.questionId ?? q?.question_id ?? q?.id ?? null;
+        return !(typeof existing === 'string' && UUID_RE.test(existing.trim()))
+            && typeof q?.questionText === 'string'
+            && q.questionText.trim().length > 0;
+    });
+    if (missing.length === 0) return resolved;
+
+    const lookups = await Promise.all(
+        missing.map((q) => Promise.resolve(
+            client
+                .from('trivia_questions')
+                .select('id')
+                .eq('question', q.questionText)
+                .limit(1)
+                .maybeSingle(),
+        ).catch(() => ({ data: null, error: null }))),
+    );
+    for (let i = 0; i < missing.length; i += 1) {
+        const foundId = lookups[i]?.data?.id;
+        if (typeof foundId === 'string' && UUID_RE.test(foundId.trim())) {
+            resolved.set(Number(missing[i]?.position || 0), foundId.trim().toLowerCase());
+        }
+    }
+    return resolved;
 }
 
 export default async function handler(req, res) {
@@ -138,7 +212,8 @@ export default async function handler(req, res) {
                         const code = data?.error || 'club_night_questions_failed';
                         return res.status(mapDomainErrorStatus(code)).json({ success: false, error: code });
                     }
-                    return res.status(200).json(sanitizeAnswerFreeQuestions(data));
+                    const resolvedIds = await resolveMissingClubQuestionIds(client, data.questions);
+                    return res.status(200).json(sanitizeAnswerFreeQuestions(data, resolvedIds));
                 }
 
                 const { data, error } = await client.rpc('trivia_club_tournament_results_v1', {
@@ -156,7 +231,16 @@ export default async function handler(req, res) {
                 if (data.status !== 'settled') {
                     return res.status(200).json({ ...data, champion: null, review: null });
                 }
-                return res.status(200).json(data);
+                const items = Array.isArray(data.items)
+                ? data.items.map((item) => ({
+                    ...item,
+                    recurrence: inferRecurrenceFromTitle(item?.title, item?.recurrence || null),
+                }))
+                : data.items;
+            return res.status(200).json({
+                ...data,
+                ...(Array.isArray(items) ? { items } : {}),
+            });
             }
 
             const limitRaw = Number(req.query?.limit);
@@ -176,7 +260,16 @@ export default async function handler(req, res) {
                 const code = data?.error || 'club_nights_list_failed';
                 return res.status(mapDomainErrorStatus(code)).json({ success: false, error: code });
             }
-            return res.status(200).json(data);
+            const items = Array.isArray(data.items)
+                ? data.items.map((item) => ({
+                    ...item,
+                    recurrence: inferRecurrenceFromTitle(item?.title, item?.recurrence || null),
+                }))
+                : data.items;
+            return res.status(200).json({
+                ...data,
+                ...(Array.isArray(items) ? { items } : {}),
+            });
         }
 
         const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -237,10 +330,16 @@ export default async function handler(req, res) {
                 return res.status(400).json({ success: false, error: 'scheduled_start_too_far' });
             }
 
+            const recurrence = normalizeRecurrence(body.recurrence);
+            if (!recurrence) {
+                return res.status(400).json({ success: false, error: 'invalid_recurrence' });
+            }
+            const persistedTitle = encodeRecurrenceInTitle(title, recurrence);
+
             const { data, error } = await client.rpc('trivia_club_tournament_create_v1', {
                 p_host_user_id: user.id,
                 p_club_id: clubId,
-                p_title: title,
+                p_title: persistedTitle,
                 p_scheduled_start_at: new Date(startMs).toISOString(),
                 p_entry_fee: 0,
                 p_max_players: rawMaxPlayers,
@@ -258,7 +357,13 @@ export default async function handler(req, res) {
                     ...(data?.message ? { message: data.message } : {}),
                 });
             }
-            return res.status(201).json(data);
+            return res.status(201).json({
+                ...data,
+                recurrence,
+                ...(data.tournament && typeof data.tournament === 'object'
+                    ? { tournament: { ...data.tournament, recurrence } }
+                    : {}),
+            });
         }
 
         const clubTournamentId = typeof body.clubTournamentId === 'string' ? body.clubTournamentId.trim() : '';
@@ -280,7 +385,16 @@ export default async function handler(req, res) {
                 const code = data?.error || 'club_night_join_failed';
                 return res.status(mapDomainErrorStatus(code)).json({ success: false, error: code });
             }
-            return res.status(200).json(data);
+            const items = Array.isArray(data.items)
+                ? data.items.map((item) => ({
+                    ...item,
+                    recurrence: inferRecurrenceFromTitle(item?.title, item?.recurrence || null),
+                }))
+                : data.items;
+            return res.status(200).json({
+                ...data,
+                ...(Array.isArray(items) ? { items } : {}),
+            });
         }
 
         if (action === 'start') {
@@ -301,7 +415,16 @@ export default async function handler(req, res) {
                     ...(Number.isFinite(data?.minimumEntrants) ? { minimumEntrants: data.minimumEntrants } : {}),
                 });
             }
-            return res.status(200).json(data);
+            const items = Array.isArray(data.items)
+                ? data.items.map((item) => ({
+                    ...item,
+                    recurrence: inferRecurrenceFromTitle(item?.title, item?.recurrence || null),
+                }))
+                : data.items;
+            return res.status(200).json({
+                ...data,
+                ...(Array.isArray(items) ? { items } : {}),
+            });
         }
 
         if (action === 'submit') {
@@ -335,7 +458,16 @@ export default async function handler(req, res) {
                 const code = data?.error || 'club_night_submit_failed';
                 return res.status(mapDomainErrorStatus(code)).json({ success: false, error: code });
             }
-            return res.status(200).json(data);
+            const items = Array.isArray(data.items)
+                ? data.items.map((item) => ({
+                    ...item,
+                    recurrence: inferRecurrenceFromTitle(item?.title, item?.recurrence || null),
+                }))
+                : data.items;
+            return res.status(200).json({
+                ...data,
+                ...(Array.isArray(items) ? { items } : {}),
+            });
         }
 
         if (action === 'complete') {
@@ -351,7 +483,16 @@ export default async function handler(req, res) {
                 const code = data?.error || 'club_night_complete_failed';
                 return res.status(mapDomainErrorStatus(code)).json({ success: false, error: code });
             }
-            return res.status(200).json(data);
+            const items = Array.isArray(data.items)
+                ? data.items.map((item) => ({
+                    ...item,
+                    recurrence: inferRecurrenceFromTitle(item?.title, item?.recurrence || null),
+                }))
+                : data.items;
+            return res.status(200).json({
+                ...data,
+                ...(Array.isArray(items) ? { items } : {}),
+            });
         }
 
         const { data, error } = await client.rpc('trivia_club_tournament_cancel_v1', {

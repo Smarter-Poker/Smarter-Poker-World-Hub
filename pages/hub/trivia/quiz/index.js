@@ -11,7 +11,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
+import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
+import { saveGuestQuizHandoff } from '../../../../src/lib/trivia/guestQuizHandoff.mjs';
 import {
     listCachedOfflineQuizSlugs,
     readOfflineQuizTopic,
@@ -42,7 +44,6 @@ export async function getServerSideProps({ req, query, res }) {
     }
 
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     const topics = allTopics.map((entry) => ({
         slug: entry.slug,
         title: entry.title,
@@ -66,23 +67,96 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
     const [cachedPlayableSlugs, setCachedPlayableSlugs] = useState(() => new Set());
     const [savingAllOffline, setSavingAllOffline] = useState(false);
     const [offlineStatusMsg, setOfflineStatusMsg] = useState('');
+    const [isOffline, setIsOffline] = useState(false);
+    const [offlineRunnerTopic, setOfflineRunnerTopic] = useState(null);
+    const [offlineRunnerAnswers, setOfflineRunnerAnswers] = useState({});
+
+    const requiredCountBySlug = useMemo(() => {
+        const map = new Map();
+        for (const entry of topics) {
+            if (entry?.slug) {
+                map.set(entry.slug, Math.max(1, Number(entry.questionCount) || 5));
+            }
+        }
+        return map;
+    }, [topics]);
 
     const refreshOfflinePlayableSlugs = useCallback(() => {
         const slugs = listCachedOfflineQuizSlugs();
         const playable = new Set();
         for (const slug of slugs) {
             const cached = readOfflineQuizTopic(slug);
-            if (Array.isArray(cached?.questions) && cached.questions.length > 0) {
+            const minRequired = requiredCountBySlug.get(slug) || 5;
+            if (Array.isArray(cached?.questions) && cached.questions.length >= minRequired) {
                 playable.add(slug);
             }
         }
         setCachedPlayableSlugs(playable);
         return playable;
-    }, []);
+    }, [requiredCountBySlug]);
 
     useEffect(() => {
         refreshOfflinePlayableSlugs();
     }, [refreshOfflinePlayableSlugs]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const syncOnline = () => setIsOffline(window.navigator.onLine === false);
+        syncOnline();
+        window.addEventListener('online', syncOnline);
+        window.addEventListener('offline', syncOnline);
+        return () => {
+            window.removeEventListener('online', syncOnline);
+            window.removeEventListener('offline', syncOnline);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!offlineRunnerTopic || typeof window === 'undefined') return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setOfflineRunnerTopic(null);
+                setOfflineRunnerAnswers({});
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [offlineRunnerTopic]);
+
+    const openOfflineRunner = useCallback((slug) => {
+        if (!slug) return false;
+        const cached = readOfflineQuizTopic(slug);
+        if (!cached || !Array.isArray(cached.questions) || cached.questions.length === 0) {
+            return false;
+        }
+        setOfflineRunnerTopic(cached);
+        setOfflineRunnerAnswers({});
+        return true;
+    }, []);
+
+    const handleOfflineAnswer = useCallback((questionId, optIdx) => {
+        setOfflineRunnerAnswers((prev) => {
+            if (prev[questionId] !== undefined) return prev;
+            const next = { ...prev, [questionId]: optIdx };
+            if (offlineRunnerTopic?.slug && Array.isArray(offlineRunnerTopic.questions)) {
+                const answeredNow = offlineRunnerTopic.questions.filter((q) => next[q.id] !== undefined).length;
+                if (answeredNow === offlineRunnerTopic.questions.length) {
+                    const correctNow = offlineRunnerTopic.questions.reduce(
+                        (acc, q) => (next[q.id] === q.correctIndex ? acc + 1 : acc),
+                        0,
+                    );
+                    saveGuestQuizHandoff({
+                        topicSlug: offlineRunnerTopic.slug,
+                        topicTitle: offlineRunnerTopic.title || offlineRunnerTopic.heading,
+                        score: correctNow,
+                        total: offlineRunnerTopic.questions.length,
+                        source: 'offline_quiz',
+                    });
+                }
+            }
+            return next;
+        });
+    }, [offlineRunnerTopic]);
 
     const handleSaveAllOffline = useCallback(async () => {
         if (savingAllOffline) return;
@@ -98,8 +172,25 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
             );
             const result = syncAllStaticQuizTopicsOffline(playableTopics);
             const updated = refreshOfflinePlayableSlugs();
-            if (result.synced > 0) {
+            // Warm browser Cache Storage so /hub/trivia/quiz & saved topic HTML can also reopen offline.
+            if (typeof window !== 'undefined' && 'caches' in window) {
+                try {
+                    const cache = await window.caches.open('trivia-quiz-offline-v1');
+                    await cache.add('/hub/trivia/quiz').catch(() => null);
+                    const topicUrls = playableTopics.slice(0, 32).map((entry) => `/hub/trivia/quiz/${entry.slug}`);
+                    for (let i = 0; i < topicUrls.length; i += 4) {
+                        await Promise.allSettled(
+                            topicUrls.slice(i, i + 4).map((url) => cache.add(url)),
+                        );
+                    }
+                } catch {
+                    // Cache Storage warming is best-effort; localStorage decks remain immediately playable.
+                }
+            }
+            if (result.synced > 0 && updated.size >= topics.length && topics.length > 0) {
                 setOfflineStatusMsg(`Saved All ${updated.size} Quizzes For Full Offline Play.`);
+            } else if (updated.size > 0) {
+                setOfflineStatusMsg(`Saved ${updated.size} Of ${topics.length} Quizzes For Offline Play.`);
             } else {
                 setOfflineStatusMsg('Offline Storage Is Unavailable In This Browser Mode.');
             }
@@ -108,7 +199,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
         } finally {
             setSavingAllOffline(false);
         }
-    }, [refreshOfflinePlayableSlugs, savingAllOffline]);
+    }, [refreshOfflinePlayableSlugs, savingAllOffline, topics.length]);
 
     const savedOfflineCount = useMemo(
         () => topics.filter((entry) => cachedPlayableSlugs.has(entry.slug)).length,
@@ -126,10 +217,14 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
     }, [searchQuery, selectedLevel, topics]);
 
     const handleRandomQuiz = () => {
-        const pool = filteredTopics.length > 0 ? filteredTopics : topics;
+        const basePool = filteredTopics.length > 0 ? filteredTopics : topics;
+        const pool = isOffline
+            ? basePool.filter((entry) => cachedPlayableSlugs.has(entry.slug))
+            : basePool;
         if (pool.length === 0) return;
         const pick = pool[Math.floor(Math.random() * pool.length)];
         if (pick?.slug) {
+            if (isOffline && openOfflineRunner(pick.slug)) return;
             void router.push(`/hub/trivia/quiz/${pick.slug}`);
         }
     };
@@ -477,27 +572,58 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#bdd0e2', flexGrow: 1 }}>
                                         {topic.description}
                                     </p>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 6 }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 6, flexWrap: 'wrap' }}>
                                         <span style={{ fontSize: 12, color: '#bdd0e2' }}>{topic.questionCount} Verified Questions</span>
-                                        <Link
-                                            href={`/hub/trivia/quiz/${topic.slug}`}
-                                            className="sd-button"
-                                            style={{
-                                                minHeight: 44,
-                                                padding: '8px 14px',
-                                                borderRadius: 8,
-                                                background: '#040d18',
-                                                border: '1px solid #86daff',
-                                                color: '#86daff',
-                                                fontSize: 13,
-                                                fontWeight: 700,
-                                                textDecoration: 'none',
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                            }}
-                                        >
-                                            Start Free Quiz
-                                        </Link>
+                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            {cachedPlayableSlugs.has(topic.slug) ? (
+                                                <button
+                                                    type="button"
+                                                    data-play-offline-quiz-btn={topic.slug}
+                                                    onClick={() => openOfflineRunner(topic.slug)}
+                                                    className="sd-button"
+                                                    style={{
+                                                        minHeight: 44,
+                                                        padding: '8px 12px',
+                                                        borderRadius: 8,
+                                                        background: 'rgba(74, 222, 128, 0.12)',
+                                                        border: '1px solid #4ade80',
+                                                        color: '#4ade80',
+                                                        fontSize: 13,
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Play Offline
+                                                </button>
+                                            ) : null}
+                                            {isOffline && cachedPlayableSlugs.has(topic.slug) ? null : (
+                                                <Link
+                                                    href={`/hub/trivia/quiz/${topic.slug}`}
+                                                    onClick={(event) => {
+                                                        if (isOffline && cachedPlayableSlugs.has(topic.slug)) {
+                                                            event.preventDefault();
+                                                            openOfflineRunner(topic.slug);
+                                                        }
+                                                    }}
+                                                    className="sd-button"
+                                                    style={{
+                                                        minHeight: 44,
+                                                        padding: '8px 14px',
+                                                        borderRadius: 8,
+                                                        background: '#040d18',
+                                                        border: '1px solid #86daff',
+                                                        color: '#86daff',
+                                                        fontSize: 13,
+                                                        fontWeight: 700,
+                                                        textDecoration: 'none',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                    }}
+                                                >
+                                                    Start Free Quiz
+                                                </Link>
+                                            )}
+                                        </div>
                                     </div>
                                 </article>
                             ))}
@@ -518,7 +644,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                     >
                         <h2 style={{ margin: 0, fontSize: 20, color: '#f2f7ff' }}>Ready For The Live Poker Trivia Arena?</h2>
                         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: '#bdd0e2' }}>
-                            Play The Free Daily Poker Trivia Challenge Every Day, Or Compete Tonight At 8 PM CT In The Nightly Trivia Tournament (First Nightly Free For New Accounts, Then 100 Diamonds Per Entry).
+                            Play The Free Daily Poker Trivia Challenge Every Day, Or Compete At 1 PM Matinee &amp; 8 PM Nightly CT In Our Trivia Tournaments (First Event Free For New Accounts, Then 100 Diamonds Per Entry).
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                             <Link
@@ -537,7 +663,7 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                     alignItems: 'center',
                                 }}
                             >
-                                Enter 8 PM CT Nightly Tournament
+                                Enter 1 PM Matinee &amp; 8 PM Nightly
                             </Link>
                             <Link
                                 href="/hub/trivia/daily?ref=trivia_seo_quiz"
@@ -579,6 +705,222 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                     </section>
                 </div>
             </main>
+            {offlineRunnerTopic ? (() => {
+                const runnerQuestions = Array.isArray(offlineRunnerTopic.questions) ? offlineRunnerTopic.questions : [];
+                const runnerAnswered = runnerQuestions.filter((q) => offlineRunnerAnswers[q.id] !== undefined).length;
+                const runnerCorrect = runnerQuestions.reduce(
+                    (acc, q) => (offlineRunnerAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
+                    0,
+                );
+                const runnerComplete = runnerQuestions.length > 0 && runnerAnswered === runnerQuestions.length;
+                return (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="offline-quiz-runner-title"
+                        data-offline-quiz-runner-modal="true"
+                        data-offline-quiz-slug={offlineRunnerTopic.slug}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 1200,
+                            background: 'rgba(2, 8, 16, 0.88)',
+                            padding: '16px',
+                            overflowY: 'auto',
+                            overflowX: 'clip',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'flex-start',
+                        }}
+                    >
+                        <div
+                            className="sd-panel"
+                            style={{
+                                width: '100%',
+                                maxWidth: 760,
+                                margin: '20px auto',
+                                padding: 20,
+                                borderRadius: 14,
+                                background: '#0a1829',
+                                border: '1px solid #86daff',
+                                color: '#f2f7ff',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 14,
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                                <div>
+                                    <span
+                                        style={{
+                                            display: 'inline-block',
+                                            padding: '2px 10px',
+                                            borderRadius: 999,
+                                            border: '1px solid #4ade80',
+                                            background: 'rgba(74, 222, 128, 0.14)',
+                                            color: '#4ade80',
+                                            fontSize: 12,
+                                            fontWeight: 700,
+                                            marginBottom: 6,
+                                        }}
+                                    >
+                                        Offline Mode - Local Deck
+                                    </span>
+                                    <h2 id="offline-quiz-runner-title" style={{ margin: 0, fontSize: 22, color: '#f2f7ff' }}>
+                                        {offlineRunnerTopic.heading || offlineRunnerTopic.title}
+                                    </h2>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="sd-button"
+                                    onClick={() => {
+                                        setOfflineRunnerTopic(null);
+                                        setOfflineRunnerAnswers({});
+                                    }}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 14px',
+                                        borderRadius: 8,
+                                        border: '1px solid #445e77',
+                                        background: '#040d18',
+                                        color: '#f2f7ff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Close
+                                </button>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 13, color: '#86daff', fontWeight: 700 }}>
+                                <span>{`Answered: ${runnerAnswered} / ${runnerQuestions.length}`}</span>
+                                <span>{`Score: ${runnerCorrect} / ${runnerQuestions.length}`}</span>
+                                {runnerAnswered > 0 ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setOfflineRunnerAnswers({})}
+                                        style={{
+                                            minHeight: 36,
+                                            padding: '4px 12px',
+                                            borderRadius: 8,
+                                            border: '1px solid #86daff',
+                                            background: '#040d18',
+                                            color: '#86daff',
+                                            fontSize: 12,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        Reset Quiz
+                                    </button>
+                                ) : null}
+                            </div>
+                            <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                                {runnerQuestions.map((q, qIdx) => {
+                                    const picked = offlineRunnerAnswers[q.id];
+                                    const answered = picked !== undefined;
+                                    const isRight = picked === q.correctIndex;
+                                    return (
+                                        <li
+                                            key={q.id}
+                                            style={{
+                                                padding: 14,
+                                                borderRadius: 10,
+                                                background: '#040d18',
+                                                border: '1px solid #445e77',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: 10,
+                                            }}
+                                        >
+                                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
+                                                {`Question ${qIdx + 1} Of ${runnerQuestions.length}`}
+                                            </div>
+                                            <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#f2f7ff', lineHeight: 1.4 }}>
+                                                <TriviaCardText text={q.question} cardStyle="pill" />
+                                            </p>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                                {q.options.map((optText, optIdx) => {
+                                                    const isSelected = picked === optIdx;
+                                                    const showCorrect = answered && optIdx === q.correctIndex;
+                                                    const showMiss = answered && isSelected && !showCorrect;
+                                                    return (
+                                                        <button
+                                                            key={`${q.id}-${optIdx}`}
+                                                            type="button"
+                                                            disabled={answered}
+                                                            onClick={() => handleOfflineAnswer(q.id, optIdx)}
+                                                            style={{
+                                                                minHeight: 44,
+                                                                padding: '10px 12px',
+                                                                borderRadius: 8,
+                                                                textAlign: 'left',
+                                                                fontSize: 14,
+                                                                color: '#f2f7ff',
+                                                                cursor: answered ? 'default' : 'pointer',
+                                                                background: showCorrect
+                                                                    ? 'rgba(74, 222, 128, 0.16)'
+                                                                    : showMiss
+                                                                        ? 'rgba(239, 68, 68, 0.16)'
+                                                                        : '#0a1829',
+                                                                border: showCorrect
+                                                                    ? '1px solid #4ade80'
+                                                                    : showMiss
+                                                                        ? '1px solid #ef4444'
+                                                                        : '1px solid #445e77',
+                                                            }}
+                                                        >
+                                                            <strong style={{ marginRight: 8, color: '#86daff' }}>
+                                                                {`${String.fromCharCode(65 + optIdx)}.`}
+                                                            </strong>
+                                                            <TriviaCardText text={optText} cardStyle="pill" />
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                            {answered ? (
+                                                <div
+                                                    role="status"
+                                                    style={{
+                                                        padding: '8px 10px',
+                                                        borderRadius: 8,
+                                                        background: '#0a1829',
+                                                        border: `1px solid ${isRight ? '#4ade80' : '#ef4444'}`,
+                                                        fontSize: 13,
+                                                        color: '#bdd0e2',
+                                                        lineHeight: 1.45,
+                                                    }}
+                                                >
+                                                    <strong style={{ color: isRight ? '#4ade80' : '#ef4444', marginRight: 6 }}>
+                                                        {isRight ? 'Correct:' : 'Incorrect:'}
+                                                    </strong>
+                                                    <TriviaCardText text={q.explanation} cardStyle="pill" />
+                                                </div>
+                                            ) : null}
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                            {runnerComplete ? (
+                                <div
+                                    role="status"
+                                    style={{
+                                        padding: 14,
+                                        borderRadius: 10,
+                                        border: '1px solid #4ade80',
+                                        background: 'rgba(74, 222, 128, 0.12)',
+                                        fontSize: 14,
+                                        fontWeight: 700,
+                                        color: '#f2f7ff',
+                                    }}
+                                >
+                                    {`Offline Quiz Complete: ${runnerCorrect} Of ${runnerQuestions.length} Correct. Your Score Is Saved Locally For When You Reconnect.`}
+                                </div>
+                            ) : null}
+                        </div>
+                    </div>
+                );
+            })() : null}
         </>
     );
 }

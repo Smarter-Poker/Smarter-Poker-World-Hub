@@ -853,9 +853,9 @@ function generateSitemapXml(urls) {
 ${urls
   .map(
     (url) => `  <url>
-    <loc>${SITE_URL}${url.path}</loc>
-${sitemapLastmodLine(url.lastmod)}    <changefreq>${url.changefreq}</changefreq>
-    <priority>${url.priority}</priority>
+    <loc>${escapeXml(`${SITE_URL}${url.path}`)}</loc>
+${sitemapLastmodLine(url.lastmod)}    <changefreq>${escapeXml(url.changefreq)}</changefreq>
+    <priority>${escapeXml(url.priority)}</priority>
   </url>`
   )
   .join('\n')}
@@ -878,6 +878,7 @@ function sitemapLastmodLine(lastmod) {
 }
 
 import {
+  escapeXml,
   sendSitemapXmlResponse,
   buildWireEditionUrls,
   buildMagazineIssueUrls,
@@ -926,8 +927,6 @@ export async function getServerSideProps({ req, res }) {
     ...magazineIssueUrls,
   ]);
 
-  res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800');
   sendSitemapXmlResponse(req, res, sitemap, {
     cacheControl: 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800',
   });

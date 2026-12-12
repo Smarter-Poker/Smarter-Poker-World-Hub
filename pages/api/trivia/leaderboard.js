@@ -14,7 +14,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
-import { getTodayCST, getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
+import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import { hasAuthCredentialHeader } from '../../../src/lib/trivia/authCookieHelper.mjs';
 import {
     fetchPublicProfilesBatched,
@@ -48,6 +48,51 @@ function parseLimit(raw) {
     const parsed = Number.parseInt(String(raw), 10);
     if (!Number.isFinite(parsed)) return 100;
     return Math.min(100, Math.max(1, parsed));
+}
+
+function parseOffset(raw) {
+    if (raw === undefined || raw === null || raw === '') return 0;
+    const parsed = Number.parseInt(String(raw), 10);
+    if (!Number.isFinite(parsed)) return 0;
+    return Math.min(5000, Math.max(0, parsed));
+}
+
+function isMissingRpcError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || err || '');
+    return code === '42883'
+        || code === 'PGRST202'
+        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
+}
+
+function mapRpcLeaderboardEntry(row, fallbackMode) {
+    const username = typeof row?.username === 'string' && row.username.trim()
+        ? row.username.trim().slice(0, 48)
+        : `Player ${String(row?.userId || '').slice(0, 6)}`;
+    return {
+        rank: Math.max(1, Math.trunc(Number(row?.rank) || 1)),
+        userId: row?.userId || null,
+        user_id: row?.userId || null,
+        username,
+        displayName: username,
+        avatarUrl: typeof row?.avatarUrl === 'string' && row.avatarUrl.trim()
+            ? row.avatarUrl.trim()
+            : null,
+        mode: fallbackMode,
+        score: Math.max(0, Math.trunc(Number(row?.score) || 0)),
+        totalScore: Math.max(0, Math.trunc(Number(row?.totalScore) || 0)),
+        bestScore: Math.max(0, Math.trunc(Number(row?.bestScore) || 0)),
+        correctCount: Math.max(0, Math.trunc(Number(row?.correctCount) || 0)),
+        totalQuestions: Math.max(0, Math.trunc(Number(row?.totalQuestions) || 0)),
+        accuracy: row?.accuracy !== null && row?.accuracy !== undefined && Number.isFinite(Number(row.accuracy))
+            ? Math.trunc(Number(row.accuracy))
+            : null,
+        gamesPlayed: Math.max(0, Math.trunc(Number(row?.gamesPlayed) || 0)),
+        diamondsEarned: Math.max(0, Math.trunc(Number(row?.diamondsEarned) || 0)),
+        timeSpent: Math.max(0, Math.trunc(Number(row?.timeSpent) || 0)),
+        isViewer: row?.isViewer === true,
+    };
 }
 
 function rowAccuracy(row) {
@@ -96,6 +141,7 @@ export default async function handler(req, res) {
     }
 
     const limit = parseLimit(req.query?.limit);
+    const offset = parseOffset(req.query?.offset);
 
     const sb = getServiceClient();
     if (!sb) {
@@ -119,8 +165,68 @@ export default async function handler(req, res) {
         }
 
         const today = getTodayCST();
+
+        if (typeof sb.rpc === 'function') {
+            try {
+                const { data: rpcData, error: rpcErr } = await sb.rpc('trivia_mode_leaderboard_v1', {
+                    p_mode: mode,
+                    p_period: period,
+                    p_play_date: today,
+                    p_limit: limit,
+                    p_offset: offset,
+                    p_viewer_id: viewerId || null,
+                });
+                if (!rpcErr && rpcData && typeof rpcData === 'object') {
+                    const entries = (Array.isArray(rpcData.entries) ? rpcData.entries : [])
+                        .map((row) => mapRpcLeaderboardEntry(row, mode));
+                    const totalPlayers = Math.max(0, Math.trunc(Number(rpcData.totalPlayers) || 0));
+                    const viewer = rpcData.viewer && typeof rpcData.viewer === 'object'
+                        ? {
+                            rank: Math.max(1, Math.trunc(Number(rpcData.viewer.rank) || 1)),
+                            totalPlayers: Math.max(0, Math.trunc(Number(rpcData.viewer.totalPlayers ?? totalPlayers) || 0)),
+                            userId: viewerId,
+                            score: Math.max(0, Math.trunc(Number(rpcData.viewer.score) || 0)),
+                            totalScore: Math.max(0, Math.trunc(Number(rpcData.viewer.totalScore) || 0)),
+                            bestScore: Math.max(0, Math.trunc(Number(rpcData.viewer.bestScore) || 0)),
+                            correctCount: Math.max(0, Math.trunc(Number(rpcData.viewer.correctCount) || 0)),
+                            gamesPlayed: Math.max(0, Math.trunc(Number(rpcData.viewer.gamesPlayed) || 0)),
+                        }
+                        : null;
+
+                    if (hasAuthContext || viewerId) {
+                        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+                    } else {
+                        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+                    }
+                    res.setHeader('Server-Timing', `total;dur=${Math.max(0, Date.now() - reqStartedAt)}`);
+                    if (req.method === 'HEAD') {
+                        return res.status(200).end();
+                    }
+                    return res.status(200).json({
+                        ok: true,
+                        success: true,
+                        mode,
+                        period,
+                        limit,
+                        offset,
+                        totalPlayers,
+                        entries,
+                        viewer,
+                    });
+                }
+                if (rpcErr && !isMissingRpcError(rpcErr)) {
+                    try { reportApiError(rpcErr, { route: 'trivia/leaderboard', mode, period }); } catch (_) {}
+                    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+                    return res.status(503).json({ ok: false, success: false, error: 'leaderboard_unavailable' });
+                }
+            } catch (rpcThrown) {
+                if (!isMissingRpcError(rpcThrown)) {
+                    throw rpcThrown;
+                }
+            }
+        }
+
         const periodStartDate = triviaPeriodStart(period, today);
-        const periodStartIso = periodStartDate ? getTodayStartCST(periodStartDate) : null;
 
         let query = sb
             .from('trivia_scores')
@@ -130,8 +236,8 @@ export default async function handler(req, res) {
         if (mode !== 'all') {
             query = query.eq('mode', mode);
         }
-        if (periodStartIso) {
-            query = query.gte('created_at', periodStartIso);
+        if (periodStartDate) {
+            query = query.gte('play_date', periodStartDate);
         }
 
         const { data: scoreRows, error: scoresErr } = await query
@@ -207,7 +313,7 @@ export default async function handler(req, res) {
         });
 
         const totalPlayers = ranked.length;
-        const entries = ranked.slice(0, limit);
+        const entries = ranked.slice(offset, offset + limit);
         const viewer = viewerId
             ? (ranked.find((entry) => entry.userId === viewerId) || null)
             : null;
@@ -228,6 +334,8 @@ export default async function handler(req, res) {
             success: true,
             mode,
             period,
+            limit,
+            offset,
             totalPlayers,
             entries,
             viewer,

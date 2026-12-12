@@ -18,6 +18,7 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { requireTriviaOperator } from './trivia-pool-curate';
 
@@ -28,7 +29,7 @@ const BATCH_CHUNK_SIZE = 50;
 let cachedServiceClient = null;
 function getSupabaseServiceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const key = serviceRoleKeyOrNull('api/admin/trivia-telemetry');
     if (!url || !key) return null;
     if (!cachedServiceClient) {
         cachedServiceClient = createClient(url, key, {
@@ -36,6 +37,24 @@ function getSupabaseServiceClient() {
         });
     }
     return cachedServiceClient;
+}
+
+function isMissingRpcError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || err || '');
+    return code === '42883'
+        || code === 'PGRST202'
+        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
+}
+
+function normalizeCurateReason(rawReason, fallbackReason) {
+    const clean = (typeof rawReason === 'string' ? rawReason.trim() : '').slice(0, 500);
+    if (clean.length >= 8) return clean;
+    if (clean.length > 0) {
+        return `${fallbackReason}: ${clean}`.slice(0, 500);
+    }
+    return fallbackReason.slice(0, 500);
 }
 
 function hasValidAdminSecret(req) {
@@ -171,6 +190,51 @@ async function handleOperatorAction(req, res, client, operator) {
         if (!VALID_DIFFICULTIES.has(rawDiff)) {
             return res.status(400).json({ ok: false, success: false, error: 'invalid_difficulty' });
         }
+        const normalizedReason = normalizeCurateReason(
+            body.reason,
+            `Apply empirical difficulty (${rawDiff}) from telemetry workbench`,
+        );
+        const operatorId = !operator.isMachine && isValidTriviaUuid(operator.user?.id)
+            ? operator.user.id.trim().toLowerCase()
+            : null;
+
+        if (operatorId && typeof client.rpc === 'function') {
+            try {
+                const { data: rpcData, error: rpcErr } = await client.rpc('trivia_pool_batch_curate_v2', {
+                    p_operator_id: operatorId,
+                    p_question_ids: [questionId],
+                    p_action: `set_difficulty_${rawDiff}`,
+                    p_reason: normalizedReason,
+                });
+                if (!rpcErr && rpcData && typeof rpcData === 'object') {
+                    if (rpcData.success !== true) {
+                        const code = rpcData.error || 'difficulty_update_failed';
+                        const status = code === 'questions_not_found'
+                            ? 404
+                            : code === 'operator_capability_required'
+                                ? 403
+                                : 400;
+                        return res.status(status).json({ ok: false, success: false, error: code });
+                    }
+                    return res.status(200).json({
+                        ok: true,
+                        success: true,
+                        questionId,
+                        difficulty: rpcData.new_difficulty || rawDiff,
+                        receiptId: rpcData.receipt_id || null,
+                    });
+                }
+                if (rpcErr && !isMissingRpcError(rpcErr)) {
+                    try { reportApiError(rpcErr, { route: 'admin/trivia-telemetry', action, questionId }); } catch (_) {}
+                    return res.status(500).json({ ok: false, success: false, error: 'difficulty_update_failed' });
+                }
+            } catch (rpcThrown) {
+                if (!isMissingRpcError(rpcThrown)) {
+                    throw rpcThrown;
+                }
+            }
+        }
+
         const { data, error } = await client
             .from('trivia_questions')
             .update({
@@ -201,8 +265,84 @@ async function handleOperatorAction(req, res, client, operator) {
         if (body.reason !== undefined && body.reason !== null && typeof body.reason !== 'string') {
             return res.status(400).json({ ok: false, success: false, error: 'invalid_reason' });
         }
-        const reasonText = (typeof body.reason === 'string' ? body.reason.trim() : '').slice(0, 500)
-            || 'Operator quarantined question from telemetry workbench';
+        const normalizedReason = normalizeCurateReason(
+            body.reason,
+            'Operator quarantined question from telemetry workbench',
+        );
+        const operatorId = !operator.isMachine && isValidTriviaUuid(operator.user?.id)
+            ? operator.user.id.trim().toLowerCase()
+            : null;
+
+        if (operatorId && typeof client.rpc === 'function') {
+            try {
+                const { data: rpcData, error: rpcErr } = await client.rpc('trivia_pool_batch_curate_v2', {
+                    p_operator_id: operatorId,
+                    p_question_ids: [questionId],
+                    p_action: 'quarantine',
+                    p_reason: normalizedReason,
+                });
+                if (!rpcErr && rpcData && typeof rpcData === 'object') {
+                    if (rpcData.success !== true) {
+                        const code = rpcData.error || 'quarantine_update_failed';
+                        const status = code === 'questions_not_found'
+                            ? 404
+                            : code === 'operator_capability_required'
+                                ? 403
+                                : 400;
+                        return res.status(status).json({ ok: false, success: false, error: code });
+                    }
+                    return res.status(200).json({
+                        ok: true,
+                        success: true,
+                        questionId,
+                        quarantined: true,
+                        receiptId: rpcData.receipt_id || null,
+                    });
+                }
+                if (rpcErr && !isMissingRpcError(rpcErr)) {
+                    try { reportApiError(rpcErr, { route: 'admin/trivia-telemetry', action, questionId }); } catch (_) {}
+                    return res.status(500).json({ ok: false, success: false, error: 'quarantine_update_failed' });
+                }
+            } catch (rpcThrown) {
+                if (!isMissingRpcError(rpcThrown)) {
+                    throw rpcThrown;
+                }
+            }
+        } else if (typeof client.rpc === 'function') {
+            try {
+                const { data: quarData, error: quarErr } = await client.rpc('trivia_quarantine_question_v1', {
+                    p_question_id: questionId,
+                    p_reason_code: 'operator_telemetry_quarantine',
+                    p_source: 'operations',
+                    p_actor: 'admin:trivia-telemetry',
+                    p_detail: { reason: normalizedReason },
+                });
+                if (!quarErr && quarData && typeof quarData === 'object') {
+                    if (quarData.success !== true) {
+                        const code = quarData.error || 'quarantine_update_failed';
+                        return res.status(code === 'question_not_found' ? 404 : 400).json({
+                            ok: false,
+                            success: false,
+                            error: code,
+                        });
+                    }
+                    return res.status(200).json({
+                        ok: true,
+                        success: true,
+                        questionId,
+                        quarantined: true,
+                    });
+                }
+                if (quarErr && !isMissingRpcError(quarErr)) {
+                    try { reportApiError(quarErr, { route: 'admin/trivia-telemetry', action, questionId }); } catch (_) {}
+                    return res.status(500).json({ ok: false, success: false, error: 'quarantine_update_failed' });
+                }
+            } catch (rpcThrown) {
+                if (!isMissingRpcError(rpcThrown)) {
+                    throw rpcThrown;
+                }
+            }
+        }
 
         const { data: updatedQuestion, error: updateErr } = await client
             .from('trivia_questions')
@@ -229,12 +369,12 @@ async function handleOperatorAction(req, res, client, operator) {
             question_id: questionId,
             user_id: isValidTriviaUuid(operator.user?.id) ? operator.user.id : null,
             reason: 'other',
-            note: reasonText,
+            note: normalizedReason,
             state: 'upheld',
             valid: true,
             triaged_at: nowIso,
             triaged_by: actorLabel,
-            triage_note: reasonText,
+            triage_note: normalizedReason,
             resolved_at: nowIso,
             resolution: 'quarantined_from_telemetry',
         };
@@ -290,9 +430,24 @@ async function handler(req, res) {
         const wantDigest = view === 'all' || view === 'digest';
         const wantFairplay = view === 'all' || view === 'fairplay';
 
+        const fetchTelemetryRpc = async () => {
+            try {
+                const v2 = await client.rpc('trivia_question_telemetry_v2', { p_limit: limit });
+                if (v2?.error && isMissingRpcError(v2.error)) {
+                    return await client.rpc('trivia_question_telemetry_v1', { p_limit: limit });
+                }
+                return v2;
+            } catch (err) {
+                if (isMissingRpcError(err)) {
+                    return await client.rpc('trivia_question_telemetry_v1', { p_limit: limit });
+                }
+                throw err;
+            }
+        };
+
         const [telemetryRes, digestRes, fairplayRes] = await Promise.all([
             wantTelemetry
-                ? client.rpc('trivia_question_telemetry_v1', { p_limit: limit })
+                ? fetchTelemetryRpc()
                 : Promise.resolve({ data: null, error: null }),
             wantDigest
                 ? client.rpc('trivia_daily_slot_health_digest_v1', { p_days: days })
@@ -323,13 +478,25 @@ async function handler(req, res) {
                 telemetry = rawTelemetry.map((row) => {
                     const details = detailMap.get(String(row?.question_id || '').toLowerCase()) || null;
                     const options = Array.isArray(details?.options) ? details.options : [];
-                    const optCount = options.length > 0 ? options.length : 4;
+                    const rpcOptionCount = Number.isInteger(Number(row.option_count)) && Number(row.option_count) >= 2
+                        ? Number(row.option_count)
+                        : null;
+                    const optCount = options.length > 0 ? options.length : (rpcOptionCount ?? 4);
                     const rawOptionPcts = Array.isArray(row.option_pcts) ? row.option_pcts.map((v) => Number(v) || 0) : [];
                     const optionPcts = rawOptionPcts.slice(0, optCount);
                     const totalAnswers = Number(row.total_answers) || 0;
+                    const humanAnswers = row.human_answers !== undefined && row.human_answers !== null
+                        ? Math.max(0, Math.trunc(Number(row.human_answers) || 0))
+                        : null;
+                    const humanAccuracyPct = row.human_accuracy_pct !== undefined && row.human_accuracy_pct !== null
+                        ? Number(row.human_accuracy_pct)
+                        : null;
                     const correctIndex = Number.isInteger(details?.correct_index) ? details.correct_index : null;
-                    let deadDistractorCount = 0;
-                    if (totalAnswers >= 40 && optCount > 0) {
+                    let deadDistractorCount = Number.isFinite(Number(row.dead_distractor_count))
+                        ? Math.max(0, Math.trunc(Number(row.dead_distractor_count)))
+                        : 0;
+                    if (rpcOptionCount === null && totalAnswers >= 40 && optCount > 0) {
+                        deadDistractorCount = 0;
                         for (let idx = 0; idx < optCount; idx += 1) {
                             if (correctIndex !== null && idx === correctIndex) continue;
                             if ((optionPcts[idx] ?? 0) < 2.0) {
@@ -344,8 +511,11 @@ async function handler(req, res) {
                         empiricalDifficulty: row.empirical_difficulty || 'medium',
                         difficultyMismatched: row.difficulty_mismatched === true,
                         question: row.question || details?.question || '',
+                        optionCount: optCount,
                         totalAnswers,
                         accuracyPct: row.accuracy_pct !== null && row.accuracy_pct !== undefined ? Number(row.accuracy_pct) : null,
+                        humanAnswers,
+                        humanAccuracyPct,
                         medianResponseMs: Number(row.median_response_ms) || 0,
                         deadDistractorCount,
                         reports24h: Number(row.reports_24h) || 0,

@@ -44,8 +44,15 @@ import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
-import { isTriviaAutoAdvanceEnabled, isTriviaScreenShakeEnabled } from '../../../src/hooks/useTriviaPreferenceRuntime';
-import { recordSpacedReviewOutcome } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import {
+    isTriviaAutoAdvanceEnabled,
+    isTriviaScreenShakeEnabled,
+    notifyTriviaPreferenceRuntime,
+    TRIVIA_PREFERENCES_EVENT,
+    TRIVIA_RUNTIME_SETTINGS_KEY,
+} from '../../../src/hooks/useTriviaPreferenceRuntime';
+import { recordWrongAnswerIntoSpacedRepetition } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { isRetiredTriviaRunError } from '../../../src/lib/trivia/runRecoveryPolicy.mjs';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
@@ -132,14 +139,47 @@ export default function EndlessModePage() {
         }
     }, [gameState, questions, currentIndex]);
     const trivia = useTriviaQuestion(currentQuestion);
+    // Game Settings (persist to localStorage)
+    const [settings, setSettings] = useState({
+        haptics: true,      // Vibration feedback
+        audio: true,        // Heartbeat sounds
+        screenShake: true,  // Screen shake effect
+        intensity: 'high',  // 'low', 'medium', 'high'
+        timerEnabled: true, // Shot clock preference
+    });
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
+    const settingsLoadedRef = useRef(false);
+
     // TRAIN-WIRE-TRIVIA-TIMER-4 — shared shot-clock hook (autoResumeOnVisible=false: explicit Resume UI)
     const timer = useTriviaTimer({
         initialTime: 24,
-        showResult: trivia.showResult,
-        gameState,
+        showResult: trivia.showResult || settings.timerEnabled === false,
+        gameState: settings.timerEnabled === false ? 'paused' : gameState,
         onTimeout: handleTimeOut,
         autoResumeOnVisible: false,
     });
+
+    const resetShotClock = () => {
+        if (settingsRef.current?.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            return;
+        }
+        timer.resetTimer();
+    };
+
+    const syncSoundMutePreference = (nextMuted) => {
+        triviaAudio.setMuted(Boolean(nextMuted));
+        try {
+            let existing = {};
+            try { existing = JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}') || {}; } catch { existing = {}; }
+            localStorage.setItem(TRIVIA_RUNTIME_SETTINGS_KEY, JSON.stringify({
+                ...existing,
+                soundEffects: !nextMuted,
+            }));
+            notifyTriviaPreferenceRuntime();
+        } catch (e) { console.warn('[endless.js]', e); }
+    };
     const [streak, setStreak] = useState(0);
     const [hotStreak, setHotStreak] = useState(0);
     const [diamondsEarned, setDiamondsEarned] = useState(0);
@@ -254,15 +294,6 @@ export default function EndlessModePage() {
     // passed the guards twice and produced two deductions for a single
     // lifeline.
     const lifelineBusyRef = useRef(false);
-
-    // Game Settings (persist to localStorage)
-    const [settings, setSettings] = useState({
-        haptics: true,      // Vibration feedback
-        audio: true,        // Heartbeat sounds
-        screenShake: true,  // Screen shake effect
-        intensity: 'high'   // 'low', 'medium', 'high'
-    });
-    const settingsLoadedRef = useRef(false);
 
     const startTimeRef = useRef(null);
     const [gameDurationSec, setGameDurationSec] = useState(0);
@@ -471,6 +502,39 @@ export default function EndlessModePage() {
         return false;
     }
 
+    useEffect(() => {
+        if (settings.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            setScreenShake(false);
+            lastHeartbeatTickRef.current = null;
+        }
+    }, [settings.timerEnabled, timer.setIsTimerRunning]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onPrefSync = (event) => {
+            if (event?.type === 'storage' && event.key && event.key !== TRIVIA_RUNTIME_SETTINGS_KEY) return;
+            try {
+                const raw = event?.detail || JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}');
+                if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+                    setSettings(prev => ({
+                        ...prev,
+                        ...(typeof raw.timerEnabled === 'boolean' ? { timerEnabled: raw.timerEnabled } : {}),
+                        ...(typeof raw.haptics === 'boolean' ? { haptics: raw.haptics } : {}),
+                        ...(typeof raw.screenShake === 'boolean' ? { screenShake: raw.screenShake } : {}),
+                        ...(typeof raw.intensity === 'string' ? { intensity: raw.intensity } : {}),
+                    }));
+                }
+            } catch {}
+        };
+        window.addEventListener('storage', onPrefSync);
+        window.addEventListener(TRIVIA_PREFERENCES_EVENT, onPrefSync);
+        return () => {
+            window.removeEventListener('storage', onPrefSync);
+            window.removeEventListener(TRIVIA_PREFERENCES_EVENT, onPrefSync);
+        };
+    }, []);
+
     // Save settings to localStorage when changed. Merges into whatever the
     // settings page stored so this page never clobbers keys it doesn't own
     // (difficulty / timerEnabled / hintsEnabled live in the same object).
@@ -484,10 +548,12 @@ export default function EndlessModePage() {
                 haptics: settings.haptics,
                 screenShake: settings.screenShake,
                 intensity: settings.intensity,
+                soundEffects: settings.audio,
             };
             localStorage.setItem('trivia_settings', JSON.stringify({ ...existing, ...ownedPersistable }));
+            notifyTriviaPreferenceRuntime();
         } catch (e) { console.warn("[endless.js]", e); }
-    }, [settings.haptics, settings.screenShake, settings.intensity]);
+    }, [settings.haptics, settings.screenShake, settings.intensity, settings.audio]);
 
     // Unmount-only cleanup for the question-advance timeout.
     //
@@ -663,7 +729,7 @@ export default function EndlessModePage() {
             setIsTimeoutRetrying(false);
             answerLockRef.current = false;
             trivia.reset();
-            timer.resetTimer();
+            resetShotClock();
 
             if (timeoutReplayTerminal || projection.complete || resumed.runMissLimitReached === true
                 || projection.wrongCount >= MAX_MISSES) {
@@ -774,7 +840,7 @@ export default function EndlessModePage() {
             Math.max(0, Number(served.paidSkipCount) || 0),
         ));
         // Start shot clock
-        timer.resetTimer();
+        resetShotClock();
         setScreenShake(false);
         startTimeRef.current = Date.now();
         } finally {
@@ -789,7 +855,7 @@ export default function EndlessModePage() {
     // useTriviaTimer owns the countdown; triviaAudio.clockHeartbeatTick owns the
     // single global-mute-respecting heartbeat below (never run a duplicate oscillator).
     useEffect(() => {
-        if (!timer.isTimerRunning || trivia.showResult || reduceMotion || isPaused) {
+        if (settings.timerEnabled === false || !timer.isTimerRunning || trivia.showResult || reduceMotion || isPaused) {
             setScreenShake(false);
             return;
         }
@@ -804,11 +870,11 @@ export default function EndlessModePage() {
         // Screen shake (if enabled)
         if (settings.screenShake && t <= 3 && t > 0) setScreenShake(true);
         else setScreenShake(false);
-    }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings.haptics, settings.screenShake, reduceMotion, isPaused]);
+    }, [settings.timerEnabled, timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings.haptics, settings.screenShake, reduceMotion, isPaused]);
 
     // Single rising 5-second Millionaire heartbeat pulse (honors global mute, reduced motion, shot-clock preference & local audio setting)
     useEffect(() => {
-        if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
+        if (settings.timerEnabled === false || gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
             lastHeartbeatTickRef.current = null;
             return;
         }
@@ -816,7 +882,7 @@ export default function EndlessModePage() {
             lastHeartbeatTickRef.current = timer.timeLeft;
             triviaAudio.clockHeartbeatTick(timer.timeLeft);
         }
-    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft, reduceMotion, settings.audio]);
+    }, [settings.timerEnabled, gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft, reduceMotion, settings.audio]);
 
     // Handle timeout - one miss, not instant game over. The timeout is
     // recorded server-side as a skip (displayIndex -1), which session-answer
@@ -826,6 +892,7 @@ export default function EndlessModePage() {
         timer.setIsTimerRunning(false);
         setScreenShake(false);
         if (authLoading) return;
+        if (settingsRef.current?.timerEnabled === false) return;
         if (!reduceMotion && settings.haptics) triggerTriviaHaptic('wrong');
         gradeAnswer(-1);
     }
@@ -959,7 +1026,7 @@ export default function EndlessModePage() {
             setVerdict(null);
             setSkipUsedThisQuestion(false);
             answerLockRef.current = false;
-            timer.resetTimer();
+            resetShotClock();
         } catch (error) {
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(error)) return;
@@ -1167,22 +1234,8 @@ export default function EndlessModePage() {
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(streakRef.current);
             if (isTriviaScreenShakeEnabled()) busEmit.screenShake('medium');
-            if (userId && q?.id) {
-                recordSpacedReviewOutcome(userId, q.id, false);
-            }
-            if (q?.id) {
-                const srsToken = accessToken || getAccessToken();
-                if (srsToken) {
-                    fetch('/api/trivia/study-srs', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Authorization: `Bearer ${srsToken}`,
-                        },
-                        credentials: 'include',
-                        body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
-                    }).catch(() => {});
-                }
+            if (!v?.voided && userId && isValidTriviaUuid(q?.id)) {
+                recordWrongAnswerIntoSpacedRepetition(userId, q.id, accessToken || getAccessToken());
             }
             if (v?.runMissLimitReached === true || missCount >= MAX_MISSES) {
                 // Third miss: hold the reveal, then settle the run.
@@ -1214,7 +1267,7 @@ export default function EndlessModePage() {
         trivia.reset();
         setSkipUsedThisQuestion(false);
         answerLockRef.current = false;
-        timer.resetTimer();
+        resetShotClock();
     }
 
     // Advance to the next question after the reveal, or end the run when the
@@ -1238,7 +1291,7 @@ export default function EndlessModePage() {
             trivia.reset();
             setSkipUsedThisQuestion(false);
             answerLockRef.current = false;
-            timer.resetTimer();
+            resetShotClock();
         }, delayMs);
     }
 
@@ -1426,7 +1479,9 @@ export default function EndlessModePage() {
 
     function resumePausedGame() {
         setIsPaused(false);
-        timer.setIsTimerRunning(true);
+        if (settingsRef.current?.timerEnabled !== false) {
+            timer.setIsTimerRunning(true);
+        }
     }
 
 
@@ -1771,7 +1826,7 @@ export default function EndlessModePage() {
                                             <button
                                                 type="button"
                                                 className="trivia-challenge-action trivia-sound-toggle"
-                                                onClick={() => triviaAudio.toggleMute()}
+                                                onClick={() => syncSoundMutePreference(settings.audio)}
                                                 aria-label={settings.audio ? 'Turn Sound Off' : 'Turn Sound On'}
                                                 aria-pressed={!settings.audio}
                                             >
@@ -1801,7 +1856,7 @@ export default function EndlessModePage() {
                                                         aria-labelledby="endless-audio-label"
                                                         aria-checked={settings.audio}
                                                         className="trivia-challenge-switch"
-                                                        onClick={() => triviaAudio.setMuted(settings.audio)}
+                                                        onClick={() => syncSoundMutePreference(settings.audio)}
                                                     >
                                                         {settings.audio ? 'On' : 'Off'}
                                                     </button>

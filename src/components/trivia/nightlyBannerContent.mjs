@@ -23,7 +23,7 @@ export function nightlyBannerContent(event, nowMs) {
         return {
             state: 'standing',
             label: 'Daily Tournaments | 1 PM Matinee & 8 PM Nightly CT',
-            line: 'Single Elimination Every Day At 1:00 PM Matinee & 8:00 PM Nightly CT',
+            line: 'Single Elimination Every Day At 1:00 PM CT & 8:00 PM CT',
             ctaHref: '/hub/trivia/tournaments',
             ctaLabel: 'See Daily Tournaments',
             dismissible: false,

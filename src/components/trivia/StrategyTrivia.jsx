@@ -33,7 +33,8 @@ import {
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 import { isTriviaAutoAdvanceEnabled, isTriviaScreenShakeEnabled } from '../../hooks/useTriviaPreferenceRuntime';
-import { recordSpacedReviewOutcome } from '../../lib/trivia/spacedRepetition.mjs';
+import { recordWrongAnswerIntoSpacedRepetition } from '../../lib/trivia/spacedRepetition.mjs';
+import { isValidTriviaUuid } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
 import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
@@ -294,12 +295,15 @@ export default function StrategyTrivia({ mode }) {
     const lockTimeoutRef = useRef(null);
     const lastHeartbeatTickRef = useRef(null);
 
-    useEffect(() => () => {
-        isMountedRef.current = false;
-        if (lockTimeoutRef.current) {
-            clearTimeout(lockTimeoutRef.current);
-            lockTimeoutRef.current = null;
-        }
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            if (lockTimeoutRef.current) {
+                clearTimeout(lockTimeoutRef.current);
+                lockTimeoutRef.current = null;
+            }
+        };
     }, []);
 
     useEffect(() => {
@@ -862,22 +866,8 @@ export default function StrategyTrivia({ mode }) {
                 triggerTriviaHaptic('wrong');
                 busEmit.decisionIncorrect(correctCount);
                 if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
-                if (userId && q?.id) {
-                    recordSpacedReviewOutcome(userId, q.id, false);
-                }
-                if (q?.id) {
-                    const srsToken = getAccessToken();
-                    if (srsToken) {
-                        fetch('/api/trivia/study-srs', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                Authorization: `Bearer ${srsToken}`,
-                            },
-                            credentials: 'include',
-                            body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
-                        }).catch(() => {});
-                    }
+                if (!v?.voided && userId && isValidTriviaUuid(q?.id)) {
+                    recordWrongAnswerIntoSpacedRepetition(userId, q.id, getAccessToken());
                 }
             }
         } catch (e) {

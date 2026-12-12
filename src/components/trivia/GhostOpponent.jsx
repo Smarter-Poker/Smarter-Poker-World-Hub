@@ -44,6 +44,9 @@ export default function GhostOpponent({
     questionDifficulty = null, // optional: 'easy' | 'medium' | 'hard'
     friendGhost = null, // optional real friend-ghost run: { displayName, perQuestionOutcomes, avgMsPerQuestion }
     onOpponentResult, // callback: (opponentScore, opponentName) when game ends
+    onScoreUpdate, // live callback: (opponentScore, opponentName) whenever progress advances
+    onUpdate, // alias for onScoreUpdate
+    scoreStateRef = null, // optional ref updated synchronously with { score, name, flush }
 }) {
     const [fallbackOpponent, setFallbackOpponent] = useState(null);
     useEffect(() => {
@@ -68,6 +71,28 @@ export default function GhostOpponent({
     const accuracyRef = useRef(accuracy);
     accuracyRef.current = accuracy;
     const scoreRef = useRef(0);
+    const opponentNameRef = useRef(opponent.name);
+    opponentNameRef.current = opponent.name;
+    const currentQuestionIndexRef = useRef(currentQuestionIndex);
+    currentQuestionIndexRef.current = currentQuestionIndex;
+    const onScoreUpdateRef = useRef(onScoreUpdate || onUpdate || null);
+    onScoreUpdateRef.current = onScoreUpdate || onUpdate || null;
+
+    const emitLiveProgress = () => {
+        const snapshot = { score: scoreRef.current, name: opponentNameRef.current };
+        if (scoreStateRef && typeof scoreStateRef === 'object') {
+            scoreStateRef.current = {
+                ...snapshot,
+                flush: () => {
+                    applyOpponentAnswer(currentQuestionIndexRef.current);
+                    return { score: scoreRef.current, name: opponentNameRef.current };
+                },
+            };
+        }
+        if (typeof onScoreUpdateRef.current === 'function') {
+            onScoreUpdateRef.current(snapshot.score, snapshot.name);
+        }
+    };
 
     const applyOpponentAnswer = (questionIndex) => {
         if (answeredQuestionsRef.current.has(questionIndex)) return null;
@@ -78,8 +103,11 @@ export default function GhostOpponent({
             : Math.random() < accuracyRef.current;
         if (correct) {
             scoreRef.current += 1;
-            setOpponentScore(scoreRef.current);
+            if (isMountedRef.current) {
+                setOpponentScore(scoreRef.current);
+            }
         }
+        emitLiveProgress();
         return correct;
     };
 
@@ -90,7 +118,17 @@ export default function GhostOpponent({
     // navigated away mid-reaction-flash.
     const reactionHideTimerRef = useRef(null);
     const isMountedRef = useRef(true);
-    useEffect(() => () => { isMountedRef.current = false; }, []);
+    useEffect(() => {
+        isMountedRef.current = true;
+        emitLiveProgress();
+        return () => { isMountedRef.current = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        emitLiveProgress();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [opponent.name]);
 
     useEffect(() => {
         if (!isGameActive || answeredQuestionsRef.current.has(currentQuestionIndex)) return undefined;

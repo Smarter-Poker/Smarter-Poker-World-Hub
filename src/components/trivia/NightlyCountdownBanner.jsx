@@ -102,6 +102,7 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
                     color: '#f2f7ff',
                     fontSize: '0.96rem',
                     lineHeight: 1.3,
+                    height: `${1.3 * NIGHTLY_BANNER_MAIN_LINES}em`,
                     minHeight: 44,
                     display: '-webkit-box',
                     WebkitBoxOrient: 'vertical',

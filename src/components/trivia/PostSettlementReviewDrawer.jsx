@@ -166,7 +166,6 @@ export default function PostSettlementReviewDrawer({
     const [bookmarks, setBookmarks] = useState([]);
     const [copiedSpotId, setCopiedSpotId] = useState('');
     const [savedSpotCardId, setSavedSpotCardId] = useState('');
-    const [communitySplits, setCommunitySplits] = useState({});
     const [filterMode, setFilterMode] = useState('all');
     const requestIdRef = useRef(0);
     const activeControllerRef = useRef(null);
@@ -188,6 +187,7 @@ export default function PostSettlementReviewDrawer({
 
     const handleToggleBookmark = useCallback((item) => {
         if (!user?.id || !item?.questionId) return;
+        let isNowBookmarked = null;
         setBookmarks((prev) => {
             const { items: next } = toggleStudyBookmark(prev, {
                 questionId: item.questionId,
@@ -197,16 +197,33 @@ export default function PostSettlementReviewDrawer({
                 category: item.category,
                 explanation: item.explanation,
             });
+            isNowBookmarked = next.some((entry) => entry.questionId === item.questionId);
             saveStudyBookmarks(user.id, next);
             return next;
         });
+        if (isValidTriviaUuid(item.questionId) && typeof isNowBookmarked === 'boolean') {
+            const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+            const headers = { 'Content-Type': 'application/json' };
+            if (typeof token === 'string' && token.trim()) {
+                headers.Authorization = token.startsWith('Bearer ') ? token : `Bearer ${token.trim()}`;
+            }
+            fetch('/api/trivia/study-srs', {
+                method: 'POST',
+                headers,
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    action: 'bookmark',
+                    questionId: item.questionId,
+                    bookmarked: isNowBookmarked,
+                }),
+            }).catch(() => {});
+        }
     }, [user?.id]);
 
     useEffect(() => {
         activeControllerRef.current?.abort();
         activeControllerRef.current = null;
         requestIdRef.current += 1;
-        setCommunitySplits({});
         setSavedSpotCardId('');
         setReview(null);
         setError('');
@@ -287,50 +304,6 @@ export default function PostSettlementReviewDrawer({
     }, [open, sessionId, triggerLoadReview]);
 
     const items = Array.isArray(review?.items) ? review.items : [];
-
-    // Batch-fetch live community answer splits for reviewed questions (chunked <=25), fail-open silent.
-    useEffect(() => {
-        if (!open || items.length === 0) {
-            setCommunitySplits({});
-            return undefined;
-        }
-        const validIds = Array.from(new Set(
-            items
-                .map((it) => (typeof it?.questionId === 'string' ? it.questionId.trim().toLowerCase() : ''))
-                .filter((id) => isValidTriviaUuid(id)),
-        ));
-        if (validIds.length === 0) {
-            setCommunitySplits({});
-            return undefined;
-        }
-        const controller = new AbortController();
-        const chunks = [];
-        for (let i = 0; i < validIds.length; i += 25) {
-            chunks.push(validIds.slice(i, i + 25));
-        }
-        Promise.all(
-            chunks.map((chunk) =>
-                fetch(`/api/trivia/community-split?ids=${encodeURIComponent(chunk.join(','))}`, {
-                    method: 'GET',
-                    signal: controller.signal,
-                })
-                    .then((resp) => (resp.ok ? resp.json() : null))
-                    .catch(() => null),
-            ),
-        ).then((payloads) => {
-            if (controller.signal.aborted) return;
-            const merged = {};
-            for (const payload of payloads) {
-                if (payload?.ok === true && payload.splits && typeof payload.splits === 'object') {
-                    Object.assign(merged, payload.splits);
-                }
-            }
-            setCommunitySplits(merged);
-        }).catch(() => {
-            // Fail-open silent.
-        });
-        return () => controller.abort();
-    }, [items, open]);
     const categoryBreakdown = useMemo(() => buildPvpCategoryBreakdown(items), [items]);
     const weakestCategory = categoryBreakdown[0] || null;
     const missedCount = useMemo(
@@ -504,9 +477,17 @@ export default function PostSettlementReviewDrawer({
                                     : spot.href;
                                 const statusInk = item.wasSkipped ? 'muted' : item.wasCorrect ? 'green' : 'red';
                                 const statusLabel = item.wasSkipped ? 'Skipped' : item.wasCorrect ? 'Correct' : 'Missed';
-                                const splitKey = typeof item.questionId === 'string' ? item.questionId.trim().toLowerCase() : '';
-                                const communitySplit = splitKey ? communitySplits[splitKey] : null;
-                                const showCommunitySplit = Boolean(communitySplit && Number(communitySplit.totalAnswers) >= 25);
+                                const communitySplit = item?.communitySplit && typeof item.communitySplit === 'object'
+                                    ? item.communitySplit
+                                    : null;
+                                const totalResponses = Math.max(
+                                    0,
+                                    Math.trunc(Number(communitySplit?.totalResponses ?? communitySplit?.totalAnswers) || 0),
+                                );
+                                const showCommunitySplit = Boolean(communitySplit && totalResponses >= 5);
+                                const canonicalOptionPcts = showCommunitySplit && Array.isArray(communitySplit.optionPcts)
+                                    ? communitySplit.optionPcts
+                                    : null;
                                 return (
                                     <article
                                         key={item.questionId || item.position}
@@ -538,9 +519,17 @@ export default function PostSettlementReviewDrawer({
                                                             background: '#040d18',
                                                         }}
                                                     >
-                                                        {`Field: ${Math.round(Number(communitySplit.correctPct) || 0)}% Correct`}
+                                                        {`Field: ${Math.round(Number(communitySplit.correctPct) || 0)}% Correct (${totalResponses} Answers)`}
                                                     </span>
-                                                ) : null}
+                                                ) : (
+                                                    <span
+                                                        data-community-split-fallback="true"
+                                                        className="tc-ink--muted"
+                                                        style={{ fontSize: '11px', fontWeight: 600 }}
+                                                    >
+                                                        Community Split Unlocks At 5 Responses
+                                                    </span>
+                                                )}
                                                 <strong className={`tc-ink--${statusInk}`}>{statusLabel}</strong>
                                             </div>
                                         </div>
@@ -556,6 +545,13 @@ export default function PostSettlementReviewDrawer({
                                                     : isPickedOpt
                                                         ? '#ff5b6e'
                                                         : '#9aa5b3';
+                                                const rawOptPct = canonicalOptionPcts && optionIndex < canonicalOptionPcts.length
+                                                    ? Number(canonicalOptionPcts[optionIndex])
+                                                    : NaN;
+                                                const hasOptPct = Number.isFinite(rawOptPct);
+                                                const clampedOptPct = hasOptPct
+                                                    ? Math.max(0, Math.min(100, Math.round(rawOptPct)))
+                                                    : 0;
                                                 return (
                                                     <li
                                                         key={optionIndex}
@@ -565,13 +561,49 @@ export default function PostSettlementReviewDrawer({
                                                             borderRadius: '6px',
                                                             background: '#040d18',
                                                             border: isCorrectOpt ? '1px solid #35d95a' : isPickedOpt ? '1px solid #f02849' : '1px solid #243951',
+                                                            display: 'flex',
+                                                            flexDirection: 'column',
+                                                            gap: '4px',
                                                         }}
                                                     >
-                                                        <span>
-                                                            {String.fromCharCode(65 + optionIndex)}. <TriviaCardText text={optionText || ''} cardStyle="mini" />
-                                                        </span>
-                                                        {isCorrectOpt ? <strong> (Correct)</strong> : null}
-                                                        {isPickedOpt && !isCorrectOpt ? <strong> (Your Pick)</strong> : null}
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                                            <span>
+                                                                {String.fromCharCode(65 + optionIndex)}. <TriviaCardText text={optionText || ''} cardStyle="mini" />
+                                                                {isCorrectOpt ? <strong> (Correct)</strong> : null}
+                                                                {isPickedOpt && !isCorrectOpt ? <strong> (Your Pick)</strong> : null}
+                                                            </span>
+                                                            {hasOptPct ? (
+                                                                <span
+                                                                    data-community-option-pct="true"
+                                                                    className={isCorrectOpt ? 'tc-ink--green' : 'tc-ink--cyan'}
+                                                                    style={{ fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap' }}
+                                                                >
+                                                                    {`${clampedOptPct}%`}
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                        {hasOptPct ? (
+                                                            <div
+                                                                data-community-option-bar="true"
+                                                                aria-hidden="true"
+                                                                style={{
+                                                                    height: '5px',
+                                                                    width: '100%',
+                                                                    borderRadius: '999px',
+                                                                    background: '#0e2236',
+                                                                    overflow: 'hidden',
+                                                                }}
+                                                            >
+                                                                <div
+                                                                    style={{
+                                                                        width: `${Math.max(2, clampedOptPct)}%`,
+                                                                        height: '100%',
+                                                                        borderRadius: '999px',
+                                                                        background: isCorrectOpt ? '#35d95a' : isPickedOpt ? '#ff5b6e' : '#1981ec',
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                        ) : null}
                                                     </li>
                                                 );
                                             })}

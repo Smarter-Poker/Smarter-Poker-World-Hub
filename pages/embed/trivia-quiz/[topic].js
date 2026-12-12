@@ -23,7 +23,6 @@ export async function getServerSideProps({ params, res }) {
         return { notFound: true };
     }
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return {
         props: {
             topic: {
@@ -89,7 +88,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
     const fullQuizUrl = `https://smarter.poker/hub/trivia/quiz/${topic.slug}?ref=trivia_embed`;
     const nightlyUrl = 'https://smarter.poker/hub/trivia/tournaments?ref=trivia_embed';
     const dailyHandoffRedirect = `/hub/trivia/daily?ref=trivia_embed&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${total}`;
-    const guestSignupUrl = `https://smarter.poker/auth/login?redirect=${encodeURIComponent(dailyHandoffRedirect)}&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${total}`;
+    const guestSignupUrl = `https://smarter.poker/auth/login?redirect=${encodeURIComponent(dailyHandoffRedirect)}`;
 
     const selected = activeQuestion ? answers[activeQuestion.id] : undefined;
     const isAnswered = selected !== undefined;

@@ -85,11 +85,24 @@ function normalizeRecord(raw) {
     };
 }
 
+function normalizeQuestionId(raw) {
+    return typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+}
+
+function isAuthenticatedSrsAccount(accountId, authToken) {
+    if (typeof authToken === 'string' && authToken.trim().length > 0) return true;
+    const cleanId = typeof accountId === 'string' ? accountId.trim().toLowerCase() : '';
+    if (!cleanId || cleanId === 'guest' || cleanId === 'anon' || cleanId === 'anonymous' || cleanId.startsWith('guest:')) {
+        return false;
+    }
+    return true;
+}
+
 function sanitizeMap(rawMap) {
     if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return {};
     const out = {};
     for (const [qid, entry] of Object.entries(rawMap)) {
-        const cleanQid = typeof qid === 'string' ? qid.trim() : '';
+        const cleanQid = normalizeQuestionId(qid);
         if (!cleanQid) continue;
         const normalized = normalizeRecord(entry);
         if (normalized) out[cleanQid] = normalized;
@@ -105,7 +118,7 @@ function intervalDaysForBox(box) {
 function itemQuestionId(item) {
     if (!item || typeof item !== 'object') return '';
     const id = item.questionId ?? item.question_id ?? item.id ?? '';
-    return typeof id === 'string' ? id.trim() : '';
+    return normalizeQuestionId(id);
 }
 
 /**
@@ -189,7 +202,7 @@ export function readSpacedRepetitionMap(accountId, storage = null) {
  * Persists to `sp-trivia-sr-v1:${accountId}` and returns the updated map.
  */
 export function recordSpacedReviewOutcome(accountId, questionId, wasCorrect, nowMs = Date.now(), storage = null) {
-    const qid = typeof questionId === 'string' ? questionId.trim() : '';
+    const qid = normalizeQuestionId(questionId);
     const current = readSpacedRepetitionMap(accountId, storage);
     if (!qid) return current;
 
@@ -210,6 +223,7 @@ export function recordSpacedReviewOutcome(accountId, questionId, wasCorrect, now
         nextDueAt = safeNow;
     }
 
+    const nextMisses = (existing?.misses || 0) + (wasCorrect === true ? 0 : 1);
     const updated = {
         ...current,
         [qid]: {
@@ -218,6 +232,9 @@ export function recordSpacedReviewOutcome(accountId, questionId, wasCorrect, now
             lastReviewedAt: safeNow,
             streak: wasCorrect === true ? (existing?.streak || 0) + 1 : 0,
             reviews: (existing?.reviews || 0) + 1,
+            ...(nextMisses > 0 ? { misses: nextMisses } : {}),
+            ...(existing?.bookmarked ? { bookmarked: true } : {}),
+            updatedAt: safeNow,
         },
     };
 
@@ -239,9 +256,12 @@ export function recordSpacedReviewOutcome(accountId, questionId, wasCorrect, now
  */
 export function getQuestionBoxMeta(map, questionId, nowMs = Date.now()) {
     const safeNow = Number.isFinite(Number(nowMs)) ? Math.trunc(Number(nowMs)) : Date.now();
-    const qid = typeof questionId === 'string' ? questionId.trim() : '';
+    const rawTrimmed = typeof questionId === 'string' ? questionId.trim() : '';
+    const qid = rawTrimmed.toLowerCase();
     const safeMap = map && typeof map === 'object' ? map : {};
-    const entry = qid ? normalizeRecord(safeMap[qid]) : null;
+    const entry = qid
+        ? normalizeRecord(safeMap[qid] ?? safeMap[rawTrimmed])
+        : null;
 
     if (!entry) {
         return {
@@ -372,7 +392,7 @@ export function recordWrongAnswerIntoSpacedRepetition(
     authToken = null,
     { nowMs = Date.now(), storage = null, fetchImpl = null } = {},
 ) {
-    const qid = typeof questionId === 'string' ? questionId.trim() : '';
+    const qid = normalizeQuestionId(questionId);
     const safeNow = Number.isFinite(Number(nowMs)) ? Math.trunc(Number(nowMs)) : Date.now();
     const current = readSpacedRepetitionMap(accountId, storage);
     if (!qid) return current;
@@ -405,7 +425,7 @@ export function recordWrongAnswerIntoSpacedRepetition(
     const doFetch = typeof fetchImpl === 'function'
         ? fetchImpl
         : (typeof fetch === 'function' ? fetch : null);
-    if (doFetch && (authToken || typeof window !== 'undefined')) {
+    if (doFetch && isAuthenticatedSrsAccount(accountId, authToken)) {
         const headers = { 'Content-Type': 'application/json' };
         if (typeof authToken === 'string' && authToken.trim()) {
             headers.Authorization = authToken.startsWith('Bearer ') ? authToken : `Bearer ${authToken.trim()}`;
@@ -413,6 +433,7 @@ export function recordWrongAnswerIntoSpacedRepetition(
         try {
             const req = doFetch('/api/trivia/study-srs', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers,
                 body: JSON.stringify({ action: 'seed_misses', questionIds: [qid] }),
             });
@@ -428,9 +449,76 @@ export function recordWrongAnswerIntoSpacedRepetition(
 }
 
 /**
+ * Reset a single spaced-repetition card back to Box 1 (due immediately) without
+ * incrementing `misses`, and fire-and-forget sync `{ action: 'reset', questionId }`
+ * when authenticated.
+ */
+export function resetSpacedRepetitionCard(
+    questionId,
+    { accountId = null, authToken = null, nowMs = Date.now(), storage = null, fetchImpl = null } = {},
+) {
+    const qid = normalizeQuestionId(questionId);
+    const safeNow = Number.isFinite(Number(nowMs)) ? Math.trunc(Number(nowMs)) : Date.now();
+    const current = readSpacedRepetitionMap(accountId, storage);
+    if (!qid) return current;
+
+    const existing = current[qid] || null;
+    const preservedMisses = existing?.misses || 0;
+    const updated = {
+        ...current,
+        [qid]: {
+            box: SPACED_REPETITION_MIN_BOX,
+            nextDueAt: safeNow,
+            lastReviewedAt: existing?.lastReviewedAt || 0,
+            streak: 0,
+            reviews: existing?.reviews || 0,
+            ...(preservedMisses > 0 ? { misses: preservedMisses } : {}),
+            ...(existing?.bookmarked ? { bookmarked: true } : {}),
+            updatedAt: safeNow,
+        },
+    };
+
+    const key = resolveAccountKey(accountId);
+    const store = resolveStorage(storage);
+    if (key && store && typeof store.setItem === 'function') {
+        try {
+            store.setItem(key, JSON.stringify(updated));
+        } catch {
+            // Ignore storage errors.
+        }
+    }
+
+    const doFetch = typeof fetchImpl === 'function'
+        ? fetchImpl
+        : (typeof fetch === 'function' ? fetch : null);
+    if (doFetch && isAuthenticatedSrsAccount(accountId, authToken)) {
+        const headers = { 'Content-Type': 'application/json' };
+        if (typeof authToken === 'string' && authToken.trim()) {
+            headers.Authorization = authToken.startsWith('Bearer ') ? authToken : `Bearer ${authToken.trim()}`;
+        }
+        try {
+            const req = doFetch('/api/trivia/study-srs', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify({ action: 'reset', questionId: qid }),
+            });
+            if (req && typeof req.catch === 'function') {
+                req.catch(() => {});
+            }
+        } catch {
+            // Fire-and-forget sync must never interrupt study flow.
+        }
+    }
+
+    return updated;
+}
+
+/**
  * Bidirectionally synchronize localStorage spaced-repetition state with
- * `/api/trivia/study-srs` (merges local entries up without clobbering newer
- * server rows, then pulls authoritative server cards back into localStorage).
+ * `/api/trivia/study-srs` (merges local entries up in batches of 100 without
+ * clobbering newer server rows, then pulls authoritative server cards back into
+ * localStorage).
  */
 export async function syncSpacedRepetitionWithServer(
     accountId,
@@ -441,7 +529,7 @@ export async function syncSpacedRepetitionWithServer(
     const doFetch = typeof fetchImpl === 'function'
         ? fetchImpl
         : (typeof fetch === 'function' ? fetch : null);
-    if (!doFetch) {
+    if (!doFetch || !isAuthenticatedSrsAccount(accountId, authToken)) {
         return { ok: false, map: localMap, synced: false };
     }
 
@@ -451,31 +539,36 @@ export async function syncSpacedRepetitionWithServer(
     }
 
     try {
-        const entries = Object.entries(localMap)
-            .slice(0, 100)
-            .map(([questionId, rec]) => ({
-                questionId,
-                box: rec.box,
-                nextDueAt: rec.nextDueAt,
-                lastReviewedAt: rec.lastReviewedAt,
-                streak: rec.streak,
-                reviews: rec.reviews,
-                misses: rec.misses || 0,
-                bookmarked: rec.bookmarked === true,
-                updatedAt: rec.updatedAt || rec.lastReviewedAt || 0,
-            }));
+        const allEntries = Object.entries(localMap).map(([questionId, rec]) => ({
+            questionId: normalizeQuestionId(questionId),
+            box: rec.box,
+            nextDueAt: rec.nextDueAt,
+            lastReviewedAt: rec.lastReviewedAt,
+            streak: rec.streak,
+            reviews: rec.reviews,
+            misses: rec.misses || 0,
+            bookmarked: rec.bookmarked === true,
+            updatedAt: rec.updatedAt || rec.lastReviewedAt || 0,
+        }));
 
-        if (entries.length > 0) {
-            await doFetch('/api/trivia/study-srs', {
+        const BATCH_SIZE = 100;
+        for (let start = 0; start < allEntries.length; start += BATCH_SIZE) {
+            const batch = allEntries.slice(start, start + BATCH_SIZE);
+            const postRes = await doFetch('/api/trivia/study-srs', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers,
-                body: JSON.stringify({ action: 'merge_local', entries }),
+                body: JSON.stringify({ action: 'merge_local', entries: batch }),
             });
+            if (!postRes || !postRes.ok) {
+                return { ok: false, map: localMap, synced: false };
+            }
         }
 
         const getRes = await doFetch('/api/trivia/study-srs', {
             method: 'GET',
-            headers: authToken ? { Authorization: headers.Authorization } : {},
+            credentials: 'same-origin',
+            headers: headers.Authorization ? { Authorization: headers.Authorization } : {},
         });
         if (!getRes || !getRes.ok) {
             return { ok: false, map: localMap, synced: false };
@@ -487,11 +580,12 @@ export async function syncSpacedRepetitionWithServer(
 
         const merged = { ...localMap };
         for (const card of payload.cards) {
-            if (!card?.questionId) continue;
+            const qid = normalizeQuestionId(card?.questionId);
+            if (!qid) continue;
             const dueMs = card.dueAt ? Date.parse(card.dueAt) : 0;
             const revMs = card.lastReviewedAt ? Date.parse(card.lastReviewedAt) : 0;
             const updMs = card.updatedAt ? Date.parse(card.updatedAt) : revMs;
-            merged[card.questionId] = normalizeRecord({
+            merged[qid] = normalizeRecord({
                 box: card.box,
                 nextDueAt: Number.isFinite(dueMs) && dueMs > 0 ? dueMs : 0,
                 lastReviewedAt: Number.isFinite(revMs) && revMs > 0 ? revMs : 0,
@@ -500,7 +594,7 @@ export async function syncSpacedRepetitionWithServer(
                 misses: card.totalMisses,
                 bookmarked: card.bookmarked === true,
                 updatedAt: Number.isFinite(updMs) && updMs > 0 ? updMs : 0,
-            }) || merged[card.questionId];
+            }) || merged[qid];
         }
 
         const key = resolveAccountKey(accountId);

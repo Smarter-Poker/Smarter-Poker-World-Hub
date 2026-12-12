@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
 import TriviaCardText from '../TriviaCardText';
+import DeterministicPotOddsBar from '../DeterministicPotOddsBar';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
@@ -1278,6 +1279,10 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
             >
                 <TriviaCardText text={question?.question || 'Opening Question'} formatText={toTitleCase} structured />
             </h2>
+            <DeterministicPotOddsBar
+                questionText={question?.question || ''}
+                explanation={question?.explanation || ''}
+            />
             <div
                 className="tt-options"
                 data-thumb-zone="true"

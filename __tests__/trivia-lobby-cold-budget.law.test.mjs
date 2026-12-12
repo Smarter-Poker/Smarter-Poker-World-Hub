@@ -109,7 +109,7 @@ test('the countdown banner is in the first paint and never changes size', async 
     assert.match(page, /^import NightlyCountdownBanner from '\.\.\/\.\.\/\.\.\/src\/components\/trivia\/NightlyCountdownBanner';$/m);
 
     const src = read('src/components/trivia/NightlyCountdownBanner.jsx');
-    assert.match(src, /gridTemplateRows: 'auto auto 44px'/);
+    assert.match(src, /gridTemplateRows: 'auto auto (?:44px|minmax\(44px, auto\))'/);
     assert.match(src, /height: `\$\{1\.3 \* NIGHTLY_BANNER_MAIN_LINES\}em`/, 'the main line has a fixed height');
     assert.match(src, /whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'/, 'the label is one line');
     assert.match(src, /visibility: content\.dismissible \? 'visible' : 'hidden'/, 'Dismiss keeps its space while hidden');

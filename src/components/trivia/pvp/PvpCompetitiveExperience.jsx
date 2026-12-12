@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
+import { supabase } from '../../../lib/supabase';
 import { isValidTriviaUuid } from '../../../lib/trivia/socialGrowthHelpers.mjs';
 import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
@@ -645,7 +646,8 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         alignSelf: 'flex-start',
                                     }}
                                     onClick={() => onRematch({
-                                        stake: card.lastStake,
+                                        matchId: card.lastMatchId || null,
+                                        stake: card.lastStakeAmount ?? card.lastStake,
                                         opponent: {
                                             id: card.opponentId,
                                             displayName: card.opponentName,
@@ -676,8 +678,10 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         }}
                                         onClick={() => {
                                             const ladders = [10, 25, 50, 100];
-                                            const doubledStake = ladders.find((s) => s >= Number(card.lastStake) * 2) || 100;
+                                            const baseStake = Number(card.lastStakeAmount ?? card.lastStake);
+                                            const doubledStake = ladders.find((s) => s >= baseStake * 2) || 100;
                                             onRematch({
+                                                matchId: card.lastMatchId || null,
                                                 stake: doubledStake,
                                                 opponent: {
                                                     id: card.opponentId,
@@ -782,6 +786,7 @@ function PvpHistory({ history, loading, error, onPage, onRetry, onRematch = null
                                                     cursor: 'pointer',
                                                 }}
                                                 onClick={() => onRematch({
+                                                    matchId: item.matchId || item.id || null,
                                                     stake: item.stake,
                                                     opponent: item.opponent,
                                                     matchType: isHorse ? 'human_horse' : 'human_human',
@@ -878,6 +883,9 @@ export default function PvpCompetitiveExperience({
     const [categoryBreakdownLoading, setCategoryBreakdownLoading] = useState(false);
     const [lobbyChallengeCode, setLobbyChallengeCode] = useState('');
     const [challengeCopyNotice, setChallengeCopyNotice] = useState('');
+    const [incomingRematchToast, setIncomingRematchToast] = useState(null);
+    const [rematchToastBusy, setRematchToastBusy] = useState(false);
+    const [rematchToastError, setRematchToastError] = useState('');
 
     const latestDtoRef = useRef(null);
     const joinNonceRef = useRef(null);
@@ -1756,9 +1764,13 @@ export default function PvpCompetitiveExperience({
             ? target.opponent.displayName.trim()
             : null;
         const opponentId = target.opponent?.id || target.opponent?.userId || null;
+        const rawMatchId = typeof target.matchId === 'string' ? target.matchId.trim() : '';
+        const matchId = isValidTriviaUuid(rawMatchId) ? rawMatchId : null;
         onRequestRematch?.({
             isHorse: false,
+            matchId,
             stake: validStake,
+            stakeAmount: validStake,
             opponentId,
             opponentName,
         });
@@ -1913,6 +1925,109 @@ export default function PvpCompetitiveExperience({
 
     const serverState = showLobby ? 'idle' : (dto?.state || 'idle');
     const effectiveState = finishing ? 'settling' : serverState;
+    const isPvpActive = isActivePvpState(effectiveState);
+
+    useEffect(() => {
+        if (!user?.id || typeof window === 'undefined' || !supabase?.channel) {
+            setIncomingRematchToast(null);
+            return undefined;
+        }
+        let cancelled = false;
+        let channel = null;
+        const handleBroadcast = (envelope) => {
+            if (cancelled) return;
+            const payload = envelope?.payload || envelope || null;
+            if (!payload || typeof payload !== 'object') return;
+            const isRematchEvent = payload.action === 'rematch'
+                || payload.type === 'pvp_rematch_invite'
+                || envelope?.event === 'pvp_rematch_invite';
+            if (!isRematchEvent) return;
+            const code = typeof payload.challengeCode === 'string' ? payload.challengeCode.trim().toUpperCase() : '';
+            if (!/^[A-Z0-9]{6,16}$/.test(code)) return;
+            if (payload.challengerId && String(payload.challengerId) === String(user.id)) return;
+            const stakeNum = Number(payload.stakeAmount ?? payload.stake);
+            setRematchToastError('');
+            setIncomingRematchToast({
+                challengeCode: code,
+                stakeAmount: Number.isInteger(stakeNum) && stakeNum > 0 ? stakeNum : null,
+                fromMatchId: typeof payload.fromMatchId === 'string' ? payload.fromMatchId : null,
+                receivedAt: Date.now(),
+            });
+        };
+        try {
+            channel = supabase.channel(`trivia:pvp:user:${user.id}`, {
+                config: { broadcast: { self: false } },
+            });
+            channel = channel
+                .on('broadcast', { event: 'pvp_rematch_invite' }, handleBroadcast)
+                .on('broadcast', { event: 'state_update' }, handleBroadcast)
+                .on('broadcast', { event: 'match_update' }, handleBroadcast);
+            channel.subscribe();
+        } catch {
+            // Non-blocking realtime toast listener
+        }
+        return () => {
+            cancelled = true;
+            if (channel) {
+                try {
+                    supabase.removeChannel(channel);
+                } catch {
+                    // ignore cleanup warning
+                }
+            }
+        };
+    }, [user?.id]);
+
+    useEffect(() => {
+        if (isPvpActive) {
+            setIncomingRematchToast(null);
+            setRematchToastError('');
+        }
+    }, [isPvpActive]);
+
+    const handleAcceptRematchToast = useCallback(async () => {
+        const code = incomingRematchToast?.challengeCode;
+        if (!code || rematchToastBusy || !user?.id) return;
+        setRematchToastBusy(true);
+        setRematchToastError('');
+        try {
+            const headers = {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+            };
+            try {
+                const token = await getFreshAccessToken();
+                if (token) headers.Authorization = `Bearer ${token}`;
+            } catch (_tokenErr) {
+                // Cookie fallback handled server-side.
+            }
+            const response = await fetch('/api/trivia/challenges', {
+                method: 'POST',
+                headers,
+                credentials: 'include',
+                cache: 'no-store',
+                body: JSON.stringify({ action: 'accept', challengeCode: code }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || payload?.success !== true) {
+                throw new Error(payload?.error || 'Could Not Accept Rematch Challenge.');
+            }
+            setIncomingRematchToast(null);
+            setShowLobby(false);
+            const restored = await readDto('resume', { method: 'GET' });
+            if (restored && isActivePvpState(restored.state)) {
+                setNotice('Rematch Accepted - Entering Live Match Now.');
+            } else {
+                const stakeParam = payload.stakeAmount ? `&stake=${encodeURIComponent(String(payload.stakeAmount))}` : '';
+                void router.replace(`/hub/trivia/pvp?challenge=${encodeURIComponent(code)}${stakeParam}`, undefined, { shallow: true });
+                setNotice('Rematch Accepted - Confirm Server Quote To Enter.');
+            }
+        } catch (err) {
+            setRematchToastError(err?.message || 'Could Not Accept Rematch Challenge Right Now.');
+        } finally {
+            setRematchToastBusy(false);
+        }
+    }, [incomingRematchToast?.challengeCode, readDto, rematchToastBusy, router, user?.id]);
     const selectedQuote = quote?.stakes?.find((entry) => entry.stake === selectedStake) || null;
     const horseSeconds = pvpSecondsUntil(dto?.ticket?.horseEligibleAt, serverAnchor, clockNow);
     const searchSeconds = pvpSecondsUntil(dto?.ticket?.searchExpiresAt, serverAnchor, clockNow);
@@ -2559,6 +2674,7 @@ export default function PvpCompetitiveExperience({
                                             cursor: 'pointer',
                                         }}
                                         onClick={() => void handleRematch({
+                                            matchId: match?.id || effectiveShareMatch?.id || result?.matchId || null,
                                             stake: result.stake,
                                             opponent: match?.opponent,
                                             matchType: settledIsHorse ? 'human_horse' : 'human_human',
@@ -2663,9 +2779,69 @@ export default function PvpCompetitiveExperience({
             headerAction={headerAction}
             primaryAction={primaryAction}
             secondaryAction={secondaryAction}
+            hideSeatTicketPill={isPvpActive}
             className="trivia-pvp-console"
             data-pvp-state={effectiveState}
         >
+            {incomingRematchToast && !isPvpActive ? (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    data-pvp-rematch-toast="true"
+                    data-rematch-code={incomingRematchToast.challengeCode}
+                    style={{
+                        marginBottom: '12px',
+                        padding: '12px 14px',
+                        border: '1px solid #4ade80',
+                        borderRadius: '10px',
+                        background: 'rgba(10, 24, 41, 0.96)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                    }}
+                >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <strong className="tc-ink--green">Rematch Challenge Incoming!</strong>
+                        <span style={{ color: '#f2f7ff', fontSize: '0.88rem' }}>
+                            Code {incomingRematchToast.challengeCode}
+                            {incomingRematchToast.stakeAmount ? ` • ${formatDiamonds(incomingRematchToast.stakeAmount)} Diamonds` : ''}
+                        </span>
+                        {rematchToastError ? (
+                            <span className="tc-ink--red" style={{ fontSize: '0.82rem' }}>{rematchToastError}</span>
+                        ) : null}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        <TriviaGlassAction
+                            label={rematchToastBusy ? 'Accepting...' : 'Accept Rematch'}
+                            ink="green"
+                            disabled={rematchToastBusy}
+                            onClick={() => void handleAcceptRematchToast()}
+                        />
+                        <button
+                            type="button"
+                            className="tc-word tc-ink--silver"
+                            disabled={rematchToastBusy}
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 12px',
+                                border: '1px solid #445e77',
+                                borderRadius: '8px',
+                                background: '#050607',
+                                color: '#bdd0e2',
+                                cursor: 'pointer',
+                            }}
+                            onClick={() => {
+                                setIncomingRematchToast(null);
+                                setRematchToastError('');
+                            }}
+                        >
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+            ) : null}
             {body}
             {friendChallengeSlot}
             {user?.id && bootState === 'ready' && !isActivePvpState(effectiveState) && rivalryCards.length > 0 ? (

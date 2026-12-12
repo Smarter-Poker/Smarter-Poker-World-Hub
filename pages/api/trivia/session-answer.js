@@ -267,7 +267,15 @@ export default async function handler(req, res) {
                     source: analysis.source,
                 } : null;
                 const permutation = resolveSessionPermutation(session.permutations, questionId);
-                body.communitySplit = await fetchPostAnswerCommunitySplit(sb, questionId, permutation);
+                const canonicalOptionCount = Array.isArray(v3?.options)
+                    ? v3.options.length
+                    : (Array.isArray(permutation) && permutation.length > 0 ? permutation.length : null);
+                body.communitySplit = await fetchPostAnswerCommunitySplit(
+                    sb,
+                    questionId,
+                    permutation,
+                    { optionCount: canonicalOptionCount },
+                );
             }
             return res.status(200).json(body);
         }

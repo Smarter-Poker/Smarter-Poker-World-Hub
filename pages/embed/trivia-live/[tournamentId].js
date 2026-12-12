@@ -7,6 +7,8 @@
  * Query params:
  *   - ?aspect=16:9 (default) | 9:16
  *   - ?theme=transparent (default) | dark
+ *   - ?compact=1 (compact lower-third ticker bar mode for OBS scenes)
+ *   - ?hidePool=1 (hides prize pool display for score-only overlays)
  *
  * Polls public tournament summary + active bracket matchups with jittered
  * intervals (`computeJitteredPollDelay`), never reads profiles directly,
@@ -18,6 +20,7 @@ import { useRouter } from 'next/router';
 import { computeJitteredPollDelay } from '../../../src/lib/trivia/realtimeJitter.mjs';
 import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
+import { nightlyPoolFact } from '../../../src/lib/trivia/nightlyScheduleClient.mjs';
 import { isNightlySlot } from '../../../src/components/trivia/tournaments/eventSlots.mjs';
 import {
     exactDiamonds,
@@ -58,12 +61,12 @@ function eventStartTimeMs(item) {
 function pickTournamentForAlias(instances, alias) {
     const list = Array.isArray(instances) ? instances.filter((item) => item && isValidTriviaUuid(item.tournamentId)) : [];
     if (list.length === 0) return null;
-    const slotList = alias === 'matinee'
+    const pool = alias === 'matinee'
         ? list.filter((item) => isMatineeInstance(item))
         : alias === 'nightly'
             ? list.filter((item) => !isMatineeInstance(item))
             : list;
-    const pool = slotList.length > 0 ? slotList : list;
+    if (pool.length === 0) return null;
     const bySoonest = (a, b) => eventStartTimeMs(a) - eventStartTimeMs(b);
     const byNewest = (a, b) => eventStartTimeMs(b) - eventStartTimeMs(a);
 
@@ -75,12 +78,22 @@ function pickTournamentForAlias(instances, alias) {
         || null;
 }
 
-function resolveSlotBadge(tournament) {
-    if (!tournament) return 'Live Trivia';
+function resolveSlotBadge(tournament, aliasSlug = '') {
+    if (!tournament) {
+        if (aliasSlug === 'matinee') return '1 PM Matinee';
+        if (aliasSlug === 'nightly') return '8 PM Nightly';
+        return 'Live Trivia';
+    }
     const isMatinee = tournament.localStartTime === '13:00'
         || String(tournament.scheduleKey || '').startsWith('matinee:')
         || !isNightlySlot(tournament);
     return isMatinee ? '1 PM Matinee' : '8 PM Nightly';
+}
+
+function resolveStandbyMessage(aliasSlug) {
+    if (aliasSlug === 'matinee') return 'Next 1 PM CT Matinee Pending';
+    if (aliasSlug === 'nightly') return 'Next 8 PM CT Nightly Pending';
+    return 'Next 1 PM Matinee Or 8 PM Nightly CT Event Pending';
 }
 
 function resolveStateLabel(state, currentRound) {
@@ -114,7 +127,7 @@ function formatSeatScore(seat) {
     if (!seat) return 'TBD';
     if (seat.state === 'bye') return 'Bye';
     if (seat.correct !== null && seat.correct !== undefined) {
-        return `${exactDiamonds(seat.correct)} Pts`;
+        return `${exactDiamonds(seat.correct)} Correct`;
     }
     if (seat.answered !== null && seat.answered !== undefined) {
         return `Q${exactDiamonds(seat.answered)}`;
@@ -133,9 +146,17 @@ export default function EmbedTriviaLiveBroadcast() {
     const themeParam = typeof router.query?.theme === 'string'
         ? router.query.theme.trim().toLowerCase()
         : 'transparent';
+    const compactParam = typeof router.query?.compact === 'string'
+        ? router.query.compact.trim().toLowerCase()
+        : '';
+    const hidePoolParam = typeof router.query?.hidePool === 'string'
+        ? router.query.hidePool.trim().toLowerCase()
+        : '';
 
     const isVertical = aspectParam === '9:16';
     const isDarkTheme = themeParam === 'dark';
+    const isCompact = compactParam === '1' || compactParam === 'true';
+    const hidePool = hidePoolParam === '1' || hidePoolParam === 'true';
     const normalizedParam = rawTournamentId.toLowerCase();
     const aliasSlug = OVERLAY_ALIAS_SLUGS.has(normalizedParam) ? normalizedParam : '';
     const validId = isValidTriviaUuid(rawTournamentId) ? normalizedParam : '';
@@ -143,10 +164,18 @@ export default function EmbedTriviaLiveBroadcast() {
     const [resolvedTournamentId, setResolvedTournamentId] = useState('');
     const [summary, setSummary] = useState(null);
     const [matchups, setMatchups] = useState([]);
+    const [standbyNotice, setStandbyNotice] = useState('');
     const [loadError, setLoadError] = useState('');
     const [loading, setLoading] = useState(true);
     const [nowMs, setNowMs] = useState(0);
     const serverOffsetMsRef = useRef(0);
+    const cachedAliasIdRef = useRef('');
+    const cachedAliasStateRef = useRef('');
+
+    useEffect(() => {
+        cachedAliasIdRef.current = '';
+        cachedAliasStateRef.current = '';
+    }, [aliasSlug, validId]);
 
     const syncServerClock = useCallback((payload) => {
         const serverNow = resolveServerNowMs(payload);
@@ -168,6 +197,14 @@ export default function EmbedTriviaLiveBroadcast() {
     const resolveActiveTournamentId = useCallback(async (signal) => {
         if (validId) return validId;
         if (!aliasSlug) return '';
+        // Reuse the resolved live/upcoming tournament UUID across 4s polls so
+        // OBS overlays never hammer /schedule?days=7 while an event is active.
+        // Only re-query /schedule when no ID is cached or after settlement/cancel.
+        const cachedId = cachedAliasIdRef.current;
+        const cachedState = cachedAliasStateRef.current;
+        if (cachedId && cachedState && cachedState !== 'settled' && cachedState !== 'cancelled') {
+            return cachedId;
+        }
         const scheduleRes = await fetch('/api/trivia/nightly/schedule?days=7', { cache: 'no-store', signal });
         const schedulePayload = await scheduleRes.json().catch(() => null);
         if (!scheduleRes.ok || schedulePayload?.success !== true) {
@@ -175,7 +212,10 @@ export default function EmbedTriviaLiveBroadcast() {
         }
         syncServerClock(schedulePayload);
         const picked = pickTournamentForAlias(schedulePayload.instances, aliasSlug);
-        return picked?.tournamentId ? String(picked.tournamentId).toLowerCase() : '';
+        const nextId = picked?.tournamentId ? String(picked.tournamentId).toLowerCase() : '';
+        cachedAliasIdRef.current = nextId;
+        cachedAliasStateRef.current = picked?.state ? String(picked.state).toLowerCase() : '';
+        return nextId;
     }, [aliasSlug, syncServerClock, validId]);
 
     const fetchBroadcastSnapshot = useCallback(async (signal) => {
@@ -189,7 +229,15 @@ export default function EmbedTriviaLiveBroadcast() {
         );
         const summaryPayload = await summaryRes.json().catch(() => null);
         if (!summaryRes.ok || summaryPayload?.success !== true) {
+            if (aliasSlug) {
+                cachedAliasIdRef.current = '';
+                cachedAliasStateRef.current = '';
+            }
             throw new Error(summaryPayload?.error || 'broadcast_status_unavailable');
+        }
+        if (aliasSlug) {
+            cachedAliasIdRef.current = targetTournamentId;
+            cachedAliasStateRef.current = String(summaryPayload?.tournament?.state || '').toLowerCase();
         }
         syncServerClock(summaryPayload);
         const totalRounds = Number(summaryPayload?.field?.rounds || summaryPayload?.tournament?.format?.rounds || 1);
@@ -233,7 +281,8 @@ export default function EmbedTriviaLiveBroadcast() {
                     setResolvedTournamentId('');
                     setSummary(null);
                     setMatchups([]);
-                    setLoadError('Waiting For Next Scheduled 1 PM Matinee Or 8 PM Nightly CT Event...');
+                    setLoadError('');
+                    setStandbyNotice(resolveStandbyMessage(aliasSlug));
                     setLoading(false);
                     timerId = window.setTimeout(poll, computeJitteredPollDelay(15000));
                     return;
@@ -241,6 +290,7 @@ export default function EmbedTriviaLiveBroadcast() {
                 setResolvedTournamentId(snapshot.targetTournamentId);
                 setSummary(snapshot.summaryPayload);
                 setMatchups(snapshot.bracketItems);
+                setStandbyNotice('');
                 setLoadError('');
                 setLoading(false);
                 const state = String(snapshot.summaryPayload?.tournament?.state || '').toLowerCase();
@@ -267,17 +317,16 @@ export default function EmbedTriviaLiveBroadcast() {
     }, [aliasSlug, fetchBroadcastSnapshot, router.isReady, validId]);
 
     const tournament = summary?.tournament || null;
-    const slotBadge = resolveSlotBadge(tournament);
+    const slotBadge = resolveSlotBadge(tournament, aliasSlug);
     const currentRound = Number(summary?.currentRound || 0);
     const totalRounds = Number(summary?.field?.rounds || tournament?.format?.rounds || 0);
     const stateLabel = resolveStateLabel(tournament?.state, currentRound);
     const remainingCount = resolveRemainingCount(summary, tournament);
-    const prizePool = Number(
-        summary?.result?.prizePool
-        ?? tournament?.projectedPrizePool
-        ?? tournament?.estimatedPrizePool
-        ?? 0,
-    );
+    const settledPool = Number(summary?.result?.prizePool);
+    const poolFact = nightlyPoolFact(tournament);
+    const prizePool = Number.isFinite(settledPool) && settledPool > 0
+        ? Math.trunc(settledPool)
+        : poolFact.amount;
     const champion = summary?.result?.champion || null;
 
     const activeRoundInfo = useMemo(() => {
@@ -317,7 +366,7 @@ export default function EmbedTriviaLiveBroadcast() {
                     margin: 0;
                     padding: 0;
                     background: ${isDarkTheme ? '#040d18' : 'transparent'} !important;
-                    overflow-x: hidden;
+                    overflow-x: clip;
                     max-width: 100%;
                 }
             `}</style>
@@ -326,6 +375,8 @@ export default function EmbedTriviaLiveBroadcast() {
                 data-trivia-live-embed="true"
                 data-embed-aspect={isVertical ? '9:16' : '16:9'}
                 data-embed-theme={isDarkTheme ? 'dark' : 'transparent'}
+                data-embed-compact={isCompact ? 'true' : 'false'}
+                data-embed-hide-pool={hidePool ? 'true' : 'false'}
                 data-embed-alias={aliasSlug || undefined}
                 data-resolved-tournament-id={resolvedTournamentId || undefined}
                 style={{
@@ -333,14 +384,90 @@ export default function EmbedTriviaLiveBroadcast() {
                     maxWidth: isVertical ? '460px' : '1280px',
                     minHeight: isDarkTheme ? '100vh' : 'auto',
                     margin: '0 auto',
-                    padding: isVertical ? '16px 14px' : '18px 22px',
+                    padding: isCompact ? '8px 12px' : (isVertical ? '16px 14px' : '18px 22px'),
                     boxSizing: 'border-box',
                     background: isDarkTheme ? '#040d18' : 'transparent',
                     color: '#f2f7ff',
                     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                    overflowX: 'hidden',
+                    overflowX: 'clip',
                 }}
             >
+                {isCompact ? (
+                    <section
+                        aria-label="Smarter.Poker Compact Live Trivia Ticker"
+                        data-embed-compact-ticker="true"
+                        style={{
+                            background: 'rgba(4, 13, 24, 0.92)',
+                            border: '2px solid #445e77',
+                            borderRadius: '12px',
+                            padding: '10px 14px',
+                            boxShadow: '0 10px 26px rgba(0, 0, 0, 0.48)',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                        }}
+                    >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <span
+                                data-embed-slot-badge="true"
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    border: '1px solid #86daff',
+                                    background: 'rgba(12, 85, 192, 0.42)',
+                                    color: '#f2f7ff',
+                                    fontSize: '11.5px',
+                                    fontWeight: 800,
+                                }}
+                            >
+                                {slotBadge}
+                            </span>
+                            <span
+                                data-embed-status-pill="true"
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    border: `1px solid ${isLiveTone ? '#4ade80' : '#445e77'}`,
+                                    background: isLiveTone ? 'rgba(74, 222, 128, 0.16)' : '#0a1829',
+                                    color: isLiveTone ? '#4ade80' : '#86daff',
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                }}
+                            >
+                                {standbyNotice ? 'Standby' : stateLabel}
+                            </span>
+                            <strong style={{ fontSize: '0.96rem', color: '#f2f7ff', whiteSpace: 'nowrap' }}>
+                                {tournament
+                                    ? `${nightlyDisplayName(tournament.name)} • ${roundLabel}`
+                                    : (standbyNotice || 'Smarter.Poker Live Trivia')}
+                            </strong>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', fontSize: '0.88rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                            {clockSeconds !== null ? (
+                                <span role="timer" style={{ color: clockSeconds <= 30 ? '#ff5b6e' : '#86daff' }}>
+                                    {tournament?.state === 'live'
+                                        ? 'Clock'
+                                        : tournament?.state === 'held'
+                                            ? 'Hold — Standby'
+                                            : 'Starts In'}: {formatCountdown(clockSeconds)}
+                                </span>
+                            ) : null}
+                            {tournament ? (
+                                <span style={{ color: '#f2f7ff' }}>Field: {exactDiamonds(remainingCount)}</span>
+                            ) : null}
+                            {tournament && !hidePool ? (
+                                <span data-embed-prize-pool="true" style={{ color: '#4ade80' }}>
+                                    Pool: {exactDiamonds(prizePool)}
+                                </span>
+                            ) : null}
+                            <span className="no-capitalize" data-preserve-case="true" style={{ color: '#bdd0e2', fontSize: '11.5px' }}>
+                                {'smarter.poker/hub/trivia'}
+                            </span>
+                        </div>
+                    </section>
+                ) : (
                 <section
                     aria-label="Smarter.Poker Live Trivia Broadcast Scoreboard"
                     style={{
@@ -424,7 +551,11 @@ export default function EmbedTriviaLiveBroadcast() {
                                     }}
                                 >
                                     <div style={{ fontSize: '11px', color: '#bdd0e2', fontWeight: 600 }}>
-                                        {tournament?.state === 'live' ? 'Round Clock' : 'Starts In'}
+                                        {tournament?.state === 'live'
+                                            ? 'Round Clock'
+                                            : tournament?.state === 'held'
+                                                ? 'Hold — Standby'
+                                                : 'Starts In'}
                                     </div>
                                     <div style={{ fontSize: '1rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: clockSeconds <= 30 ? '#ff5b6e' : '#86daff' }}>
                                         {formatCountdown(clockSeconds)}
@@ -448,27 +579,46 @@ export default function EmbedTriviaLiveBroadcast() {
                                 </div>
                             </div>
 
-                            <div
-                                style={{
-                                    padding: '6px 12px',
-                                    borderRadius: '8px',
-                                    border: '1px solid #445e77',
-                                    background: '#0a1829',
-                                    textAlign: 'center',
-                                    minWidth: '96px',
-                                }}
-                            >
-                                <div style={{ fontSize: '11px', color: '#bdd0e2', fontWeight: 600 }}>Prize Pool</div>
-                                <div style={{ fontSize: '1rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#4ade80' }}>
-                                    {exactDiamonds(prizePool)}
+                            {!hidePool ? (
+                                <div
+                                    data-embed-prize-pool="true"
+                                    style={{
+                                        padding: '6px 12px',
+                                        borderRadius: '8px',
+                                        border: '1px solid #445e77',
+                                        background: '#0a1829',
+                                        textAlign: 'center',
+                                        minWidth: '96px',
+                                    }}
+                                >
+                                    <div style={{ fontSize: '11px', color: '#bdd0e2', fontWeight: 600 }}>Prize Pool</div>
+                                    <div style={{ fontSize: '1rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#4ade80' }}>
+                                        {exactDiamonds(prizePool)}
+                                    </div>
                                 </div>
-                            </div>
+                            ) : null}
                         </div>
                     </header>
 
                     {loading ? (
                         <div role="status" style={{ padding: '12px', fontSize: '0.88rem', color: '#bdd0e2' }}>
                             Connecting To Smarter.Poker Broadcast Feed...
+                        </div>
+                    ) : standbyNotice && !tournament ? (
+                        <div
+                            role="status"
+                            data-embed-standby="true"
+                            style={{
+                                padding: '14px',
+                                borderRadius: '10px',
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                                fontSize: '0.92rem',
+                                fontWeight: 700,
+                                color: '#86daff',
+                            }}
+                        >
+                            {standbyNotice}
                         </div>
                     ) : loadError && !tournament ? (
                         <div role="alert" style={{ padding: '12px', fontSize: '0.88rem', color: '#ff5b6e' }}>
@@ -585,9 +735,15 @@ export default function EmbedTriviaLiveBroadcast() {
                         }}
                     >
                         <strong style={{ color: '#86daff' }}>Smarter.Poker Live Trivia</strong>
-                        <span>Play Free Daily At Smarter.Poker/Hub/Trivia</span>
+                        <span>
+                            Play Free Daily At{' '}
+                            <span className="no-capitalize" data-preserve-case="true" style={{ color: '#86daff', fontWeight: 700 }}>
+                                {'smarter.poker/hub/trivia'}
+                            </span>
+                        </span>
                     </footer>
                 </section>
+                )}
             </main>
         </>
     );

@@ -191,18 +191,21 @@ export function readGuestQuizHandoffFromUrl(query, nowMs = Date.now()) {
     };
 
     const topicSlug = readParam('quizTopic') ?? readParam('topicSlug');
-    const score = readParam('quizScore') ?? readParam('score');
-    const total = readParam('quizTotal') ?? readParam('total');
-    if (topicSlug === null || topicSlug === undefined || score === null || score === undefined || total === null || total === undefined) {
+    const rawScore = readParam('quizScore') ?? readParam('score');
+    const rawTotal = readParam('quizTotal') ?? readParam('total');
+    const trimmedTopic = topicSlug === null || topicSlug === undefined ? '' : String(topicSlug).trim();
+    const trimmedScore = rawScore === null || rawScore === undefined ? '' : String(rawScore).trim();
+    const trimmedTotal = rawTotal === null || rawTotal === undefined ? '' : String(rawTotal).trim();
+    if (!trimmedTopic || trimmedScore === '' || trimmedTotal === '') {
         return null;
     }
-    const topicTitle = readParam('quizTitle') ?? readParam('topicTitle') ?? topicSlug;
+    const topicTitle = readParam('quizTitle') ?? readParam('topicTitle') ?? trimmedTopic;
     const source = readParam('quizSource') ?? readParam('source') ?? 'embed_quiz';
     return sanitizeHandoffRecord({
-        topicSlug,
+        topicSlug: trimmedTopic,
         topicTitle,
-        score: Number(score),
-        total: Number(total),
+        score: Number(trimmedScore),
+        total: Number(trimmedTotal),
         source,
         savedAt: Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now(),
     });

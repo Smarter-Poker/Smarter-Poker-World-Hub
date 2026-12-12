@@ -91,10 +91,13 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
         const netValue = rawNet !== null && rawNet !== undefined && rawNet !== '' && Number.isFinite(Number(rawNet))
             ? Math.trunc(Number(rawNet))
             : 0;
-        const rawStake = Number(row.stake);
+        const rawStake = Number(row.stake ?? row.lastStakeAmount ?? row.lastStake);
         const stakeValue = Number.isInteger(rawStake) && rawStake > 0 ? rawStake : null;
         const settledAt = typeof row.settledAt === 'string' && row.settledAt.trim() ? row.settledAt.trim() : null;
         const settledMs = settledAt ? Date.parse(settledAt) : NaN;
+        const rawMatchId = [row.matchId, row.match_id, row.lastMatchId, row.last_match_id]
+            .find((val) => typeof val === 'string' && val.trim().length > 0);
+        const matchIdValue = rawMatchId ? rawMatchId.trim() : null;
 
         const existing = byKey.get(normKey);
         if (!existing) {
@@ -108,6 +111,8 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
                 ties: outcome === 'tie' ? 1 : 0,
                 netDiamonds: netValue,
                 lastStake: stakeValue,
+                lastStakeAmount: stakeValue,
+                lastMatchId: matchIdValue,
                 lastOutcome: outcome || 'resolved',
                 lastPlayedAt: settledAt,
                 _lastPlayedMs: Number.isFinite(settledMs) ? settledMs : 0,
@@ -126,10 +131,20 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
         if (candidateMs > existing._lastPlayedMs) {
             existing._lastPlayedMs = candidateMs;
             existing.lastPlayedAt = settledAt;
-            if (stakeValue) existing.lastStake = stakeValue;
+            if (stakeValue) {
+                existing.lastStake = stakeValue;
+                existing.lastStakeAmount = stakeValue;
+            }
+            if (matchIdValue) existing.lastMatchId = matchIdValue;
             if (outcome) existing.lastOutcome = outcome;
-        } else if (!existing.lastStake && stakeValue) {
-            existing.lastStake = stakeValue;
+        } else {
+            if (!existing.lastStake && stakeValue) {
+                existing.lastStake = stakeValue;
+                existing.lastStakeAmount = stakeValue;
+            }
+            if (!existing.lastMatchId && matchIdValue) {
+                existing.lastMatchId = matchIdValue;
+            }
         }
     }
 

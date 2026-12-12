@@ -381,8 +381,12 @@ async function respondWithStoredLegacySettlement(res, sb, userId, session) {
         console.warn('[trivia session-submit] immutable high-score projection invalid:', normalizedProjection.error);
         return res.status(502).json({ success: false, error: normalizedProjection.error });
     }
+    const replayCreatedMs = session.created_at ? new Date(session.created_at).getTime() : NaN;
+    const replayPlayDate = Number.isFinite(replayCreatedMs)
+        ? getTodayCST(new Date(replayCreatedMs))
+        : getTodayCST();
     const dailyPercentile = session.mode === 'daily'
-        ? await fetchDailyPercentileForUser(sb, userId, getTodayCST())
+        ? await fetchDailyPercentileForUser(sb, userId, replayPlayDate)
         : null;
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     return res.status(200).json({
@@ -401,7 +405,7 @@ async function respondWithStoredLegacySettlement(res, sb, userId, session) {
 async function reloadStoredLegacySession(sb, userId, sessionId) {
     const { data, error } = await sb
         .from('trivia_sessions')
-        .select('id, user_id, mode, question_ids, status, settlement_result, settlement_request_id, survival_level')
+        .select('id, user_id, mode, question_ids, status, created_at, settlement_result, settlement_request_id, survival_level')
         .eq('id', sessionId)
         .eq('user_id', userId)
         .maybeSingle();
