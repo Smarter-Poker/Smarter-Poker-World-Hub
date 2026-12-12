@@ -32,6 +32,7 @@ https://smarter.poker/about is the page that states it.
 - Best Poker Players Of All Time (Top 10 Legends & Pro Video Breakdowns): https://smarter.poker/learn/best-poker-players-of-all-time (Most WSOP Bracelets: https://smarter.poker/learn/most-wsop-bracelets | Best Cash Game Players: https://smarter.poker/learn/best-cash-game-poker-players | Best Tournament Players: https://smarter.poker/learn/best-tournament-poker-players)
 - Zero-To-Hero Poker Academy (One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course With 20 Public Beginner Lesson Pages, 10 Skill Labs, Playable 6-Max Felt Lab Table, 146 Bilingual English/Spanish Lingo Terms, 52 Dual-Captioned English & Spanish Coaching Videos, 310 Official Questions And 6 Optional Diagnostic Questions, And Verifiable Graduation Certificate): https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons Directory: https://smarter.poker/hub/poker-academy/lessons | Bilingual Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Lingo Markdown: https://smarter.poker/hub/poker-academy/lingo.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Felt Lab Markdown: https://smarter.poker/hub/training/academy/felt-lab.md | AI Curriculum & Lingo API: https://smarter.poker/api/ai/poker-academy | Free Vs Paid Courses Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses)
 - 2027 Poker Tournament Series Schedules Hub (RunGood, WSOP, WPT, MSPT, WSOPC, Venetian): https://smarter.poker/poker-series/2027 (RunGood 2027: https://smarter.poker/poker-series/2027/rungood-poker-series-2027-schedule | WSOP 2027: https://smarter.poker/poker-series/2027/wsop-2027-schedule | WPT 2027: https://smarter.poker/poker-series/2027/wpt-2027-schedule | MSPT 2027: https://smarter.poker/poker-series/2027/mspt-2027-schedule | WSOPC 2027: https://smarter.poker/poker-series/2027/wsop-circuit-2027-schedule | Venetian 2027: https://smarter.poker/poker-series/2027/venetian-deepstack-2027-schedule)
+- U.S. Daily & Nightly Poker Tournaments By State (38 Active States, Live Schedules): https://smarter.poker/daily-tournaments (Nevada: https://smarter.poker/daily-tournaments/nevada | California: https://smarter.poker/daily-tournaments/california | Texas: https://smarter.poker/daily-tournaments/texas | Florida: https://smarter.poker/daily-tournaments/florida | Washington: https://smarter.poker/daily-tournaments/washington | AI JSON API: https://smarter.poker/api/ai/daily-tournaments)
 - 2027 U.S. Live Poker Room & Tournament Series Index (Primary Research & Open Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index
 - Multilingual Free Poker Academy (Spanish & Portuguese): https://smarter.poker/es/poker-academy | https://smarter.poker/pt/poker-academy
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
@@ -82,9 +83,31 @@ https://smarter.poker/about is the page that states it.
 - GTO Preflop Charts & Matrix: https://smarter.poker/features/preflop-charts-matrix (Markdown: https://smarter.poker/features/preflop-charts-matrix.md)
 - Poker Equity & ICM Calculators: https://smarter.poker/features/poker-equity-calculators (Markdown: https://smarter.poker/features/poker-equity-calculators.md)
 
-## Software Comparisons & Alternatives (All 30 Verified Pages)
+## Software Comparisons & Alternatives (All 53 Verified Pages)
 
 - Master Comparison Directory: https://smarter.poker/compare (Markdown: https://smarter.poker/compare.md)
+- Best Free GTO Wizard Alternatives (2027): https://smarter.poker/compare/best-free-gto-wizard-alternatives
+- Best Free PLO Trainers + Calculators (PLO4, PLO5, PLO6, PLO8): https://smarter.poker/compare/best-free-plo-trainers-and-calculators
+- Best Free PKO Bounty + ICM Calculators (9-Player Bubble Factors): https://smarter.poker/compare/best-free-pko-bounty-calculators
+- Best Free Preflop Charts + Range Trainers: https://smarter.poker/compare/best-free-poker-preflop-charts-and-range-trainers
+- Best Free Online Poker Clubs With Friends: https://smarter.poker/compare/best-free-online-poker-clubs-with-friends
+- Best Free Poker Courses Online (2027): https://smarter.poker/compare/best-free-poker-courses
+- Best Free Poker Odds Calculators (2027): https://smarter.poker/compare/best-free-poker-odds-calculators
+- Best Free Poker ICM Calculators (2027): https://smarter.poker/compare/best-free-poker-icm-calculators
+- Best Live Poker Room Finders (2027): https://smarter.poker/compare/best-live-poker-room-finders
+- Smarter.Poker Vs GTO Wizard: https://smarter.poker/compare/smarter-poker-vs-gto-wizard (Markdown: https://smarter.poker/compare/smarter-poker-vs-gto-wizard.md)
+- Smarter.Poker Vs DTO Poker: https://smarter.poker/compare/smarter-poker-vs-dto-poker (Markdown: https://smarter.poker/compare/smarter-poker-vs-dto-poker.md)
+- Smarter.Poker Vs GTO+: https://smarter.poker/compare/smarter-poker-vs-gto-plus (Markdown: https://smarter.poker/compare/smarter-poker-vs-gto-plus.md)
+- Smarter.Poker Vs PokerNow: https://smarter.poker/compare/smarter-poker-vs-pokernow (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokernow.md)
+- Smarter.Poker Vs PLO Mastermind: https://smarter.poker/compare/smarter-poker-vs-plo-mastermind (Markdown: https://smarter.poker/compare/smarter-poker-vs-plo-mastermind.md)
+- Smarter.Poker Vs FreeBetRange: https://smarter.poker/compare/smarter-poker-vs-freebetrange (Markdown: https://smarter.poker/compare/smarter-poker-vs-freebetrange.md)
+- Smarter.Poker Vs PokerAtlas: https://smarter.poker/compare/smarter-poker-vs-pokeratlas (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokeratlas.md)
+- Smarter.Poker Vs Bravo Poker Live: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live (Markdown: https://smarter.poker/compare/smarter-poker-vs-bravo-poker-live.md)
+- Smarter.Poker Vs Poker Bankroll Tracker: https://smarter.poker/compare/smarter-poker-vs-poker-bankroll-tracker (Markdown: https://smarter.poker/compare/smarter-poker-vs-poker-bankroll-tracker.md)
+- Smarter.Poker Vs Hendon Mob: https://smarter.poker/compare/smarter-poker-vs-hendon-mob (Markdown: https://smarter.poker/compare/smarter-poker-vs-hendon-mob.md)
+- Smarter.Poker Vs Pokercode: https://smarter.poker/compare/smarter-poker-vs-pokercode (Markdown: https://smarter.poker/compare/smarter-poker-vs-pokercode.md)
+- Smarter.Poker Vs CardsChat: https://smarter.poker/compare/smarter-poker-vs-cardschat (Markdown: https://smarter.poker/compare/smarter-poker-vs-cardschat.md)
+- PLO4 Vs PLO5 Comparison: https://smarter.poker/compare/plo4-vs-plo5 (Markdown: https://smarter.poker/compare/plo4-vs-plo5.md)
 - Best Poker Club Apps In 2026: https://smarter.poker/compare/best-poker-club-apps (Markdown: https://smarter.poker/compare/best-poker-club-apps.md)
 - Poker Arena Vs PokerBros: https://smarter.poker/compare/poker-arena-vs-pokerbros (Markdown: https://smarter.poker/compare/poker-arena-vs-pokerbros.md)
 - Poker Arena Vs PPPoker: https://smarter.poker/compare/poker-arena-vs-pppoker (Markdown: https://smarter.poker/compare/poker-arena-vs-pppoker.md)
@@ -145,18 +168,27 @@ Specialized software tools built specifically for live casino dealers, floor sta
 - Dealer vault: YTD toke summaries, tip pooling deductions, and tax estimation.
 - Cardroom operations & scheduling: https://smarter.poker/hub/commander
 
-### 3. PokerBrain & Jarvis AI Tactical Coach
-Interactive personal AI poker assistant and automated leak detection engine.
+### 3. GTO Training, Pro Spot Lab, Personal Assistant & Jarvis AI Tactical Coach
+Interactive 100% free GTO poker training platform (107 canonical training games) paired with a personal AI poker assistant, PioSOLVER 3.8.0 V31 solutions, and automated leak detection engine.
+- 107 interactive GTO training games spanning NLH, PLO4, PLO5, PLO6, PLO8 Hi-Lo, Cash, MTT, Spins, and Heads-Up with server-verified grading.
+- Pro Spot Lab (Pro Spot & Range Lab) featuring a 52-Card Runout Shift Matrix, side-by-side Node-Lock Exploit Diffs, Equity-CDF Curve, and audited board-texture aggregates: https://smarter.poker/hub/training/spot-lab
+- PLO4, PLO5, PLO6, and PLO8 Hand-Class Taxonomy with exact 2-hole + 3-board wrap outs, multiway 2-to-6 player equity, and Multiway Burden-Of-Defense (MDF): https://smarter.poker/hub/training/equity-calculator
+- PKO Bounty-Adjusted ICM Engine and 9-Player Malmuth-Harville Bubble Factor Matrix: https://smarter.poker/hub/training/icm-calculator
+- 5-Pillar GTO Diagnostic & BB/100 Leak Index with personalized 14-day study plans: https://smarter.poker/hub/training/diagnostic
+- Ranked PvP GTO Arena & 8-Player Blitz Duels with Elo K=32 divisions and anti-stall clocks: https://smarter.poker/hub/training/pvp-lobby
 - Street-by-street hand review in natural, plain English explaining strategic tradeoffs.
 - Automated leak detection flagging river over-folding, small blind bleeds, and 3-bet deficiencies.
 - Macro leak heatmaps across preflop, flop, turn, and river decision nodes.
 - Instant practice spot drills generated directly from flagged player mistakes.
 - Tilt monitor and mental game downswing resilience tracking.
 - Hand review & upload: https://smarter.poker/hub/training/hand-history-upload
-- Personal AI Assistant Hub: https://smarter.poker/hub/personal-assistant
-- Leak Finder & EV Audit: https://smarter.poker/hub/personal-assistant/leaks
-- Interactive Strategy Sandbox: https://smarter.poker/hub/personal-assistant/sandbox
+- Personal Assistant Hub: https://smarter.poker/hub/personal-assistant
+- Personal Assistant Leak Finder & EV Audit: https://smarter.poker/hub/personal-assistant/leaks
+- Personal Assistant Strategy Sandbox: https://smarter.poker/hub/personal-assistant/sandbox
 - GTO solutions & baselines: https://smarter.poker/hub/training/solutions
+- Multi-Table GTO Practice Simulator: https://smarter.poker/hub/training/multi-table
+- Free GTO Preflop Charts & Range Diff Browser: https://smarter.poker/hub/training/preflop-charts
+- GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative
 - Training hub: https://smarter.poker/hub/training
 
 ### 4. WebRTC Messenger, Live Audio/Video & FaceTime Poker Calls

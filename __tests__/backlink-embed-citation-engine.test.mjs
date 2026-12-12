@@ -469,10 +469,15 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath.startsWith('/compare/') &&
         urlPath !== '/compare' &&
         urlPath !== '/compare/decision-matrix' &&
-        urlPath !== '/compare/free-poker-academy-vs-paid-poker-courses'
+        urlPath !== '/compare/free-poker-academy-vs-paid-poker-courses' &&
+        urlPath !== '/compare/best-free-poker-odds-calculators' &&
+        urlPath !== '/compare/best-free-poker-icm-calculators' &&
+        urlPath !== '/compare/best-live-poker-room-finders' &&
+        urlPath !== '/compare/best-free-poker-courses'
       ) {
         const s = urlPath.replace('/compare/', '');
-        assert.ok(compareSlugs.has(s), `[${rel}] broken /compare/ slug: ${clean}`);
+        const hasStaticComparePage = fs.existsSync(path.join(ROOT, 'pages', 'compare', `${s}.js`));
+        assert.ok(compareSlugs.has(s) || hasStaticComparePage, `[${rel}] broken /compare/ slug: ${clean}`);
       } else if (
         urlPath.startsWith('/research/') &&
         urlPath !== '/research' &&

@@ -26,6 +26,11 @@ import vm from 'node:vm';
 import * as postgrestInput from '../src/lib/security/postgrestInput.mjs';
 import { ROOT, fakeRes, loadRoute, routeSource } from './helpers/route-harness.mjs';
 import path from 'node:path';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -42,6 +47,7 @@ async function loadWithDynamicImports(source, identifier, stubs, env = {}) {
   }, { context });
   const resolve = (specifier) => {
     const name = specifier.split('/').at(-1).replace(/\.(mjs|cjs|js)$/, '');
+    if (!stubs[name] && name === 'serviceRoleKey') return synthetic(SERVICE_ROLE_KEY_DOUBLE);
     if (!stubs[name]) throw new Error(`Unexpected import in ${identifier}: ${specifier}`);
     return synthetic(stubs[name]);
   };

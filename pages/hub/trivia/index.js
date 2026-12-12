@@ -20,6 +20,7 @@ import TriviaLobbyMasteryBar from '../../../src/components/trivia/TriviaLobbyMas
 import { getMenuConfig } from '../../../src/config/hamburgerMenus';
 import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import { initTriviaRumTelemetry } from '../../../src/lib/trivia/triviaRumTelemetry.mjs';
 import { LOBBY_MODE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../../src/lib/trivia/afterLoadIdle.mjs';
 // Rendered on the server too, so its slot is in the first paint and the lobby never jumps.
 import NightlyCountdownBanner from '../../../src/components/trivia/NightlyCountdownBanner';
@@ -251,6 +252,8 @@ export default function TriviaHubPage({ modeAvailability }) {
         if (!router.isReady) return;
         captureTriviaReferral(router.query);
     }, [router.isReady, router.query]);
+
+    useEffect(() => initTriviaRumTelemetry('lobby'), []);
 
     // Account-owned values must never survive an identity transition.
     useEffect(() => {

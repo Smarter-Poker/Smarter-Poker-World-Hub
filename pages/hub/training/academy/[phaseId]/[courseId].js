@@ -44,7 +44,13 @@ import {
   queueOfflineLessonCompletion,
   saveAcademyProgressCache,
 } from '../../../../../src/lib/academy/offlineCache';
-import { hydrateAcademyStudyNotes, saveLastVisitedForReader } from '../../../../../src/lib/academy/studyNotesSync';
+import {
+  OFFLINE_SAVED_STATUS,
+  enqueueOfflineCompletion,
+  flushOfflineCompletions,
+  isOfflineOrTransientFailure,
+  removeOfflineCompletion,
+} from '../../../../../src/lib/academy/offlineCompletionQueue.mjs';
 import { courseLabRun } from '../../../../../src/lib/academy/courseLabResult.mjs';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import {
@@ -66,16 +72,22 @@ import AcademySpotReport from '../../../../../src/components/training/academy/Ac
 import { academyCourseOrder, academyTestOutHref } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
 import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
-import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import { useCourseLanguage } from '../../../../../src/lib/academy/useCourseLanguage';
 import { normalizeCourseLangPref } from '../../../../../src/lib/academy/academyPrefs';
 import { lessonForCourseLang, loadSpanishLessonsForPhase } from '../../../../../src/content/academy/es/loadSpanish.mjs';
 import { topicForLessonId } from '../../../../../src/content/academy/lessonRegistry.mjs';
-import AcademyCourseQuizReward from '../../../../../src/components/training/academy/AcademyCourseQuizReward';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+// Loaded on demand for lab mode and the closed Course Menu dialog so initial
+// lesson pages stay well inside their First-Load JS bundle budget.
+const AcademyShellHeader = dynamic(() => import('../../../../../src/components/training/academy/AcademyShellHeader'));
+const AcademyCourseQuizReward = dynamic(
+  () => import('../../../../../src/components/training/academy/AcademyCourseQuizReward'),
+  { ssr: false }
+);
 
 // Readers load the lab catalogue when they enter a lab. The direct lab route
 // still server-renders the same component and its accessible controls.
@@ -401,9 +413,27 @@ export default function AcademyCoursePlayerPage({
     (async () => {
       try {
         const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
+        const queuedSync = await flushOfflineCompletions({
+          userId: user.id,
+          courseType: 'course-1',
+          currentUserId: () => getAuthUser()?.id,
+          sendFn: (item) => authedFetch('/api/training/academy/lesson-complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              expectedUserId: user.id,
+              lessonId: item.lessonId,
+              labCompleted: Boolean(item.payload?.labCompleted),
+              page: item.payload?.page,
+              answerIndex: item.payload?.answerIndex,
+            }),
+          }),
+        });
         if (active && flushed.flushedCount > 0 && flushed.lastProgress) {
           setProgress(flushed.lastProgress);
           saveAcademyProgressCache(flushed.lastProgress, user.id);
+          setStatusMsg('Offline Progress Synced To Server!');
+        } else if (active && queuedSync.flushedCount > 0) {
           setStatusMsg('Offline Progress Synced To Server!');
         }
       } catch {
@@ -569,22 +599,29 @@ export default function AcademyCoursePlayerPage({
         visibleReaderPlace.owner !== (authUser?.id || null))) return;
     if (queryLesson && course.lessons.some(lesson => lesson.id === queryLesson) && queryLesson !== activeLessonMeta.id) return;
     if ((getAuthUser()?.id || null) !== (authUser?.id || null)) return;
-    saveLastVisitedForReader({
-      phaseId: phase.id,
-      courseId: course.id,
-      lessonId: activeLessonMeta.id,
-      lessonTitle: activeLessonMeta.title,
-      courseTitle: course.title,
-      tab: activeTab,
-      readerPage: activeTab === 'lesson' ? visibleReaderPlace.page : undefined,
-      labId: activeTab === 'lab' ? effectiveLabId : undefined,
-    }, authUser?.id, authedFetch);
-    // LessonCanvas hydrates study notes for lessons. Labs also need their visit synced.
-    if (activeTab === 'lab' && authUser?.id) {
-      hydrateAcademyStudyNotes({
-        userId: authUser.id, authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken,
-      }).catch(() => {});
-    }
+    let cancelled = false;
+    import('../../../../../src/lib/academy/studyNotesSync')
+      .then(({ hydrateAcademyStudyNotes, saveLastVisitedForReader }) => {
+        if (cancelled || (getAuthUser()?.id || null) !== (authUser?.id || null)) return;
+        saveLastVisitedForReader({
+          phaseId: phase.id,
+          courseId: course.id,
+          lessonId: activeLessonMeta.id,
+          lessonTitle: activeLessonMeta.title,
+          courseTitle: course.title,
+          tab: activeTab,
+          readerPage: activeTab === 'lesson' ? visibleReaderPlace.page : undefined,
+          labId: activeTab === 'lab' ? effectiveLabId : undefined,
+        }, authUser?.id, authedFetch);
+        // LessonCanvas hydrates study notes for lessons. Labs also need their visit synced.
+        if (activeTab === 'lab' && authUser?.id) {
+          hydrateAcademyStudyNotes({
+            userId: authUser.id, authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken,
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [authUser?.id, router.isReady, phase?.id, course, activeLessonMeta, activeTab, queryTab,
     queryLesson, visibleReaderPlace, effectiveLabId, requiresLogin, orderLocked, readerAccountPending]);
 
@@ -862,16 +899,22 @@ export default function AcademyCoursePlayerPage({
     if (saving) return;
 
     const queueOfflineFallback = () => {
-      const queued = queueOfflineLessonCompletion(
+      const queuedLegacy = queueOfflineLessonCompletion(
         { lessonId: activeLessonMeta.id, labCompleted: false, userId: authUser.id, page, answerIndex },
         authUser.id
       );
-      if (!queued.some(item => item.lessonId === activeLessonMeta.id)) {
+      const queuedAccount = enqueueOfflineCompletion({
+        userId: authUser.id,
+        lessonId: activeLessonMeta.id,
+        courseType: 'course-1',
+        payload: { labCompleted: false, page, answerIndex },
+      });
+      if (!queuedLegacy.some(item => item.lessonId === activeLessonMeta.id) &&
+          !queuedAccount.some(item => item.lessonId === activeLessonMeta.id)) {
         setStatusMsg('Reconnect And Select Next To Save This Lesson.');
         return;
       }
-      setStatusMsg('Saved On This Device. Reconnect To Confirm Completion And Unlock The Next Page.');
-
+      setStatusMsg(OFFLINE_SAVED_STATUS);
     };
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -887,6 +930,10 @@ export default function AcademyCoursePlayerPage({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expectedUserId: authUser.id, lessonId: activeLessonMeta.id, labCompleted: false, page, answerIndex }),
       });
+      if (isOfflineOrTransientFailure(res)) {
+        if (currentCompletionView.current === completionView && getAuthUser()?.id === authUser.id) queueOfflineFallback();
+        return;
+      }
       const data = await res.json();
       if (getAuthUser()?.id !== authUser.id || currentCompletionView.current === null) return;
       if (data?.success) {
@@ -894,6 +941,7 @@ export default function AcademyCoursePlayerPage({
           if (currentCompletionView.current === completionView) setStatusMsg('Your Completion Could Not Be Confirmed. Please Try Saving Again.');
           return;
         }
+        removeOfflineCompletion(authUser.id, activeLessonMeta.id);
         setProgress(data);
         saveAcademyProgressCache(data, authUser.id);
         // Keep earned credit, but only the reader that requested the save may turn the page.

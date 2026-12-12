@@ -6,12 +6,13 @@
  * structured data, level filters, and honest free-vs-paid Trivia funnel links.
  * Zero DB writes, zero Diamond mutations.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
+import { syncAllStaticQuizTopicsOffline } from '../../../../src/lib/trivia/offlineQuizCache.mjs';
 import {
     formatQuizLibraryMarkdown,
     listPublicQuizTopics,
@@ -29,7 +30,7 @@ export async function getServerSideProps({ req, query, res }) {
 
     if (isMarkdown) {
         res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
         res.setHeader('Vary', 'Accept');
         res.write(formatQuizLibraryMarkdown(allTopics));
         res.end();
@@ -37,6 +38,7 @@ export async function getServerSideProps({ req, query, res }) {
     }
 
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     const topics = allTopics.map((entry) => ({
         slug: entry.slug,
         title: entry.title,
@@ -57,6 +59,17 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
     const router = useRouter();
     const [selectedLevel, setSelectedLevel] = useState('All Levels');
     const [searchQuery, setSearchQuery] = useState('');
+
+    useEffect(() => {
+        if (Array.isArray(topics) && topics.length > 0) {
+            syncAllStaticQuizTopicsOffline(topics);
+        }
+    }, [topics]);
+
+    const totalHandsCount = useMemo(
+        () => topics.reduce((sum, entry) => sum + (Number(entry.questionCount) || 5), 0),
+        [topics],
+    );
 
     const filteredTopics = useMemo(() => {
         const needle = searchQuery.trim().toLowerCase();
@@ -152,7 +165,23 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                         }}
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Free Interactive Poker Trivia Library</div>
+                            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Free Interactive Poker Trivia Library</div>
+                                <span
+                                    data-offline-ready-badge="true"
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 999,
+                                        border: '1px solid #4ade80',
+                                        background: 'rgba(74, 222, 128, 0.12)',
+                                        color: '#4ade80',
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {`Offline-Ready: ${topics.length} Topics (${totalHandsCount} Hands)`}
+                                </span>
+                            </div>
                             <span role="status" aria-live="polite" style={{ fontSize: 12, color: '#bdd0e2', fontWeight: 600 }}>
                                 {`Showing ${filteredTopics.length} Of ${topics.length} Quizzes`}
                             </span>
@@ -207,6 +236,27 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                             >
                                 Pick A Random Quiz
                             </button>
+                            <Link
+                                href="/hub/trivia/group-quiz"
+                                prefetch={false}
+                                data-group-quiz-cta="true"
+                                className="sd-button"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
+                                    border: '1px solid #86daff',
+                                    background: '#040d18',
+                                    color: '#86daff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Challenge A Poker Group
+                            </Link>
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                             <label htmlFor="quiz-library-search" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' }}>

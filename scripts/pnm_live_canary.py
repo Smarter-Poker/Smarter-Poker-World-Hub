@@ -169,6 +169,30 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         },
     )
 
+    # 5b. Phase 13: Nightly (5 PM+) & timezone preservation gate on day=all
+    def _is_nightly_5pm(st):
+        s = str(st or "").lower()
+        if "pm" not in s:
+            return False
+        try:
+            h = int(s.split(":")[0].strip())
+            return 5 <= h < 12
+        except Exception:
+            return False
+
+    nightly_count = sum(1 for t in tournaments if isinstance(t, dict) and _is_nightly_5pm(t.get("start_time")))
+    tz_count = sum(1 for t in tournaments if isinstance(t, dict) and t.get("timezone"))
+    tz_pct = (tz_count / len(tournaments)) if tournaments else 0.0
+    record(
+        "daily_nightly_preservation",
+        status == 200 and len(tournaments) >= 100 and nightly_count >= min(50, len(tournaments) // 4) and tz_pct >= 0.9,
+        {
+            "nightly_5pm_plus": nightly_count,
+            "with_timezone": tz_count,
+            "tz_pct": round(tz_pct * 100, 1),
+        },
+    )
+
     # 6. Series (populated, 0 HTML entities, 0 blank series_name)
     status, _, body = fetch_fn(f"{base}/api/poker/series?limit=500")
     series = (body.get("data") or body.get("series") or []) if isinstance(body, dict) else []

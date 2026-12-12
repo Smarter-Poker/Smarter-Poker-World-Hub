@@ -16,6 +16,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
 import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
+import { isSyntheticAnalyticsRequest } from '../../../../src/lib/academy/isSyntheticAnalyticsRequest.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -135,6 +136,19 @@ export function createAcademyTelemetryHandler(deps = {}) {
       if (FORBIDDEN_PII_KEYS.has(key.toLowerCase())) {
         return res.status(400).json({ success: false, error: 'PII fields are not permitted' });
       }
+    }
+
+    const syntheticEnv =
+      deps.env !== undefined ? deps.env : deps.supabase === undefined ? process.env : {};
+    const checkSynthetic =
+      typeof deps.isSyntheticAnalyticsRequest === 'function'
+        ? deps.isSyntheticAnalyticsRequest
+        : isSyntheticAnalyticsRequest;
+    if (checkSynthetic(req, syntheticEnv)) {
+      return res.status(200).json({
+        success: true,
+        skipped: 'synthetic',
+      });
     }
 
     const metric = {

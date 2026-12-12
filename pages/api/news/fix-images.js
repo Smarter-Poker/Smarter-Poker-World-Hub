@@ -2,9 +2,11 @@
  * Fix Missing Images - Updates all articles with null images to use category defaults
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -13,7 +15,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('news/fix-images');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -40,6 +42,8 @@ const DEFAULT_CATEGORY_IMAGES = {
 };
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/fix-images')) return;
   // GET is kept because scheduled cron invocations issue GET with the
   // CRON_SECRET bearer header; auth below is what gates the mutation.
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -94,12 +98,14 @@ export default async function handler(req, res) {
           });
 
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           try { reportApiError(error, req); } catch (_e) { /* noop */ }
           console.warn('Error fixing images:', error);
           return res.status(500).json({ success: false, error: 'Internal server error' });
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

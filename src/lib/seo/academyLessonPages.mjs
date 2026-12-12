@@ -22,6 +22,7 @@ import {
   isPublicLessonTopic,
   publicLessonPath,
 } from '../../content/academy/lessonSeo.mjs';
+import { deriveSeoQuickCheckFromLesson } from '../academy/seoQuickCheck.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const PUBLIC_LESSONS_URL = `${SITE_URL}${PUBLIC_LESSONS_PATH}`;
@@ -130,6 +131,30 @@ export function buildPublicLessonsIndexJsonLd() {
   ];
 }
 
+/**
+ * Loads one public quick check for a public SEO lesson topic using ONLY public
+ * Course 1 lesson content. Server-side only (used by getStaticProps/tests).
+ */
+export async function getSeoQuickCheckForTopic(topic, { lessonsById = null } = {}) {
+  const safeTopic = typeof topic === 'string' ? topic.trim() : '';
+  if (!isPublicLessonTopic(safeTopic)) return null;
+  const slotId = lessonIdForTopic(safeTopic);
+  const slot = lessonSlotForId(slotId);
+  if (!slot) return null;
+  let lesson = lessonsById ? (lessonsById[slotId] || lessonsById[safeTopic]) : null;
+  if (!lesson) {
+    const lessons = await loadPhaseLessons(slot.phaseId);
+    lesson = lessons?.[slotId] || null;
+  }
+  if (!lesson) return null;
+  const direct = deriveSeoQuickCheckFromLesson(lesson, { topic: safeTopic });
+  if (direct) return direct;
+  const authoredMod = await import('../../content/academy/activities/authored-phase-1.mjs');
+  const authoredMap = authoredMod?.AUTHORED_ACTIVITIES || authoredMod?.default || {};
+  const authored = authoredMap?.[safeTopic] || authoredMap?.[slotId] || null;
+  return deriveSeoQuickCheckFromLesson(lesson, { topic: safeTopic, authoredActivities: authored });
+}
+
 /** Everything one public lesson page renders, or null for a topic without a public page. */
 export async function buildPublicLessonPage(topic) {
   if (!isPublicLessonTopic(topic)) return null;
@@ -147,15 +172,7 @@ export async function buildPublicLessonPage(topic) {
   const prev = index > 0 ? summaryOf(PUBLIC_LESSON_TOPICS[index - 1]) : null;
   const next = index < PUBLIC_LESSON_TOPICS.length - 1 ? summaryOf(PUBLIC_LESSON_TOPICS[index + 1]) : null;
   const title = meta?.title || lesson.headline;
-  const quick = lesson.quickCheck && Array.isArray(lesson.quickCheck.options)
-    ? {
-        prompt: String(lesson.quickCheck.prompt || ''),
-        options: lesson.quickCheck.options.map(String),
-        answer: String(lesson.quickCheck.options[lesson.quickCheck.answerIndex] ?? ''),
-        feedback: String(lesson.quickCheck.feedback || ''),
-        cards: cardList(lesson.quickCheck.cards),
-      }
-    : null;
+  const quick = deriveSeoQuickCheckFromLesson(lesson, { topic });
 
   const jsonLd = [
     {

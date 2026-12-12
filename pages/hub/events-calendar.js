@@ -869,8 +869,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       }
       groups[dk].push(evt);
     }
-    return { groups, order };
+    return { groups, order, totalFiltered: filteredEvents.length };
   }, [events, dayOfWeek, visibleCount]);
+
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [dayOfWeek, eventType, gameType, searchQuery]);
 
   // Calendar grid data
   const calendarCells = useMemo(() => {
@@ -887,14 +891,30 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
 
   const selectedCalEvents = useMemo(() => {
     if (!selectedCalDate) return [];
-    return (selectedDateData?.events || []).filter(e => e.event_date === selectedCalDate);
-  }, [selectedDateData, selectedCalDate]);
-  const selectedCalTotal = selectedDateData?.total ?? selectedCalEvents.length;
+    return (selectedDateData?.events || []).filter(e => {
+      if (e.event_date !== selectedCalDate) return false;
+      if (dayOfWeek) {
+        const d = new Date(e.event_date + 'T12:00:00');
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+        if (dayName.toLowerCase() !== dayOfWeek.toLowerCase()) return false;
+      }
+      return true;
+    });
+  }, [selectedDateData, selectedCalDate, dayOfWeek]);
+  const selectedCalTotal = dayOfWeek ? selectedCalEvents.length : (selectedDateData?.total ?? selectedCalEvents.length);
 
-  // Aggregate events by venue for Map View
+  // Aggregate events by venue for Map View (respecting dayOfWeek filter + direct detailUrl)
   const mapEvents = useMemo(() => {
     const venueMap = {};
-    events.forEach(e => {
+    const sourceEvents = !dayOfWeek
+      ? events
+      : events.filter(e => {
+          if (!e.event_date) return false;
+          const d = new Date(e.event_date + 'T12:00:00');
+          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+          return dayName.toLowerCase() === dayOfWeek.toLowerCase();
+        });
+    sourceEvents.forEach(e => {
       if (!e.latitude || !e.longitude) return;
       const vKey = e.venue_name || e.event_name;
       if (!vKey) return;
@@ -902,6 +922,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       if (!venueMap[vKey]) {
         const stableId = e.venue_id || e.series_id || e.tour_event_id ||
           `loc-${e.latitude.toFixed(4)}-${e.longitude.toFixed(4)}`;
+        const detailUrl =
+          (e.venue_id && e.source === 'daily') ? `/hub/venues/${e.venue_slug || e.venue_id}` :
+          e.series_id ? `/hub/series/${e.series_id}` :
+          (e.tour_code && e.source === 'tour') ? `/hub/tours/${encodeURIComponent(e.tour_code)}` :
+          null;
         venueMap[vKey] = {
           id: stableId,
           name: vKey,
@@ -913,11 +938,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           city: e.city,
           state: e.state,
           trust_score: 5,
+          detailUrl,
         };
       }
     });
     return Object.values(venueMap || {});
-  }, [events]);
+  }, [events, dayOfWeek]);
 
   const clearFilters = () => {
     locationRequestRef.current += 1;
@@ -1343,9 +1369,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                     </div>
                   ))}
 
-                  {visibleCount < events.length && (
+                  {visibleCount < dateGroups.totalFiltered && (
                     <button type="button" className="ec-load-more" onClick={() => setVisibleCount(v => v + 100)}>
-                      Show More ({events.length - visibleCount} Remaining)
+                      Show More ({dateGroups.totalFiltered - visibleCount} Remaining)
                     </button>
                   )}
                 </>

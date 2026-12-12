@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { searchTerm } from '../../../../src/lib/security/postgrestInput.mjs';
@@ -16,7 +17,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('ai/series/index');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -94,6 +95,7 @@ export default async function handler(req, res) {
       data: series,
     });
   } catch (_err) {
+    if (sendServiceKeyMissing(res, _err)) return;
     return res.status(500).json({ success: false, error: 'Series search is unavailable' });
   }
 }

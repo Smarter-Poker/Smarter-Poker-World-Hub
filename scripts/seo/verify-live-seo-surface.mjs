@@ -1383,6 +1383,204 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 57. Phase 17: Root Organization JSON-LD sameAs social profiles & knowsAbout entity authority
+  {
+    const r = await fetchImpl(`${origin}/`);
+    const h = r.status === 200 ? await r.text() : '';
+    const hasBsky = h.includes('bsky.app/profile/smarterpoker.bsky.social');
+    const hasReddit = h.includes('reddit.com/r/SmarterPoker');
+    const hasTwitch = /twitch\.tv\//i.test(h);
+    const hasKick = /kick\.com\//i.test(h);
+    const hasRumble = /rumble\.com\//i.test(h);
+    const hasKnowsAbout = h.includes('"knowsAbout"') && h.includes('Poker Odds And Equity');
+    const ok =
+      r.status === 200 &&
+      hasBsky &&
+      hasReddit &&
+      hasTwitch &&
+      hasKick &&
+      hasRumble &&
+      hasKnowsAbout;
+    record(
+      'phase17-organization-sameas-and-knowsabout',
+      ok,
+      `status=${r.status} bsky=${hasBsky} reddit=${hasReddit} twitch=${hasTwitch} kick=${hasKick} rumble=${hasRumble} knowsAbout=${hasKnowsAbout}`,
+    );
+  }
+
+  // 58. Phase 17: 4 commercial "Best Free [Category]" comparison hubs return 200 with ItemList + FAQPage
+  {
+    const paths = [
+      '/compare/best-free-poker-odds-calculators',
+      '/compare/best-free-poker-icm-calculators',
+      '/compare/best-live-poker-room-finders',
+      '/compare/best-free-poker-courses',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allSchema = bodies.every(
+      (b) => /"@type"\s*:\s*"ItemList"/.test(b) && /"@type"\s*:\s*"FAQPage"/.test(b),
+    );
+    record(
+      'phase17-best-free-category-comparison-hubs',
+      all200 && allSchema,
+      `statuses=${responses.map((r) => r.status).join(',')} schemaOk=${allSchema}`,
+    );
+  }
+
+  // 59. Wave 18: 5 new commercial "Best Free [Category]" comparison hubs return 200 with ItemList + FAQPage
+  {
+    const paths = [
+      '/compare/best-free-gto-wizard-alternatives',
+      '/compare/best-free-plo-trainers-and-calculators',
+      '/compare/best-free-pko-bounty-calculators',
+      '/compare/best-free-poker-preflop-charts-and-range-trainers',
+      '/compare/best-free-online-poker-clubs-with-friends',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allSchema = bodies.every(
+      (b) => /"@type"\s*:\s*"ItemList"/.test(b) && /"@type"\s*:\s*"FAQPage"/.test(b),
+    );
+    record(
+      'wave18-commercial-category-hubs',
+      all200 && allSchema,
+      `statuses=${responses.map((r) => r.status).join(',')} schemaOk=${allSchema}`,
+    );
+  }
+
+  // 60. Wave 18: Training PvP lobby indexability + ICM PKO Bounty & Equity PLO4/PLO5/Multiway head metadata
+  {
+    const [rPvp, rIcm, rEq] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/pvp-lobby`),
+      fetchImpl(`${origin}/hub/training/icm-calculator`),
+      fetchImpl(`${origin}/hub/training/equity-calculator`),
+    ]);
+    const [hPvp, hIcm, hEq] = await Promise.all([
+      rPvp.status === 200 ? rPvp.text() : Promise.resolve(''),
+      rIcm.status === 200 ? rIcm.text() : Promise.resolve(''),
+      rEq.status === 200 ? rEq.text() : Promise.resolve(''),
+    ]);
+    const extractTitleDesc = (html) => {
+      const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
+      const desc =
+        (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
+          html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) ||
+          [])[1] || '';
+      return `${title} ${desc}`;
+    };
+    const pvpNoNoindex =
+      !/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(hPvp) &&
+      !/<meta[^>]+content=["'][^"']*noindex[^"']*["'][^>]+name=["']robots["']/i.test(hPvp);
+    const pvpHasLd = /application\/ld\+json/i.test(hPvp);
+    const icmMeta = extractTitleDesc(hIcm);
+    const icmPkoBounty = /\bpko\b/i.test(icmMeta) && /\bbounty\b/i.test(icmMeta);
+    const eqMeta = extractTitleDesc(hEq);
+    const eqPloMultiway = /\bplo4\b/i.test(eqMeta) && /\bplo5\b/i.test(eqMeta) && /\bmultiway\b/i.test(eqMeta);
+    const ok =
+      rPvp.status === 200 &&
+      pvpNoNoindex &&
+      pvpHasLd &&
+      rIcm.status === 200 &&
+      icmPkoBounty &&
+      rEq.status === 200 &&
+      eqPloMultiway;
+    record(
+      'wave18-training-pvp-and-flagship-indexability',
+      ok,
+      `pvp=${rPvp.status}(noNoindex=${pvpNoNoindex},ld=${pvpHasLd}) icm=${rIcm.status}(pkoBounty=${icmPkoBounty}) eq=${rEq.status}(ploMultiway=${eqPloMultiway})`,
+    );
+  }
+
+  // 61. Wave 18: /sitemap-core.xml covers flagship Training hubs & /sitemap-compare.xml covers Wave 18 commercial + DTO hubs
+  {
+    const [rCore, rCompare] = await Promise.all([
+      fetchImpl(`${origin}/sitemap-core.xml`),
+      fetchImpl(`${origin}/sitemap-compare.xml`),
+    ]);
+    const [xCore, xCompare] = await Promise.all([
+      rCore.status === 200 ? rCore.text() : Promise.resolve(''),
+      rCompare.status === 200 ? rCompare.text() : Promise.resolve(''),
+    ]);
+    const coreTargets = [
+      '/hub/training/spot-lab',
+      '/hub/training/diagnostic',
+      '/hub/training/pvp-lobby',
+    ];
+    const compareTargets = [
+      '/compare/best-free-gto-wizard-alternatives',
+      '/compare/smarter-poker-vs-dto-poker',
+    ];
+    const coreOk = rCore.status === 200 && coreTargets.every((p) => xCore.includes(p));
+    const compareOk = rCompare.status === 200 && compareTargets.every((p) => xCompare.includes(p));
+    record(
+      'wave18-sitemap-training-and-compare-coverage',
+      coreOk && compareOk,
+      `core=${rCore.status}(${coreTargets.filter((p) => xCore.includes(p)).length}/${coreTargets.length}) compare=${rCompare.status}(${compareTargets.filter((p) => xCompare.includes(p)).length}/${compareTargets.length})`,
+    );
+  }
+
+  // 62. Phase 18: National & State U.S. Daily/Nightly Poker Tournaments SSR hubs + sitemap-tournaments expansion
+  {
+    const [idxRes, nvRes, txRes, smRes] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments`),
+      fetchImpl(`${origin}/daily-tournaments/nevada`),
+      fetchImpl(`${origin}/daily-tournaments/texas`),
+      fetchImpl(`${origin}/sitemap-tournaments.xml`),
+    ]);
+    const [idxHtml, nvHtml, txHtml, smXml] = await Promise.all([
+      idxRes.status === 200 ? idxRes.text() : Promise.resolve(''),
+      nvRes.status === 200 ? nvRes.text() : Promise.resolve(''),
+      txRes.status === 200 ? txRes.text() : Promise.resolve(''),
+      smRes.status === 200 ? smRes.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      idxRes.status === 200 &&
+      /"@type"\s*:\s*"CollectionPage"/.test(idxHtml) &&
+      nvRes.status === 200 &&
+      /"@type"\s*:\s*"SportsEvent"/.test(nvHtml) &&
+      txRes.status === 200 &&
+      /"@type"\s*:\s*"ItemList"/.test(txHtml) &&
+      smRes.status === 200 &&
+      smXml.includes('/daily-tournaments/nevada') &&
+      smXml.includes('/daily-tournaments/texas');
+    record(
+      'phase18-us-daily-tournaments-state-hubs',
+      ok,
+      `idx=${idxRes.status} nv=${nvRes.status} tx=${txRes.status} sm=${smRes.status}`,
+    );
+  }
+
+  // 63. Phase 18: /api/poker/daily-tournaments eliminates venueType=Unknown + /api/ai/daily-tournaments returns live rows + /api/poker/tours dedups RRPT
+  {
+    const [dailyRes, aiRes, toursRes] = await Promise.all([
+      fetchImpl(`${origin}/api/poker/daily-tournaments?day=all&limit=50`),
+      fetchImpl(`${origin}/api/ai/daily-tournaments?state=NV&limit=10`),
+      fetchImpl(`${origin}/api/poker/tours`),
+    ]);
+    const dailyJson = dailyRes.status === 200 ? await dailyRes.json().catch(() => ({})) : {};
+    const aiJson = aiRes.status === 200 ? await aiRes.json().catch(() => ({})) : {};
+    const toursJson = toursRes.status === 200 ? await toursRes.json().catch(() => ({})) : {};
+    const unknownCount = dailyJson?.stats?.byType?.Unknown || 0;
+    const toursArr = toursJson.tours || toursJson.data || [];
+    const hasDuplicateRrpt = toursArr.some((t) => t.tour_code === 'RRPT') && toursArr.some((t) => t.tour_code === 'ROUGHRIDER');
+    const ok =
+      dailyRes.status === 200 &&
+      unknownCount === 0 &&
+      aiRes.status === 200 &&
+      Array.isArray(aiJson.data) &&
+      aiJson.data.length > 0 &&
+      toursRes.status === 200 &&
+      !hasDuplicateRrpt;
+    record(
+      'phase18-daily-tournaments-venue-type-and-ai-api',
+      ok,
+      `unknownVenueType=${unknownCount} aiRows=${aiJson?.data?.length || 0} dupRrpt=${hasDuplicateRrpt}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

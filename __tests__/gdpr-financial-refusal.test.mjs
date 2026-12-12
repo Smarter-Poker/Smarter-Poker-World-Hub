@@ -9,6 +9,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const ROOT = new URL('../', import.meta.url);
 const ACTOR = '11111111-1111-4111-8111-111111111111';
@@ -118,6 +123,11 @@ async function invoke(route, options = {}) {
   });
   await module.link(specifier => {
     const name = specifier.split('/').at(-1);
+    if (isServiceRoleKeySpecifier(specifier) && !dependencies[name]) {
+      return new vm.SyntheticModule(Object.keys(SERVICE_ROLE_KEY_DOUBLE), function () {
+        for (const [key, value] of Object.entries(SERVICE_ROLE_KEY_DOUBLE)) this.setExport(key, value);
+      }, { context });
+    }
     if (!specifier.match(/^\.\.\//) || !dependencies[name]) return unexpected(`Unexpected import: ${specifier}`);
     const exports = dependencies[name];
     return new vm.SyntheticModule(Object.keys(exports), function () {

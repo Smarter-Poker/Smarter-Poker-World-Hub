@@ -23,6 +23,7 @@
  *   ?calMonth=2026-08                   Load all events for a specific calendar month (YYYY-MM)
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -59,7 +60,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker/events-calendar');
     // [EC1 FIX] Warn if falling back to anon key — anon key means RLS applies and rows may be silently filtered.
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       console.warn('[events-calendar] WARNING: SUPABASE_SERVICE_ROLE_KEY missing - using anon key; RLS will apply and some rows may be silently filtered.');
@@ -423,7 +424,7 @@ async function handler(req, res) {
       let query = sb.from('venue_daily_tournaments')
         // Keep `is_recurring`: expanded child rows have concrete dates but
         // still depend on the freshness of their weekly source template.
-        .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
+        .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, level_duration_minutes, blind_levels, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, parent_tournament_id, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
         .eq('is_active', true)
         .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
         .or('is_suppressed.is.null,is_suppressed.eq.false')
@@ -441,9 +442,10 @@ async function handler(req, res) {
     };
     const buildSeriesQuery = () => {
       let query = sb.from('poker_series')
-        .select('id, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, series_type, events_count, is_featured, short_name, logo_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
+        .select('id, series_uid, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
+        // in-list: bounded static constant SERVABLE_SERIES_QUALITIES (3 entries)
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
         .order('id', { ascending: true });
       if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
@@ -455,9 +457,26 @@ async function handler(req, res) {
       }
       return query;
     };
+    const buildTournamentSeriesQuery = () => {
+      let query = sb.from('tournament_series')
+        .select('id, series_uid, name, short_name, venue, venue_name, city, state, start_date, end_date, main_event_buyin, main_event_guaranteed, total_events, events_count, tour_code, series_type, is_featured, website, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
+        .not('start_date', 'is', null)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        // in-list: bounded static constant SERVABLE_SERIES_QUALITIES (3 entries)
+        .in('data_quality', SERVABLE_SERIES_QUALITIES)
+        .order('id', { ascending: true });
+      if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
+      if (safeCity) query = query.ilike('city', `%${safeCity}%`);
+      if (safeGameType && safeGameType !== 'all') query = query.ilike('series_type', `%${safeGameType}%`);
+      if (search) {
+        const ss = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
+        if (ss) query = query.or(`name.ilike.%${ss}%,venue_name.ilike.%${ss}%,venue.ilike.%${ss}%`);
+      }
+      return query;
+    };
     const buildTourQuery = () => {
       let query = sb.from('tour_stop_events')
-        .select('id, tour_code, stop_name, stop_venue, stop_city, stop_state, event_name, start_date, start_time, buy_in, game_type, guarantee, is_main_event, is_high_roller, scrape_timestamp')
+        .select('id, tour_code, stop_name, stop_venue, stop_city, stop_state, event_number, event_name, start_date, start_time, buy_in, entry_fee, game_type, guarantee, starting_chips, blind_levels_min, late_reg_levels, re_entry, is_main_event, is_multi_day, is_high_roller, day_1_flights, notes, source_url, scrape_timestamp')
         .in('data_quality', SERVABLE_TOUR_EVENT_QUALITIES)
         // A calendar row must be bound to a source-owned event date.
         // Undated stop summaries belong on the tour detail surface; if
@@ -495,12 +514,14 @@ async function handler(req, res) {
       prefetchedVenueResult,
       prefetchedDailyResult,
       prefetchedSeriesResult,
+      prefetchedTournamentSeriesResult,
       prefetchedTourResult,
       prefetchedHomeResult,
     ] = await Promise.all([
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
       includeDaily ? runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })) : Promise.resolve(null),
       includeSeries ? runSafeFetch(() => fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
+      includeSeries ? runSafeFetch(() => fetchAllRows(buildTournamentSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
       includeTour ? runSafeFetch(() => fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })) : Promise.resolve(null),
       includeHome ? runSafeFetch(() => fetchAllRows(buildHomeGameQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
     ]);
@@ -643,6 +664,13 @@ async function handler(req, res) {
                 guaranteed_display: t.guaranteed > 0 ? formatMoney(t.guaranteed) : null,
                 start_time: t.start_time || null,
                 starting_stack: t.starting_stack || null,
+                level_duration_minutes: t.level_duration_minutes || null,
+                blind_levels: t.blind_levels || null,
+                late_registration: t.late_registration || null,
+                rebuy_addon: t.rebuy_addon || null,
+                bounty_amount: t.bounty_amount > 0 ? t.bounty_amount : null,
+                structure_sheet_url: t.structure_sheet_url || null,
+                source_url: t.source_url || null,
                 format: t.format || null,
                 distance_mi: distanceMi,
                 latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
@@ -684,8 +712,32 @@ async function handler(req, res) {
           console.warn('[events-calendar] poker_series incomplete:', seriesResult.error?.message || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`);
         }
 
-        if (seriesRows) {
-          for (const s of seriesRows) {
+        // Merge tournament_series rows not already represented in poker_series
+        const tsRows = (prefetchedTournamentSeriesResult && !prefetchedTournamentSeriesResult.__threw
+          && !prefetchedTournamentSeriesResult.error && !prefetchedTournamentSeriesResult.truncated)
+          ? (prefetchedTournamentSeriesResult.rows || [])
+          : [];
+        const seenSeriesUids = new Set(seriesRows.map(r => r.series_uid).filter(Boolean));
+        const seenSeriesNameDates = new Set(
+          seriesRows.map(r => `${String(r.series_name || r.short_name || '').toLowerCase().trim()}|${r.start_date || ''}`)
+        );
+        const mergedSeriesRows = [...seriesRows];
+        for (const ts of tsRows) {
+          const uid = ts.series_uid || null;
+          const ndKey = `${String(ts.name || ts.short_name || '').toLowerCase().trim()}|${ts.start_date || ''}`;
+          if ((uid && seenSeriesUids.has(uid)) || seenSeriesNameDates.has(ndKey)) continue;
+          if (uid) seenSeriesUids.add(uid);
+          seenSeriesNameDates.add(ndKey);
+          mergedSeriesRows.push({
+            ...ts,
+            series_name: ts.name || ts.short_name,
+            venue_name: ts.venue_name || ts.venue || null,
+            _from_tournament_series: true,
+          });
+        }
+
+        if (mergedSeriesRows.length > 0) {
+          for (const s of mergedSeriesRows) {
             if (!isServableSeriesParentEvidence(s)) continue;
             const seriesName = decodeScrapedTournamentText(
               s.series_name || s.short_name || '',
@@ -729,7 +781,7 @@ async function handler(req, res) {
             }
 
             for (const dk of datesToPush) {
-              seriesEvents.push({
+              const seriesEventObj = {
                 source: 'series',
                 source_event_id: s.id,
                 event_date: dk,
@@ -747,9 +799,13 @@ async function handler(req, res) {
                 guaranteed: s.total_guaranteed || s.main_event_guaranteed || null,
                 guaranteed_display: formatMoney(s.total_guaranteed || s.main_event_guaranteed),
                 start_time: null,
-                events_count: s.events_count || null,
-                tour_code: s.tour_code || null,
+                events_count: s.total_events || s.events_count || s.event_count || null,
+                tour_code: s.tour_code || s.tour || null,
                 is_featured: s.is_featured || false,
+                source_url: s.source_url || s.scrape_url || s.website || null,
+                website: s.website || null,
+                schedule_pdf_url: s.schedule_pdf_url || null,
+                structure_pdf_url: s.structure_pdf_url || null,
                 distance_mi: distanceMi,
                 latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
                 longitude: venueInfo?.longitude ? parseFloat(venueInfo.longitude) : null,
@@ -760,7 +816,9 @@ async function handler(req, res) {
                 is_stale: s.scrape_timestamp
                   ? (Date.now() - new Date(s.scrape_timestamp).getTime()) > 14 * 24 * 60 * 60 * 1000
                   : true,
-              });
+              };
+              if (s._from_tournament_series) seriesEventObj.series_id = s.id;
+              seriesEvents.push(seriesEventObj);
             }
           }
         }
@@ -796,9 +854,9 @@ async function handler(req, res) {
 
             if (safeCity && !t.stop_city?.toLowerCase().includes(safeCity.toLowerCase())) continue;
 
+            const venueInfo = getVenueInfo(null, t.stop_venue);
             let distanceMi = null;
             if (hasGps) {
-              const venueInfo = getVenueInfo(null, t.stop_venue);
               if (venueInfo?.latitude && venueInfo?.longitude) {
                 distanceMi = Math.round(haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude)) * 10) / 10;
                 if (distanceMi > maxRadius) continue;
@@ -811,23 +869,39 @@ async function handler(req, res) {
               source: 'tour',
               source_event_id: t.id,
               event_date: t.start_date || null,
+              event_number: t.event_number || null,
               event_name: tourEventName,
               venue_name: tourVenueName || null,
-              venue_id: null,
+              venue_id: venueInfo?.id || null,
               tour_event_id: t.id,
-              city: t.stop_city || null,
-              state: t.stop_state || null,
+              city: t.stop_city || venueInfo?.city || null,
+              state: t.stop_state || venueInfo?.state || null,
               buy_in: t.buy_in || null,
+              entry_fee: t.entry_fee || null,
               buy_in_display: formatMoney(t.buy_in),
               game_type: normalizeGameType(t.game_type),
               guaranteed: t.guarantee || null,
               guaranteed_display: formatMoney(t.guarantee),
               start_time: t.start_time || null,
+              starting_stack: t.starting_chips || null,
+              starting_chips: t.starting_chips || null,
+              level_duration_minutes: t.blind_levels_min || null,
+              blind_levels_min: t.blind_levels_min || null,
+              late_registration: t.late_reg_levels || null,
+              late_reg_levels: t.late_reg_levels || null,
+              re_entry: t.re_entry ?? null,
+              is_multi_day: Boolean(t.is_multi_day),
+              day_1_flights: t.day_1_flights || null,
+              notes: t.notes || null,
+              source_url: t.source_url || null,
               tour_code: t.tour_code,
               stop_name: tourStopName,
               is_main_event: t.is_main_event || false,
               is_high_roller: t.is_high_roller || false,
               distance_mi: distanceMi,
+              latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
+              longitude: venueInfo?.longitude ? parseFloat(venueInfo.longitude) : null,
+              logo_url: venueInfo?.logo_url || null,
               last_verified: t.scrape_timestamp || null,
               is_stale: t.scrape_timestamp
                 ? (Date.now() - new Date(t.scrape_timestamp).getTime()) > 14 * 24 * 60 * 60 * 1000
@@ -1113,6 +1187,7 @@ async function handler(req, res) {
 
     return res.status(200).json(responsePayload);
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[events-calendar] Fatal error:', err);
     // [EC7 FIX] Was res.status(200) — returning 200 for fatal errors lets Vercel CDN
@@ -1135,6 +1210,7 @@ export default async function routeHandler(req, res) {
     try {
         return await handler(req, res);
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         reportApiError(error, req);
         if (!res.headersSent) {
             res.status(500).json({

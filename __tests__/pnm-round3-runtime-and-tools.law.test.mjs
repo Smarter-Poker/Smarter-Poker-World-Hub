@@ -34,6 +34,11 @@ import {
 import * as calendarExport from '../src/lib/poker-near-me/calendarExport.mjs';
 import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import * as tournamentValue from '../src/lib/poker-near-me/tournamentValue.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -79,6 +84,11 @@ async function loadCalendarFeedModule(mockSupabaseClient) {
       const seriesRouteIdentity = await import('../src/lib/poker-near-me/seriesRouteIdentity.mjs');
       return new vm.SyntheticModule(Object.keys(seriesRouteIdentity), function () {
         for (const [k, v] of Object.entries(seriesRouteIdentity)) this.setExport(k, v);
+      });
+    }
+    if (isServiceRoleKeySpecifier(specifier)) {
+      return new vm.SyntheticModule(Object.keys(SERVICE_ROLE_KEY_DOUBLE), function () {
+        for (const [k, v] of Object.entries(SERVICE_ROLE_KEY_DOUBLE)) this.setExport(k, v);
       });
     }
     throw new Error(`Unexpected specifier: ${specifier}`);

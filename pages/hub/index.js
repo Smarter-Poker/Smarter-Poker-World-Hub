@@ -34,6 +34,11 @@ import { reapStaleCaches } from '../../src/lib/cacheReaper';
 import { CardCustomizerPanel } from '../../src/world/components/CardCustomizerPanel';
 import { HubErrorBoundary } from '../../src/components/ui/HubErrorBoundary';
 
+const AcademyContinueHubCard = dynamic(
+    () => import('../../src/components/training/academy/AcademyContinueHubCard'),
+    { ssr: false }
+);
+
 // Dynamic import with SSR disabled to prevent hydration mismatches from R3F/WebGL
 // Error handling on the dynamic import itself catches module-level init failures
 const WorldHub = dynamic(
@@ -269,6 +274,12 @@ export default function HubPage() {
                 {/* A pending club invite continues to its join page, once a
                     session, but never on top of the welcome-screen redirect. */}
                 <PendingInviteForward enabled={phonePromptEligible !== null && !redirectingToWelcome} />
+            </HubErrorBoundary>
+
+            {/* Client-only Poker Academy resume bar: renders null (zero DOM) unless the
+                visitor has active non-graduated Academy progress or a saved Lesson 1 receipt. */}
+            <HubErrorBoundary name="Academy Continue Card" fallback={<></>}>
+                <AcademyContinueHubCard userId={user?.id || null} suppressed={redirectingToWelcome} />
             </HubErrorBoundary>
 
             {/* WorldHub 3D carousel — isolated so a bad orb/import NEVER crashes the page */}

@@ -56,6 +56,11 @@ import * as seriesWindow from '../src/lib/poker-near-me/seriesWindow.mjs';
 import * as seriesDirectory from '../src/lib/poker-near-me/seriesDirectory.mjs';
 import * as seriesVenueMatch from '../src/lib/poker-near-me/seriesVenueMatch.mjs';
 import * as tourStopCalendar from '../src/lib/poker-near-me/tourStopCalendar.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -90,6 +95,7 @@ function loadHandler(file, globals) {
     .replace(/export default async function /g, 'async function ')
     .replace(/export (async )?function /g, '$1function ');
   const context = vm.createContext({
+    ...SERVICE_ROLE_KEY_DOUBLE,
     console: { warn() {}, log() {}, error() {} },
     process: { env: {} },
     URL, Intl, Date, Math, JSON, Promise, Set, Map, Number, String, Array, Object, Error, RegExp, Boolean,

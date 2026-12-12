@@ -6,6 +6,7 @@
  * Serves at https://smarter.poker/sitemap.xml
  */
 
+import { serviceRoleKeyOrNull } from '../src/lib/server/serviceRoleKey';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../src/lib/poker-near-me/sitemapRoutes';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../src/content/glossary/terms';
 import { isTriviaPvpReleased } from '../src/lib/trivia/pvpReleaseControl.mjs';
@@ -35,6 +36,7 @@ import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../src/content/learn/stak
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../src/content/learn/famousHands';
 import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../src/content/learn/roadmaps';
 import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../src/content/guides/states';
+import { getActiveDailyTournamentStates, dailyTournamentsStatePath } from '../src/lib/seo/usDailyTournamentStates.mjs';
 import { PLAYER_ARCHETYPES, PLAYER_TYPES_AS_OF, playerTypePath } from '../src/content/learn/playerTypes';
 import { BOARD_TEXTURES, BOARD_TEXTURES_AS_OF, boardTexturePath } from '../src/content/learn/boardTextures';
 import { INTERNATIONAL_POKER_GUIDES, INTERNATIONAL_GUIDES_AS_OF, internationalGuidePath } from '../src/content/guides/internationalMarkets';
@@ -183,6 +185,15 @@ const staticPages = [
   ...EDITORIAL_AUTHORS.map((a) => ({ path: authorPath(a.slug), priority: '0.75', changefreq: 'monthly', lastmod: AUTHORS_AS_OF })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-odds-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-icm-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-live-poker-room-finders', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-courses', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-gto-wizard-alternatives', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-plo-trainers-and-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-pko-bounty-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-preflop-charts-and-range-trainers', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-online-poker-clubs-with-friends', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/search', priority: '0.8', changefreq: 'weekly' },
   { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
   { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
@@ -343,6 +354,12 @@ const staticPages = [
 
   { path: '/hub/events-calendar', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/daily-tournaments', priority: '0.7', changefreq: 'daily' },
+  { path: '/daily-tournaments', priority: '0.9', changefreq: 'daily' },
+  ...getActiveDailyTournamentStates().map((s) => ({
+    path: dailyTournamentsStatePath(s),
+    priority: '0.85',
+    changefreq: 'daily',
+  })),
   { path: '/hub/tournaments/this-weekend', priority: '0.8', changefreq: 'daily' },
   // These standalone map/card directories are distinct, self-canonical public
   // surfaces. Keep them discoverable alongside the unified PNM tour/series
@@ -422,6 +439,7 @@ const staticPages = [
   { path: '/hub/training/custom-rake', priority: '0.75', changefreq: 'monthly' },
   { path: '/hub/training/custom-solve', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/daily-challenge', priority: '0.75', changefreq: 'daily' },
+  { path: '/hub/training/diagnostic', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/training/drill-builder', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/famous-finals', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/final-table-sim', priority: '0.75', changefreq: 'weekly' },
@@ -429,6 +447,7 @@ const staticPages = [
   { path: '/hub/training/focus-timer', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/gto-news', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/training/gto-preloader', priority: '0.65', changefreq: 'monthly' },
+  { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/training/hand-comparison', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/hand-lab', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/icm-simulator', priority: '0.75', changefreq: 'weekly' },
@@ -436,6 +455,7 @@ const staticPages = [
   { path: '/hub/training/multiway-preflop', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/position-mastery', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/preflop-charts', priority: '0.75', changefreq: 'weekly' },
+  { path: '/hub/training/pvp-lobby', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/training/qre-explorer', priority: '0.7', changefreq: 'monthly' },
   { path: '/hub/training/quick-warmup', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/quiz-builder', priority: '0.7', changefreq: 'weekly' },
@@ -446,6 +466,7 @@ const staticPages = [
   { path: '/hub/training/session-warmup', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/short-deck-trainer', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/skill-tree', priority: '0.75', changefreq: 'weekly' },
+  { path: '/hub/training/spot-lab', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/training/spot-trainer', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/study-group-finder', priority: '0.65', changefreq: 'daily' },
   { path: '/hub/training/tilt-guard', priority: '0.7', changefreq: 'weekly' },
@@ -509,7 +530,7 @@ const comparePages = compareRoutes().map((path) => ({
 // five-minute freshness window declared below, with a 30-minute SWR cushion.
 async function buildHomeGameUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:sitemap.xml');
   if (!url || !key) return [];
 
   try {
@@ -612,7 +633,7 @@ async function buildHomeGameUrls() {
 // routes cannot drift from integrity filtering or the checked fallback data.
 async function buildPokerVenueUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:sitemap.xml');
   try {
     const [
       { createClient },
@@ -722,7 +743,7 @@ async function buildPokerEventDetailUrls() {
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:sitemap.xml');
   if (!url || !key) return Array.from(urls.values());
 
   try {

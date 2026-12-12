@@ -7,6 +7,7 @@
  * + MFA enrollment for mutations. Closes linked live_help_tickets row on resolution.
  * Never cached in shared storage.
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -223,6 +224,7 @@ async function handler(req, res) {
       applied_venue_patch: appliedVenuePatch,
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_) { /* ignore */ }
     console.warn('[admin/venue-reports] Error:', err?.message || err);
     return res.status(500).json({ success: false, error: 'Venue report triage error' });

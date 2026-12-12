@@ -5,6 +5,7 @@
  * and activity feed.
  */
 
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import Head from 'next/head';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
 import { qualifiedScheduleZone, scheduleDateStatus } from '../../../src/lib/poker-near-me/scheduleTemporal.mjs';
@@ -15,6 +16,7 @@ import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/comp
 import useHasMounted from '../../../src/hooks/useHasMounted';
 import {
   buildSeriesIcs,
+  buildSingleEventIcs,
   buildGoogleCalendarUrl,
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
@@ -322,7 +324,7 @@ async function primarySeriesRouteId(series) {
 
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = serviceRoleKeyOrNull('page:hub/series/[id]');
     if (!url || !key) return null;
     const { createClient } = await import('@supabase/supabase-js');
     const supabase = createClient(url, key);
@@ -1981,10 +1983,14 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                       <span className="detail-value">{typeof (evt.starting_stack || evt.starting_chips) === 'number' ? (evt.starting_stack || evt.starting_chips).toLocaleString() : (evt.starting_stack || evt.starting_chips)}</span>
                                     </div>
                                   )}
-                                  {(evt.levels || evt.blind_levels) && (
+                                  {(evt.levels || evt.blind_levels || evt.level_duration_minutes) && (
                                     <div className="detail-field">
                                       <span className="detail-label">Blind Levels</span>
-                                      <span className="detail-value">{evt.levels || evt.blind_levels}{evt.level_duration_minutes ? ` (${evt.level_duration_minutes} min each)` : ''}</span>
+                                      <span className="detail-value">
+                                        {evt.levels || evt.blind_levels
+                                          ? `${evt.levels || evt.blind_levels}${evt.level_duration_minutes ? ` (${evt.level_duration_minutes} min each)` : ''}`
+                                          : `${evt.level_duration_minutes} min levels`}
+                                      </span>
                                     </div>
                                   )}
                                   {(evt.late_reg_levels || evt.late_reg || evt.late_registration) && (
@@ -1999,6 +2005,39 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                       <span className="detail-value">{evt.notes}</span>
                                     </div>
                                   )}
+                                  <div className="detail-field full-width" style={{ marginTop: 8 }}>
+                                    <button
+                                      type="button"
+                                      data-testid="series-event-export-ics"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const ics = buildSingleEventIcs(evt, series);
+                                        if (!ics) return;
+                                        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+                                        const url = URL.createObjectURL(blob);
+                                        const a = document.createElement('a');
+                                        a.href = url;
+                                        a.download = `event-${evt.event_number || evt.id || 'schedule'}.ics`;
+                                        document.body.appendChild(a);
+                                        a.click();
+                                        document.body.removeChild(a);
+                                        URL.revokeObjectURL(url);
+                                      }}
+                                      style={{
+                                        minHeight: 38,
+                                        padding: '6px 12px',
+                                        borderRadius: 6,
+                                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                                        background: 'rgba(14, 165, 233, 0.14)',
+                                        color: '#e0f2fe',
+                                        fontSize: 12,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      Add Event To Calendar
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             </td>

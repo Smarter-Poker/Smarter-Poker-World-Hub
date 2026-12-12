@@ -16,6 +16,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
+import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
 import { getAuthUser } from '../../src/lib/authUtils';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 // [2026-05-03] Defense-in-depth: this page has a 'signup' mode that uses a
@@ -287,10 +288,21 @@ export default function LoginPage() {
     const safePassword = password.trim();
 
     try {
+      // The front door (BotID + durable caps) runs ALONGSIDE the password
+      // check, not before it: Auth must start in the same tick as the opening
+      // effects (__tests__/cinematic-intro-playback.test.mjs). Nothing goes
+      // past this point until the door has answered; a refusal ends the
+      // session Auth just made, on this device only.
+      const doorCheck = passFrontDoor('sign-in');
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: safeEmail,
         password: safePassword,
       });
+      const door = await doorCheck;
+      if (!door.ok) {
+        if (!authError) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        throw new FrontDoorRefusal(door.message);
+      }
 
       if (authError) throw authError;
 
@@ -350,6 +362,10 @@ export default function LoginPage() {
     } catch (err) {
       cancelOpening();
       console.warn('Login error:', err);
+      if (err?.frontDoor) {
+        setError(err.message);
+        return;
+      }
       reportAuthError('login_form_submit', err);
 
       // ── [Phase 6.1.19] Account enumeration defense ──────────────────
@@ -429,6 +445,8 @@ export default function LoginPage() {
     setError(null);
 
     try {
+      const door = await passFrontDoor('magic-link');
+      if (!door.ok) throw new FrontDoorRefusal(door.message);
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: safeEmail,
         options: {

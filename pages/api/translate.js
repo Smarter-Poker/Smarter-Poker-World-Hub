@@ -25,6 +25,7 @@
  * the source already appears to be the target language, rather than paying
  * for a no-op round trip.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../src/lib/serverAuth';
 import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../src/lib/apiRateLimit';
@@ -44,7 +45,7 @@ function getSupabase() {
   if (!_supabase) {
     _supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      requireServiceRoleKey('translate')
     );
   }
   return _supabase;
@@ -166,6 +167,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({ success: true, translated, target });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
     console.warn('[api/translate]', err);
     if (!res.headersSent) {

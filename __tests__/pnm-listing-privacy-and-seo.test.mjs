@@ -50,6 +50,11 @@ import { isHomeGameStatePageIndexable } from '../src/lib/seo/homeGameIndexing.mj
 import { tabServerContent, tabServesDirectory } from '../src/lib/poker-near-me/tabServerContent.mjs';
 import { buildSnapshotVenueDirectory } from '../src/lib/poker-near-me/venueDirectoryServer.js';
 import { buildPokerVenueSitemapUrls } from '../src/lib/poker-near-me/sitemapRoutes.js';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -65,6 +70,7 @@ function compile(rel, modules) {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)((name) => {
     if (modules[name]) return modules[name];
+    if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE;
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     throw new Error(`Unexpected dependency ${name}`);
   }, module, module.exports);

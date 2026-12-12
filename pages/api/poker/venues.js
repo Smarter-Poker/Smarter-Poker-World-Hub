@@ -14,6 +14,7 @@
  *   limit      - max results (default: all, no cap)
  *   featured   - if 'true', only featured venues
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayName.mjs';
 import { normalizeUsStateCode } from '../../../src/lib/poker-near-me/constants.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -64,7 +65,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/venues');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -568,6 +569,7 @@ export default async function handler(req, res) {
               if (directory.degraded) res.setHeader('Cache-Control', 'no-store');
               return res.status(200).json({ success: true, ...directory, data: redactPublicVenues(directory.data), home_groups: [], total_home_groups: 0 });
           } catch (directoryError) {
+              if (sendServiceKeyMissing(res, directoryError)) return;
               if (directoryError?.statusCode === 400) {
                   res.setHeader('Cache-Control', 'private, no-store');
                   return res.status(400).json({ success: false, error: directoryError.message });
@@ -2126,12 +2128,22 @@ export default async function handler(req, res) {
                                   state: v.today_event?.state || v.state || null,
                                   starting_stack: todayTour.starting_stack || null,
                               };
-                              // Expose ALL today tournaments (up to 3) for multi-event display
-                              v.today_tournaments = todayTours.slice(0, 3).map(t => ({
+                              // Expose today tournaments (up to 10) with full structure details
+                              v.today_tournaments_count = todayTours.length;
+                              v.today_tournaments = todayTours.slice(0, 10).map(t => ({
                                   start_time: t.start_time || null,
                                   tournament_name: t.tournament_name || t.name || null,
                                   buy_in: resolveBuyIn(t),
+                                  guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
+                                  game_type: t.game_type || null,
+                                  format: t.format || null,
                                   starting_stack: t.starting_stack || null,
+                                  level_duration_minutes: t.level_duration_minutes || null,
+                                  late_registration: t.late_registration || null,
+                                  rebuy_addon: t.rebuy_addon || null,
+                                  bounty_amount: t.bounty_amount > 0 ? t.bounty_amount : null,
+                                  structure_sheet_url: t.structure_sheet_url || null,
+                                  source_url: t.source_url || null,
                               }));
                           } else {
                               v.is_today = false;
@@ -2402,6 +2414,7 @@ export default async function handler(req, res) {
 
           return res.status(200).json(responseBody);
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('Venues API error:', error);
           reportApiError(error, req);
 
@@ -2443,6 +2456,7 @@ export default async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) {

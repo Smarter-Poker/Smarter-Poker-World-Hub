@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises';
 const owner='11111111-1111-4111-8111-111111111111';const post='22222222-2222-4222-8222-222222222222';
 const origin='https://kuklfnapbkmacvwxktbh.supabase.co';const url=`${origin}/storage/v1/object/public/social-media/videos/${owner}/one.mp4`;
 const raw=await readFile(new URL('../pages/api/video/transcode.js',import.meta.url),'utf8');
-const source=raw.replace(/import \{ createClient \}[^;]+;/,'const createClient = () => globalThis.__nativeQueueFixture.client;').replace(/import \{ requireAuth \}[^;]+;/,'const requireAuth = async () => ({id:globalThis.__nativeQueueFixture.owner});').replace(/import \{ reportApiError \}[^;]+;/,'const reportApiError = () => {};');
+const source=raw.replace(/import \{ createClient \}[^;]+;/,'const createClient = () => globalThis.__nativeQueueFixture.client;').replace(/import \{ requireAuth \}[^;]+;/,'const requireAuth = async () => ({id:globalThis.__nativeQueueFixture.owner});').replace(/import \{ reportApiError \}[^;]+;/,'const reportApiError = () => {};')
+  // 2026-12-11: the 503 answer for a missing server key (src/lib/server/serviceRoleKey.js).
+  .replace(/import \{ sendServiceKeyMissing \}[^;]+;/,'const sendServiceKeyMissing = (res, err) => Boolean(err) && err.code === "SERVICE_ROLE_KEY_MISSING";');
 const {default:handler,isOwnedNativeUploadUrl}=await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 test('native source URL must belong to exact configured origin and authenticated upload path',()=>{
  assert.equal(isOwnedNativeUploadUrl(url,owner,origin),true);

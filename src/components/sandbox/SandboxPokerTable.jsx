@@ -375,9 +375,9 @@ function HeroCardItem({ card, i, totalCards, onRemove, onTap, w, h, editMode, re
 // ═══════════════════════════════════════════════════════════════════════════
 
 const SANDBOX_AVATARS = [
-    '/avatars/table/free_fox.webp',       // Hero
+    '/avatars/table/free_ninja.webp',     // Hero (Shadow Ninja default)
     '/avatars/table/free_shark.webp',
-    '/avatars/table/free_ninja.webp',
+    '/avatars/table/free_fox.webp',
     '/avatars/table/free_viking.webp',
     '/avatars/table/free_lion.webp',
     '/avatars/table/free_owl.webp',

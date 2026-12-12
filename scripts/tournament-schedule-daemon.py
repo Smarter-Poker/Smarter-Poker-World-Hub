@@ -972,7 +972,7 @@ TOURN_KW = re.compile(
     r"weekly poker|event schedule|holdem", re.I
 )
 def has_tourn(html: str) -> bool:
-    return bool(TOURN_KW.search(html[:60000]))
+    return bool(TOURN_KW.search(html[:250000]))
 
 
 def anti_hallucination_ok(records: list) -> bool:
@@ -2308,12 +2308,26 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         game = game_from(gm.group(1).strip() if gm else (tname or (raw_tname if bare_game_title else "NLH")))
 
         # Days — <li class="active">Mon</li> etc (exact class token so "inactive" never matches)
+        # Map captured weekday text rather than positional index so Sun..Sat ordering never shifts days.
+        _PA_DAY_MAP = {
+            "mon": "Monday", "monday": "Monday",
+            "tue": "Tuesday", "tues": "Tuesday", "tuesday": "Tuesday",
+            "wed": "Wednesday", "wednesday": "Wednesday",
+            "thu": "Thursday", "thur": "Thursday", "thurs": "Thursday", "thursday": "Thursday",
+            "fri": "Friday", "friday": "Friday",
+            "sat": "Saturday", "saturday": "Saturday",
+            "sun": "Sunday", "sunday": "Sunday",
+        }
         active = _PA_DAYS[:]
         dm = re.search(r'class="days"[^>]*>(.*?)(?:</ul>|</div>)', block, re.DOTALL)
         if dm:
             items = re.findall(r'<li[^>]*class="([^"]*)"[^>]*>\s*(\w+)\s*</li>', dm.group(1))
             if items:
-                active = [_PA_DAYS[i] for i, (cls, _) in enumerate(items) if i < 7 and "active" in cls.split()]
+                active = [
+                    _PA_DAY_MAP.get(lbl.strip().lower(), _PA_DAYS[i])
+                    for i, (cls, lbl) in enumerate(items)
+                    if i < 7 and "active" in cls.split()
+                ]
                 if not active:
                     continue
 
@@ -4576,7 +4590,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
-        "pokeratlas_url,pokeratlas_slug,"
+        "pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
@@ -4598,13 +4612,13 @@ def load_venues(batch_num: int = 0) -> list | None:
     # permanently locked out 103 venues (WinStar, Choctaw, River Spirit,
     # Live! Philadelphia…). Unproven venues now get a retry every
     # RETRY_UNPROVEN_DAYS instead of never.
-    RETRY_UNPROVEN_DAYS = 14
+    RETRY_UNPROVEN_DAYS = 5
     # NB: strftime-Z, not isoformat() — the "+00:00" offset breaks the raw
     # PostgREST querystring ("+" decodes to a space → HTTP 400).
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETRY_UNPROVEN_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     retry_params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
-        "pokeratlas_url,pokeratlas_slug,"
+        "pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
@@ -4669,7 +4683,7 @@ def load_missing_venues(venue_ids: list = None) -> list | None:
     excluded_clause = f"&id=not.in.({','.join(str(x) for x in EXCLUDED_VENUE_IDS)})" if EXCLUDED_VENUE_IDS else ""
     params=(
         "?select=id,name,state,city,address,venue_type,website,poker_atlas_url,"
-        "pokeratlas_url,pokeratlas_slug,"
+        "pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url,"
         "scrape_url,schedule_scrape_url,schedule_last_scraped_at,has_tournaments,is_suppressed,scrape_status"
         "&is_active=eq.true"
         "&is_suppressed=eq.false"
@@ -4696,7 +4710,7 @@ def load_missing_venues(venue_ids: list = None) -> list | None:
         offset = 0
         while True:
             batch = sb_get_checked("venue_daily_tournaments",
-                f"?select=venue_id&is_active=eq.true&limit=1000&offset={offset}")
+                f"?select=venue_id&is_active=eq.true&order=id.asc&limit=1000&offset={offset}")
             if batch is None:
                 log(f"  [VENUE LOAD ERR] existing tournament page failed at offset {offset}")
                 return None
@@ -5017,6 +5031,10 @@ def extract_pa_detail_rich(html: str) -> dict:
     late = re.search(r'Late\s*Reg(?:istration)?[:\s]*(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)', html, re.I)
     if late:
         enrichment["late_registration"] = f"Until {late.group(1).strip()}"
+    else:
+        late_lvl = re.search(r'Late\s*Reg(?:istration)?[:\s]*((?:Through|End\s+of|Until|Start\s+of)\s+Level\s+\d+)', html, re.I)
+        if late_lvl:
+            enrichment["late_registration"] = late_lvl.group(1).strip()
 
     # ── Blind Level Structure Table ──────────────────────────────────────
     # Rows like: <tr><td>Level N</td><td>20</td><td>100</td><td>200</td><td>200</td></tr>
@@ -5042,14 +5060,28 @@ def extract_pa_detail_rich(html: str) -> dict:
                     pass
         if durations:
             enrichment["level_duration_minutes"] = max(set(durations), key=durations.count)
+    if "level_duration_minutes" not in enrichment:
+        lvl_txt = re.search(r'(?:(\d{1,2})\s*-?\s*min(?:ute)?s?\s*(?:blind\s*)?levels?|levels?[:\s]+(\d{1,2})\s*min)', html, re.I)
+        if lvl_txt:
+            try:
+                d = int(lvl_txt.group(1) or lvl_txt.group(2))
+                if 5 <= d <= 120:
+                    enrichment["level_duration_minutes"] = d
+            except Exception:
+                pass
 
     # ── Starting Stack / Chips ───────────────────────────────────────────
-    # Look for patterns like "Starting Chips: 20,000" or "20000 chips"
-    stack = re.search(r'(?:starting\s*(?:stack|chips)|initial\s*chips)[:\s]*([0-9,]+)', html, re.I)
+    # Look for patterns like "Starting Chips: 20,000", "25K starting stack", or "20000 chips"
+    stack = re.search(r'(?:starting\s*(?:stack|chips)|initial\s*chips)[:\s]*([0-9,]+(?:\.\d+)?)\s*([kK])?', html, re.I)
+    if not stack:
+        stack = re.search(r'\b(\d{1,3}(?:\.\d+)?)\s*([kK])\s*(?:starting\s*)?chips\b', html, re.I)
     if stack:
         try:
-            enrichment["starting_stack"] = int(stack.group(1).replace(',', ''))
-        except:
+            raw_num = float(stack.group(1).replace(',', ''))
+            val = int(round(raw_num * 1000)) if stack.group(2) else int(round(raw_num))
+            if 1000 <= val <= 500000:
+                enrichment["starting_stack"] = val
+        except Exception:
             pass
     # Also check chips container on PA detail pages
     if "starting_stack" not in enrichment:
@@ -5285,7 +5317,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
 
     # ── Step 1: Query incomplete venues from DB ──────────────────────────
     log("\n[1/5] Querying incomplete venues...")
-    params = (
+    base_params = (
         "?select=venue_name,venue_id,best_scrape_url,source_url,scrape_fail_count,"
         "scrape_completeness_score,flags,tournament_name,buy_in,game_type,day_of_week,"
         "event_date,start_time,format,guaranteed,starting_stack,level_duration_minutes,"
@@ -5296,13 +5328,23 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         "&is_active=eq.true"
         "&scrape_completeness_score=lt.60"
         "&human_verified=eq.false"
-        "&order=scrape_completeness_score.asc"
-        "&limit=500"
+        "&order=scrape_completeness_score.asc,id.asc"
     )
-    incomplete = sb_get_checked("venue_daily_tournaments", params)
-    if incomplete is None:
-        log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
-        return False
+    incomplete = []
+    enrich_offset = 0
+    MAX_ENRICH_COHORT = 2000
+    while len(incomplete) < MAX_ENRICH_COHORT:
+        page = sb_get_checked("venue_daily_tournaments", f"{base_params}&limit=500&offset={enrich_offset}")
+        if page is None:
+            log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
+            return False
+        if not page:
+            break
+        incomplete.extend(page)
+        if len(page) < 500:
+            break
+        enrich_offset += 500
+    incomplete = incomplete[:MAX_ENRICH_COHORT]
     log(f"  Found {len(incomplete)} records with score < 60")
 
     if not incomplete:
@@ -5434,7 +5476,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
 
             # Each detail page may enrich only the single exact tournament it
             # identifies. Never merge multiple events into a venue-wide patch.
-            for dl in unique_details[:5]:
+            for dl in unique_details[:25]:
                 detail_url = f"https://www.pokeratlas.com{dl}"
                 try:
                     dhtml = session_mgr.fetch_page(detail_url, timeout=15000, wait_until="domcontentloaded")
@@ -5503,6 +5545,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         # make_rec writes. The NULL-only filter matched nothing daemon-written.
         "&or=(event_date.is.null,event_date.eq.1970-01-01)"
         "&is_active=eq.true"
+        "&order=id.asc"
         "&limit=300"
     )
     recurring = sb_get_checked("venue_daily_tournaments", recurring_params)
@@ -6022,6 +6065,16 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
 
         # Flush remaining (tail chunk, or the finished venues before a stop)
         flush_buffer()
+
+        # Run a bounded post-cycle PokerAtlas detail-page enrichment pass so
+        # starting_stack, level_duration_minutes, late_registration, and
+        # structure_sheet_url populate automatically without manual --enrich runs.
+        if not stopped_by_signal and daemon_mode and not getattr(args, "dry_run", False) and not getattr(args, "venue_id", None):
+            try:
+                log("  Starting automatic post-cycle tournament detail enrichment pass...")
+                run_enrichment_pass(dry_run=False)
+            except Exception as enrich_err:
+                log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
 
         try: session_mgr.disconnect()
         except Exception: pass

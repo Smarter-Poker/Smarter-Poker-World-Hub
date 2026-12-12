@@ -26,6 +26,7 @@
  * phase57), which raises NOT_GROUP_STAFF for non-staff, so the attendee list
  * is not readable by ordinary members.
  */
+import { sendServiceKeyMissing } from '../../../../../src/lib/server/serviceRoleKey';
 import { bridgeRequest, mapRpcError, LIMITS } from '../../../../../src/lib/home-games/rpcBridge';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
 
@@ -72,6 +73,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({ success: true, gameId: table.game_id, unseated: data || [] });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     reportApiError?.(err, req);
     return res.status(500).json({ success: false, error: 'INTERNAL_ERROR' });
   }

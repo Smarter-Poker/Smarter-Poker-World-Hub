@@ -40,10 +40,10 @@ const SEATS = [
 
 // Avatar images (large illustrated characters)
 const AVATAR_IMAGES = {
-    hero: '/avatars/table/free_fox.webp',
+    hero: '/avatars/table/free_ninja.webp',
     v1: '/avatars/table/vip_viking_warrior.webp',
     v2: '/avatars/table/free_wizard.webp',
-    v3: '/avatars/table/free_ninja.webp',
+    v3: '/avatars/table/free_fox.webp',
     v4: '/avatars/table/vip_wolf.webp',
     v5: '/avatars/table/vip_spartan.webp',
     v6: '/avatars/table/vip_pharaoh.webp',
@@ -139,7 +139,7 @@ function PlayerAvatar({ seat, player, isDealer = false }) {
                 }}
             >
                 <img
-                    src={AVATAR_IMAGES[seat.id] || '/default-avatar.png'}
+                    src={AVATAR_IMAGES[seat.id] || '/avatars/table/free_ninja.webp'}
                     alt={player.name}
                     style={{
                         width: '100%',
@@ -148,7 +148,8 @@ function PlayerAvatar({ seat, player, isDealer = false }) {
                         filter: player.isFolded ? 'grayscale(100%) brightness(0.5)' : 'none',
                     }}
                     onError={(e) => {
-                        e.target.src = '/default-avatar.png';
+                        e.target.onerror = null;
+                        e.target.src = '/avatars/table/free_ninja.webp';
                     }}
                 />
             </motion.div>

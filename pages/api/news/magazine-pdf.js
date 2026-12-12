@@ -26,6 +26,7 @@ import {
     isAllowedMagazineAssetImageUrl,
 } from '../../../src/lib/magazine/magazinePdfBuilder.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 120 };
 
@@ -112,6 +113,8 @@ async function authorizeAdminOrCron(req, sbClient) {
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/magazine-pdf')) return;
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
         return res.status(405).json({ success: false, error: 'Method Not Allowed' });
@@ -156,7 +159,7 @@ export default async function handler(req, res) {
     try {
         let queryBuilder = sb
             .from('magazine_issues')
-            .select('*')
+            .select('id, status, slug, issue_period, issue_number, volume_number, title, cover_headline, cover_subheadline, cover_image_url, editor_note, page_count, pdf_url, manifest_json')
             // in-list: bounded to 1..3 magazine issue status constants
             .in('status', allowedStatuses);
 
@@ -183,7 +186,7 @@ export default async function handler(req, res) {
         if ((!Array.isArray(rows) || rows.length === 0) && isPeriod) {
             const fallbackQuery = await sb
                 .from('magazine_issues')
-                .select('*')
+                .select('id, status, slug, issue_period, issue_number, volume_number, title, cover_headline, cover_subheadline, cover_image_url, editor_note, page_count, pdf_url, manifest_json')
                 // in-list: bounded to 1..3 magazine issue status constants
                 .in('status', allowedStatuses)
                 .eq('slug', selector)

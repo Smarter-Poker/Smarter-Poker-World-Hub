@@ -4,6 +4,7 @@ import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
 import { paidAcademyRedirect } from './src/lib/academy/paidAcademyEntry.mjs';
+import { presentsDecoy, requestAddress } from './src/lib/security/decoyCredentials.mjs';
 import {
   MFA_SESSION_COOKIE,
   MFA_TRUSTED_DEVICE_COOKIE,
@@ -191,6 +192,8 @@ function withNativeAppCors(res: NextResponse, origin: string): NextResponse {
 //     That is a product decision, not a repair, and it is recorded as open in
 //     .agent/audits/2026-12-08-admin-second-factor-and-internal-routes.md.
 // Do not read the two lists below as protection for these prefixes.
+const BOTID_PATH_PREFIX = '/149e9513-01fa-4fb0-aad4-566afd725d1b/';
+
 export async function middleware(request: NextRequest) {
   const { hostname, pathname, search } = request.nextUrl;
 
@@ -204,6 +207,18 @@ export async function middleware(request: NextRequest) {
       return withNativeAppCors(NextResponse.next(), origin);
     }
     // Any other caller on these paths: untouched (they were never matched).
+    return NextResponse.next();
+  }
+
+  // ── 0b. Vercel BotID's own same-origin script and proxy (2026-12-11) ───
+  // BOTID_PATH_PREFIX is declared just above this function (equal to
+  // src/lib/security/frontDoor.mjs, pinned by
+  // __tests__/front-door-bot-and-abuse-blocking.test.mjs; written here rather
+  // than imported so the edge bundle and its test harness need no new import).
+  // Rewritten to Vercel by next.config.js withBotId. Never redirected or
+  // jurisdiction-gated: a person in a restricted region can still sign in
+  // (AUTH_ALWAYS_ALLOW), and their browser must be able to load the check.
+  if (pathname.startsWith(BOTID_PATH_PREFIX)) {
     return NextResponse.next();
   }
 
@@ -311,6 +326,32 @@ export async function middleware(request: NextRequest) {
     const hasAdminSecret = await constantTimeSecretEquals(adminSecret || '', envSecret || '');
 
     if (!hasAdminSecret) {
+      // A planted decoy credential (src/lib/security/decoyCredentials.mjs) is
+      // refused with this gate's normal 401 and its use recorded (one
+      // Production Alert per source per hour). Anything else carries on to
+      // the checks below unchanged. Variables are read by name for the edge.
+      const decoy = await presentsDecoy(
+        request.headers,
+        {
+          route: pathname,
+          address: requestAddress(request.headers),
+          userAgent: request.headers.get('user-agent'),
+        },
+        undefined,
+        {
+          CRON_SECRET: process.env.CRON_SECRET,
+          ADMIN_API_KEY: process.env.ADMIN_API_KEY,
+          ADMIN_ROUTE_SECRET: process.env.ADMIN_ROUTE_SECRET,
+          INTERNAL_API_KEY: process.env.INTERNAL_API_KEY,
+          WORKERS_CRON_SECRET: process.env.WORKERS_CRON_SECRET,
+          NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+        }
+      );
+      if (decoy) {
+        return NextResponse.json({ error: 'Admin routes require authentication.' }, { status: 401 });
+      }
+
       // No admin secret = must be a human session. Require both
       // Bearer auth and (for write methods) a valid MFA cookie.
       // [Phase 6.1.22] MFA gate at the edge.

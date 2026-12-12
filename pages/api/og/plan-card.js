@@ -31,6 +31,11 @@ export default function handler(req) {
     const buyin = clean(searchParams.get('buyin') || '', 24);
     const gtd = clean(searchParams.get('gtd') || '', 28);
     const city = clean(searchParams.get('city') || '', 36);
+    const eventsParam = String(searchParams.get('events') || '')
+      .split('|')
+      .map((s) => clean(s, 54))
+      .filter(Boolean)
+      .slice(0, 4);
 
     const pills = [
       time ? `Start: ${time}` : null,
@@ -76,25 +81,47 @@ export default function handler(req) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-            {pills.map((p, idx) => (
-              <div
-                key={`${p}-${idx}`}
-                style={{
-                  display: 'flex',
-                  padding: '16px 26px',
-                  borderRadius: 14,
-                  background: 'rgba(15, 23, 42, 0.88)',
-                  border: '2px solid rgba(52, 211, 153, 0.45)',
-                  fontSize: 26,
-                  fontWeight: 700,
-                  color: '#ffffff',
-                }}
-              >
-                {p}
-              </div>
-            ))}
-          </div>
+          {eventsParam.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {eventsParam.map((ev, idx) => (
+                <div
+                  key={`${ev}-${idx}`}
+                  style={{
+                    display: 'flex',
+                    padding: '10px 18px',
+                    borderRadius: 10,
+                    background: 'rgba(15, 23, 42, 0.88)',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    fontSize: 22,
+                    fontWeight: 600,
+                    color: '#e2e8f0',
+                  }}
+                >
+                  {`${idx + 1}. ${ev}`}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+              {pills.map((p, idx) => (
+                <div
+                  key={`${p}-${idx}`}
+                  style={{
+                    display: 'flex',
+                    padding: '16px 26px',
+                    borderRadius: 14,
+                    background: 'rgba(15, 23, 42, 0.88)',
+                    border: '2px solid rgba(52, 211, 153, 0.45)',
+                    fontSize: 26,
+                    fontWeight: 700,
+                    color: '#ffffff',
+                  }}
+                >
+                  {p}
+                </div>
+              ))}
+            </div>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', fontSize: 22, color: '#cbd5e1' }}>

@@ -91,16 +91,43 @@ export function sentenceWeight(sentence) {
 const MIN_LETTERS_PER_SECOND = 5;
 const MAX_LETTERS_PER_SECOND = 40;
 
+function exactTimelineFromMs(exactTimings, count, durationSec) {
+  if (!Array.isArray(exactTimings) || exactTimings.length !== count) return null;
+  const maxMs = durationSec * 1000 + 1e-6;
+  const timeline = [];
+  let prevEnd = 0;
+  for (let i = 0; i < count; i++) {
+    const span = exactTimings[i];
+    if (!Array.isArray(span) || span.length !== 2) return null;
+    const startMs = span[0];
+    const endMs = span[1];
+    if (typeof startMs !== 'number' || typeof endMs !== 'number') return null;
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+    if (startMs < 0 || endMs <= startMs || endMs > maxMs) return null;
+    if (i > 0 && startMs < prevEnd) return null;
+    timeline.push({ start: startMs / 1000, end: endMs / 1000 });
+    prevEnd = endMs;
+  }
+  return timeline;
+}
+
 /**
- * Start and end time (seconds into the file) of every sentence. Each window
- * runs until the next sentence starts, so the highlight holds through the
- * pause after a sentence instead of blinking off. Null when the duration
- * cannot be this recording.
+ * Start and end time (seconds into the file) of every sentence. When valid
+ * exact millisecond [startMs, endMs] spans from the renderer are available
+ * and match sentences.length (monotonic, finite, within duration), those
+ * exact spans are used with zero drift. Otherwise falls back smoothly to the
+ * weighted-pause estimate where each window runs until the next sentence
+ * starts, so the highlight holds through the pause instead of blinking off.
+ * Null when the duration cannot be this recording.
  */
-export function sentenceTimeline(sentences, duration, pauses = VOICE.pauses) {
+export function sentenceTimeline(sentences, duration, pauses = VOICE.pauses, exactTimings = null) {
   const list = Array.isArray(sentences) ? sentences.map((s) => (typeof s === 'string' ? s : s?.text || '')) : [];
   const total = Number(duration);
   if (!list.length || !Number.isFinite(total) || total <= 0) return null;
+  if (exactTimings) {
+    const exact = exactTimelineFromMs(exactTimings, list.length, total);
+    if (exact) return exact;
+  }
   const gaps = list.map((text, index) => (index === list.length - 1 ? READ_ALONG_EDGE_S : pauseAfter(text, pauses)));
   const silence = READ_ALONG_EDGE_S + gaps.reduce((sum, gap) => sum + gap, 0);
   const speech = total - silence;

@@ -4,6 +4,7 @@
  * activity feed, tournament results, and notification opt-in
  */
 
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import useHasMounted from '../../../src/hooks/useHasMounted';
 import Link from 'next/link';
@@ -197,7 +198,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   // bundle does not know.
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = serviceRoleKeyOrNull('page:hub/tours/[code]');
     if (url && key) {
       const { createClient } = await import('@supabase/supabase-js');
       client = createClient(url, key);
@@ -334,7 +335,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   // page is showing that schedule, and only the ones still to come.
   const events = schedule.source !== 'database'
     ? upcomingRegistryEvents(Array.isArray(registryEntry?.series_2026) ? registryEntry.series_2026 : [], today)
-      .slice(0, 30).map((event) => ({
+      .slice(0, 120).map((event) => ({
         name: String(event?.name || '').trim(),
         dates: event.dates || null,
         buyin: Number.isFinite(event?.buyin) ? event.buyin : null,
@@ -514,7 +515,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
 
   // Smarter.Poker Standard: fetch full event schedule (only when tour identity is known)
   const scheduleKey = code && identity === 'known'
-    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true`
+    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true&pdf_detail=true`
     : null;
   const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
   const allStops = scheduleData?.stops || [];
@@ -1032,12 +1033,12 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                   });
                 return (
                   <>
-                    {srcEvents.length > 0 && srcEvents.length <= 3 && typeof PrintScheduleButton === 'function' && (
+                    {srcEvents.length === 1 && typeof PrintScheduleButton === 'function' && (
                       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
                         <PrintScheduleButton label="Print Schedule" />
                       </div>
                     )}
-                    {srcEvents.length > 3 && (
+                    {srcEvents.length > 1 && (
                       <div className="sp-filter-bar">
                         <input
                           className="sp-filter-input"

@@ -7,6 +7,14 @@ test.setTimeout(60000);
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  await context.route(/\/api\/training\/academy\/(?:telemetry|tutor)(?:[/?#]|$)/, async (route) => {
+    await route.continue({
+      headers: {
+        ...route.request().headers(),
+        'x-academy-synthetic-test': '1',
+      },
+    });
+  });
   await context.route('https://placeholder.supabase.co/**', (route) =>
     route.fulfill({
       status: 200,

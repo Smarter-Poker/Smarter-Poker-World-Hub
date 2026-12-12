@@ -27,6 +27,7 @@ import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBound
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
+import { getAdaptiveDifficultyTier } from '../../../src/lib/trivia/adaptiveDifficulty.mjs';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
@@ -1086,6 +1087,18 @@ export default function MixedModePage() {
                                                 Question {formatTriviaDisplayNumber(currentQuestionIndex + 1)} Of {formatTriviaDisplayNumber(questions.length)}
                                             </span>
                                             <div className="trivia-play-topbar__badges">
+                                                {(() => {
+                                                    const adaptiveTier = getAdaptiveDifficultyTier({ streak, questionIndex: currentQuestionIndex });
+                                                    return (
+                                                        <span
+                                                            className={`trivia-play-topbar__badge tc-ink--${adaptiveTier.consoleInk}`}
+                                                            data-adaptive-tier={adaptiveTier.id}
+                                                            title={adaptiveTier.subtitle}
+                                                        >
+                                                            {adaptiveTier.label}
+                                                        </span>
+                                                    );
+                                                })()}
                                                 <span className="trivia-play-topbar__badge">{currentCategory.name}</span>
                                                 {settings.timerEnabled !== false && (
                                                     <span className={`trivia-play-topbar__badge${timer.timeLeft <= 5 && timer.timeLeft > 0 ? ' trivia-clock-urgent' : ''}`} aria-live="off">

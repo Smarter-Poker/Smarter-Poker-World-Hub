@@ -5,6 +5,7 @@
    bonus door, public.fn_ca_kingfish_signup_bonus, which pays the 25 chips from
    the union promo wallet when the player qualifies and answers a replay as
    already claimed. The door decides who qualifies; this route never does. */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -14,7 +15,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        _supabase = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+        _supabase = createClient(url, requireServiceRoleKey('email/verify'));
     }
     return _supabase;
 }
@@ -73,6 +74,7 @@ export default async function handler(req, res) {
         }
         return res.redirect(302, granted ? DONE_WITH_CHIPS : DONE);
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
         if (!res.headersSent) return res.status(500).send('Something Went Wrong. Please Open The Link Again.');
         return undefined;
