@@ -10,6 +10,9 @@
  *   supabaseServerClient; never falls back to NEXT_PUBLIC_SUPABASE_ANON_KEY.
  * - Returns HTTP 503 when server configuration is missing.
  * - Rejects array query parameters or invalid UUIDs with HTTP 400.
+ * - Strips canonical `optionPcts` from public GET responses (returns only
+ *   `{ totalAnswers, correctPct }`) so pre-answer requests can never infer
+ *   `correct_index` or mismatch shuffled client option orders.
  * - Never leaks user identities, raw answer keys, or individual attempts.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -79,18 +82,9 @@ export function normalizeCommunitySplitRows(rows) {
             ? Math.max(0, Math.min(100, Math.round(rawCorrectPct * 10) / 10))
             : 0;
 
-        const rawPcts = Array.isArray(row?.option_pcts) ? row.option_pcts : [];
-        const optionPcts = rawPcts.slice(0, 4).map((val) => {
-            const num = Number(val);
-            return Number.isFinite(num)
-                ? Math.max(0, Math.min(100, Math.round(num * 10) / 10))
-                : 0;
-        });
-
         splits[qid] = {
             totalAnswers,
             correctPct,
-            optionPcts,
         };
     }
 
@@ -103,7 +97,7 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(405).json({ ok: false, error: 'method_not_allowed' });
     }
-    if (!applyRateLimit(req, res, LIMITS.read)) return undefined;
+    if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'trivia-community-split' })) return undefined;
 
     const parsed = parseCommunitySplitIds(req.query?.ids);
     if (!parsed.ok) {

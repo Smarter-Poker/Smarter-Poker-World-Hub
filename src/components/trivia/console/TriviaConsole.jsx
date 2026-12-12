@@ -1,5 +1,27 @@
+import { useEffect } from 'react';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/router';
 import styles from './TriviaConsole.module.css';
 import useTriviaPreferenceRuntime from '../../../hooks/useTriviaPreferenceRuntime';
+import { initTriviaRumTelemetry } from '../../../lib/trivia/triviaRumTelemetry.mjs';
+import { useAvatar } from '../../../contexts/AvatarContext';
+
+const SeatTicketCountdownPill = dynamic(
+    () => import('../SeatTicketCountdownPill'),
+    { ssr: false },
+);
+
+function resolveTriviaRumSurface(pathname, modeQuery) {
+    const clean = typeof pathname === 'string' ? pathname.trim() : '';
+    if (!clean) return 'trivia';
+    if (clean === '/hub/trivia') return 'lobby';
+    if (clean === '/hub/trivia/[mode]') {
+        const mode = Array.isArray(modeQuery) ? modeQuery[0] : modeQuery;
+        return typeof mode === 'string' && mode.trim() ? mode.trim().toLowerCase() : 'mode';
+    }
+    const stripped = clean.replace(/^\/hub\/trivia\//, '').replace(/[^a-z0-9_-]+/gi, '_');
+    return stripped || 'trivia';
+}
 
 const ZONES = Object.freeze({
     eyebrow: { x: 100, y: 128, width: 540, height: 34 },
@@ -100,10 +122,27 @@ export default function TriviaConsole({
     primaryAction,
     secondaryAction,
     inlineFoot = false,
+    hideSeatTicketPill = false,
     className = '',
     ...rest
 }) {
+    const router = useRouter();
+    const { user: avatarUser } = useAvatar();
     useTriviaPreferenceRuntime();
+
+    const rumSurface = resolveTriviaRumSurface(router?.pathname, router?.query?.mode);
+    useEffect(() => initTriviaRumTelemetry(rumSurface), [rumSurface]);
+
+    const pathname = router?.pathname || '';
+    const isDedicatedTournamentSlotRoute = pathname === '/hub/trivia' || pathname === '/hub/trivia/tournaments';
+    const isActivePlayHeader = typeof onClose === 'function' || String(pill || '').trim().toLowerCase() === 'live';
+    const showConsoleSeatTicket = Boolean(
+        avatarUser?.id
+        && !hideSeatTicketPill
+        && !isDedicatedTournamentSlotRoute
+        && !isActivePlayHeader
+    );
+
     const hasPlates = Boolean(primaryAction && secondaryAction);
     const soleAction = hasPlates ? null : (primaryAction || secondaryAction || null);
     const hasBody = (children !== undefined && children !== null && children !== false) || Boolean(soleAction);
@@ -167,6 +206,9 @@ export default function TriviaConsole({
             ) : null}
             {hasBody ? (
                 <div className={styles.body}>
+                    {showConsoleSeatTicket ? (
+                        <SeatTicketCountdownPill signedIn={true} enabled={true} />
+                    ) : null}
                     {children}
                     {soleAction ? (
                         <div className={styles.glassActions}>

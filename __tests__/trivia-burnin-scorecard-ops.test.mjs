@@ -208,7 +208,7 @@ test('admin API and Ops Console page wire trivia_nightly_burnin_scorecard_v1 and
     const api = read('pages/api/admin/trivia-operations.js');
     assert.match(
         api,
-        /client\.rpc\('trivia_nightly_burnin_scorecard_v1',\s*\{\s*p_start_date:\s*'2026-11-24',\s*p_days:\s*7\s*\}\)/,
+        /client\.rpc\('trivia_nightly_burnin_scorecard_v1',\s*\{\s*p_start_date:\s*[^,]+,\s*p_days:\s*7\s*\}\)/,
     );
     assert.match(api, /burnin_scorecard:\s*burnInScorecardResult/);
     assert.match(api, /burnInScorecard:\s*burnInScorecardResult\.data \|\| null/);

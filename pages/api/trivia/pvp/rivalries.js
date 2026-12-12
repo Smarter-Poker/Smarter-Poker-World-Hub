@@ -19,7 +19,7 @@ import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
 } from '../../../../src/lib/trivia/pvpReleaseControl.mjs';
-import { buildPvpRivalryCards } from '../../../../src/components/trivia/pvp/pvpModel.mjs';
+import { buildPvpRivalryCards } from '../../../../src/lib/trivia/pvpRivalriesModel.mjs';
 
 const PAGE_LIMIT = 20;
 const MAX_PAGES = 5;
@@ -64,19 +64,26 @@ export default async function handler(req, res) {
         }
 
         const maxCards = parseMaxCards(req.query?.limit);
-        const allItems = [];
-        let totalMatches = 0;
-
-        for (let page = 0; page < MAX_PAGES; page += 1) {
-            const offset = page * PAGE_LIMIT;
-            const { data, error: rpcError } = await sb.rpc('trivia_pvp_history_v1', {
+        const pageOffsets = Array.from({ length: MAX_PAGES }, (_, page) => page * PAGE_LIMIT);
+        const pageResults = await Promise.all(
+            pageOffsets.map((offset) => sb.rpc('trivia_pvp_history_v1', {
                 p_user_id: user.id,
                 p_limit: PAGE_LIMIT,
                 p_offset: offset,
-            });
+            })),
+        );
+
+        const allItems = [];
+        let totalMatches = 0;
+        for (let page = 0; page < pageResults.length; page += 1) {
+            const { data, error: rpcError } = pageResults[page];
             if (rpcError || !data || data.success !== true) {
-                console.warn('[trivia/pvp/rivalries] history rpc failed:', rpcError?.message || data?.error || 'unknown');
-                return res.status(503).json({ success: false, error: 'rivalries_unavailable' });
+                if (page === 0) {
+                    console.warn('[trivia/pvp/rivalries] history rpc failed:', rpcError?.message || data?.error || 'unknown');
+                    return res.status(503).json({ success: false, error: 'rivalries_unavailable' });
+                }
+                console.warn('[trivia/pvp/rivalries] partial history page failed:', page, rpcError?.message || data?.error || 'unknown');
+                break;
             }
             const dto = toPvpHistoryDto(data);
             const items = Array.isArray(dto.items) ? dto.items : [];

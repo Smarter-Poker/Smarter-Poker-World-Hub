@@ -178,6 +178,7 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+        flush();
         for (const observer of observers) {
             try {
                 observer.disconnect();

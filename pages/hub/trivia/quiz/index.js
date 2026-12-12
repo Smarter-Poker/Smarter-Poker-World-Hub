@@ -6,13 +6,17 @@
  * structured data, level filters, and honest free-vs-paid Trivia funnel links.
  * Zero DB writes, zero Diamond mutations.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
-import { syncAllStaticQuizTopicsOffline } from '../../../../src/lib/trivia/offlineQuizCache.mjs';
+import {
+    listCachedOfflineQuizSlugs,
+    readOfflineQuizTopic,
+    syncAllStaticQuizTopicsOffline,
+} from '../../../../src/lib/trivia/offlineQuizCache.mjs';
 import {
     formatQuizLibraryMarkdown,
     listPublicQuizTopics,
@@ -59,17 +63,58 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
     const router = useRouter();
     const [selectedLevel, setSelectedLevel] = useState('All Levels');
     const [searchQuery, setSearchQuery] = useState('');
+    const [cachedPlayableSlugs, setCachedPlayableSlugs] = useState(() => new Set());
+    const [savingAllOffline, setSavingAllOffline] = useState(false);
+    const [offlineStatusMsg, setOfflineStatusMsg] = useState('');
+
+    const refreshOfflinePlayableSlugs = useCallback(() => {
+        const slugs = listCachedOfflineQuizSlugs();
+        const playable = new Set();
+        for (const slug of slugs) {
+            const cached = readOfflineQuizTopic(slug);
+            if (Array.isArray(cached?.questions) && cached.questions.length > 0) {
+                playable.add(slug);
+            }
+        }
+        setCachedPlayableSlugs(playable);
+        return playable;
+    }, []);
 
     useEffect(() => {
-        if (Array.isArray(topics) && topics.length > 0) {
-            syncAllStaticQuizTopicsOffline(topics);
-        }
-    }, [topics]);
+        refreshOfflinePlayableSlugs();
+    }, [refreshOfflinePlayableSlugs]);
 
-    const totalHandsCount = useMemo(
-        () => topics.reduce((sum, entry) => sum + (Number(entry.questionCount) || 5), 0),
-        [topics],
+    const handleSaveAllOffline = useCallback(async () => {
+        if (savingAllOffline) return;
+        setSavingAllOffline(true);
+        setOfflineStatusMsg('');
+        try {
+            const mod = await import('../../../../src/lib/trivia/publicQuizTopics.mjs');
+            const fullTopics = typeof mod?.listPublicQuizTopics === 'function'
+                ? mod.listPublicQuizTopics()
+                : [];
+            const playableTopics = fullTopics.filter(
+                (entry) => entry?.slug && Array.isArray(entry.questions) && entry.questions.length > 0,
+            );
+            const result = syncAllStaticQuizTopicsOffline(playableTopics);
+            const updated = refreshOfflinePlayableSlugs();
+            if (result.synced > 0) {
+                setOfflineStatusMsg(`Saved All ${updated.size} Quizzes For Full Offline Play.`);
+            } else {
+                setOfflineStatusMsg('Offline Storage Is Unavailable In This Browser Mode.');
+            }
+        } catch {
+            setOfflineStatusMsg('Could Not Save Offline Quiz Bundle Right Now.');
+        } finally {
+            setSavingAllOffline(false);
+        }
+    }, [refreshOfflinePlayableSlugs, savingAllOffline]);
+
+    const savedOfflineCount = useMemo(
+        () => topics.filter((entry) => cachedPlayableSlugs.has(entry.slug)).length,
+        [cachedPlayableSlugs, topics],
     );
+    const allSavedOffline = topics.length > 0 && savedOfflineCount >= topics.length;
 
     const filteredTopics = useMemo(() => {
         const needle = searchQuery.trim().toLowerCase();
@@ -169,21 +214,46 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                 <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>Free Interactive Poker Trivia Library</div>
                                 <span
                                     data-offline-ready-badge="true"
+                                    data-offline-saved-count={savedOfflineCount}
                                     style={{
-                                        padding: '2px 8px',
+                                        padding: '3px 10px',
                                         borderRadius: 999,
-                                        border: '1px solid #4ade80',
-                                        background: 'rgba(74, 222, 128, 0.12)',
-                                        color: '#4ade80',
-                                        fontSize: 11,
+                                        border: `1px solid ${savedOfflineCount > 0 ? '#4ade80' : '#445e77'}`,
+                                        background: savedOfflineCount > 0 ? 'rgba(74, 222, 128, 0.12)' : '#040d18',
+                                        color: savedOfflineCount > 0 ? '#4ade80' : '#bdd0e2',
+                                        fontSize: 12,
                                         fontWeight: 700,
                                     }}
                                 >
-                                    {`Offline-Ready: ${topics.length} Topics (${totalHandsCount} Hands)`}
+                                    {`Saved For Offline Play (${savedOfflineCount} / ${topics.length})`}
                                 </span>
+                                <button
+                                    type="button"
+                                    data-save-all-offline-btn="true"
+                                    disabled={savingAllOffline || allSavedOffline}
+                                    onClick={() => void handleSaveAllOffline()}
+                                    className="sd-button"
+                                    style={{
+                                        minHeight: 36,
+                                        padding: '4px 12px',
+                                        borderRadius: 999,
+                                        border: `1px solid ${allSavedOffline ? '#4ade80' : '#86daff'}`,
+                                        background: allSavedOffline ? 'rgba(74, 222, 128, 0.14)' : '#040d18',
+                                        color: allSavedOffline ? '#4ade80' : '#86daff',
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: savingAllOffline || allSavedOffline ? 'default' : 'pointer',
+                                    }}
+                                >
+                                    {savingAllOffline
+                                        ? 'Saving Offline Decks...'
+                                        : allSavedOffline
+                                            ? `All ${topics.length} Saved Offline`
+                                            : `Save All ${topics.length} Quizzes Offline`}
+                                </button>
                             </div>
                             <span role="status" aria-live="polite" style={{ fontSize: 12, color: '#bdd0e2', fontWeight: 600 }}>
-                                {`Showing ${filteredTopics.length} Of ${topics.length} Quizzes`}
+                                {offlineStatusMsg || `Showing ${filteredTopics.length} Of ${topics.length} Quizzes`}
                             </span>
                         </div>
                         <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.2, color: '#f2f7ff' }}>Free Poker Quizzes</h1>
@@ -380,11 +450,28 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                                         gap: 10,
                                     }}
                                 >
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12, flexWrap: 'wrap' }}>
                                         <span style={{ color: '#86daff', fontWeight: 700 }}>{topic.eyebrow}</span>
-                                        <span style={{ color: '#bdd0e2', padding: '2px 8px', borderRadius: 999, border: '1px solid #445e77', background: '#040d18' }}>
-                                            {topic.educationalLevel}
-                                        </span>
+                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                            {cachedPlayableSlugs.has(topic.slug) ? (
+                                                <span
+                                                    data-card-offline-badge="saved"
+                                                    style={{
+                                                        color: '#4ade80',
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        border: '1px solid #4ade80',
+                                                        background: 'rgba(74, 222, 128, 0.12)',
+                                                        fontWeight: 700,
+                                                    }}
+                                                >
+                                                    Offline Ready
+                                                </span>
+                                            ) : null}
+                                            <span style={{ color: '#bdd0e2', padding: '2px 8px', borderRadius: 999, border: '1px solid #445e77', background: '#040d18' }}>
+                                                {topic.educationalLevel}
+                                            </span>
+                                        </div>
                                     </div>
                                     <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.3, color: '#f2f7ff' }}>{topic.heading}</h2>
                                     <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#bdd0e2', flexGrow: 1 }}>

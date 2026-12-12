@@ -45,10 +45,13 @@ export default function GhostOpponent({
     friendGhost = null, // optional real friend-ghost run: { displayName, perQuestionOutcomes, avgMsPerQuestion }
     onOpponentResult, // callback: (opponentScore, opponentName) when game ends
 }) {
-    const [fallbackOpponent] = useState(() => getOpponent(Date.now()));
+    const [fallbackOpponent, setFallbackOpponent] = useState(null);
+    useEffect(() => {
+        setFallbackOpponent(getOpponent(Date.now()));
+    }, []);
     const opponent = friendGhost?.displayName
         ? { name: `${friendGhost.displayName} (Ghost)` }
-        : fallbackOpponent;
+        : (fallbackOpponent || { name: 'Opponent' });
     const friendGhostRef = useRef(friendGhost);
     friendGhostRef.current = friendGhost;
     const [opponentScore, setOpponentScore] = useState(0);

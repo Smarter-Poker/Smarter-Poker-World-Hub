@@ -39,6 +39,11 @@ const AcademyContinueHubCard = dynamic(
     { ssr: false }
 );
 
+const SeatTicketCountdownPill = dynamic(
+    () => import('../../src/components/trivia/SeatTicketCountdownPill'),
+    { ssr: false }
+);
+
 // Dynamic import with SSR disabled to prevent hydration mismatches from R3F/WebGL
 // Error handling on the dynamic import itself catches module-level init failures
 const WorldHub = dynamic(
@@ -280,6 +285,16 @@ export default function HubPage() {
                 visitor has active non-graduated Academy progress or a saved Lesson 1 receipt. */}
             <HubErrorBoundary name="Academy Continue Card" fallback={<></>}>
                 <AcademyContinueHubCard userId={user?.id || null} suppressed={redirectingToWelcome} />
+            </HubErrorBoundary>
+
+            {/* Client-only Seat Ticket reminder pill: renders null (zero DOM) unless signed in
+                and holding an unused Daily Seat Ticket within 60 minutes of lock. */}
+            <HubErrorBoundary name="Seat Ticket Reminder" fallback={<></>}>
+                <SeatTicketCountdownPill
+                    signedIn={Boolean(user?.id)}
+                    enabled={!redirectingToWelcome}
+                    placement="hub-top-band"
+                />
             </HubErrorBoundary>
 
             {/* WorldHub 3D carousel — isolated so a bad orb/import NEVER crashes the page */}

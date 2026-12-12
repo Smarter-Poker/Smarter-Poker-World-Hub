@@ -53,8 +53,9 @@ export default function NightlyShowUpPanel() {
     if (state.events.length === 0) return <p style={{ margin: 0, color: '#bdd0e2' }}>No Nightly Event Has Gone Live Yet.</p>;
 
     return (
-        <div data-nightly-showup-report="true" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', color: '#f2f7ff', fontSize: '13px' }}>
+        <div data-nightly-showup-report="true" style={{ maxWidth: '100%' }}>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', color: '#f2f7ff', fontSize: '13px' }}>
                 <thead>
                     <tr>
                         <th style={{ ...head, ...left }} scope="col">Event (CT)</th>
@@ -96,32 +97,35 @@ export default function NightlyShowUpPanel() {
                         </tr>
                     ))}
                 </tbody>
-            </table>
-            {state.events.filter(event => event.tournamentId === openId).map((event) => (
-                <table key={event.tournamentId} style={{ width: '100%', marginTop: '10px', borderCollapse: 'collapse', color: '#f2f7ff', fontSize: '13px' }} aria-label="Humans By Round">
-                    <thead>
-                        <tr>
-                            <th style={{ ...head, ...left }} scope="col">Round</th>
-                            <th style={head} scope="col">Humans Seated</th>
-                            <th style={head} scope="col">Opened</th>
-                            <th style={head} scope="col">Answered 1+</th>
-                            <th style={head} scope="col">Finished</th>
-                            <th style={head} scope="col">No-Shows</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {event.byRound.map((row) => (
-                            <tr key={row.round}>
-                                <th style={{ ...cell, ...left }} scope="row">Round {row.round}</th>
-                                <td style={cell}>{row.seated}</td>
-                                <td style={cell}>{row.opened}</td>
-                                <td style={cell}>{row.answered}</td>
-                                <td style={cell}>{row.finished}</td>
-                                <td style={cell}>{row.noShows}</td>
-                            </tr>
-                        ))}
-                    </tbody>
                 </table>
+            </div>
+            {state.events.filter(event => event.tournamentId === openId).map((event) => (
+                <div key={event.tournamentId} style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%', marginTop: '10px' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', color: '#f2f7ff', fontSize: '13px' }} aria-label="Humans By Round">
+                        <thead>
+                            <tr>
+                                <th style={{ ...head, ...left }} scope="col">Round</th>
+                                <th style={head} scope="col">Humans Seated</th>
+                                <th style={head} scope="col">Opened</th>
+                                <th style={head} scope="col">Answered 1+</th>
+                                <th style={head} scope="col">Finished</th>
+                                <th style={head} scope="col">No-Shows</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {event.byRound.map((row) => (
+                                <tr key={row.round}>
+                                    <th style={{ ...cell, ...left }} scope="row">Round {row.round}</th>
+                                    <td style={cell}>{row.seated}</td>
+                                    <td style={cell}>{row.opened}</td>
+                                    <td style={cell}>{row.answered}</td>
+                                    <td style={cell}>{row.finished}</td>
+                                    <td style={cell}>{row.noShows}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             ))}
         </div>
     );

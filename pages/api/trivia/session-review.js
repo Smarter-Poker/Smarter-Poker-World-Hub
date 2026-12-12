@@ -4,6 +4,11 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { resolveTrainingSpotForCategory } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { REVIEW_LOCKED_UNTIL_ROUND_CLOSES, reviewReleaseDecision } from '../../../src/lib/trivia/reviewReleaseGate.mjs';
+import {
+    buildPostAnswerCommunitySplit,
+    fetchCommunitySplitRowsBatched,
+    resolveSessionPermutation,
+} from '../../../src/lib/trivia/communitySplitRemap.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,12 +125,38 @@ export default async function handler(req, res) {
             return res.status(status).json({ success: false, error: code });
         }
 
-        const items = Array.isArray(data.items)
-            ? data.items.map((item) => ({
+        const rawItems = Array.isArray(data.items) ? data.items : [];
+        let sessionPermutations = null;
+        let splitMap = new Map();
+        if (rawItems.length > 0) {
+            const qids = rawItems.map((item) => item?.questionId).filter(Boolean);
+            const [permRes, fetchedSplits] = await Promise.all([
+                client
+                    .from('trivia_sessions')
+                    .select('permutations')
+                    .eq('id', sessionId)
+                    .maybeSingle()
+                    .catch(() => ({ data: null, error: null })),
+                fetchCommunitySplitRowsBatched(client, qids),
+            ]);
+            sessionPermutations = permRes?.data?.permutations || null;
+            splitMap = fetchedSplits;
+        }
+
+        const items = rawItems.map((item) => {
+            const qid = typeof item?.questionId === 'string' ? item.questionId.trim().toLowerCase() : '';
+            const rawSplit = qid ? splitMap.get(qid) : null;
+            const permutation = resolveSessionPermutation(sessionPermutations, item?.questionId);
+            const optionCount = Array.isArray(item?.options) ? item.options.length : null;
+            return {
                 ...item,
                 trainingSpot: resolveTrainingSpotForCategory(item.category),
-            }))
-            : [];
+                communitySplit: buildPostAnswerCommunitySplit(rawSplit, permutation, {
+                    optionCount,
+                    includeCanonical: true,
+                }),
+            };
+        });
 
         res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${Date.now() - startedAt}`);
         return res.status(200).json({

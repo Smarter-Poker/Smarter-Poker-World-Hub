@@ -14,6 +14,7 @@
  * Zero DB writes, zero Diamond mutations, zero window.alert.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -24,8 +25,14 @@ import TriviaConsole, { TriviaGlassAction } from '../../../src/components/trivia
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
-import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import useTriviaKeyboardControls, { TRIVIA_SHORTCUTS_EVENT } from '../../../src/hooks/useTriviaKeyboardControls';
+
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
 import {
     buildGroupQuizShareUrl,
@@ -301,6 +308,34 @@ export default function GroupQuizPage() {
                                     ? (finished ? `${correctCount} / ${questions.length}` : `Q${currentIndex + 1} / ${questions.length}`)
                                     : `${effectiveCreatorCount} Questions`}
                                 pillInk={finished ? (correctCount >= Math.ceil(questions.length * 0.7) ? 'green' : 'blue') : 'blue'}
+                                headerAction={(
+                                    <button
+                                        type="button"
+                                        className="sd-button"
+                                        data-group-quiz-shortcuts-btn="true"
+                                        aria-label="Keyboard Shortcuts"
+                                        title="Keyboard Shortcuts (?)"
+                                        onClick={() => {
+                                            if (typeof window !== 'undefined') {
+                                                window.dispatchEvent(new CustomEvent(TRIVIA_SHORTCUTS_EVENT));
+                                            }
+                                        }}
+                                        style={{
+                                            minWidth: '44px',
+                                            minHeight: '44px',
+                                            padding: '0 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #445e77',
+                                            background: '#0a1829',
+                                            color: '#86daff',
+                                            fontSize: '15px',
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        ?
+                                    </button>
+                                )}
                                 secondaryAction={isPlayerMode
                                     ? { label: 'Build New Quiz', onClick: () => router.push('/hub/trivia/group-quiz') }
                                     : { label: 'Trivia Lobby', onClick: () => router.push('/hub/trivia') }}
@@ -316,6 +351,7 @@ export default function GroupQuizPage() {
                                             : undefined)
                                     : { label: 'Copy Shareable Link', ink: 'green', onClick: handleCopyGeneratedLink }}
                             >
+                                <TriviaNetworkBanner />
                                 {hasInvalidToken ? (
                                     <div
                                         role="alert"
@@ -597,6 +633,7 @@ export default function GroupQuizPage() {
                         </main>
                     </div>
                 </PageTransition>
+                <TriviaKeyboardShortcutsModal />
 
                 <style jsx>{`
                     .gq-creator,

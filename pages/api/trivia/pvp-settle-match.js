@@ -64,6 +64,7 @@ import {
     rejectUnavailableTriviaPvp,
 } from '../../../src/lib/trivia/pvpReleaseControl.mjs';
 import { pvpErrorStatus, toPvpDto } from '../../../src/lib/trivia/pvpMatchmakingPolicy.mjs';
+import { emitTriviaRealtimeBroadcasts } from '../../../src/lib/trivia/realtimeBroadcast.mjs';
 
 /** House rake on the PvP pot - same 10% the client UI advertises. */
 export const PVP_RAKE_PCT = 0.1;
@@ -193,7 +194,40 @@ export async function settlePvpMatch(sb, match, { force = false } = {}) {
     };
 }
 
+async function broadcastPvpSettlement(match, matchId, state = 'result') {
+    const payload = {
+        type: 'state_change',
+        entityId: matchId,
+        state,
+        action: 'settle',
+        matchId,
+    };
+    const entries = [
+        {
+            channel: `trivia:pvp:match:${matchId}`,
+            event: 'settlement_update',
+            payload,
+        },
+    ];
+    if (match?.player1_id) {
+        entries.push({
+            channel: `trivia:pvp:user:${match.player1_id}`,
+            event: 'settlement_update',
+            payload,
+        });
+    }
+    if (match?.player2_id && match.player2_id !== match.player1_id) {
+        entries.push({
+            channel: `trivia:pvp:user:${match.player2_id}`,
+            event: 'settlement_update',
+            payload,
+        });
+    }
+    await emitTriviaRealtimeBroadcasts(entries);
+}
+
 export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     try {
         if (req.method !== 'POST') {
             res.setHeader('Allow', 'POST');
@@ -245,6 +279,7 @@ export default async function handler(req, res) {
             const dto = toPvpDto(v2);
             if (dto?.state === 'result' && dto?.match?.id) {
                 await updatePvpEloRating(sb, dto.match.id, 'handler_v2');
+                await broadcastPvpSettlement(match, dto.match.id, 'result');
             }
             res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
             return res.status(200).json(dto);
@@ -258,6 +293,9 @@ export default async function handler(req, res) {
             return res.status(503).json({ success: false, error: result.pendingReason || 'settlement_unavailable' });
         }
         // settlePvpMatch already invoked updatePvpEloRating before returning settled:true.
+        if (result.settled === true) {
+            await broadcastPvpSettlement(match, matchId, 'result');
+        }
 
         // Shape for the caller's perspective. Correct counts are only exposed
         // once settled - a pending response must not leak the opponent's

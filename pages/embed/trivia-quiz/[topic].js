@@ -88,6 +88,8 @@ export default function EmbedTriviaQuizWidget({ topic }) {
     const allAnswered = total > 0 && answeredCount === total;
     const fullQuizUrl = `https://smarter.poker/hub/trivia/quiz/${topic.slug}?ref=trivia_embed`;
     const nightlyUrl = 'https://smarter.poker/hub/trivia/tournaments?ref=trivia_embed';
+    const dailyHandoffRedirect = `/hub/trivia/daily?ref=trivia_embed&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${total}`;
+    const guestSignupUrl = `https://smarter.poker/auth/login?redirect=${encodeURIComponent(dailyHandoffRedirect)}&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${total}`;
 
     const selected = activeQuestion ? answers[activeQuestion.id] : undefined;
     const isAnswered = selected !== undefined;
@@ -363,11 +365,11 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                     >
                         <span>
                             {correctCount === total
-                                ? `Perfect ${correctCount}/${total}! Ready For All 5 Questions And Tonight's 8 PM CT Nightly.`
+                                ? `Perfect ${correctCount}/${total}! Ready For All 5 Questions And The 1 PM Matinee & 8 PM Nightly CT.`
                                 : `Mini Quiz Complete: ${correctCount}/${total} Correct. Take The Full 5-Question Quiz Below.`}
                         </span>
                         <a
-                            href="https://smarter.poker/auth/login?redirect=/hub/trivia/daily"
+                            href={guestSignupUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             data-guest-quiz-handoff-cta="true"
@@ -435,7 +437,7 @@ export default function EmbedTriviaQuizWidget({ topic }) {
                             fontSize: '0.85rem',
                         }}
                     >
-                        Play 8 PM CT Nightly Trivia
+                        Play 1 PM Matinee &amp; 8 PM Nightly CT Trivia
                     </a>
                 </footer>
             </main>

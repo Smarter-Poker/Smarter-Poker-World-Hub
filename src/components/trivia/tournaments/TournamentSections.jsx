@@ -4,6 +4,7 @@ import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
+import { playDealerClick } from '../../../lib/trivia/triviaAudio';
 import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
 import {
@@ -173,6 +174,9 @@ export function TournamentTabs({ value, onChange, disabled = [] }) {
 }
 
 export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, reminderSlot = null }) {
+    const [obsAspect, setObsAspect] = useState('16:9');
+    const [obsCopied, setObsCopied] = useState(false);
+
     if (!tournament) {
         return (
             <section className="tt-ledger tt-section" aria-labelledby="tt-ledger-title">
@@ -188,6 +192,27 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
     const rulesState = tournamentViewState({ tournament, nowMs });
     const showReminders = !['settled', 'cancelled'].includes(tournament.state);
     const payoutLadder = buildNightlyPayoutLadder(tournament);
+    const obsOverlayPath = `/embed/trivia-live/${encodeURIComponent(tournament.tournamentId || 'latest')}?aspect=${encodeURIComponent(obsAspect)}&theme=transparent`;
+    const handleCopyObsOverlayUrl = async () => {
+        const origin = typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://smarter.poker';
+        const fullUrl = `${origin}${obsOverlayPath}`;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(fullUrl);
+            }
+            setObsCopied(true);
+            if (typeof window !== 'undefined') {
+                window.setTimeout(() => setObsCopied(false), 2600);
+            }
+        } catch {
+            setObsCopied(true);
+            if (typeof window !== 'undefined') {
+                window.setTimeout(() => setObsCopied(false), 2600);
+            }
+        }
+    };
     return (
         <section className="tt-ledger tt-section" aria-labelledby="tt-ledger-title">
             <h2 id="tt-ledger-title" className="tc-label">Event Ledger</h2>
@@ -268,6 +293,77 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     </a>
                 </div>
             ) : null}
+            <div
+                data-obs-overlay-discovery="true"
+                style={{
+                    marginTop: '10px',
+                    padding: '10px 12px',
+                    border: '1px solid #445e77',
+                    borderRadius: '8px',
+                    background: '#050607',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                }}
+            >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="tc-label">Stream / OBS Live Overlay</span>
+                    <div role="group" aria-label="OBS Overlay Aspect Ratio" style={{ display: 'inline-flex', gap: '6px' }}>
+                        {['16:9', '9:16'].map((ratio) => (
+                            <button
+                                key={ratio}
+                                type="button"
+                                aria-pressed={obsAspect === ratio}
+                                data-obs-aspect={ratio}
+                                onClick={() => {
+                                    setObsAspect(ratio);
+                                    setObsCopied(false);
+                                }}
+                                style={{
+                                    minHeight: '44px',
+                                    minWidth: '52px',
+                                    padding: '6px 10px',
+                                    border: obsAspect === ratio ? '1px solid #86daff' : '1px solid #445e77',
+                                    borderRadius: '6px',
+                                    background: obsAspect === ratio ? '#0a1829' : '#050607',
+                                    color: obsAspect === ratio ? '#86daff' : '#bdd0e2',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {ratio}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    className="tc-word tc-ink--blue"
+                    data-copy-obs-overlay-url="true"
+                    data-obs-overlay-url={obsOverlayPath}
+                    onClick={handleCopyObsOverlayUrl}
+                    style={{
+                        minHeight: '44px',
+                        padding: '8px 12px',
+                        border: '1px solid #86daff',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        color: '#f2f7ff',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textAlign: 'center',
+                    }}
+                >
+                    {obsCopied ? `Copied OBS Overlay URL (${obsAspect})` : `Copy OBS Overlay URL (${obsAspect})`}
+                </button>
+                {obsCopied ? (
+                    <span role="status" aria-live="polite" style={{ color: '#4ade80', fontSize: '0.8rem', fontWeight: 700 }}>
+                        Transparent OBS Browser Source URL Copied ({obsAspect}).
+                    </span>
+                ) : null}
+            </div>
             <details className="tt-rules">
                 <summary>How The Bracket Decides</summary>
                 <p>More Correct Answers, Then Lower Total Answer Time, Then Earlier Completion, Then Better Seed.</p>
@@ -570,6 +666,7 @@ export function TournamentMyRun({
     onJumpToMyMatch = null,
     onReviewSession = null,
     onWatchFinalTable = null,
+    roadToFinalSlot = null,
 }) {
     const [inviteStatus, setInviteStatus] = useState('');
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
@@ -731,6 +828,7 @@ export function TournamentMyRun({
                             />
                         </div>
                     ) : null)}
+                    {roadToFinalSlot}
                     <RunHistory history={myRun.history} />
                 </>
             )}
@@ -1200,7 +1298,10 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         selectedAnswer={selected}
                         showResult={false}
                         disabled={pending || selected !== null}
-                        onSelect={onAnswer}
+                        onSelect={(idx) => {
+                            try { playDealerClick(); } catch { /* audio optional */ }
+                            onAnswer?.(idx);
+                        }}
                     />
                 ))}
             </div>

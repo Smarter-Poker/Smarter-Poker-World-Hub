@@ -989,7 +989,7 @@ export default function TriviaPoolDashboard({
                             <Card title="Track B (Grok-3-Mini)" value={`${trackBTotal.toLocaleString()} / 7,500`} subtitle={`${Math.round((trackBTotal / 7500) * 100)}% - fact-verified`} color="#86daff" />
                         </div>
 
-                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Questions By Category" style={{ marginBottom: 24 }}>
+                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Questions By Category" style={{ marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -1413,7 +1413,7 @@ export default function TriviaPoolDashboard({
                         ) : visibleQueueItems.length === 0 ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>No Questions Match The Selected Queue Filter.</div>
                         ) : (
-                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Curation Queue Questions">
+                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Curation Queue Questions" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                     <thead>
                                         <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -1685,7 +1685,7 @@ export default function TriviaPoolDashboard({
                                 No Empirical Difficulty Outliers Exceed The Current Threshold (Min Shown {minShown}).
                             </div>
                         ) : (
-                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Difficulty Outliers">
+                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Difficulty Outliers" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                     <thead>
                                         <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -1970,7 +1970,7 @@ export default function TriviaPoolDashboard({
                                     </div>
                                 ) : null}
 
-                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Active Trivia Cron Watchdog">
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Active Trivia Cron Watchdog" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                     <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                         Active Trivia Cron Jobs
                                     </div>
@@ -2017,7 +2017,7 @@ export default function TriviaPoolDashboard({
                                     </table>
                                 </div>
 
-                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Push Outbox Health">
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Push Outbox Health" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                     <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                         Push Outbox Delivery (Last 24 Hours)
                                     </div>
@@ -2045,7 +2045,7 @@ export default function TriviaPoolDashboard({
                                     </table>
                                 </div>
 
-                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Accuracy Outlier Questions">
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Accuracy Outlier Questions" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                     <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                         Empirical Answer Accuracy Outliers (30+ Human Answers)
                                     </div>
@@ -2110,7 +2110,7 @@ export default function TriviaPoolDashboard({
                                 </div>
 
                                 {watchdogData.preflight ? (
-                                    <div className={consoleStyles.tableWell} data-ops-preflight="true" tabIndex={0} role="region" aria-label="7:45 PM CT Nightly Pre-Flight Readiness">
+                                    <div className={consoleStyles.tableWell} data-ops-preflight="true" tabIndex={0} role="region" aria-label="7:45 PM CT Nightly Pre-Flight Readiness" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                         <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                             <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                                 7:45 PM CT Nightly Pre-Flight Readiness
@@ -2138,7 +2138,7 @@ export default function TriviaPoolDashboard({
                                 ) : null}
 
                                 {watchdogData.burnRateForecast?.categories?.length > 0 ? (
-                                    <div className={consoleStyles.tableWell} data-ops-burn-rate="true" tabIndex={0} role="region" aria-label="90-Day Category Burn-Rate Forecast">
+                                    <div className={consoleStyles.tableWell} data-ops-burn-rate="true" tabIndex={0} role="region" aria-label="90-Day Category Burn-Rate Forecast" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                         <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                             90-Day Category Burn-Rate Forecast ({watchdogData.burnRateForecast.dailyBurnRate} Questions Per Day)
                                         </div>
@@ -2170,7 +2170,7 @@ export default function TriviaPoolDashboard({
                                 ) : null}
 
                                 {watchdogData.fairPlayQueue ? (
-                                    <div className={consoleStyles.tableWell} data-ops-fair-play="true" tabIndex={0} role="region" aria-label="Fair Play Review Queue">
+                                    <div className={consoleStyles.tableWell} data-ops-fair-play="true" tabIndex={0} role="region" aria-label="Fair Play Review Queue" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                         <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                             <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                                 Fair Play Review Queue (Human-Reviewed Only)

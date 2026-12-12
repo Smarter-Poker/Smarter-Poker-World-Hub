@@ -10,6 +10,7 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
@@ -71,7 +72,7 @@ import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/N
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { buildClockAnchor, chooseClockAnchor, conservativeNowMs, displayNowMs, monotonicNow } from '../../../src/lib/trivia/nightlyClock.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
-import { clockHeartbeatTick, dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
+import { clockHeartbeatTick, dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, playFinalTableSting, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 import {
@@ -1924,6 +1925,24 @@ function TournamentPageExperience({ user, authLoading }) {
     // Live browser tab caption so desktop players in background tabs never miss lock or round start.
     // Writes only when the computed title changes and never resets document.title inside the ticking cleanup
     // (which flickered the tab title every second and clobbered the destination route title on SPA navigation).
+    const finalTableStingPlayedRef = useRef('');
+    useEffect(() => {
+        if (!tournamentId || !myRun?.entered || tournament?.state !== 'live') return;
+        const liveRoundNumber = Number(myRun?.current?.roundNumber || summary?.currentRound || tournament?.currentRound || 0);
+        const totalRounds = Number(
+            summary?.field?.rounds
+            || tournament?.format?.rounds
+            || (tournament?.bracketCapacity ? Math.round(Math.log2(tournament.bracketCapacity)) : 0),
+        );
+        if (totalRounds >= 2 && liveRoundNumber >= totalRounds) {
+            const stingKey = `${tournamentId}:${liveRoundNumber}`;
+            if (finalTableStingPlayedRef.current !== stingKey) {
+                finalTableStingPlayedRef.current = stingKey;
+                try { playFinalTableSting(); } catch { /* audio optional */ }
+            }
+        }
+    }, [myRun?.current?.roundNumber, myRun?.entered, summary?.currentRound, summary?.field?.rounds, tournament?.bracketCapacity, tournament?.currentRound, tournament?.format?.rounds, tournament?.state, tournamentId]);
+
     useEffect(() => {
         if (typeof document === 'undefined') return undefined;
         const liveRoundNumber = Number(myRun?.current?.roundNumber || summary?.currentRound || tournament?.currentRound || 0);
@@ -2024,6 +2043,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={roundSecondsLeft !== null && roundSecondsLeft <= 30 ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TriviaNetworkBanner />
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Your Answer State Remains On The Server. Reconnect And Resume Before Sending Another Action." tone="red" role="alert" /> : null}
                                 {queuedOfflineAnswer ? (
                                     <div data-offline-answer-queued="true">
@@ -2065,6 +2085,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={['open', 'entered', 'advance', 'champion', 'paid', 'refunded'].includes(viewState) ? 'green' : ['cancelled', 'refund', 'eliminated'].includes(viewState) ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TriviaNetworkBanner />
                                 <TournamentEventSwitcher
                                     instances={scheduleInstances}
                                     selectedId={tournamentId}
@@ -2219,7 +2240,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         myBracketFocus={myBracketFocus}
                                         onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
                                         onReviewSession={setReviewSessionId}
-                                        onWatchFinalTable={() => {
+                                         onWatchFinalTable={() => {
                                             const finalRound = Number(
                                                 summary?.field?.rounds
                                                 || tournament?.format?.rounds
@@ -2228,6 +2249,28 @@ function TournamentPageExperience({ user, authLoading }) {
                                             selectRound(finalRound);
                                             setActiveTab('bracket');
                                         }}
+                                        roadToFinalSlot={
+                                            activeTab === 'run'
+                                            && myRun?.entered
+                                            && ['live', 'settling', 'settled'].includes(tournament?.state) ? (
+                                                <details className="tt-run-road" data-run-road-to-final="true">
+                                                    <summary className="tt-run-road__summary">My Road To The Final</summary>
+                                                    <div className="tt-run-road__body">
+                                                        <TournamentBracketTree
+                                                            tournament={tournament}
+                                                            summary={summary}
+                                                            myRun={myRun}
+                                                            currentMatch={currentMatch}
+                                                            bracket={bracket}
+                                                            session={session}
+                                                            rivalries={pvpRivalries}
+                                                            onSelectRound={selectRound}
+                                                            onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
+                                                        />
+                                                    </div>
+                                                </details>
+                                            ) : null
+                                        }
                                     />
                                 </div>
                                 </div>

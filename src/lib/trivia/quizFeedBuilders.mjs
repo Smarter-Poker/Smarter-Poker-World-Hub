@@ -57,17 +57,24 @@ export function buildQuizFeedJson(topics = listPublicQuizTopics(), { nowMs = Dat
     };
 }
 
-export function buildQuizFeedRssXml(topics = listPublicQuizTopics()) {
+export function buildQuizFeedRssXml(topics = listPublicQuizTopics(), { nowMs = Date.now() } = {}) {
     const list = Array.isArray(topics) ? topics : [];
-    const itemsXml = list.map((topic) => {
+    const safeNowMs = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const lastBuildDate = new Date(safeNowMs).toUTCString();
+    const itemsXml = list.map((topic, idx) => {
         const link = `${SITE_ORIGIN}/hub/trivia/quiz/${topic.slug}`;
         const embedLink = `${SITE_ORIGIN}/embed/trivia-quiz/${topic.slug}`;
         const count = Array.isArray(topic.questions) ? topic.questions.length : 5;
+        const rawTopicDate = topic?.publishedAt ? Date.parse(topic.publishedAt) : NaN;
+        const pubDate = Number.isFinite(rawTopicDate)
+            ? new Date(rawTopicDate).toUTCString()
+            : new Date(safeNowMs - (idx * 3_600_000)).toUTCString();
         return [
             '    <item>',
             `      <title>${escapeFeedXml(topic.heading)}</title>`,
             `      <link>${escapeFeedXml(link)}</link>`,
             `      <guid isPermaLink="true">${escapeFeedXml(link)}</guid>`,
+            `      <pubDate>${escapeFeedXml(pubDate)}</pubDate>`,
             `      <category>${escapeFeedXml(topic.educationalLevel || 'Intermediate')}</category>`,
             `      <description>${escapeFeedXml(`${topic.description} (${count} interactive questions. Embed: ${embedLink})`)}</description>`,
             '    </item>',
@@ -83,6 +90,7 @@ export function buildQuizFeedRssXml(topics = listPublicQuizTopics()) {
         `    <atom:link href="${SITE_ORIGIN}/api/trivia/quiz-feed.xml" rel="self" type="application/rss+xml" />`,
         '    <description>Verified 5-question poker strategy, GTO, ICM, cash game, and rules quizzes from Smarter.Poker Trivia Arena.</description>',
         '    <language>en-us</language>',
+        `    <lastBuildDate>${escapeFeedXml(lastBuildDate)}</lastBuildDate>`,
         itemsXml,
         '  </channel>',
         '</rss>',

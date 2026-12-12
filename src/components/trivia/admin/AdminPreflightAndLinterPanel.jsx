@@ -67,6 +67,17 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
     const passPct = preflight && preflight.totalCount > 0
         ? Math.round((preflight.passedCount / preflight.totalCount) * 100)
         : 0;
+    const activeSlotBanner = useMemo(() => {
+        const instances = Array.isArray(preflight?.upcomingInstances) ? preflight.upcomingInstances : [];
+        if (instances.length === 0) return '1 PM MATINEE / 8 PM NIGHTLY CT';
+        const labels = new Set(instances.map((item) => String(item?.slotLabel || '').toUpperCase()).filter(Boolean));
+        const hasMatinee = [...labels].some((l) => l.includes('MATINEE') || l.includes('1:00 PM') || l.includes('1 PM'));
+        const hasNightly = [...labels].some((l) => l.includes('NIGHTLY') || l.includes('8:00 PM') || l.includes('8 PM'));
+        if (hasMatinee && hasNightly) return '1 PM MATINEE / 8 PM NIGHTLY CT';
+        if (hasMatinee) return '1 PM MATINEE CT';
+        if (hasNightly) return '8 PM NIGHTLY CT';
+        return '1 PM MATINEE / 8 PM NIGHTLY CT';
+    }, [preflight?.upcomingInstances]);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '16px' }}>
@@ -109,7 +120,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                             style={{ fontSize: '0.9rem', fontWeight: 700, color: preflight.ok ? '#4ade80' : '#ff5b6e' }}
                         >
                             {preflight.ok
-                                ? `GO FOR 8 PM CT (${preflight.passedCount}/${preflight.totalCount} Checks Passed In ${preflight.durationMs}ms)`
+                                ? `GO FOR ${activeSlotBanner} (${preflight.passedCount}/${preflight.totalCount} Checks Passed In ${preflight.durationMs}ms)`
                                 : `ATTENTION REQUIRED (${preflight.passedCount}/${preflight.totalCount} Checks Passed)`}
                         </div>
                         <div

@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import TriviaFormulaPill from '../../../../src/components/trivia/TriviaFormulaPill';
@@ -17,7 +18,10 @@ import { useAvatar } from '../../../../src/contexts/AvatarContext';
 import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
 import { saveGuestQuizHandoff } from '../../../../src/lib/trivia/guestQuizHandoff.mjs';
-import { cacheOfflineQuizTopic } from '../../../../src/lib/trivia/offlineQuizCache.mjs';
+import {
+    cacheOfflineQuizTopic,
+    readOfflineQuizTopic,
+} from '../../../../src/lib/trivia/offlineQuizCache.mjs';
 import {
     formatQuizTopicMarkdown,
     getPublicQuizTopic,
@@ -82,13 +86,21 @@ function escapeHtmlAttr(value) {
         .replace(/>/g, '&gt;');
 }
 
-export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], otherTopics = [], targetScore = null }) {
+export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopics = [], otherTopics = [], targetScore = null }) {
     useTriviaPreferenceRuntime();
+    const router = useRouter();
     const { user, loading: authLoading } = useAvatar();
     const [answers, setAnswers] = useState({});
     const [shareMessage, setShareMessage] = useState('');
     const [embedCopyState, setEmbedCopyState] = useState('idle');
+    const [offlineFallbackTopic, setOfflineFallbackTopic] = useState(null);
+    const [offlineReady, setOfflineReady] = useState(false);
+    const [hydratedFromCache, setHydratedFromCache] = useState(false);
     const embedTimerRef = useRef(null);
+
+    const routeSlug = typeof router.query?.topic === 'string' ? router.query.topic.trim().toLowerCase() : '';
+    const hasServerDeck = Boolean(serverTopic?.slug && Array.isArray(serverTopic.questions) && serverTopic.questions.length > 0);
+    const topic = hasServerDeck ? serverTopic : offlineFallbackTopic;
 
     useEffect(() => {
         setAnswers({});
@@ -97,13 +109,28 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
     }, [topic?.slug]);
 
     useEffect(() => {
-        if (topic?.slug) {
-            cacheOfflineQuizTopic(topic);
+        if (hasServerDeck) {
+            const cachedOk = cacheOfflineQuizTopic(serverTopic);
+            const verified = cachedOk || Boolean(readOfflineQuizTopic(serverTopic.slug)?.questions?.length);
+            setOfflineFallbackTopic(null);
+            setHydratedFromCache(false);
+            setOfflineReady(verified);
+            return;
         }
-    }, [topic]);
+        const fallbackSlug = serverTopic?.slug || routeSlug;
+        if (!fallbackSlug) return;
+        const cached = readOfflineQuizTopic(fallbackSlug);
+        if (cached && Array.isArray(cached.questions) && cached.questions.length > 0) {
+            setOfflineFallbackTopic(cached);
+            setHydratedFromCache(true);
+            setOfflineReady(true);
+        }
+    }, [hasServerDeck, routeSlug, serverTopic]);
 
     const questionList = Array.isArray(topic?.questions) ? topic.questions : [];
-    const answeredCountForHandoff = questionList.filter((q) => answers[q.id] !== undefined).length;
+    const answeredCountForHandoff = hasServerDeck
+        ? topic.questions.filter((q) => answers[q.id] !== undefined).length
+        : questionList.filter((q) => answers[q.id] !== undefined).length;
     const correctCountForHandoff = questionList.reduce(
         (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
         0,
@@ -228,7 +255,25 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                             gap: 10,
                         }}
                     >
-                        <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>{topic.eyebrow}</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>{topic.eyebrow}</div>
+                            {offlineReady ? (
+                                <span
+                                    data-quiz-offline-ready="true"
+                                    style={{
+                                        padding: '2px 10px',
+                                        borderRadius: 999,
+                                        border: '1px solid #4ade80',
+                                        background: 'rgba(74, 222, 128, 0.12)',
+                                        color: '#4ade80',
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {hydratedFromCache ? 'Offline Ready (Loaded From Cache)' : 'Offline Ready'}
+                                </span>
+                            ) : null}
+                        </div>
                         <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.2, color: '#f2f7ff' }}>{topic.heading}</h1>
                         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#bdd0e2' }}>{topic.description}</p>
                         {targetScore !== null ? (
@@ -415,12 +460,12 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                                 : 'Ready For The Full Poker Trivia Arena?'}
                         </h2>
                         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: '#bdd0e2' }}>
-                            Play The Free Daily Poker Trivia Challenge Every Day, Or Enter The 8 PM CT Nightly Trivia Tournament (First Nightly Free For New Accounts, Then 100 Diamonds Per Entry).
+                            Play The Free Daily Poker Trivia Challenge Every Day, Or Enter The 1 PM Matinee & 8 PM Nightly CT Trivia Tournaments (First Tournament Free For New Accounts, Then 100 Diamonds Per Entry).
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                             {allAnswered && !authLoading && !user?.id ? (
                                 <Link
-                                    href="/auth/login?redirect=/hub/trivia/daily"
+                                    href={`/auth/login?redirect=${encodeURIComponent(`/hub/trivia/daily?ref=trivia_seo_quiz&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${topic.questions.length}`)}&quizTopic=${encodeURIComponent(topic.slug)}&quizScore=${correctCount}&quizTotal=${topic.questions.length}`}
                                     prefetch={false}
                                     data-guest-quiz-handoff-cta="true"
                                     style={{

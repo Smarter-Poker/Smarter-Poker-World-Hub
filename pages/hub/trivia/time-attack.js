@@ -35,6 +35,7 @@ import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
+import { getAdaptiveDifficultyTier } from '../../../src/lib/trivia/adaptiveDifficulty.mjs';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
@@ -115,11 +116,16 @@ export default function TimeAttackPage() {
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const streakRef = useRef(0);
-    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const [liveStreak, setLiveStreak] = useState(0);
+    const [liveAnsweredCount, setLiveAnsweredCount] = useState(0);
+    const [muted, setMuted] = useState(false);
     const [urgentClockSeconds, setUrgentClockSeconds] = useState(30);
     const lastHeartbeatTickRef = useRef(null);
 
-    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+    useEffect(() => {
+        setMuted(triviaAudio.isMuted());
+        return triviaAudio.onMuteChange(setMuted);
+    }, []);
 
     // Single authoritative 30-second countdown driven by TimeAttackGame via onTimeLeftChange.
     // Fires the rising 5-second Millionaire heartbeat pulse strictly in lockstep with the visible clock.
@@ -416,6 +422,8 @@ export default function TimeAttackPage() {
         serverResultRef.current = null;
         sessionAnswersRef.current = [];
         streakRef.current = 0;
+        setLiveStreak(0);
+        setLiveAnsweredCount(0);
         setSaveErrorPayload(null);
         setResult(null);
         setSettlementResult(null);
@@ -452,8 +460,10 @@ export default function TimeAttackPage() {
             throw new Error('stale_account_operation');
         }
         sessionAnswersRef.current.push({ questionId, displayIndex });
+        setLiveAnsweredCount(sessionAnswersRef.current.length);
         if (verdict?.wasCorrect === true) {
             streakRef.current += 1;
+            setLiveStreak(streakRef.current);
             if (streakRef.current > 0 && streakRef.current % 5 === 0) {
                 triviaAudio.milestoneFanfare();
                 triggerTriviaHaptic('streak');
@@ -463,6 +473,7 @@ export default function TimeAttackPage() {
             }
         } else {
             streakRef.current = 0;
+            setLiveStreak(0);
             triviaAudio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
         }
@@ -771,6 +782,22 @@ export default function TimeAttackPage() {
                                         >
                                             {muted ? 'Sound Off' : 'Sound On'}
                                         </button>
+                                        {(() => {
+                                            const adaptiveTier = getAdaptiveDifficultyTier({
+                                                streak: liveStreak,
+                                                questionIndex: liveAnsweredCount,
+                                                totalQuestions: 10,
+                                            });
+                                            return (
+                                                <span
+                                                    className={`trivia-play-topbar__badge tc-ink--${adaptiveTier.consoleInk}`}
+                                                    data-adaptive-tier={adaptiveTier.id}
+                                                    title={adaptiveTier.subtitle}
+                                                >
+                                                    {adaptiveTier.label}
+                                                </span>
+                                            );
+                                        })()}
                                         {urgentClockSeconds <= 5 && urgentClockSeconds > 0 && (
                                             <span className="trivia-play-topbar__badge trivia-clock-urgent" aria-live="off">
                                                 {formatTriviaDisplayNumber(urgentClockSeconds)} Sec Left

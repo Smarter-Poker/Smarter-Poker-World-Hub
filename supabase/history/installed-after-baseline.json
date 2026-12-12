@@ -1351,6 +1351,12 @@
       "sha256": "a649325eab0533ec5189e06f41b814dd08e4650822d95f2fc6a0d435c6e58fc5",
       "installedVersion": "20261212030623",
       "installedName": "academy_no_diamond_multiplier"
+    },
+    {
+      "path": "supabase/migrations/20261212054443_trivia_wave_i_study_srs_table_and_indexes.sql",
+      "sha256": "4f7e1cd740feb471457291880278d12833f6a6d20a94069f36d998933dd3bf17",
+      "installedVersion": "20261212054443",
+      "installedName": "trivia_wave_i_study_srs_table_and_indexes"
     }
   ]
 }

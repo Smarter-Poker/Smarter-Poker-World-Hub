@@ -217,7 +217,18 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [exportStatus, setExportStatus] = useState('');
+    const [obsCopyStatus, setObsCopyStatus] = useState('');
+    const [rowActionState, setRowActionState] = useState({});
+    const [actionFeedback, setActionFeedback] = useState(null);
     const requestIdRef = useRef(0);
+    const obsCopyTimerRef = useRef(null);
+
+    useEffect(() => () => {
+        if (obsCopyTimerRef.current) {
+            window.clearTimeout(obsCopyTimerRef.current);
+            obsCopyTimerRef.current = null;
+        }
+    }, []);
 
     const loadData = useCallback(async (targetDays = days) => {
         const requestId = requestIdRef.current + 1;
@@ -237,8 +248,8 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                 return;
             }
             setData(payload);
-            if (!selectedQuestionId && Array.isArray(payload.telemetry) && payload.telemetry.length > 0) {
-                setSelectedQuestionId(payload.telemetry[0].questionId);
+            if (Array.isArray(payload.telemetry) && payload.telemetry.length > 0) {
+                setSelectedQuestionId((prev) => prev || payload.telemetry[0].questionId);
             }
         } catch {
             if (requestIdRef.current === requestId) {
@@ -249,11 +260,110 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                 setLoading(false);
             }
         }
-    }, [days, fetchWithAuth, selectedQuestionId]);
+    }, [days, fetchWithAuth]);
 
     useEffect(() => {
         void loadData(days);
     }, [days, loadData]);
+
+    const handleCopyObsOverlayUrl = useCallback(async (aspect = '16:9') => {
+        const origin = typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://smarter.poker';
+        const overlayUrl = `${origin}/embed/trivia-live/latest?aspect=${aspect}&theme=transparent`;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(overlayUrl);
+                setObsCopyStatus(`Copied ${aspect} OBS Overlay URL: ${overlayUrl}`);
+            } else {
+                setObsCopyStatus(`OBS ${aspect} Overlay URL: ${overlayUrl}`);
+            }
+        } catch {
+            setObsCopyStatus(`OBS ${aspect} Overlay URL: ${overlayUrl}`);
+        }
+        if (obsCopyTimerRef.current) window.clearTimeout(obsCopyTimerRef.current);
+        obsCopyTimerRef.current = window.setTimeout(() => {
+            obsCopyTimerRef.current = null;
+            setObsCopyStatus('');
+        }, 4000);
+    }, []);
+
+    const handleTelemetryMutation = useCallback(async (row, action) => {
+        if (!row?.questionId) return;
+        const key = `${row.questionId}:${action}`;
+        setRowActionState((prev) => ({ ...prev, [key]: 'busy' }));
+        setActionFeedback(null);
+        try {
+            const payloadBody = action === 'apply_empirical_difficulty'
+                ? {
+                    action: 'apply_empirical_difficulty',
+                    questionId: row.questionId,
+                    empiricalDifficulty: String(row.empiricalDifficulty || 'medium').toLowerCase(),
+                }
+                : {
+                    action: 'quarantine_question',
+                    questionId: row.questionId,
+                    reason: row.reportSpike
+                        ? `Telemetry 24h Report Spike (${row.reports24h} reports)`
+                        : 'Telemetry flagged question quarantine',
+                };
+            const resp = await fetchWithAuth('/api/admin/trivia-telemetry', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payloadBody),
+            });
+            const result = await resp.json().catch(() => ({}));
+            if (resp.status === 403 && result?.requiresMfa === true) {
+                setRowActionState((prev) => ({ ...prev, [key]: 'idle' }));
+                setActionFeedback({
+                    kind: 'error',
+                    text: result.requiresEnrollment
+                        ? 'MFA Enrollment Required Before Executing Telemetry Writes.'
+                        : (result.error || 'MFA Verification Required Before Executing Telemetry Writes.'),
+                });
+                return;
+            }
+            if (!resp.ok || !result?.success) {
+                setRowActionState((prev) => ({ ...prev, [key]: 'error' }));
+                setActionFeedback({
+                    kind: 'error',
+                    text: `Telemetry Action Failed: ${result?.error || `HTTP ${resp.status}`}`,
+                });
+                return;
+            }
+            setRowActionState((prev) => ({ ...prev, [key]: 'done' }));
+            setData((prev) => {
+                if (!prev || !Array.isArray(prev.telemetry)) return prev;
+                if (action === 'apply_empirical_difficulty') {
+                    return {
+                        ...prev,
+                        telemetry: prev.telemetry.map((item) => (
+                            item.questionId === row.questionId
+                                ? {
+                                    ...item,
+                                    labeledDifficulty: result.difficulty || item.empiricalDifficulty,
+                                    difficultyMismatched: false,
+                                }
+                                : item
+                        )),
+                    };
+                }
+                return {
+                    ...prev,
+                    telemetry: prev.telemetry.filter((item) => item.questionId !== row.questionId),
+                };
+            });
+            setActionFeedback({
+                kind: 'success',
+                text: action === 'apply_empirical_difficulty'
+                    ? `Updated Question ${String(row.questionId).slice(0, 8)} Difficulty To ${formatToken(result.difficulty || row.empiricalDifficulty)}.`
+                    : `Quarantined Question ${String(row.questionId).slice(0, 8)} From Eligible Pool.`,
+            });
+        } catch {
+            setRowActionState((prev) => ({ ...prev, [key]: 'error' }));
+            setActionFeedback({ kind: 'error', text: 'Could Not Reach Trivia Telemetry Endpoint For Write Action.' });
+        }
+    }, [fetchWithAuth]);
 
     const digestRows = useMemo(() => (Array.isArray(data?.digest) ? data.digest : []), [data]);
     const telemetryRows = useMemo(() => (Array.isArray(data?.telemetry) ? data.telemetry : []), [data]);
@@ -352,6 +462,24 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                     <button
                         type="button"
                         className="sd-button"
+                        data-copy-obs-overlay-16-9="true"
+                        onClick={() => void handleCopyObsOverlayUrl('16:9')}
+                        style={{ minHeight: '44px', padding: '8px 12px', border: '1px solid #86daff', color: '#86daff' }}
+                    >
+                        Copy OBS Overlay URL (16:9)
+                    </button>
+                    <button
+                        type="button"
+                        className="sd-button"
+                        data-copy-obs-overlay-9-16="true"
+                        onClick={() => void handleCopyObsOverlayUrl('9:16')}
+                        style={{ minHeight: '44px', padding: '8px 12px', border: '1px solid #445e77', color: '#bdd0e2' }}
+                    >
+                        Copy OBS 9:16
+                    </button>
+                    <button
+                        type="button"
+                        className="sd-button"
                         onClick={() => void loadData(days)}
                         disabled={loading}
                         style={{ minHeight: '44px', padding: '8px 14px' }}
@@ -360,6 +488,29 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                     </button>
                 </div>
             </div>
+
+            {obsCopyStatus ? (
+                <p role="status" aria-live="polite" style={{ margin: 0, color: '#4ade80', fontSize: '0.84rem', wordBreak: 'break-all' }}>
+                    {obsCopyStatus}
+                </p>
+            ) : null}
+
+            {actionFeedback ? (
+                <div
+                    role={actionFeedback.kind === 'error' ? 'alert' : 'status'}
+                    aria-live="polite"
+                    className="sd-panel"
+                    style={{
+                        padding: '10px 14px',
+                        borderColor: actionFeedback.kind === 'error' ? '#ff5b6e' : '#4ade80',
+                        color: actionFeedback.kind === 'error' ? '#ff5b6e' : '#4ade80',
+                        fontSize: '0.86rem',
+                        fontWeight: 600,
+                    }}
+                >
+                    {actionFeedback.text}
+                </div>
+            ) : null}
 
             <div role="tablist" aria-label="Telemetry Sub-Views" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                 {SUB_VIEWS.map((tab) => {
@@ -489,7 +640,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                         </div>
                     </div>
 
-                    <div tabIndex={0} role="region" aria-label="1 PM Matinee Vs 8 PM Nightly Health Digest Table" style={{ overflowX: 'auto' }}>
+                    <div tabIndex={0} role="region" aria-label="1 PM Matinee Vs 8 PM Nightly Health Digest Table" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                         {digestRows.length === 0 ? (
                             <div className="sd-panel" style={{ padding: '16px', color: '#bdd0e2', fontSize: '0.86rem' }}>
                                 {loading ? 'Loading Daily Slot Digest...' : 'No Daily Tournament Instances Recorded In This Window.'}
@@ -568,7 +719,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                         })}
                     </div>
 
-                    <div tabIndex={0} role="region" aria-label="Empirical Question Telemetry Table" style={{ overflowX: 'auto' }}>
+                    <div tabIndex={0} role="region" aria-label="Empirical Question Telemetry Table" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                         {filteredTelemetry.length === 0 ? (
                             <div className="sd-panel" style={{ padding: '16px', color: '#bdd0e2', fontSize: '0.86rem' }}>
                                 {loading ? 'Loading Empirical Question Telemetry...' : 'No Questions Match The Selected Telemetry Filter.'}
@@ -581,67 +732,120 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
                                         <th style={{ padding: '10px', textAlign: 'left', color: '#bdd0e2' }}>Labeled Vs Empirical</th>
                                         <th style={{ padding: '10px', textAlign: 'right', color: '#bdd0e2' }}>Accuracy / Median</th>
                                         <th style={{ padding: '10px', textAlign: 'left', color: '#bdd0e2' }}>Signals</th>
-                                        <th style={{ padding: '10px', textAlign: 'right', color: '#bdd0e2' }}>Social Card</th>
+                                        <th style={{ padding: '10px', textAlign: 'right', color: '#bdd0e2' }}>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredTelemetry.map((row) => (
-                                        <tr key={row.questionId} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                                            <td style={{ padding: '10px', color: '#f2f7ff', maxWidth: '340px' }}>
-                                                <div style={{ lineHeight: 1.4 }}>{row.question}</div>
-                                                <div style={{ fontSize: '12px', color: '#bdd0e2', marginTop: '3px' }}>
-                                                    {`${formatToken(row.category)} | ${row.totalAnswers} Answers | Picks: ${row.optionPcts.map((p, i) => `${String.fromCharCode(65 + i)}:${p}%`).join(' ')}`}
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: '10px', color: row.difficultyMismatched ? '#86daff' : '#bdd0e2' }}>
-                                                <div>{`Labeled: ${formatToken(row.labeledDifficulty)}`}</div>
-                                                <div style={{ fontWeight: 700, color: row.difficultyMismatched ? '#4ade80' : '#bdd0e2' }}>
-                                                    {`Empirical: ${formatToken(row.empiricalDifficulty)}`}
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: '10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#f2f7ff' }}>
-                                                <div>{row.accuracyPct !== null ? `${row.accuracyPct}%` : 'N/A'}</div>
-                                                <div style={{ fontSize: '12px', color: '#bdd0e2' }}>
-                                                    {row.medianResponseMs > 0 ? `${row.medianResponseMs.toLocaleString()}ms` : 'N/A'}
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: '10px' }}>
-                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                                    {row.reportSpike ? (
-                                                        <span style={{ padding: '2px 8px', borderRadius: '999px', border: '1px solid #ff5b6e', color: '#ff5b6e', fontSize: '12px', fontWeight: 700 }}>
-                                                            {`Report Spike (${row.reports24h}/24h)`}
-                                                        </span>
-                                                    ) : null}
-                                                    {row.difficultyMismatched ? (
-                                                        <span style={{ padding: '2px 8px', borderRadius: '999px', border: '1px solid #86daff', color: '#86daff', fontSize: '12px', fontWeight: 700 }}>
-                                                            Miscalibrated
-                                                        </span>
-                                                    ) : null}
-                                                    {row.deadDistractorCount > 0 ? (
-                                                        <span style={{ padding: '2px 8px', borderRadius: '999px', border: '1px solid #445e77', color: '#bdd0e2', fontSize: '12px', fontWeight: 700 }}>
-                                                            {`${row.deadDistractorCount} Dead Distractor${row.deadDistractorCount === 1 ? '' : 's'} (<2%)`}
-                                                        </span>
-                                                    ) : null}
-                                                    {!row.reportSpike && !row.difficultyMismatched && row.deadDistractorCount === 0 ? (
-                                                        <span style={{ color: '#4ade80', fontSize: '12px', fontWeight: 700 }}>Calibrated</span>
-                                                    ) : null}
-                                                </div>
-                                            </td>
-                                            <td style={{ padding: '10px', textAlign: 'right' }}>
-                                                <button
-                                                    type="button"
-                                                    className="sd-button"
-                                                    onClick={() => {
-                                                        setSelectedQuestionId(row.questionId);
-                                                        handleExportSpotCard(row);
-                                                    }}
-                                                    style={{ minHeight: '44px', padding: '6px 12px', fontSize: '12px' }}
-                                                >
-                                                    Export 9:16 PNG
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {filteredTelemetry.map((row) => {
+                                        const applyKey = `${row.questionId}:apply_empirical_difficulty`;
+                                        const quarantineKey = `${row.questionId}:quarantine_question`;
+                                        const applyStatus = rowActionState[applyKey] || 'idle';
+                                        const quarantineStatus = rowActionState[quarantineKey] || 'idle';
+                                        const isFlagged = Boolean(row.reportSpike || row.difficultyMismatched || row.deadDistractorCount > 0);
+                                        return (
+                                            <tr key={row.questionId} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                <td style={{ padding: '10px', color: '#f2f7ff', maxWidth: '340px' }}>
+                                                    <div style={{ lineHeight: 1.4 }}>{row.question}</div>
+                                                    <div style={{ fontSize: '12px', color: '#bdd0e2', marginTop: '3px' }}>
+                                                        {`${formatToken(row.category)} | ${row.totalAnswers} Answers | Picks: ${row.optionPcts.map((p, i) => `${String.fromCharCode(65 + i)}:${p}%`).join(' ')}`}
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '10px', color: row.difficultyMismatched ? '#86daff' : '#bdd0e2' }}>
+                                                    <div>{`Labeled: ${formatToken(row.labeledDifficulty)}`}</div>
+                                                    <div style={{ fontWeight: 700, color: row.difficultyMismatched ? '#4ade80' : '#bdd0e2' }}>
+                                                        {`Empirical: ${formatToken(row.empiricalDifficulty)}`}
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#f2f7ff' }}>
+                                                    <div>{row.accuracyPct !== null ? `${row.accuracyPct}%` : 'N/A'}</div>
+                                                    <div style={{ fontSize: '12px', color: '#bdd0e2' }}>
+                                                        {row.medianResponseMs > 0 ? `${row.medianResponseMs.toLocaleString()}ms` : 'N/A'}
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '10px' }}>
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                                        {row.reportSpike ? (
+                                                            <span style={{ padding: '2px 8px', borderRadius: '999px', border: '1px solid #ff5b6e', color: '#ff5b6e', fontSize: '12px', fontWeight: 700 }}>
+                                                                {`Report Spike (${row.reports24h}/24h)`}
+                                                            </span>
+                                                        ) : null}
+                                                        {row.difficultyMismatched ? (
+                                                            <span style={{ padding: '2px 8px', borderRadius: '999px', border: '1px solid #86daff', color: '#86daff', fontSize: '12px', fontWeight: 700 }}>
+                                                                Miscalibrated
+                                                            </span>
+                                                        ) : null}
+                                                        {row.deadDistractorCount > 0 ? (
+                                                            <span style={{ padding: '2px 8px', borderRadius: '999px', border: '1px solid #445e77', color: '#bdd0e2', fontSize: '12px', fontWeight: 700 }}>
+                                                                {`${row.deadDistractorCount} Dead Distractor${row.deadDistractorCount === 1 ? '' : 's'} (<2%)`}
+                                                            </span>
+                                                        ) : null}
+                                                        {!row.reportSpike && !row.difficultyMismatched && row.deadDistractorCount === 0 ? (
+                                                            <span style={{ color: '#4ade80', fontSize: '12px', fontWeight: 700 }}>Calibrated</span>
+                                                        ) : null}
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '10px', textAlign: 'right' }}>
+                                                    <div style={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '6px' }}>
+                                                        {row.difficultyMismatched ? (
+                                                            <button
+                                                                type="button"
+                                                                className="sd-button"
+                                                                data-apply-empirical-difficulty={row.questionId}
+                                                                disabled={applyStatus === 'busy' || applyStatus === 'done'}
+                                                                onClick={() => void handleTelemetryMutation(row, 'apply_empirical_difficulty')}
+                                                                style={{
+                                                                    minHeight: '44px',
+                                                                    padding: '6px 10px',
+                                                                    fontSize: '12px',
+                                                                    border: '1px solid #4ade80',
+                                                                    color: '#4ade80',
+                                                                }}
+                                                            >
+                                                                {applyStatus === 'busy'
+                                                                    ? 'Applying...'
+                                                                    : applyStatus === 'done'
+                                                                        ? 'Applied'
+                                                                        : 'Apply Empirical Difficulty'}
+                                                            </button>
+                                                        ) : null}
+                                                        {isFlagged ? (
+                                                            <button
+                                                                type="button"
+                                                                className="sd-button"
+                                                                data-quarantine-telemetry-question={row.questionId}
+                                                                disabled={quarantineStatus === 'busy' || quarantineStatus === 'done'}
+                                                                onClick={() => void handleTelemetryMutation(row, 'quarantine_question')}
+                                                                style={{
+                                                                    minHeight: '44px',
+                                                                    padding: '6px 10px',
+                                                                    fontSize: '12px',
+                                                                    border: '1px solid #ff5b6e',
+                                                                    color: '#ff5b6e',
+                                                                }}
+                                                            >
+                                                                {quarantineStatus === 'busy'
+                                                                    ? 'Quarantining...'
+                                                                    : quarantineStatus === 'done'
+                                                                        ? 'Quarantined'
+                                                                        : 'Quarantine'}
+                                                            </button>
+                                                        ) : null}
+                                                        <button
+                                                            type="button"
+                                                            className="sd-button"
+                                                            onClick={() => {
+                                                                setSelectedQuestionId(row.questionId);
+                                                                handleExportSpotCard(row);
+                                                            }}
+                                                            style={{ minHeight: '44px', padding: '6px 12px', fontSize: '12px' }}
+                                                        >
+                                                            Export 9:16 PNG
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         )}
@@ -652,7 +856,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth }) {
             {/* Sub-View 3: Fair-Play Trust Score Drill-Down */}
             {subView === 'fairplay' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} data-telemetry-view="fairplay">
-                    <div tabIndex={0} role="region" aria-label="Fair-Play Trust Score Drill-Down Table" style={{ overflowX: 'auto' }}>
+                    <div tabIndex={0} role="region" aria-label="Fair-Play Trust Score Drill-Down Table" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                         {fairplayRows.length === 0 ? (
                             <div className="sd-panel" style={{ padding: '16px', color: '#bdd0e2', fontSize: '0.86rem' }}>
                                 {loading ? 'Loading Fair-Play Integrity Signals...' : 'Zero Integrity Signal Records Found.'}

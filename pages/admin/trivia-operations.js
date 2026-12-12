@@ -110,7 +110,7 @@ function burnInTone(status) {
 }
 
 function fmtCountdown(targetIso, nowMs) {
-    if (!targetIso) return '-';
+    if (!targetIso || !nowMs) return '-';
     const targetMs = Date.parse(targetIso);
     if (!Number.isFinite(targetMs)) return '-';
     const diffSec = Math.ceil((targetMs - nowMs) / 1000);
@@ -251,10 +251,11 @@ export default function TriviaOperationsPage() {
     const [signoffForm, setSignoffForm] = useState({ gateKey: 'physical_ios_review', device: '', evidenceRef: '', reason: '' });
     const [lookupForm, setLookupForm] = useState({ kind: 'user', targetId: '' });
     const [lookupState, setLookupState] = useState({ busy: false, result: null, error: null });
-    const [clockNowMs, setClockNowMs] = useState(() => Date.now());
+    const [clockNowMs, setClockNowMs] = useState(0);
     const tokenRef = useRef(null);
 
     useEffect(() => {
+        setClockNowMs(Date.now());
         const timer = setInterval(() => setClockNowMs(Date.now()), 1000);
         return () => clearInterval(timer);
     }, []);
@@ -1233,7 +1234,7 @@ const S = {
     compactBadge: { display: 'inline-flex', minHeight: 24, alignItems: 'center', padding: '2px 10px', borderRadius: 999, color: '#fff', fontSize: 12, fontWeight: 750 },
     sloWrap: { display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 280 },
     sloPill: { display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 4, color: '#fff', fontSize: 12, fontWeight: 700 },
-    tableWell: { overflowX: 'auto', border: '1px solid #283746', borderRadius: 8 },
+    tableWell: { overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%', border: '1px solid #283746', borderRadius: 8 },
     table: { width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 13 },
     th: { padding: '10px 12px', textAlign: 'left', color: '#a9bac9', background: '#111d29', borderBottom: '1px solid #34475a', fontWeight: 700 },
     td: { padding: '10px 12px', borderBottom: '1px solid #223141', whiteSpace: 'nowrap' },

@@ -53,6 +53,10 @@ import {
     v3ErrorStatus,
 } from '../../../src/lib/trivia/phase3Engine.mjs';
 import { sanitizeSolverAnalysis } from '../../../src/lib/trivia/strategyContextPolicy.mjs';
+import {
+    fetchPostAnswerCommunitySplit,
+    resolveSessionPermutation,
+} from '../../../src/lib/trivia/communitySplitRemap.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -262,6 +266,8 @@ export default async function handler(req, res) {
                     evData: analysis.ev,
                     source: analysis.source,
                 } : null;
+                const permutation = resolveSessionPermutation(session.permutations, questionId);
+                body.communitySplit = await fetchPostAnswerCommunitySplit(sb, questionId, permutation);
             }
             return res.status(200).json(body);
         }
@@ -371,8 +377,9 @@ export default async function handler(req, res) {
             source: analysis.source,
         } : null;
 
-        // The answer is locked, so revealing the explanation now leaks
-        // nothing the verdict does not already imply.
+        // The answer is locked, so revealing the explanation and display-ordered
+        // community split now leaks nothing the verdict does not already imply.
+        const communitySplit = await fetchPostAnswerCommunitySplit(sb, questionId, order, { optionCount });
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
         return res.status(200).json({
             success: true,
@@ -384,6 +391,7 @@ export default async function handler(req, res) {
             fresh: answerReceipt.fresh,
             explanation: typeof review.explanation === 'string' ? review.explanation : null,
             solverMetadata,
+            communitySplit,
             ...runBoundaryFields(recorded),
         });
     } catch (e) {

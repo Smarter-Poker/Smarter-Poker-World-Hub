@@ -44,11 +44,13 @@ import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
-import { isTriviaAutoAdvanceEnabled } from '../../../src/hooks/useTriviaPreferenceRuntime';
+import { isTriviaAutoAdvanceEnabled, isTriviaScreenShakeEnabled } from '../../../src/hooks/useTriviaPreferenceRuntime';
+import { recordSpacedReviewOutcome } from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { isRetiredTriviaRunError } from '../../../src/lib/trivia/runRecoveryPolicy.mjs';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import { getAccessToken } from '../../../src/lib/authUtils';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
@@ -1164,7 +1166,24 @@ export default function EndlessModePage() {
             triviaAudio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(streakRef.current);
-            if (!reduceMotion) busEmit.screenShake('medium');
+            if (isTriviaScreenShakeEnabled()) busEmit.screenShake('medium');
+            if (userId && q?.id) {
+                recordSpacedReviewOutcome(userId, q.id, false);
+            }
+            if (q?.id) {
+                const srsToken = accessToken || getAccessToken();
+                if (srsToken) {
+                    fetch('/api/trivia/study-srs', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${srsToken}`,
+                        },
+                        credentials: 'include',
+                        body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
+                    }).catch(() => {});
+                }
+            }
             if (v?.runMissLimitReached === true || missCount >= MAX_MISSES) {
                 // Third miss: hold the reveal, then settle the run.
                 if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
@@ -1694,6 +1713,7 @@ export default function EndlessModePage() {
                                         className={`trivia-challenge-stage${screenShake ? ' trivia-challenge-stage--shaking' : ''}`}
                                         aria-labelledby="endless-question-title"
                                     >
+                                        <TriviaNetworkBanner />
                                         {actionError && (
                                             <p className="trivia-challenge-alert" role="alert">{actionError}</p>
                                         )}
@@ -1897,6 +1917,50 @@ export default function EndlessModePage() {
                                         <p className="trivia-challenge-note">
                                             One Diamond Per Correct Answer | {formatTriviaDisplayNumber(DAILY_DIAMOND_CAP)} Daily Maximum
                                         </p>
+
+                                        {trivia.showResult && verdict?.communitySplit && Number(verdict.communitySplit.totalAnswers) > 0 && (() => {
+                                            const split = verdict.communitySplit;
+                                            const totalAnswers = Number(split.totalAnswers) || 0;
+                                            const correctPct = Math.max(0, Math.min(100, Math.round(Number(split.correctPct) || 0)));
+                                            const pcts = Array.isArray(split.displayOptionPcts) ? split.displayOptionPcts : [];
+                                            return (
+                                                <div
+                                                    data-community-split="true"
+                                                    aria-label="Live Community Answer Split"
+                                                    style={{
+                                                        marginTop: '10px',
+                                                        padding: '10px 12px',
+                                                        borderRadius: '8px',
+                                                        border: '1px solid #243951',
+                                                        background: '#040d18',
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                        gap: '6px',
+                                                    }}
+                                                >
+                                                    <strong className="tc-ink--cyan" style={{ fontSize: '12px' }}>
+                                                        Field: {correctPct}% Correct ({totalAnswers} Answers)
+                                                    </strong>
+                                                    {pcts.length > 0 ? (
+                                                        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pcts.length}, minmax(0, 1fr))`, gap: '6px' }}>
+                                                            {pcts.map((pct, idx) => {
+                                                                const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                                                                return (
+                                                                    <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px' }}>
+                                                                        <span className="tc-ink--silver" style={{ fontWeight: 700 }}>
+                                                                            {String.fromCharCode(65 + idx)}: {clamped}%
+                                                                        </span>
+                                                                        <div style={{ height: '5px', borderRadius: '999px', background: '#0e2236', overflow: 'hidden' }} aria-hidden="true">
+                                                                            <div style={{ width: `${Math.max(4, clamped)}%`, height: '100%', background: '#1981ec' }} />
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+                                            );
+                                        })()}
 
                                         {trivia.showResult && verdict?.explanation && (
                                             <section className="trivia-challenge-explanation" aria-labelledby="endless-explanation-title">

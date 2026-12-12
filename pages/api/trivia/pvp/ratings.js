@@ -26,6 +26,7 @@ import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
 } from '../../../../src/lib/trivia/pvpReleaseControl.mjs';
+import { hasAuthCredentialHeader } from '../../../../src/lib/trivia/authCookieHelper.mjs';
 
 let cachedClient = null;
 function serviceClient() {
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
     }
     if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'trivia-pvp-ratings' })) return;
 
-    const hasAuthContext = Boolean(req.headers?.authorization || req.headers?.cookie);
+    const hasAuthContext = hasAuthCredentialHeader(req);
     res.setHeader('Vary', 'Authorization, Cookie');
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
@@ -91,11 +92,17 @@ export default async function handler(req, res) {
         const profileMap = new Map();
 
         if (userIds.length > 0) {
+            const chunks = [];
             for (let offset = 0; offset < userIds.length; offset += 50) {
-                const { data: profiles, error: profilesErr } = await sb
+                chunks.push(userIds.slice(offset, offset + 50));
+            }
+            const profileResults = await Promise.all(
+                chunks.map((chunk) => sb
                     .from('profiles')
                     .select('id, display_name, username, is_horse, status')
-                    .in('id', userIds.slice(offset, offset + 50));
+                    .in('id', chunk)),
+            );
+            for (const { data: profiles, error: profilesErr } of profileResults) {
                 if (profilesErr) {
                     console.warn('[trivia/pvp/ratings] profiles hydration failed:', profilesErr.code || profilesErr.message);
                     return res.status(503).json({ success: false, error: 'ratings_unavailable' });
@@ -173,15 +180,51 @@ export default async function handler(req, res) {
                                 }
                             }
                             computedRank = rankCursor;
-                        } else if (ownGamesPlayed > 0 && includeHorses) {
-                            // Compute competition rank (count of players strictly above ownElo + 1)
-                            // so ?limit=1 header badge requests still show the viewer's live rank.
-                            const { count: higherCount, error: rankErr } = await sb
+                        } else if (ownGamesPlayed > 0) {
+                            // Align viewer rank strictly with the same eligible account filter
+                            // used on the leaderboard (excluding deleted/missing profiles and,
+                            // when includeHorses=false, horse accounts).
+                            const { data: higherRows, error: rankErr } = await sb
                                 .from('trivia_pvp_ratings')
-                                .select('user_id', { count: 'exact', head: true })
-                                .gt('elo', ownElo);
-                            if (!rankErr && Number.isInteger(higherCount)) {
-                                computedRank = higherCount + 1;
+                                .select('user_id')
+                                .gt('elo', ownElo)
+                                .limit(1000);
+                            if (!rankErr && Array.isArray(higherRows)) {
+                                const higherIds = higherRows.map((r) => r.user_id).filter(Boolean);
+                                if (higherIds.length === 0) {
+                                    computedRank = 1;
+                                } else {
+                                    const missingHigherIds = higherIds.filter((id) => !profileMap.has(id));
+                                    if (missingHigherIds.length > 0) {
+                                        const higherChunks = [];
+                                        for (let offset = 0; offset < missingHigherIds.length; offset += 50) {
+                                            higherChunks.push(missingHigherIds.slice(offset, offset + 50));
+                                        }
+                                        const higherProfRes = await Promise.all(
+                                            higherChunks.map((chunk) => sb
+                                                .from('profiles')
+                                                .select('id, display_name, username, is_horse, status')
+                                                .in('id', chunk)),
+                                        );
+                                        for (const resChunk of higherProfRes) {
+                                            if (!resChunk.error && Array.isArray(resChunk.data)) {
+                                                for (const p of resChunk.data) {
+                                                    profileMap.set(p.id, p);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    let eligibleAbove = 0;
+                                    for (const hid of higherIds) {
+                                        const prof = profileMap.get(hid);
+                                        if (!prof) continue;
+                                        if (String(prof.status || '').toLowerCase() === 'deleted') continue;
+                                        if (/^deleted-/i.test(String(prof.username || ''))) continue;
+                                        if (!includeHorses && prof.is_horse === true) continue;
+                                        eligibleAbove += 1;
+                                    }
+                                    computedRank = eligibleAbove + 1;
+                                }
                             }
                         }
                         viewer = {

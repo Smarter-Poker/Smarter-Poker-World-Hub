@@ -10,6 +10,8 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaLeakProfileCard from '../../../src/components/trivia/TriviaLeakProfileCard';
+import TriviaReadinessCard from '../../../src/components/trivia/TriviaReadinessCard';
+import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
@@ -184,6 +186,7 @@ export default function TriviaStats() {
     const [pvpHistoryItems, setPvpHistoryItems] = useState([]);
     const [pvpViewerRating, setPvpViewerRating] = useState(null);
     const [upheldReportCount, setUpheldReportCount] = useState(0);
+    const [dueLeaksCount, setDueLeaksCount] = useState(0);
     const [ledgerCopiedNote, setLedgerCopiedNote] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -325,6 +328,26 @@ export default function TriviaStats() {
             supabase.removeChannel(channel);
         };
     }, [avatarLoading, avatarUser?.id, loadStats, reloadKey]);
+
+    useEffect(() => {
+        if (!userId || typeof window === 'undefined') {
+            setDueLeaksCount(0);
+            return undefined;
+        }
+        const refreshDue = () => {
+            const map = readSpacedRepetitionMap(userId);
+            const now = Date.now();
+            let count = 0;
+            for (const qid of Object.keys(map)) {
+                const meta = getQuestionBoxMeta(map, qid, now);
+                if (meta.isDue && !meta.isMastered) count += 1;
+            }
+            setDueLeaksCount(count);
+        };
+        refreshDue();
+        window.addEventListener('storage', refreshDue);
+        return () => window.removeEventListener('storage', refreshDue);
+    }, [userId]);
 
     useEffect(() => {
         if (!userId) {
@@ -542,6 +565,16 @@ export default function TriviaStats() {
                                                 <ul>{partialReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
                                             </section>
                                         ) : null}
+
+                                        <TriviaReadinessCard
+                                            dailyStreak={currentStreak}
+                                            dailyCompleted={mergedDailyPlayedDates.includes(today)}
+                                            eloTier={pvpViewerRating?.tier || (Number.isFinite(Number(pvpViewerRating?.elo)) ? eloTierForRating(Number(pvpViewerRating.elo)) : '')}
+                                            eloRating={pvpViewerRating?.elo ?? null}
+                                            dueLeaksCount={dueLeaksCount}
+                                            signedIn={Boolean(userId)}
+                                            trophyCount={nightlyCareer?.championships ?? null}
+                                        />
 
                                         <section
                                             className="trivia-progress-section trivia-streak-calendar-panel"
