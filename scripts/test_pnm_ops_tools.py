@@ -81,6 +81,12 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/api/og/plan-card" in url:
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/poker/tours" in url:
+                    return 200, {}, {"success": True, "data": [{"tour_code": f"T{i}", "tour_name": f"Tour {i}"} for i in range(15)]}
+                if "/api/poker/calendar-feed" in url:
+                    return 200, {"content-type": "text/calendar; charset=utf-8"}, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+                if "/api/poker/venues?state=NV&compact=1" in url:
+                    return 200, {"etag": 'W/"v-nv"'}, {"success": True, "data": [{"id": i, "name": f"NV Room {i}", "state": "NV"} for i in range(15)]}
                 if "/hub/poker-near-me/compare?format=md" in url:
                     return 200, {"content-type": "text/markdown; charset=utf-8"}, "# Compare US Poker Rooms Side By Side\n"
                 if "/api/poker/checkins" in url:
