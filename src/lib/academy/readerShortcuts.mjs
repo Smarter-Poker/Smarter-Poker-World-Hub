@@ -8,6 +8,7 @@
 
 export const READER_SHORTCUT_EVENTS = Object.freeze({
   VOICE: 'sp-academy-shortcut-voice',
+  REPLAY: 'sp-academy-shortcut-replay',
   COMMUTE: 'sp-academy-shortcut-commute',
 });
 
@@ -125,6 +126,9 @@ export function resolveReaderShortcut(
   }
   if (key === 'c' || key === 'C') {
     return 'toggle-commute';
+  }
+  if (key === 'r' || key === 'R') {
+    return 'replay-voice';
   }
   if (key === '?') {
     return 'ask';

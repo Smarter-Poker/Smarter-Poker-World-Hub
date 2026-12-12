@@ -953,13 +953,81 @@ function AcademyForReader({
       return undefined;
     }
 
+    const hasPendingOfflineQueue = (uid) => {
+      if (!uid || typeof window === 'undefined') return false;
+      try {
+        const raw = window.localStorage.getItem(`sp_academy_offline_completions_v1:${uid}`);
+        return Boolean(raw && raw !== '[]');
+      } catch {
+        return false;
+      }
+    };
+
+    const flushAllOfflineQueues = async (uid) => {
+      const legacy = await flushOfflineCompletionQueue(authedFetch, uid, () => getAuthUser()?.id);
+      let extraFlushed = 0;
+      let latestProgress = legacy.lastProgress;
+      if (!hasPendingOfflineQueue(uid)) {
+        return {
+          flushedCount: Number(legacy.flushedCount || 0),
+          lastProgress: latestProgress,
+        };
+      }
+      try {
+        const { flushOfflineCompletions } = await import('../../../../src/lib/academy/offlineCompletionQueue.mjs');
+        const c1 = await flushOfflineCompletions({
+          userId: uid,
+          courseType: 'course-1',
+          currentUserId: () => getAuthUser()?.id,
+          sendFn: (item) => authedFetch('/api/training/academy/lesson-complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              expectedUserId: uid,
+              lessonId: item.lessonId,
+              labCompleted: Boolean(item.payload?.labCompleted),
+              page: item.payload?.page,
+              answerIndex: item.payload?.answerIndex,
+            }),
+          }),
+        });
+        extraFlushed += Number(c1?.flushedCount || 0);
+        if (c1?.lastResult?.userId === uid) latestProgress = c1.lastResult;
+        const c2 = await flushOfflineCompletions({
+          userId: uid,
+          courseType: 'course-2',
+          currentUserId: () => getAuthUser()?.id,
+          sendFn: (item) => authedFetch('/api/training/academy/course2', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'complete',
+              expectedUserId: uid,
+              lessonId: item.lessonId,
+              page: item.payload?.page,
+              answerIndex: item.payload?.answerIndex,
+            }),
+          }),
+        });
+        extraFlushed += Number(c2?.flushedCount || 0);
+      } catch {
+        // Keep queued completions intact for retry on next online visit
+      }
+      return {
+        flushedCount: Number(legacy.flushedCount || 0) + extraFlushed,
+        lastProgress: latestProgress,
+      };
+    };
+
     (async () => {
       if (getAccessToken()) {
         try {
-          const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
-          if (active && user.id === getAuthUser()?.id && flushed.flushedCount > 0 && flushed.lastProgress?.userId === user.id) {
-            setProgress(flushed.lastProgress);
-            saveAcademyProgressCache(flushed.lastProgress, user.id);
+          const flushed = await flushAllOfflineQueues(user.id);
+          if (active && user.id === getAuthUser()?.id && flushed.flushedCount > 0) {
+            if (flushed.lastProgress?.userId === user.id) {
+              setProgress(flushed.lastProgress);
+              saveAcademyProgressCache(flushed.lastProgress, user.id);
+            }
             setSyncNotice(
               `Synced ${countLabel(flushed.flushedCount, 'Offline Lesson')} To Your Academy Progress.`
             );
@@ -970,6 +1038,8 @@ function AcademyForReader({
       }
       if (active && getAuthUser()?.id === user.id) {
         loadProgress(user);
+      } else if (active) {
+        setLoading(false);
       }
     })();
 
@@ -987,14 +1057,68 @@ function AcademyForReader({
       if (!user?.id || !getAccessToken()) return;
       try {
         const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
+        let extraFlushed = 0;
+        let latestProgress = flushed.lastProgress;
+        let hasQueued = false;
+        try {
+          const raw = window.localStorage.getItem(`sp_academy_offline_completions_v1:${user.id}`);
+          hasQueued = Boolean(raw && raw !== '[]');
+        } catch {
+          hasQueued = false;
+        }
+        if (hasQueued) {
+        try {
+          const { flushOfflineCompletions } = await import('../../../../src/lib/academy/offlineCompletionQueue.mjs');
+          const c1 = await flushOfflineCompletions({
+            userId: user.id,
+            courseType: 'course-1',
+            currentUserId: () => getAuthUser()?.id,
+            sendFn: (item) => authedFetch('/api/training/academy/lesson-complete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                expectedUserId: user.id,
+                lessonId: item.lessonId,
+                labCompleted: Boolean(item.payload?.labCompleted),
+                page: item.payload?.page,
+                answerIndex: item.payload?.answerIndex,
+              }),
+            }),
+          });
+          extraFlushed += Number(c1?.flushedCount || 0);
+          if (c1?.lastResult?.userId === user.id) latestProgress = c1.lastResult;
+          const c2 = await flushOfflineCompletions({
+            userId: user.id,
+            courseType: 'course-2',
+            currentUserId: () => getAuthUser()?.id,
+            sendFn: (item) => authedFetch('/api/training/academy/course2', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'complete',
+                expectedUserId: user.id,
+                lessonId: item.lessonId,
+                page: item.payload?.page,
+                answerIndex: item.payload?.answerIndex,
+              }),
+            }),
+          });
+          extraFlushed += Number(c2?.flushedCount || 0);
+        } catch {
+          // Leave queued items intact for retry
+        }
+        }
         if (getAuthUser()?.id !== user.id) return;
-        if (flushed.flushedCount > 0 && flushed.lastProgress?.userId === user.id) {
-          setProgress(flushed.lastProgress);
-          saveAcademyProgressCache(flushed.lastProgress, user.id);
+        const totalFlushed = Number(flushed.flushedCount || 0) + extraFlushed;
+        if (totalFlushed > 0) {
+          if (latestProgress?.userId === user.id) {
+            setProgress(latestProgress);
+            saveAcademyProgressCache(latestProgress, user.id);
+          }
           setSyncNotice(
-            `Synced ${countLabel(flushed.flushedCount, 'Offline Lesson')} To Your Academy Progress.`
+            `Synced ${countLabel(totalFlushed, 'Offline Lesson')} To Your Academy Progress.`
           );
-          return;
+          if (latestProgress?.userId === user.id) return;
         }
       } catch {
         // Fallback to normal progress reload

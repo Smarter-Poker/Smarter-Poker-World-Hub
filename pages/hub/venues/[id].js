@@ -3798,28 +3798,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                    <button
-                      type="button"
-                      data-testid="venue-nightly-filter-btn"
-                      aria-pressed={nightlyOnly ? 'true' : 'false'}
-                      onClick={() => setNightlyOnly((prev) => !prev)}
-                      style={{
-                        minHeight: '44px',
-                        padding: '0 12px',
-                        borderRadius: '8px',
-                        border: nightlyOnly ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
-                        background: nightlyOnly ? '#0369a1' : 'rgba(15, 23, 42, 0.82)',
-                        color: '#ffffff',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {nightlyOnly ? 'Nightly (5 PM+) Only' : 'Filter: Nightly (5 PM+)'}
-                    </button>
-                    <PrintScheduleButton label="Print Schedule" />
-                  </div>
                 </div>
                 <div className="empty-tournaments">
                   <p>{venueScheduleFreshnessCopy(venue.schedule_freshness, { readError: Boolean(venue.schedule_read_error) }).emptyMessage}</p>

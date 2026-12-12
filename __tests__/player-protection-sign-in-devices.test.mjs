@@ -43,9 +43,15 @@ async function stack({ user = { id: ME, email: 'claim@example.com' }, record, li
     const context = createRouteContext({ process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'unit-test', NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.invalid' } }, Date, Intl });
     const signInDevice = await loadModule('src/lib/security/signInDevice.mjs', { 'node:crypto': { default: nodeCrypto } }, context);
     const playerSessionAccess = await loadModule('src/lib/horses/playerSessionAccess.mjs', {}, context);
+    const authAnomalyAlerts = {
+        record2faFailureAndAlert: async () => ({ alerted: false, count: 0 }),
+        recordSignOutEverywhereAndAlert: async () => ({ alerted: false, events: [] }),
+        recordDeviceAccountSightingAndAlert: async () => ({ alerted: false, distinctAccounts: 0 }),
+    };
     const recordSignInDevice = await loadModule('src/lib/security/recordSignInDevice.mjs', {
         signInDevice,
         playerSessionAccess,
+        authAnomalyAlerts,
         notify: { notify: async (_db, args) => { calls.notices.push(args); return { ok: true, notificationId: 'n1', push: { sent: true } }; } },
         transactionalEmail: {
             isDeliverableAddress: (v) => typeof v === 'string' && v.includes('@'),
@@ -57,6 +63,7 @@ async function stack({ user = { id: ME, email: 'claim@example.com' }, record, li
         signInDevice,
         recordSignInDevice,
         mfaProofEpoch,
+        authAnomalyAlerts,
         functions: { waitUntil: (p) => { calls.deferred.push(p); } },
         serverAuth: { getServerUserWithFallback: async () => (user ? { user, error: null } : { user: null, error: 'No token', status: 401 }) },
         supabaseServerClient: { createClient: () => db },

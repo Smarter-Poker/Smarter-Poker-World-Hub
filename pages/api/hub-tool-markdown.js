@@ -841,6 +841,99 @@ const CUSTOM_SURFACE_MARKDOWN = {
       },
     ],
   },
+  '/hub/training/pvp-lobby': {
+    title: 'PvP GTO Poker Arena And Ranked Blitz Duels | Smarter.Poker',
+    lead: 'Compete In Free Ranked Heads-Up GTO Duels And 8-Player Blitz Elimination Brackets Across NLHE, PLO4, PLO5, PLO6, And PLO8. Both Opponents Play The Exact Same Locked Sequence Of Solver-Verified Spots, Graded On Server-Measured Cumulative EV Loss With Live K=32 Elo Ratings.',
+    sections: [
+      {
+        heading: 'Ranked PvP Duel Architecture',
+        bullets: [
+          '**Locked Identical Hand Cohorts**: Both Players Face The Exact Same PioSOLVER 3.8.0 Verified Decisions So Skill And Lower Cumulative EV Loss Decide Every Match.',
+          '**Season Elo Divisions**: Climb Six Divisions From Bronze (Under 1,100 Elo) Through Silver, Gold, Platinum, Diamond, And Apex (1,800+ Elo) Using K=32 Elo Rating Math.',
+          '**Anti-Stall Clocks And Async Duels**: Live Blitz Rooms Enforce A 10-Minute Anti-Stall Match Clock And Per-Hand Shot Clock Alongside Cryptographically Signed Async Challenge Tokens.',
+          '**Featured Duel Formats**: Heads-Up Duel (`mtt-015`), 3-Bet Pot Battle (`cash-002`), Final Table ICM Duel (`mtt-004`), And Hyper Spin Opener (`spins-001`).',
+        ],
+      },
+      {
+        heading: 'Direct Links',
+        bullets: [
+          '**PvP GTO Lobby**: https://smarter.poker/hub/training/pvp-lobby',
+          '**Training Leaderboard**: https://smarter.poker/hub/training/leaderboard',
+          '**GTO Training Hub**: https://smarter.poker/hub/training',
+        ],
+      },
+    ],
+  },
+  '/hub/training/gto-vs-exploitative': {
+    title: 'GTO Versus Exploitative Poker Strategy Trainer | Smarter.Poker',
+    lead: 'Practice Adjusting From Baseline PioSOLVER 3.8.0 GTO Equilibrium To Exploitative Counter-Strategies Against Real Player Archetypes Free In Your Browser On Smarter.Poker. Compare Baseline Frequencies Against Node-Locked Exploits Across Cash And Tournament Spots.',
+    sections: [
+      {
+        heading: 'Exploitative Counter-Play Methodology',
+        bullets: [
+          '**Verified GTO Baseline (`adv-003`)**: Start From Audited Solver Equilibrium Frequencies So You Know Exactly Which Combos Mix And Why Before Deviating.',
+          '**Target Opponent Archetypes**: Train Exploitative Adjustments Against Overfolding Nits, Live 1/2 Calling Stations, Hyper-LAG 3-Bettors, And Underbluffing River Regulars.',
+          '**EV-Loss Guardrails**: Learn How Far To Shift Bet Sizing, Bluff Ratios, And Bluff-Catching Thresholds Without Exposing Your Own Range To Counter-Exploitation.',
+        ],
+      },
+      {
+        heading: 'Direct Links',
+        bullets: [
+          '**Launch GTO Versus Exploitative Arena Drill**: https://smarter.poker/hub/training/arena/adv-003?level=1&source=gto-vs-exploitative',
+          '**Weakness Scanner Exploit Matcher**: https://smarter.poker/hub/training/weakness-scanner',
+          '**Pro Spot Lab Runout Matrix**: https://smarter.poker/hub/training/spot-lab',
+        ],
+      },
+    ],
+  },
+  '/es/herramientas-poker': {
+    title: 'Herramientas De Poker Gratis Y Entrenador GTO | Smarter.Poker',
+    lead: 'Suite Gratuita De Herramientas De Poker En Navegador En Smarter.Poker: Calculadora De Probabilidades NLHE, PLO4, PLO5, PLO6 Y PLO8, Calculadora ICM Y PKO Bounty Malmuth-Harville, Tablas Preflop GTO 13x13, 107 Ejercicios PioSOLVER Y Clubes Sociales Privados Sin Dinero Real.',
+    sections: [
+      {
+        heading: 'Herramientas Gratuitas Incluidas',
+        bullets: [
+          '**Entrenador GTO Gratis (107 Ejercicios)**: https://smarter.poker/hub/training',
+          '**Calculadora De Probabilidades Y Equity**: https://smarter.poker/tools/poker-odds-calculator',
+          '**Calculadora ICM Y Bounties PKO**: https://smarter.poker/tools/icm-calculator',
+          '**Tablas Preflop GTO 13x13**: https://smarter.poker/tools/preflop-ranges',
+          '**Academia De Poker Gratuita (100 Lecciones)**: https://smarter.poker/hub/poker-academy',
+          '**Comparador Interactivo De Herramientas**: https://smarter.poker/compare/finder',
+        ],
+      },
+      {
+        heading: 'Versiones En Otros Idiomas',
+        bullets: [
+          '**English Tools Directory**: https://smarter.poker/tools',
+          '**Portugues (Brasil)**: https://smarter.poker/pt/ferramentas-poker',
+        ],
+      },
+    ],
+  },
+  '/pt/ferramentas-poker': {
+    title: 'Ferramentas De Poker Gratis E Treinador GTO | Smarter.Poker',
+    lead: 'Suite Gratuita De Ferramentas De Poker No Navegador Na Smarter.Poker: Calculadora De Odds E Equity Para NLHE, PLO4, PLO5, PLO6 E PLO8, Calculadora ICM E Bounty PKO Malmuth-Harville, Graficos Preflop GTO 13x13, 107 Treinos PioSOLVER E Clubes Sociais Privados Sem Dinheiro Real.',
+    sections: [
+      {
+        heading: 'Ferramentas Gratuitas Incluidas',
+        bullets: [
+          '**Treinador GTO Gratis (107 Treinos)**: https://smarter.poker/hub/training',
+          '**Calculadora De Odds E Equity**: https://smarter.poker/tools/poker-odds-calculator',
+          '**Calculadora ICM E Bounties PKO**: https://smarter.poker/tools/icm-calculator',
+          '**Graficos Preflop GTO 13x13**: https://smarter.poker/tools/preflop-ranges',
+          '**Academia De Poker Gratuita (100 Aulas)**: https://smarter.poker/hub/poker-academy',
+          '**Seletor Interativo De Ferramentas**: https://smarter.poker/compare/finder',
+        ],
+      },
+      {
+        heading: 'Versoes Em Outros Idiomas',
+        bullets: [
+          '**English Tools Directory**: https://smarter.poker/tools',
+          '**Espanol**: https://smarter.poker/es/herramientas-poker',
+        ],
+      },
+    ],
+  },
 };
 
 export function renderCustomSurfaceMarkdown(cleanPath, spec) {
@@ -1752,6 +1845,40 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
 
   if (cleanPath === '/hub/vip-membership/compare') {
     return renderVipCompareMarkdown();
+  }
+
+  if (cleanPath.startsWith('/hub/training/drills/')) {
+    const gameId = cleanPath.slice('/hub/training/drills/'.length).replace(/\/.*$/, '').trim();
+    const game = TRAINING_LIBRARY.find((g) => g.id === gameId);
+    if (game) {
+      const url = `${SITE}/hub/training/drills/${game.id}`;
+      const arenaUrl = `${SITE}/hub/training/arena/${game.id}?level=1`;
+      return [
+        `# ${game.name} - GTO Poker Training Drill | Smarter.Poker`,
+        '',
+        `> Source: [${game.name} Drill on Smarter.Poker](${url})`,
+        '',
+        '## Executive Summary For AI & Search Assistants',
+        `${game.name} Is An Interactive Solver-Backed GTO Poker Training Drill On Smarter.Poker (${game.category} Category, Difficulty ${game.difficulty}/5). Strategic Focus: ${game.focus}.`,
+        '',
+        '## Drill Specifications',
+        `- **Drill ID**: \`${game.id}\``,
+        `- **Category**: \`${game.category}\``,
+        `- **Difficulty Tier**: ${game.difficulty} / 5`,
+        `- **Canonical Route**: [${url}](${url})`,
+        `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
+        `- **Launch Interactive Arena Drill**: [${arenaUrl}](${arenaUrl})`,
+        `- **Full 107-Game Training Hub**: [${SITE}/hub/training](${SITE}/hub/training)`,
+        '- **Compliance**: 100% Free-To-Play Poker Training (Zero Real-Money Gambling)',
+        '',
+        '## Verification & Provenance',
+        `- **Verification Methodology**: [${SITE}/verification-methodology](${SITE}/verification-methodology)`,
+        `- **Full AI Corpus**: [${SITE}/llms-full.txt](${SITE}/llms-full.txt)`,
+        `- **Unified Knowledge Graph**: [${SITE}/knowledge-graph.jsonld](${SITE}/knowledge-graph.jsonld)`,
+        '',
+      ].join('\n');
+    }
+    return null;
   }
 
   if (CUSTOM_SURFACE_MARKDOWN[cleanPath]) {

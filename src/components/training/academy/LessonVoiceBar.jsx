@@ -555,17 +555,31 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     }
   }
 
+  function replayFromStart() {
+    gestured = true;
+    const audio = audioRef.current;
+    if (audio && sourceRef.current === 'voice') {
+      try {
+        audio.currentTime = 0;
+      } catch {}
+    }
+    start();
+  }
+
   const shortcutControlsRef = useRef({});
-  shortcutControlsRef.current = { toggle, toggleCommuteMode };
+  shortcutControlsRef.current = { toggle, replayFromStart, toggleCommuteMode };
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onVoiceShortcut = () => shortcutControlsRef.current.toggle?.();
+    const onReplayShortcut = () => shortcutControlsRef.current.replayFromStart?.();
     const onCommuteShortcut = () => shortcutControlsRef.current.toggleCommuteMode?.();
     window.addEventListener('sp-academy-shortcut-voice', onVoiceShortcut);
+    window.addEventListener('sp-academy-shortcut-replay', onReplayShortcut);
     window.addEventListener('sp-academy-shortcut-commute', onCommuteShortcut);
     return () => {
       window.removeEventListener('sp-academy-shortcut-voice', onVoiceShortcut);
+      window.removeEventListener('sp-academy-shortcut-replay', onReplayShortcut);
       window.removeEventListener('sp-academy-shortcut-commute', onCommuteShortcut);
     };
   }, []);

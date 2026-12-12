@@ -14,7 +14,7 @@
  * ============================================================================
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AcademyCopy from '../../../src/components/training/academy/AcademyCopy';
 import referenceStyles from '../../../src/components/training/academy/AcademyReference.module.css';
 import Link from 'next/link';
@@ -25,10 +25,14 @@ import AcademyShellHeader from '../../../src/components/training/academy/Academy
 import lingoStyles from '../../../src/components/training/academy/LingoHub.module.css';
 import { loadPhraseManifest, playPhrase, stopPhrase } from '../../../src/lib/academy/phraseVoice.mjs';
 import {
+  LINGO_MASTERED_KEY,
   buildLingoDrillDeck,
   createDrillState,
   gradeDrillCard,
   phraseKey,
+  readMasteredLingoSlugs,
+  recordMasteredLingoSlug,
+  resolveLingoDrillShortcut,
   revealDrillCard,
 } from '../../../src/lib/academy/lingoDrill.mjs';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
@@ -50,22 +54,64 @@ export default function PokerAcademyBilingualLingoPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLang, setDisplayLang] = useState('bilingual');
   const [viewMode, setViewMode] = useState('browse');
+  const [unmasteredOnly, setUnmasteredOnly] = useState(false);
+  const [masteredSlugs, setMasteredSlugs] = useState([]);
   const [mounted, setMounted] = useState(false);
 
-  const drillDeck = useMemo(
+  const masteredSlugsRef = useRef([]);
+  masteredSlugsRef.current = masteredSlugs;
+  const masteredSet = useMemo(() => new Set(masteredSlugs), [masteredSlugs]);
+
+  const categoryDeck = useMemo(
     () => buildLingoDrillDeck(ACADEMY_LINGO, selectedCategory, { lessons: ALL_LESSONS }),
     [selectedCategory]
   );
-  const [drillState, setDrillState] = useState(() => createDrillState(drillDeck));
+  const categoryMasteredCount = useMemo(
+    () => categoryDeck.filter((card) => masteredSet.has(card.slug)).length,
+    [categoryDeck, masteredSet]
+  );
+  const [drillState, setDrillState] = useState(() => createDrillState(categoryDeck));
+
+  const startDrillSession = useCallback(
+    (onlyUnmastered, masteredList) => {
+      stopPhrase();
+      const deck = buildLingoDrillDeck(ACADEMY_LINGO, selectedCategory, {
+        lessons: ALL_LESSONS,
+        unmasteredOnly: onlyUnmastered,
+        masteredSlugs: masteredList,
+      });
+      setDrillState(createDrillState(deck));
+    },
+    [selectedCategory]
+  );
 
   useEffect(() => {
     setMounted(true);
+    const initial = readMasteredLingoSlugs();
+    masteredSlugsRef.current = initial;
+    setMasteredSlugs(initial);
+
+    const syncFromStorage = () => {
+      const next = readMasteredLingoSlugs();
+      masteredSlugsRef.current = next;
+      setMasteredSlugs(next);
+    };
+    const onStorage = (event) => {
+      if (!event || !event.key || event.key === LINGO_MASTERED_KEY) {
+        syncFromStorage();
+      }
+    };
+    window.addEventListener('sp-academy-bookmarks-updated', syncFromStorage);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('sp-academy-bookmarks-updated', syncFromStorage);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   useEffect(() => {
-    stopPhrase();
-    setDrillState(createDrillState(drillDeck));
-  }, [drillDeck]);
+    startDrillSession(unmasteredOnly, masteredSlugsRef.current);
+  }, [startDrillSession, unmasteredOnly]);
 
   // The recorded voice (public/academy/voice/phrases.json); playPhrase falls
   // back to the browser's speechSynthesis for a term with no recording yet.
@@ -78,6 +124,70 @@ export default function PokerAcademyBilingualLingoPage({
     if (!text) return;
     playPhrase({ key, lang, text, speechLang: lang === 'es' ? 'es-ES' : 'en-US' });
   }, []);
+
+  const handleGradeKnown = useCallback((slug) => {
+    stopPhrase();
+    if (slug) {
+      const nextMastered = recordMasteredLingoSlug(slug);
+      masteredSlugsRef.current = nextMastered;
+      setMasteredSlugs(nextMastered);
+      Promise.all([
+        import('../../../src/lib/authUtils'),
+        import('../../../src/lib/academy/studyNotesSync'),
+      ])
+        .then(([{ authedFetch, getAccessToken }, { syncAcademyExtendedState }]) => {
+          if (typeof getAccessToken === 'function' && getAccessToken()) {
+            syncAcademyExtendedState(
+              { lingoMastered: nextMastered },
+              { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
+            );
+          }
+        })
+        .catch(() => {});
+    }
+    setDrillState((prev) => gradeDrillCard(prev, 'known'));
+  }, []);
+
+  const handleGradeAgain = useCallback(() => {
+    stopPhrase();
+    setDrillState((prev) => gradeDrillCard(prev, 'again'));
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== 'drill') return undefined;
+    const onKeyDown = (event) => {
+      const modalOpen = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+      const card = drillState.currentCard;
+      const action = resolveLingoDrillShortcut(event, {
+        revealed: drillState.revealed,
+        done: drillState.done || !card,
+        modalOpen,
+      });
+      if (!action || !card) return;
+      event.preventDefault();
+      if (action === 'reveal') {
+        setDrillState((prev) => revealDrillCard(prev));
+      } else if (action === 'listen-term') {
+        speakTerm(phraseKey('lingo-term', card.slug), card.term, 'en');
+      } else if (action === 'listen-def') {
+        speakTerm(phraseKey('lingo', card.slug), card.shortDef, 'en');
+      } else if (action === 'known') {
+        handleGradeKnown(card.slug);
+      } else if (action === 'again') {
+        handleGradeAgain();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    viewMode,
+    drillState.revealed,
+    drillState.done,
+    drillState.currentCard,
+    speakTerm,
+    handleGradeKnown,
+    handleGradeAgain,
+  ]);
 
   const handleSwitchMode = useCallback((nextMode) => {
     stopPhrase();
@@ -419,11 +529,11 @@ export default function PokerAcademyBilingualLingoPage({
                       borderRadius: 6,
                       border:
                         selectedCategory === cat
-                          ? '1px solid #4ADE80'
+                          ? '1px solid #38BDF8'
                           : '1px solid rgba(148, 163, 184, 0.22)',
                       background:
-                        selectedCategory === cat ? 'rgba(16, 185, 129, 0.16)' : '#06101F',
-                      color: selectedCategory === cat ? '#86EFAC' : '#CBD5E1',
+                        selectedCategory === cat ? 'rgba(56, 189, 248, 0.18)' : '#06101F',
+                      color: selectedCategory === cat ? '#F8FAFC' : '#CBD5E1',
                       fontSize: 'var(--academy-detail)',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -460,9 +570,40 @@ export default function PokerAcademyBilingualLingoPage({
                     <strong style={{ fontSize: 'var(--academy-copy)', color: '#F8FAFC' }}>
                       Mastered {drillState.knownCount} Of {drillState.total}
                     </strong>
-                    <span style={{ fontSize: 'var(--academy-detail)', color: '#94A3B8', fontWeight: 700 }}>
-                      {selectedCategory} · {drillState.masteryPct}%
-                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                      {mounted && (
+                        <span
+                          data-lingo-saved-mastery="true"
+                          style={{ fontSize: 'var(--academy-detail)', color: '#BAE6FD', fontWeight: 700 }}
+                        >
+                          Saved Mastery: {categoryMasteredCount} Of {categoryDeck.length}
+                        </span>
+                      )}
+                      <span style={{ fontSize: 'var(--academy-detail)', color: '#94A3B8', fontWeight: 700 }}>
+                        {selectedCategory} · {drillState.masteryPct}%
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={unmasteredOnly}
+                        data-lingo-unmastered-toggle="true"
+                        onClick={() => setUnmasteredOnly((prev) => !prev)}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 12px',
+                          borderRadius: 6,
+                          border: unmasteredOnly
+                            ? '1px solid #38BDF8'
+                            : '1px solid rgba(148, 163, 184, 0.28)',
+                          background: unmasteredOnly ? 'rgba(56, 189, 248, 0.18)' : '#06101F',
+                          color: unmasteredOnly ? '#F8FAFC' : '#CBD5E1',
+                          fontSize: 'var(--academy-detail)',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Unmastered Only
+                      </button>
+                    </div>
                   </div>
                   <div
                     role="progressbar"
@@ -501,32 +642,53 @@ export default function PokerAcademyBilingualLingoPage({
                     }}
                   >
                     <h3 style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#F8FAFC' }}>
-                      Flashcard Drill Complete
+                      {unmasteredOnly && drillState.total === 0
+                        ? `All Terms In ${selectedCategory} Mastered`
+                        : 'Flashcard Drill Complete'}
                     </h3>
                     <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.55 }}>
-                      Mastered {drillState.knownCount} Of {drillState.total} Poker Terms In {selectedCategory} Across {drillState.reviewedCount} Reviews.
+                      {unmasteredOnly && drillState.total === 0
+                        ? `You Have Saved Mastery For Every Term In ${selectedCategory}. Practice The Full Category Anytime To Keep Recall Sharp.`
+                        : `Mastered ${drillState.knownCount} Of ${drillState.total} Poker Terms In ${selectedCategory} Across ${drillState.reviewedCount} Reviews.`}
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopPhrase();
-                          setDrillState(createDrillState(drillDeck));
-                        }}
-                        style={{
-                          minHeight: 44,
-                          padding: '0 16px',
-                          borderRadius: 6,
-                          border: 'none',
-                          background: '#00D4FF',
-                          color: '#06101F',
-                          fontSize: 'var(--academy-copy)',
-                          fontWeight: 900,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Practice Again
-                      </button>
+                      {unmasteredOnly && drillState.total === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setUnmasteredOnly(false)}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 16px',
+                            borderRadius: 6,
+                            border: 'none',
+                            background: '#00D4FF',
+                            color: '#06101F',
+                            fontSize: 'var(--academy-copy)',
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Practice Full Category Again
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startDrillSession(unmasteredOnly, masteredSlugsRef.current)}
+                          style={{
+                            minHeight: 44,
+                            padding: '0 16px',
+                            borderRadius: 6,
+                            border: 'none',
+                            background: '#00D4FF',
+                            color: '#06101F',
+                            fontSize: 'var(--academy-copy)',
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Practice Again
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleSwitchMode('browse')}
@@ -708,10 +870,7 @@ export default function PokerAcademyBilingualLingoPage({
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  stopPhrase();
-                                  setDrillState((prev) => gradeDrillCard(prev, 'known'));
-                                }}
+                                onClick={() => handleGradeKnown(card.slug)}
                                 style={{
                                   minHeight: 44,
                                   padding: '0 18px',
@@ -728,10 +887,7 @@ export default function PokerAcademyBilingualLingoPage({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  stopPhrase();
-                                  setDrillState((prev) => gradeDrillCard(prev, 'again'));
-                                }}
+                                onClick={handleGradeAgain}
                                 style={{
                                   minHeight: 44,
                                   padding: '0 18px',
@@ -749,6 +905,10 @@ export default function PokerAcademyBilingualLingoPage({
                             </div>
                           </div>
                         )}
+
+                        <p className={lingoStyles.drillKbdHint}>
+                          Shortcuts: Space Reveal · L Listen · 1 Got It · 2 Review Again
+                        </p>
                       </div>
                     );
                   })()
@@ -765,7 +925,14 @@ export default function PokerAcademyBilingualLingoPage({
                     >
                       <header>
                         <strong>{entry.term}</strong>
-                        <span>{entry.category}</span>
+                        <div className={lingoStyles.headerMeta}>
+                          {mounted && masteredSet.has(entry.slug) && (
+                            <span data-lingo-mastered="true" className={lingoStyles.masteredBadge}>
+                              Mastered
+                            </span>
+                          )}
+                          <span>{entry.category}</span>
+                        </div>
                       </header>
                       {(displayLang !== 'es' || !bi?.es?.shortDef) && (
                         <p lang="en">{displayLang === 'es' && <strong>English Definition · </strong>}<AcademyCopy text={entry.shortDef} /></p>

@@ -989,6 +989,9 @@ export default function LessonCanvas({
       } else if (action === 'toggle-voice') {
         event.preventDefault();
         window.dispatchEvent(new CustomEvent(READER_SHORTCUT_EVENTS.VOICE));
+      } else if (action === 'replay-voice') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent(READER_SHORTCUT_EVENTS.REPLAY));
       } else if (action === 'toggle-commute') {
         event.preventDefault();
         window.dispatchEvent(new CustomEvent(READER_SHORTCUT_EVENTS.COMMUTE));
@@ -1463,22 +1466,9 @@ export default function LessonCanvas({
         </button>
       </nav>
       {courseLang !== 'es' && (
-        <>
-          <style>{'@media (max-width: 600px) { .sp-academy-kbd-hint { display: none; } }'}</style>
-          <p
-            className="sp-academy-kbd-hint"
-            data-academy-kbd-hint="true"
-            style={{
-              margin: '2px 0 0',
-              fontSize: 12,
-              lineHeight: 1.4,
-              color: '#94A3B8',
-              textAlign: 'center',
-            }}
-          >
-            Shortcuts: Left / Right Turn Page · Space Listen · C Commute · ? Ask
-          </p>
-        </>
+        <p className={reader.kbdHint} data-academy-kbd-hint="true">
+          Shortcuts: Left / Right Turn Page · Space Listen · R Replay · C Commute · ? Ask
+        </p>
       )}
       {readerToolsHost && createPortal(<div className={reader.tools}>
         <details className={styles.disclosure}>

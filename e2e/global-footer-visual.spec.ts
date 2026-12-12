@@ -7,9 +7,11 @@ import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.
 import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
-// This file plants a fabricated session. Keep it off live Supabase Realtime.
+// This file plants a fabricated session. Keep it off live Supabase Realtime
+// and mark its Academy route visits synthetic so they never pollute production analytics.
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  await context.setExtraHTTPHeaders({ 'x-academy-synthetic-test': '1' });
 });
 
 const VIEWPORTS = [
@@ -128,6 +130,8 @@ const reachableRouteOverrides: Record<string, string> = {
   // Course 2 resolves only its authored unit and assessment ids; "sample" 404s.
   '/hub/training/academy/course-2/[unitId]': '/hub/training/academy/course-2/unit-a',
   '/hub/training/academy/course-2/exam/[examId]': '/hub/training/academy/course-2/exam/c2-unit-a',
+  // Public drill briefing landers resolve only canonical TRAINING_LIBRARY game IDs; "preflop-race" 404s.
+  '/hub/training/drills/[gameId]': '/hub/training/drills/bluff-catcher',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never

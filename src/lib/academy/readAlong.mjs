@@ -91,9 +91,15 @@ export function sentenceWeight(sentence) {
 const MIN_LETTERS_PER_SECOND = 5;
 const MAX_LETTERS_PER_SECOND = 40;
 
+// Bounded tolerance (ms) for cross-browser AAC decoder padding differences
+// (e.g. Safari/WebKit CoreAudio vs Chromium/ffprobe) so exact timings never
+// silently fall back to character estimation over a minor container rounding delta.
+const EXACT_TIMING_PADDING_TOLERANCE_MS = 120;
+
 function exactTimelineFromMs(exactTimings, count, durationSec) {
   if (!Array.isArray(exactTimings) || exactTimings.length !== count) return null;
-  const maxMs = durationSec * 1000 + 1e-6;
+  const durationMs = durationSec * 1000;
+  const maxMs = durationMs + EXACT_TIMING_PADDING_TOLERANCE_MS;
   const timeline = [];
   let prevEnd = 0;
   for (let i = 0; i < count; i++) {
@@ -105,7 +111,9 @@ function exactTimelineFromMs(exactTimings, count, durationSec) {
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
     if (startMs < 0 || endMs <= startMs || endMs > maxMs) return null;
     if (i > 0 && startMs < prevEnd) return null;
-    timeline.push({ start: startMs / 1000, end: endMs / 1000 });
+    const clampedEndMs = Math.min(endMs, durationMs);
+    if (clampedEndMs <= startMs) return null;
+    timeline.push({ start: startMs / 1000, end: clampedEndMs / 1000 });
     prevEnd = endMs;
   }
   return timeline;

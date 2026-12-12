@@ -43,6 +43,7 @@ import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
 import { signMfaProofToken } from '../../../../src/lib/mfaGate';
+import { record2faFailureAndAlert } from '../../../../src/lib/security/authAnomalyAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -132,6 +133,7 @@ export default async function handler(req, res) {
         }
         const row = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
         if (!row?.consumed) {
+            await record2faFailureAndAlert({ db: supabase, userId: user.id, method: 'backup_code', route: '/api/auth/mfa/challenge' });
             return res.status(400).json({ error: 'Invalid or already-used backup code' });
         }
     } else {
@@ -142,6 +144,7 @@ export default async function handler(req, res) {
         }
         const check = await checkSmsCode(supabase, resolved.phone, code, challengeId, { userId: user.id });
         if (!check.ok) {
+            await record2faFailureAndAlert({ db: supabase, userId: user.id, method: 'sms', route: '/api/auth/mfa/challenge' });
             const { ok, status, ...rest } = check;
             return res.status(status).json(rest);
         }

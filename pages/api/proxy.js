@@ -62,6 +62,82 @@ const CONFIG = {
 // branch of the handler).
 const PASSIVE_CONTENT_TYPE = /^\s*(?:image\/(?:jpeg|png|webp|avif|gif|bmp|x-icon|vnd\.microsoft\.icon)|audio\/[\w.+-]+|video\/[\w.+-]+|font\/[\w.+-]+|application\/(?:pdf|json)|text\/(?:plain|css))\s*(?:;|$)/i;
 const ACTIVE_CONTENT_SANDBOX = "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; frame-ancestors 'self'";
+const FALLBACK_HTML_CSP = "sandbox; default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; frame-ancestors 'self'";
+
+function isAllowedInternalHeaderOrigin(rawValue) {
+    if (!rawValue || typeof rawValue !== 'string') return false;
+    try {
+        const parsed = new URL(rawValue);
+        const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+        if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && (host === 'smarter.poker' || host === 'www.smarter.poker' || host === 'commander.smarter.poker' || host.endsWith('.smarter.poker'))) {
+            return true;
+        }
+        const isProd = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
+        if (!isProd && (parsed.protocol === 'http:' || parsed.protocol === 'https:') && (host === 'localhost' || host === '127.0.0.1')) {
+            return true;
+        }
+        return false;
+    } catch {
+        return false;
+    }
+}
+
+async function readResponseCappedBuffer(response, maxBytes) {
+    const declared = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+        try { await response.body?.cancel?.(); } catch { /* already closed */ }
+        const err = new Error('Response exceeds byte limit');
+        err.code = 'CONTENT_TOO_LARGE';
+        throw err;
+    }
+    if (response.body?.getReader) {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const buf = Buffer.isBuffer(value) ? value : Buffer.from(value);
+            total += buf.length;
+            if (total > maxBytes) {
+                await reader.cancel().catch(() => {});
+                const err = new Error('Response exceeds byte limit');
+                err.code = 'CONTENT_TOO_LARGE';
+                throw err;
+            }
+            chunks.push(buf);
+        }
+        return Buffer.concat(chunks, total);
+    }
+    const ab = await response.arrayBuffer();
+    const buf = Buffer.isBuffer(ab) ? ab : Buffer.from(ab);
+    if (buf.length > maxBytes) {
+        const err = new Error('Response exceeds byte limit');
+        err.code = 'CONTENT_TOO_LARGE';
+        throw err;
+    }
+    return buf;
+}
+
+async function readResponseCappedText(response, maxBytes) {
+    if (response.body?.getReader) {
+        const buf = await readResponseCappedBuffer(response, maxBytes);
+        return buf.toString('utf8');
+    }
+    const declared = Number(response.headers?.get?.('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+        const err = new Error('Response exceeds byte limit');
+        err.code = 'CONTENT_TOO_LARGE';
+        throw err;
+    }
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+        const err = new Error('Response exceeds byte limit');
+        err.code = 'CONTENT_TOO_LARGE';
+        throw err;
+    }
+    return text;
+}
 
 const USER_AGENTS = [
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -79,6 +155,9 @@ function checkProxyRate(ip) {
     const now = Date.now();
     const entry = proxyRateMap.get(ip);
     if (!entry || now - entry.start > PROXY_RATE_WINDOW) {
+        if (proxyRateMap.size >= 5000) {
+            proxyRateMap.delete(proxyRateMap.keys().next().value);
+        }
         proxyRateMap.set(ip, { start: now, count: 1 });
         return true;
     }
@@ -87,12 +166,13 @@ function checkProxyRate(ip) {
 }
 
 // Cleanup every 5 minutes
-setInterval(() => {
+const _cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const [k, v] of proxyRateMap) {
         if (now - v.start > PROXY_RATE_WINDOW) proxyRateMap.delete(k);
     }
 }, 300000);
+_cleanupTimer?.unref?.();
 
 /**
  * Main handler with comprehensive error handling
@@ -117,12 +197,12 @@ export default async function handler(req, res) {
           return res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many proxy requests. Please slow down.' });
       }
 
-      // Referer check — only allow requests originating from smarter.poker
+      // Referer/Origin check (D3-2): strictly parse hostname via URL (never substring match).
       const referer = req.headers.referer || req.headers.referrer || '';
       const origin = req.headers.origin || '';
-      const isInternalRequest = referer.includes('smarter.poker') || origin.includes('smarter.poker')
-          || referer.includes('localhost') || origin.includes('localhost')
-          || !referer; // Allow direct browser navigation (iframe src)
+      const hasValidOrigin = origin ? isAllowedInternalHeaderOrigin(origin) : true;
+      const hasValidReferer = referer ? isAllowedInternalHeaderOrigin(referer) : true;
+      const isInternalRequest = hasValidOrigin && hasValidReferer;
 
       if (!isInternalRequest) {
           return res.status(403).json({ error: 'FORBIDDEN', message: 'Proxy only available from smarter.poker' });
@@ -154,19 +234,18 @@ export default async function handler(req, res) {
               });
           }
 
-          // Block internal addresses (SSRF prevention). Redirect hops are
-          // checked with the same predicate inside fetchGuarded below.
-          if (!(await assertFetchableUrl(parsed))) {
+          // Enforce strict host allowlist, block private/loopback/metadata/IPv6-mapped
+          // ranges via DNS resolution, and validate every redirect hop in fetchGuarded.
+          if (!(await assertFetchableUrl(parsed, { requireAllowlist: true }))) {
               return res.status(403).json({
                   error: 'BLOCKED_HOST',
                   message: 'This host is not allowed'
               });
           }
-      } catch (e) {
+      } catch (_e) {
           return res.status(400).json({
               error: 'INVALID_URL',
-              message: 'Could not parse URL',
-              details: e.message
+              message: 'Could not parse URL'
           });
       }
 
@@ -220,7 +299,7 @@ export default async function handler(req, res) {
                       'Sec-Ch-Ua-Platform': '"macOS"',
                       'DNT': '1',
                   },
-              });
+              }, 5, { requireAllowlist: true, sameHostRedirects: true });
 
               clearTimeout(timeout);
 
@@ -235,20 +314,27 @@ export default async function handler(req, res) {
                   }
                   res.setHeader('Content-Type', 'text/html; charset=utf-8');
                   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+                  res.setHeader('X-Content-Type-Options', 'nosniff');
+                  res.setHeader('Content-Security-Policy', FALLBACK_HTML_CSP);
 
                   // Specialized fallback: Cardplayer blocks server fetches but their RSS feed provides full content.
-                  if (targetOrigin.includes('cardplayer.com')) {
+                  const normalizedTargetHost = imageTarget.hostname.toLowerCase().replace(/\.$/, '');
+                  if (normalizedTargetHost === 'cardplayer.com' || normalizedTargetHost.endsWith('.cardplayer.com')) {
+                      let rssTimeout;
                       try {
-                          const rssRes = await fetch("https://www.cardplayer.com/poker-news/feed", {
+                          const rssController = new AbortController();
+                          rssTimeout = setTimeout(() => rssController.abort(), CONFIG.TIMEOUT_MS);
+                          const rssRes = await fetchGuarded('https://www.cardplayer.com/poker-news/feed', {
+                              signal: rssController.signal,
                               headers: { 'User-Agent': 'SmarterPokerProxy/1.0' }
-                          });
+                          }, 3, { requireAllowlist: true, sameHostRedirects: true });
                           if (rssRes.ok) {
-                              const rssXml = await rssRes.text();
+                              const rssXml = await readResponseCappedText(rssRes, CONFIG.MAX_BODY_SIZE);
                               const slugMatch = targetUrl.split('/').pop().match(/^[0-9]+-(.+)$/);
                               const pureSlug = slugMatch ? slugMatch[1] : targetUrl.split('/').pop();
-                              
+
                               const items = rssXml.split('<item>');
-                              for(let i=1; i<items.length; i++) {
+                              for (let i = 1; i < items.length; i++) {
                                   const item = items[i];
                                   if (item.includes(pureSlug)) {
                                       const titleMatch = item.match(/<title><!\[CDATA\[([\s\S]*?)\]\]><\/title>/) || item.match(/<title>([\s\S]*?)<\/title>/);
@@ -260,6 +346,7 @@ export default async function handler(req, res) {
                               }
                           }
                       } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+                      finally { clearTimeout(rssTimeout); }
                   }
 
                   return res.status(200).send(buildBlockedFallback(targetUrl, response.status));
@@ -311,7 +398,6 @@ export default async function handler(req, res) {
           return res.status(502).json({
               error: 'FETCH_FAILED',
               message: 'Failed to fetch external content after retries',
-              details: lastError?.message,
               attempts: CONFIG.MAX_RETRIES
           });
       }
@@ -326,17 +412,9 @@ export default async function handler(req, res) {
               return res.status(502).json({ error: 'IMAGE_UNAVAILABLE', message: 'Publisher did not return an image' });
           }
 
-          // For non-HTML content, pass through directly
+          // For non-HTML content, stream-read with hard byte cap before forwarding
           if (!contentType.includes('text/html')) {
-              const buffer = await response.arrayBuffer();
-
-              // Size check
-              if (buffer.byteLength > CONFIG.MAX_BODY_SIZE) {
-                  return res.status(413).json({
-                      error: 'CONTENT_TOO_LARGE',
-                      message: `Content exceeds ${CONFIG.MAX_BODY_SIZE / 1024 / 1024}MB limit`
-                  });
-              }
+              const buffer = await readResponseCappedBuffer(response, CONFIG.MAX_BODY_SIZE);
 
               res.setHeader('Content-Type', contentType);
               // This answer is served from smarter.poker with the publisher's own
@@ -354,19 +432,11 @@ export default async function handler(req, res) {
               }
               res.setHeader('Cache-Control', 'public, max-age=3600');
               res.setHeader('X-Proxy-Source', targetOrigin);
-              return res.send(Buffer.from(buffer));
+              return res.send(buffer);
           }
 
-          // Get HTML content
-          let html = await response.text();
-
-          // Size check
-          if (html.length > CONFIG.MAX_BODY_SIZE) {
-              return res.status(413).json({
-                  error: 'CONTENT_TOO_LARGE',
-                  message: `HTML exceeds ${CONFIG.MAX_BODY_SIZE / 1024 / 1024}MB limit`
-              });
-          }
+          // Get HTML content with streaming byte cap
+          let html = await readResponseCappedText(response, CONFIG.MAX_BODY_SIZE);
 
           // Rewrite all URLs
           html = rewriteHtml(html, targetUrl, targetOrigin);
@@ -399,11 +469,16 @@ export default async function handler(req, res) {
           return res.send(html);
 
       } catch (error) {
-          console.warn('[Proxy] Processing error:', error);
+          if (error?.code === 'CONTENT_TOO_LARGE') {
+              return res.status(413).json({
+                  error: 'CONTENT_TOO_LARGE',
+                  message: `Content exceeds ${CONFIG.MAX_BODY_SIZE / 1024 / 1024}MB limit`
+              });
+          }
+          console.warn('[Proxy] Processing error:', error?.message || error);
           return res.status(500).json({
               error: 'PROCESSING_ERROR',
-              message: 'Failed to process proxied content',
-              details: error.message
+              message: 'Failed to process proxied content'
           });
       }
 
@@ -626,7 +701,11 @@ function buildArticleReaderView(title, content, originalUrl) {
     const safeTitle = escapeHtml(title);
     // content is trusted RSS HTML from cardplayer.com — allow it through
     // but sanitize any <script> tags as a safety measure
-    const safeContent = content.replace(/<script[\s\S]*?<\/script>/gi, '');
+    const safeContent = String(content || '')
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<(?:iframe|object|embed|svg|math)[\s\S]*?<\/(?:iframe|object|embed|svg|math)>/gi, '')
+        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/javascript\s*:/gi, '');
     return `<!DOCTYPE html>
 <html lang="en">
 <head>

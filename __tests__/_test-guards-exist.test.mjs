@@ -106,9 +106,11 @@ import './pnm-phase13-complete-platform.law.test.mjs';
 import './pnm-phase14-complete-platform.law.test.mjs';
 import './pnm-phase15-us-coverage-all-details.law.test.mjs';
 import './pnm-phase16-complete-platform.law.test.mjs';
+import './pnm-phase17-forensic-hardening.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
 import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
+import './phase13-24h-audit-hardening.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -156,6 +158,7 @@ import './pa-forensic-review-auth.law.test.mjs';
 import './pa-forensic-sandbox.law.test.mjs';
 import './bankroll-forensic-hardening.law.test.mjs';
 import './academy-w3-learner-ux.test.mjs';
+import './academy-w4-forensic-hardening.law.test.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -1621,6 +1624,8 @@ import './decoy-credentials.test.mjs';
 import './provider-account-watch.test.mjs';
 import './independent-security-review.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
+// Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
+import './wave3-routes-proxy-webhooks-redaction.test.mjs';
 // 2026-12-12 (Trivia Wave J 24-Hour Forensic Bug Hunt & Hardening): Postgrest thenable safety, 8 live SQL RPCs, OBS isolation, guest handoff, offline runner, unified SRS & PvP rematch.
 import './trivia-master-wave-j-forensic-hardening-20261212.test.mjs';
 import './trivia-master-wave-k-laws-20261212.test.mjs';

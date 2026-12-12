@@ -405,9 +405,9 @@ export default function AcademyStudyDataDrawer({
               style={{
                 padding: '10px 12px',
                 borderRadius: 6,
-                background: 'rgba(74, 222, 128, 0.12)',
-                border: '1px solid rgba(74, 222, 128, 0.38)',
-                color: '#86EFAC',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.42)',
+                color: '#BAE6FD',
                 fontSize: 12.5,
                 fontWeight: 700,
                 display: 'flex',
@@ -511,7 +511,7 @@ export default function AcademyStudyDataDrawer({
               }}
             >
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Globe size={14} color="#4ADE80" aria-hidden="true" />
+                <Globe size={14} color="#38BDF8" aria-hidden="true" />
                 <strong style={{ fontSize: 13.5, color: '#F8FAFC' }}>
                   Poker Lingo Language
                 </strong>
@@ -538,12 +538,12 @@ export default function AcademyStudyDataDrawer({
                         padding: '0 8px',
                         borderRadius: 6,
                         border: active
-                          ? '1px solid #4ADE80'
+                          ? '1px solid #00D4FF'
                           : '1px solid rgba(148, 163, 184, 0.28)',
                         background: active
-                          ? 'rgba(74, 222, 128, 0.16)'
+                          ? 'rgba(0, 212, 255, 0.16)'
                           : 'rgba(255, 255, 255, 0.04)',
-                        color: active ? '#86EFAC' : '#CBD5E1',
+                        color: active ? '#E0F2FE' : '#CBD5E1',
                         fontSize: 12.5,
                         fontWeight: 800,
                         cursor: 'pointer',
@@ -610,7 +610,7 @@ export default function AcademyStudyDataDrawer({
               </div>
               <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
                 <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>OFFLINE LESSONS</div>
-                <strong style={{ fontSize: 15, color: '#4ADE80' }}>
+                <strong style={{ fontSize: 15, color: '#38BDF8' }}>
                   {countLabel(stats.lessonCount, 'Cached Lesson')}
                 </strong>
               </div>
@@ -675,8 +675,8 @@ export default function AcademyStudyDataDrawer({
               style={{
                 padding: '9px 11px',
                 borderRadius: 6,
-                background: 'rgba(74, 222, 128, 0.08)',
-                border: '1px solid rgba(74, 222, 128, 0.28)',
+                background: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
                 fontSize: 12,
                 color: '#CBD5E1',
                 display: 'flex',
@@ -685,7 +685,7 @@ export default function AcademyStudyDataDrawer({
                 lineHeight: 1.45,
               }}
             >
-              <ShieldCheck size={15} color="#4ADE80" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+              <ShieldCheck size={15} color="#38BDF8" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
               <span>
                 Safe Storage Reset: Clearing Offline Packs Only Frees Browser Device Cache. Server Progress, Graduation Certificates, And Lifetime Diamond Milestones Are Untouched.
               </span>
@@ -725,13 +725,13 @@ export default function AcademyStudyDataDrawer({
               padding: 14,
               borderRadius: 8,
               background: '#06101F',
-              border: '1px solid rgba(74, 222, 128, 0.28)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
               display: 'grid',
               gap: 10,
             }}
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-              <Database size={16} color="#4ADE80" aria-hidden="true" />
+              <Database size={16} color="#38BDF8" aria-hidden="true" />
               <h3 id="study-drawer-export-h" style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#F8FAFC' }}>
                 Export Full Academy Study Data (JSON)
               </h3>
@@ -748,7 +748,7 @@ export default function AcademyStudyDataDrawer({
                   padding: '0 16px',
                   borderRadius: 6,
                   border: 'none',
-                  background: exportConfirmed ? '#4ADE80' : '#00D4FF',
+                  background: exportConfirmed ? '#38BDF8' : '#00D4FF',
                   color: '#06101F',
                   fontSize: 13.5,
                   fontWeight: 900,
