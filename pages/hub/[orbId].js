@@ -8,6 +8,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getOrbById } from '../../src/orbs/manifest/registry';
+import Custom404 from '../404';
 
 // God-Mode Stack
 import PageTransition from '../../src/components/transitions/PageTransition';
@@ -111,15 +112,30 @@ const ORB_METADATA = {
   },
 };
 
-// Unknown or retired worlds must not become simulated screens through this catch-all.
-export async function getServerSideProps({ params }) {
+// Unknown or retired worlds (including /hub/diamond-arena) must return HTTP 404
+// through the Pages Router Custom404 component rather than `{ notFound: true }`.
+// In Next.js 16 hybrid trees where `app/layout.js` exists, returning `{ notFound: true }`
+// from a Pages Router page resolves to App Router's `/_not-found` (`app/not-found.js`),
+// which streams per-request inline `self.__next_f.push(...)` RSC scripts that our
+// hash-only enforced `script-src` CSP blocks (`disposition=enforce, blocked=inline`).
+export async function getServerSideProps({ params, res }) {
   const key = String(params?.orbId || '').toLowerCase();
   const aliases = ['venues', 'poker', 'tours'];
-  return ORB_METADATA[key] || getOrbById(key) || aliases.includes(key)
-    ? { props: {} } : { notFound: true };
+  if (ORB_METADATA[key] || getOrbById(key) || aliases.includes(key)) {
+    return { props: {} };
+  }
+  if (res) res.statusCode = 404;
+  return { props: { notFoundPage: true } };
 }
 
-export default function OrbPage() {
+export default function OrbPage({ notFoundPage = false }) {
+  if (notFoundPage) {
+    return <Custom404 />;
+  }
+  return <OrbPageContent />;
+}
+
+function OrbPageContent() {
   const router = useRouter();
   const { orbId } = router.query;
   const [mounted, setMounted] = useState(false);

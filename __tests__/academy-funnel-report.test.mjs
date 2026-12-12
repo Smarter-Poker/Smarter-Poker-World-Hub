@@ -20,6 +20,7 @@ import * as questionBankMod from '../src/content/academy/questionBank.server.js'
 import * as funnelReportMod from '../src/lib/academy/academyFunnelReport.server.mjs';
 import * as entryExperimentMod from '../src/lib/academy/entryExperiment.mjs';
 import * as graduateFunnelMod from '../src/lib/academy/academyGraduateFunnel.server.mjs';
+import * as programHealthMod from '../src/lib/academy/academyProgramHealth.server.mjs';
 import {
   CONFUSING_MIN_ANSWERS,
   CONFUSING_MIN_REACHED,
@@ -307,6 +308,7 @@ function loadAdminApi() {
     if (spec.includes('academyFunnelReport.server')) return funnelReportMod;
     if (spec.includes('entryExperiment')) return entryExperimentMod;
     if (spec.includes('academyGraduateFunnel.server')) return graduateFunnelMod;
+    if (spec.includes('academyProgramHealth.server')) return programHealthMod;
     if (spec.includes('adminSecondFactor')) return { withAdminSecondFactor: (h) => h };
     if (spec.includes('apiSupabase')) return { getServiceSupabase: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };

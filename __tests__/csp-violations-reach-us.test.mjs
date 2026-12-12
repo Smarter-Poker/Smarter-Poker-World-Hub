@@ -194,26 +194,27 @@ test('script-src and style-src name the commander app proxied onto this origin',
         'script-src must name the exact host, never a wildcard over our subdomains');
 });
 
-// ── img-src is ENFORCED, not merely reported ───────────────────────────────
+// ── img-src is ENFORCED (Wave 3, 2026-12-12) ───────────────────────────────
+// All three 2026-09-30 signed-in blockers are fixed (lh3.googleusercontent.com
+// in IMAGE_SOURCES, ArticleCard link_image via newsImageUrl, self-hosted
+// Leaflet markers under public/vendor/leaflet) and overnight production
+// csp_violation_shapes confirmed the only missing host (connect.facebook.net).
 
-test('img-src stays out of the enforced policy until the signed-in surface is guarded', () => {
+test('img-src is enforced via the shared imgSrcPolicyDirective composed from imgSrcDirective()', async () => {
+    const { IMAGE_SOURCES } = await import('../src/lib/security/imageHosts.js');
+    assert.ok(IMAGE_SOURCES.includes('https://lh3.googleusercontent.com'), 'Google OAuth avatars are allowed');
+    assert.match(fs.readFileSync(path.join(process.cwd(), 'src/components/social/ArticleCard.jsx'), 'utf8'), /newsImageUrl\(metadata\.image\)/, 'ArticleCard proxies external link_image');
+    assert.match(CONFIG, /const imgSrcPolicyDirective =\s*\n?\s*`\$\{imgSrcDirective\(\)\}[^`]*https:\/\/connect\.facebook\.net/, 'imgSrcPolicyDirective wraps imgSrcDirective() and allows connect.facebook.net');
     const enforced = CONFIG.match(/const enforcedCsp = \[([\s\S]*?)\]\.join/);
     assert.ok(enforced, 'the enforced policy must exist');
-    assert.ok(!/imgSrcDirective\(\)/.test(enforced[1]),
-        'img-src was enforced on a sweep that never signed in. Measured afterwards: '
-        + '16 profiles carry an lh3.googleusercontent.com avatar from Google sign-in, '
-        + '187 of 187 social posts with a link_image were blocked, and the bankroll '
-        + 'map lost its Leaflet pins. It goes back when the signed-in surface is '
-        + 'guarded AND measured.');
-    assert.ok(!/["']img-src [^"']+["']/.test(enforced[1]),
-        'and never as a hand-written copy either');
+    assert.match(enforced[1], /\bimgSrcPolicyDirective\b/, 'img-src is enforced via the shared constant');
 });
 
-test('img-src is still reported, so the evidence keeps accumulating', () => {
+test('img-src is also kept in the report-only header so both policies agree', () => {
     const reportOnly = CONFIG.match(/const csp = \[([\s\S]*?)\]\.join/);
     assert.ok(reportOnly, 'the report-only policy must exist');
-    assert.match(reportOnly[1], /imgSrcDirective\(\)/,
-        'un-enforcing must not mean un-watching');
+    assert.match(reportOnly[1], /\bimgSrcPolicyDirective\b/,
+        'the report-only policy must share the identical img-src directive');
 });
 
 test('the enforced policy still says where to report, so a mistake is visible', () => {

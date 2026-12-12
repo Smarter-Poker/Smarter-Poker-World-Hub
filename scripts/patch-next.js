@@ -4,6 +4,10 @@ const {
   patchNextGoogleFontFetchResourceSource,
   patchNextGoogleFontLoaderSource,
 } = require('./next-google-font-loader-patch.cjs');
+const {
+  patchBaseServerSource,
+  patchCompiledProdServerSource,
+} = require('./next-pages-404-precedence-patch.cjs');
 
 console.log('🔧 Running Smarter.Poker Next.js Build-Time Patching Engine...');
 
@@ -317,5 +321,33 @@ for (const rel of [
     }
   } else {
     console.log('   ⚠️ manifests-singleton path not found, skipping patch 8.');
+  }
+}
+
+// ── 9. Prefer Pages Router /404 over App Router /_not-found (2026-12-12) ────
+// World Hub is a Pages Router app whose enforced hash-only CSP blocks App
+// Router's per-request inline `self.__next_f.push(...)` RSC scripts. In hybrid
+// Next 16 builds, `renderErrorToResponseImpl` checks App Router `/_not-found`
+// before `pages/404`, causing every Pages Router `{ notFound: true }` route
+// (such as `/hub/diamond-arena`) to trip enforced `script-src-elem` CSP blocks.
+// Check `pages/404` first (with try/catch fallback to `/_not-found`).
+for (const [rel, patcher] of [
+  ['../node_modules/next/dist/server/base-server.js', patchBaseServerSource],
+  ['../node_modules/next/dist/esm/server/base-server.js', patchBaseServerSource],
+  ['../node_modules/next/dist/compiled/next-server/server.runtime.prod.js', patchCompiledProdServerSource],
+]) {
+  const serverPath = path.resolve(__dirname, rel);
+  if (fs.existsSync(serverPath)) {
+    const result = patcher(fs.readFileSync(serverPath, 'utf8'));
+    if (result.changed) {
+      fs.writeFileSync(serverPath, result.source, 'utf8');
+      console.log(`   ✅ pages/404 precedence patched (${path.basename(rel)}).`);
+    } else if (result.status === 'already-patched') {
+      console.log(`   ✅ pages/404 precedence already patched (${path.basename(rel)}).`);
+    } else {
+      console.log(`   ⚠️ pages/404 precedence pattern not matched (${path.basename(rel)}: ${result.status}).`);
+    }
+  } else {
+    console.log(`   ⚠️ ${path.basename(rel)} not found, skipping patch 9.`);
   }
 }
