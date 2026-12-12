@@ -10,7 +10,7 @@
  * faster than real study. Signed-out players see nothing.
  */
 import { useEffect, useRef, useState } from 'react';
-import { authedFetch } from '../../lib/authUtils';
+import { authedFetch, getAccessToken } from '../../lib/authUtils';
 import at from '../../styles/training/analysis-tools.module.css';
 
 const PING_MS = 20000;
@@ -19,6 +19,7 @@ const ENDPOINT = '/api/training/chart-study';
 const CAPPED_REASONS = new Set(['daily_cap', 'monthly_cap', 'diamond_issuance_frozen']);
 
 async function send(body, keepalive = false) {
+    if (!getAccessToken()) return { signedOut: true };
     try {
         const res = await authedFetch(ENDPOINT, {
             method: 'POST',
