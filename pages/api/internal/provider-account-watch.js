@@ -39,7 +39,7 @@ export default async function handler(req, res) {
 
   const trigger = req.query?.trigger === 'on-demand' ? 'on-demand' : 'scheduled';
   try {
-    const { result, coverage, observed, events } = await runProviderAccountWatch({ trigger });
+    const { result, coverage, observed, events, coverageAlerts } = await runProviderAccountWatch({ trigger });
     return res.status(200).json({
       ok: true,
       trigger,
@@ -51,6 +51,7 @@ export default async function handler(req, res) {
       complete: coverage.complete,
       gaps: coverage.gaps,
       endpoints: coverage.endpoints,
+      coverage_alerts: coverageAlerts || { attempted: 0, recorded: 0 },
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: String(err?.message || err).slice(0, 300) });

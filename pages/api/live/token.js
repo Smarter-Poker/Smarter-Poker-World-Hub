@@ -9,14 +9,23 @@
  * Body: { room: string, identity: string, name?: string, broadcaster?: boolean }
  * Returns: { token: string, url: string }
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
+const LIVE_TOKEN_TTL_SECONDS = 7200; // 2 hours max short-lived grant
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = requireServiceRoleKey('live/token');
+    _supabase = createClient(url, key);
+  }
+  return _supabase;
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -37,12 +46,12 @@ export default async function handler(req, res) {
 
   if (!apiKey || !apiSecret || !livekitUrl) {
     return res.status(503).json({
-      error:
-        'LiveKit not configured - set LIVEKIT_API_KEY, LIVEKIT_API_SECRET, NEXT_PUBLIC_LIVEKIT_URL',
+      error: 'Live streaming is temporarily unavailable',
     });
   }
 
   try {
+    const supabase = getSupabase();
     // BUG-FIX-LIVE2-3a: anonymous viewers can watch public streams.
     // Previously this 401'd any unauthenticated user — even though
     // streams are public content. We now allow anon callers to get a
@@ -135,7 +144,7 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Not the broadcaster of this stream' });
       }
     } else if (guestInviteCode) {
-      isVerifiedGuest = streamRow.guest_invite_code === guestInviteCode;
+      isVerifiedGuest = secretMatches(String(guestInviteCode), String(streamRow.guest_invite_code || ''));
       if (!isVerifiedGuest) {
         return res.status(403).json({ error: 'Invalid guest invite code' });
       }
@@ -205,12 +214,14 @@ export default async function handler(req, res) {
     const at = new AccessToken(apiKey, apiSecret, {
       identity,
       name: String(displayName),
-      ttl: 28800, // BUG FIX: Increase from 3600 (1 hour) to 28800 (8 hours) to prevent unexpected stream drops
+      ttl: LIVE_TOKEN_TTL_SECONDS, // Short-lived 2h cap (clients refresh transparently)
     });
 
     at.addGrant({
       roomJoin: true,
       room: String(room),
+      roomAdmin: false,
+      roomList: false,
       canPublish: isVerifiedBroadcaster || isVerifiedGuest,
       canSubscribe: true,
       // BUG-FIX-LIVE2-3a: anon viewers can't send room data messages.
@@ -223,8 +234,10 @@ export default async function handler(req, res) {
     // v2 SDK: toJwt() returns a Promise — must await
     const token = await at.toJwt();
 
+    res.setHeader('Cache-Control', 'private, no-store');
     return res.json({ token, url: livekitUrl });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.error('[live/token] error:', err.message);
     return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }

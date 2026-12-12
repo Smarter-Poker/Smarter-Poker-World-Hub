@@ -20,6 +20,7 @@ import { readDeviceId, newDeviceId, deviceCookie, deviceKey, describeDevice, new
 import { sessionIdOf } from '../horses/playerSessionAccess.mjs';
 import { notify } from '../notify';
 import { sendTransactionalEmail, isDeliverableAddress } from '../email/transactionalEmail.mjs';
+import { recordDeviceAccountSightingAndAlert } from './authAnomalyAlerts.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 
@@ -119,8 +120,22 @@ export async function recordSignInDevice(db, { req, res, userId, token, isSignIn
             return { ok: false, notify: false, minted };
         }
         const shouldNotify = data.notify === true && Boolean(data.device_id);
-        if (shouldNotify) {
-            const work = deliverNewSignInNotice(db, { userId, deviceId: data.device_id, deviceLabel });
+        const shouldCheckAnomaly = isSignIn === true && Boolean(rawId);
+        if (shouldNotify || shouldCheckAnomaly) {
+            const work = (async () => {
+                const tasks = [];
+                if (shouldNotify) {
+                    tasks.push(deliverNewSignInNotice(db, { userId, deviceId: data.device_id, deviceLabel }));
+                }
+                if (shouldCheckAnomaly) {
+                    tasks.push(recordDeviceAccountSightingAndAlert({
+                        rawDeviceId: rawId,
+                        userId,
+                        deviceLabel,
+                    }));
+                }
+                await Promise.allSettled(tasks);
+            })();
             if (typeof defer === 'function') defer(work);
             else await work;
         }

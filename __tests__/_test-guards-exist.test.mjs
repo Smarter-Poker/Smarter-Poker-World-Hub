@@ -1620,3 +1620,5 @@ import './decoy-credentials.test.mjs';
 import './provider-account-watch.test.mjs';
 import './independent-security-review.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
+// Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
+import './wave3-routes-proxy-webhooks-redaction.test.mjs';
