@@ -184,7 +184,8 @@ test('4. jsDelivr stays narrowed to pinned jsQR 1.4.0 and no World Hub file load
   const enforced = parseDirectives(resolveHeadersFor(rules, '/hub').get('content-security-policy'));
   const scriptSrc = enforced.get('script-src');
   assert.ok(!scriptSrc.includes('https://cdn.jsdelivr.net'), 'bare cdn.jsdelivr.net origin must never return to script-src');
-  assert.ok(scriptSrc.includes('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'), 'only the pinned jsQR 1.4.0 file is allowed on jsDelivr');
+  assert.ok(scriptSrc.includes('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'), 'immutable jsQR 1.4.0 SRI file is allowed on jsDelivr');
+  assert.ok(scriptSrc.includes('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'), 'legacy jsQR 1.4.0 path stays allowed during Commander cutover');
 
   const thirdPartyDoc = read('docs/security/THIRD-PARTY-SCRIPTS.md');
   assert.match(thirdPartyDoc, /sha384-b5Ya4Bq3qCyz39m2ISh\+4DxjAIljdeFwK\/BsXLuj9gugaNwAcj\/ia15fxNZL9Nlx/);

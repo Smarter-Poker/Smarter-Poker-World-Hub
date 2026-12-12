@@ -1019,9 +1019,10 @@ const nextConfig = {
       // docs/security/THIRD-PARTY-SCRIPTS.md and
       // __tests__/third-party-scripts-are-inventoried.test.mjs keeps the two in
       // step. maps.googleapis.com and unpkg.com went (no loader left), and
-      // jsDelivr is narrowed to the ONE pinned file Club Commander's proxied
-      // player page loads (jsQR 1.4.0).
-      "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
+      // jsDelivr is narrowed to the pinned jsQR 1.4.0 file(s) Club Commander's
+      // proxied player page loads (jsQR.min.js + immutable jsQR.js with SHA-384
+      // SRI during Commander's cutover).
+      "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
       ...inlineScriptHashes(),
       ...CLUB_ARENA_INLINE_SCRIPT_HASHES,
     ].join(' ');

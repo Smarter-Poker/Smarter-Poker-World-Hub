@@ -29,7 +29,8 @@ test('the hosts removed on 2026-12-11 stay out of script-src, style-src and conn
     const scripts = directive('script-src');
     assert.ok(!scripts.includes('https://maps.googleapis.com'), 'Google Maps JS has no loader');
     assert.ok(!scripts.some((s) => s.startsWith('https://unpkg.com')), 'unpkg is not a script host');
-    assert.ok(!scripts.includes('https://cdn.jsdelivr.net'), 'jsDelivr is narrowed to one pinned file');
+    assert.ok(!scripts.includes('https://cdn.jsdelivr.net'), 'jsDelivr is narrowed to pinned jsQR 1.4.0 files only');
+    assert.ok(scripts.includes('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'));
     assert.ok(scripts.includes('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'));
     const styles = directive('style-src');
     assert.ok(!styles.some((s) => /unpkg\.com|cdn\.jsdelivr\.net/.test(s)));
