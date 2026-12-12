@@ -41,7 +41,6 @@ import {
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
-import PageTransition from '../../../../src/components/transitions/PageTransition';
 import AvatarContext from '../../../../src/contexts/AvatarContext';
 import { getAuthUser, getAccessToken, authedFetch } from '../../../../src/lib/authUtils';
 import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
@@ -111,6 +110,10 @@ const AcademySpotReport = dynamic(
   () => import('../../../../src/components/training/academy/AcademySpotReport'),
   { ssr: false }
 );
+
+// The static page wrapper matches PageTransition disableInitialAnimation
+// without shipping unused framer-motion JS in the Academy command center bundle.
+const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 const AcademyVideoLibrarySection = dynamic(
   () => import('../../../../src/components/training/academy/AcademyVideoLibrarySection'),
   { ssr: false }
@@ -1313,7 +1316,7 @@ function AcademyForReader({
   }, [pillars, selectedTrack, overallPct, progress, streakDays, currentDay]);
 
   return (
-    <PageTransition disableInitialAnimation>
+    <div style={STATIC_PAGE_STYLE}>
       <SEOHead
         title={seoTitle}
         description={seoDescription}
@@ -2421,7 +2424,7 @@ function AcademyForReader({
           }}
         />
       )}
-    </PageTransition>
+    </div>
   );
 }
 

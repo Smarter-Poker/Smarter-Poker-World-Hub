@@ -28,6 +28,7 @@ import './video-library-study.test.mjs';
 import './video-library-social-share.test.mjs';
 import './video-library-channels.test.mjs';
 import './video-library-channel-follow.test.mjs';
+import './academy-w3-bundle-split.test.mjs';
 import './video-library-phase5-delivery.test.mjs';
 import './video-library-recent-searches.test.mjs';
 import './video-library-live.test.mjs';

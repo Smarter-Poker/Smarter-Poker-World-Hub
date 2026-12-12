@@ -43,7 +43,6 @@ import AcademyReaderHeader from '../../../../../src/components/training/academy/
 import reader from '../../../../../src/components/training/academy/LessonReader.module.css';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
-import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { TableCard } from '../../../../../src/components/sandbox/TableCard';
 import { cardAccessibleName } from '../../../../../src/components/training/academy/cardAccessibleName.mjs';
 import {
@@ -59,7 +58,6 @@ import {
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
-import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../src/lib/academy/rewardReceipts.mjs';
 import { phaseExamPracticeCta } from '../../../../../src/lib/academy/phaseTableHandoff.mjs';
@@ -78,6 +76,45 @@ const AcademySpotReport = dynamic(
   () => import('../../../../../src/components/training/academy/AcademySpotReport'),
   { ssr: false }
 );
+
+// The static page wrapper matches PageTransition disableInitialAnimation
+// without shipping unused framer-motion JS in the exam bundle.
+const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
+
+// Glossary highlighting renders only inside post-grading explanations, so load
+// InlineLingoHighlighter on demand with an instant plain-text fallback.
+let examLingoHighlighter = null;
+let examLingoHighlighterLoading = null;
+function loadExamLingoHighlighter() {
+  if (examLingoHighlighter) return Promise.resolve(examLingoHighlighter);
+  examLingoHighlighterLoading ||= import('../../../../../src/components/training/academy/InlineLingoHighlighter').then(
+    (mod) => {
+      examLingoHighlighter = mod.default;
+      return examLingoHighlighter;
+    },
+    () => {
+      examLingoHighlighterLoading = null;
+      return null;
+    }
+  );
+  return examLingoHighlighterLoading;
+}
+
+function ExamExplanationText({ text }) {
+  const [Highlighter, setHighlighter] = useState(() => examLingoHighlighter);
+  useEffect(() => {
+    if (Highlighter) return undefined;
+    let live = true;
+    loadExamLingoHighlighter().then((loaded) => {
+      if (live && loaded) setHighlighter(() => loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, [Highlighter]);
+  if (Highlighter) return <Highlighter text={text} />;
+  return <span style={{ display: 'inline' }}>{text}</span>;
+}
 
 const AcademyTransferCheck = dynamic(() => import('../../../../../src/components/training/academy/AcademyTransferCheck'));
 
@@ -702,7 +739,7 @@ export default function AcademyExamPage() {
 
 
   return (
-    <PageTransition disableInitialAnimation>
+    <div style={STATIC_PAGE_STYLE}>
       <SEOHead
         title={`${assessment?.title || 'Academy Assessment'}: Zero-To-Hero Poker Academy`}
         description="Server-Graded Poker Academy Quiz & Phase Boss Exam inside Smarter.Poker Training Games."
@@ -1145,7 +1182,7 @@ export default function AcademyExamPage() {
                           </div>
                         )}
                         <div style={{ marginTop: 4, color: '#E2E8F0', lineHeight: 1.55 }}>
-                          <InlineLingoHighlighter text={r.explanation || ''} />
+                          <ExamExplanationText text={r.explanation || ''} />
                         </div>
                         {!r.isCorrect && reviewMeta && (
                           <AcademyTransferCheck key={r.questionId} lessonId={reviewMeta.id} />
@@ -1228,6 +1265,6 @@ export default function AcademyExamPage() {
           )}
         </main>
       </HubPageShell>
-    </PageTransition>
+    </div>
   );
 }
