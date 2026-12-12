@@ -2380,6 +2380,15 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         rm_inline = re.search(r'\b(unlimited\s+re-?entries|unlimited\s+rebuys|re-?entry|rebuy(?:\s*&\s*add-?on)?|freezeout)\b', plain_block, re.I)
         if rm_inline:
             inline_rebuy = rm_inline.group(1).strip()[:80]
+        inline_bounty = None
+        bm_inline = re.search(r'(?:\$(\d{2,5})\s*(?:bounty|ko|knockout|pko)\b|\b(?:bounty|ko|knockout)[:\s]*\$(\d{2,5})\b)', plain_block, re.I)
+        if bm_inline:
+            try:
+                bv = int(bm_inline.group(1) or bm_inline.group(2))
+                if 10 <= bv <= 25000:
+                    inline_bounty = bv
+            except ValueError:
+                pass
 
         for day in active:
             dk = f"{day}-{st}-{buyin}-{game}"
@@ -2393,6 +2402,7 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 late_reg=inline_late_reg,
                 struct_url=inline_struct_url,
                 rebuy_addon=inline_rebuy,
+                bounty=inline_bounty,
                 state=state,
                 quality="scraped_verified" if labelled else "scraped_inferred",
                 buyin_labelled=labelled)
