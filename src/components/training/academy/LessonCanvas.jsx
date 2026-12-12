@@ -47,6 +47,7 @@ import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
 import {
   READER_SHORTCUT_EVENTS,
+  hasOpenModalDialog,
   isInteractiveShortcutTarget,
   resolveReaderShortcut,
 } from '../../../lib/academy/readerShortcuts.mjs';
@@ -969,9 +970,7 @@ export default function LessonCanvas({
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onKeyDown = (event) => {
-      const modalOpen =
-        typeof document !== 'undefined' &&
-        Boolean(document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]'));
+      const modalOpen = hasOpenModalDialog();
       const state = shortcutStateRef.current;
       const action = resolveReaderShortcut(event, {
         modalOpen,
