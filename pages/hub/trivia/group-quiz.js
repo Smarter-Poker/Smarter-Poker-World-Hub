@@ -115,9 +115,13 @@ export default function GroupQuizPage() {
         });
     }, [creatorName, effectiveCreatorCount, groupTitle, seed, selectedTopics]);
 
-    const shareOrigin = typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'https://smarter.poker';
+    const [shareOrigin, setShareOrigin] = useState('https://smarter.poker');
+
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.location?.origin) {
+            setShareOrigin(window.location.origin);
+        }
+    }, []);
 
     const generatedShareUrl = useMemo(() => {
         if (!previewToken) return '';
@@ -268,15 +272,11 @@ export default function GroupQuizPage() {
         void handleCopyText(challengeText, setChallengeCopyNotice, 'Challenge Link Copied To Send Back To Your Group.');
     }, [correctCount, handleCopyText, questions.length, resolvedDeck?.config, shareOrigin]);
 
-    const pageTitle = isPlayerMode
-        ? `${resolvedDeck.config.title} | Group Poker Quiz`
-        : 'Challenge Your Poker Group | Custom Poker Trivia Quiz';
-
     return (
         <TriviaErrorBoundary pageName="Group Poker Quiz">
             <>
                 <SEOHead
-                    title={pageTitle}
+                    title="Challenge Your Poker Group Mini-Quiz"
                     description="Build And Share A Spoiler-Free 5- Or 10-Question Poker Trivia Quiz Across GTO, ICM, PLO, And Pot Odds With Your Poker Group."
                     canonical="/hub/trivia/group-quiz"
                 />
