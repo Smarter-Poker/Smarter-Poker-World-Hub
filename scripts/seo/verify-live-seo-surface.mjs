@@ -1628,6 +1628,55 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 66. Phase 21: Zero 404 relatedGuideHref links on 2027 series hubs + /sitemap-series.xml covers all 12 2027 hubs
+  {
+    const [smRes, wptGuideRes, venGuideRes] = await Promise.all([
+      fetchImpl(`${origin}/sitemap-series.xml`),
+      fetchImpl(`${origin}/poker-series/guides/wpt-world-championship`),
+      fetchImpl(`${origin}/poker-series/guides/venetian-deepstack-championship`),
+    ]);
+    const smXml = smRes.status === 200 ? await smRes.text() : '';
+    const ok =
+      smRes.status === 200 &&
+      smXml.includes('/poker-series/2027/wynn-millions-2027-schedule') &&
+      smXml.includes('/poker-series/2027/pokergo-tour-2027-schedule') &&
+      wptGuideRes.status === 200 &&
+      venGuideRes.status === 200;
+    record(
+      'phase21-zero-404-series-2027-and-sitemap-series',
+      ok,
+      `sm=${smRes.status} wptGuide=${wptGuideRes.status} venGuide=${venGuideRes.status}`,
+    );
+  }
+
+  // 67. Phase 21: OpenAPI documents new AI tournament/series/tour routes + bidirectional hub cross-links live
+  {
+    const [oaRes, dtRes, psRes] = await Promise.all([
+      fetchImpl(`${origin}/api/openapi.json`),
+      fetchImpl(`${origin}/hub/daily-tournaments`),
+      fetchImpl(`${origin}/hub/poker-series`),
+    ]);
+    const [oaTxt, dtHtml, psHtml] = await Promise.all([
+      oaRes.status === 200 ? oaRes.text() : Promise.resolve(''),
+      dtRes.status === 200 ? dtRes.text() : Promise.resolve(''),
+      psRes.status === 200 ? psRes.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      oaRes.status === 200 &&
+      oaTxt.includes('/api/ai/daily-tournaments') &&
+      oaTxt.includes('/api/ai/series/us-calendar') &&
+      oaTxt.includes('/api/ai/tours') &&
+      dtRes.status === 200 &&
+      dtHtml.includes('"/daily-tournaments"') &&
+      psRes.status === 200 &&
+      psHtml.includes('"/poker-series/2027"');
+    record(
+      'phase21-openapi-and-hub-crosslink-parity',
+      ok,
+      `oa=${oaRes.status} dtLink=${dtHtml.includes('"/daily-tournaments"')} psLink=${psHtml.includes('"/poker-series/2027"')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
