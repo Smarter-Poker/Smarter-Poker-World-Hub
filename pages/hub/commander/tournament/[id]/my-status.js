@@ -173,12 +173,27 @@ export default function MyTournamentStatus() {
     // Supabase Realtime - instant sync when tournament/player data changes
     useTournamentRealtime(id, fetchData);
 
-    // Fallback polling
+    // Fallback polling (paused while tab is hidden; catches up on foreground resume)
     useEffect(() => {
         if (!id) return;
         const _c = new AbortController();
-        const interval = setInterval(fetchData, 30000);
-        return () => { _c.abort(); clearInterval(interval); };
+        const interval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            fetchData();
+        }, 30000);
+        const handleVisibility = () => {
+            if (typeof document !== 'undefined' && !document.hidden) fetchData();
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibility);
+        }
+        return () => {
+            _c.abort();
+            clearInterval(interval);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibility);
+            }
+        };
     }, [id, fetchData]);
 
     // Check push notification status
