@@ -44,14 +44,18 @@ async function probePng(url) {
   return res.status === 200 && ct.includes('image/png') && buf.length >= 100 && buf.subarray(0, 4).equals(PNG_MAGIC);
 }
 
-async function probeApiTelemetry(url) {
+async function probeApiTelemetry(url, { maxBytes = null } = {}) {
   const start = Date.now();
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
-  await res.arrayBuffer();
+  const buf = await res.arrayBuffer();
+  const bytes = buf.byteLength;
   return {
     status: res.status,
     latencyMs: Date.now() - start,
+    bytes,
+    withinBudget: maxBytes ? bytes <= maxBytes : true,
     vercelCache: res.headers.get('x-vercel-cache') || null,
+    cacheControl: res.headers.get('cache-control') || null,
     hasEtag: Boolean(res.headers.get('etag')),
   };
 }
@@ -101,16 +105,18 @@ async function main() {
     }
   }
 
-  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, dailyTel, toursTel, seriesTel] = await Promise.all([
+  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, sitemapRes, dailyTel, toursTel, seriesTel, liveCountsTel] = await Promise.all([
     probePng(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`),
     probePng(`${origin}/api/og/passport-card?rooms=5&states=3`),
     probePng(`${origin}/api/og/plan-card?title=7PM%20Daily&venue=Bellagio&buyin=%24200`),
     probePng(`${origin}/api/og/plan-card?title=Weekend%20Grind&events=7PM%20Bellagio|9PM%20ARIA&format=mobile`),
     fetch(`${origin}/hub/poker-near-me/compare?format=md`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/api/poker/calendar-feed?venue_id=1828`, { signal: AbortSignal.timeout(15000) }),
-    probeApiTelemetry(`${origin}/api/poker/daily-tournaments?day=all`),
-    probeApiTelemetry(`${origin}/api/poker/tours?limit=100`),
-    probeApiTelemetry(`${origin}/api/poker/series?limit=100`),
+    fetch(`${origin}/sitemap_index.xml`, { signal: AbortSignal.timeout(15000) }),
+    probeApiTelemetry(`${origin}/api/poker/daily-tournaments?day=all`, { maxBytes: 2500000 }),
+    probeApiTelemetry(`${origin}/api/poker/tours?limit=100`, { maxBytes: 500000 }),
+    probeApiTelemetry(`${origin}/api/poker/series?limit=100`, { maxBytes: 1000000 }),
+    probeApiTelemetry(`${origin}/api/poker/live-tables?countsOnly=1`, { maxBytes: 120000 }),
   ]);
   const compareMdCt = (compareMdRes.headers.get('content-type') || '').toLowerCase();
   const compareMdText = await compareMdRes.text();
@@ -118,6 +124,9 @@ async function main() {
   const calCt = (calRes.headers.get('content-type') || '').toLowerCase();
   const calText = await calRes.text();
   const calendarFeedOk = calRes.status === 200 && calCt.includes('text/calendar') && calText.includes('BEGIN:VCALENDAR');
+  const sitemapText = await sitemapRes.text();
+  const sitemapIndexOk = sitemapRes.status === 200 && sitemapText.includes('<sitemapindex');
+  const payloadBudgetsOk = dailyTel.withinBudget && toursTel.withinBudget && seriesTel.withinBudget && liveCountsTel.withinBudget && liveCountsTel.status === 200;
 
   const report = {
     origin,
@@ -133,14 +142,17 @@ async function main() {
     planMobileOgOk,
     compareMdOk,
     calendarFeedOk,
+    sitemapIndexOk,
+    payloadBudgetsOk,
     apiTelemetry: {
       dailyTournaments: dailyTel,
       tours: toursTel,
       series: seriesTel,
+      liveTablesCountsOnly: liveCountsTel,
     },
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk) {
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !payloadBudgetsOk) {
     process.exit(1);
   }
 }

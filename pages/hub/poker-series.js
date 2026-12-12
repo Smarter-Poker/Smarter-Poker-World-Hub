@@ -1133,7 +1133,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                             key={series.series_uid || series.id || idx}
                                             className="tour-card-premium"
                                             bodyClassName="tour-card-premium__body"
-                                            style={{ cursor: detailUrl ? 'pointer' : 'default' }}
+                                            style={{ cursor: detailUrl ? 'pointer' : 'default', contentVisibility: 'auto', containIntrinsicSize: '320px' }}
                                             onClick={() => { if (detailUrl) router.push(detailUrl); }}
                                         >
                                             {/* Favorite Button */}
