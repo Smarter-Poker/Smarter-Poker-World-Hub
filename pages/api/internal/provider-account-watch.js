@@ -9,7 +9,7 @@
  * Reads the GitHub, Vercel and database account surface read-only with the
  * credentials this deployment already holds (src/lib/security/
  * providerAccountWatch.mjs) and hands one snapshot to
- * public.fn_provider_watch_observe (Club Arena migration 20261212000543),
+ * public.fn_provider_account_observe (Club Arena migration 20261212000543),
  * which keeps the baseline and raises Production Alerts for what is new,
  * changed or removed. The first run of each kind only records the baseline.
  *

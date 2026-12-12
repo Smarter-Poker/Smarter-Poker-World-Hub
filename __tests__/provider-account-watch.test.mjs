@@ -1,7 +1,7 @@
 // PROVIDER ACCOUNT WATCH (2026-12-11, security swarm item 2).
 //
 // The collectors read GitHub, Vercel and the database read-only and build one
-// snapshot for fn_provider_watch_observe (Club Arena 20261212000543, whose
+// snapshot for fn_provider_account_observe (Club Arena 20261212000543, whose
 // native proof shows the first run only baselines and every later change
 // alerts once). Pinned here: what each endpoint answer becomes (an item, a
 // complete kind, or a recorded gap naming the missing permission), that a
@@ -59,10 +59,10 @@ function fakeFetch({ githubAll = false, vercel = true, observe } = {}) {
       }
       return json(404, {});
     }
-    if (u.includes('/rest/v1/rpc/fn_provider_watch_database_roles')) {
+    if (u.includes('/rest/v1/rpc/fn_provider_account_database_roles')) {
       return json(200, [{ provider: 'supabase', kind: 'database-role', key: 'service_role', fingerprint: 'x', detail: {} }]);
     }
-    if (u.includes('/rest/v1/rpc/fn_provider_watch_observe')) {
+    if (u.includes('/rest/v1/rpc/fn_provider_account_observe')) {
       const body = JSON.parse(init.body);
       observe?.(body);
       return json(200, { run_id: 1, findings: 0, baselined: body.p_coverage.complete });

@@ -2,7 +2,7 @@
 //
 // Reads, READ-ONLY and with the credentials this deployment already holds,
 // what the accounts that own the platform look like today, and hands one
-// snapshot to public.fn_provider_watch_observe (Club Arena migration
+// snapshot to public.fn_provider_account_observe (Club Arena migration
 // 20261212000543), which compares it with a baseline and raises Production
 // Alerts for what is new, changed or removed. The first complete listing of
 // each kind is the baseline and alerts nothing.
@@ -19,7 +19,7 @@
 //   Supabase: the management API needs a personal access token
 //           (SUPABASE_ACCESS_TOKEN) that this deployment does not hold, so that
 //           endpoint is recorded as a gap; the database's own login and
-//           privilege surface is read through fn_provider_watch_database_roles.
+//           privilege surface is read through fn_provider_account_database_roles.
 //
 // Every endpoint's answer is recorded in the run's coverage. An endpoint the
 // credential cannot read is a recorded gap (with the permission it needs),
@@ -303,13 +303,13 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
 
   let roleItems = [];
   try {
-    roleItems = await supabaseRpc(supabase, 'fn_provider_watch_database_roles', {});
+    roleItems = await supabaseRpc(supabase, 'fn_provider_account_database_roles', {});
     coverage.endpoints['supabase:database-roles'] = 200;
     coverage.complete.push('supabase:database-role');
     coverage.alert_on_removal.push('supabase:database-role');
   } catch (err) {
     coverage.endpoints['supabase:database-roles'] = String(err.message).slice(0, 120);
-    coverage.gaps['supabase:database-role'] = 'fn_provider_watch_database_roles is not readable (migration 20261212000543 installed?)';
+    coverage.gaps['supabase:database-role'] = 'fn_provider_account_database_roles is not readable (migration 20261212000543 installed?)';
   }
   if (String(env.SUPABASE_ACCESS_TOKEN || '').trim()) {
     coverage.gaps['supabase:management'] = 'SUPABASE_ACCESS_TOKEN is set but this version does not read the management API yet';
@@ -317,7 +317,7 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
 
   const items = [...githubItems, ...vercel.items, ...(Array.isArray(roleItems) ? roleItems : [])].slice(0, 2000);
   const events = vercel.events.slice(0, 1000);
-  const result = await supabaseRpc(supabase, 'fn_provider_watch_observe', {
+  const result = await supabaseRpc(supabase, 'fn_provider_account_observe', {
     p_trigger: trigger, p_items: items, p_events: events, p_coverage: coverage,
   });
   return { result, coverage, observed: items.length, events: events.length };
