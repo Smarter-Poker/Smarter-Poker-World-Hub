@@ -1,4 +1,5 @@
 import { academyNavigationTitle, academyAssessmentTitle } from '../../../content/academy/es/navigation.mjs';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -12,6 +13,8 @@ import {
 } from '../../../lib/academy/entryExperiment.mjs';
 import styles from './AcademyCourseDesk.module.css';
 
+const AcademyCourseDeskExtras = dynamic(() => import('./AcademyCourseDeskExtras'), { ssr: false });
+
 function lessonPath(lesson) {
   return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
 }
@@ -22,7 +25,27 @@ const chapters = ACADEMY_PHASES.map(phase => {
   return { id: phase.id, start, end: start + count - 1 };
 });
 
-export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
+export default function AcademyCourseDesk({
+  lang = 'en',
+  signupWelcome = false,
+  continuation,
+  signedIn,
+  hasProgress,
+  loading,
+  readingPlacePending,
+  courseTransferPending,
+  onRetry,
+  highestUnlockedPhase,
+  onChooseChapter,
+  courseOrder,
+  userId = null,
+  accessToken = null,
+  completedLessonIds = [],
+  quizScores = {},
+  graduated = false,
+  placementCompleted = false,
+  onGuestCarryoverClaimed = null,
+}) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -110,6 +133,20 @@ export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, 
         </Link>}
       </section>
 
+      <AcademyCourseDeskExtras
+        section="growth"
+        signedIn={signedIn}
+        unknownProgress={unknownProgress}
+        courseTransferPending={courseTransferPending}
+        userId={userId}
+        accessToken={accessToken}
+        completedLessonIds={completedLessonIds}
+        quizScores={quizScores}
+        graduated={graduated}
+        placementCompleted={placementCompleted}
+        onGuestCarryoverClaimed={onGuestCarryoverClaimed}
+      />
+
       <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">
         <h2 id="academy-overview"><BookOpen size={22} aria-hidden="true" />Course Overview</h2>
         <section id="academy-jump" className={styles.jump} aria-label="Jump To Page">
@@ -139,6 +176,7 @@ export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, 
             </li>
           ))}
         </ol>
+        <AcademyCourseDeskExtras section="bridge" currentPhase={currentPhase} />
       </section>
     </>
   );

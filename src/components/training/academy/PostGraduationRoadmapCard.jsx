@@ -19,6 +19,9 @@ import {
   prepareClubArenaGraduationHandoff,
 } from '../../../lib/academy/graduationHandoff.mjs';
 import Course2EntryCard from './Course2EntryCard';
+import { DRILL_CTA_LABEL, getTrainingBridgeForPhase } from '../../../lib/academy/trainingBridge.mjs';
+
+const CHAPTER_BRIDGE_PHASES = [1, 2, 3, 4, 5];
 
 const PRACTICE_SESSION_PHASES = [1, 2, 3, 4];
 
@@ -461,7 +464,7 @@ export default function PostGraduationRoadmapCard({
                 }}
               >
                 <Play size={13} aria-hidden="true" />
-                <span>Launch Training Drill</span>
+                <span>{DRILL_CTA_LABEL}</span>
               </Link>
 
               <Link
@@ -492,6 +495,52 @@ export default function PostGraduationRoadmapCard({
           </div>
         ))}
       </div>
+
+      <nav
+        aria-label="Chapter Training Drills"
+        data-academy-roadmap-chapter-bridge=""
+        style={{
+          display: 'grid',
+          gap: 8,
+          padding: 12,
+          borderRadius: 8,
+          background: '#06101F',
+          border: '1px solid rgba(56, 189, 248, 0.28)',
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+          Chapter-Matched GTO Training Drills
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {CHAPTER_BRIDGE_PHASES.map((phaseNum) => {
+            const bridge = getTrainingBridgeForPhase(phaseNum);
+            return (
+              <Link
+                key={phaseNum}
+                href={bridge.drillHref}
+                prefetch={false}
+                style={{
+                  minHeight: 44,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  background: 'rgba(12, 85, 192, 0.2)',
+                  border: '1px solid rgba(92, 188, 255, 0.42)',
+                  color: '#E6F2FF',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span>Chapter {phaseNum}: {bridge.gameName}</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </section>
   );
 }

@@ -138,21 +138,204 @@ export function leakForHand(read) {
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+const STREET_ORDER = Object.freeze(['preflop', 'flop', 'turn', 'river']);
+const STREET_LABELS = Object.freeze({
+  preflop: 'Preflop',
+  flop: 'Flop',
+  turn: 'Turn',
+  river: 'River',
+});
+const ACTION_LABELS = Object.freeze({
+  sb: 'Small Blind',
+  small_blind: 'Small Blind',
+  bb: 'Big Blind',
+  big_blind: 'Big Blind',
+  ante: 'Ante',
+  straddle: 'Straddle',
+  post: 'Post Blind',
+  blind: 'Post Blind',
+  dead: 'Dead Blind',
+  check: 'Check',
+  call: 'Call',
+  bet: 'Bet',
+  raise: 'Raise',
+  all_in: 'All-In',
+  allin: 'All-In',
+  fold: 'Fold',
+  return: 'Uncalled Bet Returned',
+});
+
+function formatActionLabel(rawAction) {
+  const key = String(rawAction || '').trim().toLowerCase();
+  return ACTION_LABELS[key] || 'Act';
+}
+
+function safePlayedDate(hand) {
+  const raw = hand?.played_at ?? hand?.playedAt;
+  if (typeof raw !== 'string') return null;
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
+  return match ? match[1] : null;
+}
+
+function inferHeroPosition(actions, userId) {
+  const preflop = actions.filter((a) => String(a?.stage || '').toLowerCase() === 'preflop');
+  for (const a of preflop) {
+    if (a?.userId !== userId) continue;
+    const kind = String(a.action || '').toLowerCase();
+    if (kind === 'sb' || kind === 'small_blind') return 'Small Blind';
+    if (kind === 'bb' || kind === 'big_blind') return 'Big Blind';
+  }
+  const voluntaryActors = [];
+  for (const a of preflop) {
+    if (isForced(a)) continue;
+    if (typeof a?.userId !== 'string' || !a.userId) continue;
+    if (!voluntaryActors.includes(a.userId)) voluntaryActors.push(a.userId);
+  }
+  const idx = voluntaryActors.indexOf(userId);
+  if (idx === 0) return 'Early Position';
+  if (idx > 0 && idx === voluntaryActors.length - 1) return 'Late Position';
+  return 'Middle Position';
+}
+
+function mistakeSummaryForLeak(leakId, costBb) {
+  if (leakId === 'called-late') {
+    return `Hero Called A Late-Street Bet And Lost ${costBb} Big Blinds. Work Out The Pot Price Before Calling On The Turn Or River.`;
+  }
+  if (leakId === 'limped') {
+    return `Hero Limped Before The Flop Instead Of Raising Or Folding And Lost ${costBb} Big Blinds.`;
+  }
+  return `Hero Put Chips In Before The Flop In A Losing Spot And Lost ${costBb} Big Blinds. Tighten Your Starting Hands.`;
+}
+
+/**
+ * Build a compact, 100% anonymized replay object from a single slim hand row
+ * returned by public.academy_recent_holdem_hands. Contains ZERO user IDs,
+ * ZERO opponent names, ZERO hand UUIDs, and ZERO cards.
+ */
+export function buildAnonymizedSampleHand(hand, userId, leakId, read = null) {
+  if (!hand || typeof hand !== 'object' || !userId) return null;
+  const bigBlind = Number(hand.big_blind ?? hand.bigBlind);
+  if (!Number.isFinite(bigBlind) || bigBlind <= 0) return null;
+  const actions = Array.isArray(hand.actions) ? hand.actions : [];
+  if (actions.length === 0) return null;
+
+  const computedRead = read || readHandForPlayer(hand, userId);
+  if (!computedRead) return null;
+
+  const leak = COACHING_LEAKS[leakId] || COACHING_LEAKS['loose-entry'];
+  const lessonId = lessonIdForTopic(leak.topic);
+
+  const actorLabels = new Map();
+  let opponentSeq = 0;
+  const labelFor = (rawUid) => {
+    if (rawUid === userId) return 'Hero';
+    const key = typeof rawUid === 'string' && rawUid ? rawUid : '__unknown__';
+    if (!actorLabels.has(key)) {
+      opponentSeq += 1;
+      actorLabels.set(key, `Opponent ${opponentSeq}`);
+    }
+    return actorLabels.get(key);
+  };
+
+  let sbAmount = 0;
+  for (const a of actions) {
+    const kind = String(a?.action || '').toLowerCase();
+    if (kind === 'sb' || kind === 'small_blind') {
+      const amt = amountOf(a);
+      if (amt > 0) {
+        sbAmount = amt;
+        break;
+      }
+    }
+  }
+  const blindsLabel = sbAmount > 0 ? `Blinds ${sbAmount} / ${bigBlind}` : `Big Blind ${bigBlind}`;
+
+  const byStreet = new Map(STREET_ORDER.map((s) => [s, []]));
+  for (const a of actions) {
+    const stage = String(a?.stage || '').toLowerCase();
+    if (byStreet.has(stage)) byStreet.get(stage).push(a);
+  }
+
+  let potChips = 0;
+  const streets = [];
+  for (const streetKey of STREET_ORDER) {
+    const rawStreetActions = byStreet.get(streetKey);
+    if (!rawStreetActions || rawStreetActions.length === 0) continue;
+    const onStreet = new Map();
+    const displayActions = [];
+    for (const a of rawStreetActions) {
+      const kind = String(a?.action || '').toLowerCase();
+      const amount = amountOf(a);
+      const actorKey = typeof a?.userId === 'string' && a.userId ? a.userId : '__unknown__';
+      const before = onStreet.get(actorKey) || 0;
+      if (kind === 'return') {
+        potChips = Math.max(0, potChips - amount);
+      } else if (kind === 'ante' || a?.dead === true) {
+        potChips += amount;
+      } else if (STREET_TOTAL.has(kind)) {
+        const added = Math.max(0, amount - before);
+        potChips += added;
+        onStreet.set(actorKey, before + added);
+      } else {
+        potChips += amount;
+        onStreet.set(actorKey, before + amount);
+      }
+      displayActions.push({
+        actor: labelFor(a?.userId),
+        action: formatActionLabel(kind),
+        amountBb: amount > 0 ? round1(amount / bigBlind) : 0,
+      });
+    }
+    streets.push({
+      street: STREET_LABELS[streetKey],
+      streetKey,
+      potBb: round1(potChips / bigBlind),
+      actions: displayActions,
+    });
+  }
+
+  if (streets.length === 0) return null;
+
+  const costBb = round1(Math.max(0, -computedRead.netBb));
+  return {
+    playedDate: safePlayedDate(hand),
+    blindsLabel,
+    heroPosition: inferHeroPosition(actions, userId),
+    heroNetBb: round1(computedRead.netBb),
+    costBb,
+    leakId: Object.hasOwn(COACHING_LEAKS, leakId) ? leakId : 'loose-entry',
+    streets,
+    heroMistakeSummary: mistakeSummaryForLeak(leakId, costBb),
+    lessonTitle: getLessonMetaById(lessonId)?.title || leak.title,
+    lessonHref: lessonHrefForTopic(leak.topic),
+  };
+}
+
 /**
  * @returns {{ status: 'ready'|'not_enough_hands'|'no_clear_leak', handsAnalyzed,
- *            leak?: { id, title, advice, lessonTitle, lessonHref, costBb, hands } }}
+ *            leak?: { id, title, advice, lessonTitle, lessonHref, costBb, hands },
+ *            sampleHand?: { playedDate, blindsLabel, heroPosition, heroNetBb, costBb, leakId, streets, heroMistakeSummary, lessonTitle, lessonHref } | null }}
  */
 export function coachRecentHands(hands, userId) {
-  const reads = (Array.isArray(hands) ? hands : []).map((hand) => readHandForPlayer(hand, userId)).filter(Boolean);
-  const handsAnalyzed = reads.length;
+  const entries = (Array.isArray(hands) ? hands : [])
+    .map((hand) => {
+      const read = readHandForPlayer(hand, userId);
+      return read ? { hand, read } : null;
+    })
+    .filter(Boolean);
+  const handsAnalyzed = entries.length;
   if (handsAnalyzed < MIN_HANDS) return { status: 'not_enough_hands', handsAnalyzed, minHands: MIN_HANDS };
   const buckets = new Map();
-  for (const read of reads) {
-    const id = leakForHand(read);
+  for (const entry of entries) {
+    const id = leakForHand(entry.read);
     if (!id) continue;
-    const bucket = buckets.get(id) || { costBb: 0, hands: 0 };
-    bucket.costBb += -read.netBb;
+    const bucket = buckets.get(id) || { costBb: 0, hands: 0, worst: null };
+    const lossBb = -entry.read.netBb;
+    bucket.costBb += lossBb;
     bucket.hands += 1;
+    if (!bucket.worst || lossBb > -bucket.worst.read.netBb) {
+      bucket.worst = entry;
+    }
     buckets.set(id, bucket);
   }
   const order = Object.keys(COACHING_LEAKS);
@@ -163,6 +346,9 @@ export function coachRecentHands(hands, userId) {
   const [id, bucket] = ranked[0];
   const leak = COACHING_LEAKS[id];
   const lessonId = lessonIdForTopic(leak.topic);
+  const sampleHand = bucket.worst
+    ? buildAnonymizedSampleHand(bucket.worst.hand, userId, id, bucket.worst.read)
+    : null;
   return {
     status: 'ready',
     handsAnalyzed,
@@ -175,5 +361,6 @@ export function coachRecentHands(hands, userId) {
       costBb: round1(bucket.costBb),
       hands: bucket.hands,
     },
+    sampleHand,
   };
 }
