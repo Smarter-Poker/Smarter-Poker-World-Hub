@@ -22,6 +22,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyDurableRateLimit } from '../../../src/lib/apiRateLimit';
 import { raiseMfaProofEpoch } from '../../../src/lib/mfaProofEpoch';
 import { bearerToken, describeDevice } from '../../../src/lib/security/signInDevice.mjs';
+import { recordSignOutEverywhereAndAlert } from '../../../src/lib/security/authAnomalyAlerts.mjs';
 
 export const SIGN_OUTS_PER_HOUR = 5;
 
@@ -85,5 +86,6 @@ export default async function handler(req, res) {
     const raised = await raiseMfaProofEpoch(db, user.id);
     const proofsRevoked = raised?.ok === true;
     const audited = await audit(db, user.id, deviceLabel, 'revoked', { scope: 'global', second_factor_proofs_revoked: proofsRevoked });
+    await recordSignOutEverywhereAndAlert({ db, userId: user.id, deviceLabel });
     return res.status(200).json({ success: true, signedOutEverywhere: true, proofsRevoked, audited });
 }

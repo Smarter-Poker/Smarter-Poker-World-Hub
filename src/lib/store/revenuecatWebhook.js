@@ -28,6 +28,26 @@
 
 const { timingSafeEqual } = require('crypto');
 
+const MAX_TIMESTAMP_SKEW_SECONDS = 300;
+const MAX_EVENT_ID_LENGTH = 128;
+const MAX_EVENT_TYPE_LENGTH = 80;
+
+function isFreshOptionalTimestamp(rawTs, nowMs = Date.now()) {
+  if (rawTs === undefined || rawTs === null || rawTs === '') return true;
+  let tsMs = NaN;
+  if (typeof rawTs === 'number') {
+    tsMs = rawTs > 1e12 ? rawTs : rawTs * 1000;
+  } else if (typeof rawTs === 'string') {
+    const t = rawTs.trim();
+    if (!t) return true;
+    tsMs = /^\d+(?:\.\d+)?$/.test(t)
+      ? (Number(t) > 1e12 ? Number(t) : Number(t) * 1000)
+      : Date.parse(t);
+  }
+  if (!Number.isFinite(tsMs) || tsMs <= 0) return false;
+  return Math.abs(Math.floor((nowMs - tsMs) / 1000)) <= MAX_TIMESTAMP_SKEW_SECONDS;
+}
+
 /** Constant-time compare of the Authorization header against the configured value. */
 function isAuthorized(headerValue, configured) {
   if (!configured || typeof configured !== 'string' || configured.length < 16) return false;
@@ -71,7 +91,7 @@ function shapeEvent(body) {
  * tests share this logic; in the route it calls the RPC with the service role.
  * Returns { status, body }.
  */
-async function handleRevenueCatWebhook({ method, authorization, body, configuredAuth, settle }) {
+async function handleRevenueCatWebhook({ method, authorization, timestamp, body, configuredAuth, settle, nowMs = Date.now() }) {
   if (method !== 'POST') return { status: 405, body: { error: 'Method not allowed' } };
   if (!configuredAuth) {
     // Refusing loudly beats accepting silently: an unconfigured secret must
@@ -79,9 +99,18 @@ async function handleRevenueCatWebhook({ method, authorization, body, configured
     return { status: 503, body: { error: 'REVENUECAT_WEBHOOK_AUTH is not configured' } };
   }
   if (!isAuthorized(authorization, configuredAuth)) return { status: 401, body: { error: 'Unauthorized' } };
+  if (!isFreshOptionalTimestamp(timestamp, nowMs)) {
+    return { status: 401, body: { error: 'Stale or invalid webhook timestamp' } };
+  }
 
   const event = shapeEvent(body);
-  if (!event || !event.id || !event.type) return { status: 400, body: { error: 'Malformed event' } };
+  if (
+    !event
+    || !event.id
+    || !event.type
+    || event.id.length > MAX_EVENT_ID_LENGTH
+    || event.type.length > MAX_EVENT_TYPE_LENGTH
+  ) return { status: 400, body: { error: 'Malformed event' } };
 
   const result = await settle(event);
   if (!result || result.success !== true) {

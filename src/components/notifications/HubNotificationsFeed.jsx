@@ -234,6 +234,13 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     useEffect(() => () => clearLongPressTimer(), [clearLongPressTimer]);
 
+    // Auto-dismiss Undo bar after 8s so it does not linger across a session
+    useEffect(() => {
+        if (!undoMute) return;
+        const timer = setTimeout(() => setUndoMute(null), 8000);
+        return () => clearTimeout(timer);
+    }, [undoMute]);
+
     useEffect(() => {
         if (!actionSheetNotif && !showMutedManager) return;
         const onKeyDown = (e) => {

@@ -7,9 +7,11 @@ import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.
 import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
-// This file plants a fabricated session. Keep it off live Supabase Realtime.
+// This file plants a fabricated session. Keep it off live Supabase Realtime
+// and mark its Academy route visits synthetic so they never pollute production analytics.
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  await context.setExtraHTTPHeaders({ 'x-academy-synthetic-test': '1' });
 });
 
 const VIEWPORTS = [

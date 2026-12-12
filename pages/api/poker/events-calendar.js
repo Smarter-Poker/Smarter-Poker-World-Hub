@@ -713,10 +713,20 @@ async function handler(req, res) {
         }
 
         // Merge tournament_series rows not already represented in poker_series
-        const tsRows = (prefetchedTournamentSeriesResult && !prefetchedTournamentSeriesResult.__threw
-          && !prefetchedTournamentSeriesResult.error && !prefetchedTournamentSeriesResult.truncated)
-          ? (prefetchedTournamentSeriesResult.rows || [])
-          : [];
+        let tsRows = [];
+        if (prefetchedTournamentSeriesResult) {
+          if (prefetchedTournamentSeriesResult.__threw || prefetchedTournamentSeriesResult.error || prefetchedTournamentSeriesResult.truncated) {
+            sourceDegraded.series = true;
+            console.warn(
+              '[events-calendar] tournament_series incomplete:',
+              prefetchedTournamentSeriesResult.__threw?.message
+                || prefetchedTournamentSeriesResult.error?.message
+                || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`,
+            );
+          } else {
+            tsRows = prefetchedTournamentSeriesResult.rows || [];
+          }
+        }
         const seenSeriesUids = new Set(seriesRows.map(r => r.series_uid).filter(Boolean));
         const seenSeriesNameDates = new Set(
           seriesRows.map(r => `${String(r.series_name || r.short_name || '').toLowerCase().trim()}|${r.start_date || ''}`)
@@ -748,8 +758,8 @@ async function handler(req, res) {
             const sEnd = s.end_date || sStart;
             if (sEnd < rangeStartKey || sStart > rangeEndKey) continue;
 
-            const resolvedMax = s.buy_in_max != null ? s.buy_in_max : s.buy_in_min;
-            const resolvedMin = s.buy_in_min != null ? s.buy_in_min : s.buy_in_max;
+            const resolvedMax = s.buy_in_max ?? s.buy_in_min ?? s.main_event_buyin ?? null;
+            const resolvedMin = s.buy_in_min ?? s.buy_in_max ?? s.main_event_buyin ?? null;
             if (minBuyin && (resolvedMax || 0) < parseInt(minBuyin)) continue;
             if (maxBuyin && (resolvedMin || 0) > parseInt(maxBuyin)) continue;
 
@@ -809,7 +819,7 @@ async function handler(req, res) {
                 distance_mi: distanceMi,
                 latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
                 longitude: venueInfo?.longitude ? parseFloat(venueInfo.longitude) : null,
-                logo_url: s.logo_url || null,
+                logo_url: s.logo_url || venueInfo?.logo_url || null,
                 // Freshness contract (same pattern as daily tournaments):
                 // series data with no recent re-verification is flagged, not hidden.
                 last_verified: s.scrape_timestamp || null,

@@ -1460,6 +1460,58 @@ const nextConfig = {
           { key: 'Access-Control-Allow-Origin', value: 'https://smarter.poker' },
         ],
       },
+      // Club Commander routes rewritten onto smarter.poker/commander/* require
+      // Web Serial and WebUSB for front-desk hardware ID scanners (E-Seek M280v2,
+      // TokenWorks, USB-COM readers) and payment hardware. Keep usb=() / serial=()
+      // disabled on all other World Hub routes.
+      {
+        source: '/commander',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: [
+              'geolocation=(self)',
+              'microphone=(self)',
+              'camera=(self)',
+              'display-capture=(self)',
+              'payment=(self)',
+              'usb=(self)',
+              'serial=(self)',
+              'midi=()',
+              'magnetometer=()',
+              'gyroscope=()',
+              'accelerometer=()',
+              'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+            ].join(', '),
+          },
+        ],
+      },
+      {
+        source: '/commander/:path*',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: [
+              'geolocation=(self)',
+              'microphone=(self)',
+              'camera=(self)',
+              'display-capture=(self)',
+              'payment=(self)',
+              'usb=(self)',
+              'serial=(self)',
+              'midi=()',
+              'magnetometer=()',
+              'gyroscope=()',
+              'accelerometer=()',
+              'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+            ].join(', '),
+          },
+        ],
+      },
       // ─── CLUB ARENA CACHE POLICY (perf pass 2026-08-22) ─────────────────────
       //
       // ⚠ READ BEFORE EDITING ANYTHING BELOW: for `/hub/**`, THESE RULES DO

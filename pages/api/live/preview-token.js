@@ -5,13 +5,20 @@
  * but validates the room exists and is currently live.
  * Token is read-only (canPublish: false) with a 5-minute TTL.
  */
-import { createClient } from '@supabase/supabase-js';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
-const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-);
+let _supabase = null;
+function getSupabase() {
+    if (!_supabase) {
+        _supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL,
+            requireServiceRoleKey('live/preview-token')
+        );
+    }
+    return _supabase;
+}
 
 export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -29,6 +36,7 @@ export default async function handler(req, res) {
     }
 
     try {
+        const supabase = getSupabase();
         // SECURITY (Adversarial Pass 3): Validate the room exists and is actually live
         // Without this, attackers could spam the endpoint with arbitrary room IDs
         // and drain our LiveKit token quotas or join unlisted private rooms.
@@ -63,6 +71,8 @@ export default async function handler(req, res) {
             canSubscribe: true,
             canPublishData: false,
             roomCreate: false,
+            roomAdmin: false,
+            roomList: false,
         });
 
         const token = await at.toJwt();
@@ -82,6 +92,7 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         return res.json({ token, url: livekitUrl });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         console.error('[live/preview-token]', err.message);
         return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
     }

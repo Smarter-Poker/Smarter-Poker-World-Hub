@@ -281,3 +281,17 @@
   overflow-wrap: anywhere;
   hyphens: auto;
 }
+
+.kbdHint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #94a3b8;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .kbdHint {
+    display: none;
+  }
+}

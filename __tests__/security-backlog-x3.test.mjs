@@ -37,6 +37,7 @@ const src = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 const privateMedia = await import(join(ROOT, 'src/lib/messenger/privateMessengerMedia.mjs'));
 const privateFiles = await import(join(ROOT, 'src/lib/bankroll/privateFiles.mjs'));
+const uploadValidation = await import(join(ROOT, 'src/lib/security/uploadValidation.mjs'));
 
 function storageDouble(log) {
   return {
@@ -62,6 +63,7 @@ async function uploadUrl(body, { participants = [] } = {}) {
       apiErrorHandler: { reportApiError: () => {} },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { upload: {} } },
       privateMessengerMedia: privateMedia,
+      uploadValidation,
     },
     globals: { process: { env: { NEXT_PUBLIC_SUPABASE_URL: PROJECT, SUPABASE_SERVICE_ROLE_KEY: 'unit-test-service-key-0123456789' } } },
   });

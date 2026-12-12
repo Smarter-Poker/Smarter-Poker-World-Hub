@@ -239,13 +239,20 @@ test('all modified components and pages wire Wave 3 Lane C deliverables cleanly'
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(canvas, /resolveReaderShortcut/);
   assert.match(canvas, /READER_SHORTCUT_EVENTS\.VOICE/);
+  assert.match(canvas, /READER_SHORTCUT_EVENTS\.REPLAY/);
   assert.match(canvas, /READER_SHORTCUT_EVENTS\.COMMUTE/);
   assert.match(canvas, /\[data-ask-about-page\]/);
-  assert.match(canvas, /@media \(max-width: 600px\)/);
-  assert.match(canvas, /Shortcuts: Left \/ Right Turn Page · Space Listen · C Commute · \? Ask/);
+  assert.doesNotMatch(canvas, /<style>/, 'LessonCanvas avoids inline <style> tags for strict CSP compatibility');
+  assert.match(canvas, /reader\.kbdHint/);
+  assert.match(canvas, /Shortcuts: Left \/ Right Turn Page · Space Listen · R Replay · C Commute · \? Ask/);
+
+  const readerCss = read('src/components/training/academy/LessonReader.module.css');
+  assert.match(readerCss, /\.kbdHint\s*\{/);
+  assert.match(readerCss, /@media \(max-width: 600px\)/);
 
   const voiceBar = read('src/components/training/academy/LessonVoiceBar.jsx');
   assert.match(voiceBar, /sp-academy-shortcut-voice/);
+  assert.match(voiceBar, /sp-academy-shortcut-replay/);
   assert.match(voiceBar, /sp-academy-shortcut-commute/);
   assert.doesNotMatch(voiceBar, /readerShortcuts/, 'LessonVoiceBar stays free of extra imports');
 

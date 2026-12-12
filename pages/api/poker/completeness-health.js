@@ -43,18 +43,24 @@ export default async function handler(req, res) {
       dailiesWithGtdRes,
       dbToursRes,
       upcomingTourStopsRes,
-      upcomingSeriesRes,
+      upcomingSeriesEndDateRes,
+      upcomingSeriesNullEndRes,
+      upcomingTournamentSeriesEndDateRes,
+      upcomingTournamentSeriesNullEndRes,
       upcomingSeriesEventsRes,
     ] = await Promise.all([
-      supabase.from('poker_venues').select('id', { count: 'exact', head: true }).eq('is_active', true).in('venue_type', ['casino', 'card_room', 'poker_club', 'charity']),
-      supabase.from('poker_venues').select('id', { count: 'exact', head: true }).eq('is_active', true).eq('has_tournaments', true),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).not('starting_stack', 'is', null),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).not('level_duration_minutes', 'is', null),
-      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).gt('guaranteed', 0),
+      supabase.from('poker_venues').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').in('venue_type', ['casino', 'card_room', 'poker_club', 'charity']),
+      supabase.from('poker_venues').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').eq('has_tournaments', true),
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false'),
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').not('starting_stack', 'is', null),
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').not('level_duration_minutes', 'is', null),
+      supabase.from('venue_daily_tournaments').select('id', { count: 'exact', head: true }).eq('is_active', true).or('is_suppressed.is.null,is_suppressed.eq.false').gt('guaranteed', 0),
       supabase.from('tour_source_registry').select('id', { count: 'exact', head: true }).eq('is_active', true),
       supabase.from('tour_stop_events').select('id', { count: 'exact', head: true }).gte('start_date', today),
       supabase.from('poker_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').gte('end_date', today),
+      supabase.from('poker_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').is('end_date', null).gte('start_date', today),
+      supabase.from('tournament_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').gte('end_date', today),
+      supabase.from('tournament_series').select('id', { count: 'exact', head: true }).or('is_suppressed.is.null,is_suppressed.eq.false').is('end_date', null).gte('start_date', today),
       supabase.from('poker_events').select('id', { count: 'exact', head: true }).gte('start_date', today),
     ]);
 
@@ -67,7 +73,10 @@ export default async function handler(req, res) {
       dailiesWithGtdRes.error,
       dbToursRes.error,
       upcomingTourStopsRes.error,
-      upcomingSeriesRes.error,
+      upcomingSeriesEndDateRes.error,
+      upcomingSeriesNullEndRes.error,
+      upcomingTournamentSeriesEndDateRes.error,
+      upcomingTournamentSeriesNullEndRes.error,
       upcomingSeriesEventsRes.error,
     ].filter(Boolean);
 
@@ -82,6 +91,8 @@ export default async function handler(req, res) {
     const registryTours = Object.values(tourRegistry.tours || {});
     const activeRegistryTours = registryTours.filter((t) => t.is_active !== false);
     const activeDailies = activeDailiesRes.count || 0;
+    const upcomingPokerSeries = (upcomingSeriesEndDateRes.count || 0) + (upcomingSeriesNullEndRes.count || 0);
+    const upcomingTournamentSeries = (upcomingTournamentSeriesEndDateRes.count || 0) + (upcomingTournamentSeriesNullEndRes.count || 0);
 
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return res.status(200).json({
@@ -107,7 +118,8 @@ export default async function handler(req, res) {
         upcoming_tour_stop_events: upcomingTourStopsRes.count || 0,
       },
       series: {
-        upcoming_or_active_series: upcomingSeriesRes.count || 0,
+        upcoming_or_active_series: upcomingPokerSeries,
+        upcoming_or_active_tournament_series: upcomingTournamentSeries,
         upcoming_series_events: upcomingSeriesEventsRes.count || 0,
       },
     });

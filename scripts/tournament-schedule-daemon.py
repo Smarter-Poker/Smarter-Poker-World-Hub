@@ -5505,13 +5505,16 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
                             continue
                         fields = extract_pa_detail_rich(dhtml)
                         if fields:
-                            parent_tid = matched_rec.get("parent_tournament_id")
+                            family_id = matched_rec.get("parent_tournament_id") or matched_rec.get("id")
                             target_recs = [matched_rec]
-                            if parent_tid:
+                            if family_id:
                                 for sib in recs:
                                     if (
                                         sib.get("id") != matched_rec.get("id")
-                                        and sib.get("parent_tournament_id") == parent_tid
+                                        and (
+                                            sib.get("id") == family_id
+                                            or sib.get("parent_tournament_id") == family_id
+                                        )
                                     ):
                                         target_recs.append(sib)
                             for target_rec in target_recs:

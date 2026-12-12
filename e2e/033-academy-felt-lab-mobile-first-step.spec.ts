@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({
+  storageState: { cookies: [], origins: [] },
+  extraHTTPHeaders: { 'x-academy-synthetic-test': '1' },
+});
 
 test('Felt Lab keeps table play primary and guided practice discoverable on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

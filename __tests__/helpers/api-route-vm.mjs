@@ -256,6 +256,12 @@ export async function loadSmsStack({ env = {} } = {}) {
         frontDoor: { ...(await import('../../src/lib/security/frontDoor.mjs')) },
         // The one signing-key resolver every mint and verifier uses (2026-12-10).
         adminMfaProof: { ...(await import('../../src/lib/adminMfaProof.js')) },
+        // Auth & 2FA anomaly alerts (2026-12-12, wave 3).
+        authAnomalyAlerts: {
+            record2faFailureAndAlert: async () => ({ alerted: false, count: 0 }),
+            recordSignOutEverywhereAndAlert: async () => ({ alerted: false, events: [] }),
+            recordDeviceAccountSightingAndAlert: async () => ({ alerted: false, distinctAccounts: 0 }),
+        },
         transactionalEmail: {
             sendTransactionalEmail: async message => { emails.push(message); return { ok: true, id: 'mail-1' }; },
             isDeliverableAddress: value => typeof value === 'string' && value.includes('@'),
