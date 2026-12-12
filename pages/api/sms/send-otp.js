@@ -24,6 +24,8 @@ import {
     PRELUDE_VERIFY_MARKER,
 } from '../../../src/lib/phoneVerification.mjs';
 import { guardSmsSend, preludeSignalsFor } from '../../../src/lib/smsSendGuard.mjs';
+import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
+import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -107,6 +109,14 @@ export default async function handler(req, res) {
 
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
+      }
+
+      // ── Guard: Vercel BotID (front door, 2026-12-11) ───────────────────────
+      // A definite bot is refused before any counter or provider is touched.
+      // BotID unavailable: continue, because guardSmsSend below still applies
+      // its durable per-number, per-account and per-address caps.
+      if ((await botVerdictFor(req)).verdict === 'bot') {
+          return res.status(403).json({ success: false, error: FRONT_DOOR_MESSAGES.bot });
       }
 
       // ── Guard: provider configured (fail closed) ──────────────────────────

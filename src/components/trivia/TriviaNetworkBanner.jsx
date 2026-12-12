@@ -14,6 +14,8 @@ const RESTORED_TOAST_MS = 2500;
 export default function TriviaNetworkBanner({
     hasPendingRetry = false,
     isRetrying = false,
+    pendingCount = 0,
+    reconnecting = false,
     onRetryNow = null,
     onReconnect = null,
 }) {
@@ -82,21 +84,31 @@ export default function TriviaNetworkBanner({
         };
     }, []);
 
+    const safePendingCount = Math.max(0, Math.floor(Number(pendingCount) || 0));
+    const showQueuedReconnect = Boolean(reconnecting) || (!isOffline && safePendingCount > 0 && !hasPendingRetry);
     const showPending = !isOffline && Boolean(hasPendingRetry);
-    const shouldRender = isOffline || showPending || showRestored;
+    const shouldRender = isOffline || showQueuedReconnect || showPending || showRestored;
     if (!shouldRender) return null;
 
     const tone = isOffline
         ? 'offline'
-        : showPending
-            ? 'pending'
-            : 'restored';
+        : showQueuedReconnect
+            ? 'reconnecting'
+            : showPending
+                ? 'pending'
+                : 'restored';
 
     const message = isOffline
-        ? 'Connection Lost - Waiting To Reconnect. Your Answer Will Retry Automatically.'
-        : showPending
-            ? 'Your Answer Needs Confirmation. Tap Below To Retry Now.'
-            : 'Connection Restored';
+        ? (safePendingCount > 0
+            ? 'Reconnecting - Your Answer Is Queued Safely'
+            : 'Connection Lost - Waiting To Reconnect. Your Answer Will Retry Automatically.')
+        : showQueuedReconnect
+            ? (safePendingCount > 1
+                ? `Reconnecting - ${safePendingCount} Answers Are Queued Safely`
+                : 'Reconnecting - Your Answer Is Queued Safely')
+            : showPending
+                ? 'Your Answer Needs Confirmation. Tap Below To Retry Now.'
+                : 'Connection Restored';
 
     const borderColor = tone === 'restored'
         ? 'rgba(53, 217, 90, 0.45)'

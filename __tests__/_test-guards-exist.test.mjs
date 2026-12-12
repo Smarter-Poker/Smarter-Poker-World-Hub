@@ -755,6 +755,8 @@ import './a-venue-page-shares-its-own-card.test.mjs';
 // The Report-Only CSP can only graduate if its violations reach us, so the
 // reporting wiring and the endpoint that receives it are guarded here.
 import './csp-violations-reach-us.test.mjs';
+import './front-door-bot-and-abuse-blocking.test.mjs';
+import './third-party-scripts-are-inventoried.test.mjs';
 
 // Phase 8, discovery and the feed: topics are derived by one rule (mirrored
 // in src/lib/socialTopics.js), the feed API gains the Hands tab, the
@@ -847,6 +849,8 @@ const REQUIRED_TEST_FILES = [
     // it would silently un-protect the 2026-08-31 workers outage fix.
     '__tests__/openclaw-workers-secret.test.mjs',
     '__tests__/signup-hardening.test.mjs',
+    // Bot and fake-account blocking at the front door (BotID + durable caps + signup pass).
+    '__tests__/front-door-bot-and-abuse-blocking.test.mjs',
     '__tests__/build-2-deliverables.test.mjs',
     '__tests__/retired-error-provider.test.mjs',
     '__tests__/phase-3-deliverables.test.mjs',
@@ -1427,6 +1431,8 @@ import './world-hub-phase12-zero-retired-watch-404.law.test.mjs';
 import './trivia-nightly-start-batch-fill.law.test.mjs';
 // 2026-12-11: Deep-dive 100% Trivia QA audit, 1 PM Matinee parity, validator/curation gates, live a11y, Lobby discovery & Club Nights hardening laws.
 import './trivia-deep-audit-matinee-qa-hardening-laws-20261211.test.mjs';
+// 2026-12-12: Wave H master upgrade laws (DB indexes/telemetry/highlights/digest RPCs, PLO bank & SEO expansion, bracket tree, OBS overlay, spaced repetition, PvP rematch, guest handoff, RUM & preflight canary).
+import './trivia-master-wave-h-laws-20261211.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
 // rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
@@ -1490,6 +1496,8 @@ import './sms-codes-belong-to-the-account-that-asked.test.mjs';
 import './reddit-start-unproven-email-backfill-selection.test.mjs';
 // 2026-12-10 (WH-D2 route audit, n to z): the central reward door pays only the action it verifies itself.
 import './rewards-claim-pays-only-what-it-verifies.test.mjs';
+// 2026-12-11: Poker Academy Tier 2 exact read-along timestamps, Commute Mode, Course 2 parity, offline completion queue, and bundle lightening.
+import './academy-tier2-reader-sync-and-offline.test.mjs';
 // 2026-12-10 (WH-D2): no signed-in account can create or close a table, or place one in a club, through the legacy engine routes.
 import './engine-table-writes-are-retired.test.mjs';
 // 2026-12-10 (WH-D2): the article proxy sandboxes every content type that can run script.
@@ -1558,10 +1566,13 @@ import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
 import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
+import './world-hub-phase18-us-tournaments-tours-series.law.test.mjs';
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
 import './academy-seo-quick-check-and-digest.test.mjs';
+// 2026-12-11 (Academy Tier 3 Lane C): guest Lesson 1 carryover, World Hub resume bar, fast-track offer, GTO training bridge, and anonymized coaching hand replayer.
+import './academy-tier3-growth-and-coaching.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
@@ -1586,3 +1597,5 @@ test('every guard in __tests__ is reachable by CI', () => {
         orphans.join('\n  '),
     );
 });
+// Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
+import './provider-account-watch.test.mjs';

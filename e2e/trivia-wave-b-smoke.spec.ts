@@ -10,6 +10,9 @@ const TRIVIA_SMOKE_ROUTES = [
   '/hub/trivia/quiz/icm-bubble-basics',
   '/hub/trivia/quiz/pot-odds-and-equity',
   '/hub/trivia/quiz/river-bluff-catching',
+  '/hub/trivia/quiz/pot-limit-omaha-wraps-and-outs',
+  '/hub/trivia/group-quiz',
+  '/embed/trivia-live/00000000-0000-4000-8000-000000000000',
 ];
 
 const VIEWPORTS = [

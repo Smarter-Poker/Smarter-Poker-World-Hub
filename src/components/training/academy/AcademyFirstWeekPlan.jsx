@@ -32,15 +32,91 @@ function Cards({ label, cards }) {
   );
 }
 
+function CoachingHandReplayer({ sampleHand }) {
+  const streets = Array.isArray(sampleHand?.streets) ? sampleHand.streets : [];
+  const [streetIdx, setStreetIdx] = useState(0);
+
+  useEffect(() => {
+    setStreetIdx(0);
+  }, [sampleHand]);
+
+  if (!sampleHand || streets.length === 0) return null;
+  const clampedIdx = Math.min(streetIdx, streets.length - 1);
+  const current = streets[clampedIdx];
+  const canPrev = clampedIdx > 0;
+  const canNext = clampedIdx < streets.length - 1;
+
+  return (
+    <div className={ui.replayer} data-coaching-hand-replayer="" aria-label="Review Your Hand">
+      <div className={ui.replayerHead}>
+        <h4 className={ui.replayerTitle}>Review Your Hand</h4>
+        <div className={ui.replayerMeta}>
+          {sampleHand.blindsLabel && <span>{sampleHand.blindsLabel}</span>}
+          {sampleHand.heroPosition && <span>{sampleHand.heroPosition}</span>}
+          {sampleHand.playedDate && <span>{sampleHand.playedDate}</span>}
+          <span>Lost {sampleHand.costBb} BB</span>
+        </div>
+      </div>
+
+      <div className={ui.replayerStreetBar} role="status" aria-live="polite">
+        <strong>
+          Street {clampedIdx + 1} Of {streets.length} · {current.street}
+        </strong>
+        <span>Pot {current.potBb} BB</span>
+      </div>
+
+      <ol className={ui.replayerActions} aria-label={`${current.street} Actions`}>
+        {current.actions.map((entry, idx) => (
+          <li
+            key={`${current.streetKey}-${idx}`}
+            className={ui.replayerActionRow}
+            data-actor-hero={entry.actor === 'Hero' ? 'true' : undefined}
+          >
+            <span className={ui.replayerActor}>{entry.actor}</span>
+            <span className={ui.replayerMove}>
+              {entry.action}
+              {entry.amountBb > 0 ? ` ${entry.amountBb} BB` : ''}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {sampleHand.heroMistakeSummary && (
+        <p className={ui.replayerSummary}>{sampleHand.heroMistakeSummary}</p>
+      )}
+
+      <div className={ui.replayerControls}>
+        <button
+          type="button"
+          className="sd-button"
+          disabled={!canPrev}
+          onClick={() => setStreetIdx((idx) => Math.max(0, idx - 1))}
+        >
+          Previous Street
+        </button>
+        <button
+          type="button"
+          className="sd-button sd-primary"
+          disabled={!canNext}
+          onClick={() => setStreetIdx((idx) => Math.min(streets.length - 1, idx + 1))}
+        >
+          Next Street
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Coaching({ coaching }) {
   if (!coaching) return null;
   if (coaching.status === 'ready' && coaching.leak) {
-    const { leak } = coaching;
+    const { leak, sampleHand } = coaching;
     return (
       <div className={ui.coach} data-first-week-coaching="ready">
         <h3>Your Coach: {leak.title}</h3>
         <p>In Your Last {coaching.handsAnalyzed} Hold'em Hands At Club Arena, This Cost You About {leak.costBb} Big Blinds Across {countLabel(leak.hands, 'Hand')}.</p>
         <p>{leak.advice}</p>
+        {sampleHand && <CoachingHandReplayer sampleHand={sampleHand} />}
         {leak.lessonHref && <div className={ui.actions}><Link className="sd-button" href={leak.lessonHref}>Review: {leak.lessonTitle}</Link></div>}
       </div>
     );

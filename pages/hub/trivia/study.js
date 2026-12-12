@@ -35,6 +35,13 @@ import {
     saveStudySrsState,
     toggleStudyBookmark,
 } from '../../../src/lib/trivia/studySpacedRepetition.mjs';
+import {
+    countDueSpacedReviews,
+    getQuestionBoxMeta,
+    readSpacedRepetitionMap,
+    recordSpacedReviewOutcome,
+    sortStudyItemsBySpacedDue,
+} from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { buildSpoilerFreeSpotShareText } from '../../../src/lib/trivia/referralAttribution.mjs';
 import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill';
@@ -50,6 +57,16 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 const DRILL_QUESTION_LIMIT = 10;
+const OMAHA_PLO_FILTER_ID = 'omaha_plo';
+const OMAHA_PLO_MATCH_RE = /\b(?:plo|omaha|pot[\s-]?limit\s+omaha|four[\s-]?card|wrap\s+draw)\b/i;
+
+function isOmahaPloStudyItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    const cat = String(item.category || '').toLowerCase();
+    if (cat === 'omaha_plo' || cat.includes('plo') || cat.includes('omaha')) return true;
+    const text = `${String(item.question || '')} ${String(item.explanation || '')}`;
+    return OMAHA_PLO_MATCH_RE.test(text);
+}
 const REVENGE_QUEUE_STORAGE_KEY = 'sp.trivia.revenge-queue.v1';
 const REVENGE_REVIEW_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
 const REVENGE_MASTERY_TARGET = 2;
@@ -181,6 +198,8 @@ export default function TriviaStudyDeck() {
     const [isFlipped, setIsFlipped] = useState(false);
     const [masteredIds, setMasteredIds] = useState([]);
     const [srsState, setSrsState] = useState({});
+    const [spacedMap, setSpacedMap] = useState({});
+    const [dueNowOnly, setDueNowOnly] = useState(false);
     const [revengeState, setRevengeState] = useState({});
     const [bookmarkedItems, setBookmarkedItems] = useState([]);
     const [categoryMastery, setCategoryMastery] = useState([]);
@@ -209,9 +228,11 @@ export default function TriviaStudyDeck() {
             const cat = String(item?.category || 'other');
             counts[cat] = (counts[cat] || 0) + 1;
         }
-        const filtered = category && category !== 'all'
-            ? cached.items.filter((item) => item?.category === category)
-            : cached.items;
+        const filtered = category === OMAHA_PLO_FILTER_ID
+            ? cached.items.filter(isOmahaPloStudyItem)
+            : category && category !== 'all'
+                ? cached.items.filter((item) => item?.category === category)
+                : cached.items;
         loadedCategoryRef.current = category || 'all';
         setItems(filtered);
         setCategoryCounts(counts);
@@ -227,7 +248,8 @@ export default function TriviaStudyDeck() {
         setIsLoading(true);
         try {
             const params = new URLSearchParams({ limit: '50' });
-            if (category && category !== 'all') params.set('category', category);
+            const isOmahaTheme = category === OMAHA_PLO_FILTER_ID;
+            if (category && category !== 'all' && !isOmahaTheme) params.set('category', category);
             const resp = await authedFetch(`/api/trivia/study-misses?${params.toString()}`);
             if (cancelled()) return;
             if (resp.status === 401) {
@@ -250,11 +272,12 @@ export default function TriviaStudyDeck() {
                 return;
             }
             loadedCategoryRef.current = category || 'all';
-            const nextItems = Array.isArray(payload.items) ? payload.items : [];
+            const rawItems = Array.isArray(payload.items) ? payload.items : [];
+            const nextItems = isOmahaTheme ? rawItems.filter(isOmahaPloStudyItem) : rawItems;
             setItems(nextItems);
             const activeUid = avatarUser?.id || getAuthUser()?.id || null;
-            if (activeUid && (!category || category === 'all') && nextItems.length > 0) {
-                saveOfflineStudyDeck(activeUid, nextItems);
+            if (activeUid && (!category || category === 'all') && rawItems.length > 0) {
+                saveOfflineStudyDeck(activeUid, rawItems);
             }
             setCategoryCounts(payload.categories && typeof payload.categories === 'object' ? payload.categories : {});
             setTotalMissed(Number(payload.totalMissed) || 0);
@@ -319,6 +342,8 @@ export default function TriviaStudyDeck() {
             setCategoryMastery([]);
             setTotalMissed(0);
             setSrsState({});
+            setSpacedMap({});
+            setDueNowOnly(false);
             setRevengeState({});
             setBookmarkedItems([]);
             setDrillActive(false);
@@ -351,6 +376,7 @@ export default function TriviaStudyDeck() {
             return resolved.id;
         });
         setSrsState(loadStudySrsState(resolved.id));
+        setSpacedMap(readSpacedRepetitionMap(resolved.id));
         setRevengeState(loadRevengeQueueState(resolved.id));
         setBookmarkedItems(loadStudyBookmarks(resolved.id));
         loadDeck(categoryFilter, cancelled);
@@ -378,6 +404,10 @@ export default function TriviaStudyDeck() {
             }
             return next;
         });
+        if (userId) {
+            const nextSpaced = recordSpacedReviewOutcome(userId, questionId, gotIt, now);
+            setSpacedMap(nextSpaced);
+        }
         setRevengeState((prev) => {
             const next = recordRevengeReview(prev, questionId, gotIt, now);
             if (userId) {
@@ -452,15 +482,27 @@ export default function TriviaStudyDeck() {
         return items;
     }, [deckPartition, filteredBookmarks, items, mergedMasteredItems, revengeQueueItems, studyMode]);
 
+    const dueNowSpacedCount = useMemo(
+        () => countDueSpacedReviews(items, spacedMap),
+        [items, spacedMap],
+    );
+
     const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
     const visibleItems = useMemo(() => {
-        if (!hideMastered || studyMode === 'mastered') return modeItems;
-        return modeItems.filter((card) => (
-            !masteredSet.has(card.questionId)
-            && !isItemMastered(card, srsState)
-            && !isRevengeGraduated(revengeState[card.questionId])
-        ));
-    }, [hideMastered, masteredSet, modeItems, revengeState, srsState, studyMode]);
+        let filtered = modeItems;
+        if (dueNowOnly && studyMode !== 'mastered') {
+            filtered = filtered.filter((card) => getQuestionBoxMeta(spacedMap, card.questionId).isDue);
+        }
+        if (hideMastered && studyMode !== 'mastered') {
+            filtered = filtered.filter((card) => (
+                !masteredSet.has(card.questionId)
+                && !isItemMastered(card, srsState)
+                && !getQuestionBoxMeta(spacedMap, card.questionId).isMastered
+                && !isRevengeGraduated(revengeState[card.questionId])
+            ));
+        }
+        return sortStudyItemsBySpacedDue(filtered, spacedMap);
+    }, [dueNowOnly, hideMastered, masteredSet, modeItems, revengeState, spacedMap, srsState, studyMode]);
 
     const safeIndex = visibleItems.length > 0 ? Math.min(currentIndex, visibleItems.length - 1) : 0;
     const activeCard = visibleItems[safeIndex] || null;
@@ -469,12 +511,15 @@ export default function TriviaStudyDeck() {
         : null;
     const activeRevengeEntry = activeCard ? revengeState[activeCard.questionId] : null;
     const activeRevengeLabel = getRevengeStatusLabel(activeRevengeEntry);
+    const activeSpacedMeta = activeCard
+        ? getQuestionBoxMeta(spacedMap, activeCard.questionId)
+        : null;
     const isCardMastered = activeCard
-        ? (isRevengeGraduated(activeRevengeEntry) || isItemMastered(activeCard, srsState))
+        ? (isRevengeGraduated(activeRevengeEntry) || isItemMastered(activeCard, srsState) || Boolean(activeSpacedMeta?.isMastered))
         : false;
     const activeBoxLabel = activeCard
-        ? getLeitnerBoxLabel(srsState[activeCard.questionId])
-        : 'Box 1 (Due Now)';
+        ? (activeSpacedMeta?.statusLabel || getLeitnerBoxLabel(srsState[activeCard.questionId]))
+        : 'Box 1 · Due Now';
 
     const sessionMasteredInDeck = useMemo(
         () => items.filter((card) => (
@@ -512,17 +557,20 @@ export default function TriviaStudyDeck() {
 
     const categoryPills = useMemo(() => {
         const available = Object.entries(categoryCounts)
-            .filter(([, count]) => Number(count) > 0)
+            .filter(([catId, count]) => catId !== OMAHA_PLO_FILTER_ID && Number(count) > 0)
             .sort((a, b) => Number(b[1]) - Number(a[1]));
+        const omahaCount = Number(categoryCounts[OMAHA_PLO_FILTER_ID])
+            || items.filter(isOmahaPloStudyItem).length;
         return [
             { id: 'all', label: 'All Misses', count: totalMissed },
+            { id: OMAHA_PLO_FILTER_ID, label: 'Omaha / PLO', count: omahaCount },
             ...available.map(([catId, count]) => ({
                 id: catId,
                 label: TRAINING_SPOT_MAP[catId]?.categoryLabel || catId,
                 count: Number(count) || 0,
             })),
         ];
-    }, [categoryCounts, totalMissed]);
+    }, [categoryCounts, items, totalMissed]);
 
     const handleSelectCategory = (catId) => {
         if (catId === categoryFilter) return;
@@ -929,8 +977,8 @@ export default function TriviaStudyDeck() {
                                                     <span className={`study-badge study-badge--${currentDrillCard.difficulty}`}>
                                                         {formatDifficulty(currentDrillCard.difficulty)}
                                                     </span>
-                                                    <span className="study-badge study-badge--srs">
-                                                        {getLeitnerBoxLabel(srsState[currentDrillCard.questionId])}
+                                                    <span className="study-badge study-badge--srs" data-spaced-box-badge="true">
+                                                        {getQuestionBoxMeta(spacedMap, currentDrillCard.questionId).statusLabel}
                                                     </span>
                                                     <span
                                                         className={`study-badge ${isRevengeGraduated(revengeState[currentDrillCard.questionId]) ? 'study-badge--revenge-done' : 'study-badge--revenge'}`}
@@ -1030,7 +1078,8 @@ export default function TriviaStudyDeck() {
                                                     Active Spaced-Repetition Drill
                                                 </span>
                                                 <span className="study-drill-launch-bar__meta">
-                                                    Due Today: {formatTriviaDisplayNumber(deckPartition.counts.dueToday)}
+                                                    <span data-spaced-due-badge="true">Due Now: {formatTriviaDisplayNumber(dueNowSpacedCount)}</span>
+                                                    {` · Due Today: ${formatTriviaDisplayNumber(deckPartition.counts.dueToday)}`}
                                                     {weakestCategoryLabel ? ` · Weakest: ${weakestCategoryLabel}` : ''}
                                                     {primaryWeakSpot && primaryWeakSpot.accuracyPct !== null
                                                         ? ` · Top Leak: ${primaryWeakSpot.label} (${primaryWeakSpot.accuracyPct}%)`
@@ -1129,6 +1178,20 @@ export default function TriviaStudyDeck() {
                                                     onClick={() => { if (typeof window !== 'undefined') window.print(); }}
                                                 >
                                                     <span>Print Study Sheet</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={dueNowOnly}
+                                                    data-spaced-due-filter="true"
+                                                    className={`sd-button${dueNowOnly ? ' sd-primary' : ''} study-session-bar__toggle`}
+                                                    onClick={() => {
+                                                        setDueNowOnly((prev) => !prev);
+                                                        setCurrentIndex(0);
+                                                        setIsFlipped(false);
+                                                    }}
+                                                >
+                                                    <span>Due Now ({formatTriviaDisplayNumber(dueNowSpacedCount)})</span>
                                                 </button>
                                                 <button
                                                     type="button"

@@ -26,6 +26,8 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { botVerdictFor } from '../../../../src/lib/security/botGate.mjs';
+import { FRONT_DOOR_MESSAGES } from '../../../../src/lib/security/frontDoor.mjs';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { sendMfaCode, resolveFactorPhone } from '../../../../src/lib/mfaSmsCode';
 
@@ -45,6 +47,12 @@ export default async function handler(req, res) {
 
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    // Vercel BotID (front door, 2026-12-11): a definite bot is refused here.
+    // When BotID cannot answer, the durable send caps in mfaSmsCode.js still apply.
+    if ((await botVerdictFor(req)).verdict === 'bot') {
+        return res.status(403).json({ error: FRONT_DOOR_MESSAGES.bot });
     }
 
     const supabase = getSupabase();

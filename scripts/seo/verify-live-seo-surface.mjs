@@ -1522,7 +1522,66 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 62. Wave 19: Commercial compare + Training PvP Markdown mirrors return 200 text/markdown
+  // 62. Phase 18: National & State U.S. Daily/Nightly Poker Tournaments SSR hubs + sitemap-tournaments expansion
+  {
+    const [idxRes, nvRes, txRes, smRes] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments`),
+      fetchImpl(`${origin}/daily-tournaments/nevada`),
+      fetchImpl(`${origin}/daily-tournaments/texas`),
+      fetchImpl(`${origin}/sitemap-tournaments.xml`),
+    ]);
+    const [idxHtml, nvHtml, txHtml, smXml] = await Promise.all([
+      idxRes.status === 200 ? idxRes.text() : Promise.resolve(''),
+      nvRes.status === 200 ? nvRes.text() : Promise.resolve(''),
+      txRes.status === 200 ? txRes.text() : Promise.resolve(''),
+      smRes.status === 200 ? smRes.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      idxRes.status === 200 &&
+      /"@type"\s*:\s*"CollectionPage"/.test(idxHtml) &&
+      nvRes.status === 200 &&
+      /"@type"\s*:\s*"SportsEvent"/.test(nvHtml) &&
+      txRes.status === 200 &&
+      /"@type"\s*:\s*"ItemList"/.test(txHtml) &&
+      smRes.status === 200 &&
+      smXml.includes('/daily-tournaments/nevada') &&
+      smXml.includes('/daily-tournaments/texas');
+    record(
+      'phase18-us-daily-tournaments-state-hubs',
+      ok,
+      `idx=${idxRes.status} nv=${nvRes.status} tx=${txRes.status} sm=${smRes.status}`,
+    );
+  }
+
+  // 63. Phase 18: /api/poker/daily-tournaments eliminates venueType=Unknown + /api/ai/daily-tournaments returns live rows + /api/poker/tours dedups RRPT
+  {
+    const [dailyRes, aiRes, toursRes] = await Promise.all([
+      fetchImpl(`${origin}/api/poker/daily-tournaments?day=all&limit=50`),
+      fetchImpl(`${origin}/api/ai/daily-tournaments?state=NV&limit=10`),
+      fetchImpl(`${origin}/api/poker/tours`),
+    ]);
+    const dailyJson = dailyRes.status === 200 ? await dailyRes.json().catch(() => ({})) : {};
+    const aiJson = aiRes.status === 200 ? await aiRes.json().catch(() => ({})) : {};
+    const toursJson = toursRes.status === 200 ? await toursRes.json().catch(() => ({})) : {};
+    const unknownCount = dailyJson?.stats?.byType?.Unknown || 0;
+    const toursArr = toursJson.tours || toursJson.data || [];
+    const hasDuplicateRrpt = toursArr.some((t) => t.tour_code === 'RRPT') && toursArr.some((t) => t.tour_code === 'ROUGHRIDER');
+    const ok =
+      dailyRes.status === 200 &&
+      unknownCount === 0 &&
+      aiRes.status === 200 &&
+      Array.isArray(aiJson.data) &&
+      aiJson.data.length > 0 &&
+      toursRes.status === 200 &&
+      !hasDuplicateRrpt;
+    record(
+      'phase18-daily-tournaments-venue-type-and-ai-api',
+      ok,
+      `unknownVenueType=${unknownCount} aiRows=${aiJson?.data?.length || 0} dupRrpt=${hasDuplicateRrpt}`,
+    );
+  }
+
+  // 64. Wave 19: Commercial compare + Training PvP Markdown mirrors return 200 text/markdown
   {
     const paths = [
       '/compare/best-free-gto-wizard-alternatives.md',
@@ -1540,7 +1599,7 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 63. Wave 19: 107 GTO Drill Landers & Free Poker Tool Finder return 200 with application/ld+json
+  // 65. Wave 19: 107 GTO Drill Landers & Free Poker Tool Finder return 200 with application/ld+json
   {
     const paths = [
       '/hub/training/drills/bluff-catcher',
@@ -1558,7 +1617,7 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 64. Wave 19: ES/PT hubs & PLO/Push-Fold programmatic landers return 200 with ld+json + hreflang on ES/PT
+  // 66. Wave 19: ES/PT hubs & PLO/Push-Fold programmatic landers return 200 with ld+json + hreflang on ES/PT
   {
     const paths = [
       '/es/herramientas-poker',
@@ -1579,7 +1638,7 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 65. Wave 19: Personal Assistant & Training pages emit FAQPage JSON-LD and s-maxage edge cache headers on Training
+  // 67. Wave 19: Personal Assistant & Training pages emit FAQPage JSON-LD and s-maxage edge cache headers on Training
   {
     const paths = [
       '/hub/personal-assistant',
@@ -1602,7 +1661,7 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 66. Wave 19: GET /api/cron/seo-indexnow fails closed with 401 when unauthenticated
+  // 68. Wave 19: GET /api/cron/seo-indexnow fails closed with 401 when unauthenticated
   {
     const r = await fetchImpl(`${origin}/api/cron/seo-indexnow`);
     const ok = r.status === 401;

@@ -1,7 +1,9 @@
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import styles from './AskAboutThisPage.module.css';
 import { getLessonMetaById } from '../../../content/academy/curriculum.js';
+import { getActionLinksForLesson } from '../../../lib/academy/trainingBridge.mjs';
 
 const JarvisBeginnerTutor = dynamic(() => import('./JarvisBeginnerTutor'), { ssr: false });
 
@@ -37,6 +39,7 @@ export default function AskAboutThisPage({ lessonId, pageIndex, pageKind, pageTi
   }, [open]);
   if (!lessonId || pageKind !== 'teaching' || !Number.isInteger(pageIndex)) return null;
   const close = () => { setOpen(false); openerRef.current?.focus(); };
+  const actionLinks = getActionLinksForLesson({ lessonId, pageTitle });
   return (
     <>
       <div className={styles.row}>
@@ -54,6 +57,15 @@ export default function AskAboutThisPage({ lessonId, pageIndex, pageKind, pageTi
               <p id="ask-about-page-title" className={styles.context}>Asking About: {pageTitle || 'This Page'}</p>
               <button ref={closeRef} type="button" className={styles.close} onClick={close}>Close</button>
             </div>
+            {actionLinks.length > 0 && (
+              <nav className={styles.actionLinks} aria-label="Quick Practice Actions" data-ask-action-links="">
+                {actionLinks.map((item) => (
+                  <Link key={item.kind} href={item.href} prefetch={false} className={styles.actionLink} onClick={close}>
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
             <JarvisBeginnerTutor lessonId={lessonId} phaseNumber={phaseForLesson(lessonId)} lessonTitle={pageTitle || ''}
               pageIndex={pageIndex} pagePrompts={PAGE_PROMPTS} defaultOpen />
           </section>

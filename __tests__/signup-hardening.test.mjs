@@ -348,7 +348,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
         { data: { user: null, session: null }, error: { code: 'user_already_exists', message: 'User already registered' } },
         { data: { user: { id: 'local-new-user', identities: [{ provider: 'email' }] }, session: null }, error: null },
     ]) {
-        const mod = { exports: {} }, routes = [], stored = new Map(), writes = [], reported = [], signUpCalls = [];
+        const mod = { exports: {} }, routes = [], stored = new Map(), writes = [], reported = [], signUpCalls = [], frontDoorCalls = [];
         let releaseOldLookup, retryWorking = false;
         vm.runInNewContext(ts.transpileModule(read('pages/auth/signup.js'), {
             compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -392,6 +392,10 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
                 if (name.endsWith('/pendingSignupCodes.mjs')) return pendingSignupCodes;
                 if (name.endsWith('/authErrors')) return { ...authErrors, reportAuthError: (...args) => reported.push(args) };
                 if (name.endsWith('/supabase')) return { supabase: { auth: { signUp: async args => { signUpCalls.push(args); return result; } } } };
+                // The front door (2026-12-11) admits this person; its own refusals are
+                // driven in front-door-bot-and-abuse-blocking.test.mjs.
+                if (name.endsWith('/frontDoorClient')) return { passFrontDoor: async (action) => { frontDoorCalls.push(action); return { ok: true }; }, FrontDoorRefusal: class extends Error {} };
+                if (name.endsWith('/frontDoor.mjs')) return { isFrontDoorHookRefusal: () => false };
                 return {};
             },
         });
@@ -444,6 +448,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
         assert.deepEqual(reported, [], 'a signup submit must not report an auth error');
         // Email sign-up hands the stored first touch to signUp as account metadata.
         assert.equal(signUpCalls.length, 1);
+        assert.deepEqual(frontDoorCalls, ['signup'], 'the front door is asked once, before Auth');
         const sent = signUpCalls[0].options.data;
         assert.equal(sent.poker_alias, 'SignupTest');
         assert.equal(sent.signup_exact_alias, true);

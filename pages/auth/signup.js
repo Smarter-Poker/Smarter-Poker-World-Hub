@@ -12,6 +12,8 @@ import { linkedSignupReferral } from '../../src/lib/signupReferralEntry.mjs';
 import ExistingAccountDialog from '../../src/components/auth/ExistingAccountDialog';
 import BridgeAuthShell from '../../src/components/landing/BridgeAuthShell';
 import { isExistingSignup, isAbortedAuthRequest, signUpWithRecovery } from '../../src/lib/signupOutcome.mjs';
+import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
+import { isFrontDoorHookRefusal } from '../../src/lib/security/frontDoor.mjs';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
@@ -938,6 +940,11 @@ export default function SignUpPage() {
       const queryUnlockKey = cleanAttributionTag(rawUnlockParam);
       const querySeoSource = cleanAttributionTag(rawSrcParam);
 
+      // Step 0: the front door (BotID + durable caps + signup pass), before
+      // anything reaches Supabase Auth. src/lib/security/frontDoor.mjs
+      const door = await passFrontDoor('signup', formData.email.trim().toLowerCase());
+      if (!door.ok) throw new FrontDoorRefusal(door.message);
+
       // Step 1: Create auth user with email/password
       // [2026-08-04] Normalize the email the same way login.js does —
       // "Dan@X.com " and "dan@x.com" must be the same account.
@@ -1115,6 +1122,8 @@ export default function SignUpPage() {
       // Only Auth's explicit duplicate result opens recovery; no email lookup.
       if (isExistingSignup(null, err)) {
         setExistingAccount(true);
+      } else if (err?.frontDoor || isFrontDoorHookRefusal(err)) {
+        setError(err.message);
       } else {
         reportAuthError('signup_form_submit', err);
         setError(isAbortedAuthRequest(err)
@@ -1145,6 +1154,11 @@ export default function SignUpPage() {
     setResendNote('');
     setError('');
     try {
+      const door = await passFrontDoor('email-code');
+      if (!door.ok) {
+        setError(door.message);
+        return;
+      }
       const { error: resendError } = await supabase.auth.resend({
         type: 'signup',
         email: formData.email.trim().toLowerCase(),

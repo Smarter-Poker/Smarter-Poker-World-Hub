@@ -4,6 +4,8 @@
    KingFish signup bonus). Identity comes from the bearer token only. */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
+import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
 
@@ -20,6 +22,10 @@ export default async function handler(req, res) {
     try {
         if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method not allowed' });
         if (!applyRateLimit(req, res, LIMITS.write)) return undefined;
+        // Vercel BotID (front door, 2026-12-11): a definite bot is refused.
+        if ((await botVerdictFor(req)).verdict === 'bot') {
+            return res.status(403).json({ success: false, error: FRONT_DOOR_MESSAGES.bot });
+        }
 
         const raw = req.headers.authorization || '';
         const token = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';

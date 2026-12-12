@@ -8,11 +8,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { authedFetch } from '../../lib/authUtils';
 import CompetitiveLobbyBriefing from './competitive/CompetitiveLobbyBriefing';
+import SeatTicketCountdownPill from './SeatTicketCountdownPill';
 import TriviaBodyIcon from './TriviaBodyIcon';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import styles from './TriviaLobby.module.css';
 import { getModeConfig } from '../../lib/trivia/triviaEngine';
 import { readSoloRunRecovery } from '../../lib/trivia/soloRunRecovery.mjs';
+import { clearGuestQuizHandoff, readGuestQuizHandoff } from '../../lib/trivia/guestQuizHandoff.mjs';
 import { LOBBY_SUBPAGE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../lib/trivia/afterLoadIdle.mjs';
 import {
   TRIVIA_FEATURED_MODE,
@@ -62,6 +64,33 @@ const SOLO_RECOVERY_MODES = Object.freeze([
   'rules',
   'pro',
 ]);
+
+function countSpacedRepetitionDueLeaks(accountKey, nowMs = Date.now()) {
+  if (typeof window === 'undefined' || !accountKey) return 0;
+  const dueIds = new Set();
+  const keys = [
+    `sp-trivia-sr-v1:${accountKey}`,
+    `smarter_trivia_study_srs_v1:${accountKey}`,
+  ];
+  for (const storageKey of keys) {
+    try {
+      const raw = window.localStorage?.getItem(storageKey);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      for (const [qid, entry] of Object.entries(parsed)) {
+        if (!qid || !entry || typeof entry !== 'object') continue;
+        const dueAt = Number(entry.nextDueAt ?? entry.dueAt ?? 0);
+        if (Number.isFinite(dueAt) && dueAt <= nowMs) {
+          dueIds.add(qid);
+        }
+      }
+    } catch {
+      // Ignore malformed localStorage entries.
+    }
+  }
+  return dueIds.size;
+}
 
 function findActiveSoloRecovery(accountKey, now = Date.now()) {
   if (typeof window === 'undefined' || !accountKey) return null;
@@ -290,6 +319,8 @@ export default function TriviaLobby({
   const [pvpEloBadge, setPvpEloBadge] = useState(null);
   const [activeSoloRecovery, setActiveSoloRecovery] = useState(null);
   const [activePvpRecovery, setActivePvpRecovery] = useState(null);
+  const [guestQuizHandoff, setGuestQuizHandoff] = useState(null);
+  const [dueLeaksCount, setDueLeaksCount] = useState(0);
 
   useEffect(() => {
     try {
@@ -298,7 +329,20 @@ export default function TriviaLobby({
     } catch (e) {
       console.warn('[App] Handled exception:', e?.message || e);
     }
+    setGuestQuizHandoff(readGuestQuizHandoff());
   }, []);
+
+  useEffect(() => {
+    if (authState !== 'authenticated' || !accountKey) {
+      setDueLeaksCount(0);
+      return undefined;
+    }
+    const refreshDue = () => setDueLeaksCount(countSpacedRepetitionDueLeaks(accountKey, Date.now()));
+    refreshDue();
+    if (typeof window === 'undefined') return undefined;
+    window.addEventListener('storage', refreshDue);
+    return () => window.removeEventListener('storage', refreshDue);
+  }, [accountKey, authState]);
 
   // Scan local solo run recovery pointers for the current account and expire them on time.
   const refreshSoloRecovery = useCallback(() => {
@@ -623,6 +667,51 @@ export default function TriviaLobby({
         </div>
       </dl>
 
+      <SeatTicketCountdownPill
+        signedIn={authState === 'authenticated'}
+        enabled={modeAvailability?.tournaments === true}
+      />
+
+      {guestQuizHandoff ? (
+        <section
+          className={`lobby-guest-handoff-card ${styles.notice} ${styles.continueCard}`}
+          aria-label="Carried Over Quiz Score"
+          data-guest-quiz-handoff-banner="true"
+        >
+          <div>
+            <span className={styles.eyebrow}>Welcome Back From Free Quiz</span>
+            <h2 className={styles.continueTitle}>
+              {`Your ${guestQuizHandoff.score}/${guestQuizHandoff.total} Quiz Score Carried Over - Ready For Today's Daily!`}
+            </h2>
+            <p>{guestQuizHandoff.topicTitle}</p>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+            {!dailyCompleted && dailyAvailability.enabled ? (
+              <button
+                type="button"
+                className={`${styles.button} ${styles.primaryButton}`}
+                disabled={isRouting || playerDataLoading}
+                onClick={() => startMode(TRIVIA_FEATURED_MODE.id)}
+              >
+                <TriviaBodyIcon name="play" className={styles.playIcon} />
+                Play Daily Trivia
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={styles.button}
+              aria-label="Dismiss Carried Over Quiz Banner"
+              onClick={() => {
+                clearGuestQuizHandoff();
+                setGuestQuizHandoff(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {activePvpRecovery?.resumeAvailable && availabilityFor('pvp').enabled ? (
         <section
           className={`lobby-pvp-recovery-card ${styles.notice} ${styles.continueCard}`}
@@ -715,11 +804,12 @@ export default function TriviaLobby({
         <Link
           href="/hub/trivia/study"
           className={`${styles.button} ${styles.studyButton}`}
+          data-lobby-due-leaks={dueLeaksCount > 0 ? String(dueLeaksCount) : undefined}
           onPointerDown={() => prefetchRoute('/hub/trivia/study')}
           onFocus={() => prefetchRoute('/hub/trivia/study')}
         >
           <TriviaBodyIcon name="study" className={styles.discoveryIcon} />
-          <span>Study My Misses</span>
+          <span>{dueLeaksCount > 0 ? `Due Leaks (${dueLeaksCount})` : 'Study My Misses'}</span>
         </Link>
         <label className={styles.searchField}>
           <TriviaBodyIcon name="search" className={styles.discoveryIcon} />
@@ -940,6 +1030,29 @@ export default function TriviaLobby({
               </article>
             );
           })}
+          <article
+            className={`${styles.notice} ${styles.continueCard}`}
+            data-extra-mode-id="group-quiz"
+            aria-labelledby="trivia-extra-group-quiz"
+          >
+            <div>
+              <span className={styles.eyebrow}>Free Group Challenge</span>
+              <h3 id="trivia-extra-group-quiz" className={styles.continueTitle}>
+                Group Mini-Quiz
+              </h3>
+              <p>Challenge Your Poker Crew Or Home Game With A Shared 5-Question Quiz Link.</p>
+            </div>
+            <Link
+              href="/hub/trivia/group-quiz"
+              prefetch={false}
+              data-lobby-group-quiz-link="true"
+              className={`${styles.button} ${styles.primaryButton}`}
+              style={{ textDecoration: 'none' }}
+            >
+              <TriviaBodyIcon name="play" className={styles.playIcon} />
+              <span>Open Group Mini-Quiz</span>
+            </Link>
+          </article>
         </div>
       </section>
 

@@ -1,0 +1,400 @@
+import React from 'react';
+import Link from 'next/link';
+import SEOHead from '../../src/components/seo/SEOHead';
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
+import { createClient } from '../../src/lib/supabaseServerClient';
+import {
+  findUsStateByParam,
+  formatVenueTypeLabel,
+  getActiveDailyTournamentStates,
+  dailyTournamentsStatePath,
+} from '../../src/lib/seo/usDailyTournamentStates.mjs';
+
+export async function getServerSideProps({ params, res }) {
+  const stateMeta = findUsStateByParam(params?.state);
+  if (!stateMeta) {
+    return { notFound: true };
+  }
+
+  // Canonicalize 2-letter code URLs (e.g. /daily-tournaments/nv -> /daily-tournaments/nevada)
+  if (String(params?.state || '').toLowerCase() !== stateMeta.slug) {
+    return {
+      redirect: {
+        destination: `/daily-tournaments/${stateMeta.slug}`,
+        permanent: true,
+      },
+    };
+  }
+
+  res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+
+  const venuesById = new Map();
+  const tournaments = [];
+
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+    const key = requireServiceRoleKey('pages/daily-tournaments/[state]');
+    const supabase = createClient(url, key);
+
+    const { data: venueRows } = await supabase
+      .from('poker_venues')
+      .select('id, name, city, state, venue_type')
+      .eq('is_active', true)
+      .ilike('state', stateMeta.code)
+      .limit(1000);
+
+    const venueIds = [];
+    for (const v of venueRows || []) {
+      const id = Number(v.id);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      venueIds.push(id);
+      venuesById.set(id, {
+        id,
+        name: v.name || 'Poker Room',
+        city: v.city || '',
+        state: stateMeta.code,
+        venueType: formatVenueTypeLabel(v.venue_type),
+      });
+    }
+
+    if (venueIds.length > 0) {
+      const PAGE_SIZE = 1000;
+      const VENUE_CHUNK = 200;
+      for (let vStart = 0; vStart < venueIds.length; vStart += VENUE_CHUNK) {
+        const chunkVenueIds = venueIds.slice(vStart, vStart + VENUE_CHUNK);
+        for (let offset = 0; offset < 4000; offset += PAGE_SIZE) {
+          const { data: rows, error } = await supabase
+            .from('venue_daily_tournaments')
+            .select(
+              'id, venue_id, venue_name, day_of_week, event_date, start_time, buy_in, game_type, format, guaranteed, tournament_name, starting_stack, blind_levels, level_duration_minutes, late_registration, rebuy_addon, structure_sheet_url, source_url',
+            )
+            .eq('is_active', true)
+            .or('is_suppressed.is.null,is_suppressed.eq.false')
+            .in('venue_id', chunkVenueIds.slice(0, VENUE_CHUNK))
+            .order('buy_in', { ascending: true })
+            .order('id', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
+          if (error || !rows || rows.length === 0) break;
+          for (const r of rows) {
+            const vInfo = venuesById.get(Number(r.venue_id));
+            tournaments.push({
+              id: r.id,
+              venueId: Number(r.venue_id),
+              venueName: vInfo?.name || r.venue_name || 'Poker Room',
+              city: vInfo?.city || '',
+              venueType: vInfo?.venueType || 'Poker Room',
+              dayOfWeek: r.day_of_week || r.event_date || 'Daily',
+              eventDate: r.event_date || null,
+              startTime: r.start_time || 'TBD',
+              buyIn: typeof r.buy_in === 'number' ? r.buy_in : null,
+              gameType: r.game_type || 'NLH',
+              format: r.format || null,
+              guaranteed: typeof r.guaranteed === 'number' && r.guaranteed > 0 ? r.guaranteed : null,
+              tournamentName: r.tournament_name || `${r.game_type || 'NLH'} Daily Tournament`,
+              startingStack: r.starting_stack || null,
+              blindLevels: r.blind_levels || (r.level_duration_minutes ? `${r.level_duration_minutes}m` : null),
+              lateRegistration: r.late_registration || null,
+              rebuyAddon: r.rebuy_addon || null,
+              sourceUrl: r.structure_sheet_url || r.source_url || null,
+            });
+          }
+          if (rows.length < PAGE_SIZE) break;
+        }
+      }
+    }
+  } catch {
+    // Graceful empty fallback if DB temporarily unreachable
+  }
+
+  // Group tournaments by venue for clean scannability and deduplicate identical recurring slots
+  const venueGroupsMap = new Map();
+  for (const t of tournaments) {
+    if (!venueGroupsMap.has(t.venueId)) {
+      venueGroupsMap.set(t.venueId, {
+        venueId: t.venueId,
+        venueName: t.venueName,
+        city: t.city,
+        venueType: t.venueType,
+        events: [],
+      });
+    }
+    const group = venueGroupsMap.get(t.venueId);
+    if (group.events.length < 40) {
+      group.events.push(t);
+    }
+  }
+
+  const venueGroups = Array.from(venueGroupsMap.values())
+    .sort((a, b) => b.events.length - a.events.length || a.venueName.localeCompare(b.venueName));
+
+  const buyIns = tournaments.map((t) => t.buyIn).filter((b) => typeof b === 'number' && b > 0);
+  const minBuyIn = buyIns.length ? Math.min(...buyIns) : null;
+  const maxBuyIn = buyIns.length ? Math.max(...buyIns) : null;
+  const gtdCount = tournaments.filter((t) => t.guaranteed && t.guaranteed > 0).length;
+
+  const neighborStates = getActiveDailyTournamentStates()
+    .filter((s) => s.code !== stateMeta.code)
+    .slice(0, 10);
+
+  return {
+    props: {
+      stateMeta,
+      totalTournaments: tournaments.length,
+      totalVenues: venueGroups.length,
+      minBuyIn,
+      maxBuyIn,
+      gtdCount,
+      venueGroups,
+      neighborStates,
+    },
+  };
+}
+
+export default function StateDailyTournamentsPage({
+  stateMeta,
+  totalTournaments = 0,
+  totalVenues = 0,
+  minBuyIn = null,
+  maxBuyIn = null,
+  gtdCount = 0,
+  venueGroups = [],
+  neighborStates = [],
+}) {
+  const pagePath = `/daily-tournaments/${stateMeta.slug}`;
+  const pageUrl = `https://smarter.poker${pagePath}`;
+  const buyInRangeText = minBuyIn && maxBuyIn ? `$${minBuyIn.toLocaleString()} To $${maxBuyIn.toLocaleString()}` : 'All Stakes';
+
+  const faqs = [
+    {
+      q: `How Many Daily And Nightly Poker Tournaments Are Listed In ${stateMeta.name}?`,
+      a: totalTournaments > 0
+        ? `Smarter.Poker Currently Lists ${totalTournaments.toLocaleString()} Active Daily And Nightly Poker Tournaments Across ${totalVenues} Poker Rooms In ${stateMeta.name}, With Buy-Ins Ranging From ${buyInRangeText}.`
+        : `Smarter.Poker Tracks Live Daily And Nightly Poker Schedules Across ${stateMeta.name} Card Rooms And Casinos With Direct Links To Each Venue Page.`,
+    },
+    {
+      q: `Where Can I Find Guaranteed Prize Pool Poker Tournaments In ${stateMeta.name}?`,
+      a: gtdCount > 0
+        ? `There Are ${gtdCount.toLocaleString()} Guaranteed Prize Pool Daily And Weekly Tournaments Listed In ${stateMeta.name}. You Can Filter By Guarantee, Buy-In, And Day Of Week In Our Interactive Daily Tournament Finder.`
+        : `Use The Smarter.Poker Interactive Daily Tournament Finder To Filter ${stateMeta.name} Schedules By Guarantee, Buy-In, Game Type, And Start Time.`,
+    },
+  ];
+
+  const topEvents = venueGroups
+    .flatMap((vg) => vg.events.slice(0, 2))
+    .slice(0, 15);
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'ItemList',
+        name: `${stateMeta.name} Daily And Nightly Poker Tournaments`,
+        numberOfItems: totalTournaments,
+        itemListElement: topEvents.map((ev, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          item: {
+            '@type': 'SportsEvent',
+            name: `${ev.venueName} - ${ev.tournamentName}`,
+            sport: 'Poker',
+            url: `https://smarter.poker/hub/venues/${ev.venueId}`,
+            location: {
+              '@type': 'Place',
+              name: ev.venueName,
+              address: {
+                '@type': 'PostalAddress',
+                addressLocality: ev.city || stateMeta.name,
+                addressRegion: stateMeta.code,
+                addressCountry: 'US',
+              },
+            },
+            ...(ev.buyIn != null
+              ? {
+                  offers: {
+                    '@type': 'Offer',
+                    price: String(ev.buyIn),
+                    priceCurrency: 'USD',
+                    url: `https://smarter.poker/hub/venues/${ev.venueId}`,
+                  },
+                }
+              : {}),
+          },
+        })),
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker/' },
+          { '@type': 'ListItem', position: 2, name: 'Daily Tournaments', item: 'https://smarter.poker/daily-tournaments' },
+          { '@type': 'ListItem', position: 3, name: `${stateMeta.name} Daily Tournaments`, item: pageUrl },
+        ],
+      },
+    ],
+  };
+
+  return (
+    <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
+      <SEOHead
+        title={`${stateMeta.name} Daily Poker Tournaments`}
+        description={`Live ${stateMeta.name} (${stateMeta.code}) Daily And Nightly Poker Tournament Schedules Across ${totalVenues || 'All'} Rooms. Compare Buy-Ins, Start Times, Guarantees, And Venue Details.`}
+        canonical={pagePath}
+        ogImage={`/api/og/tool-card?tool=venues&title=${encodeURIComponent(`${stateMeta.name} Daily Poker Tournaments`)}&subtitle=${encodeURIComponent(`${totalTournaments.toLocaleString()} Schedules Across ${totalVenues} Rooms`)}&badge=${encodeURIComponent(`${stateMeta.code} Live Schedule`)}`}
+        jsonLd={jsonLd}
+      />
+      <UniversalHeader pageDepth={2} />
+      <main id="main-content" style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
+        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16 }}>
+          <Link href="/" style={{ color: '#38bdf8' }}>Smarter.Poker</Link>{' / '}
+          <Link href="/daily-tournaments" style={{ color: '#38bdf8' }}>Daily Tournaments</Link>{' / '}
+          <span>{stateMeta.name}</span>
+        </nav>
+
+        <header style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: 24, marginBottom: 24 }}>
+          <p style={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#38bdf8', margin: '0 0 8px' }}>
+            {stateMeta.name} ({stateMeta.code}) Live Nightly Schedule
+          </p>
+          <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 12px', color: '#f8fafc' }}>
+            {stateMeta.name} Daily &amp; Nightly Poker Tournaments
+          </h1>
+          <p style={{ fontSize: 16, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 16px' }}>
+            Complete List Of Active Daily And Nightly Live Poker Tournaments In {stateMeta.name}, Including Buy-Ins ({buyInRangeText}), Start Times, Guarantees, Game Types, Formats, And Direct Links To Every Hosting Poker Room.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#38bdf8' }}>{totalTournaments.toLocaleString()}</div>
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>Active Tournaments</div>
+            </div>
+            <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#38bdf8' }}>{totalVenues.toLocaleString()}</div>
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>Poker Rooms</div>
+            </div>
+            <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#38bdf8' }}>{gtdCount.toLocaleString()}</div>
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>Guaranteed Prize Pools</div>
+            </div>
+          </div>
+        </header>
+
+        <section aria-labelledby="venue-schedules" style={{ marginBottom: 28 }}>
+          <h2 id="venue-schedules" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
+            {stateMeta.name} Poker Rooms Hosting Nightly Tournaments
+          </h2>
+          {venueGroups.length === 0 ? (
+            <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20 }}>
+              <p style={{ margin: 0, color: '#cbd5e1' }}>
+                No Active Daily Tournaments Are Currently Scheduled In {stateMeta.name}. Explore Nearby States Or Browse The Full National Interactive Daily Tournament Finder.
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 16 }}>
+              {venueGroups.map((vg) => (
+                <article
+                  key={vg.venueId}
+                  style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 18 }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                    <h3 style={{ margin: 0, fontSize: 19, color: '#f8fafc' }}>
+                      <Link href={`/hub/venues/${vg.venueId}`} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+                        {vg.venueName}
+                      </Link>
+                    </h3>
+                    <span style={{ fontSize: 13, color: '#94a3b8' }}>
+                      {[vg.city, stateMeta.code].filter(Boolean).join(', ')} · {vg.venueType} · {vg.events.length} Listed
+                    </span>
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid rgba(148,184,224,0.22)', textAlign: 'left', color: '#94a3b8' }}>
+                          <th style={{ padding: '6px 8px' }}>Day</th>
+                          <th style={{ padding: '6px 8px' }}>Time</th>
+                          <th style={{ padding: '6px 8px' }}>Tournament</th>
+                          <th style={{ padding: '6px 8px' }}>Buy-In</th>
+                          <th style={{ padding: '6px 8px' }}>Game</th>
+                          <th style={{ padding: '6px 8px' }}>Guarantee</th>
+                          <th style={{ padding: '6px 8px' }}>Details</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {vg.events.map((ev) => {
+                          const detailParts = [
+                            ev.format,
+                            ev.startingStack ? `${Number(ev.startingStack).toLocaleString()} Chips` : null,
+                            ev.blindLevels ? `${ev.blindLevels} Levels` : null,
+                            ev.lateRegistration ? `Late Reg: ${ev.lateRegistration}` : null,
+                            ev.rebuyAddon ? ev.rebuyAddon : null,
+                          ].filter(Boolean);
+                          return (
+                            <tr key={ev.id} style={{ borderBottom: '1px solid rgba(148,184,224,0.12)' }}>
+                              <td style={{ padding: '6px 8px', whiteSpace: 'nowrap', color: '#e2e8f0' }}>{ev.dayOfWeek}</td>
+                              <td style={{ padding: '6px 8px', whiteSpace: 'nowrap', color: '#38bdf8' }}>{ev.startTime}</td>
+                              <td style={{ padding: '6px 8px', color: '#f8fafc' }}>{ev.tournamentName}</td>
+                              <td style={{ padding: '6px 8px', whiteSpace: 'nowrap', fontWeight: 700, color: '#f8fafc' }}>
+                                {ev.buyIn != null ? `$${ev.buyIn.toLocaleString()}` : 'TBD'}
+                              </td>
+                              <td style={{ padding: '6px 8px', whiteSpace: 'nowrap', color: '#cbd5e1' }}>{ev.gameType}</td>
+                              <td style={{ padding: '6px 8px', whiteSpace: 'nowrap', color: '#38bdf8' }}>
+                                {ev.guaranteed ? `$${ev.guaranteed.toLocaleString()} GTD` : 'N/A'}
+                              </td>
+                              <td style={{ padding: '6px 8px', color: '#94a3b8' }}>
+                                {detailParts.length > 0 ? detailParts.join(' · ') : 'Standard Structure'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="state-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
+          <h2 id="state-faq" style={{ fontSize: 22, color: '#f8fafc', marginTop: 0 }}>{stateMeta.name} Poker Tournaments FAQ</h2>
+          {faqs.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{f.a}</p>
+            </div>
+          ))}
+        </section>
+
+        <section aria-label="Other States" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
+          <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>More U.S. Daily Poker Tournament States</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {neighborStates.map((ns) => (
+              <Link
+                key={ns.code}
+                href={dailyTournamentsStatePath(ns)}
+                style={{
+                  background: '#071321',
+                  border: '1px solid rgba(148,184,224,0.28)',
+                  padding: '6px 12px',
+                  color: '#38bdf8',
+                  textDecoration: 'none',
+                  fontSize: 13,
+                }}
+              >
+                {ns.name} ({ns.code})
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <SmarterAccountUnlockGate variant="video-drill" />
+      </main>
+    </div>
+  );
+}

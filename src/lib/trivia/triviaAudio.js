@@ -77,9 +77,13 @@ export function getAudioIntensityGain() {
     return AUDIO_INTENSITY_GAINS[getAudioIntensity()] ?? 1.0;
 }
 
+export function getFeedbackGainScale() {
+    return getAudioIntensityGain();
+}
+
 function scaleAudioVolume(volume) {
     const base = Number.isFinite(Number(volume)) ? Number(volume) : 0.3;
-    return Math.min(1, Math.max(0.002, base * getAudioIntensityGain()));
+    return Math.min(1, Math.max(0.002, base * getFeedbackGainScale()));
 }
 let _muted = false;
 let _shotClockTicksEnabled = true;
@@ -398,4 +402,107 @@ export function cardDealWhoosh() {
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.15);
+}
+
+// ══ Poker Table Audio Theme ══
+
+/** Poker chip riffle — cascading clay-chip clicks on question deal */
+export function playChipRiffle() {
+    if (isMuted()) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    const scale = getFeedbackGainScale();
+    const clicks = [2450, 2780, 2610, 2940, 2720, 3100];
+    clicks.forEach((freq, idx) => {
+        const startAt = ctx.currentTime + (idx * 0.024);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, startAt);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, startAt + 0.022);
+        const peak = Math.min(1, Math.max(0.002, (0.09 - idx * 0.006) * scale));
+        gain.gain.setValueAtTime(peak, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.024);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + 0.026);
+    });
+}
+
+/** Crisp playing-card snap on felt during reveal */
+export function playCardSnap() {
+    if (isMuted()) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    const scale = getFeedbackGainScale();
+    const now = ctx.currentTime;
+
+    // Short filtered noise burst for paper snap
+    const buf = getNoiseBuffer(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2200, now);
+    filter.Q.setValueAtTime(1.6, now);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.18 * scale)), now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    src.connect(filter).connect(noiseGain).connect(ctx.destination);
+    src.start(now, Math.random() * 0.5, 0.05);
+
+    // Subtle felt thump underneath
+    const osc = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.055);
+    thumpGain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.14 * scale)), now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(thumpGain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+}
+
+/** Crisp dealer-button tactile click */
+export function playDealerClick() {
+    if (isMuted()) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    const scale = getFeedbackGainScale();
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.03);
+    gain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.12 * scale)), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.036);
+}
+
+/** Dramatic final-table chord sting for high-stakes transitions & finishes */
+export function playFinalTableSting() {
+    if (isMuted()) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    const scale = getFeedbackGainScale();
+    const now = ctx.currentTime;
+    const chord = [261.63, 392.0, 523.25, 659.25];
+    chord.forEach((freq, idx) => {
+        const startAt = now + (idx * 0.045);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, startAt);
+        const peak = Math.min(1, Math.max(0.002, (idx === 0 ? 0.22 : 0.15) * scale));
+        gain.gain.setValueAtTime(peak, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.55);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + 0.58);
+    });
 }
