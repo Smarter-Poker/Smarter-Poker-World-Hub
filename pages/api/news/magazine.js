@@ -51,6 +51,7 @@ import {
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -724,6 +725,8 @@ async function publishCompiledIssue(sb, { issuePeriod, sendEmail = false, siteUr
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/magazine')) return;
     if (!['GET', 'POST'].includes(req.method)) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'Method Not Allowed' });

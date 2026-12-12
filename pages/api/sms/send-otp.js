@@ -26,12 +26,13 @@ import {
 import { guardSmsSend, preludeSignalsFor } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
 import { FRONT_DOOR_MESSAGES } from '../../../src/lib/security/frontDoor.mjs';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('sms/send-otp');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -240,6 +241,7 @@ export default async function handler(req, res) {
           });
 
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('[send-otp] Error:', error);
 
           // ── Undo the stored marker if the code was never sent ────────────
@@ -272,6 +274,7 @@ export default async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

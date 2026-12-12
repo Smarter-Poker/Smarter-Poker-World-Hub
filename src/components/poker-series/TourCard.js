@@ -193,7 +193,7 @@ function TourCard({
             </div>
 
             {/* Tour Name */}
-            <h4 className="tour-card-name">{tour.tour_name || 'Unknown Tour'}</h4>
+            <h3 className="tour-card-name">{tour.tour_name || 'Unknown Tour'}</h3>
 
             {/* Current Location — shows active stop, not headquarters */}
             {(() => {

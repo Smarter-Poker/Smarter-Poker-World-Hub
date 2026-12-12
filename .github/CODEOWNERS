@@ -50,6 +50,7 @@
 # CLAUDE.md section 11 makes Open Claw the single scheduler; the dispatcher and
 # the safety gate are the mechanisms that keep that true.
 
+# independent-review: body-only
 /scripts/git-safe-push.sh
 /scripts/openclaw-cron-dispatcher.py
 /vercel.json
@@ -62,13 +63,23 @@
 # its body. Still no owners (see the header). Add a path here and the check
 # covers it; __tests__/supply-chain-and-sensitive-paths.test.mjs keeps every
 # entry pointing at something that exists.
+#
+# INDEPENDENT REVIEW (2026-12-11). A line "# independent-review: <mode>" sets
+# what the entries below it need beyond the body section, until the next such
+# line: "required" (the default from the top of this file: a review comment by
+# a different agent session on the exact head SHA), "content" (migrations: only
+# when the change touches money, sign-in or roles) or "body-only". Rules and
+# the emergency path: scripts/ci/independent-security-review.mjs.
 
 # Database: every migration file changes the shared production database.
+# independent-review: content
 /supabase/migrations/
 /migrations/
 
 # Auth, sessions and the second factor.
+# independent-review: required
 /src/lib/auth/
+/src/lib/security/
 /src/lib/auth-middleware.js
 /src/lib/serverAuth.js
 /src/lib/supabaseServerClient.js
@@ -98,13 +109,18 @@
 /src/lib/commanderBilling.mjs
 
 # Response headers (CSP, frame, CORS) and the edge.
+# independent-review: body-only
 /next.config.js
 
 # Supply chain and these guardrails themselves: workflows, actions, the
 # dependency lockfiles and this register.
+# independent-review: required
 /.github/
+# independent-review: body-only
 /package-lock.json
 /scripts/yt-transcode-worker/package-lock.json
+# independent-review: required
 /scripts/ci/check-actions-pinned.mjs
 /scripts/ci/check-lockfile-integrity.mjs
 /scripts/ci/check-sensitive-paths-reviewed.mjs
+/scripts/ci/independent-security-review.mjs

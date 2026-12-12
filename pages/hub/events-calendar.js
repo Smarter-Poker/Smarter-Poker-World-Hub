@@ -355,6 +355,57 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           )}
         </div>
 
+        {/* Structure & PDF Details Row */}
+        {(event.starting_stack || event.starting_chips || event.level_duration_minutes || event.blind_levels || event.late_registration || event.rebuy_addon || event.bounty_amount > 0 || event.structure_sheet_url || event.structure_pdf_url || event.schedule_pdf_url) && (
+          <div className="ev-meta" style={{ marginTop: 4, gap: 10 }}>
+            {(event.starting_stack || event.starting_chips) && (
+              <span className="ev-meta-item">
+                Stack: {Number(event.starting_stack || event.starting_chips).toLocaleString()}
+              </span>
+            )}
+            {(event.level_duration_minutes || event.blind_levels) && (
+              <span className="ev-meta-item">
+                Blinds: {event.level_duration_minutes ? `${event.level_duration_minutes}m` : event.blind_levels}
+              </span>
+            )}
+            {event.late_registration && (
+              <span className="ev-meta-item">
+                Late Reg: {event.late_registration}
+              </span>
+            )}
+            {event.rebuy_addon && (
+              <span className="ev-meta-item">
+                Rules: {event.rebuy_addon}
+              </span>
+            )}
+            {event.bounty_amount > 0 && (
+              <span className="ev-meta-item">
+                Bounty: ${Number(event.bounty_amount).toLocaleString()}
+              </span>
+            )}
+            {/^https?:\/\//i.test(event.structure_sheet_url || event.structure_pdf_url || '') && (
+              <a
+                href={event.structure_sheet_url || event.structure_pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ev-venue-link"
+              >
+                Structure PDF
+              </a>
+            )}
+            {/^https?:\/\//i.test(event.schedule_pdf_url || '') && (
+              <a
+                href={event.schedule_pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ev-venue-link"
+              >
+                Schedule PDF
+              </a>
+            )}
+          </div>
+        )}
+
         {/* Tour badge row */}
         {(event.tour_code || (event.stop_name && event.source === 'tour')) && (
           <div className="ev-badges">
@@ -891,14 +942,30 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
 
   const selectedCalEvents = useMemo(() => {
     if (!selectedCalDate) return [];
-    return (selectedDateData?.events || []).filter(e => e.event_date === selectedCalDate);
-  }, [selectedDateData, selectedCalDate]);
-  const selectedCalTotal = selectedDateData?.total ?? selectedCalEvents.length;
+    return (selectedDateData?.events || []).filter(e => {
+      if (e.event_date !== selectedCalDate) return false;
+      if (dayOfWeek) {
+        const d = new Date(e.event_date + 'T12:00:00');
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+        if (dayName.toLowerCase() !== dayOfWeek.toLowerCase()) return false;
+      }
+      return true;
+    });
+  }, [selectedDateData, selectedCalDate, dayOfWeek]);
+  const selectedCalTotal = dayOfWeek ? selectedCalEvents.length : (selectedDateData?.total ?? selectedCalEvents.length);
 
-  // Aggregate events by venue for Map View
+  // Aggregate events by venue for Map View (respecting dayOfWeek filter + direct detailUrl)
   const mapEvents = useMemo(() => {
     const venueMap = {};
-    events.forEach(e => {
+    const sourceEvents = !dayOfWeek
+      ? events
+      : events.filter(e => {
+          if (!e.event_date) return false;
+          const d = new Date(e.event_date + 'T12:00:00');
+          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+          return dayName.toLowerCase() === dayOfWeek.toLowerCase();
+        });
+    sourceEvents.forEach(e => {
       if (!e.latitude || !e.longitude) return;
       const vKey = e.venue_name || e.event_name;
       if (!vKey) return;
@@ -906,6 +973,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       if (!venueMap[vKey]) {
         const stableId = e.venue_id || e.series_id || e.tour_event_id ||
           `loc-${e.latitude.toFixed(4)}-${e.longitude.toFixed(4)}`;
+        const detailUrl =
+          (e.venue_id && e.source === 'daily') ? `/hub/venues/${e.venue_slug || e.venue_id}` :
+          e.series_id ? `/hub/series/${e.series_id}` :
+          (e.tour_code && e.source === 'tour') ? `/hub/tours/${encodeURIComponent(e.tour_code)}` :
+          null;
         venueMap[vKey] = {
           id: stableId,
           name: vKey,
@@ -917,11 +989,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           city: e.city,
           state: e.state,
           trust_score: 5,
+          detailUrl,
         };
       }
     });
     return Object.values(venueMap || {});
-  }, [events]);
+  }, [events, dayOfWeek]);
 
   const clearFilters = () => {
     locationRequestRef.current += 1;

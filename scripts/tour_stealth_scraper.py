@@ -1720,17 +1720,31 @@ BUILTIN_TOURS = [
     ("WSOPC", "WSOP Circuit", "https://www.wsop.com/schedule/"),
     ("WSOP", "World Series of Poker", "https://www.wsop.com/schedule/"),
     ("WPT", "World Poker Tour", "https://www.worldpokertour.com/event/schedule"),
+    ("WPTPRIME", "WPT Prime", "https://www.worldpokertour.com/event/schedule"),
     ("MSPT", "Mid-States Poker Tour", "https://msptpoker.com/"),
-    ("RGPS", "RunGood Poker Series", "https://www.rungood.com/blogs/tour-news-1/rungood-poker-series-announces-2026-fall-season-golden-expedition"),
+    ("RGPS", "RunGood Poker Series", "https://www.rungood.com/pages/schedule"),
     ("PGT", "PokerGO Tour", "https://www.pgt.com/schedule"),
     ("GCPT", "Gulf Coast Poker Tour", "https://gulfcoastpoker.net/schedule/"),
     ("LIPS", "Ladies International Poker Series", "https://lipstour.com/schedule/"),
-    ("ROUGHRIDER", "Roughrider Poker Tour", "https://roughriderpokertour.com/schedule/"),
+    ("ROUGHRIDER", "Roughrider Poker Tour", "https://roughriderpokertour.com/upcoming-events/"),
     ("PAT", "PokerAtlas Tour", "https://pokeratlastour.com/schedule"),
-    ("SHRPO", "Seminole Hard Rock Poker Open", "https://www.seminolehardrockpokeropen.com/2026-rock-n-roll-poker-open-schedule/"),
+    ("SEMINOLE", "Seminole Hard Rock Poker", "https://www.seminolehardrockpokeropen.com/"),
     ("VENETIAN", "Venetian DeepStack", "https://www.venetianlasvegas.com/resort/casino/poker/deepstack-extravaganza-poker-tournament.html"),
     ("BORGATA", "Borgata Poker Series", "https://borgata.mgmresorts.com/en/casino/poker.html"),
+    ("WYNN", "Wynn Poker Series", "https://www.wynnlasvegas.com/casino/poker"),
     ("TCH", "Texas Card House Series", "https://trailblazer.texascardhouse.com/"),
+    ("AUPT", "Ante Up Poker Tour", "https://anteupmagazine.com/where-to-play/tour/"),
+    ("BPO", "Bar Poker Open", "https://barpokeropen.com/championship"),
+    ("CLUBWPTG", "ClubWPT Gold Live Events", "https://www.worldpokertour.com/event/schedule"),
+    ("CPT", "Celebrity Poker Tour", "https://celebritypokertour.com/"),
+    ("EASTERNPT", "Eastern Poker Tour", "https://www.easternpokertour.com/_p/player/blog/id%3D1"),
+    ("MONEYMAKER", "Moneymaker Tour", "https://moneymakerpt.com/full-schedule/"),
+    ("PSOPEN", "PokerStars Open USA", "https://www.pokerstarslive.com/pokerstarsopen/"),
+    ("WTP", "World Tavern Poker", "https://www.worldtavernpoker.com/"),
+    ("LSPS", "Lone Star Poker Series", "https://www.lonestarpokerseries.com/"),
+    ("CCPS", "Champions Club Poker Series", "https://www.championsclubtexas.com/"),
+    ("PSPS", "Prime Social Poker Series", "https://www.primesocialtx.com/"),
+    ("DPT", "Dakota Poker Tour", "https://www.pokeratlas.com/poker-tournaments"),
 ]
 
 
@@ -1747,6 +1761,13 @@ def select_schedule_url(code: str, url: str) -> str:
     if code in {'WSOP', 'WSOPC'} and url.rstrip('/') in {
             'https://www.wsop.com/tournaments', 'https://www.wsop.com/circuit'}:
         return 'https://www.wsop.com/schedule/'
+    # Evergreen upgrades for expired single-season 2026 schedule URLs
+    if code == 'RGPS' and '2026-fall-season-golden-expedition' in url:
+        return 'https://www.rungood.com/pages/schedule'
+    if code in {'SEMINOLE', 'SHRPO'} and '2026-rock-n-roll-poker-open-schedule' in url:
+        return 'https://www.seminolehardrockpokeropen.com/'
+    if code == 'WTP' and url.rstrip('/').endswith('/open-2026'):
+        return 'https://www.worldtavernpoker.com/'
     return url
 
 

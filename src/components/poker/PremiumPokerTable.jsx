@@ -62,13 +62,13 @@ const SEAT_LAYOUT = {
     seat9: { x: 98, y: 74 },
 };
 
-// Avatar resolution — maps user avatars to table-optimized images
+// Avatar resolution - maps user avatars to table-optimized images (Hero defaults to Shadow Ninja)
 const FALLBACK_TABLE_AVATARS = [
-    '/avatars/table/free_shark.webp',
+    '/avatars/table/free_ninja.webp',
     '/avatars/table/free_lion.webp',
     '/avatars/table/free_owl.webp',
     '/avatars/table/free_fox.webp',
-    '/avatars/table/free_ninja.webp',
+    '/avatars/table/free_shark.webp',
     '/avatars/table/free_pirate.webp',
     '/avatars/table/free_samurai.webp',
     '/avatars/table/free_viking.webp',
@@ -76,13 +76,30 @@ const FALLBACK_TABLE_AVATARS = [
     '/avatars/table/free_cowboy.webp',
 ];
 
+function isLegacyLetterSvgAvatar(url) {
+    if (typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (!/^data:image\/svg\+xml\b/i.test(trimmed)) return false;
+    let decoded = trimmed;
+    try { decoded = decodeURIComponent(trimmed); } catch { /* keep raw */ }
+    return (/<linearGradient\b/i.test(decoded) && /letter-spacing=["']1["']/i.test(decoded))
+        || /<text\b[^>]*>\s*[A-Za-z0-9?]{0,3}\s*<\/text>/i.test(decoded);
+}
+
 function resolveTableAvatar(avatarUrl, seatIndex = 0) {
-    if (avatarUrl && (avatarUrl.startsWith('http') || avatarUrl.startsWith('data:'))) {
-        return avatarUrl;
+    const trimmed = typeof avatarUrl === 'string' ? avatarUrl.trim() : '';
+    if (!trimmed || isLegacyLetterSvgAvatar(trimmed)) {
+        return FALLBACK_TABLE_AVATARS[seatIndex % FALLBACK_TABLE_AVATARS.length];
     }
-    if (avatarUrl && avatarUrl.startsWith('/avatars/')) {
-        const filename = avatarUrl.split('/').pop().replace(/\.(png|webp)$/, '');
-        const tier = avatarUrl.includes('/vip/') ? 'vip' : 'free';
+    if (trimmed.startsWith('http') || trimmed.startsWith('data:')) {
+        return trimmed;
+    }
+    if (trimmed.startsWith('/avatars/table/')) {
+        return trimmed;
+    }
+    if (trimmed.startsWith('/avatars/')) {
+        const filename = trimmed.split('/').pop().replace(/\.(png|webp)$/, '');
+        const tier = trimmed.includes('/vip/') ? 'vip' : 'free';
         return `/avatars/table/${tier}_${filename}.webp`;
     }
     return FALLBACK_TABLE_AVATARS[seatIndex % FALLBACK_TABLE_AVATARS.length];

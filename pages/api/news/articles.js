@@ -32,6 +32,11 @@ const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 100;
 const MAX_OFFSET = 100000;
 
+// Explicit column projections matching poker_news live schema (never fetches search_vector;
+// only fetches full article `content` when callers explicitly pass ?includeContent=1).
+const ARTICLE_LIST_SELECT = 'id, title, slug, excerpt, summary, image_url, category, read_time, views, author_name, source_name, source_url, source_box, is_featured, published_at, updated_at';
+const ARTICLE_WITH_CONTENT_SELECT = `${ARTICLE_LIST_SELECT}, content`;
+
 // Shape check only (8-4-4-4-12 hex). Deliberately NOT version/variant-strict:
 // the goal is to keep placeholder ids ('empty-box-1', '1'..'8', 'mspt1') and
 // injection attempts out of the RPC, not to assert a particular UUID version —
@@ -119,11 +124,22 @@ export default async function handler(req, res) {
                   return out;
               };
 
+              // PAYLOAD: omit poker_news.search_vector always and omit poker_news.content
+              // (the full scraped article body) unless the caller opts in with
+              // ?includeContent=1 (see /hub/training/gto-news). Body text is still
+              // searched server-side by the .or() above, so excluding it at the SQL
+              // projection level eliminates DB/egress overhead without losing results.
+              const rawInclude = req.query.includeContent;
+              const includeContent = ['1', 'true', 'yes'].includes(
+                  String((Array.isArray(rawInclude) ? rawInclude[0] : rawInclude) || '').toLowerCase()
+              );
+              const selectColumns = includeContent ? ARTICLE_WITH_CONTENT_SELECT : ARTICLE_LIST_SELECT;
+
               // count: 'exact' runs the same filters as the row query, so
               // `total` always describes THIS filtered result set (not the
               // whole table) and hasMore stays correct under search/category.
               let query = applyFilters(
-                  getSupabase().from('poker_news').select('*', { count: 'exact' })
+                  getSupabase().from('poker_news').select(selectColumns, { count: 'exact' })
               );
               if (sort === 'popular') {
                   query = query
@@ -167,18 +183,6 @@ export default async function handler(req, res) {
               // shape (the page of rows). `pagination` is purely additive, so
               // existing callers that only read `data` are unaffected.
               const rows = Array.isArray(data) ? data : [];
-              // PAYLOAD: select('*') pulls poker_news.content -- the full scraped
-              // article body -- plus search_vector (its tsvector) for every row. The
-              // feed renders neither; a row shows title, source, thumbnail and date.
-              // So both were pure download cost on the hottest path in the app: every
-              // visitor, every infinite-scroll page. Body text is still SEARCHED
-              // server-side by the .or() above, so dropping it from the payload
-              // cannot cost a single result. Callers that genuinely render the body
-              // opt back in with ?includeContent=1 (see /hub/training/gto-news).
-              const rawInclude = req.query.includeContent;
-              const includeContent = ['1', 'true', 'yes'].includes(
-                  String((Array.isArray(rawInclude) ? rawInclude[0] : rawInclude) || '').toLowerCase()
-              );
               const slimRows = rows.map((row) => {
                   if (!row || typeof row !== 'object') return row;
                   // eslint-disable-next-line no-unused-vars

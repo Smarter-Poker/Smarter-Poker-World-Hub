@@ -64,7 +64,8 @@ export function buildSeriesIcs(series, options = {}) {
   const uid = `series-${series.id || 'poker'}@smarter.poker`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const title = cleanIcsText(series.name);
-  const rawLocation = [series.venue, series.city, series.state].filter(Boolean).join(', ');
+  const venueLabel = series.venue || series.venue_name || series.venueName || '';
+  const rawLocation = [venueLabel, series.city, series.state].filter(Boolean).join(', ');
   const location = cleanIcsText(rawLocation);
   const url = series.canonicalId || series.id
     ? `https://smarter.poker/hub/series/${encodeURIComponent(series.canonicalId || series.id)}`
@@ -116,7 +117,8 @@ export function buildGoogleCalendarUrl(series) {
 
   const dates = `${formatIcsDay(startParsed)}/${formatIcsDay(exclusiveEnd)}`;
   const title = series.name;
-  const location = [series.venue, series.city, series.state].filter(Boolean).join(', ');
+  const venueLabel = series.venue || series.venue_name || series.venueName || '';
+  const location = [venueLabel, series.city, series.state].filter(Boolean).join(', ');
   const url = series.canonicalId || series.id
     ? `https://smarter.poker/hub/series/${encodeURIComponent(series.canonicalId || series.id)}`
     : 'https://smarter.poker/hub/poker-series';
@@ -324,6 +326,59 @@ export function buildTourIcs({ seo = {}, stops = [], events = [] } = {}) {
     ...vevents.filter(Boolean),
     'END:VCALENDAR',
   ].join('\r\n');
+}
+
+/**
+ * Builds an RFC 5545 .ics calendar payload for a single tournament event inside a series.
+ */
+export function buildSingleEventIcs(ev, series = {}) {
+  if (!ev) return null;
+  const rawDate = ev.start_date || ev.event_date || ev.startDate || series.start_date || series.startDate;
+  const startParsed = parseYmd(rawDate);
+  if (!startParsed) return null;
+  const exclusiveEnd = addDays(startParsed, 1);
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const evName = ev.event_name || ev.name || 'Tournament Event';
+  const buyinNum = Number(ev.buy_in || ev.buyin || 0);
+  const gtdNum = Number(ev.guarantee || ev.guaranteed || 0);
+  const summary = cleanIcsText(
+    `${buyinNum > 0 ? `$${buyinNum.toLocaleString('en-US')} ` : ''}${evName}${series.name ? ` - ${series.name}` : ''}`
+  );
+  const venueLabel = series.venue || series.venue_name || series.venueName || ev.venue_name || '';
+  const location = cleanIcsText([venueLabel, series.city || ev.city, series.state || ev.state].filter(Boolean).join(', '));
+  const url = series.canonicalId || series.id
+    ? `https://smarter.poker/hub/series/${encodeURIComponent(series.canonicalId || series.id)}`
+    : 'https://smarter.poker/hub/poker-series';
+  const desc = cleanIcsText([
+    series.name ? `Series: ${series.name}` : '',
+    ev.event_number ? `Event #${ev.event_number}` : '',
+    ev.start_time ? `Start Time: ${ev.start_time}` : '',
+    buyinNum > 0 ? `Buy-In: $${buyinNum.toLocaleString('en-US')}` : '',
+    gtdNum > 0 ? `Guaranteed: $${gtdNum.toLocaleString('en-US')}` : '',
+    ev.game_type ? `Game: ${ev.game_type}` : '',
+    `Full Schedule: ${url}`,
+  ].filter(Boolean).join('\n'));
+  const uid = `series-ev-${series.id || 's'}-${ev.id || ev.event_number || formatIcsDay(startParsed)}@smarter.poker`;
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Smarter Software//Smarter.Poker//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${formatIcsDay(startParsed)}`,
+    `DTEND;VALUE=DATE:${formatIcsDay(exclusiveEnd)}`,
+    `SUMMARY:${summary}`,
+    desc ? `DESCRIPTION:${desc}` : '',
+    location ? `LOCATION:${location}` : '',
+    `URL:${url}`,
+    'STATUS:CONFIRMED',
+    'TRANSP:TRANSPARENT',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter(Boolean).join('\r\n');
 }
 
 

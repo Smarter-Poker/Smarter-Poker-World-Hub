@@ -1006,6 +1006,7 @@ async function handler(req, res) {
                   level_duration_minutes: t.level_duration_minutes ?? null,
                   late_registration: t.late_registration ?? null,
                   rebuy_addon: t.rebuy_addon ?? null,
+                  bounty_amount: t.bounty_amount ?? null,
                   structure_sheet_url: t.structure_sheet_url ?? null,
                   source_url: t.source_url ?? null,
                   structure_speed: t.structure_speed ?? null,

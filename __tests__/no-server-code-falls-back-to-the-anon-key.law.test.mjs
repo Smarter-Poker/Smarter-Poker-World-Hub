@@ -47,9 +47,6 @@ const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|
 // would collide with that work; each converts once its PR merges. The list
 // may only shrink: an entry that no longer has the fallback must be removed.
 const DEFERRED = {
-  'pages/api/auth/mfa/send-code.js': 'open PR #3962',
-  'pages/api/email/send-verification.js': 'open PR #3962',
-  'pages/api/sms/send-otp.js': 'open PR #3962',
   // Dead in this app (every caller imports the fixed local override
   // src/lib/home-games/rpcBridge.js; scripts/check-vendor-drift.mjs CHECK B).
   // Fixed upstream in Smarter-Poker/commander-shared#135. The pre-commit auth
@@ -103,7 +100,7 @@ test('source: the scan recognises every fallback shape it guards against', () =>
 
 // ── the resolver ─────────────────────────────────────────────────────────────
 async function withEnv(env, fn) {
-  const names = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL'];
+  const names = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'PRELUDE_API_KEY'];
   const before = Object.fromEntries(names.map((n) => [n, process.env[n]]));
   for (const n of names) delete process.env[n];
   Object.assign(process.env, env);
@@ -252,6 +249,9 @@ const ROUTES = [
   ['pages/api/rewards/share.js', { method: 'POST', body: {} }],
   ['pages/api/social/live-session.js', { method: 'GET' }],
   ['pages/api/employee/venues.js', { method: 'GET' }],
+  ['pages/api/auth/mfa/send-code.js', { method: 'POST', body: {} }],
+  ['pages/api/email/send-verification.js', { method: 'POST', body: {} }],
+  ['pages/api/sms/send-otp.js', { method: 'POST', body: {} }],
 ];
 
 for (const [route, request] of ROUTES) {
@@ -261,7 +261,7 @@ for (const [route, request] of ROUTES) {
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await withEnv({ NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON, NEXT_PUBLIC_SUPABASE_URL: 'https://law.invalid' }, async () => {
+      await withEnv({ NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON, NEXT_PUBLIC_SUPABASE_URL: 'https://law.invalid', PRELUDE_API_KEY: 'law-test-prelude-key' }, async () => {
         const ns = await loadWith(route, {
           'src/lib/supabaseServerClient': { createClient: (_u, key) => recordingClient(key, built) },
           'src/lib/supabaseServerClient.js': { createClient: (_u, key) => recordingClient(key, built) },
@@ -271,8 +271,9 @@ for (const [route, request] of ROUTES) {
             getServerUser: async () => ({ id: '0f8fad5b-d9cb-469f-a165-70867728950e' }),
             verifySupabaseJwt: async () => null,
           },
-          'src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: new Proxy({}, { get: () => ({ max: 1000, windowMs: 1000 }) }), rateLimit: () => true },
+          'src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: new Proxy({}, { get: () => ({ max: 1000, windowMs: 1000 }) }), rateLimit: () => true, durableCallerKey: () => 'law-test-caller' },
           'src/lib/apiErrorHandler': { reportApiError: () => {}, withErrorHandler: (h) => h },
+          'src/lib/security/botGate.mjs': { botVerdictFor: async () => ({ verdict: 'human' }) },
         });
         const res = fakeRes();
         await ns.default({ method: request.method, body: request.body, query: {}, url: `/${route}`,

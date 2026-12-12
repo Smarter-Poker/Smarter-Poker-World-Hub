@@ -8,10 +8,7 @@ import { searchTerm } from '../../../../src/lib/security/postgrestInput.mjs';
  * GET /api/ai/series?query=WSOP&state=NV&limit=20
  *
  * Clean, structured series search optimized for AI agents and chat assistants.
- *
- * [2026-12-10] The search text is reduced to a plain search term before it is
- * placed in the or() filter; as typed, a caller could add conditions on any
- * column of the table.
+ * Full 680+ U.S. poker_series + 2027 planning hubs live at /api/ai/series/us-calendar.
  */
 let _supabase = null;
 function getSupabase() {
@@ -24,7 +21,6 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
-  // A public read with no limit at all until 2026-12-10 (WH-E2).
   if (!applyRateLimit(req, res, LIMITS.read)) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -91,6 +87,8 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
+      usCalendarApi: 'https://smarter.poker/api/ai/series/us-calendar',
+      planningHub2027: 'https://smarter.poker/poker-series/2027',
       count: series.length,
       data: series,
     });

@@ -26,6 +26,7 @@ import {
     isAllowedMagazineAssetImageUrl,
 } from '../../../src/lib/magazine/magazinePdfBuilder.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 120 };
 
@@ -112,6 +113,8 @@ async function authorizeAdminOrCron(req, sbClient) {
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/magazine-pdf')) return;
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
         return res.status(405).json({ success: false, error: 'Method Not Allowed' });

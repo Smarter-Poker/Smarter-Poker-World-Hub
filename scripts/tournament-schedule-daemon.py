@@ -2380,6 +2380,15 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         rm_inline = re.search(r'\b(unlimited\s+re-?entries|unlimited\s+rebuys|re-?entry|rebuy(?:\s*&\s*add-?on)?|freezeout)\b', plain_block, re.I)
         if rm_inline:
             inline_rebuy = rm_inline.group(1).strip()[:80]
+        inline_bounty = None
+        bm_inline = re.search(r'(?:\$(\d{2,5})\s*(?:bounty|ko|knockout|pko)\b|\b(?:bounty|ko|knockout)[:\s]*\$(\d{2,5})\b)', plain_block, re.I)
+        if bm_inline:
+            try:
+                bv = int(bm_inline.group(1) or bm_inline.group(2))
+                if 10 <= bv <= 25000:
+                    inline_bounty = bv
+            except ValueError:
+                pass
 
         for day in active:
             dk = f"{day}-{st}-{buyin}-{game}"
@@ -2393,6 +2402,7 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 late_reg=inline_late_reg,
                 struct_url=inline_struct_url,
                 rebuy_addon=inline_rebuy,
+                bounty=inline_bounty,
                 state=state,
                 quality="scraped_verified" if labelled else "scraped_inferred",
                 buyin_labelled=labelled)
@@ -4710,7 +4720,7 @@ def load_missing_venues(venue_ids: list = None) -> list | None:
         offset = 0
         while True:
             batch = sb_get_checked("venue_daily_tournaments",
-                f"?select=venue_id&is_active=eq.true&limit=1000&offset={offset}")
+                f"?select=venue_id&is_active=eq.true&order=id.asc&limit=1000&offset={offset}")
             if batch is None:
                 log(f"  [VENUE LOAD ERR] existing tournament page failed at offset {offset}")
                 return None
@@ -5317,7 +5327,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
 
     # ── Step 1: Query incomplete venues from DB ──────────────────────────
     log("\n[1/5] Querying incomplete venues...")
-    params = (
+    base_params = (
         "?select=venue_name,venue_id,best_scrape_url,source_url,scrape_fail_count,"
         "scrape_completeness_score,flags,tournament_name,buy_in,game_type,day_of_week,"
         "event_date,start_time,format,guaranteed,starting_stack,level_duration_minutes,"
@@ -5328,13 +5338,23 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         "&is_active=eq.true"
         "&scrape_completeness_score=lt.60"
         "&human_verified=eq.false"
-        "&order=scrape_completeness_score.asc"
-        "&limit=500"
+        "&order=scrape_completeness_score.asc,id.asc"
     )
-    incomplete = sb_get_checked("venue_daily_tournaments", params)
-    if incomplete is None:
-        log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
-        return False
+    incomplete = []
+    enrich_offset = 0
+    MAX_ENRICH_COHORT = 2000
+    while len(incomplete) < MAX_ENRICH_COHORT:
+        page = sb_get_checked("venue_daily_tournaments", f"{base_params}&limit=500&offset={enrich_offset}")
+        if page is None:
+            log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
+            return False
+        if not page:
+            break
+        incomplete.extend(page)
+        if len(page) < 500:
+            break
+        enrich_offset += 500
+    incomplete = incomplete[:MAX_ENRICH_COHORT]
     log(f"  Found {len(incomplete)} records with score < 60")
 
     if not incomplete:
@@ -5466,7 +5486,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
 
             # Each detail page may enrich only the single exact tournament it
             # identifies. Never merge multiple events into a venue-wide patch.
-            for dl in unique_details[:15]:
+            for dl in unique_details[:25]:
                 detail_url = f"https://www.pokeratlas.com{dl}"
                 try:
                     dhtml = session_mgr.fetch_page(detail_url, timeout=15000, wait_until="domcontentloaded")
@@ -5485,30 +5505,41 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
                             continue
                         fields = extract_pa_detail_rich(dhtml)
                         if fields:
-                            patch = {
-                                key: value for key, value in fields.items()
-                                if matched_rec.get(key) in (None, "", 0)
-                            }
-                            if patch:
+                            parent_tid = matched_rec.get("parent_tournament_id")
+                            target_recs = [matched_rec]
+                            if parent_tid:
+                                for sib in recs:
+                                    if (
+                                        sib.get("id") != matched_rec.get("id")
+                                        and sib.get("parent_tournament_id") == parent_tid
+                                    ):
+                                        target_recs.append(sib)
+                            for target_rec in target_recs:
+                                patch = {
+                                    key: value for key, value in fields.items()
+                                    if target_rec.get(key) in (None, "", 0)
+                                }
+                                if not patch:
+                                    continue
                                 enrichment_field_count = len(patch)
-                                merged = {**matched_rec, **patch}
+                                merged = {**target_rec, **patch}
                                 patch["scrape_completeness_score"] = completeness_score(merged)
                                 patch["scrape_fail_count"] = 0
                                 if dry_run:
                                     log(
                                         f"    [DRY RUN] Would patch exact record "
-                                        f"{matched_rec.get('id')}: {list(patch.keys())}"
+                                        f"{target_rec.get('id')}: {list(patch.keys())}"
                                     )
                                     enriched_count += 1
                                     total_fields_filled += enrichment_field_count
                                 elif sb_patch_exact_row(
                                     "venue_daily_tournaments",
-                                    matched_rec.get("id"), patch,
+                                    target_rec.get("id"), patch,
                                 ):
                                     enriched_count += 1
                                     total_fields_filled += enrichment_field_count
                                 log(
-                                    f"    Detail page matched record {matched_rec.get('id')} "
+                                    f"    Detail page matched record {target_rec.get('id')} "
                                     f"with {len(patch)} patch field(s)"
                                 )
                 except Exception as e:
@@ -5535,6 +5566,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         # make_rec writes. The NULL-only filter matched nothing daemon-written.
         "&or=(event_date.is.null,event_date.eq.1970-01-01)"
         "&is_active=eq.true"
+        "&order=id.asc"
         "&limit=300"
     )
     recurring = sb_get_checked("venue_daily_tournaments", recurring_params)
@@ -6061,7 +6093,7 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         if not stopped_by_signal and daemon_mode and not getattr(args, "dry_run", False) and not getattr(args, "venue_id", None):
             try:
                 log("  Starting automatic post-cycle tournament detail enrichment pass...")
-                run_enrichment_pass(session_mgr)
+                run_enrichment_pass(dry_run=False)
             except Exception as enrich_err:
                 log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
 

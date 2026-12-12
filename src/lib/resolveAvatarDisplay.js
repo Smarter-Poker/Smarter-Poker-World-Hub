@@ -1,67 +1,88 @@
 /**
- * resolveAvatarDisplay — Shared avatar resolution for all Club Arena displays
- * 
- * Given a user's avatar_url (from profiles table), returns the best display URL.
- * - Custom avatars (Supabase/external URLs) → used directly
- * - Library avatars (/avatars/free/*.png) → mapped to table-optimized versions
- * - No avatar → deterministic fallback based on a seed string (user ID, index, etc.)
+ * resolveAvatarDisplay - Shared avatar resolution for poker/Club Arena displays
+ *
+ * Given a user's avatar URL (from profiles), returns the best display URL:
+ * - Already table-optimized (/avatars/table/*) -> preserved directly (incl. custom portraits)
+ * - Library avatars (/avatars/free|vip/*.(png|webp)) -> mapped to table-optimized .webp
+ * - Custom external/storage URLs -> used directly
+ * - Unset or legacy letter-monogram SVG -> Shadow Ninja default (owner direction, 2026-12-11)
  */
 
-const AVATAR_FALLBACKS = [
-    '/avatars/table/free_shark.webp',
-    '/avatars/table/free_lion.webp',
-    '/avatars/table/free_owl.webp',
-    '/avatars/table/free_fox.webp',
-    '/avatars/table/free_ninja.webp',
-    '/avatars/table/free_pirate.webp',
-    '/avatars/table/free_samurai.webp',
-    '/avatars/table/free_viking.webp',
-    '/avatars/table/free_knight.webp',
-    '/avatars/table/free_cowboy.webp',
-    '/avatars/table/free_wizard.webp',
-    '/avatars/table/free_rockstar.webp',
-    '/avatars/table/free_detective.webp',
-    '/avatars/table/free_cyborg.webp',
-    '/avatars/table/free_penguin.webp',
-];
+export const DEFAULT_POKER_AVATAR = '/avatars/table/free_ninja.webp';
 
 /**
- * Simple hash of a string to a positive integer (for deterministic avatar assignment)
+ * Returns true for legacy generated letter/monogram data:image/svg+xml avatars
+ * (e.g. generateAvatarSvg / generateDefaultAvatar), while preserving intentional
+ * non-alphanumeric poker-symbol quick avatars (e.g. spade/heart/club/diamond).
  */
-function hashSeed(str) {
-    if (!str) return 0;
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) - hash) + str.charCodeAt(i);
-        hash = hash & hash;
+export function isLegacyLetterAvatarSvg(url) {
+    if (typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (!/^data:image\/svg\+xml\b/i.test(trimmed)) return false;
+    const commaIdx = trimmed.indexOf(',');
+    if (commaIdx === -1) return true;
+    const header = trimmed.slice(0, commaIdx);
+    let body = trimmed.slice(commaIdx + 1);
+    if (/;base64$/i.test(header)) {
+        try {
+            body = typeof atob === 'function'
+                ? atob(body)
+                : Buffer.from(body, 'base64').toString('utf8');
+        } catch {
+            return true;
+        }
+    } else {
+        try {
+            body = decodeURIComponent(body);
+        } catch {
+            // Keep raw payload when not percent-encoded
+        }
     }
-    return Math.abs(hash);
+    if (/<linearGradient\b/i.test(body) && /letter-spacing=["']1["']/i.test(body)) {
+        return true;
+    }
+    const textMatch = /<text\b[^>]*>([\s\S]*?)<\/text>/i.exec(body);
+    if (textMatch) {
+        const glyph = textMatch[1].replace(/<[^>]*>/g, '').trim();
+        if (!glyph || /^[A-Za-z0-9?]{1,3}$/.test(glyph)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
- * Resolve avatar URL with fallback chain:
- * 1. Custom avatar (external URL) → use directly
- * 2. Library avatar path → map to table-optimized version
- * 3. No avatar → deterministic fallback from seed
- * 
- * @param {string|null} avatarUrl - The avatar_url from profiles table
- * @param {string|number} seed - A seed for deterministic fallback (user ID, index, etc.)
+ * Resolve avatar URL with Shadow Ninja fallback chain:
+ * 1. Legacy letter-monogram SVG or empty -> Shadow Ninja
+ * 2. Already /avatars/table/* -> keep untouched (never double-prefix free_/vip_)
+ * 3. Custom avatar (external URL or non-letter data URI) -> use directly
+ * 4. Library avatar path (/avatars/free|vip/*) -> map to table-optimized version
+ * 5. Fallback -> Shadow Ninja
+ *
+ * @param {string|null} avatarUrl - The avatar URL from profiles table
+ * @param {string|number} _seed - Retained for call-site compatibility
  * @returns {string} Resolved avatar URL
  */
-export function resolveAvatarDisplay(avatarUrl, seed = '') {
-    // Custom avatar (Supabase/external URL)
-    if (avatarUrl && (avatarUrl.startsWith('http') || avatarUrl.startsWith('data:'))) {
-        return avatarUrl;
+export function resolveAvatarDisplay(avatarUrl, _seed = '') {
+    const trimmed = typeof avatarUrl === 'string' ? avatarUrl.trim() : '';
+    if (!trimmed || isLegacyLetterAvatarSvg(trimmed)) {
+        return DEFAULT_POKER_AVATAR;
     }
-    // Library avatar path → table-optimized version
-    if (avatarUrl && avatarUrl.startsWith('/avatars/')) {
-        const filename = avatarUrl.split('/').pop().replace(/\.(png|webp)$/, '');
-        const tier = avatarUrl.includes('/vip/') ? 'vip' : 'free';
+    // Custom avatar (Supabase/external URL or non-letter data URI)
+    if (trimmed.startsWith('http') || trimmed.startsWith('data:')) {
+        return trimmed;
+    }
+    // Already table-optimized (including custom_* portraits and @2x variants)
+    if (trimmed.startsWith('/avatars/table/')) {
+        return trimmed;
+    }
+    // Library avatar path -> table-optimized version
+    if (trimmed.startsWith('/avatars/')) {
+        const filename = trimmed.split('/').pop().replace(/\.(png|webp)$/, '');
+        const tier = trimmed.includes('/vip/') ? 'vip' : 'free';
         return `/avatars/table/${tier}_${filename}.webp`;
     }
-    // Deterministic fallback
-    const idx = typeof seed === 'number' ? seed : hashSeed(String(seed));
-    return AVATAR_FALLBACKS[idx % AVATAR_FALLBACKS.length];
+    return DEFAULT_POKER_AVATAR;
 }
 
 export default resolveAvatarDisplay;

@@ -378,6 +378,17 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         {"status": status_nv, "count": len(nv_rows), "has_etag": bool((hdrs_nv or {}).get("etag"))},
     )
 
+    # Check 24: /api/poker/tours exposes upcoming_series_total on tour rows
+    tours_with_upcoming = [
+        t for t in tours_list
+        if isinstance(t, dict) and isinstance(t.get("upcoming_series_total"), int)
+    ]
+    record(
+        "tours_upcoming_series_total",
+        status_tr == 200 and len(tours_list) >= 20 and len(tours_with_upcoming) == len(tours_list),
+        {"status": status_tr, "tours": len(tours_list), "with_upcoming_total": len(tours_with_upcoming)},
+    )
+
     failed = [c for c in checks if not c["ok"]]
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),

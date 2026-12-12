@@ -18,6 +18,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { isExcludedVenueId } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
 const DEFAULT_CARDROOM_FROM = 'Smarter.Poker Magazine <news@smarter.poker>';
@@ -636,6 +637,8 @@ async function upsertOrInsertRoomSubscription(sb, record) {
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/magazine-rooms')) return;
     res.setHeader('Cache-Control', 'private, no-store');
 
     if (!['GET', 'POST', 'PATCH'].includes(req.method)) {

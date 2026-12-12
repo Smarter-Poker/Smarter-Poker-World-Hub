@@ -1825,15 +1825,33 @@ let T = getActiveTheme();
 // AVATAR_LIBRARY pool via dealSeatAvatars/tableAvatars.js -- see
 // buildSeatFallbackAvatars below, which deals that cast once per table and
 // hands each seat its assigned portrait through the `fallbackSrc` argument.
+function isLegacyLetterSvgAvatar(url) {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!/^data:image\/svg\+xml\b/i.test(trimmed)) return false;
+  let decoded = trimmed;
+  try { decoded = decodeURIComponent(trimmed); } catch { /* keep raw */ }
+  return (/<linearGradient\b/i.test(decoded) && /letter-spacing=["']1["']/i.test(decoded))
+    || /<text\b[^>]*>\s*[A-Za-z0-9?]{0,3}\s*<\/text>/i.test(decoded);
+}
+
 function resolveTableAvatar(avatarUrl, fallbackSrc) {
+  const trimmed = typeof avatarUrl === 'string' ? avatarUrl.trim() : '';
+  if (!trimmed || isLegacyLetterSvgAvatar(trimmed)) {
+    return fallbackSrc || HERO_DEFAULT_AVATAR;
+  }
   // Custom avatar (Supabase upload or external URL) — use directly
-  if (avatarUrl && (avatarUrl.startsWith('http') || avatarUrl.startsWith('data:'))) {
-    return avatarUrl;
+  if (trimmed.startsWith('http') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  // Already table-optimized (including custom_* portraits and @2x variants)
+  if (trimmed.startsWith('/avatars/table/')) {
+    return trimmed;
   }
   // Library avatar path — map to table-optimized version
-  if (avatarUrl && avatarUrl.startsWith('/avatars/')) {
-    const filename = avatarUrl.split('/').pop().replace(/\.(png|webp)$/, '');
-    const tier = avatarUrl.includes('/vip/') ? 'vip' : 'free';
+  if (trimmed.startsWith('/avatars/')) {
+    const filename = trimmed.split('/').pop().replace(/\.(png|webp)$/, '');
+    const tier = trimmed.includes('/vip/') ? 'vip' : 'free';
     return `/avatars/table/${tier}_${filename}.webp`;
   }
   // Fallback: this seat's assigned portrait from buildSeatFallbackAvatars
