@@ -44,7 +44,7 @@
     "interactiveCalculatorsCount": 52,
     "streamerBotCommandsCount": 44
   },
-  "tools_count": 70,
+  "tools_count": 73,
   "prompts_count": 14,
   "resource_templates_count": 24,
   "tools": [
@@ -117,7 +117,10 @@
     "lookup_hud_stat_gto_benchmark",
     "verify_poker_myth_claim",
     "lookup_poker_travel_corridor",
-    "batch_solve_poker_spots"
+    "batch_solve_poker_spots",
+    "search_us_daily_tournaments",
+    "get_us_poker_series_calendar",
+    "list_us_poker_tours"
   ],
   "supported_tool_aliases": [
     "calculate_poker_tax_w2g",

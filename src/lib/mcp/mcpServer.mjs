@@ -2347,6 +2347,88 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'search_us_daily_tournaments',
+    description: 'Searches live U.S. daily and nightly poker tournaments across 38+ active states with venue type, buy-in, guarantee, start time, and canonical Smarter.Poker URLs.',
+    annotations: {
+      title: 'Search Live U.S. Daily & Nightly Poker Tournaments',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        state: {
+          type: 'string',
+          description: 'Optional 2-letter U.S. state code or state slug (e.g. "NV", "texas", "FL").',
+        },
+        query: {
+          type: 'string',
+          description: 'Optional venue, city, tournament name, or game type filter (e.g. "Las Vegas", "PLO", "Wynn").',
+        },
+        limit: {
+          type: 'integer',
+          description: 'Maximum rows to return (default 25, max 200).',
+          default: 25,
+        },
+      },
+    },
+  },
+  {
+    name: 'get_us_poker_series_calendar',
+    description: 'Queries the complete 680+ U.S. poker series calendar (2026-2027 stops, buy-ins, guarantees, and structure links) plus all 12 dedicated 2027 major poker series planning hubs.',
+    annotations: {
+      title: 'Query Complete U.S. Poker Series Calendar & 2027 Hubs',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        state: {
+          type: 'string',
+          description: 'Optional 2-letter U.S. state code (e.g. "NV", "FL", "TX").',
+        },
+        query: {
+          type: 'string',
+          description: 'Optional series or venue search term (e.g. "WSOP", "RunGood", "Wynn", "Venetian").',
+        },
+        limit: {
+          type: 'integer',
+          description: 'Maximum series rows to return (default 25, max 200).',
+          default: 25,
+        },
+      },
+    },
+  },
+  {
+    name: 'list_us_poker_tours',
+    description: 'Lists all 35 canonical deduplicated U.S. traveling poker tours and premier casino series brands (WSOP, WPT, WSOPC, MSPT, RGPS, PGT, NAPT, Wynn, Venetian, Seminole Hard Rock, Borgata, Lodge) with stop counts and buy-in ranges.',
+    annotations: {
+      title: 'List All Canonical U.S. Poker Tours',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Optional tour code or brand name filter (e.g. "RGPS", "MSPT", "WPT").',
+        },
+        traveling: {
+          type: 'boolean',
+          description: 'Optional filter for traveling national/regional tours only.',
+        },
+      },
+    },
+  },
 ];
 
 export const MCP_PROMPTS = [
@@ -8047,6 +8129,104 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
           },
         ],
       };
+    }
+
+    case 'search_us_daily_tournaments': {
+      const qs = new URLSearchParams();
+      if (args.state) qs.set('state', String(args.state));
+      if (args.query) qs.set('query', String(args.query));
+      if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
+      const endpoint = `${base}/api/ai/daily-tournaments${qs.toString() ? `?${qs.toString()}` : ''}`;
+      try {
+        const resp = await fetch(endpoint);
+        const data = await resp.json();
+        return {
+          content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+        };
+      } catch {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  platform: 'Smarter.Poker',
+                  endpoint,
+                  canonical_url: `${base}/daily-tournaments`,
+                  markdown_url: `${base}/daily-tournaments.md`,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+    }
+
+    case 'get_us_poker_series_calendar': {
+      const qs = new URLSearchParams();
+      if (args.state) qs.set('state', String(args.state));
+      if (args.query) qs.set('query', String(args.query));
+      if (args.limit) qs.set('limit', String(Math.min(200, Math.max(1, Number(args.limit) || 25))));
+      const endpoint = `${base}/api/ai/series/us-calendar${qs.toString() ? `?${qs.toString()}` : ''}`;
+      try {
+        const resp = await fetch(endpoint);
+        const data = await resp.json();
+        return {
+          content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+        };
+      } catch {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  platform: 'Smarter.Poker',
+                  endpoint,
+                  canonical_url: `${base}/poker-series/2027`,
+                  markdown_url: `${base}/poker-series/2027.md`,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+    }
+
+    case 'list_us_poker_tours': {
+      const qs = new URLSearchParams();
+      if (args.query) qs.set('query', String(args.query));
+      if (typeof args.traveling === 'boolean') qs.set('traveling', String(args.traveling));
+      const endpoint = `${base}/api/ai/tours${qs.toString() ? `?${qs.toString()}` : ''}`;
+      try {
+        const resp = await fetch(endpoint);
+        const data = await resp.json();
+        return {
+          content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
+        };
+      } catch {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  platform: 'Smarter.Poker',
+                  endpoint,
+                  canonical_url: `${base}/hub/poker-tours`,
+                  markdown_url: `${base}/hub/poker-tours.md`,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
     }
 
     default:

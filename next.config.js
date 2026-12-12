@@ -2229,6 +2229,37 @@ const nextConfig = {
         destination: '/hub/poker-academy/lingo',
         permanent: true,
       },
+      // Phase 22 high-intent 2027 series & tournament vanity shortcuts
+      {
+        source: '/2027-poker-series',
+        destination: '/poker-series/2027',
+        permanent: true,
+      },
+      {
+        source: '/wsop-2027',
+        destination: '/poker-series/2027/wsop-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/wpt-2027',
+        destination: '/poker-series/2027/wpt-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/rungood-2027',
+        destination: '/poker-series/2027/rungood-poker-series-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/mspt-2027',
+        destination: '/poker-series/2027/mspt-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/tournaments',
+        destination: '/daily-tournaments',
+        permanent: true,
+      },
       {
         source: '/poker-dictionary',
         destination: '/hub/poker-academy/lingo',
@@ -2823,6 +2854,31 @@ const nextConfig = {
           source: '/hub/daily-tournaments',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/discovery-markdown?slug=daily-tournaments',
+        },
+        {
+          source: '/daily-tournaments',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments-national',
+        },
+        {
+          source: '/daily-tournaments/:state',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
+        },
+        {
+          source: '/daily-tournaments/:state/:city',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments-city&state=:state&city=:city',
+        },
+        {
+          source: '/poker-series/2027',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=series-2027-index',
+        },
+        {
+          source: '/poker-series/2027/:seriesSlug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=series-2027-detail&seriesSlug=:seriesSlug',
         },
         {
           source: '/hub/daily-tournaments',
@@ -4555,6 +4611,26 @@ const nextConfig = {
         {
           source: '/hub/daily-tournaments.md',
           destination: '/api/discovery-markdown?slug=daily-tournaments',
+        },
+        {
+          source: '/daily-tournaments.md',
+          destination: '/api/discovery-markdown?slug=daily-tournaments-national',
+        },
+        {
+          source: '/daily-tournaments/:state.md',
+          destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
+        },
+        {
+          source: '/daily-tournaments/:state/:city.md',
+          destination: '/api/discovery-markdown?slug=daily-tournaments-city&state=:state&city=:city',
+        },
+        {
+          source: '/poker-series/2027.md',
+          destination: '/api/discovery-markdown?slug=series-2027-index',
+        },
+        {
+          source: '/poker-series/2027/:seriesSlug.md',
+          destination: '/api/discovery-markdown?slug=series-2027-detail&seriesSlug=:seriesSlug',
         },
         {
           source: '/hub/events-calendar.md',
