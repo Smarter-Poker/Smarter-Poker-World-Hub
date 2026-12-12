@@ -40,12 +40,24 @@ import {
   resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
-import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+
+// studyNotesSync (33 KB) is only needed after paint and on note/bookmark edits,
+// so loading it lazily trims the initial lesson bundle while still keeping it
+// inside the Academy offline reader manifest.
+let studyNotesModule = null;
+let studyNotesModuleLoading = null;
+function loadStudyNotesSync() {
+  if (studyNotesModule) return Promise.resolve(studyNotesModule);
+  studyNotesModuleLoading ||= import('../../../lib/academy/studyNotesSync')
+    .then((mod) => { studyNotesModule = mod; return mod; })
+    .catch(() => { studyNotesModuleLoading = null; return null; });
+  return studyNotesModuleLoading;
+}
 // lessonVoice.mjs carries the activity index, so the page loads it lazily, in
 // the chunk the voice bar already loads when a lesson opens. The tap then
 // finds it in voiceModule and starts the audio inside the learner's gesture.
@@ -253,9 +265,31 @@ const InlineDeckAndChipsExplorer = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
-import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
-import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
-import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
+// Practice-tool lookup tables are only used once a completed lesson's
+// Practice Tools drawer is opened, so they load on demand instead of with
+// every reader screen's first-load JS bundle.
+let practiceToolsMeta = null;
+let practiceToolsMetaLoading = null;
+function loadPracticeToolsMeta() {
+  if (practiceToolsMeta) return Promise.resolve(practiceToolsMeta);
+  practiceToolsMetaLoading ||= Promise.all([
+    import('./labs/feltLabSpotLessons'),
+    import('./beginnerPracticeLessons.mjs'),
+    import('./lessonPracticeTools.mjs'),
+  ]).then(([felt, beginner, tools]) => {
+    practiceToolsMeta = {
+      lessonHasFeltSpot: felt.lessonHasFeltSpot,
+      lessonHasBeginnerPractice: beginner.lessonHasBeginnerPractice,
+      firstTableDrillForLesson: tools.firstTableDrillForLesson,
+      practiceToolsForLesson: tools.practiceToolsForLesson,
+    };
+    return practiceToolsMeta;
+  }).catch(() => {
+    practiceToolsMetaLoading = null;
+    return null;
+  });
+  return practiceToolsMetaLoading;
+}
 // Loads after the page (lesson first-load JS budget). On a teaching page it
 // holds the button row's exact box meanwhile (AskAboutThisPage.module.css:
 // a 44px button, 6px above and 2px below, at every screen width), so nothing
@@ -689,6 +723,15 @@ export default function LessonCanvas({
     return () => { live = false; };
   }, [englishLessonId]);
   const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
+  const [practiceMeta, setPracticeMeta] = useState(() => practiceToolsMeta);
+  useEffect(() => {
+    if (!practiceToolsOpen || practiceMeta) return undefined;
+    let live = true;
+    loadPracticeToolsMeta().then((loaded) => {
+      if (live && loaded) setPracticeMeta(loaded);
+    });
+    return () => { live = false; };
+  }, [practiceToolsOpen, practiceMeta]);
   useEffect(() => {
     if (pageNumber === previousPage.current) return;
     previousPage.current = pageNumber;
@@ -775,10 +818,11 @@ export default function LessonCanvas({
         setReadingComfort(window.localStorage.getItem(READING_COMFORT_KEY) === '1');
       } catch {}
     }
-    hydrateAcademyStudyNotes({
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    })
+    loadStudyNotesSync()
+      .then((mod) => mod?.hydrateAcademyStudyNotes({
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      }))
       .then((res) => {
         if (cancelled || !res?.synced) return;
         setBookmarks(res.bookmarks);
@@ -950,8 +994,10 @@ export default function LessonCanvas({
 
   const lessonId = String(lesson.id || '');
   // Practice tools follow the lesson topic, not the slot (lessonPracticeTools.mjs).
-  const practiceTools = practiceToolsForLesson(lessonId);
-  const firstTableDrill = firstTableDrillForLesson(lessonId);
+  const practiceTools = practiceMeta ? practiceMeta.practiceToolsForLesson(lessonId) : new Set();
+  const firstTableDrill = practiceMeta ? practiceMeta.firstTableDrillForLesson(lessonId) : null;
+  const lessonHasFeltSpot = (id) => Boolean(practiceMeta?.lessonHasFeltSpot(id));
+  const lessonHasBeginnerPractice = (id) => Boolean(practiceMeta?.lessonHasBeginnerPractice(id));
   const fourColorDeck = Boolean(prefs.fourColorDeck);
   const colorBlindDeck = Boolean(prefs?.colorBlindDeck);
   const fontScale = getLessonFontScale(prefs.fontSize);
@@ -964,20 +1010,24 @@ export default function LessonCanvas({
 
   function handleToggleFourColorDeck() {
     const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck, colorBlindDeck: false });
-    persistAcademyStudyNotes({
-      prefs: nextPrefs,
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    }).catch(() => {});
+    loadStudyNotesSync()
+      .then((mod) => mod?.persistAcademyStudyNotes({
+        prefs: nextPrefs,
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      }))
+      .catch(() => {});
   }
 
   function handleSelectFontSize(nextSize) {
     const nextPrefs = updatePrefs({ fontSize: nextSize });
-    persistAcademyStudyNotes({
-      prefs: nextPrefs,
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    }).catch(() => {});
+    loadStudyNotesSync()
+      .then((mod) => mod?.persistAcademyStudyNotes({
+        prefs: nextPrefs,
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      }))
+      .catch(() => {});
   }
 
   function handleToggleReadingComfort() {
@@ -1020,13 +1070,15 @@ export default function LessonCanvas({
     }
     writeBookmarksSafe(updated);
     setBookmarks(updated);
-    persistAcademyStudyNotes({
-      deletedBookmarkIds: exists ? [bookmarkId] : [],
-      bookmarks: updated,
-      notes: readLessonNotesSafe(),
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    }).catch(() => {});
+    loadStudyNotesSync()
+      .then((mod) => mod?.persistAcademyStudyNotes({
+        deletedBookmarkIds: exists ? [bookmarkId] : [],
+        bookmarks: updated,
+        notes: readLessonNotesSafe(),
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      }))
+      .catch(() => {});
   }
 
   // The text of one page for the browser's speech, used only when that page
@@ -1217,12 +1269,14 @@ export default function LessonCanvas({
     setLessonNotes(updated);
     setNoteDraft(trimmed);
     setNoteSavedNotice(true);
-    persistAcademyStudyNotes({
-      bookmarks: readBookmarksSafe(),
-      notes: updated,
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    }).catch(() => {});
+    loadStudyNotesSync()
+      .then((mod) => mod?.persistAcademyStudyNotes({
+        bookmarks: readBookmarksSafe(),
+        notes: updated,
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      }))
+      .catch(() => {});
   }
 
   function handleDeleteLessonNote() {
@@ -1236,13 +1290,15 @@ export default function LessonCanvas({
     setLessonNotes(updated);
     setNoteDraft('');
     setNoteSavedNotice(false);
-    persistAcademyStudyNotes({
-      deletedNoteIds: current.filter(item => item.lessonId === lessonId || item.id === noteId).map(item => item.id),
-      bookmarks: readBookmarksSafe(),
-      notes: updated,
-      authedFetchFn: authedFetch,
-      getAccessTokenFn: getAccessToken,
-    }).catch(() => {});
+    loadStudyNotesSync()
+      .then((mod) => mod?.persistAcademyStudyNotes({
+        deletedNoteIds: current.filter(item => item.lessonId === lessonId || item.id === noteId).map(item => item.id),
+        bookmarks: readBookmarksSafe(),
+        notes: updated,
+        authedFetchFn: authedFetch,
+        getAccessTokenFn: getAccessToken,
+      }))
+      .catch(() => {});
   }
 
   function handleSelectQuick(idx) {
@@ -1295,8 +1351,14 @@ export default function LessonCanvas({
 
   const alreadyPassed = pageNumber < progress.frontier || progress.completed;
   const needsAnswer = page.question && choice !== answer && !alreadyPassed;
+  const prevDisabled = progress.sending || (pageNumber === 1 && !hasPrevLesson);
   const nextDisabled = !progress.ready || progress.sending || completionAction?.saving ||
-    Boolean(needsAnswer) || (isLast && offlineStudy) || (isLast && !completionAction && !hasNextLesson);
+    Boolean(needsAnswer) || (isLast && offlineStudy && !readerUserId) || (isLast && !completionAction && !hasNextLesson);
+  function goPrev() {
+    if (prevDisabled) return;
+    if (pageNumber > 1) turnPage(pageNumber - 1);
+    else onRequestPrevLesson?.('last');
+  }
   async function goNext() {
     if (nextDisabled || completing.current) return;
     if (!isLast) {
@@ -1327,7 +1389,8 @@ export default function LessonCanvas({
         courseLang={courseLang} title={lesson.headline} album={course?.title} rate={speechRate} onRateChange={setSpeechRate}
         page={page} readAlongRoot={fitScreen} nextPage={pages[pageNumber] || null}
         nextActivity={pages[pageNumber]?.kind === 'teaching' ? pageActivities[pageNumber] || null : null}
-        deckStyle={resolveAcademyDeckStyle(deckPrefs)} />
+        deckStyle={resolveAcademyDeckStyle(deckPrefs)} totalPages={pages.length}
+        onPrevPage={prevDisabled ? null : goPrev} onNextPage={nextDisabled ? null : goNext} />
       {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />}
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
@@ -1363,6 +1426,9 @@ export default function LessonCanvas({
         </p>}
         {offlineStudy && <p className={reader.number}>{ui.offlineStudy}</p>}
         {progress.error && <p role="status" aria-live="polite" className={reader.feedback}>{progress.error}</p>}
+        {progress.offlineStatus && progress.offlineStatus !== completionAction?.status && (
+          <p role="status" aria-live="polite" className={reader.feedback}>{progress.offlineStatus}</p>
+        )}
         {isLast && completionAction?.status && <p role="status" aria-live="polite" className={reader.feedback}>{completionAction.status}</p>}
       </section>
       <nav aria-label={ui.lessonPages} className={reader.turns}>

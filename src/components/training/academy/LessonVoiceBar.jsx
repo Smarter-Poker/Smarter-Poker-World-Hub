@@ -5,6 +5,7 @@ import {
   cachedVoiceManifest,
   loadVoiceManifest,
   nextVoiceRate,
+  pageVoiceTimings,
   pageVoiceUrl,
   readVoicePrefs,
   voiceLangFor,
@@ -12,6 +13,11 @@ import {
   writeVoicePrefs,
 } from '../../../lib/academy/lessonVoice.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+import {
+  buildCommuteMediaHandlers,
+  buildCommuteMediaMetadata,
+  createScreenWakeLock,
+} from '../../../lib/academy/commuteMode.mjs';
 
 // The recorded voice-over of the page on screen (lessonVoice.mjs). One
 // <audio> element stays mounted for the whole lesson, so a browser that
@@ -24,11 +30,13 @@ export const VOICE_SOURCE_ID = 'lesson-voice';
 export const VOICE_UI = Object.freeze({
   en: Object.freeze({
     controls: 'Page Voice', listen: 'Listen', pause: 'Pause', autoRead: 'Auto-Read', speed: 'Voice Speed',
+    commute: 'Commute', commuteActive: 'Commute Mode Active',
     loading: 'Loading The Voice', playing: 'Reading This Page Aloud', paused: 'Voice Paused', ended: 'Page Read',
     tapToStart: 'Auto-Read Is On. Tap Anywhere To Start The Voice.', unavailable: 'Voice Is Not Available On This Device',
   }),
   es: Object.freeze({
     controls: 'Voz De La Página', listen: 'Escuchar', pause: 'Pausar', autoRead: 'Lectura Automática', speed: 'Velocidad De Voz',
+    commute: 'Modo Viaje', commuteActive: 'Modo Viaje Activo',
     loading: 'Cargando La Voz', playing: 'Leyendo Esta Página En Voz Alta', paused: 'Voz En Pausa', ended: 'Página Leída',
     tapToStart: 'La Lectura Automática Está Activa. Toca En Cualquier Lugar Para Empezar La Voz.',
     unavailable: 'La Voz No Está Disponible En Este Dispositivo',
@@ -86,10 +94,10 @@ function loadReaderExtras() {
 // narration and the file's duration; readAlongDom.mjs paints it). It runs only
 // for the recording made from this page's exact text, and clears whenever
 // the voice pauses, ends, fails or the page changes.
-function useReadAlong(audioRef, rootRef, page, lang) {
+function useReadAlong(audioRef, rootRef, page, lang, lessonId, pageIndex, manifestUrl) {
   const state = useRef({ url: null, plan: null, timeline: null, index: -1, frame: 0 });
-  const latestPage = useRef({ page, lang });
-  latestPage.current = { page, lang };
+  const latestPage = useRef({ page, lang, lessonId, pageIndex, manifestUrl });
+  latestPage.current = { page, lang, lessonId, pageIndex, manifestUrl };
 
   const clear = useCallback(() => {
     const current = state.current;
@@ -117,7 +125,10 @@ function useReadAlong(audioRef, rootRef, page, lang) {
       current.plan = plan;
     }
     if (current.plan && !current.timeline && Number.isFinite(audio.duration) && audio.duration > 0) {
-      current.timeline = sentenceTimeline(current.plan.sentences, audio.duration) || false;
+      const { lessonId: id, pageIndex: index, lang: voiceLang, manifestUrl: mUrl } = latestPage.current;
+      const manifest = mUrl ? cachedVoiceManifest(mUrl) : null;
+      const exactTimings = manifest ? pageVoiceTimings(manifest, id, index, voiceLang) : null;
+      current.timeline = sentenceTimeline(current.plan.sentences, audio.duration, undefined, exactTimings) || false;
     }
     if (current.timeline) {
       const index = sentenceAtTime(current.timeline, audio.currentTime);
@@ -156,7 +167,8 @@ function useReadAlong(audioRef, rootRef, page, lang) {
 }
 
 export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallbackText, speechLang, courseLang, title, album, rate = 1, onRateChange,
-  page = null, readAlongRoot = null, nextPage = null, nextActivity = null, deckStyle = '4color' }) {
+  page = null, readAlongRoot = null, nextPage = null, nextActivity = null, deckStyle = '4color',
+  totalPages = 0, onPrevPage = null, onNextPage = null }) {
   const ui = VOICE_UI[courseLang === 'es' ? 'es' : 'en'];
   const lang = voiceLangFor(lessonId, lessonLang);
   const manifestUrl = voiceManifestUrl(lessonId);
@@ -164,17 +176,21 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
   const seqRef = useRef(0);
   const sourceRef = useRef(null);
   const pendingAutoRef = useRef(false);
+  const autoAdvancingRef = useRef(false);
+  const wakeLockRef = useRef(null);
   const [status, setStatus] = useState('idle');
   const [progress, setProgress] = useState(0);
   const [autoRead, setAutoRead] = useState(() => readVoicePrefs().autoRead);
+  const [commuteMode, setCommuteMode] = useState(false);
+  const canAutoAdvance = Boolean(page?.kind === 'teaching' && nextPage && typeof onNextPage === 'function');
   const latest = useRef({});
-  latest.current = { lessonId, pageIndex, lang, fallbackText, speechLang, rate, manifestUrl, autoRead };
+  latest.current = { lessonId, pageIndex, lang, fallbackText, speechLang, rate, manifestUrl, autoRead, commuteMode, canAutoAdvance };
 
   useEffect(() => {
     if (manifestUrl) loadVoiceManifest(manifestUrl);
   }, [manifestUrl]);
 
-  const readAlong = useReadAlong(audioRef, readAlongRoot, page, lang);
+  const readAlong = useReadAlong(audioRef, readAlongRoot, page, lang, lessonId, pageIndex, manifestUrl);
 
   // The next page only: its recorded voice and card art, at idle and low
   // priority (readerPrefetch.mjs). A page turn cancels what has not started.
@@ -202,6 +218,7 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
 
   const halt = useCallback((nextStatus = 'idle') => {
     seqRef.current += 1;
+    autoAdvancingRef.current = false;
     const audio = audioRef.current;
     if (audio && !audio.paused) {
       try { audio.pause(); } catch {}
@@ -235,6 +252,20 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
         if (seq !== seqRef.current) return;
         sourceRef.current = null;
         setProgress(1);
+        if (latest.current.commuteMode && latest.current.canAutoAdvance && typeof latestControls.current.onNextPage === 'function') {
+          autoAdvancingRef.current = true;
+          setStatus('loading');
+          Promise.resolve(latestControls.current.onNextPage()).finally(() => {
+            if (seq === seqRef.current && autoAdvancingRef.current) {
+              autoAdvancingRef.current = false;
+              setStatus('ended');
+              report(false);
+              void wakeLockRef.current?.release();
+            }
+          });
+          return;
+        }
+        autoAdvancingRef.current = false;
         setStatus('ended');
         report(false);
       };
@@ -330,8 +361,30 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
   }, [halt, report]);
 
   const playing = status === 'playing' || status === 'loading';
+  const hasPrevPage = typeof onPrevPage === 'function';
+  const hasNextPage = typeof onNextPage === 'function';
   const latestControls = useRef({});
-  latestControls.current = { start, resume, pause, halt, playing, status };
+  latestControls.current = { start, resume, pause, halt, playing, status, onPrevPage, onNextPage };
+
+  // Keep the screen awake while recorded voice playback or hands-free Commute
+  // auto-advance is active; release on pause, stop, end or unmount, and
+  // re-acquire on visibilitychange when returning to a visible tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const controller = createScreenWakeLock();
+    wakeLockRef.current = controller;
+    return () => {
+      wakeLockRef.current = null;
+      void controller.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = wakeLockRef.current;
+    if (!controller) return;
+    if (playing || autoAdvancingRef.current) void controller.acquire();
+    else void controller.release();
+  }, [playing, commuteMode]);
 
   // Register with the media coordinator: video and voice never overlap, and
   // the lock screen and headphones follow the voice while it reads.
@@ -340,25 +393,30 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     return academyMediaCoordinator().register(VOICE_SOURCE_ID, {
       kind: 'narration',
       silence: () => {
+        autoAdvancingRef.current = false;
         if (sourceRef.current || latestControls.current.playing) latestControls.current.halt('idle');
       },
-      metadata: { title: title || 'Poker Academy Lesson', artist: 'Smarter.Poker Poker Academy', album: album || 'Poker Academy' },
-      handlers: {
-        play: () => (latestControls.current.status === 'paused' ? latestControls.current.resume() : latestControls.current.start()),
-        pause: () => latestControls.current.pause(),
-        stop: () => latestControls.current.halt('idle'),
-      },
+      metadata: buildCommuteMediaMetadata({ title, album, pageIndex, totalPages }),
+      handlers: buildCommuteMediaHandlers({
+        onPlay: () => (latestControls.current.status === 'paused' ? latestControls.current.resume() : latestControls.current.start()),
+        onPause: () => latestControls.current.pause(),
+        onStop: () => latestControls.current.halt('idle'),
+        onPrevPage: hasPrevPage ? () => latestControls.current.onPrevPage?.() : null,
+        onNextPage: hasNextPage ? () => latestControls.current.onNextPage?.() : null,
+      }),
     });
-  }, [title, album]);
+  }, [title, album, pageIndex, totalPages, hasPrevPage, hasNextPage]);
 
   // A new page stops the voice. With auto-read on, it reads the new page,
   // once the learner has interacted with the page at least once.
   useEffect(() => {
+    const wasAutoAdvancing = autoAdvancingRef.current;
+    autoAdvancingRef.current = false;
     latestControls.current.halt('idle');
     setProgress(0);
     pendingAutoRef.current = false;
-    if (!latest.current.autoRead) return;
-    if (hasActivation()) latestControls.current.start();
+    if (!latest.current.autoRead && !wasAutoAdvancing) return;
+    if (hasActivation() || wasAutoAdvancing) latestControls.current.start();
     else pendingAutoRef.current = true;
   }, [lessonId, pageIndex, lang]);
 
@@ -380,16 +438,23 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     };
   }, []);
 
-  // Leaving the page or hiding the tab stops the voice; so does unmounting.
+  // Leaving the page stops the voice; hiding the tab pauses unless Commute Mode
+  // is explicitly active for lock-screen listening. Unmounting always halts.
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const stop = () => { if (latestControls.current.playing) latestControls.current.pause(); };
-    const onVisibility = () => { if (document.hidden) stop(); };
+    const stop = () => {
+      autoAdvancingRef.current = false;
+      if (latestControls.current.playing) latestControls.current.pause();
+    };
+    const onVisibility = () => {
+      if (document.hidden && !latest.current.commuteMode) stop();
+    };
     window.addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pagehide', stop);
       document.removeEventListener('visibilitychange', onVisibility);
+      autoAdvancingRef.current = false;
       latestControls.current.halt('idle');
     };
   }, []);
@@ -422,6 +487,21 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     if (sourceRef.current !== 'voice') return;
     sourceRef.current = null;
     setProgress(1);
+    const seq = seqRef.current;
+    if (latest.current.commuteMode && latest.current.canAutoAdvance && typeof latestControls.current.onNextPage === 'function') {
+      autoAdvancingRef.current = true;
+      setStatus('loading');
+      Promise.resolve(latestControls.current.onNextPage()).finally(() => {
+        if (seq === seqRef.current && autoAdvancingRef.current) {
+          autoAdvancingRef.current = false;
+          setStatus('ended');
+          report(false);
+          void wakeLockRef.current?.release();
+        }
+      });
+      return;
+    }
+    autoAdvancingRef.current = false;
     setStatus('ended');
     report(false);
   }
@@ -454,10 +534,34 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     onRateChange?.(nextVoiceRate(rate));
   }
 
-  const statusText = ui[status] || (autoRead && !hasActivation() ? ui.tapToStart : '');
+  function toggleCommuteMode() {
+    gestured = true;
+    const next = !commuteMode;
+    setCommuteMode(next);
+    latest.current.commuteMode = next;
+    if (next) {
+      if (!autoRead) {
+        writeVoicePrefs({ autoRead: true });
+        setAutoRead(true);
+        latest.current.autoRead = true;
+      }
+      pendingAutoRef.current = false;
+      if (!playing) {
+        if (status === 'paused') resume();
+        else start();
+      }
+    } else {
+      autoAdvancingRef.current = false;
+    }
+  }
+
+  const statusText = commuteMode && playing
+    ? ui.commuteActive
+    : (ui[status] || (autoRead && !hasActivation() ? ui.tapToStart : ''));
 
   return (
-    <div className={styles.bar} data-academy-voice="" data-voice-status={status} data-voice-source={sourceRef.current || undefined}>
+    <div className={styles.bar} data-academy-voice="" data-voice-status={status} data-voice-source={sourceRef.current || undefined}
+      data-commute-mode={commuteMode ? 'true' : undefined}>
       <div className={styles.controls} role="toolbar" aria-label={ui.controls}>
         <button type="button" data-training-raw-control="true" className={styles.listen} aria-pressed={playing} onClick={toggle}>
           {playing ? <Pause size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
@@ -468,6 +572,9 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
         </button>
         <button type="button" data-training-raw-control="true" className={styles.option} aria-label={ui.speed + ' ' + rate + 'x'} onClick={cycleRate}>
           {rate + 'x'}
+        </button>
+        <button type="button" data-training-raw-control="true" className={styles.option} aria-pressed={commuteMode} onClick={toggleCommuteMode}>
+          {ui.commute}
         </button>
       </div>
       <div className={styles.track} aria-hidden="true">
