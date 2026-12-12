@@ -265,31 +265,9 @@ const InlineDeckAndChipsExplorer = dynamic(
   () => import('./AcademyPhaseFinalWidgets').then((m) => m.InlineDeckAndChipsExplorer),
   { ssr: false }
 );
-// Practice-tool lookup tables are only used once a completed lesson's
-// Practice Tools drawer is opened, so they load on demand instead of with
-// every reader screen's first-load JS bundle.
-let practiceToolsMeta = null;
-let practiceToolsMetaLoading = null;
-function loadPracticeToolsMeta() {
-  if (practiceToolsMeta) return Promise.resolve(practiceToolsMeta);
-  practiceToolsMetaLoading ||= Promise.all([
-    import('./labs/feltLabSpotLessons'),
-    import('./beginnerPracticeLessons.mjs'),
-    import('./lessonPracticeTools.mjs'),
-  ]).then(([felt, beginner, tools]) => {
-    practiceToolsMeta = {
-      lessonHasFeltSpot: felt.lessonHasFeltSpot,
-      lessonHasBeginnerPractice: beginner.lessonHasBeginnerPractice,
-      firstTableDrillForLesson: tools.firstTableDrillForLesson,
-      practiceToolsForLesson: tools.practiceToolsForLesson,
-    };
-    return practiceToolsMeta;
-  }).catch(() => {
-    practiceToolsMetaLoading = null;
-    return null;
-  });
-  return practiceToolsMetaLoading;
-}
+import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
+import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
+import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
 // Loads after the page (lesson first-load JS budget). On a teaching page it
 // holds the button row's exact box meanwhile (AskAboutThisPage.module.css:
 // a 44px button, 6px above and 2px below, at every screen width), so nothing
@@ -723,15 +701,6 @@ export default function LessonCanvas({
     return () => { live = false; };
   }, [englishLessonId]);
   const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
-  const [practiceMeta, setPracticeMeta] = useState(() => practiceToolsMeta);
-  useEffect(() => {
-    if (!practiceToolsOpen || practiceMeta) return undefined;
-    let live = true;
-    loadPracticeToolsMeta().then((loaded) => {
-      if (live && loaded) setPracticeMeta(loaded);
-    });
-    return () => { live = false; };
-  }, [practiceToolsOpen, practiceMeta]);
   useEffect(() => {
     if (pageNumber === previousPage.current) return;
     previousPage.current = pageNumber;
@@ -994,10 +963,8 @@ export default function LessonCanvas({
 
   const lessonId = String(lesson.id || '');
   // Practice tools follow the lesson topic, not the slot (lessonPracticeTools.mjs).
-  const practiceTools = practiceMeta ? practiceMeta.practiceToolsForLesson(lessonId) : new Set();
-  const firstTableDrill = practiceMeta ? practiceMeta.firstTableDrillForLesson(lessonId) : null;
-  const lessonHasFeltSpot = (id) => Boolean(practiceMeta?.lessonHasFeltSpot(id));
-  const lessonHasBeginnerPractice = (id) => Boolean(practiceMeta?.lessonHasBeginnerPractice(id));
+  const practiceTools = practiceToolsForLesson(lessonId);
+  const firstTableDrill = firstTableDrillForLesson(lessonId);
   const fourColorDeck = Boolean(prefs.fourColorDeck);
   const colorBlindDeck = Boolean(prefs?.colorBlindDeck);
   const fontScale = getLessonFontScale(prefs.fontSize);

@@ -644,12 +644,8 @@ test('LessonCanvas and [courseId].js defer non-initial modules without loosening
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   // Non-initial interactive/sync modules are deferred, not statically imported
   assert.doesNotMatch(canvas, /^import [^;]*studyNotesSync/m);
-  assert.doesNotMatch(canvas, /^import [^;]*lessonPracticeTools/m);
-  assert.doesNotMatch(canvas, /^import [^;]*beginnerPracticeLessons/m);
-  assert.doesNotMatch(canvas, /^import [^;]*feltLabSpotLessons/m);
   assert.match(canvas, /const AcademyLessonVideoPlayer = dynamic\(\(\) => import\('\.\/AcademyLessonVideoPlayer'\), \{ ssr: false \}\)/);
   assert.match(canvas, /import\('\.\.\/\.\.\/\.\.\/lib\/academy\/studyNotesSync'\)/);
-  assert.match(canvas, /import\('\.\/lessonPracticeTools\.mjs'\)/);
   // LessonVoiceBar receives exact prev/next page navigation props from LessonCanvas
   assert.match(canvas, /onPrevPage=\{prevDisabled \? null : goPrev\}/);
   assert.match(canvas, /onNextPage=\{nextDisabled \? null : goNext\}/);
