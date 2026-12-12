@@ -82,7 +82,7 @@ class PnmLiveCanaryTests(unittest.TestCase):
                 if "/api/og/plan-card" in url:
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/api/poker/tours" in url:
-                    return 200, {}, {"success": True, "data": [{"tour_code": f"T{i}", "tour_name": f"Tour {i}"} for i in range(15)]}
+                    return 200, {}, {"success": True, "data": [{"tour_code": f"T{i}", "tour_name": f"Tour {i}", "upcoming_series_total": 3} for i in range(25)]}
                 if "/api/poker/calendar-feed" in url:
                     return 200, {"content-type": "text/calendar; charset=utf-8"}, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
                 if "/api/poker/venues?state=NV&compact=1" in url:

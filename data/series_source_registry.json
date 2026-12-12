@@ -1642,5 +1642,16 @@
     "source_type": "none",
     "last_success": false,
     "event_count": 0
+  },
+  "venue_lodge-championship-series_2026": {
+    "series_uid": "venue_lodge-championship-series_2026",
+    "series_name": "The Lodge Championship Series",
+    "source_url": "https://thelodgepokerclub.com/tournaments/",
+    "source_type": "venue_website",
+    "source_of_truth": "https://www.pokeratlas.com/poker-room/the-lodge-poker-club-round-rock/tournaments",
+    "last_success": true,
+    "event_count": 20,
+    "last_scraped": "2026-12-12T00:00:00+00:00",
+    "script": "scripts/scrape_poker_series_v5.py"
   }
 }
