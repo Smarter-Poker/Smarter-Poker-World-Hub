@@ -111,7 +111,7 @@ function RichTourCard({ venue, prefetchedTour = null, isFavorited, onFavorite, o
     const hasRegistryFallback = !!(venue.tour_card_data && Object.keys(venue.tour_card_data).length > 0);
     const isLoadingLiveData = !!tourCode
         && !hasRegistryFallback
-        && (swrData === undefined || scheduleData === undefined);
+        && ((!hasBatchedTour && swrData === undefined) || scheduleData === undefined);
 
     const tour = prefetchedTour || swrData?.data?.[0] || null;
     const allStops = scheduleData?.stops || [];
