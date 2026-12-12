@@ -35,6 +35,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import crypto from 'crypto';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback, verifySupabaseJwt } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -55,7 +56,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('auth/mfa/authenticator');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -304,6 +305,7 @@ export default async function handler(req, res) {
     });
     return res.status(200).json({ success: true, method: 'authenticator', backupCodes: codes.plain });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
     console.warn('[mfa/authenticator] Error:', err);
     if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });

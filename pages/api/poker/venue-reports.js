@@ -16,6 +16,7 @@
  * check_rate_limit_strict authority (across instances): anonymous callers 4
  * per hour per address, signed-in callers 12 per hour per account.
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, applyDurableRateLimit } from '../../../src/lib/apiRateLimit';
@@ -89,6 +90,7 @@ export default async function handler(req, res) {
             delivered: data?.delivery_status === 'delivered',
         });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_e) { console.warn('[venue-reports] report failed:', _e?.message || _e); }
         console.warn('[venue-reports] submit failed:', err?.message || err);
         return res.status(500).json({ success: false, error: 'Report Could Not Be Sent. Please Try Again.' });

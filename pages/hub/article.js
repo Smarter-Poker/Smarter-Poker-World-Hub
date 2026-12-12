@@ -1,6 +1,7 @@
 /**
  * Single Article Page
  */
+import { serviceRoleKeyOrNull } from '../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -242,7 +243,7 @@ export async function getServerSideProps({ query = {}, res }) {
     }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseKey = serviceRoleKeyOrNull('page:hub/article');
     if (!supabaseUrl || !supabaseKey) {
         res.statusCode = 503;
         res.setHeader('Retry-After', '300');

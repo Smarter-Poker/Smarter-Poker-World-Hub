@@ -9,6 +9,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
@@ -64,6 +65,7 @@ export default async function handler(req, res, deps = {}) {
       ...answer,
     });
   } catch (error) {
+    if (sendServiceKeyMissing(res, error)) return;
     try {
       reportApiError(error, req);
     } catch (_) {}

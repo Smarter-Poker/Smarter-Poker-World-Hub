@@ -10,6 +10,7 @@
  * key only as a last resort so a misconfigured environment fails loudly on
  * RLS rather than silently on undefined.
  */
+import { requireServiceRoleKey } from './server/serviceRoleKey';
 import { createClient } from './supabaseServerClient';
 
 let _client = null;
@@ -17,7 +18,7 @@ let _client = null;
 export function getServiceSupabase() {
     if (!_client) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('src/lib/apiSupabase');
         _client = createClient(url, key);
     }
     return _client;

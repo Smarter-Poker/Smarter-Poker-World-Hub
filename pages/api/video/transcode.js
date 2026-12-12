@@ -7,6 +7,7 @@
  * POST { videoUrl, postId }; identity comes from verified authentication.
  */
 
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -70,6 +71,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ success: true, jobId: data.jobId, status: data.status, reused: data.reused === true });
 
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_) {}
         console.warn('[Transcode API] Error:', err.message);
         if (!res.headersSent) {

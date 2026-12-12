@@ -31,6 +31,11 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as realRecentSignIn from '../src/lib/recentSignIn.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 // API_ROUTE_VM_ROOT runs these cases against another copy of the route (for
 // example origin/main), to show a restricted case failing before a fix.
@@ -205,6 +210,7 @@ async function invoke(options = {}) {
     },
   };
   const dependencies = {
+    serviceRoleKey: SERVICE_ROLE_KEY_DOUBLE,
     supabaseServerClient: { createClient: () => supabase },
     serverAuth: { getServerUserWithFallback: async () => ({ user, error: authError }) },
     apiRateLimit: { rateLimit: () => (options.rateDenied ? { ok: false, retryAfter: 60 } : { ok: true }) },

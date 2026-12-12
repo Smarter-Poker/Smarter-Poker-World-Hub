@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 async function fixture(file = 'pages/api/notifications/feed.js') {
   const state = { userId: 'account-a', failedTable: null, calls: [], inserted: [],
@@ -56,6 +61,7 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
   const module = new vm.SourceTextModule(readFileSync(file, 'utf8'), { context });
   const { FEED_VISIBLE_TYPE_OR_FILTER } = await import('../src/lib/notificationVisibility.mjs');
   const mocks = {
+    ...SERVICE_ROLE_KEY_DOUBLE,
     createClient: () => client,
     // 2026-12-10: unread-count reads as the caller (src/lib/server/callerSupabase.js).
     callerSupabase: () => client,

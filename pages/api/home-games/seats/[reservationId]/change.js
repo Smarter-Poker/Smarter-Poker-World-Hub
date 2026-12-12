@@ -8,6 +8,7 @@
  * the unique index rejects with SEAT_ALREADY_TAKEN (409). No "best-effort
  * release then claim" gap where a bot could snipe the original seat.
  */
+import { sendServiceKeyMissing } from '../../../../../src/lib/server/serviceRoleKey';
 import { bridgeRequest, mapRpcError, LIMITS } from '../../../../../src/lib/home-games/rpcBridge';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
 
@@ -39,6 +40,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ success: true, reservationId: data });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     reportApiError?.(err, req);
     return res.status(500).json({ success: false, error: 'INTERNAL_ERROR' });
   }

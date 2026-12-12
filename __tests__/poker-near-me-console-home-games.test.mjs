@@ -5,6 +5,11 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../src/lib/home-games/tournamentPublication.mjs';
 import { homeGameSocialWriteAccess } from '../src/lib/home-games/socialPrivacyServer.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 /**
  * Source contracts for the Home Games surfaces of Poker Near Me.
@@ -209,6 +214,7 @@ function runPublicHomeGameHandler(file, tables, query = {}, request = {}) {
       module, exports: module.exports, process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://qualification.invalid', SUPABASE_SERVICE_ROLE_KEY: 'qualification-only-placeholder' } },
       console: { warn() {}, error() {} }, setTimeout, clearTimeout,
       require(specifier) {
+        if (isServiceRoleKeySpecifier(specifier)) return SERVICE_ROLE_KEY_DOUBLE;
         if (specifier.endsWith('/supabaseServerClient')) return { createClient: () => supabase };
         if (specifier.endsWith('/apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {} } };
         if (specifier.endsWith('/apiErrorHandler')) return { reportApiError() {} };
@@ -687,6 +693,7 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
     module,
     exports: module.exports,
     require(specifier) {
+      if (isServiceRoleKeySpecifier(specifier)) return SERVICE_ROLE_KEY_DOUBLE;
       if (specifier.endsWith('/supabaseServerClient')) return { createClient: () => supabase };
       if (specifier.endsWith('/apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {} } };
       if (specifier.endsWith('/apiErrorHandler')) return { reportApiError: () => undefined };

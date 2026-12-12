@@ -6,6 +6,7 @@ import * as eventTruth from '../src/lib/poker-near-me/tourScheduleData.mjs';
 import { databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey } from '../src/lib/poker/tourSchedule.mjs';
 import { tourCalendarToday } from '../src/lib/poker-near-me/tourStopCalendar.mjs';
 import { decodeScrapedTournamentText, fetchAllRows } from '../src/lib/poker-near-me/dailyTournamentData.mjs';
+import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 
 // The fixtures are dated (the summary stop runs 2026-12-01 to 2026-12-10), so the
 // suite pins the clock it classifies against. Unpinned, the summary turned
@@ -34,6 +35,8 @@ async function request(rows, query = {}, failure = null, failAt = -1, liveTour =
     select() { return this; }, eq() { return this; }, maybeSingle() { return { data: liveTour, error: null }; },
   };
   const context = vm.createContext({
+    // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
+    ...serviceRoleKeyDoubleFor(),
     ...eventTruth, databaseTourStops, tourScheduleSourceIdentity, tourStopIdentityKey, tourCalendarToday,
     decodeScrapedTournamentText, fetchAllRows,
     createClient: () => ({ from: (table) => table === 'tour_source_registry' ? registryQuery : chain }),

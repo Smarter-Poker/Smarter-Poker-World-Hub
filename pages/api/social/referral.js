@@ -18,6 +18,7 @@
  *     referral with hand-written reversal entries.
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -28,7 +29,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('social/referral');
         if (!key) throw new Error('[referral] No Supabase key');
         _supabase = createClient(url, key);
     }
@@ -130,6 +131,7 @@ export default async function handler(req, res) {
                 })),
             });
         } catch (err) {
+            if (sendServiceKeyMissing(res, err)) return;
             console.warn('[Referral] GET error:', err);
             return res.status(500).json({ error: 'Failed to load referral data' });
         }
@@ -159,6 +161,7 @@ export default async function handler(req, res) {
                 }
                 return res.status(200).json({ code: newCode, existing: false });
             } catch (err) {
+                if (sendServiceKeyMissing(res, err)) return;
                 return res.status(500).json({ error: 'Failed to generate code' });
             }
         }
@@ -223,6 +226,7 @@ export default async function handler(req, res) {
                     referrerUsername: referrer.username,
                 });
             } catch (err) {
+                if (sendServiceKeyMissing(res, err)) return;
                 try { reportApiError(err, req); } catch (_reportError) { console.warn('[Referral] Handled exception:', _reportError?.message || _reportError); }
                 return res.status(500).json({ error: 'Failed to apply referral' });
             }
@@ -233,6 +237,7 @@ export default async function handler(req, res) {
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_reportError) { console.warn('[Referral] Handled exception:', _reportError?.message || _reportError); }
     if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
   }

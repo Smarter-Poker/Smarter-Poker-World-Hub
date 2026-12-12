@@ -15,6 +15,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { React, elements, loadSurface, render, textOf } from './social-poker-card-harness.mjs';
 import * as homeGamePrivacy from '../src/lib/home-games/socialPrivacyServer.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const noop = () => {};
 
@@ -253,6 +258,7 @@ const loadPagePostsApi = (supabase) => withEnv(
   { NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'not-a-real-key' },
   () => loadSurface(PAGE_POSTS_API, {
     mocks: {
+      'src/lib/server/serviceRoleKey.js': SERVICE_ROLE_KEY_DOUBLE,
       'src/lib/supabaseServerClient.js': { createClient: () => supabase },
       'src/lib/apiRateLimit.js': { applyRateLimit: () => true, LIMITS: {} },
       'src/lib/home-games/socialPrivacyServer.mjs': homeGamePrivacy,
@@ -322,7 +328,7 @@ test('page posts API: real current Home Game privacy hides private, unlisted and
 
 const VENUE_POSTS_API = 'pages/api/public/venue/[id]/posts.js';
 const loadVenuePostsApi = (supabase) => loadSurface(VENUE_POSTS_API, {
-  mocks: { 'src/lib/supabaseServerClient.js': { createClient: () => supabase } },
+  mocks: { 'src/lib/server/serviceRoleKey.js': SERVICE_ROLE_KEY_DOUBLE, 'src/lib/supabaseServerClient.js': { createClient: () => supabase } },
 });
 
 test('public venue posts API: a social page post is credited to the page', async () => {

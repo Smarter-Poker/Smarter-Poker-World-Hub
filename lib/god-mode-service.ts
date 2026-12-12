@@ -73,9 +73,12 @@ let warnedMissingEnv = false;
 function getSupabase() {
     if (client) return client;
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-        || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-        || '';
+    // The browser reads with the publishable key, by design. The server uses
+    // its own key or nothing: never the anon key (2026-12-11, security wave 2),
+    // so a missing server key disables policy lookup loudly below.
+    const key = (typeof window !== 'undefined'
+        ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        : process.env.SUPABASE_SERVICE_ROLE_KEY) || '';
     if (!url || !key) {
         if (!warnedMissingEnv) {
             warnedMissingEnv = true;

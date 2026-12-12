@@ -6,6 +6,7 @@
  * PATCH: Update venue info
  */
 
+import { requireServiceRoleKey } from '../../../../../src/lib/server/serviceRoleKey';
 import { contributionPrivate, contributionBody, contributionSession, contributionId, contributionUuid, contributionRevision, contributionSource, contributionText, contributionRpc, contributionError, contributionInvalid } from '../../../../../src/lib/poker-near-me/venueContributionsServer';
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
@@ -15,7 +16,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('public/venue/[id]/manage');
         _supabase = createClient(url, key);
     }
     return _supabase;

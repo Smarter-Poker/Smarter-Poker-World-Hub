@@ -18,6 +18,11 @@ import {
     deriveSocialPostTopics,
     isFeedTopic,
 } from '../src/lib/socialTopics.js';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -180,6 +185,7 @@ function compileCreatePost(mocks) {
     const module = { exports: {} };
     new Function('require', 'module', 'exports', code)(name => {
         if (Object.hasOwn(mocks, name)) return mocks[name];
+        if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE;
         throw new Error(`Unexpected dependency: ${name}`);
     }, module, module.exports);
     return module.exports.default;

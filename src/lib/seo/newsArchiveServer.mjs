@@ -7,6 +7,8 @@
  * crawlable internal links of /hub/news and /sitemap.
  */
 
+import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
+
 export const SITE_ORIGIN = 'https://smarter.poker';
 export const NEWS_ARCHIVE_PAGE_SIZE = 50;
 export const NEWS_ARCHIVE_MAX_PAGES = 200;
@@ -45,7 +47,7 @@ export async function fetchNewsArchivePage({
   let client = supabase;
   if (!client) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = serviceRoleKeyOrNull('src/lib/seo/newsArchiveServer');
     if (!url || !key) {
       return { status: 503, articles: [], page: safePage, totalPages: 1, totalCount: 0, pageSize };
     }

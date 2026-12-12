@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { persistNotificationReads } from '../src/lib/notificationReads.mjs';
+import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 
 const feedSource = readFileSync('pages/api/notifications/feed.js', 'utf8');
 const component = readFileSync('src/components/notifications/HubNotificationsFeed.jsx', 'utf8');
@@ -60,7 +61,9 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
     const exports = { createClient: () => db, getServerUserWithFallback: async () => ({ user: { id: 'fixture' } }), reportApiError() {}, enrichOperationalResolution: async (_db, rows) => rows,
     // The real join-notice enricher: with no join notice in the rows it reads nothing.
     enrichClubJoinNotices: (await import('../src/lib/notifications/clubJoinNotice.mjs')).enrichClubJoinNotices, resolveNotificationRoute: () => '/fixture',
-        applyRateLimit: () => true, LIMITS: { read: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER };
+        applyRateLimit: () => true, LIMITS: { read: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER,
+        // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
+        ...serviceRoleKeyDoubleFor(() => ({ SUPABASE_SERVICE_ROLE_KEY: 'fixture-not-a-credential' })) };
     await module.link(() => new vm.SyntheticModule(Object.keys(exports), function () {
         for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
     }, { context }));

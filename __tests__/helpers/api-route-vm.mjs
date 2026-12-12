@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { serviceRoleKeyDoubleFor } from './service-role-key-double.mjs';
 
 // API_ROUTE_VM_ROOT points the loader at another copy of the tree (for example
 // files written from `git show origin/main:<path>`), to show a test failing
@@ -30,15 +31,23 @@ export function createRouteContext(globals = {}) {
     });
 }
 
+// 2026-12-11 (security wave 2): server code resolves its database key through
+// src/lib/server/serviceRoleKey.js. Unless a test supplies its own double, the
+// suite runs as a configured server (helpers/service-role-key-double.mjs).
+function serviceRoleKeyFor(context) {
+    return serviceRoleKeyDoubleFor(() => (context && context.process && context.process.env) || process.env);
+}
+
 export async function loadModule(path, dependencies, context) {
     const module = new vm.SourceTextModule(await readFile(new URL(path, ROOT), 'utf8'), {
         context,
         identifier: path,
         importModuleDynamically: specifier => { throw new Error(`Unexpected dynamic import: ${specifier}`); },
     });
+    const keyDouble = dependencies.serviceRoleKey ? null : serviceRoleKeyFor(context);
     await module.link(specifier => {
         const name = specifier.split('/').at(-1).replace(/\.(mjs|js)$/, '');
-        const dep = dependencies[name];
+        const dep = dependencies[name] || (name === 'serviceRoleKey' ? keyDouble : undefined);
         if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
         if (dep instanceof vm.Module) return dep;
         return new vm.SyntheticModule(Object.keys(dep), function () {

@@ -14,6 +14,7 @@
  *   limit      - max results (default: all, no cap)
  *   featured   - if 'true', only featured venues
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayName.mjs';
 import { normalizeUsStateCode } from '../../../src/lib/poker-near-me/constants.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -64,7 +65,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/venues');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -568,6 +569,7 @@ export default async function handler(req, res) {
               if (directory.degraded) res.setHeader('Cache-Control', 'no-store');
               return res.status(200).json({ success: true, ...directory, data: redactPublicVenues(directory.data), home_groups: [], total_home_groups: 0 });
           } catch (directoryError) {
+              if (sendServiceKeyMissing(res, directoryError)) return;
               if (directoryError?.statusCode === 400) {
                   res.setHeader('Cache-Control', 'private, no-store');
                   return res.status(400).json({ success: false, error: directoryError.message });
@@ -2402,6 +2404,7 @@ export default async function handler(req, res) {
 
           return res.status(200).json(responseBody);
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('Venues API error:', error);
           reportApiError(error, req);
 
@@ -2443,6 +2446,7 @@ export default async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) {

@@ -3,6 +3,7 @@
  * Supports filtering by id, upcoming, type, tour, search, date range
  * Tries Supabase DB first, falls back to JSON data file
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import seriesJson from '../../../data/poker-tour-series-2026.json';
@@ -64,7 +65,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/series');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -548,6 +549,7 @@ async function handler(req, res) {
             }
           }
         } catch (dbErr) {
+          if (sendServiceKeyMissing(res, dbErr)) return;
           console.warn('[App] Handled exception:', dbErr?.message || dbErr);
           res.setHeader('Cache-Control', 'private, no-store');
           return res.status(503).json({
@@ -1064,6 +1066,7 @@ async function handler(req, res) {
       }
       return res.status(200).json(listPayload);
     } catch (error) {
+      if (sendServiceKeyMissing(res, error)) return;
       console.warn('Series API error:', error);
       res.setHeader('Cache-Control', 'private, no-store');
       return res.status(503).json({
@@ -1073,6 +1076,7 @@ async function handler(req, res) {
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) {
@@ -1087,6 +1091,7 @@ export default async function routeHandler(req, res) {
     try {
         return await handler(req, res);
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         reportApiError(error, req);
         if (!res.headersSent) {
             res.status(500).json({

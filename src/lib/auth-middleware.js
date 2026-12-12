@@ -15,6 +15,7 @@
  *   }
  */
 
+import { requireServiceRoleKey } from './server/serviceRoleKey';
 import { createClient } from './supabaseServerClient';
 import { secretMatches } from './operationalAlerts.mjs';
 
@@ -23,7 +24,7 @@ let _supabase = null;
 function getAuthSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('src/lib/auth-middleware');
     _supabase = createClient(url, key);
   }
   return _supabase;
