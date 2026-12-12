@@ -26,6 +26,7 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       const context = await browser.newContext({
         ...(mobile ? devices['Pixel 7'] : {}),
         storageState: state, viewport: { width, height: 900 }, reducedMotion: 'reduce',
+        extraHTTPHeaders: { 'x-academy-synthetic-test': '1' },
       });
       const page = await context.newPage();
       const receivedLessonViews = new Set();

@@ -136,6 +136,7 @@ export default function AcademyCourseDesk({
       <AcademyCourseDeskExtras
         section="growth"
         signedIn={signedIn}
+        loading={loading}
         unknownProgress={unknownProgress}
         courseTransferPending={courseTransferPending}
         userId={userId}

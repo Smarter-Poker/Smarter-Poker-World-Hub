@@ -35,6 +35,7 @@ import styles from './AcademyCourseDeskExtras.module.css';
 export default function AcademyCourseDeskExtras({
   section = 'growth',
   signedIn = false,
+  loading = false,
   unknownProgress = false,
   courseTransferPending = false,
   userId = null,
@@ -69,9 +70,13 @@ export default function AcademyCourseDeskExtras({
 
   useEffect(() => {
     if (section !== 'growth') return undefined;
-    if (!signedIn || courseTransferPending) return undefined;
+    // Wait until the initial Academy progress load + syncGuestProgressToAccount
+    // finishes so we never race duplicate claim-preview writes on mount.
+    if (!signedIn || loading || courseTransferPending) return undefined;
     const receipts = collectGuestCompletedLessons();
     if (receipts.length === 0) return undefined;
+    const doneSet = new Set(Array.isArray(completedLessonIds) ? completedLessonIds : []);
+    if (receipts.every((r) => doneSet.has(r.lessonId))) return undefined;
     const token =
       typeof accessToken === 'string' && accessToken.trim()
         ? accessToken.trim()
@@ -96,7 +101,7 @@ export default function AcademyCourseDeskExtras({
     return () => {
       live = false;
     };
-  }, [section, signedIn, courseTransferPending, accessToken, userId, completedLessonIds]);
+  }, [section, signedIn, loading, courseTransferPending, accessToken, userId, completedLessonIds]);
 
   useEffect(() => {
     if (section !== 'growth') return;

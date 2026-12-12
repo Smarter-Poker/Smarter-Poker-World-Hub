@@ -14,6 +14,7 @@ import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import styles from '../../../../src/components/training/academy/AcademyPublicLesson.module.css';
 import { lessonIdForTopic } from '../../../../src/content/academy/lessonRegistry.mjs';
 import { loadGuestProgress } from '../../../../src/lib/academy/academyPrefs';
+import { readGuestReceipt } from '../../../../src/lib/academy/guestReaderReceipts.mjs';
 import { loadAcademyProgressCache } from '../../../../src/lib/academy/offlineCache';
 import { storedAcademySessionUserId } from '../../../../src/lib/academy/storedSession.mjs';
 
@@ -31,6 +32,14 @@ export default function PublicLessonsIndex({ groups = [], seo, jsonLd, firstLess
       for (const id of guest?.previewedLessons || []) {
         if (typeof id === 'string') done.add(id);
       }
+      for (const group of groups) {
+        for (const lesson of group?.lessons || []) {
+          const slotId = lessonIdForTopic(lesson.topic);
+          if (!slotId) continue;
+          const receipt = readGuestReceipt(slotId);
+          if (receipt?.completed) done.add(slotId);
+        }
+      }
       const userId = storedAcademySessionUserId();
       const cached = userId ? loadAcademyProgressCache(userId) : null;
       const cachedIds = Array.isArray(cached?.completedLessonIds)
@@ -45,7 +54,7 @@ export default function PublicLessonsIndex({ groups = [], seo, jsonLd, firstLess
       // Ignore storage access errors in restricted browsers
     }
     if (done.size > 0) setCompletedLessonIds(done);
-  }, []);
+  }, [groups]);
 
   const filteredGroups = useMemo(() => {
     const needle = searchQuery.trim().toLowerCase();
