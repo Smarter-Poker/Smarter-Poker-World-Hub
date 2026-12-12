@@ -661,14 +661,61 @@ describe('5. provider-watch coverage alerts, auth/2FA anomalies, LiveKit, push r
         assert.equal(JSON.stringify(multi.event).includes(rawCookie), false, 'raw device cookie must never enter alerts');
     });
 
-    test('LiveKit token routes enforce short TTL (<= 2h), room/club authorization, and room-scoped non-admin grants', () => {
+    test('LiveKit token routes enforce short TTL (<= 2h), room/privacy/club authorization, and room-scoped non-admin grants', async () => {
         const callToken = read('pages/api/livekit/token.js');
         assert.match(callToken, /LIVEKIT_TOKEN_TTL = '2h'/);
         assert.doesNotMatch(callToken, /ttl:\s*'4h'/);
+        assert.match(callToken, /\.select\('user_id, status, privacy, ended_at'\)/);
+        assert.doesNotMatch(callToken, /sess\.club_id/);
+        assert.match(callToken, /from\('friendships'\)/);
         assert.match(callToken, /club_members/);
         assert.match(callToken, /roomAdmin:\s*false/);
         assert.match(callToken, /roomList:\s*false/);
         assert.match(callToken, /roomCreate:\s*false/);
+
+        // Behavioral refusal proof: private live_sessions room is denied with 403 for non-broadcasters
+        const makeLiveSessionSb = (sessionRow, { friendRow = null, memberRow = null } = {}) => ({
+            from: (table) => ({
+                select: () => ({
+                    eq() { return this; },
+                    order() { return this; },
+                    limit() { return this; },
+                    maybeSingle: async () => {
+                        if (table === 'live_sessions') return { data: sessionRow, error: null };
+                        if (table === 'friendships') return { data: friendRow, error: null };
+                        if (table === 'club_members') return { data: memberRow, error: null };
+                        return { data: null, error: null };
+                    },
+                }),
+            }),
+        });
+        const loadCallToken = (sb) => loadRoute('pages/api/livekit/token.js', {
+            imports: {
+                serviceRoleKey: { requireServiceRoleKey: () => 's'.repeat(24), sendServiceKeyMissing: () => false },
+                serverAuth: { getServerUserWithFallback: async () => ({ user: { id: 'viewer-1' }, error: null }) },
+                apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
+                supabaseServerClient: { createClient: () => sb },
+                apiErrorHandler: { reportApiError() {} },
+                callAuthorization: { authorizeCallConversation: async () => ({ ok: false, status: 403, error: 'denied' }) },
+                callRoom: { parseCallRoomConversation: () => null },
+            },
+            globals: { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://unit-test.supabase.co' } } },
+        });
+
+        const privateRoute = await loadCallToken(makeLiveSessionSb({ user_id: 'host-1', status: 'active', privacy: 'private', ended_at: null }));
+        const privateRes = fakeRes();
+        await privateRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { roomName: 'session-host1-1234', participantName: 'Viewer' } }, privateRes);
+        assert.equal(privateRes.statusCode, 403);
+
+        const friendsRoute = await loadCallToken(makeLiveSessionSb({ user_id: 'host-1', status: 'active', privacy: 'friends', ended_at: null }, { friendRow: null }));
+        const friendsRes = fakeRes();
+        await friendsRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { roomName: 'session-host1-1234', participantName: 'Viewer' } }, friendsRes);
+        assert.equal(friendsRes.statusCode, 403);
+
+        const clubRoute = await loadCallToken(makeLiveSessionSb({ user_id: 'host-1', status: 'active', privacy: 'public', ended_at: null }, { memberRow: null }));
+        const clubRes = fakeRes();
+        await clubRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { roomName: 'club:11111111-1111-4111-8111-111111111111:table-1', participantName: 'Viewer' } }, clubRes);
+        assert.equal(clubRes.statusCode, 403);
 
         const liveToken = read('pages/api/live/token.js');
         assert.match(liveToken, /LIVE_TOKEN_TTL_SECONDS = 7200/);

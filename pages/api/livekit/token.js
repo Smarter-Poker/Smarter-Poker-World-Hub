@@ -99,23 +99,55 @@ export default async function handler(req, res) {
           } else {
               const { data: sess } = await sb
                   .from('live_sessions')
-                  .select('user_id, club_id, status, ended_at')
+                  .select('user_id, status, privacy, ended_at')
                   .eq('livekit_room', roomName)
                   .limit(1)
                   .maybeSingle();
               const liveStatuses = new Set(['live', 'active', 'streaming', 'started']);
               if (sess && !sess.ended_at && liveStatuses.has(String(sess.status || '').toLowerCase())) {
-                  if (sess.club_id && sess.user_id !== _authUser.id) {
-                      // Club-scoped room: verify active club membership before issuing a token
-                      const { data: membership, error: memberErr } = await sb
-                          .from('club_members')
-                          .select('status')
-                          .eq('club_id', sess.club_id)
-                          .eq('user_id', _authUser.id)
-                          .maybeSingle();
-                      const activeMember = !memberErr && membership && !['banned', 'rejected', 'removed', 'suspended'].includes(String(membership.status || '').toLowerCase());
-                      if (!activeMember) {
-                          return res.status(403).json({ error: 'Active club membership is required for this room.' });
+                  if (sess.user_id !== _authUser.id) {
+                      const privacy = String(sess.privacy || 'friends').toLowerCase();
+                      if (privacy === 'private' || (privacy !== 'public' && privacy !== 'friends')) {
+                          return res.status(403).json({ error: 'This live session is private.' });
+                      }
+                      if (privacy === 'friends') {
+                          const [f1, f2] = await Promise.all([
+                              sb.from('friendships')
+                                  .select('status')
+                                  .eq('user_id', _authUser.id)
+                                  .eq('friend_id', sess.user_id)
+                                  .eq('status', 'accepted')
+                                  .maybeSingle(),
+                              sb.from('friendships')
+                                  .select('status')
+                                  .eq('user_id', sess.user_id)
+                                  .eq('friend_id', _authUser.id)
+                                  .eq('status', 'accepted')
+                                  .maybeSingle(),
+                          ]);
+                          if (f1.error || f2.error) {
+                              return res.status(503).json({ error: 'Could not verify session access.' });
+                          }
+                          if (!f1.data && !f2.data) {
+                              return res.status(403).json({ error: 'Only friends can join this live session.' });
+                          }
+                      }
+                      const clubMatch = /^club[:-]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[:_-]|$)/i.exec(roomName);
+                      if (clubMatch) {
+                          // Club-scoped room: verify active club membership before issuing a token
+                          const { data: membership, error: memberErr } = await sb
+                              .from('club_members')
+                              .select('status, role')
+                              .eq('club_id', clubMatch[1])
+                              .eq('user_id', _authUser.id)
+                              .maybeSingle();
+                          if (memberErr) {
+                              return res.status(503).json({ error: 'Could not verify club membership.' });
+                          }
+                          const activeMember = membership && !['banned', 'rejected', 'removed', 'suspended'].includes(String(membership.status || '').toLowerCase());
+                          if (!activeMember) {
+                              return res.status(403).json({ error: 'Active club membership is required for this room.' });
+                          }
                       }
                   }
                   authorized = true;
