@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
+import TriviaCardText from './TriviaCardText';
 import TriviaFormulaPill from './TriviaFormulaPill';
 import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { TriviaGlassAction } from './console/TriviaConsole';
@@ -31,8 +32,10 @@ export default function PostSettlementReviewDrawer({
     const [review, setReview] = useState(null);
     const [bookmarks, setBookmarks] = useState([]);
     const [copiedSpotId, setCopiedSpotId] = useState('');
+    const [filterMode, setFilterMode] = useState('all');
     const requestIdRef = useRef(0);
     const activeControllerRef = useRef(null);
+    const copiedSpotTimerRef = useRef(null);
 
     useEffect(() => {
         if (!user?.id || !open) {
@@ -71,11 +74,16 @@ export default function PostSettlementReviewDrawer({
         setError('');
         setLockedMessage('');
         setLoading(false);
+        setFilterMode('all');
     }, [sessionId]);
 
     useEffect(() => () => {
         activeControllerRef.current?.abort();
         activeControllerRef.current = null;
+        if (copiedSpotTimerRef.current) {
+            window.clearTimeout(copiedSpotTimerRef.current);
+            copiedSpotTimerRef.current = null;
+        }
     }, []);
 
     const loadReview = useCallback(async (signal) => {
@@ -246,153 +254,212 @@ export default function PostSettlementReviewDrawer({
                     </section>
                 ) : null}
 
-                {!loading && !lockedMessage && !error && items.map((item) => {
-                    const spot = item.trainingSpot || resolveTrainingSpotForCategory(item.category);
-                    const statusInk = item.wasSkipped ? 'muted' : item.wasCorrect ? 'green' : 'red';
-                    const statusLabel = item.wasSkipped ? 'Skipped' : item.wasCorrect ? 'Correct' : 'Missed';
+                {(() => {
+                    const missedCount = items.filter((it) => !it.wasCorrect).length;
+                    const visibleItems = filterMode === 'missed'
+                        ? items.filter((it) => !it.wasCorrect)
+                        : items;
+                    if (loading || lockedMessage || error) return null;
                     return (
-                        <article
-                            key={item.questionId || item.position}
-                            style={{
-                                border: '1px solid #6d747c',
-                                background: '#050607',
-                                padding: '12px',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '8px',
-                            }}
-                        >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                                <span className="tc-label">
-                                    Question {item.position} {item.category ? `| ${toTitleCase(String(item.category).replace(/_/g, ' '))}` : ''}
-                                </span>
-                                <strong className={`tc-ink--${statusInk}`}>{statusLabel}</strong>
-                            </div>
-                            <p style={{ margin: 0, color: '#f4f7fb', fontWeight: 600 }}>{item.question}</p>
-                            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                {(item.options || []).map((optionText, optionIndex) => {
-                                    const isCorrectOpt = optionIndex === item.correctIndex;
-                                    const isPickedOpt = optionIndex === item.selectedIndex;
-                                    const optInk = isCorrectOpt
-                                        ? '#35d95a'
-                                        : isPickedOpt
-                                            ? '#ff5b6e'
-                                            : '#9aa5b3';
-                                    return (
-                                        <li
-                                            key={optionIndex}
-                                            style={{
-                                                color: optInk,
-                                                padding: '4px 8px',
-                                                border: isCorrectOpt ? '1px solid #35d95a' : isPickedOpt ? '1px solid #f02849' : '1px solid #050607',
-                                            }}
-                                        >
-                                            <span>{String.fromCharCode(65 + optionIndex)}. {optionText}</span>
-                                            {isCorrectOpt ? <strong> (Correct)</strong> : null}
-                                            {isPickedOpt && !isCorrectOpt ? <strong> (Your Pick)</strong> : null}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                            {item.explanation ? (
-                                <>
-                                    <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px' }}>{item.explanation}</p>
-                                    <TriviaFormulaPill
-                                        question={item.question || ''}
-                                        explanation={item.explanation}
-                                        category={item.category || ''}
-                                    />
-                                </>
-                            ) : null}
-                            {(() => {
-                                const spot = getTrainingSpotForCategory(item.category);
-                                return spot?.href ? (
-                                    <div>
-                                        <a
-                                            href={`${spot.href}?source=trivia_review&leak=${encodeURIComponent(item.category || 'gto_scenarios')}`}
-                                            data-review-gto-deep-link="true"
-                                            className="tc-word tc-ink--cyan"
-                                            style={{
-                                                minHeight: '44px',
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                fontSize: '13px',
-                                                fontWeight: 700,
-                                                textDecoration: 'underline',
-                                            }}
-                                        >
-                                            {`Practice This Spot In GTO Training (${spot.label})`}
-                                        </a>
-                                    </div>
-                                ) : null;
-                            })()}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                                    {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (
-                                        <button
-                                            type="button"
-                                            className={`tc-word ${bookmarkedIdSet.has(item.questionId) ? 'tc-ink--green' : 'tc-ink--silver'}`}
-                                            data-bookmark-question="true"
-                                            aria-pressed={bookmarkedIdSet.has(item.questionId)}
-                                            onClick={() => handleToggleBookmark(item)}
-                                            style={{
-                                                minHeight: '44px',
-                                                padding: '0 10px',
-                                                border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
-                                                borderRadius: '6px',
-                                                background: '#0a1829',
-                                                cursor: 'pointer',
-                                            }}
-                                        >
-                                            {bookmarkedIdSet.has(item.questionId) ? 'Saved In Study Deck' : 'Save To Study Deck'}
-                                        </button>
-                                    ) : null}
-                                    {Array.isArray(item.options) && item.options.length >= 2 ? (
-                                        <button
-                                            type="button"
-                                            className="tc-word tc-ink--blue"
-                                            data-share-poker-spot="true"
-                                            onClick={async () => {
-                                                const text = buildSpoilerFreeSpotShareText({
-                                                    question: item.question,
-                                                    options: item.options,
-                                                    categoryLabel: spot.categoryLabel || 'Poker Trivia',
-                                                });
-                                                if (!text) return;
-                                                try {
-                                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                                                        await navigator.clipboard.writeText(text);
-                                                        setCopiedSpotId(item.questionId || String(item.position ?? ''));
-                                                        window.setTimeout(() => setCopiedSpotId(''), 2200);
-                                                    }
-                                                } catch (_err) {
-                                                    setCopiedSpotId('');
-                                                }
-                                            }}
-                                            style={{
-                                                minHeight: '44px',
-                                                padding: '0 10px',
-                                                border: '1px solid #445e77',
-                                                borderRadius: '6px',
-                                                background: '#050607',
-                                                cursor: 'pointer',
-                                            }}
-                                        >
-                                            {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
-                                        </button>
-                                    ) : null}
+                        <>
+                            {missedCount > 0 && missedCount < items.length ? (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }} role="group" aria-label="Filter Reviewed Questions">
+                                    <button
+                                        type="button"
+                                        className={`tc-word ${filterMode === 'all' ? 'tc-ink--cyan' : 'tc-ink--silver'}`}
+                                        aria-pressed={filterMode === 'all'}
+                                        onClick={() => setFilterMode('all')}
+                                        style={{
+                                            minHeight: '44px',
+                                            padding: '0 12px',
+                                            borderRadius: '8px',
+                                            border: filterMode === 'all' ? '1px solid #86daff' : '1px solid #445e77',
+                                            background: '#0a1829',
+                                            cursor: 'pointer',
+                                            fontWeight: 700,
+                                        }}
+                                    >
+                                        {`All Questions (${items.length})`}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`tc-word ${filterMode === 'missed' ? 'tc-ink--red' : 'tc-ink--silver'}`}
+                                        aria-pressed={filterMode === 'missed'}
+                                        onClick={() => setFilterMode('missed')}
+                                        style={{
+                                            minHeight: '44px',
+                                            padding: '0 12px',
+                                            borderRadius: '8px',
+                                            border: filterMode === 'missed' ? '1px solid #ff5b6e' : '1px solid #445e77',
+                                            background: '#0a1829',
+                                            cursor: 'pointer',
+                                            fontWeight: 700,
+                                        }}
+                                    >
+                                        {`Missed Only (${missedCount})`}
+                                    </button>
                                 </div>
-                                <Link
-                                    href={spot.href}
-                                    className="tc-word tc-ink--blue"
-                                    style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', padding: '0 8px' }}
-                                >
-                                    Train This Spot
-                                </Link>
-                            </div>
-                        </article>
+                            ) : null}
+                            {copiedSpotId ? (
+                                <p role="status" aria-live="polite" className="tc-ink--green" style={{ margin: 0, fontSize: '12px', fontWeight: 700 }}>
+                                    Spoiler-Free Poker Spot Copied To Clipboard.
+                                </p>
+                            ) : null}
+                            {visibleItems.map((item) => {
+                                const spot = item.trainingSpot || resolveTrainingSpotForCategory(item.category);
+                                const gtoSpot = getTrainingSpotForCategory(item.category) || spot;
+                                const gtoHref = gtoSpot?.href
+                                    ? `${gtoSpot.href}${gtoSpot.href.includes('?') ? '&' : '?'}source=trivia_review&leak=${encodeURIComponent(item.category || 'gto_scenarios')}`
+                                    : spot.href;
+                                const statusInk = item.wasSkipped ? 'muted' : item.wasCorrect ? 'green' : 'red';
+                                const statusLabel = item.wasSkipped ? 'Skipped' : item.wasCorrect ? 'Correct' : 'Missed';
+                                return (
+                                    <article
+                                        key={item.questionId || item.position}
+                                        style={{
+                                            border: '1px solid #445e77',
+                                            borderRadius: '10px',
+                                            background: '#0a1829',
+                                            padding: '12px',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '8px',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                                            <span className="tc-label">
+                                                Question {item.position} {item.category ? `| ${toTitleCase(String(item.category).replace(/_/g, ' '))}` : ''}
+                                            </span>
+                                            <strong className={`tc-ink--${statusInk}`}>{statusLabel}</strong>
+                                        </div>
+                                        <p style={{ margin: 0, color: '#f4f7fb', fontWeight: 600 }}>
+                                            <TriviaCardText text={item.question || ''} cardStyle="mini" />
+                                        </p>
+                                        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                            {(item.options || []).map((optionText, optionIndex) => {
+                                                const isCorrectOpt = optionIndex === item.correctIndex;
+                                                const isPickedOpt = optionIndex === item.selectedIndex;
+                                                const optInk = isCorrectOpt
+                                                    ? '#35d95a'
+                                                    : isPickedOpt
+                                                        ? '#ff5b6e'
+                                                        : '#9aa5b3';
+                                                return (
+                                                    <li
+                                                        key={optionIndex}
+                                                        style={{
+                                                            color: optInk,
+                                                            padding: '6px 8px',
+                                                            borderRadius: '6px',
+                                                            background: '#040d18',
+                                                            border: isCorrectOpt ? '1px solid #35d95a' : isPickedOpt ? '1px solid #f02849' : '1px solid #243951',
+                                                        }}
+                                                    >
+                                                        <span>
+                                                            {String.fromCharCode(65 + optionIndex)}. <TriviaCardText text={optionText || ''} cardStyle="mini" />
+                                                        </span>
+                                                        {isCorrectOpt ? <strong> (Correct)</strong> : null}
+                                                        {isPickedOpt && !isCorrectOpt ? <strong> (Your Pick)</strong> : null}
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                        {item.explanation ? (
+                                            <>
+                                                <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px', lineHeight: 1.5 }}>
+                                                    <TriviaCardText text={item.explanation} cardStyle="mini" />
+                                                </p>
+                                                <TriviaFormulaPill
+                                                    question={item.question || ''}
+                                                    explanation={item.explanation}
+                                                    category={item.category || ''}
+                                                />
+                                            </>
+                                        ) : null}
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                                {user?.id && item.questionId && Number.isInteger(item.correctIndex) && item.correctIndex >= 0 ? (
+                                                    <button
+                                                        type="button"
+                                                        className={`tc-word ${bookmarkedIdSet.has(item.questionId) ? 'tc-ink--green' : 'tc-ink--silver'}`}
+                                                        data-bookmark-question="true"
+                                                        aria-pressed={bookmarkedIdSet.has(item.questionId)}
+                                                        onClick={() => handleToggleBookmark(item)}
+                                                        style={{
+                                                            minHeight: '44px',
+                                                            padding: '0 10px',
+                                                            border: bookmarkedIdSet.has(item.questionId) ? '1px solid #4ade80' : '1px solid #445e77',
+                                                            borderRadius: '6px',
+                                                            background: '#040d18',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {bookmarkedIdSet.has(item.questionId) ? 'Saved In Study Deck' : 'Save To Study Deck'}
+                                                    </button>
+                                                ) : null}
+                                                {Array.isArray(item.options) && item.options.length >= 2 ? (
+                                                    <button
+                                                        type="button"
+                                                        className="tc-word tc-ink--blue"
+                                                        data-share-poker-spot="true"
+                                                        onClick={async () => {
+                                                            const text = buildSpoilerFreeSpotShareText({
+                                                                question: item.question,
+                                                                options: item.options,
+                                                                categoryLabel: spot.categoryLabel || 'Poker Trivia',
+                                                            });
+                                                            if (!text) return;
+                                                            try {
+                                                                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                                    await navigator.clipboard.writeText(text);
+                                                                    setCopiedSpotId(item.questionId || String(item.position ?? ''));
+                                                                    if (copiedSpotTimerRef.current) window.clearTimeout(copiedSpotTimerRef.current);
+                                                                    copiedSpotTimerRef.current = window.setTimeout(() => {
+                                                                        copiedSpotTimerRef.current = null;
+                                                                        setCopiedSpotId('');
+                                                                    }, 2200);
+                                                                }
+                                                            } catch (_err) {
+                                                                setCopiedSpotId('');
+                                                            }
+                                                        }}
+                                                        style={{
+                                                            minHeight: '44px',
+                                                            padding: '0 10px',
+                                                            border: '1px solid #445e77',
+                                                            borderRadius: '6px',
+                                                            background: '#040d18',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
+                                                    </button>
+                                                ) : null}
+                                            </div>
+                                            <Link
+                                                href={gtoHref}
+                                                data-review-gto-deep-link="true"
+                                                className="tc-word tc-ink--cyan"
+                                                style={{
+                                                    minHeight: '44px',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    padding: '0 12px',
+                                                    borderRadius: '6px',
+                                                    border: '1px solid #445e77',
+                                                    background: '#040d18',
+                                                    fontWeight: 700,
+                                                }}
+                                            >
+                                                {gtoSpot?.label ? `Practice In GTO Training (${gtoSpot.label})` : 'Train This Spot'}
+                                            </Link>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </>
                     );
-                })}
+                })()}
             </div>
         </TriviaConsoleDialog>
     );

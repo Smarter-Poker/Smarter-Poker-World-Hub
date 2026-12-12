@@ -93,6 +93,7 @@ import './pnm-phase6-complete-upgrades.law.test.mjs';
 import './pnm-phase7-forensic-hardening.law.test.mjs';
 import './pnm-phase8-complete-platform.law.test.mjs';
 import './pnm-phase9-complete-platform.law.test.mjs';
+import './pnm-phase10-complete-platform.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -1385,6 +1386,8 @@ import './forensic-seo-cls-heading-ui-20261205.law.test.mjs';
 import './international-phone-verification.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
+// 2026-12-05: Post-Wave-G 4-agent forensic hardening & UI craft laws (hooks crash, MFA bypass, leak profile/offline study/integrity/ghost schemas, 4-color propagation, Nightly OG DTO & XFO /embed scoping).
+import './trivia-forensic-hardening-laws-20261205.test.mjs';
 // 2026-12-06: Scraper fleet runtime markers, pagination, API contract & UI hardening laws.
 import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 // 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
@@ -1441,6 +1444,8 @@ import './sms-code-limits-survive-code-replacement.test.mjs';
 import './sms-send-guard-refuses-pumping.test.mjs';
 // 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
 import './supabase-secret-key-is-per-app.test.mjs';
+// 2026-12-11 (security wave 2): hendonmob sync, drill-pack and the Academy assessment read as the caller; the row rules hold.
+import './caller-token-routes-keep-to-their-own-rows.test.mjs';
 // 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 // 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased
@@ -1457,6 +1462,8 @@ import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
 import './password-change-tells-the-account-address.test.mjs';
 import './second-factor-proof-epoch-voids-older-proofs.test.mjs';
+// 2026-12-11 (wave 2): the authenticator app (Supabase TOTP) is a second factor beside the text code.
+import './authenticator-app-second-factor.test.mjs';
 // 2026-12-08 (W3H): credentialed CORS only for origins we own (no registrable vercel.app pattern, no prod localhost).
 import './cors-allows-only-origins-we-own.test.mjs';
 // 2026-12-08 (W3H): shared secrets are header only and compared in constant time (cron, venue trigger, lobby images).
@@ -1534,12 +1541,16 @@ import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 import './a-stranger-cannot-open-another-clubs-table.test.mjs';
+// 2026-12-11: the 121 route files checked only by pattern were read in full; what that found is pinned here.
+import './route-readthrough-2026-12-11.test.mjs';
 // 2026-12-11: the one-off mover for the 13 old public Messenger attachments and bankroll receipts.
 import './move-old-public-files-private.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
 import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
+// 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
+import './default-poker-avatar-is-ninja.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -72,6 +72,7 @@ export function buildQuizSchema({
   description = 'Interactive Poker Knowledge And Game Theory Optimal (GTO) Strategy Quiz. Test Your Skills In Pot Odds, ICM, Range Construction, And Hand Rankings.',
   questions = POKER_TRIVIA_QUIZ_QUESTIONS,
   trail = [['Hub', '/hub'], ['Poker Trivia', '/hub/trivia']],
+  educationalLevel = 'Intermediate',
 } = {}) {
   const url = `${SITE}${path.startsWith('/') ? '' : '/'}${path}`;
   const quizId = `${url}#quiz`;
@@ -85,7 +86,7 @@ export function buildQuizSchema({
     inLanguage: 'en-US',
     publisher: { '@id': ORGANIZATION_ID },
     isPartOf: { '@id': WEBSITE_ID },
-    educationalLevel: 'Intermediate',
+    educationalLevel: educationalLevel || 'Intermediate',
     hasPart: questions.map((q, idx) => {
       const questionId = `${quizId}-q${idx + 1}`;
       const accepted = q.answers.find((a) => a.isCorrect);

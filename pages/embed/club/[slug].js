@@ -11,6 +11,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { Users, Clock, Trophy, ListPlus, RefreshCw, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../src/lib/supabase';
+import { getAccessToken } from '../../../src/lib/authUtils';
 import { estimateWaitMinutes } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 import LivePromoTickerBar from '../../../src/components/social/LivePromoTickerBar';
 
@@ -27,7 +28,8 @@ export default function EmbedClubLiveBoard() {
     if (!slug) return;
     try {
       const target = encodeURIComponent(String(slug));
-      const res = await fetch(`/api/public/venue/${target}`, { cache: 'no-store' });
+      // The session goes along when there is one: a private Home Game answers only its host and approved players.
+      const res = await fetch(`/api/public/venue/${target}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -44,7 +46,7 @@ export default function EmbedClubLiveBoard() {
           });
           // Prefer /api/social/pages/games when a social page ID is available for full parity
           if (pageId) {
-            const gRes = await fetch(`/api/social/pages/games?page_id=${encodeURIComponent(pageId)}`, { cache: 'no-store' });
+            const gRes = await fetch(`/api/social/pages/games?page_id=${encodeURIComponent(pageId)}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
             if (gRes.ok) {
               const gJson = await gRes.json();
               if (gJson.success) {
@@ -76,7 +78,7 @@ export default function EmbedClubLiveBoard() {
         }
       }
       // Fallback: direct canonical slug or page_id lookup via /api/social/pages/games
-      const gRes = await fetch(`/api/social/pages/games?slug=${target}`, { cache: 'no-store' });
+      const gRes = await fetch(`/api/social/pages/games?slug=${target}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (gRes.ok) {
         const gJson = await gRes.json();
         if (gJson.success) {

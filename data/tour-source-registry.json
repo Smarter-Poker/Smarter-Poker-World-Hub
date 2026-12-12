@@ -2917,6 +2917,46 @@
       "regions": [
         "US"
       ]
+    },
+    "LSPS": {
+      "tour_code": "LSPS",
+      "tour_name": "Lone Star Poker Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.lonestarpokerseries.com/",
+      "regions": [
+        "US"
+      ]
+    },
+    "CCPS": {
+      "tour_code": "CCPS",
+      "tour_name": "Champions Club Poker Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.championsclubtexas.com/",
+      "regions": [
+        "US"
+      ]
+    },
+    "PSPS": {
+      "tour_code": "PSPS",
+      "tour_name": "Prime Social Poker Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.primesocialtx.com/",
+      "regions": [
+        "US"
+      ]
+    },
+    "DPT": {
+      "tour_code": "DPT",
+      "tour_name": "Dakota Poker Tour",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.pokeratlas.com/poker-tournaments",
+      "regions": [
+        "US"
+      ]
     }
   },
   "aggregator_sources": {

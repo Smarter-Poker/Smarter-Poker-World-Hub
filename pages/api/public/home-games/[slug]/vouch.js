@@ -267,7 +267,8 @@ export default async function handler(req, res) {
         try { reportApiError(err, req); } catch (_e) { /* non-fatal */ }
         console.warn('[public/home-games/slug/vouch]', err);
         if (!res.headersSent) {
-            return res.status(500).json({ success: false, error: err?.message || 'Internal server error' });
+            // Internal error text is logged above, never returned to the caller.
+            return res.status(500).json({ success: false, error: 'Internal server error' });
         }
     }
 }

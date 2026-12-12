@@ -24,6 +24,10 @@ import {
     resolveCanonicalClubSlug,
     resolveSocialPageBySlugOrId,
 } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
+import { homeGamePageReadAccess, privateHomeGameFloorPayload } from '../../../../src/lib/home-games/pageReadAccess.mjs';
+
+const PAGE_COLUMNS = 'id, name, slug, page_type, avatar_url, cover_url, location_city, location_state, owner_id, is_public, linked_venue_id, linked_entity_type, linked_entity_id, metadata';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -61,11 +65,28 @@ export default async function handler(req, res) {
           const slug = safeQ(req.query.slug);
           const game_id = safeQ(req.query.game_id);
 
+          // A private Home Game's floor is for the host and the players the
+          // host approved (audit F9, 2026-12-11). Identity comes from the
+          // verified session only; everyone else gets an empty floor.
+          const callerId = async () => {
+              if (!req.headers?.authorization) return null;
+              const { user } = await getServerUserWithFallback(req, getSupabase());
+              return user?.id || null;
+          };
+
           if (game_id) {
               // Single game with all seats
               const { data: game, error: gErr } = await getSupabase()
                   .from('club_live_games').select('*').eq('id', game_id).maybeSingle();
               if (gErr || !game) return res.status(404).json({ success: false, error: 'Game not found' });
+
+              if (game.page_id) {
+                  const { data: gamePage } = await getSupabase()
+                      .from('social_pages').select(PAGE_COLUMNS).eq('id', game.page_id).maybeSingle();
+                  if (gamePage && (await homeGamePageReadAccess(getSupabase(), gamePage, callerId)).restricted) {
+                      return res.status(404).json({ success: false, error: 'Game not found' });
+                  }
+              }
 
               const { data: seats } = await getSupabase()
                   .from('club_game_seats').select('*').eq('game_id', game_id)
@@ -80,16 +101,20 @@ export default async function handler(req, res) {
               if (page_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(page_id))) {
                   const resPage = await getSupabase()
                       .from('social_pages')
-                      .select('id, name, slug, page_type, avatar_url, cover_url, location_city, location_state, linked_venue_id, linked_entity_type, linked_entity_id, metadata')
+                      .select(PAGE_COLUMNS)
                       .eq('id', page_id)
                       .maybeSingle();
                   pageData = resPage?.data || null;
               }
               if (!pageData && targetRef) {
-                  pageData = await resolveSocialPageBySlugOrId(getSupabase(), targetRef);
+                  pageData = await resolveSocialPageBySlugOrId(getSupabase(), targetRef, PAGE_COLUMNS);
               }
               if (!pageData && slug && !page_id) {
                   return res.status(404).json({ success: false, error: 'Club page not found' });
+              }
+
+              if (pageData && (await homeGamePageReadAccess(getSupabase(), pageData, callerId)).restricted) {
+                  return res.status(200).json(privateHomeGameFloorPayload(pageData));
               }
 
               const floor = await fetchLiveClubFloorDetail(

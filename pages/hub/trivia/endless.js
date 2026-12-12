@@ -226,7 +226,6 @@ export default function EndlessModePage() {
     // 24-Second Shot Clock State
     const [screenShake, setScreenShake] = useState(false);
     const [isPaused, setIsPaused] = useState(false); // Visibility-based pause
-    const heartbeatIntervalRef = useRef(null);
     const lastHeartbeatTickRef = useRef(null);
 
     useEffect(() => {
@@ -242,6 +241,7 @@ export default function EndlessModePage() {
     const missesRef = useRef(0);
     const currentIndexRef = useRef(0);
     const answerTimeoutRef = useRef(null); // Cleanup on unmount
+    const actionErrorTimerRef = useRef(null);
     const isStartingRef = useRef(false); // Prevent double-click race
     // FIX(audit #8): synchronous in-flight lock for paid lifelines. The "used"
     // state flags are set only AFTER the awaited charge, so a double-tap
@@ -287,6 +287,14 @@ export default function EndlessModePage() {
             && accountLoadRef.current === request
             && accountOperationScopeRef.current.isCurrent(operationScope);
         if (identityChanged) {
+            if (answerTimeoutRef.current) {
+                clearTimeout(answerTimeoutRef.current);
+                answerTimeoutRef.current = null;
+            }
+            if (actionErrorTimerRef.current) {
+                clearTimeout(actionErrorTimerRef.current);
+                actionErrorTimerRef.current = null;
+            }
             startOperationRef.current = null;
             forceNewStartRef.current = false;
             answerOperationRef.current = null;
@@ -461,10 +469,14 @@ export default function EndlessModePage() {
         try {
             let existing = {};
             try { existing = JSON.parse(localStorage.getItem('trivia_settings') || '{}') || {}; } catch (e) { existing = {}; }
-            const { showPanel: _drop, ...persistable } = settings;
-            localStorage.setItem('trivia_settings', JSON.stringify({ ...existing, ...persistable }));
+            const ownedPersistable = {
+                haptics: settings.haptics,
+                screenShake: settings.screenShake,
+                intensity: settings.intensity,
+            };
+            localStorage.setItem('trivia_settings', JSON.stringify({ ...existing, ...ownedPersistable }));
         } catch (e) { console.warn("[endless.js]", e); }
-    }, [settings]);
+    }, [settings.haptics, settings.screenShake, settings.intensity]);
 
     // Unmount-only cleanup for the question-advance timeout.
     //
@@ -477,6 +489,7 @@ export default function EndlessModePage() {
     useEffect(() => {
         return () => {
             if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
+            if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
         };
     }, []);
 
@@ -1075,7 +1088,9 @@ export default function EndlessModePage() {
                 trivia.setSelectedAnswer(null);
                 answerLockRef.current = false;
                 setActionError('Could Not Submit That Answer. Please Tap It Again.');
-                setTimeout(() => {
+                if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
+                actionErrorTimerRef.current = setTimeout(() => {
+                    actionErrorTimerRef.current = null;
                     if (accountOperationScopeRef.current.isCurrent(operationScope)) setActionError(null);
                 }, 3000);
                 timer.setIsTimerRunning(true);
@@ -1121,6 +1136,7 @@ export default function EndlessModePage() {
             busEmit.decisionCorrect(streakRef.current);
             if (v?.runMissLimitReached === true) {
                 if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
+            if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
                 answerTimeoutRef.current = setTimeout(() => {
                     if (accountOperationScopeRef.current.isCurrent(operationScope)) endRun(operationScope);
                 }, 1000);
@@ -1141,6 +1157,7 @@ export default function EndlessModePage() {
             if (v?.runMissLimitReached === true || missCount >= MAX_MISSES) {
                 // Third miss: hold the reveal, then settle the run.
                 if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
+            if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
                 answerTimeoutRef.current = setTimeout(() => {
                     if (accountOperationScopeRef.current.isCurrent(operationScope)) endRun(operationScope);
                 }, 1500);
@@ -1359,7 +1376,9 @@ export default function EndlessModePage() {
                 ? 'Loading'
                 : {
                     ready: !userId ? 'Sign In' : serverRun.hasRecoverableSession ? 'Resume' : balanceLabel,
-                    playing: timeoutRetryRequired ? 'Confirm' : `${formatTriviaDisplayNumber(timer.timeLeft)} Sec`,
+                    playing: timeoutRetryRequired
+                        ? 'Confirm'
+                        : (settings.timerEnabled !== false ? `${formatTriviaDisplayNumber(timer.timeLeft)} Sec` : 'Live'),
                     saving: 'Saving',
                     saving_error: 'Retry',
                     gameover: highScoreProjectionPending ? 'Retry' : 'Final',

@@ -983,6 +983,51 @@ export default function TriviaModePage() {
         }
     };
 
+    const [friendGhost, setFriendGhost] = useState(null);
+    const [friendGhostStatus, setFriendGhostStatus] = useState('idle');
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
+
+    useEffect(() => {
+        if (!router.isReady || mode !== 'daily') {
+            setFriendGhost(null);
+            setFriendGhostStatus('idle');
+            return undefined;
+        }
+        const rawBeat = Array.isArray(router.query?.beat) ? router.query.beat[0] : router.query?.beat;
+        const beatId = typeof rawBeat === 'string' ? rawBeat.trim() : '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beatId)) {
+            setFriendGhost(null);
+            setFriendGhostStatus('idle');
+            return undefined;
+        }
+        setFriendGhost(null);
+        setFriendGhostStatus('loading');
+        const controller = new AbortController();
+        fetch(`/api/trivia/daily-ghost?sessionId=${encodeURIComponent(beatId)}`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((payload) => {
+                if (controller.signal.aborted) return;
+                if (payload?.success && payload.ghost) {
+                    setFriendGhost(payload.ghost);
+                    setFriendGhostStatus('ready');
+                } else {
+                    setFriendGhost(null);
+                    setFriendGhostStatus('unavailable');
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setFriendGhost(null);
+                    setFriendGhostStatus('unavailable');
+                }
+            });
+        return () => controller.abort();
+    }, [mode, router.isReady, router.query?.beat]);
+
     // Fast 1-tap launch for strictly FREE (cost === 0) modes via ?autostart=1.
     // Ref-latched per mode+user so it never double-fires, and explicitly ignores
     // any paid or ticket mode, signed-out visitor, recoverable session, or already-played Daily.
@@ -996,7 +1041,7 @@ export default function TriviaModePage() {
         if (!FREE_AUTOSTART_MODES.has(mode) || (modeConfig.diamondCost || 0) !== 0) return;
         if (gameState !== 'ready' || !userId || isStarting || isStartingRef.current) return;
         if (serverRun.hasRecoverableSession) return;
-        if (mode === 'daily' && (!isOnline || dailyStatus !== 'ready' || dailyDiamondsClaimed)) return;
+        if (mode === 'daily' && (!isOnline || dailyStatus !== 'ready' || dailyDiamondsClaimed || friendGhostStatus === 'loading')) return;
         const latchKey = `${mode}:${userId}`;
         if (autostartConsumedRef.current === latchKey) return;
         autostartConsumedRef.current = latchKey;
@@ -1013,6 +1058,7 @@ export default function TriviaModePage() {
         isOnline,
         dailyStatus,
         dailyDiamondsClaimed,
+        friendGhostStatus,
     ]);
 
     async function handleComplete(gameResult, questionSet = questions, recoveredSettlement = null) {
@@ -1730,36 +1776,6 @@ export default function TriviaModePage() {
                 : { label: 'Try Again', onClick: () => window.location.reload() };
     }
 
-    const [friendGhost, setFriendGhost] = useState(null);
-
-    useEffect(() => {
-        if (!router.isReady) return;
-        captureTriviaReferral(router.query);
-    }, [router.isReady, router.query]);
-
-    useEffect(() => {
-        if (!router.isReady || mode !== 'daily') {
-            setFriendGhost(null);
-            return undefined;
-        }
-        const rawBeat = Array.isArray(router.query?.beat) ? router.query.beat[0] : router.query?.beat;
-        const beatId = typeof rawBeat === 'string' ? rawBeat.trim() : '';
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beatId)) {
-            setFriendGhost(null);
-            return undefined;
-        }
-        const controller = new AbortController();
-        fetch(`/api/trivia/daily-ghost?sessionId=${encodeURIComponent(beatId)}`, { signal: controller.signal })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((payload) => {
-                if (!controller.signal.aborted && payload?.success && payload.ghost) {
-                    setFriendGhost(payload.ghost);
-                }
-            })
-            .catch(() => {});
-        return () => controller.abort();
-    }, [mode, router.isReady, router.query?.beat]);
-
     const rawSeoTarget = typeof router.query?.targetScore === 'string'
         ? Number.parseInt(router.query.targetScore, 10)
         : NaN;
@@ -1893,6 +1909,47 @@ export default function TriviaModePage() {
                                     </div>
                                 );
                             })()}
+                            {mode === 'daily' && friendGhostStatus !== 'idle' ? (
+                                <div
+                                    data-friend-ghost-banner="true"
+                                    data-friend-ghost-status={friendGhostStatus}
+                                    role="status"
+                                    aria-live="polite"
+                                    style={{
+                                        marginBottom: '12px',
+                                        padding: '10px 14px',
+                                        border: friendGhostStatus === 'unavailable' ? '1px solid #ff5b6e' : '1px solid #86daff',
+                                        borderRadius: '8px',
+                                        background: '#0a1829',
+                                        color: '#f2f7ff',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    {friendGhostStatus === 'loading' ? (
+                                        <span className="tc-label" style={{ color: '#86daff' }}>Loading Friend Ghost Run...</span>
+                                    ) : friendGhostStatus === 'ready' && friendGhost ? (
+                                        <>
+                                            <span className="tc-label" style={{ color: '#86daff' }}>
+                                                Head-To-Head Friend Ghost: {friendGhost.playerName || 'Friend'}
+                                            </span>
+                                            <strong className="tc-ink--green">
+                                                Target: {formatTriviaDisplayNumber(friendGhost.correctCount)}/{formatTriviaDisplayNumber(friendGhost.totalQuestions)} Correct
+                                                {Number.isFinite(Number(friendGhost.elapsedSeconds)) && Number(friendGhost.elapsedSeconds) > 0
+                                                    ? ` In ${Math.round(Number(friendGhost.elapsedSeconds))}s`
+                                                    : ''}
+                                            </strong>
+                                        </>
+                                    ) : (
+                                        <span className="tc-label" style={{ color: '#ff5b6e' }}>
+                                            That Friend Ghost Link Could Not Be Found. You Can Still Play Today's Daily Run.
+                                        </span>
+                                    )}
+                                </div>
+                            ) : null}
                             {mode === 'daily' ? (
                                 <DailyTriviaBroadcast
                                     art={modeArt}

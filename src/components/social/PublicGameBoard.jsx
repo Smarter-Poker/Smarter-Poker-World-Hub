@@ -78,7 +78,8 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
   const fetchGames = useCallback(async () => {
     if (!pageId) return;
     try {
-      const res = await fetch(`/api/social/pages/games?page_id=${pageId}`, { cache: 'no-store' });
+      // The session goes along when there is one: a private Home Game answers only its host and approved players.
+      const res = await fetch(`/api/social/pages/games?page_id=${pageId}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const json = await res.json();
       if (json.success) {

@@ -69,14 +69,16 @@ export default async function handler(req, res) {
     // ── Must have started enrolment. ────────────────────────────────────
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled')
+        .select('enabled, secret')
         .eq('user_id', user.id)
         .maybeSingle();
 
     if (factorError || !factor) {
         return res.status(404).json({ error: 'Two-factor setup has not been started. Call /api/auth/mfa/setup first.' });
     }
-    if (factor.enabled === true) {
+    // [2026-12-11, wave 2] Adding the text code beside the authenticator app.
+    const addingTextCode = factor.enabled === true && factor.secret === 'totp';
+    if (factor.enabled === true && !addingTextCode) {
         return res.status(409).json({ error: 'Two-factor authentication is already enabled.' });
     }
 
@@ -105,6 +107,26 @@ export default async function handler(req, res) {
     if (!check.ok) {
         const { ok, status, ...rest } = check;
         return res.status(status).json(rest);
+    }
+
+    if (addingTextCode) {
+        // A factor was added and none taken away: nothing to revoke, and the
+        // backup codes issued with the authenticator app stay as they are.
+        const { error: bindError } = await supabase
+            .from('user_mfa_factors')
+            .update({ secret: factorSecretFor(phone), updated_at: new Date().toISOString() })
+            .eq('user_id', user.id)
+            .eq('secret', 'totp');
+        if (bindError) {
+            console.warn('[mfa/verify] Error adding the text code:', bindError.message);
+            return res.status(500).json({ error: 'Failed to turn on text-message codes' });
+        }
+        return res.status(200).json({
+            success: true,
+            method: 'sms',
+            backupCodes: [],
+            message: 'Text-message codes are on beside your authenticator app.',
+        });
     }
 
     // ── A (re-)enrolment voids every proof minted before (F2.12). ───────
