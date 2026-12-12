@@ -18,6 +18,10 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 // antiAbuse.js was written for exactly this and had no caller until now.
 import { isDisposableEmail, normalizeEmail, hashEmail } from '../../../src/lib/antiAbuse';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
+import {
+    DEFAULT_POKER_AVATAR_PERSISTED,
+    resolveBirthAvatarUrl,
+} from '../../../src/lib/resolveAvatarDisplay';
 
 /**
  * How long a phone-verification receipt stays usable. HISTORICAL (pre
@@ -99,6 +103,11 @@ export default async function handler(req, res) {
       // package decision is made against the address the account holds.
       submittedEmail = typeof authUser.email === 'string' ? authUser.email.trim() : '';
       email = submittedEmail || null;
+      const birthAvatarUrl = resolveBirthAvatarUrl({
+          authUser,
+          bodyAvatarUrl: avatar_url,
+          bodyMetadata: metadata,
+      });
 
       try {
           // Step 1: Check if profile exists by user_id
@@ -282,10 +291,8 @@ export default async function handler(req, res) {
                           last_active: new Date().toISOString(),
                           is_online: true,
                           ...(full_name && !emailMatch.full_name ? { full_name } : {}),
-                          ...(!emailMatch.arena_avatar_url ? { arena_avatar_url: (metadata?.arena_avatar_url || '').trim() || '/avatars/table/free_ninja@2x.webp' } : {}),
-                          ...(metadata?.avatar_url && (!emailMatch.avatar_url || emailMatch.avatar_url === '/avatars/table/free_ninja@2x.webp')
-                              ? { avatar_url: metadata.avatar_url }
-                              : (!emailMatch.avatar_url ? { avatar_url: '/avatars/table/free_ninja@2x.webp' } : {})),
+                          ...(!emailMatch.arena_avatar_url ? { arena_avatar_url: DEFAULT_POKER_AVATAR_PERSISTED } : {}),
+                          ...(!emailMatch.avatar_url ? { avatar_url: birthAvatarUrl } : {}),
                       })
                       .eq('id', emailMatch.id);
                   if (err_profiles_vzk0i) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_vzk0i.message);
@@ -477,8 +484,8 @@ export default async function handler(req, res) {
                   email: email || null,
                   username: finalUsername,
                   full_name: full_name || metadata?.full_name || metadata?.poker_alias || null,
-                  avatar_url: (avatar_url || metadata?.avatar_url || metadata?.picture || '').trim() || '/avatars/table/free_ninja@2x.webp',
-                  arena_avatar_url: (metadata?.arena_avatar_url || '').trim() || '/avatars/table/free_ninja@2x.webp',
+                  avatar_url: birthAvatarUrl,
+                  arena_avatar_url: DEFAULT_POKER_AVATAR_PERSISTED,
                   phone: metadata?.phone || metadata?.phone_number || null,
                   // [Phase 6.1.27] Carry the signup SMS verification through.
                   // Without this the duplicate-phone guard in
@@ -554,8 +561,8 @@ export default async function handler(req, res) {
                       id: user_id,
                       email: null, // Always use null on fallback to bypass email unique constraints
                       username: `Player${Date.now()}_${uniqueSuffix}`,
-                      avatar_url: (avatar_url || metadata?.avatar_url || metadata?.picture || '').trim() || '/avatars/table/free_ninja@2x.webp',
-                      arena_avatar_url: (metadata?.arena_avatar_url || '').trim() || '/avatars/table/free_ninja@2x.webp',
+                      avatar_url: birthAvatarUrl,
+                      arena_avatar_url: DEFAULT_POKER_AVATAR_PERSISTED,
                       player_number: nextPlayerNumber,
                       access_tier: 'Full_Access',
                       skill_tier: 'Newcomer',

@@ -5,8 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_POKER_AVATAR,
+  DEFAULT_POKER_AVATAR_PERSISTED,
   isLegacyLetterAvatarSvg,
   resolveAvatarDisplay,
+  resolveBirthAvatarUrl,
+  sanitizeProfileAvatarUrl,
 } from '../src/lib/resolveAvatarDisplay.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -109,10 +112,81 @@ test('resolveAvatarDisplay preserves /avatars/table/* custom portraits, upgrades
   assert.equal(resolveAvatarDisplay(quickSpadeSvg, 'u1'), quickSpadeSvg);
 });
 
-test('ensure-profile persists Shadow Ninja at birth and audited World Hub player surfaces never render letter initials', () => {
+test('ensure-profile sanitizes birth avatar URLs, persists Shadow Ninja, and audited World Hub player surfaces never render letter initials', () => {
+  // Server-side persistence sanitizer rejects unsafe schemes, SSRF/IP/localhost hosts,
+  // CSS/HTML breaking chars, oversized strings, path traversal, and non-strings.
+  const rejectedInputs = [
+    null,
+    undefined,
+    '',
+    '   ',
+    12345,
+    true,
+    {},
+    ['https://lh3.googleusercontent.com/a.jpg'],
+    'javascript:alert(1)',
+    'data:image/svg+xml,<svg/>',
+    'http://example.com/avatar.png',
+    'http://169.254.169.254/latest/meta-data',
+    'https://169.254.169.254/avatar.png',
+    'https://127.0.0.1/avatar.png',
+    'https://10.0.0.1/avatar.png',
+    'https://192.168.1.1/avatar.png',
+    'https://[::1]/avatar.png',
+    'https://0x7f000001/avatar.png',
+    'https://2130706433/avatar.png',
+    'https://localhost/avatar.png',
+    'https://metadata.google.internal/avatar.png',
+    'https://user:pass@lh3.googleusercontent.com/a.jpg',
+    '//evil.com/avatar.png',
+    'https://cdn.example.com/a.png);background:url(x)',
+    'https://cdn.example.com/a"b.png',
+    '/avatars/table/../../etc/passwd',
+    '/avatars/table/free_ninja.svg',
+    'https://cdn.example.com/' + 'a'.repeat(2100) + '.png',
+  ];
+  for (const bad of rejectedInputs) {
+    assert.equal(sanitizeProfileAvatarUrl(bad), null, `must reject ${JSON.stringify(bad)}`);
+  }
+
+  // Accepts safe built-in relative assets and public https:// OAuth/storage URLs
+  assert.equal(
+    sanitizeProfileAvatarUrl('/avatars/table/free_ninja@2x.webp'),
+    '/avatars/table/free_ninja@2x.webp'
+  );
+  assert.equal(
+    sanitizeProfileAvatarUrl('https://lh3.googleusercontent.com/a/ACg8ocK123=s96-c'),
+    'https://lh3.googleusercontent.com/a/ACg8ocK123=s96-c'
+  );
+  assert.equal(
+    sanitizeProfileAvatarUrl('https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/u1.webp'),
+    'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/u1.webp'
+  );
+
+  // resolveBirthAvatarUrl prefers server-verified authUser.user_metadata and falls back to Ninja
+  assert.equal(
+    resolveBirthAvatarUrl({
+      authUser: { user_metadata: { picture: 'https://lh3.googleusercontent.com/verified.jpg' } },
+      bodyAvatarUrl: 'javascript:alert(1)',
+      bodyMetadata: { avatar_url: 'https://evil.example/untrusted.jpg' },
+    }),
+    'https://lh3.googleusercontent.com/verified.jpg'
+  );
+  assert.equal(
+    resolveBirthAvatarUrl({
+      authUser: { user_metadata: {} },
+      bodyAvatarUrl: 42,
+      bodyMetadata: { avatar_url: 'javascript:alert(1)', picture: ['bad'] },
+    }),
+    DEFAULT_POKER_AVATAR_PERSISTED
+  );
+
   const ensureProfile = read('pages/api/auth/ensure-profile.js');
-  assert.match(ensureProfile, /arena_avatar_url:\s*\(metadata\?\.arena_avatar_url \|\| ''\)\.trim\(\) \|\| '\/avatars\/table\/free_ninja@2x\.webp'/);
-  assert.match(ensureProfile, /avatar_url:\s*\(avatar_url \|\| metadata\?\.avatar_url \|\| metadata\?\.picture \|\| ''\)\.trim\(\) \|\| '\/avatars\/table\/free_ninja@2x\.webp'/);
+  assert.match(ensureProfile, /resolveBirthAvatarUrl\(/);
+  assert.match(ensureProfile, /arena_avatar_url:\s*DEFAULT_POKER_AVATAR_PERSISTED/);
+  assert.doesNotMatch(ensureProfile, /metadata\?\.arena_avatar_url/, 'ensure-profile must never write caller-controlled metadata.arena_avatar_url');
+  assert.match(ensureProfile, /avatar_url:\s*birthAvatarUrl/);
+  assert.match(ensureProfile, /\.\.\.\(!emailMatch\.avatar_url \? \{ avatar_url: birthAvatarUrl \} : \{\}\)/);
 
   const surfaces = [
     'src/components/messenger/Avatar.js',
