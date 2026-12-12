@@ -442,7 +442,7 @@ async function handler(req, res) {
     };
     const buildSeriesQuery = () => {
       let query = sb.from('poker_series')
-        .select('id, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
+        .select('id, series_uid, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
@@ -453,6 +453,22 @@ async function handler(req, res) {
       if (search) {
         const ss = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
         if (ss) query = query.or(`series_name.ilike.%${ss}%,venue_name.ilike.%${ss}%`);
+      }
+      return query;
+    };
+    const buildTournamentSeriesQuery = () => {
+      let query = sb.from('tournament_series')
+        .select('id, series_uid, name, short_name, venue, venue_name, city, state, start_date, end_date, main_event_buyin, main_event_guaranteed, total_events, events_count, tour_code, series_type, is_featured, website, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
+        .not('start_date', 'is', null)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .in('data_quality', SERVABLE_SERIES_QUALITIES)
+        .order('id', { ascending: true });
+      if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
+      if (safeCity) query = query.ilike('city', `%${safeCity}%`);
+      if (safeGameType && safeGameType !== 'all') query = query.ilike('series_type', `%${safeGameType}%`);
+      if (search) {
+        const ss = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
+        if (ss) query = query.or(`name.ilike.%${ss}%,venue_name.ilike.%${ss}%,venue.ilike.%${ss}%`);
       }
       return query;
     };
@@ -496,12 +512,14 @@ async function handler(req, res) {
       prefetchedVenueResult,
       prefetchedDailyResult,
       prefetchedSeriesResult,
+      prefetchedTournamentSeriesResult,
       prefetchedTourResult,
       prefetchedHomeResult,
     ] = await Promise.all([
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
       includeDaily ? runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })) : Promise.resolve(null),
       includeSeries ? runSafeFetch(() => fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
+      includeSeries ? runSafeFetch(() => fetchAllRows(buildTournamentSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
       includeTour ? runSafeFetch(() => fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })) : Promise.resolve(null),
       includeHome ? runSafeFetch(() => fetchAllRows(buildHomeGameQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
     ]);
@@ -692,8 +710,32 @@ async function handler(req, res) {
           console.warn('[events-calendar] poker_series incomplete:', seriesResult.error?.message || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`);
         }
 
-        if (seriesRows) {
-          for (const s of seriesRows) {
+        // Merge tournament_series rows not already represented in poker_series
+        const tsRows = (prefetchedTournamentSeriesResult && !prefetchedTournamentSeriesResult.__threw
+          && !prefetchedTournamentSeriesResult.error && !prefetchedTournamentSeriesResult.truncated)
+          ? (prefetchedTournamentSeriesResult.rows || [])
+          : [];
+        const seenSeriesUids = new Set(seriesRows.map(r => r.series_uid).filter(Boolean));
+        const seenSeriesNameDates = new Set(
+          seriesRows.map(r => `${String(r.series_name || r.short_name || '').toLowerCase().trim()}|${r.start_date || ''}`)
+        );
+        const mergedSeriesRows = [...seriesRows];
+        for (const ts of tsRows) {
+          const uid = ts.series_uid || null;
+          const ndKey = `${String(ts.name || ts.short_name || '').toLowerCase().trim()}|${ts.start_date || ''}`;
+          if ((uid && seenSeriesUids.has(uid)) || seenSeriesNameDates.has(ndKey)) continue;
+          if (uid) seenSeriesUids.add(uid);
+          seenSeriesNameDates.add(ndKey);
+          mergedSeriesRows.push({
+            ...ts,
+            series_name: ts.name || ts.short_name,
+            venue_name: ts.venue_name || ts.venue || null,
+            _from_tournament_series: true,
+          });
+        }
+
+        if (mergedSeriesRows.length > 0) {
+          for (const s of mergedSeriesRows) {
             if (!isServableSeriesParentEvidence(s)) continue;
             const seriesName = decodeScrapedTournamentText(
               s.series_name || s.short_name || '',
@@ -745,7 +787,7 @@ async function handler(req, res) {
                 event_name: seriesName,
                 venue_name: seriesVenueName || null,
                 venue_id: s.venue_id || null,
-                series_id: toPokerSeriesRouteId(s.id),
+                series_id: s._from_tournament_series ? s.id : toPokerSeriesRouteId(s.id),
                 city: s.city || venueInfo?.city || null,
                 state: s.state || venueInfo?.state || null,
                 buy_in: s.main_event_buyin || s.buy_in_min || null,
