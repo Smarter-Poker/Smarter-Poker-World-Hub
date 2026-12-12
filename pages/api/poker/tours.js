@@ -477,6 +477,7 @@ export default async function handler(req, res) {
           const region = Array.isArray(req.query.region) ? req.query.region[0] : req.query.region;
           const search = Array.isArray(req.query.search) ? req.query.search[0] : req.query.search;
           const tour_code = Array.isArray(req.query.tour_code) ? req.query.tour_code[0] : req.query.tour_code;
+          const tour_codes = Array.isArray(req.query.tour_codes) ? req.query.tour_codes.join(',') : req.query.tour_codes;
           const include_series = Array.isArray(req.query.include_series) ? req.query.include_series[0] : req.query.include_series;
           const traveling_only = Array.isArray(req.query.traveling_only) ? req.query.traveling_only[0] : req.query.traveling_only;
           const limit = Array.isArray(req.query.limit) ? req.query.limit[0] : req.query.limit || 50;
@@ -520,11 +521,22 @@ export default async function handler(req, res) {
               );
           }
 
-          // Get specific tour
+          // Get specific tour or comma-separated batch of tours
           if (tour_code) {
               tours = tours.filter(t =>
                   t.tour_code === tour_code.toUpperCase()
               );
+          } else if (tour_codes) {
+              const codeSet = new Set(
+                  String(tour_codes)
+                      .split(',')
+                      .map(c => c.trim().toUpperCase())
+                      .filter(Boolean)
+                      .slice(0, 50)
+              );
+              if (codeSet.size > 0) {
+                  tours = tours.filter(t => codeSet.has(String(t.tour_code || '').toUpperCase()));
+              }
           }
 
           // Upcoming series from qualified DB stops or the recorded fallback. Computed ONCE — it was being
@@ -626,6 +638,8 @@ export default async function handler(req, res) {
 
           if (scheduleDegraded) {
               res.setHeader('Cache-Control', 'private, no-store');
+          } else {
+              res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
           }
           res.setHeader('Vary', 'Accept-Encoding');
           const parsedTourLimit = parseInt(limit, 10);
