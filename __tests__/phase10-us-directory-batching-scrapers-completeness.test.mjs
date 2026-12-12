@@ -18,7 +18,7 @@ test('pages/api/poker/events-calendar.js merges tournament_series with poker_ser
   assert.match(src, /const buildTournamentSeriesQuery = \(\) =>/);
   assert.match(src, /sb\.from\('tournament_series'\)/);
   assert.match(src, /seenSeriesUids/);
-  assert.match(src, /series_id:\s*s\._from_tournament_series \? s\.id : toPokerSeriesRouteId\(s\.id\)/);
+  assert.match(src, /if \(s\._from_tournament_series\) seriesEventObj\.series_id = s\.id;/);
 });
 
 test('scripts/tour_stealth_scraper.py covers all active US tours and repairs expired 2026 single-event URLs', () => {

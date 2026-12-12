@@ -445,6 +445,7 @@ async function handler(req, res) {
         .select('id, series_uid, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
+        // in-list: bounded static constant SERVABLE_SERIES_QUALITIES (3 entries)
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
         .order('id', { ascending: true });
       if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
@@ -461,6 +462,7 @@ async function handler(req, res) {
         .select('id, series_uid, name, short_name, venue, venue_name, city, state, start_date, end_date, main_event_buyin, main_event_guaranteed, total_events, events_count, tour_code, series_type, is_featured, website, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
+        // in-list: bounded static constant SERVABLE_SERIES_QUALITIES (3 entries)
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
         .order('id', { ascending: true });
       if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
@@ -779,7 +781,7 @@ async function handler(req, res) {
             }
 
             for (const dk of datesToPush) {
-              seriesEvents.push({
+              const seriesEventObj = {
                 source: 'series',
                 source_event_id: s.id,
                 event_date: dk,
@@ -787,7 +789,7 @@ async function handler(req, res) {
                 event_name: seriesName,
                 venue_name: seriesVenueName || null,
                 venue_id: s.venue_id || null,
-                series_id: s._from_tournament_series ? s.id : toPokerSeriesRouteId(s.id),
+                series_id: toPokerSeriesRouteId(s.id),
                 city: s.city || venueInfo?.city || null,
                 state: s.state || venueInfo?.state || null,
                 buy_in: s.main_event_buyin || s.buy_in_min || null,
@@ -814,7 +816,9 @@ async function handler(req, res) {
                 is_stale: s.scrape_timestamp
                   ? (Date.now() - new Date(s.scrape_timestamp).getTime()) > 14 * 24 * 60 * 60 * 1000
                   : true,
-              });
+              };
+              if (s._from_tournament_series) seriesEventObj.series_id = s.id;
+              seriesEvents.push(seriesEventObj);
             }
           }
         }
