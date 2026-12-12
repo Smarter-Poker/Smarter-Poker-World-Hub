@@ -5,7 +5,7 @@
 
 import SEOHead, { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 // 2026-05-07 — UI-UX-Pro-Max: Lucide icons replace inline SVG + HTML entities
 import {
     Calendar as CalendarLuc,
@@ -238,6 +238,9 @@ export default function DailyTournaments() {
     const [minGuaranteed, setMinGuaranteed] = useState('');
     const [sortBy, setSortBy] = useState('start_time');
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
+    const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
+    const [visibleCount, setVisibleCount] = useState(60);
+    const [plannedEvents, setPlannedEvents] = useState([]);
     const distanceUnit = useDistanceUnit();
     const [searchQuery, setSearchQuery] = useState('');
     // Calendar state
@@ -274,7 +277,41 @@ export default function DailyTournaments() {
         setViewerNow(now);
         setSelectedDay(day => day || DAYS[now.getDay()]);
         setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+        try {
+            const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
+            if (savedPlan) {
+                const parsed = JSON.parse(savedPlan);
+                if (Array.isArray(parsed)) setPlannedEvents(parsed.slice(0, 12));
+            }
+        } catch { /* non-fatal */ }
     }, []);
+
+    const togglePlannedEvent = useCallback((t) => {
+        if (!t) return;
+        const key = `${t.venue_id || t.venue_name || ''}|${t.start_time || ''}|${t.tournament_name || ''}|${t.buy_in || ''}`;
+        setPlannedEvents((prev) => {
+            const exists = prev.some((p) => p._planKey === key);
+            const next = exists
+                ? prev.filter((p) => p._planKey !== key)
+                : [...prev.slice(0, 11), {
+                    _planKey: key,
+                    venue_name: t.venue_name || '',
+                    tournament_name: t.tournament_name || 'Daily Tournament',
+                    start_time: t.start_time || '',
+                    buy_in: Number(t.buy_in) || 0,
+                    guaranteed: Number(t.guaranteed) || 0,
+                }];
+            try { window.localStorage?.setItem('sp_pnm_daily_plan_v1', JSON.stringify(next)); } catch { /* non-fatal */ }
+            return next;
+        });
+    }, []);
+
+    const clearPlannedEvents = useCallback(() => {
+        setPlannedEvents([]);
+        try { window.localStorage?.removeItem('sp_pnm_daily_plan_v1'); } catch { /* non-fatal */ }
+    }, []);
+
+    const plannedKeySet = useMemo(() => new Set(plannedEvents.map((p) => p._planKey)), [plannedEvents]);
 
     const menuConfig = useMemo(() => getMenuConfig('tournaments', null, {}, {}), []);
 
@@ -312,6 +349,9 @@ export default function DailyTournaments() {
         if (q.lateReg === '1' || q.lateReg === 'true') {
             setLateRegOpenOnly(true);
         }
+        if (q.grade === 'A' || q.grade === 'B') {
+            setGradeFilter(q.grade);
+        }
         if (typeof q.buyin === 'string' && q.buyin) {
             const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
             if (matchedRange) setSelectedBuyin(matchedRange);
@@ -322,7 +362,7 @@ export default function DailyTournaments() {
     // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin'];
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin', 'grade'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -336,13 +376,14 @@ export default function DailyTournaments() {
         if (sortBy && sortBy !== 'start_time') nextQuery.sort = sortBy;
         if (debouncedSearch) nextQuery.q = debouncedSearch;
         if (lateRegOpenOnly) nextQuery.lateReg = '1';
+        if (gradeFilter && gradeFilter !== 'all') nextQuery.grade = gradeFilter;
         if (selectedBuyin && (selectedBuyin.min !== null || selectedBuyin.max !== null)) nextQuery.buyin = selectedBuyin.label;
         const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
         if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin]);
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, gradeFilter]);
 
     // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
     const smartSearchParsed = useMemo(
@@ -514,6 +555,8 @@ export default function DailyTournaments() {
         setSelectedDate(null);
         setDistanceFilter('all');
         setLateRegOpenOnly(false);
+        setGradeFilter('all');
+        setVisibleCount(60);
     };
 
     // Request GPS — triggered when user picks a distance
@@ -586,6 +629,11 @@ export default function DailyTournaments() {
                 return distanceMap.get(t) <= maxMiles;
             });
         }
+        if (gradeFilter === 'A') {
+            list = list.filter((t) => (gradeTournamentStructure(t)?.score ?? 0) >= 85);
+        } else if (gradeFilter === 'B') {
+            list = list.filter((t) => (gradeTournamentStructure(t)?.score ?? 0) >= 70);
+        }
         const effectiveSortBy = sortBy !== 'start_time' ? sortBy : (smartSearchParsed?.sortBy || 'start_time');
         if (effectiveSortBy === 'guaranteed_desc') {
             list.sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
@@ -601,7 +649,31 @@ export default function DailyTournaments() {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed]);
+    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed, gradeFilter]);
+
+    useEffect(() => {
+        setVisibleCount(60);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, distanceFilter]);
+
+    const handleExportCsv = useCallback(() => {
+        if (typeof window === 'undefined' || !Array.isArray(sortedTournaments) || sortedTournaments.length === 0) return;
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const header = ['Start Time', 'Venue', 'City', 'State', 'Tournament', 'Game', 'Buy-In', 'Guaranteed', 'Starting Stack', 'Level Minutes', 'Late Reg'];
+        const rows = sortedTournaments.slice(0, 1000).map((t) => [
+            t.start_time, t.venue_name, t.city, t.state, t.tournament_name, t.game_type,
+            t.buy_in, t.guaranteed, t.starting_stack, t.level_duration_minutes, t.late_registration,
+        ].map(esc).join(','));
+        const csv = [header.map(esc).join(','), ...rows].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `smarter-poker-daily-tournaments-${(selectedDay || 'schedule').toLowerCase()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, [sortedTournaments, selectedDay]);
     const scheduleSchema = useMemo(
         () => buildDailyTournamentSchema(sortedTournaments, scheduleMeta?.generatedAt || scheduleFreshness),
         [scheduleFreshness, scheduleMeta?.generatedAt, sortedTournaments]
@@ -961,9 +1033,32 @@ export default function DailyTournaments() {
                             Subscribe Calendar
                         </a>
 
+                        <label htmlFor="dt-grade-filter" className="dt-sr-only">Structure Grade</label>
+                        <select
+                            id="dt-grade-filter"
+                            data-testid="daily-grade-filter"
+                            className="pnm-filter-select"
+                            value={gradeFilter}
+                            onChange={(e) => setGradeFilter(e.target.value)}
+                        >
+                            <option value="all">All Structures</option>
+                            <option value="A">Grade A+ / A Deepstack</option>
+                            <option value="B">Grade B &amp; Better</option>
+                        </select>
+
+                        <button
+                            type="button"
+                            className="pnm-filter-select"
+                            data-testid="daily-export-csv-btn"
+                            onClick={handleExportCsv}
+                            disabled={!sortedTournaments.length}
+                        >
+                            Export CSV
+                        </button>
+
                         <PrintScheduleButton label="Print Schedule" />
 
-                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly) ? (
+                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all') ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
                                 Clear
                             </button>
@@ -994,6 +1089,41 @@ export default function DailyTournaments() {
                                 </div>
                             );
                         })()}
+                        {plannedEvents.length > 0 && (
+                            <section
+                                aria-label="Tonight's Tournament Plan"
+                                data-testid="daily-session-plan-tray"
+                                style={{
+                                    marginBottom: '14px',
+                                    padding: '12px 14px',
+                                    borderRadius: '10px',
+                                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                                    background: 'rgba(15, 23, 42, 0.9)',
+                                    color: '#f8fafc',
+                                }}
+                            >
+                                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                    <div>
+                                        <strong style={{ fontSize: '14px' }}>My Session Plan ({plannedEvents.length})</strong>
+                                        <span style={{ marginLeft: '10px', fontSize: '13px', color: '#38bdf8', fontWeight: 700 }}>
+                                            Total Buy-Ins: ${plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0).toLocaleString()}
+                                        </span>
+                                        {plannedEvents.some((p) => p.guaranteed > 0) && (
+                                            <span style={{ marginLeft: '10px', fontSize: '13px', color: '#34d399', fontWeight: 700 }}>
+                                                Combined GTD: ${plannedEvents.reduce((s, p) => s + (p.guaranteed || 0), 0).toLocaleString()}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={clearPlannedEvents}
+                                        style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: 'rgba(30,41,59,0.8)', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                        Clear Plan
+                                    </button>
+                                </div>
+                            </section>
+                        )}
                         {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
                             <TopPicksTonightCard tournaments={sortedTournaments} />
                         )}
@@ -1022,13 +1152,40 @@ export default function DailyTournaments() {
                                     />
                                 </div>
                                 <div className="tournament-list">
-                                    {sortedTournaments.map((t, i) => (
-                                        <TournamentCard
-                                            key={`${t.id || t.venue_id || t.tournament_name || 't'}-${t.start_time}-${i}`}
-                                            tournament={t}
-                                        />
-                                    ))}
+                                    {sortedTournaments.slice(0, visibleCount).map((t, i) => {
+                                        const planKey = `${t.venue_id || t.venue_name || ''}|${t.start_time || ''}|${t.tournament_name || ''}|${t.buy_in || ''}`;
+                                        return (
+                                            <TournamentCard
+                                                key={`${t.id || t.venue_id || t.tournament_name || 't'}-${t.start_time}-${i}`}
+                                                tournament={t}
+                                                isPlanned={plannedKeySet.has(planKey)}
+                                                onTogglePlan={togglePlannedEvent}
+                                            />
+                                        );
+                                    })}
                                 </div>
+                                {visibleCount < sortedTournaments.length && (
+                                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '18px' }}>
+                                        <button
+                                            type="button"
+                                            data-testid="daily-load-more-btn"
+                                            onClick={() => setVisibleCount((c) => c + 60)}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '0 22px',
+                                                borderRadius: '10px',
+                                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                                background: 'rgba(15, 23, 42, 0.88)',
+                                                color: '#e0f2fe',
+                                                fontSize: '14px',
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            Load More Tournaments ({sortedTournaments.length - visibleCount} Remaining)
+                                        </button>
+                                    </div>
+                                )}
                             </>
                         )}
                     </div>
@@ -1818,8 +1975,8 @@ export default function DailyTournaments() {
     );
 }
 
-// Tournament Card Component
-function TournamentCard({ tournament }) {
+// Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, onTogglePlan = null }) {
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -1890,6 +2047,18 @@ function TournamentCard({ tournament }) {
                 >
                     <a className="card-link" data-testid="daily-log-tournament-link">Log Tournament</a>
                 </Link>
+                {typeof onTogglePlan === 'function' && (
+                    <button
+                        type="button"
+                        className="card-link"
+                        data-testid="daily-plan-toggle-btn"
+                        aria-pressed={isPlanned ? 'true' : 'false'}
+                        onClick={() => onTogglePlan(t)}
+                        style={{ cursor: 'pointer' }}
+                    >
+                        {isPlanned ? 'In Plan' : '+ Plan'}
+                    </button>
+                )}
                 <a
                     href={`/api/og/plan-card?title=${encodeURIComponent(t.tournament_name || 'Daily Tournament')}&venue=${encodeURIComponent(t.venue_name || '')}&time=${encodeURIComponent(t.start_time || '')}&buyin=${encodeURIComponent(t.buy_in ? `$${t.buy_in}` : '')}&gtd=${encodeURIComponent(t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()}` : '')}&city=${encodeURIComponent([t.city, t.state].filter(Boolean).join(', '))}`}
                     target="_blank"
@@ -1902,4 +2071,4 @@ function TournamentCard({ tournament }) {
             </div>
         </div>
     );
-}
+});

@@ -368,6 +368,13 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 e.preventDefault();
                 searchInputRef.current?.focus();
             }
+            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const tag = (e.target?.tagName || '').toLowerCase();
+                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.target?.isContentEditable) {
+                    e.preventDefault();
+                    searchInputRef.current?.focus();
+                }
+            }
             if (e.key === 'Escape' && searchQueryRef.current) {
                 setSearchQuery('');
                 searchInputRef.current?.blur();
@@ -669,6 +676,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 break;
             case 'events':
                 result.sort((a, b) => (b.events_count || b.total_events || 0) - (a.events_count || a.total_events || 0));
+                break;
+            case 'gtd':
+                result.sort((a, b) => (Number(b.total_guaranteed || b.guaranteed_pool || b.main_event_guaranteed || 0)) - (Number(a.total_guaranteed || a.guaranteed_pool || a.main_event_guaranteed || 0)));
                 break;
             case 'distance':
                 if (userLocation) {
@@ -991,6 +1001,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             <option value="name">Sort: Name A-Z</option>
                             <option value="tour">Sort: Tour</option>
                             <option value="events">Sort: Most Events</option>
+                            <option value="gtd">Sort: Highest Guarantee</option>
                             <option value="distance">Sort: Nearest To You</option>
                         </select>
 

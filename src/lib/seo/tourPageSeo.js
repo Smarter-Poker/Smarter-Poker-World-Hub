@@ -202,7 +202,7 @@ export function tourSchema({ code, name, type, website, stops }) {
       alternateName: safeCode,
       description: tourDescription({ code, name, type }),
       sport: 'Poker',
-      image: `${site}/images/og-default.png`,
+      image: `${site}/api/og/tool-card?tool=tours&title=${encodeURIComponent(label)}&statLabel=POKER%20TOUR`,
       ...(website ? { url: website } : {}),
     },
     {
