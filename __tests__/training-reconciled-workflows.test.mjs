@@ -1262,12 +1262,15 @@ test('Phase 10 Live-Play Parity & Complete Game Coverage: 5 variants (NLH, PLO4,
   assert.equal(testSoundMgr.soundPack, 'minimal');
 
   const tableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  const toolbarSrc = read('src/components/training/games/ArenaUtilityToolbar.jsx');
+  const tableAndToolbarSrc = `${tableSrc}\n${toolbarSrc}`;
+  assert.match(tableSrc, /ArenaUtilityToolbar/, 'UniversalDynamicTable must wire ArenaUtilityToolbar');
   assert.match(tableSrc, /data-plo8-hilo-pill="true"/, 'UniversalDynamicTable must expose PLO8 Hi-Lo 8-or-Better pill');
   assert.match(tableSrc, /data-betting-structure-selector="true"/, 'UniversalDynamicTable must expose Betting Structure switcher');
   assert.match(tableSrc, /data-fixed-limit-controls="true"/, 'UniversalDynamicTable must expose Fixed-Limit controls');
   assert.match(tableSrc, /data-game-format-selector="true"/, 'UniversalDynamicTable must expose Game Format switcher');
-  assert.match(tableSrc, /data-table-audio-control="true"/, 'UniversalDynamicTable must expose Live Audio & Motion control');
-  assert.match(tableSrc, /data-scenario-restart-btn="true"/, 'UniversalDynamicTable must expose Scenario Restart button');
+  assert.match(tableAndToolbarSrc, /data-table-audio-control="true"/, 'UniversalDynamicTable must expose Live Audio & Motion control');
+  assert.match(tableAndToolbarSrc, /data-scenario-restart-btn="true"/, 'UniversalDynamicTable must expose Scenario Restart button');
   assert.match(tableSrc, /data-winner-seat-anchored="true"/, 'UniversalDynamicTable must expose winner-seat anchoring');
   assert.match(tableSrc, /data-practice-isolation-verified="true"/, 'UniversalDynamicTable must expose practice isolation verification');
 });

@@ -49,10 +49,10 @@ class HonoDouble {
     }
 }
 
-async function submitReview({ checkedIn = true, moderation = 'PASS', verdict = { success: true, awarded: 25, reason: 'ok' }, legacyWorks = true } = {}) {
+async function submitReview({ venueId = VENUE, checkedIn = true, moderation = 'PASS', verdict = { success: true, awarded: 25, reason: 'ok' }, legacyWorks = true } = {}) {
     const db = fakeSupabase({
         tables: {
-            user_venue_checkins: checkedIn ? [{ id: 'checkin-1', user_id: USER, venue_id: VENUE, review_completed: false, checkin_time: '2026-12-09T20:00:00Z' }] : [],
+            user_venue_checkins: checkedIn ? [{ id: 'checkin-1', user_id: USER, venue_id: venueId, review_completed: false, checkin_time: '2026-12-09T20:00:00Z' }] : [],
             profiles: [{ id: USER, username: 'reviewer', display_name: 'A Reviewer' }],
             poker_venues: [{ id: 4242, name: 'Fixture Card Room' }],
             venue_reviews: [],
@@ -89,7 +89,7 @@ async function submitReview({ checkedIn = true, moderation = 'PASS', verdict = {
     await route.namespace.default({
         method: 'POST', url: '/api/venues/reviews',
         headers: { host: 'smarter.poker', authorization: 'Bearer player-token', 'content-type': 'application/json' },
-        body: { venueId: VENUE, rating: 5, body: 'Friendly dealers, soft 1/3 game, comped coffee, and the list moved quickly all night.' },
+        body: { venueId, rating: 5, body: 'Friendly dealers, soft 1/3 game, comped coffee, and the list moved quickly all night.' },
     }, res);
     const body = typeof res.body === 'string' ? JSON.parse(res.body) : res.body;
     return { res, body, db, awards: db.calls.rpc.filter(call => call.name === 'award_diamonds_v2'), legacy: db.calls.rpc.filter(call => call.name === 'add_diamonds_to_balance') };
@@ -139,3 +139,25 @@ test('restricted: no check-in, no review and no reward', async () => {
     assert.equal(db.tables.venue_reviews.length, 0);
     assert.equal(awards.length + legacy.length, 0);
 });
+
+// 2026-12-11 (route read-through, note N2). The venue id comes from the caller.
+// /checkin can only prove presence at a room in the directory, so a check-in
+// row for an id that is not one must not unlock the award: wherever the
+// check-in column accepts such an id, each invented id paid once.
+test('a review for an id that is not a room in the directory is saved and earns nothing', async () => {
+    for (const venueId of ['made-up-room-17', '4242abc', '987654']) {
+        const { res, body, db, awards } = await submitReview({ venueId });
+        assert.equal(res.statusCode, 200, venueId);
+        assert.equal(db.tables.venue_reviews.length, 1, `${venueId}: the review itself is still saved`);
+        assert.equal(awards.length, 0, `${venueId}: no award is requested`);
+        assert.equal(body.diamonds_awarded, 0);
+    }
+});
+
+test('a review for a listed room is still paid as before', async () => {
+    const { body, awards } = await submitReview();
+    assert.equal(awards.length, 1);
+    assert.equal(awards[0].args.p_reference_id, `venue_review_${USER}_${VENUE}`);
+    assert.equal(body.diamonds_awarded, 25);
+});
+

@@ -316,7 +316,8 @@ test('LAW 6: Auth redirect chain preserves ?hand=<uuid> and rejects open redirec
     'mfa.js must never strip ?next=<encoded> on unauthenticated/401 login redirects',
   );
   const mfaBounceCalls = mfaSrc.match(/router\.replace\(getMfaLoginRedirectUrl\(\)\)/g) || [];
-  assert.equal(mfaBounceCalls.length, 3, 'all 3 unauthenticated/401 bounces in mfa.js must preserve /auth/mfa?next= via getMfaLoginRedirectUrl()');
+  // 4 since 2026-12-11: the authenticator-app proof's 401 bounces the same way.
+  assert.equal(mfaBounceCalls.length, 4, 'all 4 unauthenticated/401 bounces in mfa.js must preserve /auth/mfa?next= via getMfaLoginRedirectUrl()');
 
   // Executable runtime test of mounted MfaChallengePage: unauthenticated bounce preserves ?hand=<uuid> and rejects open redirect
   const React = require('react');

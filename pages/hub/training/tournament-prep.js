@@ -1,5 +1,5 @@
 // TRAIN-CSS-TOKENS-BATCH5-59 — hex sweep batch 5: literals routed to --sp-* tokens
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -10,6 +10,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import { getAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
+import { computePkoBountyAdjustment } from '../../../src/lib/training/pkoBountyIcmEngine.mjs';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import PreSessionWarmupCard from '../../../src/components/training/PreSessionWarmupCard';
@@ -46,6 +47,7 @@ export default function TournamentPrepPlanner() {
   const [blindLevelLength, setBlindLevelLength] = useState(15);
   const [currentLevel, setCurrentLevel] = useState(1);
   const [plannerLoaded, setPlannerLoaded] = useState(false);
+  const [pkoBountyRatio, setPkoBountyRatio] = useState(1.0);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +134,29 @@ export default function TournamentPrepPlanner() {
         };
 
   const [activeTab, setActiveTab] = useState('structure');
+
+  const pkoBountyOverlay = useMemo(() => {
+    const startBb = Math.max(20, Math.round(initialBBs > 0 ? initialBBs : 100));
+    const villainJamBb = Math.max(6, Math.min(18, Math.round(effectiveBBs > 0 ? Math.min(effectiveBBs, 14) : 10)));
+    const heroCoverBb = Math.max(villainJamBb + 8, Math.round(Math.max(effectiveBBs, villainJamBb) * 1.4));
+    const potBb = Math.round((villainJamBb + 2.5) * 10) / 10;
+    const callAmountBb = Math.max(1, villainJamBb - 1);
+    const adjustment = computePkoBountyAdjustment({
+      heroStackBb: heroCoverBb,
+      villainStackBb: villainJamBb,
+      potBb,
+      callAmountBb,
+      startingStackBb: startBb,
+      villainBountyRatio: pkoBountyRatio,
+      totalRemainingBounties: Math.max(2, 18 - currentLevel),
+      avgStackBb: Math.max(12, Math.round(effectiveBBs > 0 ? effectiveBBs : 25)),
+    });
+    return {
+      villainJamBb,
+      heroCoverBb,
+      ...adjustment,
+    };
+  }, [initialBBs, effectiveBBs, pkoBountyRatio, currentLevel]);
 
   // Planner settings are durable tool state, not a scored training session.
   const savePlannerState = useCallback(async () => {
@@ -442,6 +467,107 @@ export default function TournamentPrepPlanner() {
                   </div>
                 </motion.div>
               )}
+
+              {/* Interactive PKO Bounty Ratio Slider Alongside Nash Push/Fold Brackets */}
+              <div
+                data-tournament-pko-slider="true"
+                className={`sd-metric ${s.card}`}
+                style={{
+                  marginTop: 14,
+                  padding: 14,
+                  borderRadius: 8,
+                  border: '1px solid rgba(0, 212, 255, 0.3)',
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  display: 'grid',
+                  gap: 10,
+                  textAlign: 'left',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <h4 className={`${s.subTitle} ${s.ice}`} style={{ margin: 0 }}>
+                      PKO Bounty Ratio &amp; Covering-Stack Adjustment
+                    </h4>
+                    <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94A3B8' }}>
+                      Covering A {pkoBountyOverlay.villainJamBb}BB Jam With {pkoBountyOverlay.heroCoverBb}BB At Level {currentLevel} ({pushFoldBracket.label})
+                    </p>
+                  </div>
+                  <strong style={{ fontSize: 14, color: '#00D4FF' }}>
+                    {pkoBountyRatio.toFixed(2)}x Starting Bounty
+                  </strong>
+                </div>
+
+                <label htmlFor="tournament-pko-bounty-ratio" style={{ display: 'grid', gap: 6, fontSize: 12, color: '#E4E6EB' }}>
+                  <span>Villain Bounty Multiplier (0.25x To 2.00x)</span>
+                  <input
+                    id="tournament-pko-bounty-ratio"
+                    type="range"
+                    min="0.25"
+                    max="2.0"
+                    step="0.05"
+                    value={pkoBountyRatio}
+                    onChange={(e) => setPkoBountyRatio(Number(e.target.value))}
+                    className={s.range}
+                    style={{ accentColor: '#00D4FF' }}
+                  />
+                </label>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94A3B8' }}>
+                  <span>0.25x</span>
+                  <span>1.00x</span>
+                  <span>2.00x</span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      border: '1px solid rgba(0, 212, 255, 0.25)',
+                      background: 'rgba(0, 212, 255, 0.08)',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Covering Bounty Value</div>
+                    <strong style={{ fontSize: 15, color: '#00D4FF' }}>
+                      {pkoBountyOverlay.bountyChipValueBb.toFixed(1)} BB
+                    </strong>
+                  </div>
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      border: '1px solid rgba(34, 197, 94, 0.25)',
+                      background: 'rgba(34, 197, 94, 0.08)',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Adjusted Calling Odds</div>
+                    <strong style={{ fontSize: 15, color: '#22C55E' }}>
+                      {pkoBountyOverlay.bountyAdjustedOddsPct.toFixed(1)}%
+                    </strong>
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>
+                      Raw {pkoBountyOverlay.rawPotOddsPct.toFixed(1)}% (-{pkoBountyOverlay.oddsDiscountPct.toFixed(1)}%)
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      background: 'rgba(56, 189, 248, 0.08)',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Range Widening</div>
+                    <strong style={{ fontSize: 15, color: '#38BDF8' }}>
+                      +{pkoBountyOverlay.callingRangeWideningPct.toFixed(1)}%
+                    </strong>
+                  </div>
+                </div>
+
+                <p style={{ margin: 0, fontSize: 12, color: '#E4E6EB', lineHeight: 1.5 }}>
+                  <strong style={{ color: '#00D4FF' }}>PKO Range Widening Note: </strong>
+                  {pkoBountyOverlay.coachingSummary}
+                </p>
+              </div>
             </section>
           </div>
         </main>

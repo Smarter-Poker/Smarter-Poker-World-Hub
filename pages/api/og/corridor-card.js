@@ -228,6 +228,7 @@ export default async function handler(req) {
       }
     );
   } catch (err) {
-    return new Response(`Failed to generate corridor card: ${err.message}`, { status: 500 });
+    console.warn('[og/corridor-card] render failed:', err?.message || err);
+    return new Response('Failed to generate corridor card', { status: 500 });
   }
 }

@@ -1462,6 +1462,8 @@ import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
 import './password-change-tells-the-account-address.test.mjs';
 import './second-factor-proof-epoch-voids-older-proofs.test.mjs';
+// 2026-12-11 (wave 2): the authenticator app (Supabase TOTP) is a second factor beside the text code.
+import './authenticator-app-second-factor.test.mjs';
 // 2026-12-08 (W3H): credentialed CORS only for origins we own (no registrable vercel.app pattern, no prod localhost).
 import './cors-allows-only-origins-we-own.test.mjs';
 // 2026-12-08 (W3H): shared secrets are header only and compared in constant time (cron, venue trigger, lobby images).
@@ -1538,12 +1540,16 @@ import './no-inline-event-handler-attributes.law.test.mjs';
 import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+// 2026-12-11: the 121 route files checked only by pattern were read in full; what that found is pinned here.
+import './route-readthrough-2026-12-11.test.mjs';
 // 2026-12-11: the one-off mover for the 13 old public Messenger attachments and bankroll receipts.
 import './move-old-public-files-private.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
 import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
+// 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
+import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {

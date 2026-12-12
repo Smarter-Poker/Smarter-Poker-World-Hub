@@ -11,8 +11,14 @@
    2. Fallback redirect — any fetch to a gated API that answers
       `{ requiresMfa: true }` pushes the user here with ?next=<path>.
 
-   THE FACTOR IS A TEXT MESSAGE. There is no authenticator app, no QR, no
-   TOTP. Sending and verifying are DIFFERENT routes:
+   AUTHENTICATOR APP FIRST (2026-12-11, wave 2). When the account has a
+   verified authenticator factor (Supabase Auth MFA TOTP) this page asks for
+   its 6 digit code and texts nothing. The code verifies through supabase-js
+   (src/lib/secondFactor/totp.js), then POST /api/auth/mfa/authenticator
+   { action: 'proof' } mints the same cookies a text code does. "Text Me A
+   Code Instead" and backup codes stay available.
+
+   THE TEXT CODE. Sending and verifying are DIFFERENT routes:
 
        POST /api/auth/mfa/send-code   → texts a code, returns
                                         { challengeId, phoneHint, codeLength }
@@ -36,6 +42,7 @@ import { supabase } from '../../src/lib/supabase';
 import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { isSafeRelativePath } from '../../src/lib/clubInvite';
 import { twoFactorEnrollmentUrl } from '../../src/lib/twoFactorEnrollment.mjs';
+import { CODE_LENGTH as AUTHENTICATOR_CODE_LENGTH, findVerifiedTotpFactor, verifyTotpCode } from '../../src/lib/secondFactor/totp';
 
 /* Seconds the "Resend code" button stays locked after a successful send. */
 const RESEND_COOLDOWN_SEC = 30;
@@ -79,6 +86,9 @@ export default function MfaChallengePage() {
     const [needsPhone, setNeedsPhone] = useState(false);
     const [sendFailed, setSendFailed] = useState(false);
     const [notEnrolled, setNotEnrolled] = useState(false);
+    /* 'authenticator' when the account has a verified app, else 'sms'. */
+    const [method, setMethod] = useState('sms');
+    const [authenticatorFactorId, setAuthenticatorFactorId] = useState(null);
 
     // [Phase 6.1.26] step-up flag — a high-risk action re-confirming the user.
     const isStepUp = router.query.stepUp === '1' || router.query.stepUp === 'true';
@@ -147,6 +157,16 @@ export default function MfaChallengePage() {
                    (dead handset, Twilio down). Put the user straight on the
                    backup-code input instead of leaving them waiting for an
                    SMS that is never coming. */
+                /* Authenticator-only account: there is nothing to text. */
+                if (json.code === 'AUTHENTICATOR_ONLY') {
+                    setMethod('authenticator');
+                    setSendFailed(false);
+                    setCode('');
+                    setError(null);
+                    setNotice('This Account Uses An Authenticator App. Enter The Code From Your App.');
+                    setTimeout(() => inputRef.current?.focus(), 50);
+                    return;
+                }
                 if (json.useBackupCode === true) {
                     setUseBackup(true);
                     setCode('');
@@ -216,7 +236,23 @@ export default function MfaChallengePage() {
                 router.replace(getMfaLoginRedirectUrl());
                 return;
             }
+            /* The authenticator app is preferred: with a verified one, text nothing. */
+            let appFactor = null;
+            try {
+                appFactor = await findVerifiedTotpFactor(supabase.auth.mfa);
+            } catch (_e) {
+                appFactor = null; /* unreadable: fall back to the text code */
+            }
+            if (cancelled) return;
             setSession(s);
+            if (appFactor) {
+                setAuthenticatorFactorId(appFactor.id);
+                setMethod('authenticator');
+                setCheckingSession(false);
+                didSendRef.current = true;
+                setTimeout(() => inputRef.current?.focus(), 50);
+                return;
+            }
             setCheckingSession(false);
             /* React 18 StrictMode mounts effects twice in dev — send once. */
             if (!didSendRef.current) {
@@ -250,6 +286,13 @@ export default function MfaChallengePage() {
                 setError('Backup codes are 8 characters (letters and numbers).');
                 return;
             }
+        } else if (method === 'authenticator') {
+            if (cleaned.length !== AUTHENTICATOR_CODE_LENGTH) {
+                setError('Enter The 6 Digit Code From Your Authenticator App.');
+                return;
+            }
+            await submitAuthenticatorCode(cleaned);
+            return;
         } else if (expectedLen) {
             if (cleaned.length !== expectedLen) {
                 setError(`Enter the ${expectedLen}-digit code we texted you.`);
@@ -318,6 +361,68 @@ export default function MfaChallengePage() {
         }
     };
 
+    /* Verify with the app (aal2), then let the server mint the proof cookies. */
+    const submitAuthenticatorCode = async (cleaned) => {
+        setIsLoading(true);
+        try {
+            const verified = await verifyTotpCode(supabase.auth.mfa, authenticatorFactorId, cleaned);
+            if (!verified.ok) {
+                setError(verified.message);
+                setCode('');
+                setTimeout(() => inputRef.current?.focus(), 50);
+                return;
+            }
+            const res = await fetch('/api/auth/mfa/authenticator', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${verified.accessToken}`,
+                },
+                body: JSON.stringify({ action: 'proof', rememberDevice }),
+            });
+            const json = await readJson(res);
+            if (!res.ok || json.success === false) {
+                if (res.status === 401) {
+                    router.replace(getMfaLoginRedirectUrl());
+                    return;
+                }
+                if (json.code === 'MFA_NOT_ENABLED') {
+                    setNotEnrolled(true);
+                }
+                setError(typeof json.error === 'string' && json.error ? json.error : "That code didn't work. Please try again.");
+                setCode('');
+                return;
+            }
+            try { sessionStorage.setItem('mfa_verified', 'true'); } catch (_e) { /* private mode */ }
+            router.replace(getNextUrl());
+        } catch (err) {
+            console.warn('[mfa] authenticator error:', err);
+            setError('Unable to verify right now. Please try again in a moment.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const switchToTextCode = () => {
+        if (isLoading || isSending) return;
+        setMethod('sms');
+        setUseBackup(false);
+        setCode('');
+        setError(null);
+        setNotice(null);
+        sendCode(session?.access_token);
+    };
+
+    const switchToAuthenticator = () => {
+        setMethod('authenticator');
+        setUseBackup(false);
+        setCode('');
+        setError(null);
+        setNotice(null);
+        setTimeout(() => inputRef.current?.focus(), 50);
+    };
+
     const handleSignOut = async () => {
         setIsLoading(true);
         try { await supabase.auth.signOut(); } catch (_e) { /* sign out anyway */ }
@@ -340,20 +445,31 @@ export default function MfaChallengePage() {
     return (
         <>
             <Head>
-                <title>Verify With A Text Code · Smarter.Poker</title>
+                <title>{method === 'authenticator' ? 'Verify With Your Authenticator App' : 'Verify With A Text Code'} · Smarter.Poker</title>
                 <meta name="robots" content="noindex,nofollow" />
             </Head>
             <div style={bgStyle}>
                 <div style={cardStyle}>
                     <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                        <div style={lockBadgeStyle}>💬</div>
+                        <div style={lockBadgeStyle} aria-hidden="true">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <rect x="4" y="11" width="16" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                            </svg>
+                        </div>
                         <h1 style={titleStyle}>
-                            {isStepUp ? 'Confirm it’s you' : 'Check your text messages'}
+                            {isStepUp
+                                ? 'Confirm It’s You'
+                                : method === 'authenticator' && !useBackup
+                                    ? 'Enter Your Authenticator Code'
+                                    : 'Check Your Text Messages'}
                         </h1>
                         <p style={subtitleStyle}>
                             {useBackup
                                 ? 'Enter one of your backup codes.'
-                                : isSending
+                                : method === 'authenticator'
+                                    ? 'Open Your Authenticator App And Enter The 6 Digit Code For Smarter.Poker.'
+                                    : isSending
                                     ? 'Sending your code…'
                                     : sendFailed
                                         ? 'We could not send your code.'
@@ -368,7 +484,7 @@ export default function MfaChallengePage() {
 
                     {notEnrolled && (
                         <div style={warnStyle}>
-                            <strong style={{ display: 'block', marginBottom: 4, color: '#fcd34d' }}>
+                            <strong style={{ display: 'block', marginBottom: 4, color: '#93c5fd' }}>
                                 Two-Factor Is Not Turned On For This Account
                             </strong>
                             There Is No Code To Send You. Admin And Operator Actions Need It: Turn On
@@ -377,14 +493,14 @@ export default function MfaChallengePage() {
                                 <button
                                     type="button"
                                     onClick={() => router.push(twoFactorEnrollmentUrl(getNextUrl()))}
-                                    style={{ ...linkBtnStyle, color: '#fcd34d', fontWeight: 700 }}
+                                    style={{ ...linkBtnStyle, color: '#93c5fd', fontWeight: 700 }}
                                 >
                                     Turn On Two-Factor
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => router.replace(getNextUrl())}
-                                    style={{ ...linkBtnStyle, color: '#fcd34d' }}
+                                    style={{ ...linkBtnStyle, color: '#93c5fd' }}
                                 >
                                     Continue Without It
                                 </button>
@@ -394,7 +510,7 @@ export default function MfaChallengePage() {
 
                     {needsPhone && (
                         <div style={warnStyle}>
-                            <strong style={{ display: 'block', marginBottom: 4, color: '#fcd34d' }}>
+                            <strong style={{ display: 'block', marginBottom: 4, color: '#93c5fd' }}>
                                 No Verified Mobile Number On File
                             </strong>
                             Add And Verify A Phone Number In Settings → Account, Then Sign In Again.
@@ -404,7 +520,7 @@ export default function MfaChallengePage() {
 
                     <form onSubmit={handleSubmit}>
                         <label style={labelStyle} htmlFor="mfa-code">
-                            {useBackup ? 'Backup code' : 'Texted code'}
+                            {useBackup ? 'Backup code' : method === 'authenticator' ? 'Authenticator code' : 'Texted code'}
                         </label>
                         <input
                             id="mfa-code"
@@ -412,8 +528,8 @@ export default function MfaChallengePage() {
                             type="text"
                             inputMode={useBackup ? 'text' : 'numeric'}
                             autoComplete="one-time-code"
-                            maxLength={useBackup ? 12 : (expectedLen || 8)}
-                            placeholder={useBackup ? 'A1B2C3D4' : (expectedLen === 4 ? '1234' : '123456')}
+                            maxLength={useBackup ? 12 : method === 'authenticator' ? AUTHENTICATOR_CODE_LENGTH : (expectedLen || 8)}
+                            placeholder={useBackup ? 'A1B2C3D4' : (method !== 'authenticator' && expectedLen === 4 ? '1234' : '123456')}
                             value={code}
                             onChange={(e) => {
                                 const raw = e.target.value;
@@ -421,7 +537,7 @@ export default function MfaChallengePage() {
                             }}
                             disabled={isLoading || isSending}
                             style={inputStyle}
-                            aria-label={useBackup ? 'Backup code' : 'Verification code sent by text message'}
+                            aria-label={useBackup ? 'Backup code' : method === 'authenticator' ? 'Code from your authenticator app' : 'Verification code sent by text message'}
                         />
 
                         {error && (
@@ -435,7 +551,22 @@ export default function MfaChallengePage() {
                             </div>
                         )}
 
-                        {!useBackup && (
+                        {!useBackup && method === 'authenticator' && (
+                            <div style={resendRowStyle}>
+                                <span style={{ color: '#64748b' }}>No Phone With You?</span>
+                                <button type="button" onClick={switchToTextCode} disabled={isLoading || isSending} style={linkBtnStyle}>
+                                    Text Me A Code Instead
+                                </button>
+                            </div>
+                        )}
+                        {!useBackup && method !== 'authenticator' && authenticatorFactorId && (
+                            <div style={resendRowStyle}>
+                                <button type="button" onClick={switchToAuthenticator} disabled={isLoading} style={linkBtnStyle}>
+                                    Use My Authenticator App
+                                </button>
+                            </div>
+                        )}
+                        {!useBackup && method !== 'authenticator' && (
                             <div style={resendRowStyle}>
                                 <span style={{ color: '#64748b' }}>Didn&apos;T Get It?</span>
                                 <button
@@ -504,7 +635,9 @@ export default function MfaChallengePage() {
                             style={linkBtnStyle}
                             disabled={isLoading}
                         >
-                            {useBackup ? 'Use the code we texted you' : 'Use a backup code instead'}
+                            {useBackup
+                                ? (method === 'authenticator' ? 'Use my authenticator app' : 'Use the code we texted you')
+                                : 'Use a backup code instead'}
                         </button>
                     </div>
 
@@ -537,6 +670,7 @@ export default function MfaChallengePage() {
 /* ── styles (inline so this page has zero external deps) ─────────────────── */
 
 const bgStyle = {
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     minHeight: '100vh',
     display: 'flex',
     alignItems: 'center',
@@ -633,10 +767,10 @@ const noticeStyle = {
 const warnStyle = {
     marginBottom: '1rem',
     padding: '0.75rem 0.9rem',
-    background: 'rgba(245, 158, 11, 0.12)',
-    border: '1px solid rgba(245, 158, 11, 0.35)',
+    background: 'rgba(59, 130, 246, 0.12)',
+    border: '1px solid rgba(59, 130, 246, 0.35)',
     borderRadius: '0.5rem',
-    color: '#fde68a',
+    color: '#bfdbfe',
     fontSize: '0.82rem',
     lineHeight: 1.5,
 };
