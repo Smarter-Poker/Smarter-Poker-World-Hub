@@ -101,6 +101,11 @@ const EXPECTED_SLUGS = [
   'smarter-poker-vs-hendon-mob',
   'smarter-poker-vs-pokercode',
   'smarter-poker-vs-cardschat',
+  'smarter-poker-vs-dto-poker',
+  'smarter-poker-vs-gto-plus',
+  'smarter-poker-vs-pokernow',
+  'smarter-poker-vs-plo-mastermind',
+  'smarter-poker-vs-freebetrange',
 ];
 
 /** Other names a product goes by in running copy. */
