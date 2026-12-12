@@ -32,6 +32,7 @@ import { PLAY_LIMITS_PAGES, playLimitsPageNarration } from '../../src/content/ac
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const VOICE_MANIFEST_DIR = path.join(ROOT, 'public/academy/voice');
+export const DEFAULT_TIMINGS_FILE = path.join(ROOT, 'scripts/academy-voice/voiceTimings.json');
 
 async function spanishCourse1(course1) {
   const loader = createSpanishLoader();
@@ -175,15 +176,22 @@ export function loadTimingsMetadata(timingsPath) {
   return map;
 }
 
+function resolveTimingsOption(timings) {
+  if (timings !== undefined) return timings;
+  return fs.existsSync(DEFAULT_TIMINGS_FILE) ? loadTimingsMetadata(DEFAULT_TIMINGS_FILE) : null;
+}
+
 /** Every manifest file (the six lesson groups and phrases.json) and every recording behind them. */
-export async function buildAllNarration({ timings = null } = {}) {
+export async function buildAllNarration({ timings } = {}) {
   const pages = await buildNarrationCatalog();
   const phrases = buildPhraseCatalog();
-  return { pages, phrases, files: { ...manifestFiles(pages, { timings }), ...phraseManifestFile(phrases) }, recordings: uniqueRecordings([...pages, ...phrases]) };
+  const resolvedTimings = resolveTimingsOption(timings);
+  return { pages, phrases, files: { ...manifestFiles(pages, { timings: resolvedTimings }), ...phraseManifestFile(phrases) }, recordings: uniqueRecordings([...pages, ...phrases]) };
 }
 
 /** The six manifest files, keyed by file name, as their exact bytes. */
-export function manifestFiles(entries, { timings = null } = {}) {
+export function manifestFiles(entries, { timings } = {}) {
+  const resolvedTimings = resolveTimingsOption(timings);
   const groups = Object.fromEntries(NARRATION_GROUPS.map((group) => [group, {}]));
   const groupHashes = Object.fromEntries(NARRATION_GROUPS.map((group) => [group, new Set()]));
   for (const entry of entries) {
@@ -193,7 +201,7 @@ export function manifestFiles(entries, { timings = null } = {}) {
     (pages[String(entry.pageIndex)] ||= {})[entry.lang] = entry.hash;
     groupHashes[entry.group].add(entry.hash);
   }
-  const hasTimingsMap = timings && typeof timings === 'object' && !Array.isArray(timings);
+  const hasTimingsMap = resolvedTimings && typeof resolvedTimings === 'object' && !Array.isArray(resolvedTimings);
   const files = {};
   for (const group of NARRATION_GROUPS) {
     const lessons = {};
@@ -209,7 +217,7 @@ export function manifestFiles(entries, { timings = null } = {}) {
     if (hasTimingsMap) {
       const groupTimings = {};
       for (const hash of [...groupHashes[group]].sort()) {
-        const clean = normalizeSentenceTimings(timings[hash]);
+        const clean = normalizeSentenceTimings(resolvedTimings[hash]);
         if (clean) groupTimings[hash] = clean;
       }
       if (Object.keys(groupTimings).length > 0) payload.timings = groupTimings;
@@ -240,7 +248,7 @@ export function staleManifests(files, dir = VOICE_MANIFEST_DIR) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const timingsAt = args.indexOf('--timings');
-  let timings = null;
+  let timings;
   if (timingsAt !== -1) {
     const timingsPath = args[timingsAt + 1];
     if (!timingsPath) { console.error('--timings needs a file or directory path'); process.exit(2); }
