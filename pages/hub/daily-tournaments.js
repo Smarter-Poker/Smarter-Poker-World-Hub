@@ -413,6 +413,34 @@ export default function DailyTournaments() {
         [debouncedSearch],
     );
 
+    // Lightweight live cash-table counts by venue_id so busted tournament players
+    // immediately see live cash action running in the same room.
+    const { data: liveTablesData } = useSWR(
+        '/api/poker/live-tables?compact=1',
+        async (url) => {
+            try {
+                const r = await fetch(url);
+                if (!r.ok) return null;
+                return await r.json();
+            } catch {
+                return null;
+            }
+        },
+        { revalidateOnFocus: false, dedupingInterval: 120000 }
+    );
+    const liveCashByVenueId = useMemo(() => {
+        const m = new Map();
+        const rows = Array.isArray(liveTablesData?.venues) ? liveTablesData.venues : (Array.isArray(liveTablesData?.data) ? liveTablesData.data : []);
+        for (const v of rows) {
+            const vid = Number(v?.venue_id ?? v?.id);
+            const count = Number(v?.total_tables ?? v?.table_count ?? (Array.isArray(v?.games) ? v.games.reduce((s, g) => s + Number(g?.tables || 1), 0) : 0));
+            if (Number.isFinite(vid) && vid > 0 && count > 0) {
+                m.set(vid, count);
+            }
+        }
+        return m;
+    }, [liveTablesData]);
+
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
     const swrParams = useMemo(() => {
@@ -1217,6 +1245,15 @@ export default function DailyTournaments() {
                                         >
                                             Share Session Card
                                         </a>
+                                        <a
+                                            href={`/api/og/plan-card?title=${encodeURIComponent(`My ${plannedEvents.length}-Event Poker Plan`)}&venue=${encodeURIComponent(plannedEvents[0]?.venue_name || 'Live US Poker Rooms')}&buyin=${encodeURIComponent(`$${plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0).toLocaleString()}`)}&events=${encodeURIComponent(plannedEvents.slice(0, 6).map((p) => `${p.start_time || 'TBD'} ${p.venue_name} ($${p.buy_in || 0})`).join('|'))}&format=mobile`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            data-testid="daily-plan-mobile-card"
+                                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(15,23,42,0.85)', color: '#7dd3fc', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                        >
+                                            Pocket Card (9:16)
+                                        </a>
                                         <button
                                             type="button"
                                             data-testid="daily-plan-export-ics"
@@ -1333,6 +1370,7 @@ export default function DailyTournaments() {
                                                     tournament={t}
                                                     isPlanned={plannedKeySet.has(planKey)}
                                                     isHighlighted={isHighlighted}
+                                                    liveCashTables={liveCashByVenueId.get(Number(t.venue_id)) || 0}
                                                     onTogglePlan={togglePlannedEvent}
                                                 />
                                             );
@@ -2317,7 +2355,7 @@ export default function DailyTournaments() {
 }
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
-const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, onTogglePlan = null }) {
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, onTogglePlan = null }) {
     const [copiedLink, setCopiedLink] = useState(false);
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
@@ -2363,6 +2401,11 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                             </span>
                         )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
+                        {liveCashTables > 0 && (
+                            <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(52, 211, 153, 0.45)', color: '#6ee7b7' }}>
+                                {liveCashTables} Live Cash {liveCashTables === 1 ? 'Table' : 'Tables'}
+                            </span>
+                        )}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.rebuy_addon && <span className="tag" data-testid="daily-rebuy-tag">Rebuy/Addon: {t.rebuy_addon}</span>}
@@ -2384,6 +2427,11 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                 {detailUrl && (
                     <Link href={detailUrl} legacyBehavior>
                         <a className="card-link venue-link">{isHomeGame ? 'View Home Game' : 'View Venue Page'}</a>
+                    </Link>
+                )}
+                {isRealVenue && !isHomeGame && (
+                    <Link href={`/hub/poker-near-me/compare?mode=tournaments&venues=${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                        <a className="card-link" data-testid="daily-compare-room-link">Compare Room</a>
                     </Link>
                 )}
                 {structureHref && (
