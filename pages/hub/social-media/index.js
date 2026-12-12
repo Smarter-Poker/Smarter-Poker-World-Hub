@@ -81,6 +81,13 @@ const ActiveWaitlistPill = dynamic(
 // pulled livekit-client - a 527 KB WebRTC chunk - onto every feed load.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
+import {
+  LONG_PRESS_MS,
+  LONG_PRESS_MOVE_PX,
+  resolveNotificationMuteTarget,
+  fetchMutedNotificationTypes,
+  setNotificationTypeEnabled,
+} from '../../../src/lib/notificationTypeMute.mjs';
 import ArticleCard, { prewarmLinkPreviews } from '../../../src/components/social/ArticleCard';
 import ArticleReaderModal from '../../../src/components/social/ArticleReaderModal';
 import InviteFriendsModal from '../../../src/components/ui/InviteFriendsModal';
@@ -3712,6 +3719,59 @@ function SocialMediaPage() {
   }, [setSidebarOpen]);
   const showNotifications = useSocialStore((s) => s.showNotifications);
   const setShowNotifications = useSocialStore((s) => s.setShowNotifications);
+  const [notifMuteMenuId, setNotifMuteMenuId] = useState(null);
+  const [mutedNotifKeys, setMutedNotifKeys] = useState(() => new Set());
+  const [mutingNotifKey, setMutingNotifKey] = useState(null);
+  const [notifUndoMute, setNotifUndoMute] = useState(null);
+  const notifLongPressRef = useRef(null);
+  const notifTouchOriginRef = useRef({ x: 0, y: 0 });
+  const notifSuppressClickRef = useRef(false);
+
+  const clearNotifLongPress = useCallback(() => {
+    if (notifLongPressRef.current) {
+      clearTimeout(notifLongPressRef.current);
+      notifLongPressRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearNotifLongPress(), [clearNotifLongPress]);
+
+  const openNotifMuteMenu = useCallback(async (notifId) => {
+    clearNotifLongPress();
+    setNotifMuteMenuId((prev) => (prev === notifId ? null : notifId));
+    try {
+      const token = getAccessToken();
+      if (!token) return;
+      const muted = await fetchMutedNotificationTypes(token);
+      setMutedNotifKeys(muted);
+    } catch (_) { /* best-effort pref sync */ }
+  }, [clearNotifLongPress]);
+
+  const handleToggleNotifTypeMute = useCallback(async (target, nextEnabled) => {
+    if (!target?.key || mutingNotifKey) return;
+    setMutingNotifKey(target.key);
+    try {
+      const token = getAccessToken();
+      await setNotificationTypeEnabled(target.key, nextEnabled, token);
+      setMutedNotifKeys((prev) => {
+        const next = new Set(prev);
+        if (nextEnabled) next.delete(target.key);
+        else next.add(target.key);
+        return next;
+      });
+      setNotifMuteMenuId(null);
+      setNotifUndoMute(nextEnabled ? null : target);
+      toast.success(
+        nextEnabled
+          ? `Turned On ${target.label} Notifications`
+          : `Turned Off ${target.label} Notifications`
+      );
+    } catch (_) {
+      toast.error('Could Not Update Notification Preference');
+    } finally {
+      setMutingNotifKey(null);
+    }
+  }, [mutingNotifKey]);
   const showGlobalSearch = useSocialStore((s) => s.showGlobalSearch);
   const setShowGlobalSearch = useSocialStore((s) => s.setShowGlobalSearch);
   const showGoLiveModal = useSocialStore((s) => s.showGoLiveModal);
@@ -7725,6 +7785,40 @@ function SocialMediaPage() {
                     </button>
                   </div>
                 </div>
+                {/* Undo bar for per-type notification mute */}
+                {notifUndoMute && (
+                  <div
+                    role="status"
+                    style={{
+                      padding: '10px 16px',
+                      background: '#1C1E21',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      fontSize: 13,
+                      fontWeight: 500,
+                    }}
+                  >
+                    <span>{`Turned Off ${notifUndoMute.label} Notifications`}</span>
+                    <button
+                      type="button"
+                      disabled={mutingNotifKey === notifUndoMute.key}
+                      onClick={() => void handleToggleNotifTypeMute(notifUndoMute, true)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#4599FF',
+                        fontWeight: 700,
+                        fontSize: 13,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Undo
+                    </button>
+                  </div>
+                )}
                 {/* Scrollable notification list */}
                 <div style={{ flex: 1, overflowY: 'auto' }}>
                   {notifications.length === 0 ? (
@@ -7739,6 +7833,9 @@ function SocialMediaPage() {
                     </div>
                   ) : (
                     notifications.map((n) => {
+                      const muteTarget = resolveNotificationMuteTarget(n);
+                      const isMuted = muteTarget ? mutedNotifKeys.has(muteTarget.key) : false;
+                      const menuOpen = notifMuteMenuId === n.id;
                       const actionIcon =
                         n.type === 'like'
                           ? '👍'
@@ -7764,11 +7861,48 @@ function SocialMediaPage() {
 
                       return (
                         <div
+                          key={n.id}
+                          style={{ borderBottom: `1px solid ${C.border}` }}
+                          onContextMenu={(e) => {
+                            if (!muteTarget) return;
+                            e.preventDefault();
+                            void openNotifMuteMenu(n.id);
+                          }}
+                          onTouchStart={(e) => {
+                            if (!muteTarget) return;
+                            clearNotifLongPress();
+                            const touch = e.touches?.[0];
+                            if (!touch) return;
+                            notifTouchOriginRef.current = { x: touch.clientX, y: touch.clientY };
+                            notifLongPressRef.current = setTimeout(() => {
+                              notifLongPressRef.current = null;
+                              notifSuppressClickRef.current = true;
+                              void openNotifMuteMenu(n.id);
+                            }, LONG_PRESS_MS);
+                          }}
+                          onTouchMove={(e) => {
+                            if (!notifLongPressRef.current) return;
+                            const touch = e.touches?.[0];
+                            if (!touch) return;
+                            if (
+                              Math.abs(touch.clientX - notifTouchOriginRef.current.x) > LONG_PRESS_MOVE_PX ||
+                              Math.abs(touch.clientY - notifTouchOriginRef.current.y) > LONG_PRESS_MOVE_PX
+                            ) {
+                              clearNotifLongPress();
+                            }
+                          }}
+                          onTouchEnd={clearNotifLongPress}
+                          onTouchCancel={clearNotifLongPress}
+                        >
+                        <div
                           role="button"
                           tabIndex={0}
                           onKeyDown={spKeyActivate}
-                          key={n.id}
                           onClick={() => {
+                            if (notifSuppressClickRef.current) {
+                              notifSuppressClickRef.current = false;
+                              return;
+                            }
                             setShowNotifications(false);
                             // BUG-09 FIX: was always navigating to actor profile.
                             // Like/comment/mention → deep-link to the specific post.
@@ -7809,7 +7943,6 @@ function SocialMediaPage() {
                           }}
                           style={{
                             padding: '14px 20px',
-                            borderBottom: `1px solid ${C.border}`,
                             display: 'flex',
                             gap: 14,
                             alignItems: 'flex-start',
@@ -7873,23 +8006,119 @@ function SocialMediaPage() {
                                 color: n.read ? C.textSec : C.blue,
                                 marginTop: 4,
                                 fontWeight: n.read ? 400 : 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
                               }}
                             >
-                              {timeAgo(n.created_at)}
+                              <span>{timeAgo(n.created_at)}</span>
+                              {isMuted && (
+                                <span
+                                  style={{
+                                    padding: '1px 7px',
+                                    borderRadius: 999,
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    color: C.textSec,
+                                    background: '#E4E6EB',
+                                  }}
+                                >
+                                  Muted
+                                </span>
+                              )}
                             </div>
                           </div>
-                          {!n.read && (
-                            <div
-                              style={{
-                                width: 12,
-                                height: 12,
-                                borderRadius: '50%',
-                                background: C.blue,
-                                flexShrink: 0,
-                                marginTop: 8,
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 4 }}>
+                            {muteTarget && (
+                              <button
+                                type="button"
+                                aria-label="Notification Options"
+                                title="Notification Options"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void openNotifMuteMenu(n.id);
+                                }}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  color: C.textSec,
+                                  fontSize: 18,
+                                  lineHeight: 1,
+                                  padding: '4px 6px',
+                                }}
+                              >
+                                ⋯
+                              </button>
+                            )}
+                            {!n.read && (
+                              <div
+                                style={{
+                                  width: 12,
+                                  height: 12,
+                                  borderRadius: '50%',
+                                  background: C.blue,
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                          </div>
+                        </div>
+                        {menuOpen && muteTarget && (
+                          <div
+                            style={{
+                              padding: '8px 20px 12px',
+                              background: '#F7F8FA',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              disabled={mutingNotifKey === muteTarget.key}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleToggleNotifTypeMute(muteTarget, isMuted);
                               }}
-                            />
-                          )}
+                              style={{
+                                flex: 1,
+                                background: '#E4E6EB',
+                                border: 'none',
+                                borderRadius: 8,
+                                color: C.text,
+                                fontSize: 13,
+                                fontWeight: 600,
+                                padding: '8px 12px',
+                                textAlign: 'left',
+                                cursor: mutingNotifKey === muteTarget.key ? 'wait' : 'pointer',
+                              }}
+                            >
+                              {isMuted
+                                ? `Turn On ${muteTarget.label} Notifications`
+                                : `Don't Receive ${muteTarget.label} Notifications`}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setNotifMuteMenuId(null);
+                              }}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                color: C.textSec,
+                                fontSize: 13,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                padding: '6px 8px',
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
                         </div>
                       );
                     })
