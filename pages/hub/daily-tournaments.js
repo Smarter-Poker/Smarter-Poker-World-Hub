@@ -433,8 +433,9 @@ export default function DailyTournaments() {
         const rows = Array.isArray(liveTablesData?.venues) ? liveTablesData.venues : (Array.isArray(liveTablesData?.data) ? liveTablesData.data : []);
         for (const v of rows) {
             const vid = Number(v?.venue_id ?? v?.id);
-            const count = Number(v?.total_tables ?? v?.table_count ?? (Array.isArray(v?.games) ? v.games.reduce((s, g) => s + Number(g?.tables || 1), 0) : 0));
-            if (Number.isFinite(vid) && vid > 0 && count > 0) {
+            const isHonestLive = v?.live_count_known === true && !v?.is_simulated && v?.data_mode === 'live';
+            const count = Number(v?.tables_running_total ?? 0);
+            if (Number.isFinite(vid) && vid > 0 && isHonestLive && Number.isFinite(count) && count > 0) {
                 m.set(vid, count);
             }
         }
@@ -728,15 +729,29 @@ export default function DailyTournaments() {
 
     const handleExportPlanIcs = useCallback(() => {
         if (typeof window === 'undefined' || !plannedEvents.length) return;
-        const todayIso = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN'];
+        const now = new Date();
+        const dtstamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+        const localFallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const nextYmd = (iso) => {
+            const [y, m, d] = iso.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d + 1));
+            return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+        };
+        const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/[\r\n]+/g, ' ').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
         plannedEvents.forEach((p, idx) => {
+            const rawDate = typeof p?.event_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p.event_date)
+                ? p.event_date.slice(0, 10)
+                : localFallbackDate;
+            const ymd = rawDate.replace(/-/g, '');
             lines.push('BEGIN:VEVENT');
-            lines.push(`UID:sp-plan-${todayIso}-${idx}@smarter.poker`);
-            lines.push(`DTSTART;VALUE=DATE:${todayIso}`);
-            lines.push(`SUMMARY:${String(p.tournament_name || 'Daily Tournament').replace(/[\r\n,;]/g, ' ')} (${p.start_time || 'TBD'})`);
-            lines.push(`LOCATION:${String(p.venue_name || '').replace(/[\r\n,;]/g, ' ')}`);
-            lines.push(`DESCRIPTION:Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`);
+            lines.push(`UID:sp-plan-${ymd}-${idx}@smarter.poker`);
+            lines.push(`DTSTAMP:${dtstamp}`);
+            lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+            lines.push(`DTEND;VALUE=DATE:${nextYmd(rawDate)}`);
+            lines.push(`SUMMARY:${escIcs(`${p.tournament_name || 'Daily Tournament'} (${p.start_time || 'TBD'})`)}`);
+            lines.push(`LOCATION:${escIcs(p.venue_name || '')}`);
+            lines.push(`DESCRIPTION:${escIcs(`Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`)}`);
             lines.push('END:VEVENT');
         });
         lines.push('END:VCALENDAR');

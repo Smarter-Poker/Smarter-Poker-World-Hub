@@ -979,7 +979,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     setVisibleCount(50);
   }, [dayOfWeek, eventType, gameType, searchQuery]);
 
-  // Calendar grid data
+  // Calendar grid data (respects active dayOfWeek / weekend filter)
   const calendarCells = useMemo(() => {
     const daysInMonth = getDaysInMonth(calYear, calMonth);
     const firstDay = getFirstDayOfMonth(calYear, calMonth);
@@ -987,10 +987,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     for (let i = 0; i < firstDay; i++) cells.push({ day: null, key: `empty-${i}` });
     for (let d = 1; d <= daysInMonth; d++) {
       const dateKey = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, dateKey, count: dateCounts[dateKey] || 0, isToday: dateKey === todayKey, key: dateKey });
+      let matchesDay = true;
+      if (dayOfWeek) {
+        const dt = new Date(dateKey + 'T12:00:00');
+        const dayName = dt.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        matchesDay = dayOfWeek === 'weekend'
+          ? (dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday')
+          : dayName === dayOfWeek.toLowerCase();
+      }
+      cells.push({ day: d, dateKey, count: matchesDay ? (dateCounts[dateKey] || 0) : 0, isToday: dateKey === todayKey, key: dateKey });
     }
     return cells;
-  }, [calYear, calMonth, dateCounts, todayKey]);
+  }, [calYear, calMonth, dateCounts, todayKey, dayOfWeek]);
 
   const selectedCalEvents = useMemo(() => {
     if (!selectedCalDate) return [];
