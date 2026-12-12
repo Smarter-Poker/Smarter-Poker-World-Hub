@@ -1,8 +1,8 @@
 
-function normalizeAvatarUrl(url) {
+export function normalizeAvatarUrl(url) {
   if (!url) return url;
   
-  const hubMatch = url.match(/^\/avatars\/(vip|free)\/([^/.]+)\.png$/i);
+  const hubMatch = url.match(/^\/avatars\/(vip|free)\/([^/.]+)\.(?:png|webp)$/i);
   if (hubMatch) {
     return `/avatars/table/${hubMatch[1]}_${hubMatch[2]}@2x.webp`;
   }
@@ -24,6 +24,38 @@ function normalizeAvatarUrl(url) {
 import supabase from '../lib/supabase';
 import { getAll, getByTier, getAvatarById } from '../data/AVATAR_LIBRARY';
 
+// Kept inline (instead of importing resolveAvatarDisplay) so pages/_app.js ->
+// AvatarContext -> avatar-service does not add a module to the static shell graph.
+function isLegacyLetterAvatarSvg(url) {
+    if (typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (!/^data:image\/svg\+xml\b/i.test(trimmed)) return false;
+    const commaIdx = trimmed.indexOf(',');
+    if (commaIdx === -1) return true;
+    const header = trimmed.slice(0, commaIdx);
+    let body = trimmed.slice(commaIdx + 1);
+    if (/;base64$/i.test(header)) {
+        try {
+            body = typeof atob === 'function' ? atob(body) : Buffer.from(body, 'base64').toString('utf8');
+        } catch {
+            return true;
+        }
+    } else {
+        try {
+            body = decodeURIComponent(body);
+        } catch {
+            // Keep raw payload when not percent-encoded
+        }
+    }
+    if (/<linearGradient\b/i.test(body) && /letter-spacing=["']1["']/i.test(body)) return true;
+    const textMatch = /<text\b[^>]*>([\s\S]*?)<\/text>/i.exec(body);
+    if (textMatch) {
+        const glyph = textMatch[1].replace(/<[^>]*>/g, '').trim();
+        if (!glyph || /^[A-Za-z0-9?]{1,3}$/.test(glyph)) return true;
+    }
+    return false;
+}
+
 /**
  * Resolve a preset avatar id to its library entry, tolerating the legacy
  * `free_shark` / `vip_wolf` id scheme (old DB rows + unlock_free_avatars RPC)
@@ -35,20 +67,21 @@ export function resolvePresetAvatar(avatarId) {
     const entry = getAvatarById(avatarId);
     if (entry) return entry;
 
-    // Legacy scheme: `{tier}_{filename}` maps directly to /avatars/{tier}/{filename}.png
+    // Legacy scheme: `{tier}_{filename}` maps directly to /avatars/{tier}/{filename}.webp
     const legacy = /^(free|vip)_(.+)$/.exec(avatarId);
     if (legacy) {
         const [, tier, slug] = legacy;
-        const image = `/avatars/${tier}/${slug}.png`;
-        // Prefer the real library entry if one uses this image
-        const byImage = getAll().find(a => a.image === image);
+        const webpImage = `/avatars/${tier}/${slug}.webp`;
+        const pngImage = `/avatars/${tier}/${slug}.png`;
+        // Prefer the real library entry if one uses this image (current .webp or legacy .png)
+        const byImage = getAll().find(a => a.image === webpImage || a.image === pngImage);
         if (byImage) return byImage;
         return {
             id: avatarId,
             name: slug.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
             tier: tier.toUpperCase(),
             category: 'archetypes',
-            image
+            image: webpImage
         };
     }
 
@@ -84,16 +117,27 @@ export async function getUserAvatar(userId) {
                 type: 'preset',
                 // Normalize legacy ids (free_shark) to the library id so
                 // selected-state checks in the gallery match up
-                id: avatarData?.id || data.preset_avatar_id,
+                id: avatarData?.id || data.preset_avatar_id || 'free-arch-002',
                 imageUrl: avatarData?.image || '/avatars/free/ninja.webp',
-                name: avatarData?.name || 'Avatar',
+                name: avatarData?.name || 'Shadow Ninja',
                 equipped_frame: data.equipped_frame || null,
                 equipped_aura: data.equipped_aura || null
             };
         } else {
+            const customUrl = typeof data.custom_image_url === 'string' ? data.custom_image_url.trim() : '';
+            if (!customUrl || isLegacyLetterAvatarSvg(customUrl)) {
+                return {
+                    type: 'preset',
+                    id: 'free-arch-002',
+                    imageUrl: '/avatars/free/ninja.webp',
+                    name: 'Shadow Ninja',
+                    equipped_frame: data.equipped_frame || null,
+                    equipped_aura: data.equipped_aura || null
+                };
+            }
             return {
                 type: 'custom',
-                imageUrl: data.custom_image_url,
+                imageUrl: customUrl,
                 prompt: data.custom_prompt,
                 name: 'Custom Avatar',
                 equipped_frame: data.equipped_frame || null,
