@@ -652,14 +652,6 @@
       ]
     },
     {
-      "source": "/api/poker/venue-predictions-batch",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
-        { "key": "Pragma", "value": "" },
-        { "key": "Expires", "value": "" }
-      ]
-    },
-    {
       "source": "/api/trivia/championship",
       "headers": [
         { "key": "Cache-Control", "value": "public, s-maxage=30, stale-while-revalidate=60" },

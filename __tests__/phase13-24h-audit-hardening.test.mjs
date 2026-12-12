@@ -126,7 +126,7 @@ test('3. RichTourCard.jsx does not trap prefetchedTour cards on TourCardSkeleton
   );
 });
 
-test('4. vercel.json un-stomps completeness-health and venue-predictions-batch after /api/(.*)', () => {
+test('4. vercel.json un-stomps completeness-health after /api/(.*) while keeping venue-predictions-batch dynamic', () => {
   const vercel = JSON.parse(read('vercel.json'));
   const headers = vercel.headers || [];
   const apiBlanketIdx = headers.findIndex((e) => e.source === '/api/(.*)');
@@ -138,15 +138,20 @@ test('4. vercel.json un-stomps completeness-health and venue-predictions-batch a
     seen.add(entry.source);
   }
 
-  for (const route of ['/api/poker/completeness-health', '/api/poker/venue-predictions-batch']) {
-    const idx = headers.findIndex((e) => e.source === route);
-    assert.ok(idx > apiBlanketIdx, `${route} must appear AFTER /api/(.*)`);
-    const entry = headers[idx];
-    const cc = (entry.headers || []).find((h) => h.key === 'Cache-Control')?.value;
-    assert.equal(cc, 'public, s-maxage=300, stale-while-revalidate=600');
-    assert.ok((entry.headers || []).some((h) => h.key === 'Pragma' && h.value === ''), `${route} must clear Pragma`);
-    assert.ok((entry.headers || []).some((h) => h.key === 'Expires' && h.value === ''), `${route} must clear Expires`);
-  }
+  const idx = headers.findIndex((e) => e.source === '/api/poker/completeness-health');
+  assert.ok(idx > apiBlanketIdx, '/api/poker/completeness-health must appear AFTER /api/(.*)');
+  const entry = headers[idx];
+  const cc = (entry.headers || []).find((h) => h.key === 'Cache-Control')?.value;
+  assert.equal(cc, 'public, s-maxage=300, stale-while-revalidate=600');
+  assert.ok((entry.headers || []).some((h) => h.key === 'Pragma' && h.value === ''), '/api/poker/completeness-health must clear Pragma');
+  assert.ok((entry.headers || []).some((h) => h.key === 'Expires' && h.value === ''), '/api/poker/completeness-health must clear Expires');
+
+  // venue-predictions-batch dynamically sets 'private, no-store' on anyChunkFailed, so vercel.json must NOT statically override it
+  assert.equal(
+    headers.find((e) => e.source === '/api/poker/venue-predictions-batch'),
+    undefined,
+    'vercel.json must NOT statically cache /api/poker/venue-predictions-batch',
+  );
 });
 
 test('5. pages/api/poker/events-calendar.js marks degraded tournament_series, falls back buy-in to main_event_buyin, and falls back logo_url', () => {
