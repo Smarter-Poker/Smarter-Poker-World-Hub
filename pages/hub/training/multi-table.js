@@ -9,9 +9,10 @@
 // TRAIN-CSS-TOKENS-BATCH5-32 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-24 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -66,6 +67,46 @@ const MULTI_TABLE_GAMES = [
   { id: 'mtt-003', name: 'Bubble Play' },
   { id: 'cash-006', name: 'River Decisions' },
 ];
+
+const MULTI_TABLE_FAQS = Object.freeze([
+  {
+    question: 'How Many Simultaneous Tables And Poker Variants Does The Multi-Table GTO Simulator Support?',
+    answer:
+      'You Can Practice Across 2, 3, Or 4 Simultaneous Poker Tables In Five Supported Variants: No-Limit Texas Holdem (NLH), 4-Card PLO4, 5-Card PLO5, 6-Card PLO6, And PLO8 Omaha Hi-Lo. Each Table Runs An Independent Action Clock And Session Receipt.',
+  },
+  {
+    question: 'How Do Keyboard Focus Shortcuts And Spatial Audio Work While Multi-Tabling?',
+    answer:
+      'Press Tab Or Shift+Tab, Number Keys 1 Through 4, Or Bracket Keys To Switch Active Focus Between Tables Instantly. Stereo Spatial Audio Pans Deal And Turn Alerts Left-To-Right By Table Slot, While Auto-Advance Automatically Moves Focus To The Next Pending Decision.',
+  },
+  {
+    question: 'Is The Multi-Table GTO Practice Simulator Free And Mobile-Friendly?',
+    answer:
+      'Yes. Multi-Table GTO Practice Is Free With Zero Real-Money Gambling. On Desktop And Tablet Screens, Tables Tile Into A Crisp Container-Responsive Grid; On Phones Below 700 Pixels, A Zero-Reload Tab Switcher Keeps Every Mounted Table Clock And Session Alive.',
+  },
+]);
+
+const MULTI_TABLE_SCHEMA = hubProductSchema({
+  path: '/hub/training/multi-table',
+  name: 'Smarter.Poker Free Multi-Table GTO Practice Simulator (NLH And PLO)',
+  description:
+    'Practice Free Multi-Table GTO Poker Across 2 To 4 Simultaneous NLH, PLO4, PLO5, PLO6, And PLO8 Tables With Live EV Ticker And Spatial Audio On Smarter.Poker.',
+  applicationCategory: 'GameApplication',
+  applicationSubCategory: 'Poker',
+  trail: [
+    ['Hub', '/hub'],
+    ['GTO Training', '/hub/training'],
+    ['Multi-Table GTO Simulator', '/hub/training/multi-table'],
+  ],
+  featureList: [
+    '2, 3, Or 4 Simultaneous Server-Graded GTO Poker Tables',
+    'Five Poker Variants: NLH, PLO4, PLO5, PLO6, And PLO8 Hi-Lo',
+    'Live Hands-Per-Hour, Accuracy, And Cumulative EV-Loss Ticker',
+    'Keyboard Focus Hotkeys (Tab, 1-4, Brackets) And Stereo Spatial Audio Panning',
+    'Independent Per-Table Session Receipts With Zero Real-Money Gambling',
+  ],
+  faqs: MULTI_TABLE_FAQS,
+});
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MAIN PAGE
@@ -722,9 +763,10 @@ export default function MultiTablePage() {
   return (
     <>
       <SEOHead
-        title="Multi-Table GTO Practice Simulator"
-        description="Practice GTO Poker Decisions Across 2 To 4 Simultaneous Tables With Independent Action Clocks To Build Speed And Accuracy Under Pressure On Smarter.Poker."
+        title="Free Multi-Table GTO Simulator (NLH + PLO)"
+        description="Practice Free Multi-Table GTO Poker Across 2 To 4 Simultaneous NLH, PLO4, PLO5, PLO6, And PLO8 Tables With Live EV Ticker And Spatial Audio On Smarter.Poker."
         canonical="/hub/training/multi-table"
+        jsonLd={MULTI_TABLE_SCHEMA}
       />
 
       <div className={tp.shell}>
@@ -999,6 +1041,97 @@ export default function MultiTablePage() {
             >
               Start {tableCount} Tables
             </motion.button>
+
+            <section
+              data-multitable-seo-guide="true"
+              className={`sd-panel ${tp.panel}`}
+              aria-labelledby="multitable-methodology-title"
+              style={{ marginTop: 18 }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                Multi-Table GTO Training Methodology
+              </div>
+              <h2 id="multitable-methodology-title" className={tp.sectionTitle}>
+                Build Real Online Grinding Speed Across 2 To 4 Simultaneous NLH And PLO Tables
+              </h2>
+              <p className={tp.copy}>
+                Single-Table Study Teaches Theoretical Concepts, But Live Online Cash And Tournament Sessions Demand Fast Pattern Recognition When Multiple Action Clocks Tick Simultaneously. The Smarter.Poker Multi-Table GTO Practice Simulator Mounts Up To Four Independent Server-Graded Training Arenas Side By Side With Live Accuracy, Hands-Per-Hour Velocity, And Cumulative EV-Loss Tracking. Every Hand Runs With Play Credits And Solver Receipts Only, With Zero Real-Money Gambling.
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Five Supported Variants (NLH &amp; PLO)
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Configure Your Entire Multi-Table Session For No-Limit Texas Holdem (2 Cards), Pot-Limit Omaha PLO4 (4 Cards), PLO5 (5 Cards), PLO6 (6 Cards), Or PLO8 Hi-Lo. Mix 3-Bet Pots, Continuation Betting, Check-Raise Defense, Blind Defense, ICM Preflop, Short Stack, Bubble, And River Spots Across Separate Panes.
+                  </p>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Keyboard Focus &amp; Spatial Audio Panning
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Exactly One Table Owns Keyboard Focus At A Time So Hotkeys Never Leak Across Panes. Jump Instantly With Tab, Keys 1 Through 4, Or Bracket Keys, Or Enable Auto-Advance Focus To Rotate Automatically To The Next Unanswered Table As Directional Stereo Cues Pan Left To Right.
+                  </p>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Live EV-Loss Ledger &amp; Verified Receipts
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Monitor Per-Table Hands Played, Solver Accuracy Percentage, And Measured Big-Blind EV Loss In Real Time Inside The Top Ledger Strip. Completed Multi-Table Runs Combine Into One Verified Session Grade And Save Directly To Your Smarter.Poker Training Profile Without Double-Counting.
+                  </p>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Desktop Tiling &amp; Mobile Zero-Reload Switcher
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Desktop And Tablet Viewports Render Two-To-Four Container-Responsive Felt Tiles Without Scaled Blurring Or Clipped Action Controls. On Phones Below 700 Pixels, Every Active Arena Stays Mounted Behind An Instant Tab Bar So Switching Tables Preserves Your Exact Hand State, Shot Clock, And EV Ledger.
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#E4E6EB' }}>
+                  Frequently Asked Questions About Multi-Table GTO Practice
+                </h3>
+                {MULTI_TABLE_FAQS.map((faq) => (
+                  <details
+                    key={faq.question}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: '#0a1a2b',
+                      border: '1px solid rgba(56, 189, 248, 0.2)',
+                    }}
+                  >
+                    <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#E4E6EB' }}>
+                      {faq.question}
+                    </summary>
+                    <p className={tp.small} style={{ margin: '8px 0 0', color: '#94a3b8', lineHeight: 1.55 }}>
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                <Link href="/hub/training/spot-lab" className={`sd-button ${tp.button}`}>
+                  Open Pro Spot &amp; Range Lab
+                </Link>
+                <Link href="/hub/training/icm-calculator" className={`sd-button ${tp.button}`}>
+                  Free ICM &amp; PKO Bounty Calculator
+                </Link>
+                <Link href="/compare/best-free-gto-wizard-alternatives" className={`sd-button ${tp.button}`}>
+                  Compare Free GTO Wizard Alternatives
+                </Link>
+                <Link href="/compare/best-free-plo-trainers-and-calculators" className={`sd-button ${tp.button}`}>
+                  Compare Free PLO Trainers &amp; Calculators
+                </Link>
+              </div>
+            </section>
           </main>
         ) : (
           /* Playing Screen — Multi Table Grid */
@@ -1374,7 +1507,6 @@ export default function MultiTablePage() {
         )}
       </div>
       <ConnectionToast />
-      <HubPageSummary page="training-multi-table" />
     </>
   );
 }

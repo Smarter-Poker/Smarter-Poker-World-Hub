@@ -26,9 +26,151 @@
  */
 
 import { GLOSSARY_TERMS, GLOSSARY_PATH as GLOSSARY_INDEX_PATH, glossaryTermPath } from '../glossary/terms.js';
-import { AS_OF, CHECKED_LABEL, NOT_PUBLISHED, PLAY_CREDIT_DISCLOSURE, PRODUCTS, SOURCES, SOURCES_NOTE } from './facts.js';
+import {
+  AS_OF,
+  CHECKED_LABEL,
+  NOT_PUBLISHED,
+  PLAY_CREDIT_DISCLOSURE,
+  PRODUCTS as BASE_PRODUCTS,
+  SOURCES as BASE_SOURCES,
+  SOURCES_NOTE,
+} from './facts.js';
 
-export { AS_OF, CHECKED_LABEL, NOT_PUBLISHED, PLAY_CREDIT_DISCLOSURE, PRODUCTS, SOURCES, SOURCES_NOTE };
+export { AS_OF, CHECKED_LABEL, NOT_PUBLISHED, PLAY_CREDIT_DISCLOSURE, SOURCES_NOTE };
+
+const fact = (value, source) => ({ value, source, asOf: AS_OF });
+const notPublished = (why) => ({ value: NOT_PUBLISHED, unknown: true, why, asOf: AS_OF });
+
+export const SOURCES = {
+  ...BASE_SOURCES,
+  dtoSite: { url: 'https://www.dto.poker/', title: 'DTO Poker Official Site', kind: 'maker' },
+  gtoPlusSite: { url: 'https://www.gtoplus.com/', title: 'GTO+ Official Site', kind: 'maker' },
+  pokerNowSite: { url: 'https://www.pokernow.com/', title: 'PokerNow Official Site', kind: 'maker' },
+  ploMastermindSite: { url: 'https://plomastermind.com/', title: 'PLO Mastermind Official Site', kind: 'maker' },
+  freeBetRangeSite: { url: 'https://freebetrange.com/', title: 'FreeBetRange Official Site', kind: 'maker' },
+  spSpotLab: { url: 'https://smarter.poker/hub/training/spot-lab', title: 'Smarter.Poker Pro Spot And Range Lab', kind: 'own' },
+  spBountyCalculator: { url: 'https://smarter.poker/tools/bounty-calculator', title: 'Smarter.Poker PKO And Mystery Bounty Calculator', kind: 'own' },
+  spBubbleFactor: { url: 'https://smarter.poker/tools/bubble-factor-calculator', title: 'Smarter.Poker ICM Bubble Factor Calculator', kind: 'own' },
+  spPloOuts: { url: 'https://smarter.poker/tools/plo-outs-calculator', title: 'Smarter.Poker PLO Wrap, Redraw And Nut-Out Analyzer', kind: 'own' },
+  spBluffCatching: { url: 'https://smarter.poker/tools/bluff-catching-calculator', title: 'Smarter.Poker Multiway MDF And Bluff Catching Calculator', kind: 'own' },
+  spRangeBuilder: { url: 'https://smarter.poker/hub/training/range-builder', title: 'Smarter.Poker Interactive 13x13 Range Builder', kind: 'own' },
+  spHandsGuide: { url: 'https://smarter.poker/learn/hands', title: 'Smarter.Poker 169 Starting Hand Guides', kind: 'own' },
+  spFreerolls: { url: 'https://smarter.poker/freerolls', title: 'Smarter.Poker Five Free Daily Tournaments', kind: 'own' },
+};
+
+export const PRODUCTS = {
+  ...BASE_PRODUCTS,
+  pokerArena: {
+    ...BASE_PRODUCTS.pokerArena,
+    facts: {
+      ...BASE_PRODUCTS.pokerArena.facts,
+      trainingAndTools: fact(
+        'Integrated With Five Free Daily Tournaments, 107 Free GTO Training Games, 52 Free Calculators And Cloud Bankroll Manager',
+        ['spFreerolls', 'spTraining', 'spOddsCalculator', 'spBankroll']
+      ),
+    },
+  },
+  dto: {
+    ...BASE_PRODUCTS.dto,
+    facts: {
+      ...BASE_PRODUCTS.dto.facts,
+      ecosystem: notPublished(
+        'The DTO Poker Pages We Read Focus On GTO Bot Drilling, Not Live Poker Room Directories Or Bankroll Tracking.'
+      ),
+    },
+  },
+  gtoPlus: {
+    name: 'GTO+',
+    facts: {
+      pricing: fact('One-Time Windows Desktop License At $75 ($40 For A Second Computer License)', 'gtoPlusSite'),
+      freeTier: fact('Free Trial Version With Selected Flop Solving Restrictions On Windows', 'gtoPlusSite'),
+      training: fact('Play Against The Solution Practice Mode Built Into The Windows Desktop Solver', 'gtoPlusSite'),
+      solver: fact(
+        "Custom Postflop Equilibrium Game Tree Solver For No-Limit Hold'em And Short Deck With Compact Save Files",
+        'gtoPlusSite'
+      ),
+      handReview: fact('Custom Tree Database Analysis, Turn And River Aggregation Reports And Equity Graphs', 'gtoPlusSite'),
+      ecosystem: notPublished(
+        'The GTO+ Site Focuses On Standalone Windows Postflop Solving, Not Live Poker Room Directories Or Bankroll Tracking.'
+      ),
+      platforms: fact('Windows Desktop Software Only (No Native Mac, iPhone, iPad Or Android App)', 'gtoPlusSite'),
+    },
+  },
+  pokerNow: {
+    name: 'PokerNow',
+    facts: {
+      maker: fact('PokerNow', 'pokerNowSite'),
+      price: fact(
+        'Free Core Browser Table Hosting; Paid Plus ($9.99/Mo Or $69.60/Yr) And Platinum ($49.99/Mo Or $499/Yr) Plans',
+        'pokerNowSite'
+      ),
+      purchases: fact('Optional Plus And Platinum Subscriptions Plus NOW Coins Packages From $4.95 To $49.95', 'pokerNowSite'),
+      games: fact("Texas Hold'em, Pot-Limit Omaha And Omaha Hi/Lo Cash Tables, Sit And Gos And MTTs", 'pokerNowSite'),
+      clubs: fact(
+        'Instant Private Link Tables Free; Persistent Multi-Table Clubs Require Plus Or Platinum Subscriptions',
+        'pokerNowSite'
+      ),
+      tableOptions: fact(
+        'Video And Voice Chat (30 Min/Day Free), Run It Twice, Plus Bomb Pots And Double Boards On Paid Plans',
+        'pokerNowSite'
+      ),
+      trainingAndTools: notPublished(
+        'The PokerNow Site Focuses On Browser Home Games And Club Tables, Not Interactive GTO Training Games Or A Standalone Bankroll Manager.'
+      ),
+      platforms: fact('Web Browser On Desktop And Mobile With No Download Required', 'pokerNowSite'),
+      money: fact('Social Play-Money Home Game Platform; Virtual Chips And NOW Coins Are Play Credits', 'pokerNowSite'),
+    },
+  },
+  ploMastermind: {
+    name: 'PLO Mastermind',
+    facts: {
+      pricing: fact(
+        'Paid Monthly And Annual Subscriptions For PLO Trainer And PLO Mastermind System Across 4-Card And 5-Card PLO',
+        'ploMastermindSite'
+      ),
+      freeTier: fact('Free Starter Account With Limited Introductory Preflop And Postflop Access', 'ploMastermindSite'),
+      training: fact(
+        'PLO Trainer Browser Drills With Instant EV Loss Feedback And Multi-Table Practice Plus Coaching Videos',
+        'ploMastermindSite'
+      ),
+      solver: fact(
+        'Pre-Solved 4-Card And 5-Card PLO GTO Solutions With Browser Custom Turn And River Solving',
+        'ploMastermindSite'
+      ),
+      handReview: fact('Equity Graphs, Aggregate Flop And Turn Reports And Coaching Video Hand Reviews', 'ploMastermindSite'),
+      ecosystem: notPublished(
+        'The PLO Mastermind Site Focuses On Paid PLO Courses And PLO Trainer Software, Not Live Poker Room Directories Or Bankroll Tracking.'
+      ),
+      platforms: fact('Web Browser On Desktop And Mobile Portrait Mode', 'ploMastermindSite'),
+    },
+  },
+  freeBetRange: {
+    name: 'FreeBetRange',
+    facts: {
+      pricing: fact('Freemium Model With Paid Pro And Elite Subscriptions For Full Library And Unlimited Drills', 'freeBetRangeSite'),
+      freeTier: fact(
+        'Free Tier With Daily Training Caps, Basic Range Builder Storage And Partial Library Access',
+        'freeBetRangeSite'
+      ),
+      training: fact(
+        'Classic Single-Hand Preflop Simulator And Range-Drawing Memory Trainer With Accuracy Heatmaps',
+        'freeBetRangeSite'
+      ),
+      solver: fact(
+        'Built-In GTO And Simplified Preflop Range Library With Custom Multi-Color Frequency Range Editor',
+        'freeBetRangeSite'
+      ),
+      handReview: fact(
+        'Mass Import And Export Of External Preflop Solver Ranges And Shareable Strategy Folders',
+        'freeBetRangeSite'
+      ),
+      ecosystem: notPublished(
+        'The FreeBetRange Site Focuses On Preflop Range Viewing, Building And Memorization, Not Postflop Solving, Live Venues Or Bankroll Tracking.'
+      ),
+      platforms: fact('Web Browser Progressive Web App On Desktop And Mobile', 'freeBetRangeSite'),
+    },
+  },
+};
 
 export const COMPARE_BASE = '/compare';
 export const SITE_URL = 'https://smarter.poker';
@@ -81,6 +223,18 @@ const FRIENDS_COLUMNS = [
   { key: 'games', label: 'Games' },
   { key: 'friends', label: 'Playing With Friends' },
   { key: 'seats', label: 'Players Per Table' },
+  { key: 'platforms', label: 'Platforms' },
+  { key: 'money', label: 'Real Money' },
+];
+
+const HOME_GAME_VERSUS_COLUMNS = [
+  { key: 'maker', label: 'Maker' },
+  { key: 'price', label: 'Price' },
+  { key: 'purchases', label: 'Paid Plans Or Extras' },
+  { key: 'games', label: 'Games And Tournaments' },
+  { key: 'clubs', label: 'Private Clubs And Home Games' },
+  { key: 'tableOptions', label: 'Table Options' },
+  { key: 'trainingAndTools', label: 'GTO Training And Bankroll' },
   { key: 'platforms', label: 'Platforms' },
   { key: 'money', label: 'Real Money' },
 ];
@@ -2014,10 +2168,25 @@ export const COMPARE_PAGES = [
     title: 'Smarter.Poker Vs GTO Wizard',
     h1: 'Smarter.Poker Vs GTO Wizard',
     description:
-      'Smarter.Poker And GTO Wizard Compared On Free Forever Access, 107 GTO Training Games, Solver Baselines, Live Venues, Bankroll Tracking And Pricing.',
+      'Smarter.Poker And GTO Wizard Compared On Free Forever Access, 107 GTO Games, Pro Spot Lab, PKO Bounty ICM, PLO Wrap Tools, Multiway MDF And Pricing.',
     summary: p(
-      'GTO Wizard Is A Standalone Paid Solver And Trainer Publicly Listed At $49 To $169 A Month (Or $39 To $139 Billed Annually) With A Limited Free Tier. Smarter.Poker Is Free Forever In The Browser, Pairing 107 Interactive GTO Training Games And Solver Baselines With Live Venues, Cloud Bankroll Tracking And Free Odds Tools.',
-      ['pokernewsGtoWizardPricing', 'gtowizardHelp', 'gtowizardSite', 'spHome', 'spTraining', 'spSolutions', 'spPokerNearMe', 'spBankroll', 'spOddsCalculator']
+      'GTO Wizard Is A Standalone Paid Solver And Trainer Publicly Listed At $49 To $169 A Month (Or $39 To $139 Billed Annually) With A Limited Free Tier. Smarter.Poker Is Free Forever In The Browser, Pairing 107 Interactive GTO Training Games, PioSOLVER 3.8.0 V31 Solutions And Pro Spot Lab (52-Card Runout Shift Matrix) With PKO Bounty-Adjusted ICM, 9-Player Bubble Factor Matrices, PLO4/PLO5/PLO6/PLO8 Taxonomy, Multiway MDF, 520+ US Live Rooms And Cloud Bankroll Tracking.',
+      [
+        'pokernewsGtoWizardPricing',
+        'gtowizardHelp',
+        'gtowizardSite',
+        'spHome',
+        'spTraining',
+        'spSolutions',
+        'spSpotLab',
+        'spBountyCalculator',
+        'spBubbleFactor',
+        'spPloOuts',
+        'spBluffCatching',
+        'spPokerNearMe',
+        'spBankroll',
+        'spOddsCalculator',
+      ]
     ),
     intro: p(
       'Players Looking For A Free GTO Wizard Alternative Often Compare Recurring Solver Subscriptions Against All-In-One Platforms. Every Fact Below Comes From Publicly Listed GTO Wizard Documentation, Published Pricing Coverage And Live Smarter.Poker Product Pages.',
@@ -2040,17 +2209,37 @@ export const COMPARE_PAGES = [
       {
         heading: 'Where Smarter.Poker Stands Out',
         bullets: [
-          p('Smarter.Poker Is Free Forever With Zero Subscription Paywalls, Giving Players 107 Interactive GTO Training Games Coached By Jarvis And A Free Solutions Library.', ['spHome', 'spTraining', 'spSolutions']),
-          p('Smarter.Poker Offers Free TXT Hand History Upload For PokerStars, GGPoker, 888 And ACR Alongside A Free 13x13 Preflop Range Matrix And Multi-Variant Odds And ICM Calculators.', ['spHandHistory', 'spPreflopRanges', 'spOddsCalculator', 'spIcmCalculator']),
-          p('Smarter.Poker Combines Study With Real-World Live Play: Poker Near Me Venue Discovery, Tournament Series Schedules And A Free Cloud Bankroll And Tax Manager.', ['spPokerNearMe', 'spPokerSeries', 'spBankroll']),
+          p(
+            'Smarter.Poker Is Free Forever With Zero Subscription Paywalls, Delivering 107 Interactive GTO Training Games Coached By Jarvis, PioSOLVER 3.8.0 V31 Solutions And Pro Spot Lab Featuring The 52-Card Runout Shift Matrix And Node-Lock Exploit Diffs.',
+            ['spHome', 'spTraining', 'spSolutions', 'spSpotLab']
+          ),
+          p(
+            'Smarter.Poker Includes 52 Free Calculators Featuring PKO Bounty-Adjusted ICM, The 9-Player Bubble Factor Matrix, Multiway MDF And Bluff Catching Math, Plus Full PLO4/PLO5/PLO6/PLO8 Wrap Taxonomy And Nut-Out Analysis.',
+            ['spBountyCalculator', 'spBubbleFactor', 'spBluffCatching', 'spPloOuts', 'spOddsCalculator', 'spIcmCalculator']
+          ),
+          p(
+            'Smarter.Poker Offers Free TXT Hand History Upload For PokerStars, GGPoker, 888 And ACR Alongside A Free 13x13 Preflop Range Matrix, 520+ US Live Poker Rooms, Tournament Series Schedules And A Free Cloud Bankroll And Tax Manager.',
+            ['spHandHistory', 'spPreflopRanges', 'spPokerNearMe', 'spPokerSeries', 'spBankroll']
+          ),
         ],
       },
       {
         heading: 'When To Switch Or Combine Both Tools',
         paragraphs: [
           p(
-            'High-Volume Online Grinders Who Need Custom Multi-Street AI Spot Solving Often Pay For GTO Wizard Starter, Premium Or Elite Plans. Recreational, Live And Mid-Stakes Players Who Want Daily Interactive GTO Drills, Preflop Charts, Live Venue Discovery And Bankroll Tracking Without Paying $49 To $169 A Month Can Run Their Entire Workflow Free On Smarter.Poker.',
-            ['pokernewsGtoWizardPricing', 'gtowizardSite', 'spHome', 'spTraining', 'spPokerNearMe', 'spBankroll']
+            'High-Volume Online Grinders Who Need Custom Multi-Street AI Spot Solving Often Pay For GTO Wizard Starter, Premium Or Elite Plans. Recreational, Live And Mid-Stakes Players Who Want Daily Interactive GTO Drills, Pro Spot Lab Runout Matrices, PKO Bounty-Adjusted ICM, PLO4/PLO5/PLO6/PLO8 Tools, Multiway MDF, Live Venue Discovery And Bankroll Tracking Without Paying $49 To $169 A Month Can Run Their Entire Workflow Free On Smarter.Poker.',
+            [
+              'pokernewsGtoWizardPricing',
+              'gtowizardSite',
+              'spHome',
+              'spTraining',
+              'spSpotLab',
+              'spBountyCalculator',
+              'spPloOuts',
+              'spBluffCatching',
+              'spPokerNearMe',
+              'spBankroll',
+            ]
           ),
         ],
       },
@@ -2058,24 +2247,33 @@ export const COMPARE_PAGES = [
     faq: [
       {
         q: 'Is Smarter.Poker A Free Alternative To GTO Wizard?',
-        a: p('Yes For Daily GTO Practice, Preflop Ranges And Hand History Review. Smarter.Poker Provides 107 Interactive GTO Training Games, Solver Baselines And Free Hand History Upload At $0, Whereas GTO Wizard Free Access Is Limited To One Postflop Spot A Day, 10 Practice Hands A Day And 5 Analyzed Hands A Month.', ['spHome', 'spTraining', 'spSolutions', 'spHandHistory', 'gtowizardHelp']),
+        a: p(
+          'Yes For Daily GTO Practice, Pro Spot Lab Runout Matrices, Preflop Ranges And Hand History Review. Smarter.Poker Provides 107 Interactive GTO Training Games, PioSOLVER 3.8.0 V31 Solutions And Free Hand History Upload At $0, Whereas GTO Wizard Free Access Is Limited To One Postflop Spot A Day, 10 Practice Hands A Day And 5 Analyzed Hands A Month.',
+          ['spHome', 'spTraining', 'spSolutions', 'spSpotLab', 'spHandHistory', 'gtowizardHelp']
+        ),
       },
       {
         q: 'How Much Does GTO Wizard Cost Compared To Smarter.Poker?',
-        a: p('Published Coverage Lists GTO Wizard Plans At $49 (Starter), $99 (Premium) And $169 (Elite) Per Month, Or $39, $79 And $139 Per Month Billed Annually. Smarter.Poker GTO Training, Preflop Ranges, Bankroll Manager And Live Venue Tools Are Free To Play.', ['pokernewsGtoWizardPricing', 'spHome', 'spTraining', 'spBankroll']),
+        a: p('Published Coverage Lists GTO Wizard Plans At $49 (Starter), $99 (Premium) And $169 (Elite) Per Month, Or $39, $79 And $139 Per Month Billed Annually. Smarter.Poker GTO Training, Pro Spot Lab, Preflop Ranges, Bankroll Manager And Live Venue Tools Are Free Forever.', ['pokernewsGtoWizardPricing', 'spHome', 'spTraining', 'spSpotLab', 'spBankroll']),
       },
       {
         q: 'Does Smarter.Poker Have A Custom Postflop Solver Like GTO Wizard AI?',
-        a: p('The Smarter.Poker Pages Checked Provide A Free Browsable Library Of Pre-Solved GTO Baselines And 107 Interactive Scenario Drills Rather Than A Custom Multi-Street AI Solver Like GTO Wizard AI.', ['spSolutions', 'spTraining', 'gtowizardSite']),
+        a: p(
+          'Smarter.Poker Provides Pro Spot Lab With A 52-Card Runout Shift Matrix, Node-Lock Exploit Diffs, PioSOLVER 3.8.0 V31 Solutions And 107 Interactive Scenario Drills Free In Any Browser Rather Than A Paid Custom Multi-Street AI Solver Like GTO Wizard AI.',
+          ['spSpotLab', 'spSolutions', 'spTraining', 'gtowizardSite']
+        ),
       },
       {
         q: 'What Extra Tools Does Smarter.Poker Include That GTO Wizard Does Not?',
-        a: p('Beyond GTO Training, Smarter.Poker Includes The Poker Near Me Live Venue Directory, Tournament Series Schedules, A Free Cloud Bankroll And Tax Manager, And Multi-Variant Hold\'em And Omaha Odds And ICM Calculators.', ['spPokerNearMe', 'spPokerSeries', 'spBankroll', 'spOddsCalculator', 'spIcmCalculator', 'gtowizardSite']),
+        a: p(
+          'Beyond GTO Training, Smarter.Poker Includes PKO Bounty-Adjusted ICM, A 9-Player Bubble Factor Matrix, Multiway MDF Calculators, PLO4/PLO5/PLO6/PLO8 Wrap Taxonomy, 520+ US Live Poker Rooms, Tournament Series Schedules And A Free Cloud Bankroll And Tax Manager.',
+          ['spBountyCalculator', 'spBubbleFactor', 'spBluffCatching', 'spPloOuts', 'spPokerNearMe', 'spPokerSeries', 'spBankroll', 'gtowizardSite']
+        ),
       },
     ],
-    related: ['best-gto-poker-trainers', 'smarter-poker-vs-upswing-poker', 'smarter-poker-vs-piosolver', 'smarter-poker-vs-icmizer'],
+    related: ['best-gto-poker-trainers', 'smarter-poker-vs-dto-poker', 'smarter-poker-vs-gto-plus', 'smarter-poker-vs-piosolver', 'smarter-poker-vs-icmizer'],
     productLinks: ['smarterTraining', 'smarterLiveHub', 'bankrollManager'],
-    glossary: ['GTO', 'Nash Equilibrium', 'EV (Expected Value)', 'Range', 'ICM'],
+    glossary: ['GTO', 'Nash Equilibrium', 'EV (Expected Value)', 'Range', 'ICM', 'MDF', 'Nodelocking', 'Progressive Knockout (PKO)'],
   },
 
   // 33 ────────────────────────────────────────────────────────────────────
@@ -2502,6 +2700,361 @@ export const COMPARE_PAGES = [
     related: ['best-gto-poker-trainers', 'smarter-poker-vs-pokercode', 'smarter-poker-vs-pokercoaching', 'smarter-poker-vs-pokeratlas'],
     productLinks: ['smarterTraining', 'smarterLiveHub', 'bankrollManager'],
     glossary: ['GTO', 'Equity', 'Pot Odds', 'Variance'],
+  },
+
+  // 39 ────────────────────────────────────────────────────────────────────
+  {
+    slug: 'smarter-poker-vs-dto-poker',
+    kind: 'versus',
+    title: 'Smarter.Poker Vs DTO Poker',
+    h1: 'Smarter.Poker Vs DTO Poker',
+    description:
+      'Smarter.Poker And DTO Poker Compared On Free Forever 107 GTO Games, Pro Spot Lab, Live Poker Venues, Bankroll Tracking And Paid Mobile Subscriptions.',
+    summary: p(
+      'DTO Poker Is A Paid Subscription Mobile And Web GTO Bot Trainer Listing DTO Cash From $9.99 A Month (Beginner) To $39.99 A Month On The Web Or $29.99 A Month On The Apple App Store (Pro), With One Free Spot On The Web. Smarter.Poker Is 100% Free Forever In Any Browser, Pairing 107 Interactive GTO Training Games And Pro Spot Lab (52-Card Runout Shift Matrix) With PioSOLVER 3.8.0 V31 Solutions, 52 Free Calculators, 520+ US Live Poker Rooms And Cloud Bankroll Tracking.',
+      ['dtoCashPricing', 'dtoCashAppStore', 'dtoSite', 'spHome', 'spTraining', 'spSpotLab', 'spSolutions', 'spPokerNearMe', 'spBankroll']
+    ),
+    intro: p(
+      'Mobile-First Players Comparing Paid Bot Drills Against A Complete Free Browser Platform Frequently Weigh DTO Poker Against Smarter.Poker. Every Fact Below Comes From Publicly Listed DTO Poker Pricing And App Store Pages Alongside Live Smarter.Poker Pages.',
+      ['dtoCashPricing', 'dtoCashAppStore', 'spTraining', 'spSpotLab']
+    ),
+    table: {
+      caption: 'Smarter.Poker And DTO Poker, ' + CHECKED_LABEL,
+      products: ['smarterTraining', 'dto'],
+      columns: SWITCHER_GTO_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Where DTO Poker Stands Out',
+        bullets: [
+          p('DTO Poker Publishes A Native Apple App Store App For iPhone, iPad And Mac With Apple Silicon Built Around Quick Mobile Play Against GTO Bots.', ['dtoCashAppStore', 'dtoCashPricing']),
+          p('DTO Poker Grades 100 Big Blind Cash Decisions Immediately After Each Street So Mobile Grinders Can Drill On The Go.', ['dtoCashPricing']),
+          p('DTO Poker Offers A Lower-Priced Beginner Tier At $9.99 A Month ($89.99 A Year) Compared To Higher-Priced Commercial Desktop Solvers.', ['dtoCashPricing', 'dtoCashAppStore']),
+        ],
+      },
+      {
+        heading: 'Where Smarter.Poker Stands Out',
+        bullets: [
+          p('Smarter.Poker Is 100% Free Forever With Zero Monthly Subscriptions, Offering 107 Interactive GTO Training Games Coached By Jarvis, PioSOLVER 3.8.0 V31 Solutions And Pro Spot Lab With The 52-Card Runout Shift Matrix.', ['spHome', 'spTraining', 'spSolutions', 'spSpotLab']),
+          p('Smarter.Poker Adds Free TXT Hand History Upload For PokerStars, GGPoker, 888 And ACR Plus 52 Free Calculators Covering PKO Bounty-Adjusted ICM, 9-Player Bubble Factor Matrices, Multiway MDF And PLO4/PLO5/PLO6/PLO8 Wraps.', ['spHandHistory', 'spBountyCalculator', 'spBubbleFactor', 'spBluffCatching', 'spPloOuts']),
+          p('Smarter.Poker Connects Daily GTO Study To Real-World Play With 520+ US Live Poker Rooms, Tournament Series Schedules, The 100-Lesson Poker Academy And A Free Cloud Bankroll Manager.', ['spPokerNearMe', 'spPokerSeries', 'spBankroll', 'spHome']),
+        ],
+      },
+      {
+        heading: 'Paid Mobile Bot Trainer Vs Free All-In-One GTO And Live Hub',
+        paragraphs: [
+          p(
+            'DTO Poker Suits Players Who Specifically Want A Native Apple App Store GTO Bot App And Do Not Mind Monthly Or Annual Subscriptions Beyond Its Single Free Web Spot. Players Who Want 107 Free GTO Games, Pro Spot Lab Runout Analysis, Free Hand History Uploads, 52 Calculators, 520+ US Live Rooms And Bankroll Tracking With Zero Paywalls Can Study Free On Smarter.Poker.',
+            ['dtoCashPricing', 'dtoCashAppStore', 'spHome', 'spTraining', 'spSpotLab', 'spHandHistory', 'spPokerNearMe', 'spBankroll']
+          ),
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'How Does Smarter.Poker Pricing Compare To DTO Poker?',
+        a: p('DTO Cash Lists Beginner At $9.99 A Month ($89.99 A Year) And Pro At $39.99 A Month On The Web Or $29.99 A Month In The Apple App Store, With One Free Spot On The Web. Smarter.Poker GTO Training, Pro Spot Lab, 52 Calculators And Live Venue Tools Are 100% Free Forever.', ['dtoCashPricing', 'dtoCashAppStore', 'spHome', 'spTraining', 'spSpotLab']),
+      },
+      {
+        q: 'How Many Free GTO Drills Do You Get On Smarter.Poker Vs DTO Poker?',
+        a: p('The DTO Cash Pricing Page Lists One Free Spot On The Web, Whereas Smarter.Poker Includes 107 Interactive GTO Training Games Plus Pro Spot Lab And PioSOLVER 3.8.0 V31 Solutions Completely Free.', ['dtoCashPricing', 'spTraining', 'spSpotLab', 'spSolutions', 'spHome']),
+      },
+      {
+        q: 'Can I Study Smarter.Poker On Mobile Without Paying App Store Subscriptions?',
+        a: p('Yes. Smarter.Poker Runs Directly In Any Mobile Or Desktop Browser On iPhone, iPad, Android, Mac And Windows With Zero App Store Fees, Whereas DTO Poker Sells Paid Subscriptions Inside Its Apple App Store App And Web Portal.', ['spTraining', 'spHome', 'dtoCashAppStore', 'dtoCashPricing']),
+      },
+      {
+        q: 'What Does Smarter.Poker Include That DTO Poker Does Not?',
+        a: p('The DTO Poker Pages We Read Do Not List Hand History Upload, Live Poker Room Directories Or Bankroll Tracking. Smarter.Poker Includes Free TXT Hand History Review, 520+ US Live Rooms, Series Schedules And A Free Cloud Bankroll Manager.', ['dtoCashPricing', 'dtoCashAppStore', 'spHandHistory', 'spPokerNearMe', 'spPokerSeries', 'spBankroll']),
+      },
+    ],
+    related: ['smarter-poker-vs-gto-wizard', 'best-gto-poker-trainers', 'smarter-poker-vs-gto-plus', 'smarter-poker-vs-freebetrange'],
+    productLinks: ['smarterTraining', 'smarterLiveHub', 'bankrollManager'],
+    glossary: ['GTO', 'EV (Expected Value)', 'Range', 'MDF', 'Nodelocking'],
+  },
+
+  // 40 ────────────────────────────────────────────────────────────────────
+  {
+    slug: 'smarter-poker-vs-gto-plus',
+    kind: 'versus',
+    title: 'Smarter.Poker Vs GTO+',
+    h1: 'Smarter.Poker Vs GTO+',
+    description:
+      'Smarter.Poker And GTO+ Compared On Free Browser GTO Training, PioSOLVER V31 Solutions, PLO And PKO Calculators Versus Paid Windows Desktop Solving.',
+    summary: p(
+      'GTO+ Is A Paid Windows Desktop Postflop Equilibrium Solver Priced At A $75 One-Time License ($40 For A Second Computer) Supporting No-Limit Hold\'em And Short Deck With Compact Local Save Files And A Built-In Practice Mode. Smarter.Poker Is 100% Free Forever In Any Browser Across Mac, Mobile And Windows, Combining 107 GTO Training Games, PioSOLVER 3.8.0 V31 Solutions And Pro Spot Lab With PKO Bounty-Adjusted ICM, 9-Player Bubble Factor Matrices, PLO4/PLO5/PLO6/PLO8 Wrap Calculators And Multiway MDF Tools.',
+      ['gtoPlusSite', 'spHome', 'spTraining', 'spSolutions', 'spSpotLab', 'spBountyCalculator', 'spBubbleFactor', 'spPloOuts', 'spBluffCatching', 'spOddsCalculator']
+    ),
+    intro: p(
+      'Players Looking For Affordable Solver Study Often Weigh A One-Time Windows Desktop Solver Like GTO+ Against A Zero-Install Browser GTO Hub Like Smarter.Poker. Every Fact Below Comes From GTO+ Public Product Documentation And Live Smarter.Poker Pages.',
+      ['gtoPlusSite', 'spTraining', 'spSolutions', 'spSpotLab']
+    ),
+    table: {
+      caption: 'Smarter.Poker And GTO+, ' + CHECKED_LABEL,
+      products: ['smarterTraining', 'gtoPlus'],
+      columns: SWITCHER_GTO_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Where GTO+ Stands Out',
+        bullets: [
+          p('GTO+ Solves Custom Heads-Up Postflop No-Limit Hold\'em And Short Deck Game Trees Locally Under A One-Time $75 License With Lifetime Updates And No Monthly Subscription.', ['gtoPlusSite']),
+          p('GTO+ Stores Solved Trees In Compact Local Save Files While Offering Turn And River Database Aggregation Reports And Equity Distribution Graphs.', ['gtoPlusSite']),
+          p('GTO+ Includes A Built-In Play Against The Solution Drill Mode For Practicing Directly Against Your Own Custom Windows Solves.', ['gtoPlusSite']),
+        ],
+      },
+      {
+        heading: 'Where Smarter.Poker Stands Out',
+        bullets: [
+          p('Smarter.Poker Runs 100% Free Forever Directly In Any Web Browser On Mac, iPhone, iPad, Android And Windows With Zero Installation, Zero Windows Requirement And Zero Hardware Wait Time.', ['spHome', 'spTraining', 'spSolutions']),
+          p('Smarter.Poker Pairs 107 Interactive GTO Training Games And PioSOLVER 3.8.0 V31 Pre-Solved Solutions With Pro Spot Lab Featuring The 52-Card Runout Shift Matrix And Node-Lock Exploit Diffs.', ['spTraining', 'spSolutions', 'spSpotLab']),
+          p('Smarter.Poker Extends Beyond Hold\'em Postflop Trees With 52 Free Calculators Including PKO Bounty-Adjusted ICM, 9-Player Bubble Factor Matrices, Multiway MDF, PLO4/PLO5/PLO6/PLO8 Wrap Taxonomy, 520+ US Live Rooms And Cloud Bankroll Tracking.', ['spBountyCalculator', 'spBubbleFactor', 'spBluffCatching', 'spPloOuts', 'spPokerNearMe', 'spBankroll']),
+        ],
+      },
+      {
+        heading: 'Paid Windows Desktop Solver Vs Instant Free Browser Suite',
+        paragraphs: [
+          p(
+            'Windows Desktop Users Who Want To Build And Save Custom Heads-Up Postflop Trees Offline Often Choose GTO+ For Its $75 One-Time License. Mac, Mobile And Multi-Device Players Who Want Instant Browser Access To PioSOLVER 3.8.0 V31 Solutions, Pro Spot Lab, 107 GTO Drills, PLO And PKO Calculators, Live Venues And Bankroll Tracking At $0 Can Run Everything Free Inside Smarter.Poker.',
+            ['gtoPlusSite', 'spHome', 'spSolutions', 'spSpotLab', 'spTraining', 'spPloOuts', 'spBountyCalculator', 'spPokerNearMe', 'spBankroll']
+          ),
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'Does GTO+ Run Natively On Mac, iPhone Or Android?',
+        a: p('No. GTO+ Is Built For Windows Desktop Computers Only, Whereas Smarter.Poker Runs Directly In Any Web Browser Across Mac, iPhone, iPad, Android And Windows With Zero Software Installation.', ['gtoPlusSite', 'spTraining', 'spSolutions', 'spHome']),
+      },
+      {
+        q: 'How Do Smarter.Poker And GTO+ Compare On Cost?',
+        a: p('GTO+ Costs A $75 One-Time License For One Windows PC ($40 For A Second PC) After Its Restricted Free Trial, While Smarter.Poker GTO Training, PioSOLVER 3.8.0 V31 Solutions, Pro Spot Lab And 52 Calculators Are 100% Free Forever.', ['gtoPlusSite', 'spHome', 'spTraining', 'spSolutions', 'spSpotLab']),
+      },
+      {
+        q: 'Can Smarter.Poker Solve Custom Local Game Trees Like GTO+?',
+        a: p('GTO+ Is Built For Solving Custom Local Postflop Trees On Windows Hardware, Whereas Smarter.Poker Delivers Instant Pre-Solved PioSOLVER 3.8.0 V31 Baselines, Pro Spot Lab 52-Card Runout Matrices And 107 Interactive Drills Instantly In The Browser.', ['gtoPlusSite', 'spSolutions', 'spSpotLab', 'spTraining']),
+      },
+      {
+        q: 'Does Smarter.Poker Offer PLO And PKO Tournament Tools That GTO+ Does Not?',
+        a: p('Yes. While GTO+ Focuses On Heads-Up No-Limit Hold\'em And Short Deck Postflop Solving, Smarter.Poker Adds Free Browser Calculators For PLO4/PLO5/PLO6/PLO8 Wraps And Equity, PKO Bounty-Adjusted ICM, 9-Player Bubble Factors And Multiway MDF.', ['gtoPlusSite', 'spPloOuts', 'spOddsCalculator', 'spBountyCalculator', 'spBubbleFactor', 'spBluffCatching']),
+      },
+    ],
+    related: ['smarter-poker-vs-piosolver', 'smarter-poker-vs-gto-wizard', 'smarter-poker-vs-flopzilla', 'best-gto-poker-trainers'],
+    productLinks: ['smarterTraining', 'smarterOddsCalculator', 'bankrollManager'],
+    glossary: ['GTO', 'Nash Equilibrium', 'EV (Expected Value)', 'Progressive Knockout (PKO)', 'MDF'],
+  },
+
+  // 41 ────────────────────────────────────────────────────────────────────
+  {
+    slug: 'smarter-poker-vs-pokernow',
+    kind: 'versus',
+    title: 'Smarter.Poker Vs PokerNow',
+    h1: 'Smarter.Poker Vs PokerNow',
+    description:
+      'Smarter.Poker And PokerNow Compared On Free Private Poker Clubs, Five Free Daily Tournaments, GTO Training, Bankroll Manager And Browser Home Games.',
+    summary: p(
+      'PokerNow Is A Browser-Based Social Home-Game Table Platform Offering Free Instant Private Links Alongside Paid Plus ($9.99/Mo) And Platinum ($49.99/Mo) Subscriptions For Persistent Multi-Table Clubs, Bomb Pots And Larger MTTs, Plus Optional NOW Coins. Smarter.Poker Combines Free Private Poker Clubs In Poker Arena With Five Free Daily Tournaments, 107 Interactive GTO Training Games And A Cloud Bankroll Manager, With Zero Real-Money Gambling And Play Credits With No Cash Value.',
+      ['pokerNowSite', 'spPokerArena', 'spFreerolls', 'spTraining', 'spBankroll', 'spHome']
+    ),
+    intro: p(
+      'Home-Game Hosts And Private Poker Groups Comparing Browser Table Platforms Frequently Evaluate PokerNow Against Smarter.Poker. Every Fact Below Comes From PokerNow Public Site Pages And Live Smarter.Poker Pages.',
+      ['pokerNowSite', 'spPokerArena', 'spFreerolls']
+    ),
+    table: {
+      caption: 'Smarter.Poker And PokerNow, ' + CHECKED_LABEL,
+      products: ['pokerArena', 'pokerNow'],
+      columns: HOME_GAME_VERSUS_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Where PokerNow Stands Out',
+        bullets: [
+          p('PokerNow Lets Hosts Launch An Instant Private Browser Table Via A Shareable Link With No Mandatory Account Sign-Up For Basic Casual Games.', ['pokerNowSite']),
+          p('PokerNow Includes Built-In Browser Video And Voice Chat (Up To 30 Minutes Daily Free, Unlimited On Paid Plus And Platinum Subscriptions).', ['pokerNowSite']),
+          p('PokerNow Supports Multi-Table Social Tournaments Up To 300 Players On Plus And Up To 600 Players On Platinum.', ['pokerNowSite']),
+        ],
+      },
+      {
+        heading: 'Where Smarter.Poker Stands Out',
+        bullets: [
+          p('Smarter.Poker Poker Arena Gives Club Owners Free Private Clubs, Unions, Agent Tools, A Chip Ledger, Straddles, Bomb Pots, Run It Twice And Insurance Without Requiring Plus Or Platinum Subscriptions.', ['spPokerArena', 'spHome']),
+          p('Smarter.Poker Runs Five Free Daily Tournaments Every Day With Zero Deposits Required Alongside Recorded Hand Histories And Fair-Gaming Cryptographic Shuffles.', ['spFreerolls', 'spPokerArena', 'spPokerArenaFairGaming']),
+          p('Smarter.Poker Integrates Private Club Play Directly With 107 Free GTO Training Games, 52 Free Calculators, The 100-Lesson Poker Academy, 520+ US Live Rooms And A Free Cloud Bankroll Manager.', ['spTraining', 'spOddsCalculator', 'spPokerNearMe', 'spBankroll', 'spHome']),
+        ],
+      },
+      {
+        heading: 'Money And Play-Credit Policy',
+        paragraphs: [
+          p(
+            'PokerNow Operates As A Social Play-Money Home-Game Platform With Optional Paid Subscriptions And NOW Coins Virtual Currency. On Smarter.Poker There Is Zero Real-Money Gambling: All Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value.',
+            ['pokerNowSite', 'spHome']
+          ),
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'Do I Need A Paid Subscription To Run A Private Poker Club On Smarter.Poker Vs PokerNow?',
+        a: p('PokerNow Requires Its Paid Plus ($9.99/Mo) Or Platinum ($49.99/Mo) Plan To Create Persistent Multi-Table Clubs And Unlock Bomb Pots, Whereas Smarter.Poker Poker Arena Offers Free Private Clubs, Unions And Bomb Pots At $0.', ['pokerNowSite', 'spPokerArena', 'spHome']),
+      },
+      {
+        q: 'Is There Any Real-Money Gambling On Smarter.Poker Or PokerNow?',
+        a: p('No. On Smarter.Poker There Is Zero Real-Money Gambling: Club Chips Are Play Credits With No Cash Value, And Diamonds Are Play-Money Virtual Currency With No Cash Value. PokerNow Likewise Operates As A Social Play-Money Browser Platform.', ['spHome', 'pokerNowSite']),
+      },
+      {
+        q: 'What Does Smarter.Poker Include Beyond Private Home-Game Tables?',
+        a: p('Beyond Poker Arena Private Clubs, Smarter.Poker Includes Five Free Daily Tournaments, 107 Interactive GTO Training Games, 52 Free Calculators, 520+ US Live Rooms And A Free Cloud Bankroll Manager In One Account.', ['spPokerArena', 'spFreerolls', 'spTraining', 'spOddsCalculator', 'spPokerNearMe', 'spBankroll']),
+      },
+      {
+        q: 'Can Both Smarter.Poker And PokerNow Run Directly In A Web Browser?',
+        a: p('Yes. Both Smarter.Poker And PokerNow Run Directly In Desktop And Mobile Web Browsers With Zero Required Desktop Executable Installations.', ['spPokerArena', 'pokerNowSite']),
+      },
+    ],
+    related: ['best-free-poker-apps-with-friends', 'best-poker-club-apps', 'how-to-start-a-private-online-poker-club', 'poker-arena-vs-clubgg'],
+    productLinks: ['pokerArena', 'smarterTraining', 'bankrollManager'],
+    glossary: ['Bomb Pot', 'Run It Twice', 'Straddle', 'Poker Union', 'Club Chips Versus Diamonds'],
+  },
+
+  // 42 ────────────────────────────────────────────────────────────────────
+  {
+    slug: 'smarter-poker-vs-plo-mastermind',
+    kind: 'versus',
+    title: 'Smarter.Poker Vs PLO Mastermind',
+    h1: 'Smarter.Poker Vs PLO Mastermind',
+    description:
+      'Smarter.Poker And PLO Mastermind Compared On Free Browser PLO4, PLO5, PLO6 And PLO8 Wrap Taxonomy, Equity Tools, Drills And Paid PLO Subscriptions.',
+    summary: p(
+      'PLO Mastermind Is A Paid Pot-Limit Omaha Coaching And Solver Subscription Platform Featuring Its Browser-Based PLO Trainer With Pre-Solved 4-Card And 5-Card PLO Solutions, EV-Graded Multi-Table Drills And Coaching Videos Plus A Limited Free Starter Tier. Smarter.Poker Is 100% Free Forever In Any Browser, Providing PLO4, PLO5, PLO6 And PLO8 Wrap Taxonomy, Nut-Out And Redraw Analyzers, Multiway PLO Equity Calculators, 107 GTO Training Games, 520+ US Live Rooms And Cloud Bankroll Tracking.',
+      ['ploMastermindSite', 'spPloOuts', 'spOddsCalculator', 'spPloStudy', 'spTraining', 'spPokerNearMe', 'spBankroll', 'spHome']
+    ),
+    intro: p(
+      'Omaha Players Weighing A Premium Paid PLO Course And Trainer Subscription Against A Free Multi-Variant Browser Toolkit Frequently Compare PLO Mastermind And Smarter.Poker. Every Fact Below Comes From PLO Mastermind Public Pages And Live Smarter.Poker Tools.',
+      ['ploMastermindSite', 'spPloOuts', 'spOddsCalculator', 'spPloStudy']
+    ),
+    table: {
+      caption: 'Smarter.Poker And PLO Mastermind, ' + CHECKED_LABEL,
+      products: ['smarterTraining', 'ploMastermind'],
+      columns: SWITCHER_GTO_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Where PLO Mastermind Stands Out',
+        bullets: [
+          p('PLO Mastermind Offers Deep Pre-Solved 4-Card And 5-Card PLO GTO Solutions Inside Its Paid PLO Trainer With Instant EV Loss Feedback And Multi-Table Drilling.', ['ploMastermindSite']),
+          p('PLO Mastermind Supports Browser-Based Custom Turn And River PLO Solving Alongside Aggregate Flop And Turn Reports.', ['ploMastermindSite']),
+          p('PLO Mastermind Bundles A Large Structured Library Of Pot-Limit Omaha Coaching Videos And Weekly Training Content Inside Its Paid System Subscriptions.', ['ploMastermindSite']),
+        ],
+      },
+      {
+        heading: 'Where Smarter.Poker Stands Out',
+        bullets: [
+          p('Smarter.Poker Is 100% Free Forever In Any Browser With Complete PLO4, PLO5, PLO6 And PLO8 Wrap Taxonomy Covering 13-Out, 16-Out, 17-Out And 20-Out Wraps, Nut Versus Dirty Outs And Flush Redraws.', ['spHome', 'spPloOuts', 'spPloStudy']),
+          p('Smarter.Poker Includes A Free Multiway Poker Odds Calculator Supporting Hold\'em, PLO4, PLO5 And PLO6 Plus Published PLO4, PLO5 And PLO6 Equity, Variance And Bankroll Studies.', ['spOddsCalculator', 'spPloStudy']),
+          p('Smarter.Poker Pairs Omaha Tools With 107 Interactive GTO Training Games, 52 Free Calculators, The 100-Lesson Poker Academy, 520+ US Live Poker Rooms And A Free Cloud Bankroll Manager.', ['spTraining', 'spPokerNearMe', 'spBankroll', 'spHome']),
+        ],
+      },
+      {
+        heading: 'Paid Specialist PLO Subscription Vs Free Multi-Variant Poker Hub',
+        paragraphs: [
+          p(
+            'High-Stakes Pot-Limit Omaha Specialists Seeking Dedicated 4-Card And 5-Card Pre-Solved PLO Game Trees And Long-Form Video Libraries Often Pay For PLO Mastermind Subscriptions. Recreational And Mid-Stakes Omaha Players Seeking Free PLO4, PLO5, PLO6 And PLO8 Wrap Analysis, Multiway Equity Simulation, Variance Benchmarks, Live PLO Room Discovery And Bankroll Tracking Can Study Free On Smarter.Poker.',
+            ['ploMastermindSite', 'spPloOuts', 'spOddsCalculator', 'spPloStudy', 'spPokerNearMe', 'spBankroll', 'spHome']
+          ),
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'How Do Smarter.Poker And PLO Mastermind Compare On Pricing?',
+        a: p('PLO Mastermind Offers A Limited Free Starter Tier Followed By Paid Monthly And Annual Subscriptions For PLO Trainer And PLO Mastermind System Plans, Whereas Smarter.Poker PLO Wrap Analyzers, Multiway Equity Calculators, 107 GTO Drills And Live Tools Are 100% Free Forever.', ['ploMastermindSite', 'spPloOuts', 'spOddsCalculator', 'spTraining', 'spHome']),
+      },
+      {
+        q: 'Which Omaha Variants Does Smarter.Poker Cover Free In The Browser?',
+        a: p('Smarter.Poker Covers PLO4, PLO5, PLO6 And PLO8 Across Its Free Wrap, Redraw And Nut-Out Analyzer, Multiway Odds Calculator And Published PLO Equity And Variance Research.', ['spPloOuts', 'spOddsCalculator', 'spPloStudy']),
+      },
+      {
+        q: 'Does Smarter.Poker Include A Custom Postflop PLO Solver Like PLO Trainer?',
+        a: p('No. PLO Mastermind Offers Pre-Solved 4-Card And 5-Card PLO Trees And Custom Turn And River Solving Inside Its Paid PLO Trainer, While Smarter.Poker Focuses On Instant Free Wrap Taxonomy, Multiway Equity Calculations, Variance Benchmarks And 107 Free Training Drills.', ['ploMastermindSite', 'spPloOuts', 'spOddsCalculator', 'spPloStudy', 'spTraining']),
+      },
+      {
+        q: 'What Live Omaha Features Does Smarter.Poker Include That PLO Mastermind Does Not?',
+        a: p('The PLO Mastermind Site Focuses On Online PLO Training And Video Courses Rather Than Live Room Directories Or Session Ledgers. Smarter.Poker Adds 520+ US Live Poker Rooms, Series Schedules And A Free Cloud Bankroll Manager.', ['ploMastermindSite', 'spPokerNearMe', 'spPokerSeries', 'spBankroll']),
+      },
+    ],
+    related: ['plo4-vs-plo5', 'smarter-poker-vs-monkersolver', 'smarter-poker-vs-run-it-once', 'best-gto-poker-trainers'],
+    productLinks: ['smarterOddsCalculator', 'smarterTraining', 'bankrollManager'],
+    glossary: ['Equity', 'Outs', 'Variance', 'Pot Odds', 'Implied Odds', 'GTO'],
+  },
+
+  // 43 ────────────────────────────────────────────────────────────────────
+  {
+    slug: 'smarter-poker-vs-freebetrange',
+    kind: 'versus',
+    title: 'Smarter.Poker Vs FreeBetRange',
+    h1: 'Smarter.Poker Vs FreeBetRange',
+    description:
+      'Smarter.Poker And FreeBetRange Compared On Free Multi-Stack Preflop Ranges, Range Diff Mode, 13x13 Builder, 169 Hand Guides And Paid Preflop Plans.',
+    summary: p(
+      'FreeBetRange Is A Freemium Browser Preflop Range Editor, GTO Library And Memory Trainer With Daily Free Drill Caps And Paid Pro And Elite Subscriptions For Full Library Access And Unlimited Training. Smarter.Poker Is 100% Free Forever In Any Browser, Combining A Multi-Stack Preflop Range Browser, Interactive Range Diff Mode, A 13x13 Range Builder And 169 Starting Hand Guides With Pro Spot Lab, 107 GTO Games, 52 Free Calculators And 520+ US Live Rooms.',
+      ['freeBetRangeSite', 'spPreflopRanges', 'spRangeBuilder', 'spHandsGuide', 'spSpotLab', 'spTraining', 'spPokerNearMe', 'spBankroll', 'spHome']
+    ),
+    intro: p(
+      'Players Studying Preflop Charts And Opening Ranges Often Compare A Dedicated Freemium Preflop App Like FreeBetRange Against A Full-Street Free Platform Like Smarter.Poker. Every Fact Below Comes From FreeBetRange Public Pages And Live Smarter.Poker Tools.',
+      ['freeBetRangeSite', 'spPreflopRanges', 'spRangeBuilder', 'spHandsGuide']
+    ),
+    table: {
+      caption: 'Smarter.Poker And FreeBetRange, ' + CHECKED_LABEL,
+      products: ['smarterTraining', 'freeBetRange'],
+      columns: SWITCHER_GTO_COLUMNS,
+    },
+    sections: [
+      {
+        heading: 'Where FreeBetRange Stands Out',
+        bullets: [
+          p('FreeBetRange Provides Dedicated Preflop Range Folder Organization With Multi-Color Frequency Weights And Mass Import And Export Of External Preflop Solver Ranges.', ['freeBetRangeSite']),
+          p('FreeBetRange Pairs A Classic Single-Hand Preflop Simulator With A Range-Drawing Memory Mode And Accuracy Heatmaps.', ['freeBetRangeSite']),
+          p('FreeBetRange Offers Both Original And Simplified GTO Preflop Library Packs Across Cash, MTT And Spin Formats Inside Its Paid Plans.', ['freeBetRangeSite']),
+        ],
+      },
+      {
+        heading: 'Where Smarter.Poker Stands Out',
+        bullets: [
+          p('Smarter.Poker Is 100% Free Forever With Zero Daily Caps Across Its Multi-Stack Preflop Range Browser, Interactive Range Diff Mode, 13x13 Custom Range Builder And 169 Dedicated Starting Hand Guides.', ['spHome', 'spPreflopRanges', 'spRangeBuilder', 'spHandsGuide']),
+          p('Smarter.Poker Extends Beyond Preflop Charts Into Full Postflop Study With Pro Spot Lab (52-Card Runout Shift Matrix), PioSOLVER 3.8.0 V31 Solutions, 107 Interactive GTO Games And Free TXT Hand History Review.', ['spSpotLab', 'spSolutions', 'spTraining', 'spHandHistory']),
+          p('Smarter.Poker Unifies Range Study With 52 Free Calculators (Including PKO Bounty-Adjusted ICM, 9-Player Bubble Factors And Multiway MDF), 520+ US Live Rooms And A Free Cloud Bankroll Manager.', ['spBountyCalculator', 'spBubbleFactor', 'spBluffCatching', 'spPokerNearMe', 'spBankroll']),
+        ],
+      },
+      {
+        heading: 'Preflop-Only Paid Trainer Vs Free Full-Street GTO And Live Hub',
+        paragraphs: [
+          p(
+            'FreeBetRange Works Well For Players Focused Narrowly On Organizing And Drilling Custom Imported Preflop Folders Inside A Dedicated Preflop Workspace. Players Who Want Unlimited Free Multi-Stack Preflop Ranges, Interactive Range Diff Mode, A 13x13 Builder, 169 Starting Hand Guides, Postflop Spot Lab Analysis, 107 GTO Games, Live Venue Discovery And Bankroll Tracking Without Daily Caps Or Subscriptions Can Run Everything Free On Smarter.Poker.',
+            ['freeBetRangeSite', 'spPreflopRanges', 'spRangeBuilder', 'spHandsGuide', 'spSpotLab', 'spTraining', 'spPokerNearMe', 'spBankroll', 'spHome']
+          ),
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: 'Is Smarter.Poker Free Forever Compared To FreeBetRange Paid Plans?',
+        a: p('Yes. FreeBetRange Uses A Freemium Model With Daily Training Caps And Storage Limits On Its Free Tier Before Paid Pro And Elite Plans, Whereas Smarter.Poker Preflop Ranges, Range Diff Mode, 13x13 Range Builder, 169 Hand Guides And 107 GTO Games Are 100% Free Forever.', ['freeBetRangeSite', 'spPreflopRanges', 'spRangeBuilder', 'spHandsGuide', 'spTraining', 'spHome']),
+      },
+      {
+        q: 'Does Smarter.Poker Include A 13x13 Range Builder And Interactive Range Diff Mode?',
+        a: p('Yes. Smarter.Poker Includes A Free Browser-Native 13x13 Custom Range Builder, Multi-Stack Preflop Charts With Interactive Range Diff Mode, And 169 Dedicated Starting Hand Guides.', ['spRangeBuilder', 'spPreflopRanges', 'spHandsGuide']),
+      },
+      {
+        q: 'How Does Smarter.Poker Go Beyond Preflop Training Compared To FreeBetRange?',
+        a: p('FreeBetRange Focuses Specifically On Preflop Range Viewing, Building And Memorization, Whereas Smarter.Poker Adds Postflop Pro Spot Lab (52-Card Runout Shift Matrix), PioSOLVER 3.8.0 V31 Solutions, 52 Free Calculators And Free TXT Hand History Upload.', ['freeBetRangeSite', 'spSpotLab', 'spSolutions', 'spHandHistory', 'spOddsCalculator']),
+      },
+      {
+        q: 'Does Either Platform Require A Desktop Download?',
+        a: p('No. Both FreeBetRange And Smarter.Poker Run Directly In Desktop And Mobile Web Browsers Across Mac, iPhone, iPad, Android And Windows.', ['freeBetRangeSite', 'spPreflopRanges', 'spRangeBuilder']),
+      },
+    ],
+    related: ['smarter-poker-vs-gto-wizard', 'smarter-poker-vs-dto-poker', 'smarter-poker-vs-flopzilla', 'best-gto-poker-trainers'],
+    productLinks: ['smarterTraining', 'smarterLiveHub', 'bankrollManager'],
+    glossary: ['Range', 'RFI (Raise First In)', '3-Bet', '4-Bet', 'Mixed Strategy', 'GTO'],
   },
 ];
 

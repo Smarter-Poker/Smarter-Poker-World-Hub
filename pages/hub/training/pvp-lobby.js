@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import SEOHead from '../../../src/components/seo/SEOHead';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
@@ -11,6 +12,46 @@ import TrainingPageHead from '../../../src/components/training/TrainingPageHead'
 import s from '../../../src/styles/training/training-play.module.css';
 import { supabase } from '../../../src/lib/supabase';
 const PRACTICE_ROUTE = '/hub/training/arena/mtt-015?level=1&source=pvp-lobby';
+
+const PVP_LOBBY_FAQS = Object.freeze([
+  {
+    question: 'How Do Ranked PvP GTO Duels Work On Smarter.Poker?',
+    answer:
+      'Both Players Receive The Exact Same Locked Sequence Of Solver-Verified Poker Spots Across NLHE, PLO4, PLO5, PLO6, Or PLO8. Every Action Is Graded By The Server Against Audited Frequencies, And The Player With Lower Cumulative EV Loss Wins The Match.',
+  },
+  {
+    question: 'How Are Elo Ratings And Season Divisions Calculated?',
+    answer:
+      'Live Blitz Matches Update Each Player Using Standard K=32 Elo Rating Math Against Real Human Opponents. Players Climb Six Divisions From Bronze (Under 1,100 Elo) Through Silver, Gold, Platinum, Diamond, And Apex At 1,800+ Elo.',
+  },
+  {
+    question: 'What Prevents Stalling In 8-Player Blitz Brackets And Live Duels?',
+    answer:
+      'Every Active Blitz Match Runs A Server-Enforced 10-Minute Anti-Stall Match Clock And Per-Hand Shot Clock With Auto-Pair Matchmaking And Instant Rematch Support. Matches Are 100% Free With Zero Real-Money Gambling.',
+  },
+]);
+
+const PVP_LOBBY_SCHEMA = hubProductSchema({
+  path: '/hub/training/pvp-lobby',
+  name: 'Smarter.Poker PvP GTO Poker Arena And Ranked Blitz Duels',
+  description:
+    'Compete In Free Ranked Heads-Up GTO Duels And 8-Player Blitz Brackets With Real Elo Ratings, Anti-Stall Clocks, And Verified Solver Grading On Smarter.Poker.',
+  applicationCategory: 'GameApplication',
+  applicationSubCategory: 'Poker',
+  trail: [
+    ['Hub', '/hub'],
+    ['GTO Training', '/hub/training'],
+    ['PvP GTO Arena', '/hub/training/pvp-lobby'],
+  ],
+  featureList: [
+    'Free Ranked Heads-Up GTO Duels With Locked Identical Hand Cohorts',
+    '8-Player Blitz Elimination Brackets And Auto-Pair Matchmaking Queue',
+    'Live Elo K=32 Rating Divisions From Bronze To Apex',
+    'Anti-Stall Match Clocks And Per-Hand Shot Clocks',
+    'Cryptographically Signed Async Duels And Side-By-Side EV-Loss Spot Replays',
+  ],
+  faqs: PVP_LOBBY_FAQS,
+});
 
 const SEASON_DIVISIONS = Object.freeze([
   { id: 'bronze', label: 'Bronze', minElo: 0, rangeLabel: 'Under 1,100 Elo', accent: '#94a3b8' },
@@ -444,11 +485,12 @@ export default function PvPLobbyPage() {
 
   return (
     <>
-      <Head>
-        <title>PvP Lobby | Smarter.Poker Training</title>
-        <meta name="description" content="Competitive training status and verified heads-up practice." />
-        <meta name="robots" content="noindex, nofollow" />
-      </Head>
+      <SEOHead
+        title="Free PvP GTO Arena And Ranked Blitz Duels"
+        description="Compete In Free Ranked Heads-Up GTO Duels And 8-Player Blitz Brackets With Real Elo Ratings, Anti-Stall Clocks, And Verified Solver Grading On Smarter.Poker."
+        canonical="/hub/training/pvp-lobby"
+        jsonLd={PVP_LOBBY_SCHEMA}
+      />
       <UniversalHeader pageDepth={2} />
       <div className={s.shell}>
         <main className={s.page}>
@@ -1077,6 +1119,76 @@ export default function PvPLobbyPage() {
                 </div>
               </div>
             )}
+          </section>
+
+          <section
+            data-pvp-seo-guide="true"
+            className={`sd-panel ${s.panel}`}
+            aria-labelledby="pvp-guide-title"
+          >
+            <p className={s.eyebrow}>Competitive GTO Methodology</p>
+            <h2 id="pvp-guide-title" className={s.sectionTitle}>
+              Ranked PvP GTO Duels, 8-Player Blitz Brackets, And Elo Divisions
+            </h2>
+            <p className={s.copy}>
+              The Smarter.Poker PvP GTO Arena Turns Solitary Solver Study Into Head-To-Head Competitive Skill Testing With Zero Real-Money Gambling. Both Players Play The Exact Same Locked Sequence Of Verified Spots Across Heads-Up Tournaments, 6-Max 3-Bet Pots, Final Table ICM Nodes, And Hyper-Turbo Openers In NLHE, PLO4, PLO5, PLO6, Or PLO8.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 13, color: '#38BDF8', fontWeight: 700 }}>Ranked PvP GTO Duels</h3>
+                <p className={s.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                  Mint Cryptographically Signed Async Challenge Tokens Or Enter Live Auto-Pair Matchmaking. Every Spot Is Graded On The Server With Side-By-Side EV-Loss Receipts And One-Tap Instant Rematches.
+                </p>
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 13, color: '#38BDF8', fontWeight: 700 }}>8-Player Blitz Brackets &amp; Clocks</h3>
+                <p className={s.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                  Compete In Fast Elimination Brackets Governed By A Server-Enforced 10-Minute Anti-Stall Match Clock And Per-Hand Shot Clocks So Every Decision Simulates Real Table Pressure.
+                </p>
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 13, color: '#38BDF8', fontWeight: 700 }}>Elo K=32 Rating Divisions</h3>
+                <p className={s.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                  Verified Match Results Update Your Seasonal Elo Rating Using K=32 Adjustments Across Six Divisions: Bronze (Under 1,100), Silver (1,100), Gold (1,250), Platinum (1,400), Diamond (1,600), And Apex (1,800+).
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 14, color: '#E4E6EB', fontWeight: 700 }}>
+                Frequently Asked Questions
+              </h3>
+              {PVP_LOBBY_FAQS.map((faq) => (
+                <details
+                  key={faq.question}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.65)',
+                    border: '1px solid rgba(56, 189, 248, 0.2)',
+                  }}
+                >
+                  <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#E4E6EB' }}>
+                    {faq.question}
+                  </summary>
+                  <p className={s.small} style={{ margin: '8px 0 0', color: '#94a3b8', lineHeight: 1.55 }}>
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+              <Link href="/hub/training" className={`sd-button ${s.button}`}>
+                Explore All 107 GTO Training Games
+              </Link>
+              <Link href="/hub/training/daily-challenge" className={`sd-button ${s.button}`}>
+                Play Daily GTO Hand Challenge
+              </Link>
+              <Link href="/compare/best-free-gto-wizard-alternatives" className={`sd-button ${s.button}`}>
+                Compare Free GTO Wizard Alternatives
+              </Link>
+            </div>
           </section>
         </main>
       </div>
