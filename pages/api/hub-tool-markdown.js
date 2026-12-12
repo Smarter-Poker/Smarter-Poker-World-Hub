@@ -886,6 +886,54 @@ const CUSTOM_SURFACE_MARKDOWN = {
       },
     ],
   },
+  '/es/herramientas-poker': {
+    title: 'Herramientas De Poker Gratis Y Entrenador GTO | Smarter.Poker',
+    lead: 'Suite Gratuita De Herramientas De Poker En Navegador En Smarter.Poker: Calculadora De Probabilidades NLHE, PLO4, PLO5, PLO6 Y PLO8, Calculadora ICM Y PKO Bounty Malmuth-Harville, Tablas Preflop GTO 13x13, 107 Ejercicios PioSOLVER Y Clubes Sociales Privados Sin Dinero Real.',
+    sections: [
+      {
+        heading: 'Herramientas Gratuitas Incluidas',
+        bullets: [
+          '**Entrenador GTO Gratis (107 Ejercicios)**: https://smarter.poker/hub/training',
+          '**Calculadora De Probabilidades Y Equity**: https://smarter.poker/tools/poker-odds-calculator',
+          '**Calculadora ICM Y Bounties PKO**: https://smarter.poker/tools/icm-calculator',
+          '**Tablas Preflop GTO 13x13**: https://smarter.poker/tools/preflop-ranges',
+          '**Academia De Poker Gratuita (100 Lecciones)**: https://smarter.poker/hub/poker-academy',
+          '**Comparador Interactivo De Herramientas**: https://smarter.poker/compare/finder',
+        ],
+      },
+      {
+        heading: 'Versiones En Otros Idiomas',
+        bullets: [
+          '**English Tools Directory**: https://smarter.poker/tools',
+          '**Portugues (Brasil)**: https://smarter.poker/pt/ferramentas-poker',
+        ],
+      },
+    ],
+  },
+  '/pt/ferramentas-poker': {
+    title: 'Ferramentas De Poker Gratis E Treinador GTO | Smarter.Poker',
+    lead: 'Suite Gratuita De Ferramentas De Poker No Navegador Na Smarter.Poker: Calculadora De Odds E Equity Para NLHE, PLO4, PLO5, PLO6 E PLO8, Calculadora ICM E Bounty PKO Malmuth-Harville, Graficos Preflop GTO 13x13, 107 Treinos PioSOLVER E Clubes Sociais Privados Sem Dinheiro Real.',
+    sections: [
+      {
+        heading: 'Ferramentas Gratuitas Incluidas',
+        bullets: [
+          '**Treinador GTO Gratis (107 Treinos)**: https://smarter.poker/hub/training',
+          '**Calculadora De Odds E Equity**: https://smarter.poker/tools/poker-odds-calculator',
+          '**Calculadora ICM E Bounties PKO**: https://smarter.poker/tools/icm-calculator',
+          '**Graficos Preflop GTO 13x13**: https://smarter.poker/tools/preflop-ranges',
+          '**Academia De Poker Gratuita (100 Aulas)**: https://smarter.poker/hub/poker-academy',
+          '**Seletor Interativo De Ferramentas**: https://smarter.poker/compare/finder',
+        ],
+      },
+      {
+        heading: 'Versoes Em Outros Idiomas',
+        bullets: [
+          '**English Tools Directory**: https://smarter.poker/tools',
+          '**Espanol**: https://smarter.poker/es/herramientas-poker',
+        ],
+      },
+    ],
+  },
 };
 
 export function renderCustomSurfaceMarkdown(cleanPath, spec) {
