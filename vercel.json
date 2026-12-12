@@ -48,6 +48,24 @@
       ]
     },
     {
+      "source": "/commander",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(self), microphone=(self), camera=(self), display-capture=(self), payment=(self), usb=(self), serial=(self), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), autoplay=(self \"https://www.youtube-nocookie.com\" \"https://www.youtube.com\"), fullscreen=(self \"https://www.youtube-nocookie.com\" \"https://www.youtube.com\"), picture-in-picture=(self \"https://www.youtube-nocookie.com\" \"https://www.youtube.com\")"
+        }
+      ]
+    },
+    {
+      "source": "/commander/:path*",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(self), microphone=(self), camera=(self), display-capture=(self), payment=(self), usb=(self), serial=(self), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), autoplay=(self \"https://www.youtube-nocookie.com\" \"https://www.youtube.com\"), fullscreen=(self \"https://www.youtube-nocookie.com\" \"https://www.youtube.com\"), picture-in-picture=(self \"https://www.youtube-nocookie.com\" \"https://www.youtube.com\")"
+        }
+      ]
+    },
+    {
       "source": "/api/(.*)",
       "headers": [
         {
