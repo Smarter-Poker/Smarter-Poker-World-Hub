@@ -121,8 +121,11 @@ test('Bug #1 Law: every E2E spec and CI probe touching Academy sends x-academy-s
 
 test('Bug #2 Law: Academy Home flushes Course 1 and Course 2 offline completions lazily on mount and online reconnect', () => {
   const home = read('pages/hub/training/academy/index.js');
-  // Must stay dynamically imported so First-Load JS does not grow
+  // Must stay dynamically imported so First-Load JS does not grow, and must
+  // short-circuit synchronously when localStorage has no queued completions so
+  // initial /api/training/academy/progress never waits on an unneeded chunk fetch.
   assert.doesNotMatch(home, /^import [^;]*offlineCompletionQueue/m);
+  assert.match(home, /sp_academy_offline_completions_v1:/);
   assert.match(home, /import\('\.\.\/\.\.\/\.\.\/\.\.\/src\/lib\/academy\/offlineCompletionQueue\.mjs'\)/);
   assert.match(home, /courseType:\s*'course-1'/);
   assert.match(home, /courseType:\s*'course-2'/);

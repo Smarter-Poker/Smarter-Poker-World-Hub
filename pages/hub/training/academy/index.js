@@ -953,10 +953,26 @@ function AcademyForReader({
       return undefined;
     }
 
+    const hasPendingOfflineQueue = (uid) => {
+      if (!uid || typeof window === 'undefined') return false;
+      try {
+        const raw = window.localStorage.getItem(`sp_academy_offline_completions_v1:${uid}`);
+        return Boolean(raw && raw !== '[]');
+      } catch {
+        return false;
+      }
+    };
+
     const flushAllOfflineQueues = async (uid) => {
       const legacy = await flushOfflineCompletionQueue(authedFetch, uid, () => getAuthUser()?.id);
       let extraFlushed = 0;
       let latestProgress = legacy.lastProgress;
+      if (!hasPendingOfflineQueue(uid)) {
+        return {
+          flushedCount: Number(legacy.flushedCount || 0),
+          lastProgress: latestProgress,
+        };
+      }
       try {
         const { flushOfflineCompletions } = await import('../../../../src/lib/academy/offlineCompletionQueue.mjs');
         const c1 = await flushOfflineCompletions({
@@ -1022,6 +1038,8 @@ function AcademyForReader({
       }
       if (active && getAuthUser()?.id === user.id) {
         loadProgress(user);
+      } else if (active) {
+        setLoading(false);
       }
     })();
 
@@ -1041,6 +1059,14 @@ function AcademyForReader({
         const flushed = await flushOfflineCompletionQueue(authedFetch, user.id, () => getAuthUser()?.id);
         let extraFlushed = 0;
         let latestProgress = flushed.lastProgress;
+        let hasQueued = false;
+        try {
+          const raw = window.localStorage.getItem(`sp_academy_offline_completions_v1:${user.id}`);
+          hasQueued = Boolean(raw && raw !== '[]');
+        } catch {
+          hasQueued = false;
+        }
+        if (hasQueued) {
         try {
           const { flushOfflineCompletions } = await import('../../../../src/lib/academy/offlineCompletionQueue.mjs');
           const c1 = await flushOfflineCompletions({
@@ -1080,6 +1106,7 @@ function AcademyForReader({
           extraFlushed += Number(c2?.flushedCount || 0);
         } catch {
           // Leave queued items intact for retry
+        }
         }
         if (getAuthUser()?.id !== user.id) return;
         const totalFlushed = Number(flushed.flushedCount || 0) + extraFlushed;
