@@ -331,6 +331,21 @@
   font-weight: 800;
 }
 
+.quickCheckMark {
+  flex: none;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.quickCheckMark[data-choice-mark="selected"] {
+  background: radial-gradient(circle, currentColor 0 38%, transparent 42%);
+}
+
 .quickCheckOptionText {
   flex: 1 1 auto;
   min-width: 0;

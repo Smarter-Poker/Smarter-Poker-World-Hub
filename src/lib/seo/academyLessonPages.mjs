@@ -131,6 +131,30 @@ export function buildPublicLessonsIndexJsonLd() {
   ];
 }
 
+/**
+ * Loads one public quick check for a public SEO lesson topic using ONLY public
+ * Course 1 lesson content. Server-side only (used by getStaticProps/tests).
+ */
+export async function getSeoQuickCheckForTopic(topic, { lessonsById = null } = {}) {
+  const safeTopic = typeof topic === 'string' ? topic.trim() : '';
+  if (!isPublicLessonTopic(safeTopic)) return null;
+  const slotId = lessonIdForTopic(safeTopic);
+  const slot = lessonSlotForId(slotId);
+  if (!slot) return null;
+  let lesson = lessonsById ? (lessonsById[slotId] || lessonsById[safeTopic]) : null;
+  if (!lesson) {
+    const lessons = await loadPhaseLessons(slot.phaseId);
+    lesson = lessons?.[slotId] || null;
+  }
+  if (!lesson) return null;
+  const direct = deriveSeoQuickCheckFromLesson(lesson, { topic: safeTopic });
+  if (direct) return direct;
+  const authoredMod = await import('../../content/academy/activities/authored-phase-1.mjs');
+  const authoredMap = authoredMod?.AUTHORED_ACTIVITIES || authoredMod?.default || {};
+  const authored = authoredMap?.[safeTopic] || authoredMap?.[slotId] || null;
+  return deriveSeoQuickCheckFromLesson(lesson, { topic: safeTopic, authoredActivities: authored });
+}
+
 /** Everything one public lesson page renders, or null for a topic without a public page. */
 export async function buildPublicLessonPage(topic) {
   if (!isPublicLessonTopic(topic)) return null;

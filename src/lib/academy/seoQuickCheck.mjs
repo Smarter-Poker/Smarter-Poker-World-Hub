@@ -243,37 +243,3 @@ export function evaluateSeoQuickCheckAnswer(quickCheck, selectedIndex) {
     explanation,
   };
 }
-
-/**
- * Loads one public quick check for a public SEO lesson topic using ONLY public
- * Course 1 lesson content (never any *.server.* private assessment bank).
- * Returns null for unknown or non-public topics.
- */
-export async function getSeoQuickCheckForTopic(topic, { lessonsById = null } = {}) {
-  const safeTopic = cleanText(topic);
-  if (!safeTopic) return null;
-
-  const [{ isPublicLessonTopic }, { lessonIdForTopic }] = await Promise.all([
-    import('../../content/academy/lessonSeo.mjs'),
-    import('../../content/academy/lessonRegistry.mjs'),
-  ]);
-
-  if (!isPublicLessonTopic(safeTopic)) return null;
-  const slotId = lessonIdForTopic(safeTopic);
-  if (!slotId) return null;
-
-  let lesson = lessonsById ? (lessonsById[slotId] || lessonsById[safeTopic]) : null;
-  if (!lesson) {
-    const { PHASE_1_LESSONS } = await import('../../content/academy/phases/phase1.js');
-    lesson = PHASE_1_LESSONS?.[slotId] || PHASE_1_LESSONS?.[safeTopic] || null;
-  }
-  if (!lesson) return null;
-
-  const direct = deriveSeoQuickCheckFromLesson(lesson, { topic: safeTopic });
-  if (direct) return direct;
-
-  const authoredMod = await import('../../content/academy/activities/authored-phase-1.mjs');
-  const authoredMap = authoredMod?.AUTHORED_ACTIVITIES || authoredMod?.default || {};
-  const authored = authoredMap?.[safeTopic] || authoredMap?.[slotId] || null;
-  return deriveSeoQuickCheckFromLesson(lesson, { topic: safeTopic, authoredActivities: authored });
-}

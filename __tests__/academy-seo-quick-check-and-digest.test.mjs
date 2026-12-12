@@ -22,12 +22,11 @@ import ts from 'typescript';
 
 import { PUBLIC_LESSON_TOPICS } from '../src/content/academy/lessonSeo.mjs';
 import { AUTHORED_ACTIVITIES } from '../src/content/academy/activities/authored-phase-1.mjs';
-import { buildPublicLessonPage } from '../src/lib/seo/academyLessonPages.mjs';
+import { buildPublicLessonPage, getSeoQuickCheckForTopic } from '../src/lib/seo/academyLessonPages.mjs';
 import {
   OPTION_LETTERS,
   deriveSeoQuickCheckFromLesson,
   evaluateSeoQuickCheckAnswer,
-  getSeoQuickCheckForTopic,
   normalizeSeoQuickCheck,
   normalizeSeoQuickCheckCardList,
 } from '../src/lib/academy/seoQuickCheck.mjs';
@@ -173,14 +172,6 @@ function loadPublicLessonPartsComponent() {
       fileName: path.join(ROOT, rel),
     }).outputText;
 
-  const choiceMarkMod = { exports: {} };
-  vm.runInNewContext(transpile('src/components/training/academy/AcademyChoiceMark.jsx'), {
-    require: (spec) => (spec === 'react' ? React : require(spec)),
-    module: choiceMarkMod,
-    exports: choiceMarkMod.exports,
-    React,
-  });
-
   const cssProxy = new Proxy({}, { get: (_, prop) => String(prop) });
   const MockLink = ({ href, className, children, ...rest }) =>
     React.createElement('a', { href, className, ...rest }, children);
@@ -192,7 +183,6 @@ function loadPublicLessonPartsComponent() {
       if (spec === 'next/link') return { __esModule: true, default: MockLink };
       if (spec.endsWith('AcademyPublicLesson.module.css')) return { __esModule: true, default: cssProxy };
       if (spec.endsWith('cardAccessibleName.mjs')) return cardAccessibleName;
-      if (spec.endsWith('AcademyChoiceMark')) return choiceMarkMod.exports;
       if (spec.endsWith('seoQuickCheck.mjs')) return seoQuickCheck;
       return require(spec);
     },
@@ -247,13 +237,17 @@ test('public lesson page wiring, #SmarterDesign palette, WCAG AA contrast, touch
   assert.match(pageSrc, /<SeoQuickCheckCard\s+key=\{lesson\.topic\}/);
   assert.doesNotMatch(pageSrc, /<details className=\{styles\.check\}>/);
 
-  // Interactive controls & accessibility in component source
+  // Interactive controls & accessibility in component source, with zero shared Academy chunk coupling
+  const helperSrc = read('src/lib/academy/seoQuickCheck.mjs');
+  assert.doesNotMatch(helperSrc, /\bimport\b|\brequire\s*\(/, 'seoQuickCheck.mjs must remain pure with zero module imports');
+  assert.doesNotMatch(partsSrc, /AcademyChoiceMark/, 'AcademyPublicLessonParts.jsx must not pull shared AcademyChoiceMark into client splitChunks');
   assert.match(partsSrc, /Quick Check · Test What You Just Read/);
   assert.match(partsSrc, /Continue To The Full Interactive Lesson/);
   assert.match(partsSrc, /Reset Question/);
   assert.match(partsSrc, /aria-pressed=\{isSelected\}/);
   assert.match(partsSrc, /role="status"[\s\S]{0,60}aria-live="polite"/);
-  assert.match(partsSrc, /<AcademyChoiceMark selected=\{isSelected\} \/>/);
+  assert.match(partsSrc, /data-choice-mark=\{isSelected \? 'selected' : 'open'\}/);
+  assert.match(cssSrc, /\.quickCheckMark\[data-choice-mark="selected"\]\s*\{[^}]*radial-gradient/);
 
   // Zero emojis, zero $<digit>, zero ~<digit>, zero em/en dashes in JSX/CSS
   for (const [label, src] of [

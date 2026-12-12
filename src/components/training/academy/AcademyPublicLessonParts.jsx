@@ -8,7 +8,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import styles from './AcademyPublicLesson.module.css';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
-import AcademyChoiceMark from './AcademyChoiceMark';
 import {
   OPTION_LETTERS,
   evaluateSeoQuickCheckAnswer,
@@ -121,7 +120,11 @@ export function SeoQuickCheckCard({ quickCheck, interactiveHref = '/hub/poker-ac
               data-outcome={outcome}
               onClick={() => setSelectedIndex(index)}
             >
-              <AcademyChoiceMark selected={isSelected} />
+              <span
+                aria-hidden="true"
+                data-choice-mark={isSelected ? 'selected' : 'open'}
+                className={styles.quickCheckMark}
+              />
               <span className={styles.quickCheckLetter} aria-hidden="true">
                 {letter}
               </span>
