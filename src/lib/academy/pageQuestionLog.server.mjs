@@ -5,15 +5,20 @@
  * see which reader pages confuse people (admin: Top Questions By Page).
  *
  * NO PERSONAL DATA. A row holds only: the lesson id, the reader page index,
- * the question text (emails, phone numbers and links removed, then cut to
- * QUESTION_MAX_CHARS), whether the tutor found an answer, the kind of answer,
- * and the time. Never a user id, email, name, IP address or session.
+ * the question text (emails, links, @handles and phone numbers removed, then
+ * cut to QUESTION_MAX_CHARS), whether the tutor found an answer, the kind of
+ * answer, and the time. Never a user id, email, name, IP address or session.
+ * Rows older than PAGE_QUESTION_RETENTION_DAYS (90 days) are pruned in bounded
+ * batches via pruneOldPageQuestions.
  * Table: public.academy_page_questions (service role only, RLS on, no
  * policies; migration 20261211142646_academy_page_questions.sql).
  * ===========================================================================
  */
 
 export const QUESTION_MAX_CHARS = 160;
+export const PAGE_QUESTION_RETENTION_DAYS = 90;
+export const PRUNE_BATCH_LIMIT = 500;
+export const PRUNE_ID_CHUNK = 100;
 export const PAGE_QUESTION_KINDS = Object.freeze(['specific', 'page', 'lesson_summary', 'none']);
 const ANSWERED_KINDS = new Set(['specific', 'page']);
 const LESSON_ID = /^(?:lesson-[1-5]-[1-4]-[1-5]|lesson-c2-[a-d]-[1-5])$/;
@@ -21,17 +26,21 @@ const LOG_TIMEOUT_MS = 1500;
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const URL_LIKE = /\b(?:https?:\/\/|www\.)\S+/gi;
+// Social handles (@name, @first.last, @poker_pro) scrubbed after emails and
+// links so addresses like foo@bar.com become [email] and URLs become [link].
+const HANDLE = /\B@[a-zA-Z0-9_.-]{2,32}\b/g;
 // Phone numbers as people type them (555-123-4567, (555) 123 4567,
 // +44 20 7946 0958) and any run of nine or more digits. Poker numbers such as
 // "2,000 / 100" or "30 big blinds" stay readable.
 const PHONE = /(?:\+\d{1,3}[\s.-]?)?\b\(?\d{2,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|\(\d{3}\)\s?\d{3}[\s.-]?\d{4}\b|\+?\b\d{9,}\b/g;
 
-/** The question as it may be stored: no emails, phone numbers or links, one line, bounded. */
+/** The question as it may be stored: no emails, links, @handles or phone numbers, one line, bounded. */
 export function scrubQuestionText(text) {
   // Bounded first, so a very long message costs nothing to scrub.
   const cleaned = String(text ?? '').slice(0, 1000)
     .replace(EMAIL, '[email]')
     .replace(URL_LIKE, '[link]')
+    .replace(HANDLE, '[handle]')
     .replace(PHONE, '[number]')
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -94,6 +103,93 @@ export function queuePageQuestionLog(getSupabase, row, { defer, timeoutMs } = {}
   } catch (err) {
     console.warn('[AcademyPageQuestions] not queued:', err?.message || err);
     return false;
+  }
+}
+
+async function runWithTimeout(buildPromise, timeoutMs) {
+  let timer;
+  try {
+    const query = Promise.resolve(buildPromise());
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), timeoutMs);
+    });
+    return (await Promise.race([query, timeout])) || {};
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Deletes expired rows from public.academy_page_questions older than
+ * `retentionDays` (default 90) in one bounded pass. Never throws and never
+ * holds its caller open past `timeoutMs` per step.
+ */
+export async function pruneOldPageQuestions(
+  supabase,
+  {
+    retentionDays = PAGE_QUESTION_RETENTION_DAYS,
+    now = Date.now(),
+    batchLimit = PRUNE_BATCH_LIMIT,
+    timeoutMs = LOG_TIMEOUT_MS,
+  } = {},
+) {
+  if (!supabase || typeof supabase.from !== 'function') {
+    return { ok: false, deleted: 0, cutoffIso: null, truncated: false };
+  }
+  const days = Number.isFinite(Number(retentionDays))
+    ? Math.max(1, Math.min(3650, Math.floor(Number(retentionDays))))
+    : PAGE_QUESTION_RETENTION_DAYS;
+  const rawNow = now instanceof Date ? now.getTime() : Number(now);
+  const nowMs = Number.isFinite(rawNow) ? rawNow : Date.now();
+  const limit = Number.isFinite(Number(batchLimit))
+    ? Math.max(1, Math.min(1000, Math.floor(Number(batchLimit))))
+    : PRUNE_BATCH_LIMIT;
+  const cutoffIso = new Date(nowMs - days * 86_400_000).toISOString();
+
+  try {
+    const { data: expiredRows, error: selectErr } = await runWithTimeout(
+      () => supabase
+        .from('academy_page_questions')
+        .select('id')
+        .lt('created_at', cutoffIso)
+        .order('created_at', { ascending: true })
+        .limit(limit),
+      timeoutMs,
+    );
+    if (selectErr) {
+      console.warn('[AcademyPageQuestions] prune read skipped:', selectErr.code || selectErr.message);
+      return { ok: false, deleted: 0, cutoffIso, truncated: false };
+    }
+    const ids = (Array.isArray(expiredRows) ? expiredRows : [])
+      .map((row) => row?.id)
+      .filter((id) => id !== null && id !== undefined);
+    if (ids.length === 0) {
+      return { ok: true, deleted: 0, cutoffIso, truncated: false };
+    }
+
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += PRUNE_ID_CHUNK) {
+      const idChunk = ids.slice(i, i + PRUNE_ID_CHUNK);
+      const { data: removedRows, error: deleteErr } = await runWithTimeout(
+        () => supabase
+          .from('academy_page_questions')
+          .delete()
+          // in-list: bounded by PRUNE_ID_CHUNK (100)
+          .in('id', idChunk)
+          .select('id'),
+        timeoutMs,
+      );
+      if (deleteErr) {
+        console.warn('[AcademyPageQuestions] prune delete skipped:', deleteErr.code || deleteErr.message);
+        return { ok: false, deleted, cutoffIso, truncated: true };
+      }
+      deleted += Array.isArray(removedRows) ? removedRows.length : idChunk.length;
+    }
+
+    return { ok: true, deleted, cutoffIso, truncated: ids.length >= limit };
+  } catch (err) {
+    console.warn('[AcademyPageQuestions] prune skipped:', err?.message || err);
+    return { ok: false, deleted: 0, cutoffIso, truncated: false };
   }
 }
 

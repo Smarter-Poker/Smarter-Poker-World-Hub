@@ -889,6 +889,61 @@ export default function PokerRoomComparePage({
               })}
             </section>
           )}
+          {compareMode === 'tournaments' && (() => {
+            const topPair = enrichedVenues
+              .filter((item) => Array.isArray(item.tourneys) && item.tourneys.length > 0)
+              .slice(0, 2)
+              .map((item) => ({
+                venueName: item.v.name,
+                t: item.tourneys[0],
+                grade: gradeTournamentStructure(item.tourneys[0]),
+                cover: computeEntriesToCover(item.tourneys[0]?.guaranteed, item.tourneys[0]?.buy_in),
+                stack: computeStartingStackBBs(item.tourneys[0]?.starting_stack ?? item.tourneys[0]?.starting_chips),
+              }));
+            if (topPair.length < 2) return null;
+            const [a, b] = topPair;
+            return (
+              <section
+                aria-label="Head To Head Tournament Comparison"
+                data-testid="compare-h2h-tournaments"
+                style={{
+                  margin: '18px 0',
+                  padding: '16px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: 'rgba(15, 23, 42, 0.88)',
+                  color: '#f8fafc',
+                }}
+              >
+                <h2 style={{ margin: '0 0 10px', fontSize: '16px', fontWeight: 800, color: '#ffffff' }}>
+                  Head-To-Head Top Daily Tournament Matchup
+                </h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+                  {[a, b].map((side, i) => {
+                    const other = i === 0 ? b : a;
+                    const gtdWinner = (Number(side.t.guaranteed) || 0) > (Number(other.t.guaranteed) || 0);
+                    const gradeWinner = (side.grade?.score || 0) > (other.grade?.score || 0);
+                    const buyinWinner = (Number(side.t.buy_in) || 999999) < (Number(other.t.buy_in) || 999999);
+                    return (
+                      <div key={side.venueName} style={{ padding: '12px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)', border: '1px solid rgba(148, 163, 184, 0.25)' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#7dd3fc' }}>{side.venueName}</div>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: '#ffffff', margin: '4px 0 8px' }}>
+                          {side.t.tournament_name || side.t.name || 'Daily Tournament'}
+                        </div>
+                        <div style={{ fontSize: '13px', color: '#cbd5e1', lineHeight: 1.6 }}>
+                          <div>Buy-In: <strong>{side.t.buy_in ? `$${Number(side.t.buy_in).toLocaleString()}` : 'TBD'}</strong>{buyinWinner ? ' (Lower)' : ''}</div>
+                          <div>Guarantee: <strong>{side.t.guaranteed ? `$${Number(side.t.guaranteed).toLocaleString()}` : 'Not Listed'}</strong>{gtdWinner ? ' (Higher)' : ''}</div>
+                          <div>Structure: <strong>{side.grade?.label || 'Standard'}</strong>{gradeWinner ? ' (Deeper)' : ''}</div>
+                          {side.stack && <div>Starting Stack: <strong>{side.stack.bbs} BB</strong></div>}
+                          {side.cover && <div>Entries To Cover: <strong>{side.cover.entries}</strong></div>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
           <RakeCostCalculator />
           <RoadTripCorridorPlanner venues={catalog.length > 0 ? catalog : selectedVenues} />
         </div>
