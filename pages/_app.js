@@ -1062,11 +1062,20 @@ export default function App({ Component, pageProps }) {
     resolvedPath.startsWith('/hub/magazine/print/') ||
     resolvedPath === '/hub/magazine/table-tent' ||
     resolvedPath.startsWith('/hub/magazine/table-tent/');
+  const isTvDisplayRoute =
+    router.pathname === '/display/[slug]' ||
+    resolvedPath === '/display' ||
+    resolvedPath.startsWith('/display/');
+  const isTvDisplayPreview =
+    isTvDisplayRoute &&
+    (router.query?.preview === '1' ||
+      router.query?.preview === 'true' ||
+      /[?&]preview=(?:1|true)(?:&|#|$)/i.test(router.asPath || ''));
   const suppressWorldFooterOnMarketplaceStore =
     MARKETPLACE_PAGE_OWNED_FOOTER_ROUTES.has(resolvedPath) ||
     MARKETPLACE_PAGE_OWNED_FOOTER_ROUTES.has(router.pathname);
   const bottomNavRouteConfig =
-    isClubArenaRoute || suppressWorldFooterOnMarketplaceStore || isPrintProofRoute
+    isTvDisplayRoute || isClubArenaRoute || suppressWorldFooterOnMarketplaceStore || isPrintProofRoute
       ? null
       : bottomNavRoutes[router.pathname] || null;
   // All five Marketplace storefronts own an in-flow commerce footer instead of
@@ -1075,7 +1084,7 @@ export default function App({ Component, pageProps }) {
   // normalization remain active on those routes.
   const routeWorldFooterConfig = isClubArenaRoute ? null : resolveWorldFooter(resolvedPath);
   const worldCopyWorldId = routeWorldFooterConfig?.id || (isStandaloneAcademyPage(resolvedPath) ? 'training' : null);
-  const bottomNavConfig = suppressWorldFooterOnMarketplaceStore
+  const bottomNavConfig = suppressWorldFooterOnMarketplaceStore || isTvDisplayRoute
     ? null
     : routeWorldFooterConfig || (bottomNavRouteConfig ? getFallbackFooter() : null);
   const [isEmbedded, setIsEmbedded] = useState(false);
@@ -1144,7 +1153,7 @@ export default function App({ Component, pageProps }) {
     (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
     (router.pathname === '/hub/training/academy/exam/[examId]' && /\/(?:(?:testout-)?course-\d+-\d+|phase-\d+|capstone)$/.test(resolvedPath));
   const showBottomNav = Boolean(
-    !isAcademyLessonReader && !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
+    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
   );
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
@@ -1210,7 +1219,11 @@ export default function App({ Component, pageProps }) {
                 (_app, not _document). */}
             <meta
               name="viewport"
-              content="width=device-width, initial-scale=1, viewport-fit=cover"
+              content={
+                isTvDisplayRoute && !isTvDisplayPreview
+                  ? 'width=1920, viewport-fit=cover'
+                  : 'width=device-width, initial-scale=1, viewport-fit=cover'
+              }
             />
             {defaultCanonical && <link key="canonical" rel="canonical" href={defaultCanonical} />}
             {/* These defaults must live inside next/head. _document metadata
@@ -1332,7 +1345,7 @@ export default function App({ Component, pageProps }) {
                           <ActiveIdentityProvider>
                             <CallProvider>
                             <WorldThemeProvider>
-                              {!isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
                                 <HubErrorBoundary name="Guest Conversion Bar" fallback={<></>}>
                                   <GuestConversionBar />
                                   <SmarterQuickSignupSheet />
@@ -1361,19 +1374,19 @@ export default function App({ Component, pageProps }) {
                                   </div>
                                 ) : isOperatorConsole ? (
                                   <OperatorConsoleShell>
-                                    {hubPageNeedsHeader && <UniversalHeader />}
+                                    {hubPageNeedsHeader && !isTvDisplayRoute && <UniversalHeader />}
                                     <Component {...pageProps} />
                                   </OperatorConsoleShell>
                                 ) : (
                                   <>
-                                    {hubPageNeedsHeader && <UniversalHeader />}
+                                    {hubPageNeedsHeader && !isTvDisplayRoute && <UniversalHeader />}
                                     {renderWithPageLayout(<Component {...pageProps} />)}
                                   </>
                                 )}
                               </PageErrorBoundary>
-                              {!isAcademyLessonReader && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
-                              {!isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
-                              {!isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer
                                   config={bottomNavConfig}
@@ -1390,72 +1403,84 @@ export default function App({ Component, pageProps }) {
                               {/* Mobile foundation (Phase 0a): one offline pill for
                                   every route. SSR-safe (renders null until the
                                   browser reports offline after hydration). */}
-                              <HubErrorBoundary name="Offline Bar" fallback={<></>}>
-                                <OfflineBar />
-                              </HubErrorBoundary>
+                              {!isTvDisplayRoute && (
+                                <HubErrorBoundary name="Offline Bar" fallback={<></>}>
+                                  <OfflineBar />
+                                </HubErrorBoundary>
+                              )}
                               <HubErrorBoundary name="Newsletter Capture" fallback={<></>}>
-                                {!isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
+                                {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
                               </HubErrorBoundary>
                               {/* Page tutorials (Dan 2026-09-03): one provider for
                                   every route; the prompt, the tour and the
                                   hamburger "Page Tutorial" row all read from
                                   src/tutorials/index.js. */}
                               <HubErrorBoundary name="Page Tutorial" fallback={<></>}>
-                                {!isPrintProofRoute && <TutorialProvider />}
+                                {!isTvDisplayRoute && !isPrintProofRoute && <TutorialProvider />}
                               </HubErrorBoundary>
-                              <HubErrorBoundary name="Celebrations" fallback={<></>}>
-                                <CelebrationManager />
-                              </HubErrorBoundary>
-                              <HubErrorBoundary name="Diamond Toast" fallback={<></>}>
-                                <DiamondToast />
-                              </HubErrorBoundary>
-                              <HubErrorBoundary name="Toast Container" fallback={<></>}>
-                                <ToastContainer />
-                              </HubErrorBoundary>
-                              {/* The full-screen notifications popup, and the other
-                                  pages that open the same way. Dan, 2026-09-02: "IT
-                                  SHOULD CREATE A 'FULL SCREEN POP UP' SO YOU STAY ON
-                                  THE PAGE YOU WERE ON... INSIDE THE WORLD HUB, CLUB
-                                  ARENA AND CLUB COMMANDER PAGES." Mounted here rather
-                                  than in UniversalHeader because that header is
-                                  rendered per-page and Commander never renders it, so
-                                  a header-owned overlay was unopenable from most of
-                                  the doors that lead to it. Renders null until
-                                  something calls the store. */}
-                              <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
-                                <GlobalPageOverlay />
-                              </HubErrorBoundary>
+                              {!isTvDisplayRoute && (
+                                <>
+                                  <HubErrorBoundary name="Celebrations" fallback={<></>}>
+                                    <CelebrationManager />
+                                  </HubErrorBoundary>
+                                  <HubErrorBoundary name="Diamond Toast" fallback={<></>}>
+                                    <DiamondToast />
+                                  </HubErrorBoundary>
+                                  <HubErrorBoundary name="Toast Container" fallback={<></>}>
+                                    <ToastContainer />
+                                  </HubErrorBoundary>
+                                  {/* The full-screen notifications popup, and the other
+                                      pages that open the same way. Dan, 2026-09-02: "IT
+                                      SHOULD CREATE A 'FULL SCREEN POP UP' SO YOU STAY ON
+                                      THE PAGE YOU WERE ON... INSIDE THE WORLD HUB, CLUB
+                                      ARENA AND CLUB COMMANDER PAGES." Mounted here rather
+                                      than in UniversalHeader because that header is
+                                      rendered per-page and Commander never renders it, so
+                                      a header-owned overlay was unopenable from most of
+                                      the doors that lead to it. Renders null until
+                                      something calls the store. */}
+                                  <HubErrorBoundary name="Global Page Overlay" fallback={<></>}>
+                                    <GlobalPageOverlay />
+                                  </HubErrorBoundary>
+                                </>
+                              )}
                               <ToastProvider>
-                                {!isPrintProofRoute && (
+                                {!isTvDisplayRoute && !isPrintProofRoute && (
                                   <HubErrorBoundary name="Notification Prompt" fallback={<></>}>
                                     {automaticPlayerWrites && <GlobalNotificationPrompt />}
                                   </HubErrorBoundary>
                                 )}
                                 <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
                                   <ServiceWorkerUpdater />
-                                  {!isPrintProofRoute && (
+                                  {!isTvDisplayRoute && !isPrintProofRoute && (
                                     <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
                                   )}
                                 </HubErrorBoundary>
-                                <HubErrorBoundary name="Proactive Help" fallback={<></>}>
-                                  <ProactiveHelp
-                                    onAccept={() => {
-                                      // Open Jarvis when user accepts help
-                                      if (typeof window !== 'undefined') {
-                                        window.dispatchEvent(new CustomEvent('open-jarvis'));
-                                      }
-                                    }}
-                                    onDismiss={() => {
-                                      console.log('[ProactiveHelp] User dismissed help prompt');
-                                    }}
-                                  />
-                                </HubErrorBoundary>
-                                <HubErrorBoundary name="Jarvis Panel" fallback={<></>}>
-                                  <DeferredJarvisPanel isOpen={isJarvisOpen} onClose={onJarvisClose} />
-                                </HubErrorBoundary>
-                                <HubErrorBoundary name="Global PiP Manager" fallback={<></>}>
-                                  <GlobalPiPManager />
-                                </HubErrorBoundary>
+                                {!isTvDisplayRoute && (
+                                  <HubErrorBoundary name="Proactive Help" fallback={<></>}>
+                                    <ProactiveHelp
+                                      onAccept={() => {
+                                        // Open Jarvis when user accepts help
+                                        if (typeof window !== 'undefined') {
+                                          window.dispatchEvent(new CustomEvent('open-jarvis'));
+                                        }
+                                      }}
+                                      onDismiss={() => {
+                                        console.log('[ProactiveHelp] User dismissed help prompt');
+                                      }}
+                                    />
+                                  </HubErrorBoundary>
+                                )}
+                                {!isTvDisplayRoute && (
+                                  <HubErrorBoundary name="Jarvis Panel" fallback={<></>}>
+                                    <DeferredJarvisPanel isOpen={isJarvisOpen} onClose={onJarvisClose} />
+                                  </HubErrorBoundary>
+                                )}
+                                {!isTvDisplayRoute && (
+                                  <HubErrorBoundary name="Global PiP Manager" fallback={<></>}>
+                                    <GlobalPiPManager />
+                                  </HubErrorBoundary>
+                                )}
 
                                 <HubErrorBoundary name="Global Error Catcher" fallback={<></>}>
                                   <GlobalErrorCatcher />
@@ -1464,14 +1489,14 @@ export default function App({ Component, pageProps }) {
                                   <ChunkLoadRecovery />
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Welcome Modal" fallback={<></>}>
-                                  {!isPrintProofRoute && <WelcomeModalGate />}
+                                  {!isTvDisplayRoute && !isPrintProofRoute && <WelcomeModalGate />}
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Easter Egg Watcher" fallback={<></>}>
-                                  {automaticPlayerWrites && <EasterEggWatcher />}
+                                  {!isTvDisplayRoute && automaticPlayerWrites && <EasterEggWatcher />}
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat />}
-                                  {automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
+                                  {!isTvDisplayRoute && automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>
