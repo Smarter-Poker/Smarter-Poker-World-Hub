@@ -1615,3 +1615,4 @@ import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
 import './independent-security-review.test.mjs';
+import './academy-w3-program-health-analytics.test.mjs';
