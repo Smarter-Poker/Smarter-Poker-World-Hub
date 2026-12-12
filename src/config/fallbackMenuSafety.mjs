@@ -30,19 +30,7 @@ export const ACCOUNT_SETTINGS_HREF = '/hub/settings?section=account';
 export const isAccountSettingsHref = (href) =>
   typeof href === 'string' && href.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/hub/settings';
 
-/*
- * INSTALL APP LIVES AT THE TOP OF EVERY DRAWER, UNDER THE SEARCH BAR
- * (Dan, 2026-12-12). HamburgerMenu renders INSTALL_APP_MENU_ROW directly, so
- * any legacy /hub/install row inside a menu config or bottomLinks is stripped
- * here to avoid rendering a duplicate row at the bottom.
- */
-export const INSTALL_APP_HREF = '/hub/install';
-
-export const isInstallAppHref = (href) =>
-  typeof href === 'string' && href.split(/[?#]/, 1)[0].replace(/\/+$/, '') === INSTALL_APP_HREF;
-
 const routesToAccountSettings = (item) => isAccountSettingsHref(item?.href);
-const routesToInstallApp = (item) => isInstallAppHref(item?.href);
 
 export function enforceAccountSettingsEntry(config = {}) {
   const source = config || {};
@@ -94,19 +82,19 @@ const sanitizeMenuConfig = (rawConfig, allowPageHandlers) => {
   const candidates = (Array.isArray(source.menuItems) ? source.menuItems : [])
     .map((item) => {
       if (!item || typeof item !== 'object') return null;
-      if (item.type === 'navigation') return hasHref(item) && !routesToInstallApp(item) ? item : null;
+      if (item.type === 'navigation') return hasHref(item) ? item : null;
       if (item.type === 'action') return allowsAction(item) ? item : null;
       if (item.type === 'toggle') {
         return allowPageHandlers && hasHandler(item.onChange) ? item : null;
       }
       if (item.type === 'grid') {
         const items = (Array.isArray(item.items) ? item.items : []).filter(
-          (gridItem) => !routesToInstallApp(gridItem) && (hasHref(gridItem) || allowsAction(gridItem))
+          (gridItem) => hasHref(gridItem) || allowsAction(gridItem)
         );
         return items.length > 0 ? { ...item, items } : null;
       }
       if (item.type === 'section' || item.type === 'divider') return item;
-      return hasHref(item) && !routesToInstallApp(item) ? item : null;
+      return hasHref(item) ? item : null;
     })
     .filter(Boolean);
 
@@ -114,7 +102,7 @@ const sanitizeMenuConfig = (rawConfig, allowPageHandlers) => {
     if (item.type !== 'section') return true;
     for (let cursor = index + 1; cursor < candidates.length; cursor += 1) {
       const next = candidates[cursor];
-      if (next.type === 'section' || next.type === 'divider') return false;
+      if (next.type === 'section') return false;
       if (isContent(next)) return true;
     }
     return false;
@@ -134,7 +122,7 @@ const sanitizeMenuConfig = (rawConfig, allowPageHandlers) => {
   });
 
   const bottomLinks = (Array.isArray(source.bottomLinks) ? source.bottomLinks : [])
-    .filter((item) => !routesToInstallApp(item) && (hasHref(item) || allowsAction(item)));
+    .filter((item) => hasHref(item) || allowsAction(item));
 
   return { ...source, menuItems, bottomLinks };
 };
