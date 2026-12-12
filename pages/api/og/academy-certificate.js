@@ -14,8 +14,9 @@
  * printed on the image come from the database, not from URL parameters. When
  * that read fails the image uses the parameters and prints no counts.
  *
- * House style: #SMARTERDESIGN (square metallic geometry, navy/chrome/cyan/emerald,
- * zero banned gold/amber/purple hexes, zero em/en dashes, every element display:'flex').
+ * House style: #SMARTERDESIGN (square metallic geometry, ink navy with ice and
+ * silver inks, Title Case labels; no green, gold, amber or purple since the
+ * owner's 2026-12-11 correction; zero em/en dashes, every element display:'flex').
  */
 import { ImageResponse } from '@vercel/og';
 import { getCourseById, getPhaseById } from '../../../src/content/academy/curriculum.js';
@@ -26,40 +27,40 @@ export const config = { runtime: 'edge' };
 
 const MILESTONE_META = {
   'phase-1': {
-    eyebrow: 'PHASE 1 BOSS EXAM PASSED',
-    title: 'TABLE BASICS & RULES MASTER',
+    eyebrow: 'Phase 1 Boss Exam Passed',
+    title: 'Table Basics & Rules Master',
     subtitle: 'Mastered Hand Rankings, Kicker Tie-Breakers, Betting Mechanics, And 6-Max/9-Max Seat Positions.',
-    badge: 'PHASE 1 CLEARED',
+    badge: 'Phase 1 Cleared',
   },
   'phase-2': {
-    eyebrow: 'PHASE 2 BOSS EXAM PASSED',
-    title: 'CASINO ETIQUETTE & LINGO PRO',
+    eyebrow: 'Phase 2 Boss Exam Passed',
+    title: 'Casino Etiquette & Lingo Pro',
     subtitle: 'Mastered 120+ Table Lingo Terms, TDA Floor Rulings, Verbal Action Protection, And Live Cardroom Survival.',
-    badge: 'PHASE 2 CLEARED',
+    badge: 'Phase 2 Cleared',
   },
   'phase-3': {
-    eyebrow: 'PHASE 3 BOSS EXAM PASSED',
-    title: 'PREFLOP & POKER MATH STRATEGIST',
+    eyebrow: 'Phase 3 Boss Exam Passed',
+    title: 'Preflop & Poker Math Strategist',
     subtitle: 'Mastered Opening Ranges By Seat, Facing 3-Bets, Pot Odds, Outs, And The Rule Of 4 And 2.',
-    badge: 'PHASE 3 CLEARED',
+    badge: 'Phase 3 Cleared',
   },
   'phase-4': {
-    eyebrow: 'PHASE 4 BOSS EXAM PASSED',
-    title: 'POSTFLOP MULTI-STREET ARCHITECT',
+    eyebrow: 'Phase 4 Boss Exam Passed',
+    title: 'Postflop Multi-Street Architect',
     subtitle: 'Mastered Flop Board Textures, SPR Commitment, Continuation Betting, Turn Barrels, And River Value.',
-    badge: 'PHASE 4 CLEARED',
+    badge: 'Phase 4 Cleared',
   },
   'phase-5': {
-    eyebrow: 'PHASE 5 BOSS EXAM PASSED',
-    title: 'EXPLOITS, BANKROLL & PLO FINISHER',
+    eyebrow: 'Phase 5 Boss Exam Passed',
+    title: 'Exploits, Bankroll & PLO Finisher',
     subtitle: 'Mastered Archetype Exploits, Tilt Control, Variance Math, And Pot-Limit Omaha Transition Rules.',
-    badge: 'PHASE 5 CLEARED',
+    badge: 'Phase 5 Cleared',
   },
   'felt-lab-champion': {
-    eyebrow: 'THE FELT LAB TIER 5 MASTERED',
-    title: 'FELT LAB CHAMPION',
+    eyebrow: 'The Felt Lab Tier 5 Mastered',
+    title: 'Felt Lab Champion',
     subtitle: 'Cleared Tier 5 Training-Wheels-Off 6-Max Practice Table With 80%+ Decision Accuracy Against All 4 Archetypes.',
-    badge: 'FELT LAB CHAMPION',
+    badge: 'Felt Lab Champion',
   },
 };
 
@@ -102,7 +103,7 @@ export default async function handler(req) {
       const challengerName = cleanText(creatorParam, 32, 'Academy Challenger');
       const duelCode = DUEL_CODE_RE.test(duelParam) ? normalizeDuelCode(duelParam) : '';
       const duelSeed = cleanText(url.searchParams.get('seed'), 18, '').toUpperCase();
-      const modeBadge = duelMode === 'floor' ? 'TDA FLOOR DUEL' : 'SHOWDOWN JUDGE DUEL';
+      const modeBadge = duelMode === 'floor' ? 'TDA Floor Duel' : 'Showdown Judge Duel';
 
       return new ImageResponse(
         (
@@ -117,9 +118,9 @@ export default async function handler(req) {
               backgroundColor: '#040D18',
               backgroundImage:
                 'linear-gradient(135deg, #06101F 0%, #0B1220 55%, #061828 100%)',
-              color: '#F8FAFC',
+              color: '#f2f7ff',
               fontFamily: 'Inter, system-ui, sans-serif',
-              border: '2px solid #00D4FF',
+              border: '2px solid #74dfff',
             }}
           >
             {/* Top Header Bar */}
@@ -128,7 +129,7 @@ export default async function handler(req) {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                borderBottom: '1px solid rgba(56, 189, 248, 0.3)',
+                borderBottom: '1px solid rgba(134, 218, 255, 0.3)',
                 paddingBottom: '18px',
               }}
             >
@@ -140,9 +141,9 @@ export default async function handler(req) {
                     justifyContent: 'center',
                     width: '44px',
                     height: '44px',
-                    backgroundColor: 'rgba(0, 212, 255, 0.14)',
-                    border: '1px solid #00D4FF',
-                    color: '#00D4FF',
+                    backgroundColor: 'rgba(116, 223, 255, 0.14)',
+                    border: '1px solid #74dfff',
+                    color: '#74dfff',
                     fontSize: '20px',
                     fontWeight: 900,
                   }}
@@ -156,21 +157,21 @@ export default async function handler(req) {
                       fontSize: '14px',
                       fontWeight: 800,
                       letterSpacing: '0.16em',
-                      color: '#38BDF8',
+                      color: '#86daff',
                     }}
                   >
-                    SMARTER.POKER POKER ACADEMY
+                    Smarter.Poker Poker Academy
                   </div>
                   <div
                     style={{
                       display: 'flex',
                       fontSize: '20px',
                       fontWeight: 900,
-                      color: '#F8FAFC',
+                      color: '#f2f7ff',
                       marginTop: '2px',
                     }}
                   >
-                    5-HAND POKER DUEL CHALLENGE
+                    5-Hand Poker Duel Challenge
                   </div>
                 </div>
               </div>
@@ -189,8 +190,8 @@ export default async function handler(req) {
                       alignItems: 'center',
                       padding: '8px 14px',
                       backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                      border: '1px solid rgba(0, 212, 255, 0.5)',
-                      color: '#00D4FF',
+                      border: '1px solid rgba(116, 223, 255, 0.5)',
+                      color: '#74dfff',
                       fontSize: '14px',
                       fontWeight: 800,
                       letterSpacing: '0.08em',
@@ -206,14 +207,14 @@ export default async function handler(req) {
                       alignItems: 'center',
                       padding: '8px 14px',
                       backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                      border: '1px solid rgba(56, 189, 248, 0.45)',
-                      color: '#BAE6FD',
+                      border: '1px solid rgba(134, 218, 255, 0.45)',
+                      color: '#bdd0e2',
                       fontSize: '14px',
                       fontWeight: 800,
                       letterSpacing: '0.08em',
                     }}
                   >
-                    SEED: {duelSeed}
+                    Seed: {duelSeed}
                   </div>
                 )}
                 <div
@@ -221,15 +222,15 @@ export default async function handler(req) {
                     display: 'flex',
                     alignItems: 'center',
                     padding: '8px 16px',
-                    backgroundColor: 'rgba(74, 222, 128, 0.14)',
-                    border: '1px solid rgba(74, 222, 128, 0.5)',
-                    color: '#4ADE80',
+                    backgroundColor: 'rgba(116, 223, 255, 0.14)',
+                    border: '1px solid rgba(116, 223, 255, 0.5)',
+                    color: '#74dfff',
                     fontSize: '14px',
                     fontWeight: 800,
                     letterSpacing: '0.08em',
                   }}
                 >
-                  {duelCode ? 'VERIFIED HMAC RECEIPT' : modeBadge}
+                  {duelCode ? 'Verified HMAC Receipt' : modeBadge}
                 </div>
               </div>
             </div>
@@ -249,17 +250,17 @@ export default async function handler(req) {
                   fontSize: '16px',
                   fontWeight: 800,
                   letterSpacing: '0.14em',
-                  color: '#4ADE80',
+                  color: '#74dfff',
                 }}
               >
-                {`${modeBadge}${duelSeed ? ` · SEED ${duelSeed}` : ''}`}
+                {`${modeBadge}${duelSeed ? ` · Seed ${duelSeed}` : ''}`}
               </div>
               <div
                 style={{
                   display: 'flex',
                   fontSize: '56px',
                   fontWeight: 900,
-                  color: '#F8FAFC',
+                  color: '#f2f7ff',
                   letterSpacing: '-0.02em',
                   lineHeight: 1.06,
                 }}
@@ -271,7 +272,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: '21px',
                   fontWeight: 500,
-                  color: '#CBD5E1',
+                  color: '#bdd0e2',
                   maxWidth: '1000px',
                   lineHeight: 1.38,
                 }}
@@ -302,17 +303,17 @@ export default async function handler(req) {
                       justifyContent: 'center',
                       height: '44px',
                       backgroundColor: hit
-                        ? 'rgba(74, 222, 128, 0.18)'
+                        ? 'rgba(116, 223, 255, 0.18)'
                         : 'rgba(15, 23, 42, 0.88)',
                       border: hit
-                        ? '1px solid #4ADE80'
+                        ? '1px solid #74dfff'
                         : '1px solid rgba(148, 163, 184, 0.35)',
-                      color: hit ? '#4ADE80' : '#94A3B8',
+                      color: hit ? '#74dfff' : '#9fbacc',
                       fontSize: '15px',
                       fontWeight: 900,
                     }}
                   >
-                    {`Q${idx + 1} ${hit ? 'PASS' : 'MISS'}`}
+                    {`Q${idx + 1} ${hit ? 'Pass' : 'Miss'}`}
                   </div>
                 );
               })}
@@ -329,19 +330,19 @@ export default async function handler(req) {
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                  {duelCode ? 'VERIFIED DUEL CODE' : 'CHALLENGER'}
+                <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                  {duelCode ? 'Verified Duel Code' : 'Challenger'}
                 </div>
-                <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
+                <div style={{ display: 'flex', fontSize: '20px', color: '#74dfff', fontWeight: 900 }}>
                   {duelCode || challengerName}
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                  TARGET SCORE
+                <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                  Target Score
                 </div>
-                <div style={{ display: 'flex', fontSize: '20px', color: '#4ADE80', fontWeight: 900 }}>
+                <div style={{ display: 'flex', fontSize: '20px', color: '#74dfff', fontWeight: 900 }}>
                   {`${score} / ${total} Correct`}
                 </div>
               </div>
@@ -351,9 +352,9 @@ export default async function handler(req) {
                   display: 'flex',
                   alignItems: 'center',
                   padding: '10px 18px',
-                  backgroundColor: 'rgba(0, 212, 255, 0.16)',
-                  border: '1px solid #00D4FF',
-                  color: '#F8FAFC',
+                  backgroundColor: 'rgba(116, 223, 255, 0.16)',
+                  border: '1px solid #74dfff',
+                  color: '#f2f7ff',
                   fontSize: '15px',
                   fontWeight: 900,
                 }}
@@ -378,7 +379,7 @@ export default async function handler(req) {
     const matchedPhase = matchedCourse ? getPhaseById(matchedCourse.phaseId) : null;
 
     if (matchedCourse && matchedPhase) {
-      const phaseBadge = `PHASE ${matchedPhase.number} · COURSE ${matchedCourse.number}`;
+      const phaseBadge = `Phase ${matchedPhase.number} · Course ${matchedCourse.number}`;
       const courseTitle = cleanText(matchedCourse.title, 68, 'Poker Academy Course');
       const courseSubtitle = cleanText(
         `${matchedPhase.subtitle} - Lab: ${matchedCourse.labTitle}`,
@@ -402,9 +403,9 @@ export default async function handler(req) {
               backgroundColor: '#040D18',
               backgroundImage:
                 'linear-gradient(135deg, #06101F 0%, #0B1220 55%, #061828 100%)',
-              color: '#F8FAFC',
+              color: '#f2f7ff',
               fontFamily: 'Inter, system-ui, sans-serif',
-              border: '2px solid #00D4FF',
+              border: '2px solid #74dfff',
             }}
           >
             {/* Top Header Bar */}
@@ -413,7 +414,7 @@ export default async function handler(req) {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                borderBottom: '1px solid rgba(56, 189, 248, 0.3)',
+                borderBottom: '1px solid rgba(134, 218, 255, 0.3)',
                 paddingBottom: '18px',
               }}
             >
@@ -425,9 +426,9 @@ export default async function handler(req) {
                     justifyContent: 'center',
                     width: '44px',
                     height: '44px',
-                    backgroundColor: 'rgba(0, 212, 255, 0.14)',
-                    border: '1px solid #00D4FF',
-                    color: '#00D4FF',
+                    backgroundColor: 'rgba(116, 223, 255, 0.14)',
+                    border: '1px solid #74dfff',
+                    color: '#74dfff',
                     fontSize: '20px',
                     fontWeight: 900,
                   }}
@@ -441,17 +442,17 @@ export default async function handler(req) {
                       fontSize: '14px',
                       fontWeight: 800,
                       letterSpacing: '0.16em',
-                      color: '#38BDF8',
+                      color: '#86daff',
                     }}
                   >
-                    SMARTER.POKER ZERO-TO-HERO ACADEMY
+                    Smarter.Poker Zero-To-Hero Academy
                   </div>
                   <div
                     style={{
                       display: 'flex',
                       fontSize: '20px',
                       fontWeight: 900,
-                      color: '#F8FAFC',
+                      color: '#f2f7ff',
                       marginTop: '2px',
                     }}
                   >
@@ -465,9 +466,9 @@ export default async function handler(req) {
                   display: 'flex',
                   alignItems: 'center',
                   padding: '8px 16px',
-                  backgroundColor: 'rgba(0, 212, 255, 0.14)',
-                  border: '1px solid rgba(0, 212, 255, 0.55)',
-                  color: '#00D4FF',
+                  backgroundColor: 'rgba(116, 223, 255, 0.14)',
+                  border: '1px solid rgba(116, 223, 255, 0.55)',
+                  color: '#74dfff',
                   fontSize: '14px',
                   fontWeight: 800,
                   letterSpacing: '0.08em',
@@ -492,7 +493,7 @@ export default async function handler(req) {
                   fontSize: '15px',
                   fontWeight: 800,
                   letterSpacing: '0.12em',
-                  color: '#4ADE80',
+                  color: '#74dfff',
                 }}
               >
                 5 Micro-Lessons · Interactive Lab · Free Play-Credit Academy
@@ -502,7 +503,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: '48px',
                   fontWeight: 900,
-                  color: '#F8FAFC',
+                  color: '#f2f7ff',
                   letterSpacing: '-0.02em',
                   lineHeight: 1.08,
                   maxWidth: '1060px',
@@ -515,7 +516,7 @@ export default async function handler(req) {
                   display: 'flex',
                   fontSize: '21px',
                   fontWeight: 500,
-                  color: '#CBD5E1',
+                  color: '#bdd0e2',
                   maxWidth: '1020px',
                   lineHeight: 1.38,
                 }}
@@ -542,7 +543,7 @@ export default async function handler(req) {
                     gap: '4px',
                     padding: '12px 14px',
                     backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    border: '1px solid rgba(134, 218, 255, 0.3)',
                   }}
                 >
                   <div
@@ -550,17 +551,17 @@ export default async function handler(req) {
                       display: 'flex',
                       fontSize: '11px',
                       fontWeight: 800,
-                      color: '#38BDF8',
+                      color: '#86daff',
                     }}
                   >
-                    LESSON {idx + 1}
+                    Lesson {idx + 1}
                   </div>
                   <div
                     style={{
                       display: 'flex',
                       fontSize: '13px',
                       fontWeight: 700,
-                      color: '#E2E8F0',
+                      color: '#bdd0e2',
                       lineHeight: 1.3,
                     }}
                   >
@@ -581,28 +582,28 @@ export default async function handler(req) {
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                  HANDS-ON LAB
+                <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                  Hands-On Lab
                 </div>
-                <div style={{ display: 'flex', fontSize: '18px', color: '#00D4FF', fontWeight: 900 }}>
+                <div style={{ display: 'flex', fontSize: '18px', color: '#74dfff', fontWeight: 900 }}>
                   {cleanText(matchedCourse.labTitle, 44, 'Interactive Felt Lab')}
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                  STUDY SCHEDULE
+                <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                  Study Schedule
                 </div>
-                <div style={{ display: 'flex', fontSize: '17px', color: '#E2E8F0', fontWeight: 800 }}>
+                <div style={{ display: 'flex', fontSize: '17px', color: '#bdd0e2', fontWeight: 800 }}>
                   {cleanText(`${matchedPhase.daysLabel} · ${matchedCourse.estMinutes} Min`, 32, '30-Day Track')}
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
-                <div style={{ display: 'flex', fontSize: '12px', color: '#4ADE80', fontWeight: 700 }}>
-                  FREE PLAY-CREDIT ACCESS
+                <div style={{ display: 'flex', fontSize: '12px', color: '#74dfff', fontWeight: 700 }}>
+                  Free Play-Credit Access
                 </div>
-                <div style={{ display: 'flex', fontSize: '18px', color: '#F8FAFC', fontWeight: 800 }}>
+                <div style={{ display: 'flex', fontSize: '18px', color: '#f2f7ff', fontWeight: 800 }}>
                   Smarter.Poker/Hub/Training/Academy
                 </div>
               </div>
@@ -654,17 +655,17 @@ export default async function handler(req) {
           : null;
     const verifiedStats = verified
       ? [
-          { label: 'CAPSTONE SCORE', value: scorePct != null ? `${scorePct}%` : 'Passed' },
-          { label: 'COURSES PASSED', value: String(verified.coursesPassedCount) },
-          { label: 'PERFECT EXAMS', value: String(verified.perfectExamCount) },
-          { label: 'ACADEMY DIAMONDS', value: String(verified.academyDiamondsEarned) },
+          { label: 'Capstone Score', value: scorePct != null ? `${scorePct}%` : 'Passed' },
+          { label: 'Courses Passed', value: String(verified.coursesPassedCount) },
+          { label: 'Perfect Exams', value: String(verified.perfectExamCount) },
+          { label: 'Academy Diamonds', value: String(verified.academyDiamondsEarned) },
         ]
       : null;
     const scoreLabel = scorePct !== null ? `${scorePct}% Score` : null;
 
-    const headerTitle = milestone ? milestone.title : 'ZERO-TO-HERO POKER DIPLOMA';
-    const statusBadge = milestone ? milestone.badge : 'SERVER-VERIFIED GRADUATE';
-    const eyebrowText = milestone ? milestone.eyebrow : 'THIS CERTIFIES THAT';
+    const headerTitle = milestone ? milestone.title : 'Zero-To-Hero Poker Diploma';
+    const statusBadge = milestone ? milestone.badge : 'Server-Verified Graduate';
+    const eyebrowText = milestone ? milestone.eyebrow : 'This Certifies That';
     const bodyText = milestone
       ? milestone.subtitle
       : 'Completed All 5 Phases, 20 Courses, 100 Interactive Lessons, 10 Felt Labs, And Passed The Server-Graded Day 30 Graduation Capstone.';
@@ -682,9 +683,9 @@ export default async function handler(req) {
             backgroundColor: '#040D18',
             backgroundImage:
               'linear-gradient(135deg, #06101F 0%, #0B1220 55%, #061828 100%)',
-            color: '#F8FAFC',
+            color: '#f2f7ff',
             fontFamily: 'Inter, system-ui, sans-serif',
-            border: '2px solid #00D4FF',
+            border: '2px solid #74dfff',
           }}
         >
           {/* Top Metallic Header Bar */}
@@ -693,7 +694,7 @@ export default async function handler(req) {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              borderBottom: '1px solid rgba(56, 189, 248, 0.3)',
+              borderBottom: '1px solid rgba(134, 218, 255, 0.3)',
               paddingBottom: '18px',
             }}
           >
@@ -705,9 +706,9 @@ export default async function handler(req) {
                   justifyContent: 'center',
                   width: '44px',
                   height: '44px',
-                  backgroundColor: 'rgba(0, 212, 255, 0.14)',
-                  border: '1px solid #00D4FF',
-                  color: '#00D4FF',
+                  backgroundColor: 'rgba(116, 223, 255, 0.14)',
+                  border: '1px solid #74dfff',
+                  color: '#74dfff',
                   fontSize: '20px',
                   fontWeight: 900,
                 }}
@@ -721,17 +722,17 @@ export default async function handler(req) {
                     fontSize: '14px',
                     fontWeight: 800,
                     letterSpacing: '0.16em',
-                    color: '#38BDF8',
+                    color: '#86daff',
                   }}
                 >
-                  SMARTER.POKER TRAINING ACADEMY
+                  Smarter.Poker Training Academy
                 </div>
                 <div
                   style={{
                     display: 'flex',
                     fontSize: '22px',
                     fontWeight: 900,
-                    color: '#F8FAFC',
+                    color: '#f2f7ff',
                     marginTop: '2px',
                   }}
                 >
@@ -745,9 +746,9 @@ export default async function handler(req) {
                 display: 'flex',
                 alignItems: 'center',
                 padding: '8px 16px',
-                backgroundColor: 'rgba(74, 222, 128, 0.14)',
-                border: '1px solid rgba(74, 222, 128, 0.5)',
-                color: '#4ADE80',
+                backgroundColor: 'rgba(116, 223, 255, 0.14)',
+                border: '1px solid rgba(116, 223, 255, 0.5)',
+                color: '#74dfff',
                 fontSize: '14px',
                 fontWeight: 800,
                 letterSpacing: '0.08em',
@@ -772,7 +773,7 @@ export default async function handler(req) {
                 fontSize: '16px',
                 fontWeight: 700,
                 letterSpacing: '0.12em',
-                color: '#38BDF8',
+                color: '#86daff',
               }}
             >
               {eyebrowText}
@@ -782,7 +783,7 @@ export default async function handler(req) {
                 display: 'flex',
                 fontSize: '54px',
                 fontWeight: 900,
-                color: '#F8FAFC',
+                color: '#f2f7ff',
                 letterSpacing: '-0.02em',
                 lineHeight: 1.08,
               }}
@@ -794,7 +795,7 @@ export default async function handler(req) {
                 display: 'flex',
                 fontSize: '21px',
                 fontWeight: 500,
-                color: '#CBD5E1',
+                color: '#bdd0e2',
                 maxWidth: '980px',
                 lineHeight: 1.4,
               }}
@@ -815,13 +816,13 @@ export default async function handler(req) {
                     flex: 1,
                     padding: '10px 14px',
                     backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                    border: '1px solid rgba(74, 222, 128, 0.4)',
+                    border: '1px solid rgba(116, 223, 255, 0.4)',
                   }}
                 >
-                  <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                  <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
                     {stat.label}
                   </div>
-                  <div style={{ display: 'flex', fontSize: '24px', color: '#4ADE80', fontWeight: 900 }}>
+                  <div style={{ display: 'flex', fontSize: '24px', color: '#74dfff', fontWeight: 900 }}>
                     {stat.value}
                   </div>
                 </div>
@@ -849,8 +850,8 @@ export default async function handler(req) {
                   flex: 1,
                   padding: '12px 14px',
                   backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
-                  color: '#BAE6FD',
+                  border: '1px solid rgba(134, 218, 255, 0.3)',
+                  color: '#bdd0e2',
                   fontSize: '13px',
                   fontWeight: 700,
                 }}
@@ -872,28 +873,28 @@ export default async function handler(req) {
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                {milestone ? 'MILESTONE RESULT' : shared ? 'ISSUED BY' : 'VERIFICATION CODE'}
+              <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                {milestone ? 'Milestone Result' : shared ? 'Issued By' : 'Verification Code'}
               </div>
-              <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
+              <div style={{ display: 'flex', fontSize: '20px', color: '#74dfff', fontWeight: 900 }}>
                 {milestone ? scoreLabel || 'Verified Pass' : shared ? 'Smarter.Poker' : code}
               </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                GOAL TRACK
+              <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                Goal Track
               </div>
-              <div style={{ display: 'flex', fontSize: '18px', color: '#E2E8F0', fontWeight: 800 }}>
+              <div style={{ display: 'flex', fontSize: '18px', color: '#bdd0e2', fontWeight: 800 }}>
                 {trackLabel}
               </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
-              <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                SMARTER.POKER
+              <div style={{ display: 'flex', fontSize: '12px', color: '#9fbacc', fontWeight: 700 }}>
+                Smarter.Poker
               </div>
-              <div style={{ display: 'flex', fontSize: '18px', color: '#E2E8F0', fontWeight: 800 }}>
+              <div style={{ display: 'flex', fontSize: '18px', color: '#bdd0e2', fontWeight: 800 }}>
                 {dateLabel}
               </div>
             </div>

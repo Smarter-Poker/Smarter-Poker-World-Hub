@@ -32,7 +32,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Welcome To Phase One', [
         { type: 'tiles', items: [
           { label: 'Days', value: '1 To 5', tone: 'cyan' },
-          { label: 'Cards In The Deck', value: '52', tone: 'green' },
+          { label: 'Cards In The Deck', value: '52', tone: 'ice' },
         ] },
         hand('Rank First, Then Suit', ['As', 'Kh', 'Qd', 'Jc']),
       ], [
@@ -55,9 +55,9 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         ] },
         { type: 'buttons', items: [
           { label: 'Check', sub: '', tone: 'gray' },
-          { label: 'Bet', sub: '', tone: 'green' },
+          { label: 'Bet', sub: '', tone: 'ice' },
           { label: 'Call', sub: '', tone: 'blue' },
-          { label: 'Raise', sub: '', tone: 'green' },
+          { label: 'Raise', sub: '', tone: 'ice' },
           { label: 'Fold', sub: '', tone: 'red' },
         ] },
       ], [
@@ -80,7 +80,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Welcome To Phase Two', [
         { type: 'tiles', items: [
           { label: 'Days', value: '6 To 10', tone: 'cyan' },
-          { label: 'You Will Learn', value: 'Table Lingo', tone: 'green' },
+          { label: 'You Will Learn', value: 'Table Lingo', tone: 'ice' },
         ] },
       ], [
         'Welcome To Phase Two! You Will Decode Real Table Lingo.',
@@ -117,7 +117,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Ranges Grow By Seat', [
         { type: 'tiles', items: [
           { label: 'Under The Gun', value: 'About 15%', tone: 'red' },
-          { label: 'Button', value: 'About 45%', tone: 'green' },
+          { label: 'Button', value: 'About 45%', tone: 'ice' },
         ] },
       ], [
         'Watch Your Starting Range Grow From Tight Under The Gun To Wide On The Button.',
@@ -158,7 +158,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Every Bet Needs A Job', [
         { type: 'tiles', items: [
           { label: 'Dry Flop', value: 'Bet About One-Third', tone: 'cyan' },
-          { label: 'Wet Flop', value: 'Bet About 70%', tone: 'green' },
+          { label: 'Wet Flop', value: 'Bet About 70%', tone: 'ice' },
         ] },
         { type: 'list', done: 1, items: ['Every Bet Needs A Clear Job'] },
       ], [
@@ -188,14 +188,14 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
           { label: 'Calling Station', value: 'Value Bet', tone: 'cyan' },
           { label: 'Nit', value: 'Steal Blinds', tone: 'white' },
           { label: 'Maniac', value: 'Let Them Bet', tone: 'red' },
-          { label: 'Days', value: '24 To 30', tone: 'green' },
+          { label: 'Days', value: '24 To 30', tone: 'ice' },
         ] },
       ], [
         'Welcome To The Final Phase! Adjust To Calling Stations, Nits And Maniacs.',
       ]),
       frame('Tournaments', [
         { type: 'tiles', items: [
-          { label: 'Short Stack', value: 'All-In Or Fold', tone: 'green' },
+          { label: 'Short Stack', value: 'All-In Or Fold', tone: 'ice' },
           { label: 'Money Bubble', value: 'Protect Your Stack', tone: 'cyan' },
         ] },
       ], [
@@ -222,7 +222,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('You Graduated', [
         { type: 'tiles', items: [
-          { label: 'Lessons Completed', value: '100', tone: 'green' },
+          { label: 'Lessons Completed', value: '100', tone: 'ice' },
           { label: 'Phase Exams Passed', value: '5', tone: 'cyan' },
         ] },
       ], [
@@ -234,7 +234,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         'Your Smarter.Poker Graduate Certificate And Profile Badge Are Unlocked.',
       ]),
       frame('Your Next Step', [
-        { type: 'buttons', items: [{ label: 'Play Your First 20 Hands', sub: 'Opens Kings Club In Club Arena', tone: 'green', on: true }] },
+        { type: 'buttons', items: [{ label: 'Play Your First 20 Hands', sub: 'Opens Kings Club In Club Arena', tone: 'ice', on: true }] },
         { type: 'list', done: 2, items: ['Keep Your 20-Hand Checklist Open', 'One Decision At A Time'] },
       ], [
         'Tap Play Your First Twenty Hands To Open Kings Club In Club Arena.',
@@ -256,7 +256,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         'Cup Both Hands Over The Cards And Bend Only The Near Corners Toward Your Eyes.',
       ]),
       frame('A Card Protector', [
-        { type: 'tiles', items: [{ label: 'Card Protector', value: 'A Chip On Top', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Card Protector', value: 'A Chip On Top', tone: 'ice' }] },
       ], [
         'Rest A Chip On Top Of Your Cards To Protect Them.',
       ]),
@@ -277,14 +277,14 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('One Silent Chip', [
         { type: 'table', pot: 'Facing A Bet Of 5', note: 'Live Cash Game', seats: [
           seat('', 'You', { hero: true, avatar: 'shark', action: 'One Silent 25 Chip', tone: 'blue', chips: 175, bet: 25 }),
-          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 5', tone: 'green', chips: 195, bet: 5 }),
+          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 5', tone: 'ice', chips: 195, bet: 5 }),
         ] },
       ], [
         'Facing A Five-Chip Bet, You Toss In A Single Twenty-Five Chip Without Speaking.',
       ]),
       frame('The Ruling', [
         { type: 'tiles', items: [
-          { label: 'Ruling In Most Rooms', value: 'Call 5', tone: 'green' },
+          { label: 'Ruling In Most Rooms', value: 'Call 5', tone: 'ice' },
           { label: 'Dealer Returns', value: '25 - 5 = 20', tone: 'cyan' },
         ] },
       ], [
@@ -330,7 +330,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Stacks Of Twenty', [
         { type: 'tiles', items: [
           { label: 'Each Stack', value: '20 Chips', tone: 'cyan' },
-          { label: 'Easy To Read', value: 'At A Glance', tone: 'green' },
+          { label: 'Easy To Read', value: 'At A Glance', tone: 'ice' },
         ] },
       ], [
         'Keep Your Chips In Neat Stacks Of Twenty, So Everyone Can Read Your Stack At A Glance.',
@@ -459,14 +459,14 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('A Practice Table', [
         { type: 'tiles', items: [
           { label: 'Opponents', value: '4 AI Styles', tone: 'cyan' },
-          { label: 'Hints', value: 'Training Wheels', tone: 'green' },
+          { label: 'Hints', value: 'Training Wheels', tone: 'ice' },
         ] },
       ], [
         'The Felt Lab Is A Practice Table Where You Play Hands Against Four AI Styles.',
       ]),
       frame('Hints That Fade', [
         { type: 'tiles', items: [
-          { label: 'Phase 1', value: 'Most Hints', tone: 'green' },
+          { label: 'Phase 1', value: 'Most Hints', tone: 'ice' },
           { label: 'Phase 5', value: 'Wheels Off', tone: 'white' },
         ] },
         { type: 'list', done: 2, items: ['Hand Naming Hints', 'Pot-Odds Hints'] },
@@ -475,7 +475,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         'Start With Hand Naming And Pot-Odds Hints.',
       ]),
       frame('Graduate', [
-        { type: 'tiles', items: [{ label: 'Training Wheels Off', value: 'A 10-Hand Match', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Training Wheels Off', value: 'A 10-Hand Match', tone: 'ice' }] },
       ], [
         'Graduate With A Full Ten-Hand Match With The Training Wheels Off.',
       ]),
@@ -502,7 +502,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         { type: 'hands', board: ['Ks', 'Kd', '7h', '7c', 'Ah'], rows: [
           { label: 'The Board', cards: ['Ks', 'Kd', '7h', '7c', 'Ah'], isBoard: true },
           { label: 'Pocket Fives', note: 'Kings And Sevens: Plays The Board', cards: ['5s', '5d'], dim: [0, 1], makes: 'Two Pair', wins: false },
-          { label: 'Ace-Two', note: 'Aces And Kings: Wins', tone: 'green', cards: ['Ac', '2d'], hi: [0], makes: 'Two Pair', wins: true },
+          { label: 'Ace-Two', note: 'Aces And Kings: Wins', tone: 'ice', cards: ['Ac', '2d'], hi: [0], makes: 'Two Pair', wins: true },
         ] },
       ], [
         'Ace-Two Wins With Aces And Kings.',
@@ -524,7 +524,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('Count It Fast', [
         { type: 'tiles', items: [
-          { label: 'Green Chips Worth 25', value: '1 Chip', tone: 'green' },
+          { label: 'Green Chips Worth 25', value: '1 Chip', tone: 'ice' },
           { label: 'Red Chips Worth 5', value: '3 Chips', tone: 'red' },
           { label: 'White Chips Worth 1', value: '4 Chips', tone: 'white' },
           { label: 'Shot Clock', value: '5 Seconds', tone: 'cyan' },
@@ -539,7 +539,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         'Twenty-Five Plus Fifteen Plus Four Is Forty-Four Chips.',
       ]),
       frame('Build Your Speed', [
-        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Chip Stack Speed', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Chip Stack Speed', tone: 'ice' }] },
       ], [
         'Build Live-Table Chip Speed In The Academy Chip Stack Speed Lab.',
       ]),
@@ -560,7 +560,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Your Range Widens', [
         { type: 'tiles', items: [
           { label: 'Under The Gun', value: 'About 15%', tone: 'red' },
-          { label: 'Button', value: 'About 45%', tone: 'green' },
+          { label: 'Button', value: 'About 45%', tone: 'ice' },
         ] },
       ], [
         'Watch How Your Opening Range Widens With Every Seat You Move Clockwise.',
@@ -588,14 +588,14 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('The Answer', [
         { type: 'tiles', items: [
-          { label: 'First Before The Flop', value: 'Under The Gun', tone: 'green' },
+          { label: 'First Before The Flop', value: 'Under The Gun', tone: 'ice' },
           { label: 'First After The Flop', value: 'Small Blind', tone: 'cyan' },
         ] },
       ], [
         'Under The Gun Acts First Before The Flop. The Small Blind Acts First After The Flop.',
       ]),
       frame('Train It', [
-        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Position Radar', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Position Radar', tone: 'ice' }] },
       ], [
         'Learn Every Seat\'s Turn In Seconds With Position Radar!',
       ]),
@@ -620,7 +620,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         'It Means The First Seat Raised, The Button Re-Raised, And The Last Raiser Bet The Flop.',
       ]),
       frame('Decode Every Term', [
-        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Lingo Decoder', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Lingo Decoder', tone: 'ice' }] },
       ], [
         'Learn Every Term From Limp To Cooler In The Academy Lingo Decoder Lab!',
       ]),
@@ -642,14 +642,14 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         hand('King-Jack Offsuit', ['Ks', 'Jd']),
         { type: 'tiles', items: [
           { label: 'Under The Gun', value: 'Fold', tone: 'red' },
-          { label: 'Button, Folded To You', value: 'Open-Raise', tone: 'green' },
+          { label: 'Button, Folded To You', value: 'Open-Raise', tone: 'ice' },
         ] },
       ], [
         'Under The Gun, With Five Players Behind, It Is A Disciplined Fold.',
         'On The Button, When Everyone Folds To You, It Is A Clear Open-Raise!',
       ]),
       frame('Train Every Seat', [
-        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Hand Matrix', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Academy Lab', value: 'Hand Matrix', tone: 'ice' }] },
       ], [
         'Build Preflop Habits For Every Seat In The Hand Matrix Lab!',
       ]),
@@ -698,7 +698,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
       frame('Challenge A Friend', [
         { type: 'tiles', items: [
           { label: 'Duel', value: '5 Hands', tone: 'cyan' },
-          { label: 'Send It With', value: 'One Tap', tone: 'green' },
+          { label: 'Send It With', value: 'One Tap', tone: 'ice' },
         ] },
       ], [
         'Think Your Friend Knows Poker Rules And Showdowns?',
@@ -710,7 +710,7 @@ export const COURSE1_BONUS_CLIP_SCRIPTS = Object.freeze({
         'Compare Scores Side By Side, And Tap Rematch.',
       ]),
       frame('Learn Together', [
-        { type: 'tiles', items: [{ label: 'Free', value: 'Zero-To-Hero Academy', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Free', value: 'Zero-To-Hero Academy', tone: 'ice' }] },
       ], [
         'Then Start The Free Zero-To-Hero Poker Academy Together!',
       ]),
@@ -728,25 +728,25 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Meet The Cards',
     frames: [
-      frame('Read the corner', [card5('One card', ['Qs'])], [
-        'Start with the corner.',
-        'The letter Q stands for queen.',
-        'That is the rank of this card.',
+      frame('Read The Corner', [card5('One Card', ['Qs'])], [
+        'Start With The Corner.',
+        'The Letter Q Stands For Queen.',
+        'That Is The Rank Of This Card.',
       ]),
-      frame('Find the suit', [card5('The symbol is the suit', ['Qs'])], [
-        'Now look at the black symbol with a pointed top and a stem.',
-        'That symbol is a spade.',
-        'Spades is the suit.',
+      frame('Find The Suit', [card5('The Symbol Is The Suit', ['Qs'])], [
+        'Now Look At The Black Symbol With A Pointed Top And A Stem.',
+        'That Symbol Is A Spade.',
+        'Spades Is The Suit.',
       ]),
-      frame('Rank, then suit', [card5('Queen of spades', ['Qs'], { hi: [0] })], [
-        'Put the rank and suit together.',
-        'This card is the queen of spades.',
+      frame('Rank, Then Suit', [card5('Queen Of Spades', ['Qs'], { hi: [0] })], [
+        'Put The Rank And Suit Together.',
+        'This Card Is The Queen Of Spades.',
       ]),
-      frame('Try another card', [card5('Eight of hearts', ['8h'], { hi: [0] })], [
-        'Read this one the same way.',
-        'The number eight gives its rank.',
-        'The red heart gives its suit.',
-        'Eight of hearts.',
+      frame('Try Another Card', [card5('Eight Of Hearts', ['8h'], { hi: [0] })], [
+        'Read This One The Same Way.',
+        'The Number Eight Gives Its Rank.',
+        'The Red Heart Gives Its Suit.',
+        'Eight Of Hearts.',
       ]),
     ],
   },
@@ -758,24 +758,24 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Reading Card Ranks',
     frames: [
-      frame('Thirteen ranks', [card5('Two to six', ['2s', '3h', '4d', '5c', '6s'])], [
-        'A deck has thirteen different ranks.',
-        'The first five are two, three, four, five, and six.',
-        'The printed number tells you the rank.',
+      frame('Thirteen Ranks', [card5('Two To Six', ['2s', '3h', '4d', '5c', '6s'])], [
+        'A Deck Has Thirteen Different Ranks.',
+        'The First Five Are Two, Three, Four, Five, And Six.',
+        'The Printed Number Tells You The Rank.',
       ]),
-      frame('Seven to ten', [card5('Seven, eight, nine, ten', ['7h', '8d', '9c', 'Ts'], { hi: [3] })], [
-        'Next come seven, eight, nine, and ten.',
-        'After nine, look for the number ten printed in the corner.',
+      frame('Seven To Ten', [card5('Seven, Eight, Nine, Ten', ['7h', '8d', '9c', 'Ts'], { hi: [3] })], [
+        'Next Come Seven, Eight, Nine, And Ten.',
+        'After Nine, Look For The Number Ten Printed In The Corner.',
       ]),
-      frame('Jack, queen, king, ace', [card5('J, Q, K and A', ['Jh', 'Qd', 'Kc', 'As'])], [
-        'After ten come jack, queen, king, and ace.',
-        'The letters are J, Q, K, and A.',
-        'The ace usually plays high.',
+      frame('Jack, Queen, King, Ace', [card5('J, Q, K And A', ['Jh', 'Qd', 'Kc', 'As'])], [
+        'After Ten Come Jack, Queen, King, And Ace.',
+        'The Letters Are J, Q, K, And A.',
+        'The Ace Usually Plays High.',
       ]),
-      frame('Same rank, different suit', [card5('Two queens', ['Qs', 'Qh'], { hi: [0, 1] })], [
-        'The letter Q stays the same when the suit changes.',
-        'These two cards have the same rank.',
-        'Both are queens.',
+      frame('Same Rank, Different Suit', [card5('Two Queens', ['Qs', 'Qh'], { hi: [0, 1] })], [
+        'The Letter Q Stays The Same When The Suit Changes.',
+        'These Two Cards Have The Same Rank.',
+        'Both Are Queens.',
       ]),
     ],
   },
@@ -786,26 +786,26 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     migrated: '2026-12-11',
     title: 'The Four Suits',
     frames: [
-      frame('Four suits', [card5('Four queens', ['Qs', 'Qh', 'Qd', 'Qc'])], [
-        'There are fifty-two cards in a regular deck.',
-        'Each rank appears in four suits.',
-        'Look at these four queens.',
+      frame('Four Suits', [card5('Four Queens', ['Qs', 'Qh', 'Qd', 'Qc'])], [
+        'There Are Fifty-Two Cards In A Regular Deck.',
+        'Each Rank Appears In Four Suits.',
+        'Look At These Four Queens.',
       ]),
-      frame('Spades and clubs', [card5('Black spade, green club', ['Qs', 'Qc'], { hi: [0, 1] })], [
-        'A spade has a pointed top and a small stem.',
-        'A club looks like a three-leaf clover.',
-        'Here spades are black and clubs are green.',
+      frame('Spades And Clubs', [card5('Black Spade, Green Club', ['Qs', 'Qc'], { hi: [0, 1] })], [
+        'A Spade Has A Pointed Top And A Small Stem.',
+        'A Club Looks Like A Three-Leaf Clover.',
+        'Here Spades Are Black And Clubs Are Green.',
       ]),
-      frame('Hearts and diamonds', [card5('Red heart, blue diamond', ['Qh', 'Qd'], { hi: [0, 1] })], [
-        'A heart has two rounded lobes.',
-        'A diamond has four pointed corners.',
-        'Here hearts are red and diamonds are blue.',
-        'A traditional deck makes diamonds red and clubs black.',
-        'The symbol always tells you the suit.',
+      frame('Hearts And Diamonds', [card5('Red Heart, Blue Diamond', ['Qh', 'Qd'], { hi: [0, 1] })], [
+        'A Heart Has Two Rounded Lobes.',
+        'A Diamond Has Four Pointed Corners.',
+        'Here Hearts Are Red And Diamonds Are Blue.',
+        'A Traditional Deck Makes Diamonds Red And Clubs Black.',
+        'The Symbol Always Tells You The Suit.',
       ]),
-      frame('Five of one suit', [{ type: 'cards', groups: [{ label: 'Five hearts', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush' }] }], [
-        'Five cards of one suit make a flush.',
-        'Here all five have the same heart symbol.',
+      frame('Five Of One Suit', [{ type: 'cards', groups: [{ label: 'Five Hearts', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush' }] }], [
+        'Five Cards Of One Suit Make A Flush.',
+        'Here All Five Have The Same Heart Symbol.',
       ]),
     ],
   },
@@ -817,32 +817,32 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Your Cards And The Board',
     frames: [
-      frame('Two private cards', [card5('Your hole cards', ['Ac', '4d'], { hi: [0, 1] })], [
-        'In Texas Holdem you receive two private cards.',
-        'These are your hole cards.',
-        'Keep them separate from the shared cards.',
+      frame('Two Private Cards', [card5('Your Hole Cards', ['Ac', '4d'], { hi: [0, 1] })], [
+        'In Texas Holdem You Receive Two Private Cards.',
+        'These Are Your Hole Cards.',
+        'Keep Them Separate From The Shared Cards.',
       ]),
-      frame('The flop', [{ type: 'cards', groups: [
-        { label: 'Your hole cards', cards: ['Ac', '4d'] },
-        { label: 'The flop', cards: ['Ah', 'Ks', 'Kd'], hi: [0, 1, 2] },
+      frame('The Flop', [{ type: 'cards', groups: [
+        { label: 'Your Hole Cards', cards: ['Ac', '4d'] },
+        { label: 'The Flop', cards: ['Ah', 'Ks', 'Kd'], hi: [0, 1, 2] },
       ] }], [
-        'The dealer puts three shared cards face up.',
-        'This is the flop.',
-        'Everyone who is still in the hand may use these same cards.',
+        'The Dealer Puts Three Shared Cards Face Up.',
+        'This Is The Flop.',
+        'Everyone Who Is Still In The Hand May Use These Same Cards.',
       ]),
-      frame('The turn', [{ type: 'cards', groups: [
-        { label: 'Your hole cards', cards: ['Ac', '4d'] },
-        { label: 'The flop and the turn', cards: ['Ah', 'Ks', 'Kd', '7c'], hi: [3] },
+      frame('The Turn', [{ type: 'cards', groups: [
+        { label: 'Your Hole Cards', cards: ['Ac', '4d'] },
+        { label: 'The Flop And The Turn', cards: ['Ah', 'Ks', 'Kd', '7c'], hi: [3] },
       ] }], [
-        'Next the dealer adds one card.',
-        'The fourth shared card is called the turn.',
+        'Next The Dealer Adds One Card.',
+        'The Fourth Shared Card Is Called The Turn.',
       ]),
-      frame('The river', [{ type: 'cards', groups: [
-        { label: 'Your hole cards', cards: ['Ac', '4d'] },
-        { label: 'The flop, the turn and the river', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'], hi: [4] },
+      frame('The River', [{ type: 'cards', groups: [
+        { label: 'Your Hole Cards', cards: ['Ac', '4d'] },
+        { label: 'The Flop, The Turn And The River', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'], hi: [4] },
       ] }], [
-        'The last shared card is the river.',
-        'You can now choose from your two private cards and all five shared cards.',
+        'The Last Shared Card Is The River.',
+        'You Can Now Choose From Your Two Private Cards And All Five Shared Cards.',
       ]),
     ],
   },
@@ -854,14 +854,14 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'High Card',
     frames: [
-      frame('Five different ranks', [{ type: 'cards', groups: [{ label: 'Five cards', cards: ['Ah', 'Jd', '8s', '5c', '2d'], makes: 'High Card' }] }], [
-        'Here are five cards.',
-        'Every rank is different.',
-        'The cards do not form a straight or a flush.',
+      frame('Five Different Ranks', [{ type: 'cards', groups: [{ label: 'Five Cards', cards: ['Ah', 'Jd', '8s', '5c', '2d'], makes: 'High Card' }] }], [
+        'Here Are Five Cards.',
+        'Every Rank Is Different.',
+        'The Cards Do Not Form A Straight Or A Flush.',
       ]),
-      frame('Ace-high', [{ type: 'cards', groups: [{ label: 'High card, ace', cards: ['Ah', 'Jd', '8s', '5c', '2d'], hi: [0], makes: 'High Card' }] }], [
-        'The ace is the highest card, so this is ace-high.',
-        'The jack, eight, five, and two are still part of the five-card hand.',
+      frame('Ace-High', [{ type: 'cards', groups: [{ label: 'High Card, Ace', cards: ['Ah', 'Jd', '8s', '5c', '2d'], hi: [0], makes: 'High Card' }] }], [
+        'The Ace Is The Highest Card, So This Is Ace-High.',
+        'The Jack, Eight, Five, And Two Are Still Part Of The Five-Card Hand.',
       ]),
     ],
   },
@@ -873,19 +873,19 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Two Pair',
     frames: [
-      frame('Find the first pair', [card5('Two kings', ['Ks', 'Kh', '4d', '4c', '9s'], { hi: [0, 1] })], [
-        'Find the two kings.',
-        'They make one pair.',
+      frame('Find The First Pair', [card5('Two Kings', ['Ks', 'Kh', '4d', '4c', '9s'], { hi: [0, 1] })], [
+        'Find The Two Kings.',
+        'They Make One Pair.',
       ]),
-      frame('Find the second pair', [card5('Two fours', ['Ks', 'Kh', '4d', '4c', '9s'], { hi: [2, 3] })], [
-        'Now look at the remaining three cards for a second pair.',
-        'The two fours make a second pair.',
-        'It uses a different rank from the first pair.',
+      frame('Find The Second Pair', [card5('Two Fours', ['Ks', 'Kh', '4d', '4c', '9s'], { hi: [2, 3] })], [
+        'Now Look At The Remaining Three Cards For A Second Pair.',
+        'The Two Fours Make A Second Pair.',
+        'It Uses A Different Rank From The First Pair.',
       ]),
-      frame('Two pair', [{ type: 'cards', groups: [{ label: 'Two pair, kings and fours', cards: ['Ks', 'Kh', '4d', '4c', '9s'], hi: [0, 1, 2, 3], makes: 'Two Pair' }] }], [
-        'Count two kings and two fours.',
-        'Add the nine as your fifth card, the kicker.',
-        'Say the higher pair first: kings and fours.',
+      frame('Two Pair', [{ type: 'cards', groups: [{ label: 'Two Pair, Kings And Fours', cards: ['Ks', 'Kh', '4d', '4c', '9s'], hi: [0, 1, 2, 3], makes: 'Two Pair' }] }], [
+        'Count Two Kings And Two Fours.',
+        'Add The Nine As Your Fifth Card, The Kicker.',
+        'Say The Higher Pair First: Kings And Fours.',
       ]),
     ],
   },
@@ -897,36 +897,36 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Set Or Trips',
     frames: [
-      frame('Three of one rank', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
-        { label: 'Your private cards', cards: ['7s', '7h'], hi: [0, 1] },
-        { label: 'The board', cards: ['7d', 'Kc', '9h', '4s', '2d'], hi: [0] },
+      frame('Three Of One Rank', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
+        { label: 'Your Private Cards', cards: ['7s', '7h'], hi: [0, 1] },
+        { label: 'The Board', cards: ['7d', 'Kc', '9h', '4s', '2d'], hi: [0] },
       ] }], [
-        'Three cards of one rank make three of a kind.',
-        'Here two sevens are private and one seven is shared.',
-        'Start with a private pair.',
+        'Three Cards Of One Rank Make Three Of A Kind.',
+        'Here Two Sevens Are Private And One Seven Is Shared.',
+        'Start With A Private Pair.',
       ]),
-      frame('A set', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
-        { label: 'A private pair of sevens', cards: ['7s', '7h'], hi: [0, 1] },
-        { label: 'A set of sevens, with the king and nine', cards: ['7d', 'Kc', '9h', '4s', '2d'], hi: [0, 1, 2], dim: [3, 4] },
+      frame('A Set', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
+        { label: 'A Private Pair Of Sevens', cards: ['7s', '7h'], hi: [0, 1] },
+        { label: 'A Set Of Sevens, With The King And Nine', cards: ['7d', 'Kc', '9h', '4s', '2d'], hi: [0, 1, 2], dim: [3, 4] },
       ] }], [
-        'When the board supplies a third matching card, players call it a set.',
-        'This is a set of sevens.',
-        'Keep the king and nine to finish the hand.',
+        'When The Board Supplies A Third Matching Card, Players Call It A Set.',
+        'This Is A Set Of Sevens.',
+        'Keep The King And Nine To Finish The Hand.',
       ]),
       frame('Trips', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
-        { label: 'Only one private seven', cards: ['7s', 'Ad'], hi: [0] },
-        { label: 'Two sevens on the board', cards: ['7h', '7d', 'Kc', '9s', '3h'], hi: [0, 1] },
+        { label: 'Only One Private Seven', cards: ['7s', 'Ad'], hi: [0] },
+        { label: 'Two Sevens On The Board', cards: ['7h', '7d', 'Kc', '9s', '3h'], hi: [0, 1] },
       ] }], [
-        'This time only one seven is private.',
-        'Two sevens are already on the board.',
-        'Using your seven with that board pair is called trips.',
+        'This Time Only One Seven Is Private.',
+        'Two Sevens Are Already On The Board.',
+        'Using Your Seven With That Board Pair Is Called Trips.',
       ]),
-      frame('Both are three of a kind', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
-        { label: 'Your seven and your ace', cards: ['7s', 'Ad'], hi: [0, 1] },
-        { label: 'Two sevens and the king', cards: ['7h', '7d', 'Kc', '9s', '3h'], hi: [0, 1, 2], dim: [3, 4] },
+      frame('Both Are Three Of A Kind', [{ type: 'cards', makes: 'Three Of A Kind', groups: [
+        { label: 'Your Seven And Your Ace', cards: ['7s', 'Ad'], hi: [0, 1] },
+        { label: 'Two Sevens And The King', cards: ['7h', '7d', 'Kc', '9s', '3h'], hi: [0, 1, 2], dim: [3, 4] },
       ] }], [
-        'A set and trips are both three of a kind.',
-        'For this trips example, finish with the ace and king as the two highest extra cards.',
+        'A Set And Trips Are Both Three Of A Kind.',
+        'For This Trips Example, Finish With The Ace And King As The Two Highest Extra Cards.',
       ]),
     ],
   },
@@ -938,22 +938,22 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Straight',
     frames: [
-      frame('Five ranks in a row', [{ type: 'cards', groups: [{ label: 'Five, six, seven, eight, nine', cards: ['5h', '6c', '7d', '8s', '9h'], makes: 'Straight' }] }], [
-        'A straight uses five different ranks in a row.',
-        'Count them.',
-        'Five, six, seven, eight, nine.',
-        'The suits can be mixed.',
+      frame('Five Ranks In A Row', [{ type: 'cards', groups: [{ label: 'Five, Six, Seven, Eight, Nine', cards: ['5h', '6c', '7d', '8s', '9h'], makes: 'Straight' }] }], [
+        'A Straight Uses Five Different Ranks In A Row.',
+        'Count Them.',
+        'Five, Six, Seven, Eight, Nine.',
+        'The Suits Can Be Mixed.',
       ]),
-      frame('The ace can be low', [{ type: 'cards', groups: [{ label: 'A five-high straight', cards: ['Ad', '2c', '3h', '4s', '5d'], hi: [0], makes: 'Straight' }] }], [
-        'An ace can stand below two.',
-        'Ace, two, three, four, five is a five-high straight.',
+      frame('The Ace Can Be Low', [{ type: 'cards', groups: [{ label: 'A Five-High Straight', cards: ['Ad', '2c', '3h', '4s', '5d'], hi: [0], makes: 'Straight' }] }], [
+        'An Ace Can Stand Below Two.',
+        'Ace, Two, Three, Four, Five Is A Five-High Straight.',
       ]),
-      frame('The ace can be high', [{ type: 'cards', groups: [{ label: 'An ace-high straight', cards: ['Ts', 'Jd', 'Qh', 'Kc', 'As'], hi: [4], makes: 'Straight' }] }], [
-        'An ace can also stand above king.',
-        'Ten, jack, queen, king, ace is an ace-high straight.',
+      frame('The Ace Can Be High', [{ type: 'cards', groups: [{ label: 'An Ace-High Straight', cards: ['Ts', 'Jd', 'Qh', 'Kc', 'As'], hi: [4], makes: 'Straight' }] }], [
+        'An Ace Can Also Stand Above King.',
+        'Ten, Jack, Queen, King, Ace Is An Ace-High Straight.',
       ]),
-      frame('No wrapping around', [{ type: 'cards', groups: [{ label: 'Not a straight', cards: ['Qd', 'Kc', 'Ah', '2s', '3d'], dim: [3, 4], makes: 'High Card' }] }], [
-        'A straight cannot wrap from king through ace to two.',
+      frame('No Wrapping Around', [{ type: 'cards', groups: [{ label: 'Not A Straight', cards: ['Qd', 'Kc', 'Ah', '2s', '3d'], dim: [3, 4], makes: 'High Card' }] }], [
+        'A Straight Cannot Wrap From King Through Ace To Two.',
       ]),
     ],
   },
@@ -964,20 +964,20 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     migrated: '2026-12-11',
     title: 'Flush',
     frames: [
-      frame('Five cards of one suit', [{ type: 'cards', groups: [{ label: 'Five hearts', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush' }] }], [
-        'A flush needs five cards of one suit.',
-        'Count the heart symbols on these cards.',
-        'There are five hearts.',
+      frame('Five Cards Of One Suit', [{ type: 'cards', groups: [{ label: 'Five Hearts', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush' }] }], [
+        'A Flush Needs Five Cards Of One Suit.',
+        'Count The Heart Symbols On These Cards.',
+        'There Are Five Hearts.',
       ]),
-      frame('A flush can skip ranks', [{ type: 'cards', groups: [{ label: 'An ace-high flush', cards: ['Ah', 'Jh', '8h', '4h', '2h'], hi: [0], makes: 'Flush' }] }], [
-        'A flush can skip ranks.',
-        'The ace, jack, eight, four, and two are all hearts.',
-        'The highest is the ace, so this is an ace-high flush.',
+      frame('A Flush Can Skip Ranks', [{ type: 'cards', groups: [{ label: 'An Ace-High Flush', cards: ['Ah', 'Jh', '8h', '4h', '2h'], hi: [0], makes: 'Flush' }] }], [
+        'A Flush Can Skip Ranks.',
+        'The Ace, Jack, Eight, Four, And Two Are All Hearts.',
+        'The Highest Is The Ace, So This Is An Ace-High Flush.',
       ]),
-      frame('Four hearts are not enough', [{ type: 'cards', groups: [{ label: 'Four hearts and one diamond', cards: ['Ah', 'Jh', '8h', '4h', '2d'], hi: [4], makes: 'High Card' }] }], [
-        'Change just the two of hearts to the two of diamonds.',
-        'The blue diamond is a different suit, so only four cards are hearts.',
-        'This hand no longer makes a flush.',
+      frame('Four Hearts Are Not Enough', [{ type: 'cards', groups: [{ label: 'Four Hearts And One Diamond', cards: ['Ah', 'Jh', '8h', '4h', '2d'], hi: [4], makes: 'High Card' }] }], [
+        'Change Just The Two Of Hearts To The Two Of Diamonds.',
+        'The Blue Diamond Is A Different Suit, So Only Four Cards Are Hearts.',
+        'This Hand No Longer Makes A Flush.',
       ]),
     ],
   },
@@ -989,19 +989,19 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Full House',
     frames: [
-      frame('Three plus two', [{ type: 'cards', groups: [{ label: 'Five cards', cards: ['Qs', 'Qh', 'Qd', '5c', '5h'], makes: 'Full House' }] }], [
-        'A full house combines three of one rank with two of another rank.',
+      frame('Three Plus Two', [{ type: 'cards', groups: [{ label: 'Five Cards', cards: ['Qs', 'Qh', 'Qd', '5c', '5h'], makes: 'Full House' }] }], [
+        'A Full House Combines Three Of One Rank With Two Of Another Rank.',
       ]),
-      frame('The three queens', [card5('Three queens', ['Qs', 'Qh', 'Qd', '5c', '5h'], { hi: [0, 1, 2] })], [
-        'First pick out the three queens.',
+      frame('The Three Queens', [card5('Three Queens', ['Qs', 'Qh', 'Qd', '5c', '5h'], { hi: [0, 1, 2] })], [
+        'First Pick Out The Three Queens.',
       ]),
-      frame('The two fives', [card5('A pair of fives', ['Qs', 'Qh', 'Qd', '5c', '5h'], { hi: [3, 4] })], [
-        'The other two cards are both fives.',
+      frame('The Two Fives', [card5('A Pair Of Fives', ['Qs', 'Qh', 'Qd', '5c', '5h'], { hi: [3, 4] })], [
+        'The Other Two Cards Are Both Fives.',
       ]),
-      frame('Queens full of fives', [{ type: 'cards', groups: [{ label: 'Queens full of fives', cards: ['Qs', 'Qh', 'Qd', '5c', '5h'], hi: [0, 1, 2, 3, 4], makes: 'Full House' }] }], [
-        'The three queens and the pair of fives use all five cards.',
-        'Name the group of three first.',
-        'Three queens with two fives is called queens full of fives.',
+      frame('Queens Full Of Fives', [{ type: 'cards', groups: [{ label: 'Queens Full Of Fives', cards: ['Qs', 'Qh', 'Qd', '5c', '5h'], hi: [0, 1, 2, 3, 4], makes: 'Full House' }] }], [
+        'The Three Queens And The Pair Of Fives Use All Five Cards.',
+        'Name The Group Of Three First.',
+        'Three Queens With Two Fives Is Called Queens Full Of Fives.',
       ]),
     ],
   },
@@ -1013,17 +1013,17 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Four Of A Kind',
     frames: [
-      frame('Four of one rank', [{ type: 'cards', groups: [{ label: 'Five cards', cards: ['8s', '8h', '8d', '8c', 'Kd'], makes: 'Four Of A Kind' }] }], [
-        'Four cards of one rank make four of a kind.',
-        'Players also call this quads.',
+      frame('Four Of One Rank', [{ type: 'cards', groups: [{ label: 'Five Cards', cards: ['8s', '8h', '8d', '8c', 'Kd'], makes: 'Four Of A Kind' }] }], [
+        'Four Cards Of One Rank Make Four Of A Kind.',
+        'Players Also Call This Quads.',
       ]),
-      frame('All four eights', [card5('Four eights', ['8s', '8h', '8d', '8c', 'Kd'], { hi: [0, 1, 2, 3] })], [
-        'Find all four eights in this hand.',
-        'The deck has one eight in each suit.',
-        'All four eights are in this hand.',
+      frame('All Four Eights', [card5('Four Eights', ['8s', '8h', '8d', '8c', 'Kd'], { hi: [0, 1, 2, 3] })], [
+        'Find All Four Eights In This Hand.',
+        'The Deck Has One Eight In Each Suit.',
+        'All Four Eights Are In This Hand.',
       ]),
-      frame('The fifth card', [card5('Four eights and a king', ['8s', '8h', '8d', '8c', 'Kd'], { hi: [4] })], [
-        'Add the king as the fifth card, called the kicker.',
+      frame('The Fifth Card', [card5('Four Eights And A King', ['8s', '8h', '8d', '8c', 'Kd'], { hi: [4] })], [
+        'Add The King As The Fifth Card, Called The Kicker.',
       ]),
     ],
   },
@@ -1035,19 +1035,19 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
     spanish: true,
     title: 'Straight Flush',
     frames: [
-      frame('Ranks in a row, one suit', [{ type: 'cards', groups: [{ label: 'Five, six, seven, eight, nine of spades', cards: ['5s', '6s', '7s', '8s', '9s'], makes: 'Straight Flush' }] }], [
-        'For a straight flush, check both the ranks and the suit.',
-        'Count the ranks: five, six, seven, eight, nine.',
-        'Five ranks in order.',
-        'All five are spades.',
+      frame('Ranks In A Row, One Suit', [{ type: 'cards', groups: [{ label: 'Five, Six, Seven, Eight, Nine Of Spades', cards: ['5s', '6s', '7s', '8s', '9s'], makes: 'Straight Flush' }] }], [
+        'For A Straight Flush, Check Both The Ranks And The Suit.',
+        'Count The Ranks: Five, Six, Seven, Eight, Nine.',
+        'Five Ranks In Order.',
+        'All Five Are Spades.',
       ]),
-      frame('A nine-high straight flush', [{ type: 'cards', groups: [{ label: 'A nine-high straight flush', cards: ['5s', '6s', '7s', '8s', '9s'], hi: [0, 1, 2, 3, 4], makes: 'Straight Flush' }] }], [
-        'Together the sequence and the matching suit make a nine-high straight flush.',
+      frame('A Nine-High Straight Flush', [{ type: 'cards', groups: [{ label: 'A Nine-High Straight Flush', cards: ['5s', '6s', '7s', '8s', '9s'], hi: [0, 1, 2, 3, 4], makes: 'Straight Flush' }] }], [
+        'Together The Sequence And The Matching Suit Make A Nine-High Straight Flush.',
       ]),
-      frame('The royal flush', [{ type: 'cards', groups: [{ label: 'Ten, jack, queen, king, ace of hearts', cards: ['Th', 'Jh', 'Qh', 'Kh', 'Ah'], hi: [0, 1, 2, 3, 4], makes: 'Royal Flush' }] }], [
-        'The highest straight flush has a special name, a royal flush.',
-        'Here it is: ten, jack, queen, king, ace, all hearts.',
-        'Any one suit can form a royal flush.',
+      frame('The Royal Flush', [{ type: 'cards', groups: [{ label: 'Ten, Jack, Queen, King, Ace Of Hearts', cards: ['Th', 'Jh', 'Qh', 'Kh', 'Ah'], hi: [0, 1, 2, 3, 4], makes: 'Royal Flush' }] }], [
+        'The Highest Straight Flush Has A Special Name, A Royal Flush.',
+        'Here It Is: Ten, Jack, Queen, King, Ace, All Hearts.',
+        'Any One Suit Can Form A Royal Flush.',
       ]),
     ],
   },
