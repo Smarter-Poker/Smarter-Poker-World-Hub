@@ -6058,7 +6058,7 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         # Run a bounded post-cycle PokerAtlas detail-page enrichment pass so
         # starting_stack, level_duration_minutes, late_registration, and
         # structure_sheet_url populate automatically without manual --enrich runs.
-        if not stopped_by_signal:
+        if not stopped_by_signal and daemon_mode and not getattr(args, "dry_run", False) and not getattr(args, "venue_id", None):
             try:
                 log("  Starting automatic post-cycle tournament detail enrichment pass...")
                 run_enrichment_pass(session_mgr)
