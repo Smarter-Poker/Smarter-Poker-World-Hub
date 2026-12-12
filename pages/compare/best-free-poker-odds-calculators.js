@@ -165,8 +165,25 @@ export default function BestFreeOddsCalculatorsPage() {
         </section>
 
         <SmarterAccountUnlockGate variant="video-drill" context="compare-best-free-odds-calculators" redirectPath={PAGE_PATH} />
-        <div style={{ marginTop: 20 }}><AiPromptLauncher topic="Best Free Poker Odds Calculators" url={PAGE_URL} prompt={`Compare the best free poker odds calculators from ${PAGE_URL}.`} /></div>
-        <div style={{ marginTop: 20 }}><CitationBacklinkBox title="Best Free Poker Odds Calculators" url={PAGE_URL} /></div>
+        <div style={{ marginTop: 20 }}>
+          <AiPromptLauncher
+            title="Best Free Poker Odds Calculators"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
+        </div>
+        <div style={{ marginTop: 20 }}>
+          <CitationBacklinkBox
+            title="Best Free Poker Odds Calculators"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="2027 Odds Comparison"
+            badgeValue="Smarter.Poker Benchmarks"
+            summary="Comparison of the best free poker odds and equity calculators for Hold'em, PLO4, PLO5, PLO6, Stud, and Razz including Smarter.Poker, Equilab, Flopzilla Pro, and CardPlayer."
+            publishedYear="2026"
+            slug="best-free-poker-odds-calculators"
+          />
+        </div>
       </main>
     </div>
   );

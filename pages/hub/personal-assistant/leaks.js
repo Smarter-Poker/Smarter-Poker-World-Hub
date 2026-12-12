@@ -3016,6 +3016,7 @@ export default function LeakFinderPage() {
         ? Math.round(Number(repHand.stackBb))
         : 100;
       const body = {
+        gameId: drillGameId,
         heroPosition,
         street,
         stackDepth,
@@ -3041,8 +3042,12 @@ export default function LeakFinderPage() {
       if (!res.ok || !payload?.success) {
         throw new Error(payload?.error || 'Could Not Load Validated PioSOLVER Sister Spots.');
       }
-      const targetHref = payload.drillLaunchHref
+      const baseHref = payload.drillHref
+        || payload.drillLaunchHref
         || `/hub/training/arena/${encodeURIComponent(drillGameId)}?source=replay_hand_drill&street=${encodeURIComponent(street)}&position=${encodeURIComponent(heroPosition)}&stackDepth=${encodeURIComponent(String(stackDepth))}`;
+      const sep = baseHref.includes('?') ? '&' : '?';
+      const leakParam = target?.id ? `&leak=${encodeURIComponent(String(target.id))}` : '';
+      const targetHref = `${baseHref}${sep}from=leak-finder${leakParam}&returnTo=${encodeURIComponent('/hub/personal-assistant/leaks')}`;
       setSisterSpotsNotice({
         tone: 'info',
         text: `Launching Replay Hand + ${Number(payload.sisterCount || 0)} Validated Sister Spots In Training Arena.`,

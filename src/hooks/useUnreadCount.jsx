@@ -3,7 +3,7 @@
  * requests; the existing visible-tab interval only observes incoming activity.
  */
 
-import { useState, useEffect, useRef, createContext, useContext } from 'react';
+import { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
 import { isLiveInvite, liveInviteHref } from '../lib/messenger/liveInvite.mjs';
 import { supabase } from '../lib/supabase';
 import { getAuthUser, getAccessToken } from '../lib/authUtils';
@@ -488,10 +488,18 @@ export function UnreadProvider({ children }) {
         } catch (_) { /* Badging API unsupported */ }
     }, [total, userId]);
 
-    const syncNotificationCount = (nextCount) => {
-        if (typeof nextCount !== 'number' || !Number.isFinite(nextCount)) return;
-        setNotificationCount(Math.max(0, nextCount));
-    };
+    const syncNotificationCount = useCallback((nextOrUpdater) => {
+        if (typeof nextOrUpdater === 'function') {
+            setNotificationCount((prev) => {
+                const candidate = nextOrUpdater(prev);
+                if (typeof candidate !== 'number' || !Number.isFinite(candidate)) return prev;
+                return Math.max(0, candidate);
+            });
+            return;
+        }
+        if (typeof nextOrUpdater !== 'number' || !Number.isFinite(nextOrUpdater)) return;
+        setNotificationCount(Math.max(0, nextOrUpdater));
+    }, []);
 
     return (
         <UnreadContext.Provider value={{

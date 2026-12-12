@@ -8,6 +8,7 @@
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 
 function escapeXml(raw) {
   return String(raw ?? '')
@@ -52,8 +53,9 @@ export default function handler(req, res) {
 
   if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-  const rawDate = cleanAscii(req.query?.date || new Date().toISOString().slice(0, 10), 24);
-  const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : rawDate || 'Today';
+  const rawDate = cleanAscii(req.query?.date || '', 24);
+  const fallbackDate = getTodayCST();
+  const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : fallbackDate;
 
   const streakNum = Number.parseInt(String(req.query?.streak ?? '0'), 10);
   const streak = Number.isFinite(streakNum) ? Math.min(9999, Math.max(0, streakNum)) : 0;
@@ -61,7 +63,7 @@ export default function handler(req, res) {
   const rawEv = req.query?.evLoss;
   const evParsed = rawEv !== undefined && rawEv !== null && String(rawEv).trim() !== '' ? Number(rawEv) : null;
   const evLossLabel = evParsed !== null && Number.isFinite(evParsed)
-    ? `${Math.min(100, Math.max(0, evParsed)).toFixed(2)} BB`
+    ? `${(Math.min(100, Math.max(0, evParsed)) || 0).toFixed(2)} BB`
     : 'Unmeasured';
 
   const badge = resolveGradeBadge(req.query?.grade);
@@ -120,6 +122,7 @@ export default function handler(req, res) {
 
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.status(200).end(svg);
 }

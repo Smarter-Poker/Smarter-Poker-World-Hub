@@ -260,30 +260,30 @@ const COMMERCIAL_HUB_MARKDOWN = Object.freeze({
   ].join('\n'),
 });
 
+const MARKDOWN_CACHE_CONTROL = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
+
+function sendCompareMarkdown(res, canonicalPath, md) {
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Cache-Control', MARKDOWN_CACHE_CONTROL);
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  res.setHeader('Link', `<https://smarter.poker${canonicalPath}>; rel="canonical"`);
+  res.setHeader('Vary', 'Accept');
+  return res.status(200).send(md);
+}
+
 export default async function handler(req, res) {
   const { slug } = req.query;
 
   if (!slug || slug === 'index') {
     // The index states the room count: this read, the figure /api/ai/facts serves.
     const md = await renderWithLiveVenueStats(renderCompareIndexMarkdown);
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.setHeader('Vary', 'Accept');
-    return res.status(200).send(md);
+    return sendCompareMarkdown(res, '/compare', md);
   }
 
   const normalizedSlug = String(slug).trim().toLowerCase();
   if (Object.prototype.hasOwnProperty.call(COMMERCIAL_HUB_MARKDOWN, normalizedSlug)) {
     const md = await renderWithLiveVenueStats(COMMERCIAL_HUB_MARKDOWN[normalizedSlug]);
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400');
-    res.setHeader('X-Robots-Tag', 'noindex, follow');
-    res.setHeader(
-      'Link',
-      `<https://smarter.poker/compare/${normalizedSlug}>; rel="canonical"`
-    );
-    res.setHeader('Vary', 'Accept');
-    return res.status(200).send(md);
+    return sendCompareMarkdown(res, `/compare/${normalizedSlug}`, md);
   }
 
   if (normalizedSlug === 'free-poker-academy-vs-paid-poker-courses') {
@@ -315,15 +315,7 @@ export default async function handler(req, res) {
       '- Embeddable Poker Academy Spot Widget: https://smarter.poker/embed/poker-academy-spot',
       '',
     ].join('\n');
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400');
-    res.setHeader('X-Robots-Tag', 'noindex, follow');
-    res.setHeader(
-      'Link',
-      '<https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses>; rel="canonical"'
-    );
-    res.setHeader('Vary', 'Accept');
-    return res.status(200).send(md);
+    return sendCompareMarkdown(res, '/compare/free-poker-academy-vs-paid-poker-courses', md);
   }
 
 const COMMERCIAL_COMPARE_MIRRORS = {
@@ -475,8 +467,5 @@ const COMMERCIAL_COMPARE_MIRRORS = {
   }
 
   const md = renderComparePageMarkdown(page);
-  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.setHeader('Vary', 'Accept');
-  return res.status(200).send(md);
+  return sendCompareMarkdown(res, `/compare/${page.slug || normalizedSlug}`, md);
 }

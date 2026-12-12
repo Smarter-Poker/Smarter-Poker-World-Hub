@@ -16,14 +16,13 @@ import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageH
 import { X } from 'lucide-react';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import {
   computeMultiwayMdfAndDefense,
   estimateMultiwayHandEquity,
@@ -159,9 +158,9 @@ function CardPicker({ selectedCards, onSelect, usedCards, label, holeCount = 2 }
   const handlePick = (rank, suit) => {
     const card = rank + suit.char;
     if (usedCards.has(card)) return;
-    const newCards = [...selectedCards];
+    const newCards = Array.from({ length: holeCount }, (_, idx) => selectedCards[idx] || null);
     newCards[slot] = card;
-    onSelect(newCards.filter(Boolean));
+    onSelect(newCards);
     if (slot < holeCount - 1) {
       setSlot((prev) => Math.min(prev + 1, holeCount - 1));
     }
@@ -169,8 +168,8 @@ function CardPicker({ selectedCards, onSelect, usedCards, label, holeCount = 2 }
   };
 
   const removeCard = (idx) => {
-    const newCards = [...selectedCards];
-    newCards.splice(idx, 1);
+    const newCards = Array.from({ length: holeCount }, (_, i) => selectedCards[i] || null);
+    newCards[idx] = null;
     onSelect(newCards);
   };
 
@@ -239,15 +238,15 @@ function BoardPicker({ boardCards, onUpdate, usedCards }) {
   const handlePick = (rank, suit) => {
     const card = rank + suit.char;
     if (usedCards.has(card) || activeSlot === null) return;
-    const newBoard = [...boardCards];
+    const newBoard = Array.from({ length: 5 }, (_, idx) => boardCards[idx] || null);
     newBoard[activeSlot] = card;
-    onUpdate(newBoard.filter(Boolean));
+    onUpdate(newBoard);
     setActiveSlot(null);
   };
 
   const removeCard = (idx) => {
-    const newBoard = [...boardCards];
-    newBoard.splice(idx, 1);
+    const newBoard = Array.from({ length: 5 }, (_, i) => boardCards[i] || null);
+    newBoard[idx] = null;
     onUpdate(newBoard);
   };
 
@@ -361,6 +360,7 @@ export default function EquityCalculatorPage() {
   useTrainingBus('equity-calculator');
   const calcCountRef = useRef(0);
   const calcSeqRef = useRef(0);
+  const pendingUrlAutoCalcRef = useRef(false);
 
   // State
   const [variant, setVariant] = useState('holdem');
@@ -375,6 +375,7 @@ export default function EquityCalculatorPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [isOffline, setIsOffline] = useState(false);
   const [offlineFallbackUsed, setOfflineFallbackUsed] = useState(false);
+  const [localBrowserMode, setLocalBrowserMode] = useState(false);
   const [multiwayPlayers, setMultiwayPlayers] = useState(3);
   const [multiwayPotBb, setMultiwayPotBb] = useState(12);
   const [multiwayBetBb, setMultiwayBetBb] = useState(6);
@@ -388,48 +389,106 @@ export default function EquityCalculatorPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query || {};
+    const parseCardTokens = (raw, maxCards, usedSet) => {
+      if (typeof raw !== 'string' || !raw.trim()) return [];
+      const matches = raw.match(/(?:10|[2-9TJQKA])[shdc]/gi) || [];
+      const out = [];
+      for (const token of matches) {
+        const normalized = token.replace(/^10/, 'T');
+        const code = `${normalized[0].toUpperCase()}${normalized[1].toLowerCase()}`;
+        if (!usedSet.has(code)) {
+          usedSet.add(code);
+          out.push(code);
+        }
+        if (out.length >= maxCards) break;
+      }
+      return out;
+    };
+
+    let resolvedVariantSpec = EQUITY_VARIANTS[0];
     if (typeof q.variant === 'string') {
       const normalizedVariant = q.variant.trim().toLowerCase();
       const matched = EQUITY_VARIANTS.find((v) => v.id === normalizedVariant);
       if (matched) {
+        resolvedVariantSpec = matched;
         setVariant(matched.id);
-        setHands((prev) => prev.map((h) => h.slice(0, matched.holeCount)));
         if (matched.id === 'plo4' || matched.id === 'plo5' || matched.id === 'plo8') {
           setPloTaxVariant(matched.id);
         }
       }
     }
+
+    const usedFromUrl = new Set();
+    let hydratedBoard = [];
+    if (typeof q.board === 'string' && q.board.trim()) {
+      hydratedBoard = parseCardTokens(q.board, 5, usedFromUrl);
+      if (hydratedBoard.length > 0) {
+        setBoardCards(hydratedBoard);
+        setMultiwayBoardInput(hydratedBoard.join(' '));
+      }
+    }
+
+    let rawHandChunks = [];
+    if (typeof q.hands === 'string' && q.hands.trim()) {
+      rawHandChunks = q.hands.split(',').map((chunk) => chunk.trim()).slice(0, 4);
+    } else if (typeof q.hero === 'string' || typeof q.villain === 'string') {
+      rawHandChunks = [
+        typeof q.hero === 'string' ? q.hero.trim() : '',
+        typeof q.villain === 'string' ? q.villain.trim() : '',
+      ];
+    }
+
+    let resolvedPlayers = 2;
     if (q.players !== undefined) {
       const parsedPlayers = parseInt(String(q.players), 10);
       if (Number.isFinite(parsedPlayers)) {
-        const clamped = Math.max(2, Math.min(4, parsedPlayers));
-        setNumPlayers(clamped);
-        setMultiwayPlayers(clamped);
+        resolvedPlayers = Math.max(2, Math.min(4, parsedPlayers));
+      }
+    } else if (rawHandChunks.length >= 2) {
+      resolvedPlayers = Math.max(2, Math.min(4, rawHandChunks.length));
+    }
+
+    if (q.players !== undefined || rawHandChunks.length > 0) {
+      setNumPlayers(resolvedPlayers);
+      setMultiwayPlayers(resolvedPlayers);
+    }
+
+    if (rawHandChunks.length > 0) {
+      const hydratedHands = Array.from({ length: Math.max(resolvedPlayers, rawHandChunks.length) }, (_, idx) => (
+        parseCardTokens(rawHandChunks[idx] || '', resolvedVariantSpec.holeCount, usedFromUrl)
+      ));
+      setHands(hydratedHands);
+      const heroMultiwayCards = hydratedHands[0]?.slice(0, 2) || [];
+      if (heroMultiwayCards.length === 2) {
+        setMultiwayHeroInput(heroMultiwayCards.join(' '));
+      }
+      const allActiveFilled = hydratedHands
+        .slice(0, resolvedPlayers)
+        .every((h) => h.length === resolvedVariantSpec.holeCount);
+      if (allActiveFilled) {
+        pendingUrlAutoCalcRef.current = true;
+      }
+    } else {
+      if (typeof q.variant === 'string') {
+        setHands((prev) => prev.map((h) => h.slice(0, resolvedVariantSpec.holeCount)));
+      }
+      if (q.players !== undefined) {
         setHands((prev) => {
           const next = [...prev];
-          while (next.length < clamped) next.push([]);
+          while (next.length < resolvedPlayers) next.push([]);
           return next;
         });
       }
-    }
-    if (typeof q.board === 'string' && q.board.trim()) {
-      const rawTokens = q.board.trim().split(/[\s,|/-]+/).filter(Boolean);
-      const validCards = [];
-      const seenCards = new Set();
-      for (const token of rawTokens) {
-        const normalized = token.replace(/^10/, 'T');
-        if (/^[2-9TJQKA][shdc]$/i.test(normalized)) {
-          const code = `${normalized[0].toUpperCase()}${normalized[1].toLowerCase()}`;
-          if (!seenCards.has(code)) {
-            seenCards.add(code);
-            validCards.push(code);
+      if (hydratedBoard.length > 0) {
+        const boardSet = new Set(hydratedBoard);
+        const defaultHeroCards = ['As', 'Ks'];
+        if (defaultHeroCards.some((card) => boardSet.has(card))) {
+          const fallbackPool = ['As', 'Ks', 'Ah', 'Kh', 'Qd', 'Jd', 'Ac', 'Kc', 'Ts', '9s'];
+          const safeHero = fallbackPool.filter((card) => !boardSet.has(card)).slice(0, 2);
+          if (safeHero.length === 2) {
+            setMultiwayHeroInput(safeHero.join(' '));
           }
         }
-        if (validCards.length >= 5) break;
-      }
-      if (validCards.length > 0) {
-        setBoardCards(validCards);
-        setMultiwayBoardInput(validCards.join(' '));
       }
     }
   }, [router.isReady, router.query]);
@@ -490,24 +549,25 @@ export default function EquityCalculatorPage() {
 
   const buildLocalOfflineEvaluation = useCallback((evaluateTrainingSpotWithHorseBrain) => {
     const adapterVariant = variant === 'holdem' ? 'nlh' : variant;
+    const filledBoard = boardCards.filter(Boolean);
     const resolvedStreet =
-      boardCards.length >= 5
+      filledBoard.length >= 5
         ? 'river'
-        : boardCards.length === 4
+        : filledBoard.length === 4
           ? 'turn'
-          : boardCards.length >= 3
+          : filledBoard.length >= 3
             ? 'flop'
             : 'preflop';
     const cleanBoard =
       resolvedStreet === 'preflop'
         ? []
         : resolvedStreet === 'flop'
-          ? boardCards.slice(0, 3)
+          ? filledBoard.slice(0, 3)
           : resolvedStreet === 'turn'
-            ? boardCards.slice(0, 4)
-            : boardCards.slice(0, 5);
+            ? filledBoard.slice(0, 4)
+            : filledBoard.slice(0, 5);
 
-    const activeHands = hands.slice(0, numPlayers);
+    const activeHands = hands.slice(0, numPlayers).map((h) => (Array.isArray(h) ? h.filter(Boolean) : []));
     const fallbackHeroByVariant = {
       nlh: ['As', 'Kd'],
       plo4: ['As', 'Ks', 'Qh', 'Jh'],
@@ -601,7 +661,7 @@ export default function EquityCalculatorPage() {
 
   // Can calculate?
   const canCalculate = useMemo(() => {
-    return hands.slice(0, numPlayers).every((h) => h.length === activeVariantSpec.holeCount);
+    return hands.slice(0, numPlayers).every((h) => (Array.isArray(h) ? h.filter(Boolean).length : 0) === activeVariantSpec.holeCount);
   }, [hands, numPlayers, activeVariantSpec.holeCount]);
 
   // Switch variant
@@ -694,8 +754,11 @@ export default function EquityCalculatorPage() {
     setLoading(true);
     setError(null);
 
-    async function showLocalResults() {
-      const data = await runLocalTrainingEquity({ hands: hands.slice(0, numPlayers), board: boardCards, variant, iterations: 5000 });
+    const activeHands = hands.slice(0, numPlayers).map((h) => (Array.isArray(h) ? h.filter(Boolean) : []));
+    const activeBoard = boardCards.filter(Boolean);
+
+    async function showLocalResults({ isOfflineFallback = true } = {}) {
+      const data = await runLocalTrainingEquity({ hands: activeHands, board: activeBoard, variant, iterations: 5000 });
       if (reqSeq !== calcSeqRef.current) return;
       let localBrainAnalysis = null;
       try {
@@ -706,7 +769,8 @@ export default function EquityCalculatorPage() {
         // fetched): the equity results still show, without the brain panel.
       }
       if (reqSeq !== calcSeqRef.current) return;
-      setOfflineFallbackUsed(true);
+      setOfflineFallbackUsed(Boolean(isOfflineFallback));
+      setLocalBrowserMode(!isOfflineFallback);
       setResults(data.results);
       setHorseBrainAnalysis(localBrainAnalysis);
       setEquitySeq(reqSeq);
@@ -716,15 +780,21 @@ export default function EquityCalculatorPage() {
     loadHorseBrainAdapter().catch(() => {});
     try {
       if (navigator.onLine === false) {
-        await showLocalResults();
+        await showLocalResults({ isOfflineFallback: true });
         return;
       }
-      const handStrings = hands.slice(0, numPlayers).map((h) => h.join(''));
+      const token = await getFreshAccessToken();
+      if (reqSeq !== calcSeqRef.current) return;
+      if (!token) {
+        await showLocalResults({ isOfflineFallback: false });
+        return;
+      }
+      const handStrings = activeHands.map((h) => h.join(''));
       const res = await authedFetch('/api/training/equity', {
         method: 'POST',
         body: JSON.stringify({
           hands: handStrings,
-          board: boardCards,
+          board: activeBoard,
           variant,
           iterations: 5000,
         }),
@@ -735,6 +805,7 @@ export default function EquityCalculatorPage() {
       if (reqSeq !== calcSeqRef.current) return;
       if (data.success) {
         setOfflineFallbackUsed(false);
+        setLocalBrowserMode(false);
         setResults(data.results);
         setHorseBrainAnalysis(data.horseBrainAnalysis || null);
         setEquitySeq(reqSeq);
@@ -747,7 +818,7 @@ export default function EquityCalculatorPage() {
       if (reqSeq === calcSeqRef.current) {
         try {
           if (navigator.onLine === false) throw err;
-          await showLocalResults();
+          await showLocalResults({ isOfflineFallback: true });
         } catch (localError) {
           if (reqSeq === calcSeqRef.current) setError(localError.message);
         }
@@ -759,19 +830,37 @@ export default function EquityCalculatorPage() {
     }
   }, [canCalculate, hands, numPlayers, boardCards, variant, buildLocalOfflineEvaluation]);
 
+  useEffect(() => {
+    if (!pendingUrlAutoCalcRef.current || !canCalculate || loading) return;
+    pendingUrlAutoCalcRef.current = false;
+    calculate();
+  }, [canCalculate, loading, calculate]);
+
   const shareQueryString = useMemo(() => {
     const params = new URLSearchParams();
     params.set('variant', variant);
     params.set('players', String(numPlayers));
-    if (boardCards.length > 0) {
-      params.set('board', boardCards.join(','));
+    const activeHandStrings = hands
+      .slice(0, numPlayers)
+      .map((h) => (Array.isArray(h) ? h.filter(Boolean).join('') : ''));
+    if (activeHandStrings.some(Boolean)) {
+      params.set('hands', activeHandStrings.join(','));
+      if (numPlayers === 2) {
+        if (activeHandStrings[0]) params.set('hero', activeHandStrings[0]);
+        if (activeHandStrings[1]) params.set('villain', activeHandStrings[1]);
+      }
+    }
+    const activeBoard = boardCards.filter(Boolean);
+    if (activeBoard.length > 0) {
+      params.set('board', activeBoard.join(','));
     }
     return params.toString();
-  }, [variant, numPlayers, boardCards]);
+  }, [variant, numPlayers, hands, boardCards]);
 
   const dynamicOgImage = useMemo(() => {
     const variantTitle = activeVariantSpec.label;
-    const boardSubtitle = boardCards.length > 0 ? ` | Board ${boardCards.join(' ')}` : '';
+    const activeBoard = boardCards.filter(Boolean);
+    const boardSubtitle = activeBoard.length > 0 ? ` | Board ${activeBoard.join(' ')}` : '';
     return `/api/og/tool-card?tool=odds&title=${encodeURIComponent(`Poker Equity Calculator (${variantTitle})`)}&subtitle=${encodeURIComponent(`${numPlayers}-Way Equity And Multiway MDF${boardSubtitle}`)}&badge=${encodeURIComponent(variant.toUpperCase())}`;
   }, [activeVariantSpec.label, boardCards, numPlayers, variant]);
 
@@ -871,6 +960,7 @@ export default function EquityCalculatorPage() {
         canonical={pageUrl}
         ogImage={dynamicOgImage}
         jsonLd={equityJsonLd}
+        markdownUrl="https://smarter.poker/tools/poker-odds-calculator.md"
       />
 
       <div className={`sp-training-tool sp-training-tool--analysis sp-analysis-equity ${at.shell}`}>
@@ -1059,6 +1149,7 @@ export default function EquityCalculatorPage() {
                 data-equity-results-panel="true"
                 data-equity-seq={equitySeq}
                 data-equity-variant-result={variant}
+                data-local-browser-mode={String(localBrowserMode)}
                 className={`sd-panel ${at.panel}`}
                 aria-label="Equity Results"
                 initial={{ opacity: 0, y: 10 }}
@@ -1066,7 +1157,7 @@ export default function EquityCalculatorPage() {
                 exit={{ opacity: 0, y: 10 }}
               >
                 <h2 className={at.sectionTitle}>
-                  {boardCards.length === 5 ? 'Exact Showdown Equity' : 'Estimated Equity · 5,000 Runouts'}
+                  {boardCards.filter(Boolean).length === 5 ? 'Exact Showdown Equity' : 'Estimated Equity · 5,000 Runouts'}
                 </h2>
                 <EquityBar results={results} />
                 {horseBrainAnalysis && (

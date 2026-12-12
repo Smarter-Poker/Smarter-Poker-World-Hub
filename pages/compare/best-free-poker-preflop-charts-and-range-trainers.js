@@ -14,6 +14,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-poker-preflop-charts-and-range-trainers';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -26,7 +27,7 @@ const OPTIONS = [
     price: '100% Free Forever (Browser + Mobile, Zero Subscription)',
     focus: 'Multi-Stack 6-Max/MTT/Cash Charts, Interactive Range Comparison Diff Mode, 13x13 Paint-The-Range Builder, Cloud Range Library, 169 Starting Hand Guides',
     highlight: 'Browse Multi-Stack 6-Max Cash And MTT Preflop Charts, Compare Positions Side-By-Side In Interactive Range Comparison Diff Mode, Paint Custom Matrices In The 13x13 Builder, Sync Ranges In Cloud Range Library, And Study All 169 Starting Hand Guides At $0 Forever.',
-    ctaHref: '/hub/training/preflop-charts',
+    ctaHref: '/hub/training/preflop-charts?src=compare-preflop-charts',
     ctaLabel: 'Open Free Preflop Charts & Range Browser',
   },
   {
@@ -118,7 +119,7 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
         title="Best Free Preflop Charts + Range Trainers"
         description="Compare The Best Free Poker Preflop Charts And Range Trainers. Use Multi-Stack Charts, 13x13 Builder, Diff Mode, And 169 Hand Guides Free On Smarter.Poker."
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=ranges&title=Best+Free+Preflop+Charts+%26+Range+Trainers&subtitle=Multi-Stack+Charts%2C+13x13+Builder+%26+Range+Diff+Mode+Free&badge=2027+Comparison"
+        ogImage="/api/og/tool-card?tool=compare&title=Best+Free+Preflop+Charts+%26+Range+Trainers&subtitle=Multi-Stack+Charts%2C+13x13+Builder+%26+Range+Diff+Mode+Free&badge=2027+Comparison"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
@@ -140,6 +141,8 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
             Compare The Top Free And Paid Preflop Chart Viewers, Custom 13x13 Range Builders, And Position Drill Platforms For 6-Max Cash Games And Multi-Table Tournaments.
           </p>
         </header>
+
+        <CompareMiniTryout mode="preflop" />
 
         <section aria-labelledby="preflop-list" style={{ marginBottom: 28 }}>
           <h2 id="preflop-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top Preflop Charts &amp; Range Trainers Compared</h2>
@@ -169,10 +172,11 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
         <section aria-label="More Preflop Tools And Guides" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Related Free Preflop Tools &amp; Guides</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/hub/training/preflop-charts" style={{ color: '#38bdf8' }}>Open Multi-Stack Preflop Range Browser &amp; Diff Mode</Link></li>
-            <li><Link href="/tools/preflop-ranges" style={{ color: '#38bdf8' }}>Launch Free Public Preflop Ranges Tool</Link></li>
-            <li><Link href="/hub/training/range-builder" style={{ color: '#38bdf8' }}>Paint Custom Grids In The 13x13 Range Builder</Link></li>
-            <li><Link href="/learn/hands" style={{ color: '#38bdf8' }}>Browse All 169 Starting Hand Strategy Guides</Link></li>
+            <li><Link href="/hub/training/preflop-charts?src=compare-preflop-charts" style={{ color: '#38bdf8' }}>Open Multi-Stack Preflop Range Browser &amp; Diff Mode</Link></li>
+            <li><Link href="/tools/preflop-ranges?src=compare-preflop-charts" style={{ color: '#38bdf8' }}>Launch Free Public Preflop Ranges Tool</Link></li>
+            <li><Link href="/hub/training/range-builder?src=compare-preflop-charts" style={{ color: '#38bdf8' }}>Paint Custom Grids In The 13x13 Range Builder</Link></li>
+            <li><Link href="/compare/finder?src=compare-preflop-charts" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
+            <li><Link href="/learn/hands?src=compare-preflop-charts" style={{ color: '#38bdf8' }}>Browse All 169 Starting Hand Strategy Guides</Link></li>
             <li><Link href="/compare/smarter-poker-vs-freebetrange" style={{ color: '#38bdf8' }}>Head-To-Head: Smarter.Poker Vs. FreeBetRange</Link></li>
           </ul>
         </section>

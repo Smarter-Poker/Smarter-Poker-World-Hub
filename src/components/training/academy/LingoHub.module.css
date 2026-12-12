@@ -26,10 +26,27 @@
   color: #f8fafc;
 }
 
-.grid > article > header > span {
+.grid > article > header span {
   font-size: var(--academy-detail);
   color: #38bdf8;
   font-weight: 700;
+}
+
+.headerMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.masteredBadge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .grid > article > p[lang="en"] {
@@ -89,4 +106,17 @@
 .speakBtn:hover {
   border-color: #38bdf8;
   color: #f8fafc;
+}
+
+.drillKbdHint {
+  margin: 0;
+  font-size: var(--academy-detail);
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .drillKbdHint {
+    display: none;
+  }
 }

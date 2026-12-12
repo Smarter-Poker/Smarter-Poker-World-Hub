@@ -106,9 +106,13 @@ import './pnm-phase13-complete-platform.law.test.mjs';
 import './pnm-phase14-complete-platform.law.test.mjs';
 import './pnm-phase15-us-coverage-all-details.law.test.mjs';
 import './pnm-phase16-complete-platform.law.test.mjs';
+import './pnm-phase17-forensic-hardening.law.test.mjs';
+import './pnm-phase18-complete-platform.law.test.mjs';
+import './pnm-phase19-deep-forensic-hardening.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
 import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
+import './phase13-24h-audit-hardening.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -156,6 +160,7 @@ import './pa-forensic-review-auth.law.test.mjs';
 import './pa-forensic-sandbox.law.test.mjs';
 import './bankroll-forensic-hardening.law.test.mjs';
 import './academy-w3-learner-ux.test.mjs';
+import './academy-w4-forensic-hardening.law.test.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -1590,6 +1595,8 @@ import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
 import './academy-seo-quick-check-and-digest.test.mjs';
 // 2026-12-11 (Academy Tier 3 Lane C): guest Lesson 1 carryover, World Hub resume bar, fast-track offer, GTO training bridge, and anonymized coaching hand replayer.
 import './academy-tier3-growth-and-coaching.test.mjs';
+// 2026-12-12: World Hub allows Web Serial and USB only on /commander proxy routes.
+import './commander-web-serial-policy.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
@@ -1620,3 +1627,5 @@ import './decoy-credentials.test.mjs';
 import './provider-account-watch.test.mjs';
 import './independent-security-review.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
+// Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
+import './wave3-routes-proxy-webhooks-redaction.test.mjs';

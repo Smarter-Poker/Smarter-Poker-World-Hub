@@ -154,11 +154,12 @@ export default function EsHerramientasPokerPage() {
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=odds&title=Calculadoras+De+Poker+Gratis&subtitle=Equity+NLH+PLO4+PLO5+%7C+ICM+PKO+%7C+107+Juegos+GTO&badge=100%25+Gratis"
         jsonLd={jsonLd}
+        disableDefaultHreflang
       >
-        <link rel="alternate" hrefLang="en" href="https://smarter.poker/tools" />
-        <link rel="alternate" hrefLang="es" href="https://smarter.poker/es/herramientas-poker" />
-        <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/ferramentas-poker" />
-        <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/tools" />
+        <link key="hreflang-en" rel="alternate" hrefLang="en" href="https://smarter.poker/tools" />
+        <link key="hreflang-es" rel="alternate" hrefLang="es" href="https://smarter.poker/es/herramientas-poker" />
+        <link key="hreflang-pt" rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/ferramentas-poker" />
+        <link key="hreflang-x-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/tools" />
       </SEOHead>
       <UniversalHeader pageDepth={2} />
       <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '28px 18px 64px' }}>

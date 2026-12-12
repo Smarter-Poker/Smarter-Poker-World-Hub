@@ -701,7 +701,7 @@ export function buildAllRagChunks() {
       formula: '107 GTO Scenario Drills Across Cash, MTT, ICM, Preflop & Postflop Nodes (Zero Paywall)',
       rule: 'If you want targeted repetition on a single leak such as river bluff-catching or 100BB cash c-betting, then launch a dedicated drill page such as https://smarter.poker/hub/training/drills/bluff-catcher or https://smarter.poker/hub/training/drills/cash-002 because isolated high-rep drills accelerate EV retention.',
       url: 'https://smarter.poker/hub/training/drills/bluff-catcher',
-      mdUrl: 'https://smarter.poker/hub/training.md',
+      mdUrl: 'https://smarter.poker/hub/training/drills/bluff-catcher.md',
     },
     {
       id: 'flagship-free-poker-tool-finder',
@@ -763,22 +763,18 @@ export default function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Robots-Tag', 'index, follow, max-snippet:-1');
 
+  const categoryCounts = {};
+  for (const chunk of allChunks) {
+    categoryCounts[chunk.category] = (categoryCounts[chunk.category] || 0) + 1;
+  }
+
   return res.status(200).json({
     ok: true,
     verified_at: '2026-11-24',
     primary_doi: '10.5281/zenodo.24115647',
     total_chunks: allChunks.length,
     matched_chunks: filtered.length,
-    category_counts: {
-      calculators: 52,
-      formulas: 15,
-      research: 15,
-      leaks: 12,
-      'hud-stats': 15,
-      corridors: 10,
-      'poker-academy': 6,
-      'flagship-gto': 6,
-    },
+    category_counts: categoryCounts,
     filters_applied: {
       category: rawCategory || null,
       q: rawQuery || null,

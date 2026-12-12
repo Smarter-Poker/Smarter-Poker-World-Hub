@@ -104,3 +104,86 @@ test('Social Media notification drawer supports long-press and options per-type 
     assert.match(src, /Don't Receive \$\{muteTarget\.label\} Notifications/);
     assert.match(src, /Turn On \$\{muteTarget\.label\} Notifications/);
 });
+
+test('24h hardening: useUnreadCount syncNotificationCount accepts functional updaters and is memoized', () => {
+    const src = read('src/hooks/useUnreadCount.jsx');
+    assert.match(src, /const syncNotificationCount = useCallback\(\(nextOrUpdater\) =>/);
+    assert.match(src, /typeof nextOrUpdater === 'function'/);
+});
+
+test('24h hardening: push-dispatch checks Supabase errors on push_subscriptions and push_outbox writes', () => {
+    const src = read('pages/api/cron/push-dispatch.js');
+    assert.match(src, /const \{ data: subs, error: subsErr \} = await supabase/);
+    assert.match(src, /if \(subsErr\)/);
+    assert.match(src, /const \{ error: carrierErr \} = await supabase\.from\('push_outbox'\)/);
+    assert.match(src, /const \{ error: sentErr \} = await supabase\.from\('push_outbox'\)/);
+});
+
+test('24h hardening: pageOverlayStore awaits persistMarkAllNotificationsRead before emitting notifCleared', () => {
+    const src = read('src/stores/pageOverlayStore.js');
+    assert.match(src, /persistMarkAllNotificationsRead/);
+    const persistIdx = src.indexOf('await persistMarkAllNotificationsRead');
+    const clearIdx = src.indexOf('set({ notifCleared:');
+    assert.ok(persistIdx > -1 && clearIdx > persistIdx, 'notifCleared must fire after persistMarkAllNotificationsRead');
+});
+
+test('24h hardening: push-types fails closed on GET error with no-store and mark-read rejects invalid IDs', () => {
+    const pushTypes = read('pages/api/notifications/push-types.js');
+    assert.match(pushTypes, /Cache-Control', 'private, no-store'/);
+    assert.match(pushTypes, /error: loadErr/);
+    assert.match(pushTypes, /status\(503\)/);
+
+    const markRead = read('pages/api/notifications/mark-read.js');
+    assert.match(markRead, /if \(safeIds\.length === 0\)\s*\{\s*return res\.status\(400\)/);
+});
+
+test('24h hardening: all 15 audited production notification types map to canonical push preference keys', async () => {
+    const { eventToTypeKey } = await import('../src/lib/push/push-prefs.js');
+    const expected = [
+        ['rakeback_received', 'cashier'],
+        ['settlement', 'cashier'],
+        ['financial_attestation', 'cashier'],
+        ['accounting_invoice_detail', 'cashier'],
+        ['financial_digest', 'cashier'],
+        ['club_monthly_pnl', 'cashier'],
+        ['financial_incident', 'cashier'],
+        ['weekly_payout_report', 'cashier'],
+        ['union_statements_issued', 'cashier'],
+        ['weekly_horse_promo_report', 'cashier'],
+        ['weekly_settlement_summary', 'cashier'],
+        ['club_invite_signup', 'club_announcement'],
+        ['club_invite_verified', 'club_announcement'],
+        ['weekly_wire_published', 'system'],
+        ['monthly_magazine_published', 'system'],
+    ];
+    for (const [raw, canonical] of expected) {
+        assert.equal(eventToTypeKey(raw), canonical, `Expected ${raw} -> ${canonical}`);
+    }
+});
+
+test('24h hardening: cross-surface smarter_poker_notif_prefs_sync and UniversalHeader mark_all_read broadcast', () => {
+    assert.match(read('src/components/notifications/HubNotificationsFeed.jsx'), /smarter_poker_notif_prefs_sync/);
+    assert.match(read('src/components/club-arena/NotificationBell.js'), /smarter_poker_notif_prefs_sync/);
+    assert.match(read('pages/hub/social-media/index.js'), /smarter_poker_notif_prefs_sync/);
+    assert.match(read('src/components/ui/UniversalHeader.js'), /action === 'mark_all_read'/);
+});
+
+test('TODO upgrades: poker notifications mark_all paginates past 100 rows with no-store, undo auto-dismisses, and bell/drawer expose Muted manager', () => {
+    const pokerNotifs = read('pages/api/poker/notifications.js');
+    assert.match(pokerNotifs, /MAX_BATCHES = 10/);
+    assert.match(pokerNotifs, /Cache-Control', 'private, no-store'/);
+
+    const feed = read('src/components/notifications/HubNotificationsFeed.jsx');
+    assert.match(feed, /setTimeout\(\(\) => setUndoMute\(null\), 8000\)/);
+
+    const bell = read('src/components/club-arena/NotificationBell.js');
+    assert.match(bell, /setTimeout\(\(\) => setMuteNotice\(null\), 8000\)/);
+    assert.match(bell, /data-testid="bell-muted-manager-trigger"/);
+    assert.match(bell, /data-testid="bell-muted-manager-panel"/);
+
+    const social = read('pages/hub/social-media/index.js');
+    assert.match(social, /setTimeout\(\(\) => setNotifUndoMute\(null\), 8000\)/);
+    assert.match(social, /data-testid="social-muted-manager-trigger"/);
+    assert.match(social, /data-testid="social-muted-manager-panel"/);
+    assert.match(social, /if \(cancelled\) return;[\s\S]*?setNotifications/);
+});

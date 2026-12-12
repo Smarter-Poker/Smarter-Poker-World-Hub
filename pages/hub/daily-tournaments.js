@@ -243,7 +243,9 @@ export default function DailyTournaments() {
     const [valueOnly, setValueOnly] = useState(false);
     const [submitModalOpen, setSubmitModalOpen] = useState(false);
     const [submitForm, setSubmitForm] = useState({ room: '', cityState: '', details: '' });
-    const [submitStatus, setSubmitStatus] = useState('idle');
+    const [submitStatus, setSubmitStatus] = useState('idle'); // 'idle' | 'submitting' | 'sent' | 'error'
+    const [submitError, setSubmitError] = useState('');
+    const [submitReference, setSubmitReference] = useState('');
     const [visibleCount, setVisibleCount] = useState(60);
     const [plannedEvents, setPlannedEvents] = useState([]);
     const distanceUnit = useDistanceUnit();
@@ -258,6 +260,10 @@ export default function DailyTournaments() {
     useEffect(() => {
         if (typeof document === 'undefined') return undefined;
         const onKey = (e) => {
+            if (e.key === 'Escape' && submitModalOpen) {
+                setSubmitModalOpen(false);
+                return;
+            }
             if (e.key === 'Escape' && calendarOpen) {
                 setCalendarOpen(false);
                 return;
@@ -275,7 +281,7 @@ export default function DailyTournaments() {
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [calendarOpen]);
+    }, [calendarOpen, submitModalOpen]);
 
     useEffect(() => {
         const now = new Date();
@@ -363,6 +369,9 @@ export default function DailyTournaments() {
         if (q.value === '1' || q.value === 'true') {
             setValueOnly(true);
         }
+        if (typeof q.event === 'string' && q.event.trim() && !q.day) {
+            setSelectedDay('All');
+        }
         if (typeof q.buyin === 'string' && q.buyin) {
             const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
             if (matchedRange) setSelectedBuyin(matchedRange);
@@ -403,6 +412,35 @@ export default function DailyTournaments() {
         () => (debouncedSearch && typeof parseSmartDiscoveryQuery === 'function' ? parseSmartDiscoveryQuery(debouncedSearch) : null),
         [debouncedSearch],
     );
+
+    // Lightweight live cash-table counts by venue_id so busted tournament players
+    // immediately see live cash action running in the same room.
+    const { data: liveTablesData } = useSWR(
+        '/api/poker/live-tables?compact=1',
+        async (url) => {
+            try {
+                const r = await fetch(url);
+                if (!r.ok) return null;
+                return await r.json();
+            } catch {
+                return null;
+            }
+        },
+        { revalidateOnFocus: false, dedupingInterval: 120000 }
+    );
+    const liveCashByVenueId = useMemo(() => {
+        const m = new Map();
+        const rows = Array.isArray(liveTablesData?.venues) ? liveTablesData.venues : (Array.isArray(liveTablesData?.data) ? liveTablesData.data : []);
+        for (const v of rows) {
+            const vid = Number(v?.venue_id ?? v?.id);
+            const isHonestLive = v?.live_count_known === true && !v?.is_simulated && v?.data_mode === 'live';
+            const count = Number(v?.tables_running_total ?? 0);
+            if (Number.isFinite(vid) && vid > 0 && isHonestLive && Number.isFinite(count) && count > 0) {
+                m.set(vid, count);
+            }
+        }
+        return m;
+    }, [liveTablesData]);
 
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
@@ -691,15 +729,29 @@ export default function DailyTournaments() {
 
     const handleExportPlanIcs = useCallback(() => {
         if (typeof window === 'undefined' || !plannedEvents.length) return;
-        const todayIso = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN'];
+        const now = new Date();
+        const dtstamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+        const localFallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const nextYmd = (iso) => {
+            const [y, m, d] = iso.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d + 1));
+            return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+        };
+        const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/[\r\n]+/g, ' ').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
         plannedEvents.forEach((p, idx) => {
+            const rawDate = typeof p?.event_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p.event_date)
+                ? p.event_date.slice(0, 10)
+                : localFallbackDate;
+            const ymd = rawDate.replace(/-/g, '');
             lines.push('BEGIN:VEVENT');
-            lines.push(`UID:sp-plan-${todayIso}-${idx}@smarter.poker`);
-            lines.push(`DTSTART;VALUE=DATE:${todayIso}`);
-            lines.push(`SUMMARY:${String(p.tournament_name || 'Daily Tournament').replace(/[\r\n,;]/g, ' ')} (${p.start_time || 'TBD'})`);
-            lines.push(`LOCATION:${String(p.venue_name || '').replace(/[\r\n,;]/g, ' ')}`);
-            lines.push(`DESCRIPTION:Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`);
+            lines.push(`UID:sp-plan-${ymd}-${idx}@smarter.poker`);
+            lines.push(`DTSTAMP:${dtstamp}`);
+            lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+            lines.push(`DTEND;VALUE=DATE:${nextYmd(rawDate)}`);
+            lines.push(`SUMMARY:${escIcs(`${p.tournament_name || 'Daily Tournament'} (${p.start_time || 'TBD'})`)}`);
+            lines.push(`LOCATION:${escIcs(p.venue_name || '')}`);
+            lines.push(`DESCRIPTION:${escIcs(`Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`)}`);
             lines.push('END:VEVENT');
         });
         lines.push('END:VCALENDAR');
@@ -1208,6 +1260,15 @@ export default function DailyTournaments() {
                                         >
                                             Share Session Card
                                         </a>
+                                        <a
+                                            href={`/api/og/plan-card?title=${encodeURIComponent(`My ${plannedEvents.length}-Event Poker Plan`)}&venue=${encodeURIComponent(plannedEvents[0]?.venue_name || 'Live US Poker Rooms')}&buyin=${encodeURIComponent(`$${plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0).toLocaleString()}`)}&events=${encodeURIComponent(plannedEvents.slice(0, 6).map((p) => `${p.start_time || 'TBD'} ${p.venue_name} ($${p.buy_in || 0})`).join('|'))}&format=mobile`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            data-testid="daily-plan-mobile-card"
+                                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(15,23,42,0.85)', color: '#7dd3fc', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                        >
+                                            Pocket Card (9:16)
+                                        </a>
                                         <button
                                             type="button"
                                             data-testid="daily-plan-export-ics"
@@ -1324,6 +1385,7 @@ export default function DailyTournaments() {
                                                     tournament={t}
                                                     isPlanned={plannedKeySet.has(planKey)}
                                                     isHighlighted={isHighlighted}
+                                                    liveCashTables={liveCashByVenueId.get(Number(t.venue_id)) || 0}
                                                     onTogglePlan={togglePlannedEvent}
                                                 />
                                             );
@@ -1407,7 +1469,7 @@ export default function DailyTournaments() {
                         <button
                             type="button"
                             data-testid="daily-open-submit-modal-btn"
-                            onClick={() => { setSubmitStatus('idle'); setSubmitModalOpen(true); }}
+                            onClick={() => { setSubmitStatus('idle'); setSubmitError(''); setSubmitReference(''); setSubmitModalOpen(true); }}
                             style={{ minHeight: '44px', padding: '0 14px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
                         >
                             Submit Missing Schedule
@@ -1425,6 +1487,7 @@ export default function DailyTournaments() {
                         aria-modal="true"
                         aria-label="Submit Missing Tournament Schedule"
                         data-testid="daily-submit-schedule-modal"
+                        onClick={(e) => { if (e.target === e.currentTarget) setSubmitModalOpen(false); }}
                         style={{ position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(2, 6, 23, 0.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
                     >
                         <div style={{ width: '100%', maxWidth: '460px', borderRadius: '14px', border: '1px solid rgba(56, 189, 248, 0.4)', background: '#0f172a', color: '#f8fafc', padding: '20px' }}>
@@ -1440,16 +1503,54 @@ export default function DailyTournaments() {
                                 </button>
                             </div>
                             {submitStatus === 'sent' ? (
-                                <p style={{ color: '#6ee7b7', fontSize: '14px', margin: '8px 0' }}>
-                                    Thank You - Schedule Tip Received For Verification.
+                                <p style={{ color: '#6ee7b7', fontSize: '14px', margin: '8px 0' }} role="status">
+                                    Thank You - Schedule Tip Logged For Verification{submitReference ? ` (Ref ${submitReference})` : ''}.
                                 </p>
                             ) : (
                                 <form
-                                    onSubmit={(e) => {
+                                    onSubmit={async (e) => {
                                         e.preventDefault();
-                                        if (!submitForm.room.trim()) return;
-                                        setSubmitStatus('sent');
-                                        setSubmitForm({ room: '', cityState: '', details: '' });
+                                        const roomName = submitForm.room.trim();
+                                        if (!roomName) return;
+                                        setSubmitStatus('submitting');
+                                        setSubmitError('');
+                                        try {
+                                            const searchRes = await fetch(`/api/poker/venues?search=${encodeURIComponent(roomName)}&limit=1`);
+                                            const searchJson = searchRes.ok ? await searchRes.json() : null;
+                                            const matchedVenue = Array.isArray(searchJson?.data) && searchJson.data[0]?.id ? searchJson.data[0] : null;
+                                            if (!matchedVenue) {
+                                                setSubmitStatus('error');
+                                                setSubmitError('Could Not Match That Room In Our Directory Yet. Please Check The Room Name Or Browse All US Rooms.');
+                                                return;
+                                            }
+                                            const detailText = [
+                                                `Missing Schedule Tip For ${roomName}`,
+                                                submitForm.cityState.trim() ? `Location: ${submitForm.cityState.trim()}` : '',
+                                                submitForm.details.trim() || 'Missing Daily Or Nightly Tournament Schedule',
+                                            ].filter(Boolean).join(' | ');
+                                            const reportRes = await fetch('/api/poker/venue-reports', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({
+                                                    venue_id: matchedVenue.id,
+                                                    field: 'other',
+                                                    details: detailText.slice(0, 1000),
+                                                    tournament: roomName.slice(0, 200),
+                                                }),
+                                            });
+                                            const reportJson = await reportRes.json().catch(() => ({}));
+                                            if (!reportRes.ok || !reportJson?.success) {
+                                                setSubmitStatus('error');
+                                                setSubmitError(reportJson?.error || 'Could Not Submit Schedule Tip Right Now. Please Try Again.');
+                                                return;
+                                            }
+                                            setSubmitReference(reportJson.reference || '');
+                                            setSubmitStatus('sent');
+                                            setSubmitForm({ room: '', cityState: '', details: '' });
+                                        } catch {
+                                            setSubmitStatus('error');
+                                            setSubmitError('Network Error Submitting Schedule Tip. Please Try Again.');
+                                        }
                                     }}
                                     style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
                                 >
@@ -1475,11 +1576,17 @@ export default function DailyTournaments() {
                                         onChange={(e) => setSubmitForm((f) => ({ ...f, details: e.target.value }))}
                                         style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
                                     />
+                                    {submitError && (
+                                        <p role="alert" style={{ color: '#fca5a5', fontSize: '12px', margin: 0 }}>
+                                            {submitError}
+                                        </p>
+                                    )}
                                     <button
                                         type="submit"
-                                        style={{ minHeight: '44px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontWeight: 700, cursor: 'pointer' }}
+                                        disabled={submitStatus === 'submitting'}
+                                        style={{ minHeight: '44px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontWeight: 700, cursor: submitStatus === 'submitting' ? 'wait' : 'pointer', opacity: submitStatus === 'submitting' ? 0.7 : 1 }}
                                     >
-                                        Submit Schedule Tip
+                                        {submitStatus === 'submitting' ? 'Submitting Tip...' : 'Submit Schedule Tip'}
                                     </button>
                                 </form>
                             )}
@@ -2263,7 +2370,8 @@ export default function DailyTournaments() {
 }
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
-const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, onTogglePlan = null }) {
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, onTogglePlan = null }) {
+    const [copiedLink, setCopiedLink] = useState(false);
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -2308,6 +2416,11 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                             </span>
                         )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
+                        {liveCashTables > 0 && (
+                            <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(52, 211, 153, 0.45)', color: '#6ee7b7' }}>
+                                {liveCashTables} Live Cash {liveCashTables === 1 ? 'Table' : 'Tables'}
+                            </span>
+                        )}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.rebuy_addon && <span className="tag" data-testid="daily-rebuy-tag">Rebuy/Addon: {t.rebuy_addon}</span>}
@@ -2329,6 +2442,11 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                 {detailUrl && (
                     <Link href={detailUrl} legacyBehavior>
                         <a className="card-link venue-link">{isHomeGame ? 'View Home Game' : 'View Venue Page'}</a>
+                    </Link>
+                )}
+                {isRealVenue && !isHomeGame && (
+                    <Link href={`/hub/poker-near-me/compare?mode=tournaments&venues=${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                        <a className="card-link" data-testid="daily-compare-room-link">Compare Room</a>
                     </Link>
                 )}
                 {structureHref && (
@@ -2373,14 +2491,21 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         type="button"
                         className="card-link"
                         data-testid="daily-copy-event-link"
+                        aria-live="polite"
                         onClick={() => {
                             if (typeof window === 'undefined') return;
                             const shareUrl = `${window.location.origin}/hub/daily-tournaments?event=${encodeURIComponent(String(t.id))}`;
-                            navigator.clipboard?.writeText?.(shareUrl).catch(() => {});
+                            const done = () => {
+                                setCopiedLink(true);
+                                setTimeout(() => setCopiedLink(false), 2000);
+                            };
+                            if (navigator.clipboard?.writeText) {
+                                navigator.clipboard.writeText(shareUrl).then(done).catch(() => {});
+                            }
                         }}
                         style={{ cursor: 'pointer' }}
                     >
-                        Copy Event Link
+                        {copiedLink ? 'Copied Link!' : 'Copy Event Link'}
                     </button>
                 )}
             </div>

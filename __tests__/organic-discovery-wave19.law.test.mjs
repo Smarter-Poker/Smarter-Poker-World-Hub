@@ -42,6 +42,12 @@ test('Law 1: Commercial Compare Hubs, Finder, pvp-lobby & Drills Emit 200 Markdo
   assert.ok(hubMd.includes('/hub/training/pvp-lobby'), 'hub-tool-markdown.js must handle /hub/training/pvp-lobby');
   assert.ok(hubMd.includes('/hub/training/gto-vs-exploitative'), 'hub-tool-markdown.js must handle /hub/training/gto-vs-exploitative');
   assert.ok(hubMd.includes('/hub/training/drills/'), 'hub-tool-markdown.js must handle /hub/training/drills/<gameId>');
+  assert.ok(hubMd.includes('/es/herramientas-poker'), 'hub-tool-markdown.js must handle /es/herramientas-poker');
+  assert.ok(hubMd.includes('/pt/ferramentas-poker'), 'hub-tool-markdown.js must handle /pt/ferramentas-poker');
+
+  const nextCfg = readText('next.config.js');
+  assert.ok(nextCfg.includes('/es/herramientas-poker.md'), 'next.config.js must rewrite /es/herramientas-poker.md');
+  assert.ok(nextCfg.includes('/pt/ferramentas-poker.md'), 'next.config.js must rewrite /pt/ferramentas-poker.md');
 });
 
 test('Law 2: 107 Programmatic GTO Drill Landers, /compare/finder & CompareMiniTryout Are Wired Cleanly', () => {

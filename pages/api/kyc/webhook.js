@@ -25,6 +25,9 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from "../../../src/lib/supabaseServerClient";
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { verifyWebhookTimestamp, claimWebhookEventId } from '../../../src/lib/security/webhookReplay.mjs';
+
+const VALID_KYC_OUTCOMES = new Set(['approved', 'rejected', 'expired']);
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -42,23 +45,27 @@ function getSupabase() {
     return _supabase;
 }
 
-// Provider-specific signature checks. Returns { ok, payload } or { ok: false, error }.
+// Provider-specific signature checks. Returns { ok, payload } or { ok: false, status, error }.
 function verifyStub(req) {
     const secret = process.env.KYC_WEBHOOK_SECRET;
     if (!secret) {
         return {
             ok: false,
-            error: "KYC_WEBHOOK_SECRET not configured"
+            status: 503,
+            error: "KYC webhook is not configured"
         };
     }
     // [2026-12-10] Constant-time compare (authorizedAlert). Was `!==`.
     if (!authorizedAlert(req, secret)) {
-        return { ok: false, error: "Unauthorized" };
+        return { ok: false, status: 401, error: "Unauthorized" };
     }
-    return {
-        ok: true,
-        payload: typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}
-    };
+    let payload;
+    try {
+        payload = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    } catch {
+        return { ok: false, status: 400, error: "Invalid JSON payload" };
+    }
+    return { ok: true, payload };
 }
 
 // Persona / Veriff / Jumio / Onfido signature verification stubs.
@@ -66,6 +73,7 @@ function verifyStub(req) {
 function verifyNotYetImplemented(providerName) {
     return () => ({
         ok: false,
+        status: 501,
         error: `${providerName} webhook signature verification not yet implemented`
     });
 }
@@ -93,21 +101,50 @@ export default async function handler(req, res) {
 
     const verified = verifier(req);
     if (!verified.ok) {
-        return res.status(401).json({ error: verified.error || "Unauthorized" });
+        return res.status(verified.status || 401).json({ error: verified.error || "Unauthorized" });
     }
 
     const payload = verified.payload;
-    const inquiry_id = payload?.inquiry_id;
-    const outcome = payload?.outcome;
 
-    if (!inquiry_id || !outcome) {
+    // Timestamp freshness replay protection (>5 min rejected when supplied)
+    const suppliedTs = req.headers?.['x-webhook-timestamp'] ?? payload?.timestamp;
+    if (suppliedTs !== undefined && suppliedTs !== null && suppliedTs !== '') {
+        const freshness = verifyWebhookTimestamp(suppliedTs);
+        if (!freshness.ok) {
+            return res.status(401).json({ error: "Stale or invalid webhook timestamp" });
+        }
+    }
+
+    const inquiry_id = typeof payload?.inquiry_id === 'string' ? payload.inquiry_id.trim() : '';
+    const outcome = typeof payload?.outcome === 'string' ? payload.outcome.trim().toLowerCase() : '';
+
+    if (!inquiry_id || inquiry_id.length > 128 || !VALID_KYC_OUTCOMES.has(outcome)) {
         return res
             .status(400)
-            .json({ error: "inquiry_id and outcome are required in the body" });
+            .json({ error: "Valid inquiry_id and outcome (approved|rejected|expired) are required" });
     }
 
     try {
         const supabase = getSupabase();
+
+        // Durable event_id replay protection when a delivery/event id is supplied
+        const rawEventId = String(
+            req.headers?.['x-webhook-id'] || payload?.event_id || payload?.idempotency_key || ''
+        ).trim();
+        if (rawEventId) {
+            const claim = await claimWebhookEventId(supabase, {
+                provider: `kyc-${provider}`,
+                eventId: rawEventId,
+                ttlSeconds: 900,
+            });
+            if (claim.duplicate) {
+                return res.status(200).json({ ok: true, duplicate: true });
+            }
+            if (claim.unavailable) {
+                return res.status(503).json({ error: "Webhook idempotency service unavailable" });
+            }
+        }
+
         const { data, error } = await supabase.rpc("fn_kyc_resolve_inquiry", {
             p_inquiry_id: inquiry_id,
             p_outcome: outcome,
@@ -131,14 +168,14 @@ export default async function handler(req, res) {
         console.warn("[kyc/webhook] unhandled:", err);
         return res
             .status(500)
-            .json({ error: err?.message || "unhandled failure" });
+            .json({ error: "Internal server error" });
     }
 
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
-      return res.status(500).json({ error: 'Internal server error', message: err?.message || 'Unknown error' });
+      return res.status(500).json({ error: 'Internal server error' });
     }
   }
 }

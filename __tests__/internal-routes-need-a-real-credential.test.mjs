@@ -17,7 +17,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -283,14 +283,16 @@ test('F1.7 /api/admin/list-profiles outside production: a stranger reads no prof
   }));
 });
 
-test('F1.7 every retired route under debug and emergency is a pure 410 tombstone', async () => {
+test('F1.7 dead debug routes are removed and remaining retired emergency/admin routes are pure 410 tombstones', async () => {
+  const debugDir = join(ROOT, 'pages/api/debug');
+  const debugFiles = existsSync(debugDir) ? readdirSync(debugDir).map((f) => `pages/api/debug/${f}`) : [];
+  assert.deepEqual(debugFiles, [], 'dead pages/api/debug/* tombstones remain deleted');
   const files = [
-    ...readdirSync(join(ROOT, 'pages/api/debug')).map((f) => `pages/api/debug/${f}`),
     'pages/api/emergency/create-sports-table.js',
     'pages/api/admin/exec-sql.js',
     'pages/api/admin/emergency-cleanup.js',
   ];
-  assert.ok(files.length >= 15);
+  assert.ok(files.length >= 3);
   for (const file of files) {
     const source = readFileSync(join(ROOT, file), 'utf8');
     assert.doesNotMatch(source, /\bimport\b|\brequire\(|process\.env|createClient|\.from\(|\.rpc\(|fetch\(/, `${file} touches nothing`);

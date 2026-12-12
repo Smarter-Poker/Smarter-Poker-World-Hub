@@ -114,6 +114,7 @@ REQUEST_TIMEOUT = 120  # seconds — cron jobs can be slow
 # flat 120s stays the default for everything else.
 JOB_TIMEOUTS = {
     '/api/internal/login-bridge-probe': 90,   # relay: Commander's two-leg probe takes 10-30s, relay caps at 50s
+    '/api/cron/seo-indexnow':           45,   # fetches 5 XML sitemaps (6s cap) + IndexNow submission (8s/endpoint)
     '/api/internal/provider-account-watch': 90, # ~40 read-only provider calls, route caps at 60s
     '/api/internal/pnm-integrity-refresh': 300, # exact venue queue rebuild, including polygon assessment
     '/api/cron/trivia-theme-backfill': 300,
@@ -2035,6 +2036,7 @@ CRITICAL_JOBS = {
     # settlement), so two consecutive minutes page. Inert until enabled.
     '/api/cron/trivia-nightly-tournament': 2,
     '/api/cron/signup-welcome-back':    3,   # hourly; 3 = three hours of sign-ups not getting their 25 chips
+    '/api/cron/seo-indexnow':           2,   # daily 06:17 UTC; 2 = two consecutive days of failed IndexNow search pings
 }
 CRITICAL_RUNBOOKS = {
     '/api/internal/login-bridge-probe': 'smarter-poker-commander/docs/runbooks/login-bridge.md',
@@ -2051,6 +2053,7 @@ CRITICAL_RUNBOOKS = {
     '/api/cron/table-socket-probe':     'club-arena/docs/runbooks/tables-say-reconnecting.md',
     '/api/cron/trivia-nightly-tournament': 'World-Hub docs/trivia/PHASE-6-RELEASE-REPORT.md (runbook) + trivia_tournament_health_v1()',
     '/api/cron/signup-welcome-back':    'club-arena docs/changelog/2026-11-04-new-signups-in-the-digest-and-welcome-back-chips.md + journalctl -u openclaw | grep signup-welcome-back',
+    '/api/cron/seo-indexnow':           'World-Hub pages/api/cron/seo-indexnow.js + src/lib/seo/indexingService.mjs + journalctl -u openclaw | grep seo-indexnow',
 }
 _critical_state = {}
 

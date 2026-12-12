@@ -28,6 +28,7 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
       or(value) { call.or = value; return chain; },
       order(key, options) { call.order = [key, options]; return chain; },
       limit(value) { call.limit = value; return chain; },
+      range(from, to) { call.range = [from, to]; return chain; },
       insert(rows) { call.insert = rows; return chain; },
       maybeSingle() { call.single = true; return chain; },
       then(resolve, reject) {
@@ -46,6 +47,7 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
           const [key, options] = call.order;
           rows.sort((a, b) => String(a[key]).localeCompare(String(b[key])) * (options.ascending ? 1 : -1));
         }
+        if (call.range != null) rows = rows.slice(call.range[0], call.range[1] + 1);
         if (call.limit != null) rows = rows.slice(0, call.limit);
         return Promise.resolve({ data: call.single ? (rows[0] || null) : rows,
           count: call.count ? rows.length : null, error: null }).then(resolve, reject);
@@ -169,8 +171,9 @@ test('mark-all covers the latest page signals shown by the unified feed', async 
   }));
   const result = await request({}, 'PUT', { mark_all: true, user_id: 'account-b' });
   assert.equal(result.statusCode, 200);
-  assert.equal(state.inserted.length, 100);
+  assert.equal(state.inserted.length, 130);
   assert.ok(state.inserted.some(row => row.notification_id === 'page-129'));
+  assert.ok(state.inserted.some(row => row.notification_id === 'page-0'));
   assert.ok(state.inserted.every(row => row.user_id === 'account-a'));
 });
 

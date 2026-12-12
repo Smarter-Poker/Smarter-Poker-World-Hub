@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
-import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 import { ArrowRight } from 'lucide-react';
@@ -78,7 +78,6 @@ const capabilityRows = [
   ['Live Blitz Match Rooms', 'Live'],
   ['Realtime Match Progress Sync', 'Live'],
   ['Signed Async Duels', 'Live'],
-  ['Auto-Queue Matchmaking', 'Room Code / Invite'],
   ['Auto-Pair Matchmaking Queue', 'Live'],
 ];
 
@@ -153,7 +152,8 @@ export default function PvPLobbyPage() {
   };
 
   const handleAutoPairQueue = async () => {
-    if (!getAccessToken()) {
+    const authToken = await getFreshAccessToken();
+    if (!authToken) {
       setBlitzMsg('Sign In Required To Enter The Auto-Pair Matchmaking Queue.');
       return;
     }
@@ -187,7 +187,8 @@ export default function PvPLobbyPage() {
       setReplayError('Detailed Spot Receipts Are Not Attached To This Legacy Match.');
       return;
     }
-    if (!getAccessToken()) {
+    const authToken = await getFreshAccessToken();
+    if (!authToken) {
       setReplayError('Sign In Required To Inspect Side-By-Side EV-Loss Spot Replays.');
       return;
     }
@@ -298,6 +299,11 @@ export default function PvPLobbyPage() {
   }, []);
 
   const handleCancelBlitzRoom = async (matchCode) => {
+    const authToken = await getFreshAccessToken();
+    if (!authToken) {
+      setBlitzMsg('Sign In Required To Cancel A Waiting Room.');
+      return;
+    }
     setBlitzBusy(true);
     setBlitzMsg('');
     try {
@@ -321,6 +327,11 @@ export default function PvPLobbyPage() {
   };
 
   const handleCreateBlitzRoom = async (gameIdOverride, handCountOverride, shotClockOverride) => {
+    const authToken = await getFreshAccessToken();
+    if (!authToken) {
+      setBlitzMsg('Sign In Required To Host A Ranked Blitz Room.');
+      return;
+    }
     setBlitzBusy(true);
     setBlitzMsg('');
     const targetGameId = typeof gameIdOverride === 'string' && gameIdOverride ? gameIdOverride : (selectedGameId || 'mtt-015');
@@ -347,6 +358,11 @@ export default function PvPLobbyPage() {
   };
 
   const handleJoinBlitzRoom = async (matchCode) => {
+    const authToken = await getFreshAccessToken();
+    if (!authToken) {
+      setBlitzMsg('Sign In Required To Join A Ranked Blitz Room.');
+      return;
+    }
     setBlitzBusy(true);
     setBlitzMsg('');
     try {
@@ -383,7 +399,7 @@ export default function PvPLobbyPage() {
     setLoadingScoreboard(true);
     setDuelError('');
     try {
-      const authToken = getAccessToken();
+      const authToken = await getFreshAccessToken();
       if (!authToken) {
         setDuelError('Sign In Required To Verify Duel Scoreboards.');
         setLoadingScoreboard(false);
@@ -427,7 +443,7 @@ export default function PvPLobbyPage() {
     setCreatingDuel(true);
     setDuelError('');
     try {
-      const authToken = getAccessToken();
+      const authToken = await getFreshAccessToken();
       if (!authToken) {
         setDuelError('Sign In Required To Mint A Signed Duel Challenge.');
         setCreatingDuel(false);
@@ -785,7 +801,7 @@ export default function PvPLobbyPage() {
                 </p>
               </div>
               <Link
-                href="/hub/social-media?compose=gto-pvp"
+                href="/hub/social-media?compose=1&topic=gto-pvp"
                 className="sd-button sd-primary"
                 data-share-pvp-feed="true"
                 style={{ textDecoration: 'none' }}

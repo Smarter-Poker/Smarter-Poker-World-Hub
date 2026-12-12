@@ -138,10 +138,14 @@ function computeSuitStructure(holeCards) {
   }
   if (counts.size === 1) return 'monotone';
   let suitedSuits = 0;
+  let maxSuitCount = 0;
   for (const count of counts.values()) {
     if (count >= 2) suitedSuits += 1;
+    if (count > maxSuitCount) maxSuitCount = count;
   }
-  if (suitedSuits >= 2) return 'double-suited';
+  if (suitedSuits >= 3) return 'triple-suited';
+  if (suitedSuits === 2) return 'double-suited';
+  if (suitedSuits === 1 && maxSuitCount >= 3) return 'three-suited';
   if (suitedSuits === 1) return 'single-suited';
   return 'rainbow';
 }
@@ -188,31 +192,44 @@ function computeConnectivity(holeCards) {
 function checkHasNutFlushBlocker(holeCards, boardCards) {
   const holeSuitCounts = new Map();
   const holeAceSuits = new Set();
+  const holeSuitRanks = new Map();
   for (const card of holeCards) {
     holeSuitCounts.set(card.suit, (holeSuitCounts.get(card.suit) || 0) + 1);
+    if (!holeSuitRanks.has(card.suit)) holeSuitRanks.set(card.suit, new Set());
+    holeSuitRanks.get(card.suit).add(card.value);
     if (card.value === 14) holeAceSuits.add(card.suit);
   }
-  if (holeAceSuits.size === 0) return false;
 
   if (boardCards.length >= 3) {
     const boardSuitCounts = new Map();
+    const boardSuitRanks = new Map();
     for (const card of boardCards) {
       boardSuitCounts.set(card.suit, (boardSuitCounts.get(card.suit) || 0) + 1);
+      if (!boardSuitRanks.has(card.suit)) boardSuitRanks.set(card.suit, new Set());
+      boardSuitRanks.get(card.suit).add(card.value);
     }
     let maxBoardSuitCount = 0;
     for (const count of boardSuitCounts.values()) {
       if (count > maxBoardSuitCount) maxBoardSuitCount = count;
     }
-    if (maxBoardSuitCount >= 2) {
-      for (const [suit, count] of boardSuitCounts.entries()) {
-        if (count === maxBoardSuitCount && holeAceSuits.has(suit)) {
-          return true;
-        }
-      }
+    if (maxBoardSuitCount < 2) {
       return false;
     }
+    for (const [suit, count] of boardSuitCounts.entries()) {
+      if (count !== maxBoardSuitCount) continue;
+      const onBoard = boardSuitRanks.get(suit) || new Set();
+      let nutRank = 14;
+      while (nutRank >= 2 && onBoard.has(nutRank)) {
+        nutRank -= 1;
+      }
+      if (nutRank >= 2 && holeSuitRanks.get(suit)?.has(nutRank)) {
+        return true;
+      }
+    }
+    return false;
   }
 
+  if (holeAceSuits.size === 0) return false;
   for (const aceSuit of holeAceSuits) {
     if ((holeSuitCounts.get(aceSuit) || 0) >= 2) {
       return true;
@@ -272,54 +289,121 @@ function bestOmahaStraightHigh(holeValues, boardValues) {
   return best;
 }
 
+const STRAIGHT_WINDOW_MASKS = Object.freeze(
+  Array.from({ length: 10 }, (_, idx) => {
+    const high = 14 - idx;
+    const mask = high === 5 ? 0x100f : (0x1f << (high - 6));
+    return Object.freeze({ high, mask });
+  }),
+);
+
+function bestPossibleBoardStraightHigh(boardValues) {
+  const distinct = Array.from(new Set(boardValues));
+  if (distinct.length < 3) return 0;
+  let boardMask = 0;
+  for (const v of distinct) {
+    boardMask |= 1 << (v - 2);
+  }
+  for (const { high, mask } of STRAIGHT_WINDOW_MASKS) {
+    let overlap = boardMask & mask;
+    let count = 0;
+    while (overlap) {
+      overlap &= overlap - 1;
+      count += 1;
+    }
+    if (count >= 3) return high;
+  }
+  return 0;
+}
+
 function computeExactOmahaWrapOuts(holeCards, boardCards, usedCodes) {
   if (boardCards.length !== 3 && boardCards.length !== 4) {
-    return 0;
+    return { totalWrapOuts: 0, nutWrapOuts: 0, cleanWrapOuts: 0 };
   }
   const holeValues = holeCards.map((c) => c.value);
   const boardValues = boardCards.map((c) => c.value);
+  const boardValueSet = new Set(boardValues);
+  const boardSuitCounts = new Map();
+  for (const c of boardCards) {
+    boardSuitCounts.set(c.suit, (boardSuitCounts.get(c.suit) || 0) + 1);
+  }
   const currentStraightHigh = bestOmahaStraightHigh(holeValues, boardValues);
 
-  let outs = 0;
+  let totalWrapOuts = 0;
+  let nutWrapOuts = 0;
+  let cleanWrapOuts = 0;
+
   for (const candidate of FULL_DECK) {
     if (usedCodes.has(candidate.code)) continue;
     const nextBoardValues = [...boardValues, candidate.value];
     const nextStraightHigh = bestOmahaStraightHigh(holeValues, nextBoardValues);
     if (nextStraightHigh > currentStraightHigh) {
-      outs += 1;
+      totalWrapOuts += 1;
+      const boardNutHigh = bestPossibleBoardStraightHigh(nextBoardValues);
+      const isNut = nextStraightHigh >= boardNutHigh;
+      if (isNut) nutWrapOuts += 1;
+      const pairsBoard = boardValueSet.has(candidate.value);
+      const completesFlush = (boardSuitCounts.get(candidate.suit) || 0) >= 2;
+      if (!pairsBoard && !completesFlush) {
+        cleanWrapOuts += 1;
+      }
     }
   }
-  return outs;
+  return { totalWrapOuts, nutWrapOuts, cleanWrapOuts };
 }
 
 function computePlo8LowEligibility(holeCards, boardCards, variant) {
-  if (variant !== 'plo8') return false;
+  if (variant !== 'plo8') return { lowEligible: false, madeLowNow: false };
   const holeLowSet = new Set();
   for (const card of holeCards) {
     if (LOW_RANK_VALUES.has(card.value)) holeLowSet.add(card.value);
   }
-  if (holeLowSet.size < 2) return false;
-  if (boardCards.length === 0) return true;
+  if (holeLowSet.size < 2) return { lowEligible: false, madeLowNow: false };
+  if (boardCards.length === 0) return { lowEligible: true, madeLowNow: false };
 
   const boardLowValues = Array.from(
     new Set(boardCards.filter((c) => LOW_RANK_VALUES.has(c.value)).map((c) => c.value)),
   );
-  if (boardLowValues.length < 3) return false;
-
   const holeLowValues = Array.from(holeLowSet);
-  for (let b1 = 0; b1 < boardLowValues.length - 2; b1 += 1) {
-    for (let b2 = b1 + 1; b2 < boardLowValues.length - 1; b2 += 1) {
-      for (let b3 = b2 + 1; b3 < boardLowValues.length; b3 += 1) {
-        const bSet = new Set([boardLowValues[b1], boardLowValues[b2], boardLowValues[b3]]);
-        let disjointHoleLows = 0;
-        for (const hv of holeLowValues) {
-          if (!bSet.has(hv)) disjointHoleLows += 1;
+
+  let madeLowNow = false;
+  if (boardLowValues.length >= 3) {
+    for (let b1 = 0; b1 < boardLowValues.length - 2 && !madeLowNow; b1 += 1) {
+      for (let b2 = b1 + 1; b2 < boardLowValues.length - 1 && !madeLowNow; b2 += 1) {
+        for (let b3 = b2 + 1; b3 < boardLowValues.length && !madeLowNow; b3 += 1) {
+          const bSet = new Set([boardLowValues[b1], boardLowValues[b2], boardLowValues[b3]]);
+          let disjointHoleLows = 0;
+          for (const hv of holeLowValues) {
+            if (!bSet.has(hv)) disjointHoleLows += 1;
+          }
+          if (disjointHoleLows >= 2) madeLowNow = true;
         }
-        if (disjointHoleLows >= 2) return true;
       }
     }
   }
-  return false;
+
+  if (madeLowNow) return { lowEligible: true, madeLowNow: true };
+
+  const cardsToCome = Math.max(0, 5 - boardCards.length);
+  if (boardLowValues.length + cardsToCome < 3) {
+    return { lowEligible: false, madeLowNow: false };
+  }
+
+  for (let h1 = 0; h1 < holeLowValues.length - 1; h1 += 1) {
+    for (let h2 = h1 + 1; h2 < holeLowValues.length; h2 += 1) {
+      const v1 = holeLowValues[h1];
+      const v2 = holeLowValues[h2];
+      let disjointBoardLows = 0;
+      for (const bv of boardLowValues) {
+        if (bv !== v1 && bv !== v2) disjointBoardLows += 1;
+      }
+      if (disjointBoardLows + cardsToCome >= 3) {
+        return { lowEligible: true, madeLowNow: false };
+      }
+    }
+  }
+
+  return { lowEligible: false, madeLowNow: false };
 }
 
 function evaluatePloTierAndLabel({
@@ -331,6 +415,7 @@ function evaluatePloTierAndLabel({
   hasNutFlushBlocker,
   wrapOuts,
   lowEligible,
+  madeLowNow,
 }) {
   const rankCounts = new Map();
   for (const card of holeCards) {
@@ -350,8 +435,10 @@ function evaluatePloTierAndLabel({
   const isHighRundown = connectivity === 'rundown' && sortedValues[0] >= 11 && sortedValues[sortedValues.length - 1] >= 7;
 
   let score = 0;
-  if (structure === 'double-suited') score += 32;
+  if (structure === 'triple-suited') score += 36;
+  else if (structure === 'double-suited') score += 32;
   else if (structure === 'single-suited') score += 16;
+  else if (structure === 'three-suited') score += 10;
   else if (structure === 'rainbow') score += 4;
   else score -= 12;
 
@@ -366,6 +453,12 @@ function evaluatePloTierAndLabel({
     if (isDoublePaired && highestPair >= 10) score += 10;
   } else {
     score -= 4;
+  }
+
+  // Preserve pocket Aces/Kings value in 5-card and 6-card connected hands.
+  if (connectivity !== 'paired') {
+    if (highestPair === 14) score += 16;
+    else if (highestPair === 13) score += 10;
   }
 
   if (hasTripsInHand) score -= 22;
@@ -386,25 +479,37 @@ function evaluatePloTierAndLabel({
   else tier = 'Trash';
 
   const suitPrefix =
-    structure === 'double-suited'
-      ? 'Double-Suited'
-      : structure === 'single-suited'
-        ? 'Single-Suited'
-        : structure === 'monotone'
-          ? 'Monotone'
-          : 'Rainbow';
+    structure === 'triple-suited'
+      ? 'Triple-Suited'
+      : structure === 'double-suited'
+        ? 'Double-Suited'
+        : structure === 'single-suited'
+          ? 'Single-Suited'
+          : structure === 'three-suited'
+            ? 'Three-Suited'
+            : structure === 'monotone'
+              ? 'Monotone'
+              : 'Rainbow';
 
   let bucketLabel = `${suitPrefix} Speculative Hand`;
-  if (variant === 'plo8' && lowEligible && (hasA2 || structure === 'double-suited' || wrapOuts >= 8)) {
-    bucketLabel = 'PLO8 Scoop Candidate';
+  if (variant === 'plo8' && lowEligible && (hasA2 || structure === 'double-suited' || structure === 'triple-suited' || wrapOuts >= 8)) {
+    bucketLabel = madeLowNow ? 'PLO8 Made Scoop Candidate' : 'PLO8 Scoop Candidate';
   } else if (variant === 'plo8' && lowEligible) {
-    bucketLabel = 'PLO8 Low Qualifier';
+    bucketLabel = madeLowNow ? 'PLO8 Made Low Qualifier' : 'PLO8 Low Draw Qualifier';
   } else if (wrapOuts >= 9 && hasNutFlushBlocker) {
     bucketLabel = 'Nut Flush Blocker Wrap';
   } else if (wrapOuts >= 13) {
     bucketLabel = 'Monster Straight Wrap';
   } else if (wrapOuts >= 8) {
     bucketLabel = 'Straight Wrap Draw';
+  } else if (highestPair === 14 && connectivity === 'rundown') {
+    bucketLabel = `${suitPrefix} Aces + Rundown`;
+  } else if (highestPair === 13 && connectivity === 'rundown') {
+    bucketLabel = `${suitPrefix} Kings + Rundown`;
+  } else if (highestPair === 14 && (connectivity === 'one-gapper' || connectivity === 'two-gapper')) {
+    bucketLabel = `${suitPrefix} Connected Aces`;
+  } else if (highestPair === 13 && (connectivity === 'one-gapper' || connectivity === 'two-gapper')) {
+    bucketLabel = `${suitPrefix} Connected Kings`;
   } else if (connectivity === 'rundown' && (isHighRundown || hasNutFlushBlocker)) {
     bucketLabel = `${suitPrefix} Nut Rundown`;
   } else if (connectivity === 'rundown') {
@@ -427,19 +532,21 @@ function evaluatePloTierAndLabel({
   if (variant === 'plo8' && lowEligible) {
     coachingNote = hasA2
       ? 'Prioritize pot-building with nut-low protection and look for high-side redraws to scoop rather than get quartered.'
-      : 'Low eligibility is live, so keep pot size controlled unless your high-side equity or nut-low redraws justify aggression.';
+      : madeLowNow
+        ? 'A qualifying low is already live on the board, so balance pot control against quartering risk and high-side redraws.'
+        : 'A qualifying low draw remains live into later streets, so realize equity cleanly while tracking counterfeiting runouts.';
   } else if (wrapOuts >= 13) {
     coachingNote = `This ${wrapOuts}-out Omaha wrap carries heavy equity against made hands and plays well by pressuring single-pair and set ranges.`;
   } else if (wrapOuts >= 8) {
     coachingNote = `With ${wrapOuts} straight outs on this board, realize equity aggressively when you also hold nut-flush removal or backdoor redraws.`;
   } else if (boardCards.length >= 3 && hasNutFlushBlocker) {
-    coachingNote = 'Holding the Ace of the dominant flush suit gives strong bluffing leverage on flush-completing runouts when your showdown value is low.';
+    coachingNote = 'Holding the highest remaining card of the dominant flush suit gives strong bluffing leverage on flush-completing runouts when your showdown value is low.';
   } else if (structure === 'monotone') {
     coachingNote = 'Monotone Omaha holdings block your own flush outs heavily, so avoid bloated multiway pots without top connectivity.';
-  } else if (connectivity === 'paired' && highestPair >= 13) {
+  } else if (highestPair >= 13 && (connectivity === 'paired' || connectivity === 'rundown')) {
     coachingNote = 'Big pairs in Omaha want low SPR postflop where overpairs and nut redraws retain value instead of navigating deep multiway flops.';
-  } else if (connectivity === 'rundown' && structure === 'double-suited') {
-    coachingNote = 'Double-suited rundowns realize equity smoothly across deep stacks and thrive in position against capped single-pair ranges.';
+  } else if (connectivity === 'rundown' && (structure === 'double-suited' || structure === 'triple-suited')) {
+    coachingNote = 'Multi-suited rundowns realize equity smoothly across deep stacks and thrive in position against capped single-pair ranges.';
   } else if (tier === 'Trash') {
     coachingNote = 'Disconnected low-synergy Omaha holdings suffer severe reverse implied odds and should fold preflop against opens or three-bets.';
   } else {
@@ -460,10 +567,11 @@ export function classifyPloHand({ holeCards, boardCards = [], variant = 'plo4' }
     return { ok: false, error: parsedHole.error };
   }
   const hole = parsedHole.cards;
-  if (hole.length < 4 || hole.length > 6) {
+  const expectedHoleCount = PLO_VARIANT_CARD_COUNTS[normalizedVariant];
+  if (hole.length !== expectedHoleCount) {
     return {
       ok: false,
-      error: `Omaha hands require 4 to 6 hole cards (received ${hole.length})`,
+      error: `${normalizedVariant.toUpperCase()} hands require exactly ${expectedHoleCount} hole cards (received ${hole.length})`,
     };
   }
 
@@ -490,8 +598,9 @@ export function classifyPloHand({ holeCards, boardCards = [], variant = 'plo4' }
   const structure = computeSuitStructure(hole);
   const connectivity = computeConnectivity(hole);
   const hasNutFlushBlocker = checkHasNutFlushBlocker(hole, board);
-  const wrapOuts = computeExactOmahaWrapOuts(hole, board, seen);
-  const lowEligible = computePlo8LowEligibility(hole, board, normalizedVariant);
+  const { totalWrapOuts, nutWrapOuts, cleanWrapOuts } = computeExactOmahaWrapOuts(hole, board, seen);
+  const wrapOuts = totalWrapOuts;
+  const { lowEligible, madeLowNow } = computePlo8LowEligibility(hole, board, normalizedVariant);
 
   const { tier, bucketLabel, coachingNote } = evaluatePloTierAndLabel({
     holeCards: hole,
@@ -502,6 +611,7 @@ export function classifyPloHand({ holeCards, boardCards = [], variant = 'plo4' }
     hasNutFlushBlocker,
     wrapOuts,
     lowEligible,
+    madeLowNow,
   });
 
   return {
@@ -513,7 +623,11 @@ export function classifyPloHand({ holeCards, boardCards = [], variant = 'plo4' }
     connectivity,
     hasNutFlushBlocker,
     wrapOuts,
+    totalWrapOuts,
+    nutWrapOuts,
+    cleanWrapOuts,
     lowEligible,
+    madeLowNow,
     bucketLabel,
     tier,
     coachingNote,

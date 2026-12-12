@@ -8,6 +8,7 @@
 
 export const READER_SHORTCUT_EVENTS = Object.freeze({
   VOICE: 'sp-academy-shortcut-voice',
+  REPLAY: 'sp-academy-shortcut-replay',
   COMMUTE: 'sp-academy-shortcut-commute',
 });
 
@@ -88,6 +89,57 @@ export function isInteractiveShortcutTarget(target) {
 }
 
 /**
+ * True ONLY when a modal dialog is genuinely open and visible on screen.
+ *
+ * UniversalHeader permanently mounts a closed slide-out command menu
+ * (#sp-world-command-menu-global) with role="dialog" aria-modal="true" and
+ * visibility: hidden off-screen (left: -400). A naive document.querySelector
+ * check matches that closed drawer and silently disables every keyboard
+ * shortcut across the Academy.
+ */
+export function hasOpenModalDialog(
+  doc = typeof document !== 'undefined' ? document : null,
+  win = typeof window !== 'undefined' ? window : null
+) {
+  if (!doc || typeof doc.querySelectorAll !== 'function') return false;
+  const nodes = doc.querySelectorAll('[role="dialog"][aria-modal="true"], dialog[open]');
+  for (const el of nodes) {
+    if (!el || el.hidden === true || el.inert === true) continue;
+    if (typeof el.getAttribute === 'function') {
+      if (el.getAttribute('aria-hidden') === 'true') continue;
+      if (el.getAttribute('inert') !== null) continue;
+    }
+    if (win && typeof win.getComputedStyle === 'function') {
+      const cs = win.getComputedStyle(el);
+      if (cs) {
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') {
+          continue;
+        }
+        if (cs.pointerEvents === 'none' && Number(cs.opacity) === 0) {
+          continue;
+        }
+      }
+    }
+    if (typeof el.getBoundingClientRect === 'function') {
+      const rect = el.getBoundingClientRect();
+      if (rect && rect.width === 0 && rect.height === 0) continue;
+      const vw = Number(win?.innerWidth || 0);
+      const vh = Number(win?.innerHeight || 0);
+      if (
+        rect &&
+        vw > 0 &&
+        vh > 0 &&
+        (rect.right <= 0 || rect.left >= vw || rect.bottom <= 0 || rect.top >= vh)
+      ) {
+        continue;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
  * Resolve a desktop lesson-reader keyboard shortcut to a canonical action:
  *   - ArrowLeft   -> 'prev' (when canPrev)
  *   - ArrowRight  -> 'next' (when canNext)
@@ -125,6 +177,9 @@ export function resolveReaderShortcut(
   }
   if (key === 'c' || key === 'C') {
     return 'toggle-commute';
+  }
+  if (key === 'r' || key === 'R') {
+    return 'replay-voice';
   }
   if (key === '?') {
     return 'ask';

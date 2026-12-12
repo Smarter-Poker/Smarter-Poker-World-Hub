@@ -213,7 +213,16 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 /* default-on fallback; explicit toggle still persists authoritatively */
             }
         })();
-        return () => { cancelled = true; };
+        const cleanupPrefsBc = listenBroadcast('smarter_poker_notif_prefs_sync', (msg) => {
+            if (!mounted.current || !msg?.key || msg.tabId === BROADCAST_TAB_ID) return;
+            setMutedTypeKeys((prev) => {
+                const next = new Set(prev);
+                if (msg.enabled) next.delete(msg.key);
+                else next.add(msg.key);
+                return next;
+            });
+        });
+        return () => { cancelled = true; cleanupPrefsBc(); };
     }, [user?.id]);
 
     const clearLongPressTimer = useCallback(() => {
@@ -224,6 +233,13 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     }, []);
 
     useEffect(() => () => clearLongPressTimer(), [clearLongPressTimer]);
+
+    // Auto-dismiss Undo bar after 8s so it does not linger across a session
+    useEffect(() => {
+        if (!undoMute) return;
+        const timer = setTimeout(() => setUndoMute(null), 8000);
+        return () => clearTimeout(timer);
+    }, [undoMute]);
 
     useEffect(() => {
         if (!actionSheetNotif && !showMutedManager) return;
@@ -270,13 +286,19 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         if (!target?.key || mutingTypeKey) return;
         setMutingTypeKey(target.key);
         try {
-            const token = await getAccessToken();
+            const token = getAccessToken();
             await setNotificationTypeEnabled(target.key, nextEnabled, token);
+            if (!mounted.current) return;
             setMutedTypeKeys((prev) => {
                 const next = new Set(prev);
                 if (nextEnabled) next.delete(target.key);
                 else next.add(target.key);
                 return next;
+            });
+            broadcastSync('smarter_poker_notif_prefs_sync', {
+                key: target.key,
+                enabled: Boolean(nextEnabled),
+                tabId: BROADCAST_TAB_ID,
             });
             setActionSheetNotif(null);
             if (!nextEnabled) {
@@ -288,9 +310,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             }
         } catch (err) {
             console.warn('[Notifications] type mute failed:', err?.message || err);
-            toast.error('Could Not Update Notification Preference');
+            if (mounted.current) toast.error('Could Not Update Notification Preference');
         } finally {
-            setMutingTypeKey(null);
+            if (mounted.current) setMutingTypeKey(null);
         }
     }, [mutingTypeKey]);
 
@@ -425,7 +447,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 newCount = Math.max(0, parseInt(localStorage.getItem('sp-notif-count') || '0', 10) - 1);
                 localStorage.setItem('sp-notif-count', String(newCount)); 
             } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-            try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: newCount }, '*'); } catch (_) {}
+            try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: newCount }, window.location.origin); } catch (_) {}
             publishCount(newCount);
         }
 
@@ -939,29 +961,33 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                         )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {mutedTypeKeys.size > 0 && (
-                            <button
-                                type="button"
-                                data-testid="notif-muted-manager-trigger"
-                                onClick={() => setShowMutedManager(true)}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    background: '#E4E6EB',
-                                    border: 'none',
-                                    borderRadius: 16,
-                                    color: C.text,
-                                    fontWeight: 600,
-                                    fontSize: 13,
-                                    cursor: 'pointer',
-                                    padding: '5px 10px',
-                                }}
-                            >
-                                <BellOff size={14} color={C.textSec} />
-                                {`Muted (${mutedTypeKeys.size})`}
-                            </button>
-                        )}
+                        {(() => {
+                            const visibleMutedCount = listMutedNotificationTargets(mutedTypeKeys).length;
+                            if (visibleMutedCount === 0) return null;
+                            return (
+                                <button
+                                    type="button"
+                                    data-testid="notif-muted-manager-trigger"
+                                    onClick={() => setShowMutedManager(true)}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 5,
+                                        background: '#E4E6EB',
+                                        border: 'none',
+                                        borderRadius: 16,
+                                        color: C.text,
+                                        fontWeight: 600,
+                                        fontSize: 13,
+                                        cursor: 'pointer',
+                                        padding: '5px 10px',
+                                    }}
+                                >
+                                    <BellOff size={14} color={C.textSec} />
+                                    {`Muted (${visibleMutedCount})`}
+                                </button>
+                            );
+                        })()}
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                             <button
                                 onClick={async () => {

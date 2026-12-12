@@ -17,7 +17,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { getFreshAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import { createBoundedTrainingFetch } from '../../../src/lib/training/boundedTrainingFetch';
 import { savePracticeSession } from '../../../src/lib/training/practiceSession';
 import {
@@ -1089,7 +1089,7 @@ export default function HandHistoryUploadPage() {
 
   const handleLoadReplaySisterSpots = useCallback(async (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
-    const token = getAccessToken();
+    const token = await getFreshAccessToken();
     if (!token) {
       setReplayAuthNeeded(true);
       setReplayError('');
@@ -1194,7 +1194,7 @@ export default function HandHistoryUploadPage() {
     // evidence already persists through audit-hand-history; this tool record
     // must not create a second client-authored score/progress authority.
     try {
-      const token = await getAccessToken();
+      const token = await getFreshAccessToken();
       if (token) {
         await savePracticeSession('hand-history-upload', {
             gameId: 'hand-history-review',
@@ -1216,7 +1216,7 @@ export default function HandHistoryUploadPage() {
     const text = await file.text();
     const parsed = parseHandHistory(text);
     try {
-      const token = await getAccessToken();
+      const token = await getFreshAccessToken();
       if (!token || parsed.length === 0) return parsed;
       const response = await trainingFetch('/api/training/audit-hand-history', {
         method: 'POST',
@@ -1612,9 +1612,9 @@ export default function HandHistoryUploadPage() {
                     >
                       {replayBusy ? 'Loading Validated Sister Spots...' : 'Load Logged Hand + 9 Sister Spots'}
                     </button>
-                    {replayResult?.drillLaunchHref && (
+                    {(replayResult?.drillHref || replayResult?.drillLaunchHref) && (
                       <Link
-                        href={replayResult.drillLaunchHref}
+                        href={replayResult.drillHref || replayResult.drillLaunchHref}
                         className="sd-button"
                         style={{ textDecoration: 'none', color: '#22C55E', borderColor: '#22C55E' }}
                       >
@@ -1675,16 +1675,22 @@ export default function HandHistoryUploadPage() {
                     </strong>
                     {Array.isArray(replayResult.sisterSpots) && replayResult.sisterSpots.length > 0 ? (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {replayResult.sisterSpots.map((spot) => (
-                          <Link
-                            key={spot.id}
-                            href={spot.drillHref}
-                            className="sd-button"
-                            style={{ textDecoration: 'none', fontSize: 12, padding: '5px 10px' }}
-                          >
-                            {(spot.board || []).join(' ') || spot.street.toUpperCase()} ({spot.stackDepth}BB)
-                          </Link>
-                        ))}
+                        {replayResult.sisterSpots.map((spot) => {
+                          const rawHref = spot.drillHref || `/hub/training/arena/cash-002?level=1&source=replay_hand_sister`;
+                          const spotHref = spot.id && !rawHref.includes('artifactId=')
+                            ? `${rawHref}${rawHref.includes('?') ? '&' : '?'}artifactId=${encodeURIComponent(spot.id)}`
+                            : rawHref;
+                          return (
+                            <Link
+                              key={spot.id}
+                              href={spotHref}
+                              className="sd-button"
+                              style={{ textDecoration: 'none', fontSize: 12, padding: '5px 10px' }}
+                            >
+                              {(spot.board || []).join(' ') || spot.street.toUpperCase()} ({spot.stackDepth}BB)
+                            </Link>
+                          );
+                        })}
                       </div>
                     ) : (
                       <span style={{ fontSize: 12, color: '#94a3b8' }}>

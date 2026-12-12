@@ -130,7 +130,8 @@ export default function PloMatchupSpotPage({
     ],
   };
 
-  const equityUrl = `/hub/training/equity-calculator?variant=${encodeURIComponent(spot.variant)}&players=2${spot.boardCards && spot.boardCards.length ? `&board=${encodeURIComponent(spot.boardCards.join(','))}` : ''}&src=${encodeURIComponent(srcParam)}`;
+  const handsParam = [spot.heroCards.join(''), spot.villainCards.join('')].join(',');
+  const equityUrl = `/hub/training/equity-calculator?variant=${encodeURIComponent(spot.variant)}&players=2&hands=${encodeURIComponent(handsParam)}${spot.boardCards && spot.boardCards.length ? `&board=${encodeURIComponent(spot.boardCards.join(','))}` : ''}&src=${encodeURIComponent(srcParam)}`;
 
   return (
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#E4E6EB' }}>

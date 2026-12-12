@@ -32,6 +32,7 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, normalizePhone, isSendablePhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
 import { raiseMfaProofEpoch } from '../../../../src/lib/mfaProofEpoch';
+import { record2faFailureAndAlert } from '../../../../src/lib/security/authAnomalyAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -106,6 +107,7 @@ export default async function handler(req, res) {
 
     const check = await checkSmsCode(supabase, phone, code, challengeId, { userId: user.id });
     if (!check.ok) {
+        await record2faFailureAndAlert({ db: supabase, userId: user.id, method: 'sms_enrol', route: '/api/auth/mfa/verify' });
         const { ok, status, ...rest } = check;
         return res.status(status).json(rest);
     }

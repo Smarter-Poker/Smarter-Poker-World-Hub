@@ -661,7 +661,13 @@ function PokerToolsDirectoryPage() {
         description={pageDesc}
         canonical={canonicalUrl}
         jsonLd={schema}
-      />
+        disableDefaultHreflang
+      >
+        <link key="hreflang-en" rel="alternate" hrefLang="en" href="https://smarter.poker/tools" />
+        <link key="hreflang-es" rel="alternate" hrefLang="es" href="https://smarter.poker/es/herramientas-poker" />
+        <link key="hreflang-pt" rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/ferramentas-poker" />
+        <link key="hreflang-x-default" rel="alternate" hrefLang="x-default" href="https://smarter.poker/tools" />
+      </SEOHead>
 
       <main style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 20px 80px' }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>

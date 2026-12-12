@@ -81,9 +81,11 @@ const ActiveWaitlistPill = dynamic(
 // pulled livekit-client - a 527 KB WebRTC chunk - onto every feed load.
 import * as LiveStreamService from '../../../src/services/liveStreamReads';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
+import { persistMarkAllNotificationsRead } from '../../../src/lib/notificationReads.mjs';
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
+  listMutedNotificationTargets,
   resolveNotificationMuteTarget,
   fetchMutedNotificationTypes,
   setNotificationTypeEnabled,
@@ -3723,6 +3725,7 @@ function SocialMediaPage() {
   const [mutedNotifKeys, setMutedNotifKeys] = useState(() => new Set());
   const [mutingNotifKey, setMutingNotifKey] = useState(null);
   const [notifUndoMute, setNotifUndoMute] = useState(null);
+  const [showSocialMutedPanel, setShowSocialMutedPanel] = useState(false);
   const notifLongPressRef = useRef(null);
   const notifTouchOriginRef = useRef({ x: 0, y: 0 });
   const notifSuppressClickRef = useRef(false);
@@ -3736,16 +3739,68 @@ function SocialMediaPage() {
 
   useEffect(() => () => clearNotifLongPress(), [clearNotifLongPress]);
 
+  // Auto-dismiss Undo bar after 8s so it does not linger across a session
+  useEffect(() => {
+    if (!notifUndoMute) return;
+    const timer = setTimeout(() => setNotifUndoMute(null), 8000);
+    return () => clearTimeout(timer);
+  }, [notifUndoMute]);
+
+  // Hydrate muted notification types whenever the drawer opens & sync across tabs/surfaces
+  useEffect(() => {
+    const cleanup = listenBroadcast('smarter_poker_notif_prefs_sync', (msg) => {
+      if (!msg?.key || msg.tabId === BROADCAST_TAB_ID) return;
+      setMutedNotifKeys((prev) => {
+        const next = new Set(prev);
+        if (msg.enabled) next.delete(msg.key);
+        else next.add(msg.key);
+        return next;
+      });
+    });
+    return cleanup;
+  }, []);
+
+  useEffect(() => {
+    if (!showNotifications) {
+      setNotifMuteMenuId(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = getAccessToken();
+        if (!token || cancelled) return;
+        const muted = await fetchMutedNotificationTypes(token);
+        if (!cancelled) setMutedNotifKeys(muted);
+      } catch (_) { /* best-effort pref sync */ }
+    })();
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (notifMuteMenuId) {
+        setNotifMuteMenuId(null);
+      } else {
+        setShowNotifications(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showNotifications, notifMuteMenuId, setShowNotifications]);
+
   const openNotifMuteMenu = useCallback(async (notifId) => {
     clearNotifLongPress();
-    setNotifMuteMenuId((prev) => (prev === notifId ? null : notifId));
+    const willOpen = notifMuteMenuId !== notifId;
+    setNotifMuteMenuId(willOpen ? notifId : null);
+    if (!willOpen) return;
     try {
       const token = getAccessToken();
       if (!token) return;
       const muted = await fetchMutedNotificationTypes(token);
       setMutedNotifKeys(muted);
     } catch (_) { /* best-effort pref sync */ }
-  }, [clearNotifLongPress]);
+  }, [clearNotifLongPress, notifMuteMenuId]);
 
   const handleToggleNotifTypeMute = useCallback(async (target, nextEnabled) => {
     if (!target?.key || mutingNotifKey) return;
@@ -3758,6 +3813,11 @@ function SocialMediaPage() {
         if (nextEnabled) next.delete(target.key);
         else next.add(target.key);
         return next;
+      });
+      broadcastSync('smarter_poker_notif_prefs_sync', {
+        key: target.key,
+        enabled: Boolean(nextEnabled),
+        tabId: BROADCAST_TAB_ID,
       });
       setNotifMuteMenuId(null);
       setNotifUndoMute(nextEnabled ? null : target);
@@ -4629,6 +4689,7 @@ function SocialMediaPage() {
                 /* non-critical */
               }
             }
+            if (cancelled) return;
             const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
             setNotifications((prev) => {
               // Deduplicate — skip if this notification ID is already in the list
@@ -5298,35 +5359,32 @@ function SocialMediaPage() {
     // Now uses mark-read API so server-side feed cache is invalidated on write.
     (async () => {
       try {
-        let accessToken = null;
-        try {
-          const authData = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}');
-          accessToken = authData?.access_token || null;
-        } catch (_) {}
-        await fetch('/api/notifications/mark-read', {
+        const accessToken = getAccessToken();
+        if (!accessToken) return;
+        const res = await fetch('/api/notifications/mark-read', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            Authorization: `Bearer ${accessToken}`,
           },
           body: JSON.stringify({ ids: unreadIds }),
         });
-        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        if (!res.ok) throw new Error(`mark-read HTTP ${res.status}`);
+        const markedSet = new Set(unreadIds);
+        setNotifications((prev) =>
+          prev.map((n) => (markedSet.has(n.id) ? { ...n, read: true, is_read: true } : n))
+        );
+        // Sync: tell other tabs + header to update badge count only after DB confirms
+        broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });
+        eventBus.emit(
+          EventType.NOTIFICATIONS_READ,
+          { count: unreadIds.length },
+          'SocialNotifDropdown'
+        );
+        busEmit.dataMutated('notifications');
       } catch (e) {
         console.warn('[Social] Notification mark-read failed:', e);
       }
-      // Update localStorage badge count so header reflects cleared state
-      try {
-        localStorage.setItem('sp-notif-count', '0');
-      } catch (_) {}
-      // Sync: tell other tabs + header to update badge count
-      broadcastSync('smarter_poker_notif_sync', 'refresh_notifications');
-      eventBus.emit(
-        EventType.NOTIFICATIONS_READ,
-        { count: unreadIds.length },
-        'SocialNotifDropdown'
-      );
-      busEmit.dataMutated('notifications');
     })();
   }, [showNotifications, notifications.length, user]);
 
@@ -7716,40 +7774,48 @@ function SocialMediaPage() {
                     Notifications
                   </h3>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {(() => {
+                      const mutedCount = listMutedNotificationTargets(mutedNotifKeys).length;
+                      if (mutedCount === 0) return null;
+                      return (
+                        <button
+                          type="button"
+                          data-testid="social-muted-manager-trigger"
+                          onClick={() => setShowSocialMutedPanel((p) => !p)}
+                          style={{
+                            background: '#E4E6EB',
+                            border: 'none',
+                            borderRadius: 14,
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            color: C.text,
+                            fontWeight: 600,
+                            padding: '4px 10px',
+                          }}
+                        >
+                          {`Muted (${mutedCount})`}
+                        </button>
+                      );
+                    })()}
                     {notifications.some((n) => !n.read) && (
                       <button
                         onClick={async () => {
-                          const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+                          const unreadIds = notifications.filter((n) => !(n.read || n.is_read)).map((n) => n.id);
                           if (unreadIds.length === 0) return;
                           try {
-                            // BUG-35 FIX: Was calling supabase client directly, bypassing server-side cache.
-                            // Now routes through mark-read API which invalidates the feed cache.
-                            let accessToken = null;
-                            try {
-                              const authData = JSON.parse(
-                                localStorage.getItem('smarter-poker-auth') || '{}'
-                              );
-                              accessToken = authData?.access_token || null;
-                            } catch (_) {}
-                            await fetch('/api/notifications/mark-read', {
-                              method: 'POST',
-                              headers: {
-                                'Content-Type': 'application/json',
-                                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-                              },
-                              body: JSON.stringify({}),
-                            });
+                            await persistMarkAllNotificationsRead(getAccessToken());
                             setNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
-                            broadcastSync('smarter_poker_notif_sync', 'mark_all_read');
+                            try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
+                            broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID });
                             eventBus.emit(
                               EventType.NOTIFICATIONS_READ,
                               { count: unreadIds.length, allRead: true },
                               'ManualMarkAllRead'
                             );
                             busEmit.dataMutated('notifications');
-                            toast.success('All notifications marked as read');
+                            toast.success('All Notifications Marked As Read');
                           } catch (e) {
-                            toast.error('Could not mark as read');
+                            toast.error('Could Not Mark As Read');
                           }
                         }}
                         style={{
@@ -7785,6 +7851,56 @@ function SocialMediaPage() {
                     </button>
                   </div>
                 </div>
+                {/* Muted Notifications quick-manager inside Social Media drawer */}
+                {showSocialMutedPanel && (() => {
+                  const mutedTargets = listMutedNotificationTargets(mutedNotifKeys);
+                  if (mutedTargets.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="social-muted-manager-panel"
+                      style={{
+                        padding: '10px 16px',
+                        background: '#F7F8FA',
+                        borderBottom: `1px solid ${C.border}`,
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: C.textSec, marginBottom: 6 }}>
+                        Muted Notifications
+                      </div>
+                      {mutedTargets.map((target) => (
+                        <div
+                          key={target.key}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '5px 0',
+                          }}
+                        >
+                          <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{target.label}</span>
+                          <button
+                            type="button"
+                            disabled={mutingNotifKey === target.key}
+                            onClick={() => void handleToggleNotifTypeMute(target, true)}
+                            style={{
+                              background: C.blue,
+                              border: 'none',
+                              borderRadius: 8,
+                              color: '#FFFFFF',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              padding: '5px 10px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Turn On
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 {/* Undo bar for per-type notification mute */}
                 {notifUndoMute && (
                   <div

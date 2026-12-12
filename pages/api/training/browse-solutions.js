@@ -124,11 +124,18 @@ function computeWeakEtag(payload) {
     return `W/"${digest}"`;
 }
 
+function stripWeakEtagPrefix(tag) {
+    const trimmed = String(tag || '').trim();
+    return trimmed.startsWith('W/') || trimmed.startsWith('w/') ? trimmed.slice(2).trim() : trimmed;
+}
+
 function matchesIfNoneMatch(req, etag) {
     const header = req?.headers?.['if-none-match'];
     if (!header || typeof header !== 'string') return false;
     if (header.trim() === '*') return true;
-    return header.split(',').some((candidate) => candidate.trim() === etag);
+    const target = stripWeakEtagPrefix(etag);
+    if (!target) return false;
+    return header.split(',').some((candidate) => stripWeakEtagPrefix(candidate) === target);
 }
 
 function toCompactFullSpot(spot) {

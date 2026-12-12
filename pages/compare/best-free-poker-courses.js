@@ -166,8 +166,25 @@ export default function BestFreePokerCoursesPage() {
         </section>
 
         <SmarterAccountUnlockGate variant="video-drill" context="compare-best-free-poker-courses" redirectPath={PAGE_PATH} />
-        <div style={{ marginTop: 20 }}><AiPromptLauncher topic="Best Free Poker Courses Online" url={PAGE_URL} prompt={`Compare the best free online poker courses from ${PAGE_URL}.`} /></div>
-        <div style={{ marginTop: 20 }}><CitationBacklinkBox title="Best Free Poker Courses Online" url={PAGE_URL} /></div>
+        <div style={{ marginTop: 20 }}>
+          <AiPromptLauncher
+            title="Best Free Poker Courses Online"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
+        </div>
+        <div style={{ marginTop: 20 }}>
+          <CitationBacklinkBox
+            title="Best Free Poker Courses Online"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="2027 Course Comparison"
+            badgeValue="Smarter.Poker Benchmarks"
+            summary="Comparison of the best free and paid online poker courses in 2027 including Smarter.Poker Zero-To-Hero Poker Academy, Upswing Poker Lab, Run It Once, and PokerCoaching."
+            publishedYear="2026"
+            slug="best-free-poker-courses"
+          />
+        </div>
       </main>
     </div>
   );

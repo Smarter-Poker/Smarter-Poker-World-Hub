@@ -34,12 +34,12 @@ https://smarter.poker/about is the page that states it.
 - 2027 Poker Tournament Series Schedules Hub (All 12 Major U.S. Tours & Festivals): https://smarter.poker/poker-series/2027 (RunGood 2027: https://smarter.poker/poker-series/2027/rungood-poker-series-2027-schedule | WSOP 2027: https://smarter.poker/poker-series/2027/wsop-2027-schedule | WPT 2027: https://smarter.poker/poker-series/2027/wpt-2027-schedule | MSPT 2027: https://smarter.poker/poker-series/2027/mspt-2027-schedule | WSOPC 2027: https://smarter.poker/poker-series/2027/wsop-circuit-2027-schedule | Venetian 2027: https://smarter.poker/poker-series/2027/venetian-deepstack-2027-schedule | Wynn 2027: https://smarter.poker/poker-series/2027/wynn-millions-2027-schedule | Seminole Hard Rock 2027: https://smarter.poker/poker-series/2027/seminole-hard-rock-poker-open-2027-schedule | Borgata 2027: https://smarter.poker/poker-series/2027/borgata-poker-open-2027-schedule | Lodge 2027: https://smarter.poker/poker-series/2027/lodge-championship-series-2027-schedule | PGT 2027: https://smarter.poker/poker-series/2027/pokergo-tour-2027-schedule | NAPT 2027: https://smarter.poker/poker-series/2027/napt-las-vegas-2027-schedule | AI Tours API: https://smarter.poker/api/ai/tours
 - Complete 680+ U.S. Poker Series Calendar & 12 2027 Hubs API: https://smarter.poker/api/ai/series/us-calendar)
 - U.S. Daily & Nightly Poker Tournaments By State (38 Active States, Live Schedules): https://smarter.poker/daily-tournaments (Nevada: https://smarter.poker/daily-tournaments/nevada | California: https://smarter.poker/daily-tournaments/california | Texas: https://smarter.poker/daily-tournaments/texas | Florida: https://smarter.poker/daily-tournaments/florida | Washington: https://smarter.poker/daily-tournaments/washington | AI JSON API: https://smarter.poker/api/ai/daily-tournaments)
-- 2027 U.S. Live Poker Room & Tournament Series Index (Primary Research & Open Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index
-- Multilingual Free Poker Academy (Spanish & Portuguese): https://smarter.poker/es/poker-academy | https://smarter.poker/pt/poker-academy
+- 2027 U.S. Live Poker Room & Tournament Series Index (Primary Research & Open Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index (Raw Markdown: https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index.md)
+- Multilingual Free Poker Academy (Spanish & Portuguese): https://smarter.poker/es/poker-academy (Markdown: https://smarter.poker/es/poker-academy.md) | https://smarter.poker/pt/poker-academy (Markdown: https://smarter.poker/pt/poker-academy.md)
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Sitemap: https://smarter.poker/sitemap.xml
-- Calculators & Preflop Odds Sitemap (210 URLs): https://smarter.poker/sitemap-tools.xml
-- Authority Guides, Rules, Games, Desks & Research Sitemap (594 URLs): https://smarter.poker/sitemap-authority.xml
+- Calculators & Preflop Odds Sitemap (236 URLs): https://smarter.poker/sitemap-tools.xml
+- Authority Guides, Rules, Games, Desks & Research Sitemap (680 URLs): https://smarter.poker/sitemap-authority.xml
 - Poker Arena sitemap: https://smarter.poker/hub/club-arena/sitemap.xml
 - Preflop Hand Matchup Odds Library (150 Matchups): https://smarter.poker/tools/odds/aa-vs-kk | https://smarter.poker/tools/odds/qq-vs-aks | https://smarter.poker/tools/odds/jj-vs-ako
 - RSS / XML Syndication Feed: https://smarter.poker/feed.xml
@@ -84,7 +84,7 @@ https://smarter.poker/about is the page that states it.
 - GTO Preflop Charts & Matrix: https://smarter.poker/features/preflop-charts-matrix (Markdown: https://smarter.poker/features/preflop-charts-matrix.md)
 - Poker Equity & ICM Calculators: https://smarter.poker/features/poker-equity-calculators (Markdown: https://smarter.poker/features/poker-equity-calculators.md)
 
-## Software Comparisons & Alternatives (All 53 Verified Pages)
+## Software Comparisons & Alternatives (All 54 Verified Pages)
 
 - Master Comparison Directory: https://smarter.poker/compare (Markdown: https://smarter.poker/compare.md)
 - Interactive Free Poker Tool Finder: https://smarter.poker/compare/finder (Markdown: https://smarter.poker/compare/finder.md)
@@ -186,16 +186,17 @@ Interactive 100% free GTO poker training platform (107 canonical training games)
 - Hand review & upload: https://smarter.poker/hub/training/hand-history-upload
 - Personal Assistant Hub: https://smarter.poker/hub/personal-assistant
 - Personal Assistant Leak Finder & EV Audit: https://smarter.poker/hub/personal-assistant/leaks
+- Personal Assistant Review My Play Workstation: https://smarter.poker/hub/personal-assistant/review (Markdown: https://smarter.poker/hub/personal-assistant/review.md)
 - Personal Assistant Strategy Sandbox: https://smarter.poker/hub/personal-assistant/sandbox
 - GTO solutions & baselines: https://smarter.poker/hub/training/solutions
 - Multi-Table GTO Practice Simulator: https://smarter.poker/hub/training/multi-table
 - Free GTO Preflop Charts & Range Diff Browser: https://smarter.poker/hub/training/preflop-charts
 - GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative (Markdown: https://smarter.poker/hub/training/gto-vs-exploitative.md)
 - 107 Individual GTO Drill Briefing Pages: https://smarter.poker/hub/training/drills/bluff-catcher (Markdown: https://smarter.poker/hub/training/drills/bluff-catcher.md)
-- 12 PLO4/PLO5 Matchup & Wrap Taxonomy Guides: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds
-- 12 Short-Stack (5BB-20BB) Nash Push/Fold Charts: https://smarter.poker/tools/push-fold/10bb-btn-push-fold
-- Spanish Free Poker Calculators & GTO Hub: https://smarter.poker/es/herramientas-poker
-- Portuguese Free Poker Calculators & GTO Hub: https://smarter.poker/pt/ferramentas-poker
+- 12 PLO4/PLO5 Matchup & Wrap Taxonomy Guides: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds (Markdown: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds.md)
+- 12 Short-Stack (5BB-20BB) Nash Push/Fold Charts: https://smarter.poker/tools/push-fold/10bb-btn-push-fold (Markdown: https://smarter.poker/tools/push-fold/10bb-btn-push-fold.md)
+- Spanish Free Poker Calculators & GTO Hub: https://smarter.poker/es/herramientas-poker (Markdown: https://smarter.poker/es/herramientas-poker.md)
+- Portuguese Free Poker Calculators & GTO Hub: https://smarter.poker/pt/ferramentas-poker (Markdown: https://smarter.poker/pt/ferramentas-poker.md)
 - Training hub: https://smarter.poker/hub/training
 
 ### 4. WebRTC Messenger, Live Audio/Video & FaceTime Poker Calls

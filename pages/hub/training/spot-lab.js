@@ -13,7 +13,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
-import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import {
   POPULATION_NODELOCK_PRESETS,
@@ -202,12 +202,15 @@ export default function SpotLabPage() {
   const [savedRangeSignedOut, setSavedRangeSignedOut] = useState(false);
   const [selectedSavedRangeKey, setSelectedSavedRangeKey] = useState('');
   const [coverageGaps, setCoverageGaps] = useState(null);
+  const [hydratedQueryContext, setHydratedQueryContext] = useState(null);
   const matrixAbortRef = useRef(null);
   const matrixReqIdRef = useRef(0);
   const dragBrushRef = useRef({ active: false, paintValue: true, pointerHandled: false });
 
-  const loadMatrixByArtifactId = useCallback((artId) => {
-    if (!artId) return;
+  const loadMatrixByQuery = useCallback(({ artifactId = '', scenarioHash = '' } = {}) => {
+    const cleanArt = String(artifactId || '').trim();
+    const cleanHash = String(scenarioHash || '').trim();
+    if (!cleanArt && !cleanHash) return;
     if (matrixAbortRef.current) matrixAbortRef.current.abort();
     const ctrl = new AbortController();
     matrixAbortRef.current = ctrl;
@@ -215,7 +218,10 @@ export default function SpotLabPage() {
     setMatrixLoading(true);
     setMatrixError('');
     setFlipNotice('');
-    authedFetch(`/api/training/node-range-matrix?artifactId=${encodeURIComponent(artId)}`, { signal: ctrl.signal })
+    const qs = new URLSearchParams();
+    if (cleanArt) qs.set('artifactId', cleanArt);
+    if (cleanHash) qs.set('scenarioHash', cleanHash);
+    authedFetch(`/api/training/node-range-matrix?${qs.toString()}`, { signal: ctrl.signal })
       .then((mr) => (mr.ok ? mr.json() : null))
       .then((mJson) => {
         if (ctrl.signal.aborted || reqId !== matrixReqIdRef.current) return;
@@ -239,6 +245,10 @@ export default function SpotLabPage() {
       });
   }, []);
 
+  const loadMatrixByArtifactId = useCallback((artId) => {
+    loadMatrixByQuery({ artifactId: artId });
+  }, [loadMatrixByQuery]);
+
   useEffect(() => () => {
     if (matrixAbortRef.current) matrixAbortRef.current.abort();
   }, []);
@@ -246,19 +256,75 @@ export default function SpotLabPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const qArt = typeof router.query.artifactId === 'string' ? router.query.artifactId.trim() : '';
+    const qHash = typeof router.query.scenarioHash === 'string' ? router.query.scenarioHash.trim() : '';
     const qTab = typeof router.query.tab === 'string' ? router.query.tab.trim().toLowerCase() : '';
-    if (qArt) {
+    const qBoard = typeof router.query.board === 'string' ? router.query.board.trim() : '';
+    const qQuery = typeof router.query.q === 'string' ? router.query.q.trim() : '';
+    const qStreet = typeof router.query.street === 'string' ? router.query.street.trim().toLowerCase() : '';
+    const qStack = typeof router.query.stack === 'string' ? router.query.stack.trim() : '';
+    const qPosition = typeof router.query.position === 'string' ? router.query.position.trim().toUpperCase() : '';
+
+    if (qBoard || qQuery || qStreet || qStack || qPosition) {
+      const rawBoardSource = qBoard || qQuery;
+      const extractedCards = (rawBoardSource.match(/(?:10|[2-9TJQKA])[shdc]/gi) || [])
+        .map((token) => {
+          const norm = token.replace(/^10/, 'T');
+          return `${norm[0].toUpperCase()}${norm[1].toLowerCase()}`;
+        })
+        .slice(0, 5);
+      const compactFlop = extractedCards.length >= 3 ? extractedCards.slice(0, 3).join('') : '';
+      if (compactFlop) {
+        setRunoutFlopQuery(compactFlop);
+        setRunoutFlop(compactFlop);
+      } else if (qBoard) {
+        setRunoutFlopQuery(qBoard.replace(/\s+/g, ''));
+      } else if (qQuery) {
+        setRunoutFlopQuery(qQuery);
+      }
+      const parsedStack = parseInt(qStack, 10);
+      if (Number.isFinite(parsedStack)) {
+        if (parsedStack >= 180) setTextureGameType('gto_v31_training_cash_live');
+        else if (parsedStack <= 40) setTextureGameType('gto_v31_training_mtt_icm');
+      }
+      setHydratedQueryContext({
+        board: extractedCards.length > 0 ? extractedCards.join(' ') : qBoard,
+        q: qQuery,
+        street: qStreet,
+        stack: qStack,
+        position: qPosition,
+      });
+    } else {
+      setHydratedQueryContext(null);
+    }
+
+    if (qArt || qHash) {
       setActiveTab('paint');
-      loadMatrixByArtifactId(qArt);
+      loadMatrixByQuery({ artifactId: qArt, scenarioHash: qHash });
     } else if (['nodelock', 'aggregate', 'paint', 'runouts'].includes(qTab)) {
       setActiveTab(qTab);
+    } else if (qBoard || qQuery) {
+      setActiveTab('runouts');
     }
-  }, [router.isReady, router.query.artifactId, router.query.tab, loadMatrixByArtifactId]);
+  }, [
+    router.isReady,
+    router.query.artifactId,
+    router.query.scenarioHash,
+    router.query.tab,
+    router.query.board,
+    router.query.q,
+    router.query.street,
+    router.query.stack,
+    router.query.position,
+    loadMatrixByQuery,
+  ]);
 
   useEffect(() => {
     if (!router.isReady) return undefined;
     const controller = new AbortController();
-    const hasDeepLink = typeof router.query.artifactId === 'string' && router.query.artifactId.trim().length > 0;
+    const hasDeepLink = (
+      (typeof router.query.artifactId === 'string' && router.query.artifactId.trim().length > 0)
+      || (typeof router.query.scenarioHash === 'string' && router.query.scenarioHash.trim().length > 0)
+    );
     authedFetch('/api/training/nodelock-diff', { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
@@ -274,7 +340,7 @@ export default function SpotLabPage() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [router.isReady, loadMatrixByArtifactId, router.query.artifactId]);
+  }, [router.isReady, loadMatrixByArtifactId, router.query.artifactId, router.query.scenarioHash]);
 
   useEffect(() => {
     if (runoutFlop && runoutData?.flop === runoutFlop) return undefined;
@@ -472,9 +538,13 @@ export default function SpotLabPage() {
       })
       .catch(() => {});
 
-    if (!getAccessToken()) {
-      setSavedRangeSignedOut(true);
-    } else {
+    (async () => {
+      const token = await getFreshAccessToken();
+      if (ctrl.signal.aborted) return;
+      if (!token) {
+        setSavedRangeSignedOut(true);
+        return;
+      }
       setSavedRangeSignedOut(false);
       authedFetch('/api/training/range-library', { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : null))
@@ -498,7 +568,7 @@ export default function SpotLabPage() {
           }
         })
         .catch(() => {});
-    }
+    })();
     return () => ctrl.abort();
   }, [router.query.savedRange]);
 
@@ -794,6 +864,46 @@ export default function SpotLabPage() {
           note="PioSOLVER 3.8.0 Node-Lock Diffs, Texture Aggregates, And Range Painting"
         />
         <div className={at.page} data-spot-lab="true">
+          {hydratedQueryContext && (
+            <div
+              data-spot-lab-query-context="true"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                flexWrap: 'wrap',
+                padding: '8px 12px',
+                borderRadius: 8,
+                background: 'rgba(0, 212, 255, 0.08)',
+                border: '1px solid rgba(0, 212, 255, 0.3)',
+                fontSize: 12,
+                color: '#E4E6EB',
+              }}
+            >
+              <span>
+                <strong style={{ color: '#00D4FF' }}>Loaded Spot Filter: </strong>
+                {[
+                  hydratedQueryContext.position ? `Position ${hydratedQueryContext.position}` : '',
+                  hydratedQueryContext.street ? `Street ${hydratedQueryContext.street.toUpperCase()}` : '',
+                  hydratedQueryContext.stack ? `Stack ${hydratedQueryContext.stack}BB` : '',
+                  hydratedQueryContext.board ? `Board ${hydratedQueryContext.board}` : '',
+                  !hydratedQueryContext.board && hydratedQueryContext.q ? hydratedQueryContext.q : '',
+                ].filter(Boolean).join(' · ')}
+              </span>
+              <button
+                type="button"
+                className="sd-button"
+                onClick={() => {
+                  setHydratedQueryContext(null);
+                  setRunoutFlopQuery('');
+                }}
+                style={{ fontSize: 12, padding: '4px 10px' }}
+              >
+                Clear Filter
+              </button>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div className={at.segmented} role="tablist" aria-label="Spot Lab Modes">
               {[

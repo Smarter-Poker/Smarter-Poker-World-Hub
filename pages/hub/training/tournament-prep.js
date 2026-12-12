@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
-import { getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { getFreshAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import { computePkoBountyAdjustment } from '../../../src/lib/training/pkoBountyIcmEngine.mjs';
 
@@ -52,7 +52,8 @@ export default function TournamentPrepPlanner() {
   useEffect(() => {
     let active = true;
     const loadPlannerState = async () => {
-      if (!getAccessToken()) {
+      const token = await getFreshAccessToken();
+      if (!token) {
         if (active) setPlannerLoaded(true);
         return;
       }
@@ -67,6 +68,9 @@ export default function TournamentPrepPlanner() {
           if (isPositiveMetric(saved.startStack)) setStartStack(Number(saved.startStack));
           if (isPositiveMetric(saved.blindLevelLength)) setBlindLevelLength(Number(saved.blindLevelLength));
           if (isPositiveMetric(saved.currentLevel)) setCurrentLevel(Number(saved.currentLevel));
+          if (isPositiveMetric(saved.pkoBountyRatio)) {
+            setPkoBountyRatio(Math.max(0.25, Math.min(2.0, Number(saved.pkoBountyRatio))));
+          }
         }
       } catch (error) {
         console.warn('Failed to load tournament plan:', error?.message || error);
@@ -98,12 +102,16 @@ export default function TournamentPrepPlanner() {
   const mDenom = currentBlindInfo.sb + currentBlindInfo.bb + currentBlindInfo.ante * 9;
   const initialM = mDenom > 0 ? startStack / mDenom : 0;
   const initialBBs = currentBlindInfo.bb > 0 ? startStack / currentBlindInfo.bb : 0;
+  // Standard ~12 hands/hr live/online blended 9-max orbit cadence (~1 orbit every 5 minutes)
+  const safeLevelMinutes = Math.max(1, Number(blindLevelLength) || 15);
+  const orbitsPerLevel = Math.max(0.5, safeLevelMinutes / 5);
+  const elapsedMinutesAtLevel = Math.max(0, (currentLevel - 1) * safeLevelMinutes);
 
   let drainedStack = startStack;
   for (let i = 1; i < currentLevel; i++) {
     const lvlInfo = bls[i - 1];
     if (lvlInfo) {
-      drainedStack -= (lvlInfo.sb + lvlInfo.bb + lvlInfo.ante * 9) * 3;
+      drainedStack -= Math.round((lvlInfo.sb + lvlInfo.bb + lvlInfo.ante * 9) * orbitsPerLevel);
     }
   }
   const effectiveStackAtLevel = Math.max(0, drainedStack);
@@ -160,7 +168,8 @@ export default function TournamentPrepPlanner() {
 
   // Planner settings are durable tool state, not a scored training session.
   const savePlannerState = useCallback(async () => {
-    if (!getAccessToken()) return;
+    const token = await getFreshAccessToken();
+    if (!token) return;
     try {
       const response = await authedFetch('/api/training/tool-records', {
         method: 'POST',
@@ -173,6 +182,7 @@ export default function TournamentPrepPlanner() {
             startStack,
             blindLevelLength,
             currentLevel,
+            pkoBountyRatio,
           },
         }),
       });
@@ -180,13 +190,13 @@ export default function TournamentPrepPlanner() {
     } catch (e) {
       console.warn('Failed to sync tournament plan:', e);
     }
-  }, [blindLevelLength, buyIn, currentLevel, startStack]);
+  }, [blindLevelLength, buyIn, currentLevel, pkoBountyRatio, startStack]);
 
   useEffect(() => {
     if (!plannerLoaded) return undefined;
     const timer = setTimeout(savePlannerState, 400);
     return () => clearTimeout(timer);
-  }, [buyIn, startStack, blindLevelLength, currentLevel, plannerLoaded, savePlannerState]);
+  }, [buyIn, startStack, blindLevelLength, currentLevel, pkoBountyRatio, plannerLoaded, savePlannerState]);
 
   return (
     <>
@@ -322,7 +332,9 @@ export default function TournamentPrepPlanner() {
 
               {activeTab === 'structure' && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={s.panel}>
-                  <h3 className={s.subTitle}>Blind Structure Projections</h3>
+                  <h3 className={s.subTitle}>
+                    Blind Structure Projections ({orbitsPerLevel.toFixed(1)} Orbits / {safeLevelMinutes} Min Level · Elapsed {elapsedMinutesAtLevel} Min)
+                  </h3>
                   <div className={s.tableWrap}>
                     <table className={s.table}>
                       <thead>
@@ -335,13 +347,13 @@ export default function TournamentPrepPlanner() {
                       </thead>
                       <tbody>
                         {bls.map((b) => {
-                          // Rough estimation of stack drain assuming 3 orbits per level
                           let estStack = startStack;
                           for (let i = 1; i <= b.level; i++) {
                             const lvlInfo = bls[i - 1];
-                            const drain = (lvlInfo.sb + lvlInfo.bb + lvlInfo.ante * 9) * 3;
+                            const drain = Math.round((lvlInfo.sb + lvlInfo.bb + lvlInfo.ante * 9) * orbitsPerLevel);
                             if (i < b.level) estStack -= drain;
                           }
+                          const levelElapsedMin = (b.level - 1) * safeLevelMinutes;
                           const bbCount = b.bb > 0 ? estStack / b.bb : 0;
                           const zoneKey =
                             bbCount > 40 ? 'green' : bbCount > 20 ? 'yellow' : bbCount > 10 ? 'orange' : 'red';
@@ -354,7 +366,10 @@ export default function TournamentPrepPlanner() {
                           const isCurrent = currentLevel === b.level;
                           return (
                             <tr key={b.level} className={isCurrent ? s.currentRow : undefined} aria-current={isCurrent ? 'step' : undefined}>
-                              <td className={isCurrent ? s.ice : undefined}>{b.level}</td>
+                              <td className={isCurrent ? s.ice : undefined}>
+                                <span className={s.cellMain}>{b.level}</span>
+                                <span className={s.cellSub}>{levelElapsedMin}m</span>
+                              </td>
                               <td>
                                 <span className={s.cellMain}>{b.sb}/{b.bb}</span>
                                 <span className={s.cellSub}>Ante {b.ante}</span>

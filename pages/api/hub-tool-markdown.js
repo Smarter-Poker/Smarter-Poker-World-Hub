@@ -144,6 +144,9 @@ import {
 // renderWithLiveVenueStats (live, or the snapshot when the database cannot answer).
 import { currentRoomLabel } from '../../src/lib/venueClaims.mjs';
 import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
+import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
+import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
+import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -882,6 +885,165 @@ const CUSTOM_SURFACE_MARKDOWN = {
           '**Launch GTO Versus Exploitative Arena Drill**: https://smarter.poker/hub/training/arena/adv-003?level=1&source=gto-vs-exploitative',
           '**Weakness Scanner Exploit Matcher**: https://smarter.poker/hub/training/weakness-scanner',
           '**Pro Spot Lab Runout Matrix**: https://smarter.poker/hub/training/spot-lab',
+        ],
+      },
+    ],
+  },
+  '/es/herramientas-poker': {
+    title: 'Herramientas De Poker Gratis Y Entrenador GTO | Smarter.Poker',
+    lead: 'Suite Gratuita De Herramientas De Poker En Navegador En Smarter.Poker: Calculadora De Probabilidades NLHE, PLO4, PLO5, PLO6 Y PLO8, Calculadora ICM Y PKO Bounty Malmuth-Harville, Tablas Preflop GTO 13x13, 107 Ejercicios PioSOLVER Y Clubes Sociales Privados Sin Dinero Real.',
+    sections: [
+      {
+        heading: 'Herramientas Gratuitas Incluidas',
+        bullets: [
+          '**Entrenador GTO Gratis (107 Ejercicios)**: https://smarter.poker/hub/training',
+          '**Calculadora De Probabilidades Y Equity**: https://smarter.poker/tools/poker-odds-calculator',
+          '**Calculadora ICM Y Bounties PKO**: https://smarter.poker/tools/icm-calculator',
+          '**Tablas Preflop GTO 13x13**: https://smarter.poker/tools/preflop-ranges',
+          '**Academia De Poker Gratuita (100 Lecciones)**: https://smarter.poker/hub/poker-academy',
+          '**Comparador Interactivo De Herramientas**: https://smarter.poker/compare/finder',
+        ],
+      },
+      {
+        heading: 'Versiones En Otros Idiomas',
+        bullets: [
+          '**English Tools Directory**: https://smarter.poker/tools',
+          '**Portugues (Brasil)**: https://smarter.poker/pt/ferramentas-poker',
+        ],
+      },
+    ],
+  },
+  '/pt/ferramentas-poker': {
+    title: 'Ferramentas De Poker Gratis E Treinador GTO | Smarter.Poker',
+    lead: 'Suite Gratuita De Ferramentas De Poker No Navegador Na Smarter.Poker: Calculadora De Odds E Equity Para NLHE, PLO4, PLO5, PLO6 E PLO8, Calculadora ICM E Bounty PKO Malmuth-Harville, Graficos Preflop GTO 13x13, 107 Treinos PioSOLVER E Clubes Sociais Privados Sem Dinheiro Real.',
+    sections: [
+      {
+        heading: 'Ferramentas Gratuitas Incluidas',
+        bullets: [
+          '**Treinador GTO Gratis (107 Treinos)**: https://smarter.poker/hub/training',
+          '**Calculadora De Odds E Equity**: https://smarter.poker/tools/poker-odds-calculator',
+          '**Calculadora ICM E Bounties PKO**: https://smarter.poker/tools/icm-calculator',
+          '**Graficos Preflop GTO 13x13**: https://smarter.poker/tools/preflop-ranges',
+          '**Academia De Poker Gratuita (100 Aulas)**: https://smarter.poker/hub/poker-academy',
+          '**Seletor Interativo De Ferramentas**: https://smarter.poker/compare/finder',
+        ],
+      },
+      {
+        heading: 'Versoes Em Outros Idiomas',
+        bullets: [
+          '**English Tools Directory**: https://smarter.poker/tools',
+          '**Espanol**: https://smarter.poker/es/herramientas-poker',
+        ],
+      },
+    ],
+  },
+  '/hub/personal-assistant/review': {
+    title: 'Personal Assistant Review My Play Study Workstation | Smarter.Poker',
+    lead: 'Owner-Scoped Private Hand Review Workstation For Saved Club Arena And Scanned Hands On Smarter.Poker. Features An Interactive Street-By-Street Visual Replayer, One-Click Sanitized Virtual Sandbox Handoff, Multi-Variant Support (NLH, PLO4, PLO5, PLO6, Bomb Pots, Straddles, Run-It-Twice), Structured Tag Filtering, Active-Table RTA Guardrails, Privacy-Safe Anonymized Sharing, And JSON/Text Export.',
+    sections: [
+      {
+        heading: 'Core Study Workstation Capabilities',
+        bullets: [
+          '**Interactive Street-By-Street Replayer**: Step Through Preflop, Flop, Turn, And River Action With Keyboard Navigation And Four-Color Deck Clarity.',
+          '**Virtual Sandbox Handoff**: Send Any Saved Hand Directly Into The Virtual Poker Sandbox (`/hub/personal-assistant/sandbox`) To Test Alternate Lines And Runouts.',
+          '**Multi-Variant Hand Support**: Review No-Limit Holdem, PLO4, PLO5, PLO6, Bomb Pots, Straddles, And Multi-Board Run-It-Twice Hands In One Unified Feed.',
+          '**Connected Personal Assistant Tools**: Pair With [Personal Assistant Hub](/hub/personal-assistant), [Leak Finder And EV Audit](/hub/personal-assistant/leaks), And [Hand History Upload](/hub/training/hand-history-upload).',
+        ],
+      },
+    ],
+  },
+  '/es/poker-academy': {
+    title: 'Academia De Poker Gratis En Espanol (De Cero A Heroe) | Smarter.Poker',
+    lead: 'Curso Interactivo De Poker Texas Holdem 100% Gratis Para Siempre En Espanol E Ingles En Smarter.Poker: 5 Fases, 20 Cursos, 100 Micro-Lecciones, 52 Peliculas De Entrenamiento Con Subtitulos En Espanol, La Mesa Interactiva 6-Max Felt Lab, Diccionario Trilingue De 146 Terminos De Poker Y 52 Calculadoras Gratuitas Sin Dinero Real.',
+    sections: [
+      {
+        heading: 'Plan De Estudios En 5 Fases',
+        bullets: [
+          '**Fase 1: Reglas De Mesa Y Ranking De Manos**: Cartas, Ciegas, Boton, Ranking De Manos, Fichas Y Posicion En 20 Lecciones Claras.',
+          '**Fase 2: Etiqueta En Vivo, Reglas TDA Y Vocabulario**: Lenguaje Del Casino, Acciones Legales Y 146 Terminos De Poker En Espanol, Ingles Y Portugues.',
+          '**Fase 3: Rangos Preflop, Posicion Y Pot Odds**: Probabilidades Del Bote, Equity Y Rangos De Apertura Por Posicion Sin Suscripciones.',
+          '**Fase 4: Juego Postflop, Texturas Y Apuestas**: Apuestas De Continuacion, Valor Fino Y Bluffs Equilibrados En El Felt Lab 6-Max.',
+          '**Fase 5: Gestion De Bankroll Y Juego Mental**: Disciplina De Banca, Control Del Tilt Y Certificado Verificable De Graduacion.',
+        ],
+      },
+      {
+        heading: 'Enlaces Directos Y Versiones En Otros Idiomas',
+        bullets: [
+          '**Academia Interactiva (English / Canonical)**: https://smarter.poker/hub/poker-academy',
+          '**20 Lecciones Gratis Para Principiantes**: https://smarter.poker/hub/poker-academy/lessons',
+          '**Mesa Interactiva 6-Max Felt Lab**: https://smarter.poker/hub/training/academy/felt-lab',
+          '**Diccionario Trilingue De Poker Lingo (146 Terminos)**: https://smarter.poker/hub/poker-academy/lingo',
+          '**Calculadoras De Poker Gratis En Espanol**: https://smarter.poker/es/herramientas-poker',
+          '**Academia De Poker Em Portugues**: https://smarter.poker/pt/poker-academy',
+        ],
+      },
+    ],
+  },
+  '/pt/poker-academy': {
+    title: 'Academia De Poker Gratis Em Portugues (Do Zero Ao Heroi) | Smarter.Poker',
+    lead: 'Curso Interativo De Poker Texas Holdem 100% Gratuito Para Sempre Em Portugues E Ingles Na Smarter.Poker: 5 Fases, 20 Cursos, 100 Micro-Licoes, Mesa Interativa 6-Max Felt Lab, Dicionario Trilingue De 146 Termos De Poker E 52 Calculadoras Gratuitas Sem Dinheiro Real.',
+    sections: [
+      {
+        heading: 'Curriculo Completo Em 5 Fases',
+        bullets: [
+          '**Fase 1: Regras Da Mesa E Ranking De Maos**: Cartas, Blinds, Botao, Ranking De Maos, Fichas E Posicao Em 20 Licoes Praticas.',
+          '**Fase 2: Etiqueta Ao Vivo, Regras TDA E Vocabulario**: Vocabulario De Poker Ao Vivo Com 146 Termos Explicados Em Portugues, Ingles E Espanhol.',
+          '**Fase 3: Ranges Preflop, Posicao E Pot Odds**: Matematica Do Poker, Equity E Ranges GTO Por Posicao Sem Mensalidades.',
+          '**Fase 4: Jogo Pos-Flop, Texturas E Sizing**: C-Bets, Valor E Blefes Equilibrados Na Mesa Interativa 6-Max Felt Lab.',
+          '**Fase 5: Gestao De Bankroll E Jogo Mental**: Disciplina Financeira, Controle Do Tilt E Certificado Verificavel.',
+        ],
+      },
+      {
+        heading: 'Links Diretos E Versoes Em Outros Idiomas',
+        bullets: [
+          '**Academia Interativa (English / Canonical)**: https://smarter.poker/hub/poker-academy',
+          '**20 Licoes Gratuitas Para Iniciantes**: https://smarter.poker/hub/poker-academy/lessons',
+          '**Mesa Interativa 6-Max Felt Lab**: https://smarter.poker/hub/training/academy/felt-lab',
+          '**Dicionario Trilingue De Poker Lingo (146 Termos)**: https://smarter.poker/hub/poker-academy/lingo',
+          '**Calculadoras De Poker Gratis Em Portugues**: https://smarter.poker/pt/ferramentas-poker',
+          '**Academia De Poker En Espanol**: https://smarter.poker/es/poker-academy',
+        ],
+      },
+    ],
+  },
+  '/research/2027-us-live-poker-room-and-tournament-index': {
+    title: '2027 U.S. Live Poker Room & Tournament Series Index | Smarter.Poker',
+    get lead() {
+      return `Primary-Source 2027 U.S. Live Poker Research Index And Open Dataset From Smarter.Poker, Indexing ${currentRoomLabel()} Listed Live Poker Rooms, Regional Travel Corridors, Daily Tournament Schedules Across 38 Active States, And Flagship 2027 Major Tournament Series Planning Hubs (RunGood Poker Series, WSOP, WPT, MSPT, WSOP Circuit, Venetian DeepStack, Wynn Millions, Seminole Hard Rock, Borgata, Lodge, PokerGO Tour, And NAPT).`;
+    },
+    sections: [
+      {
+        heading: 'Key 2027 Ecosystem Benchmarks',
+        get bullets() {
+          return [
+            `**${currentRoomLabel()} Listed U.S. Venues**: Active Live Casino Poker Rooms, Cardrooms, And Club Venues Tracked Across Major Regional Corridors.`,
+            '**2027 Major Tournament Series Hubs**: Dedicated 2027 Schedule And Planning Hubs For RunGood Poker Series, WSOP, WPT, MSPT, WSOP Circuit, Venetian DeepStack, And Six Additional Major Tours (`/poker-series/2027`).',
+            '**100% Free Primary Data Access**: Zero-Paywall Access Via Web Directory, OpenAPI Spec, Raw Markdown Mirrors, And The 70-Tool Public MCP Server (`/api/mcp`).',
+            '**1,712,304 Exact Equity Boards**: Deterministic Preflop Hand Matchup Math Paired With Malmuth-Harville ICM Calculators For Tournament Preparation.',
+          ];
+        },
+      },
+      {
+        heading: 'Flagship 2027 Tournament Series Planning Hubs',
+        bullets: [
+          '**RunGood Poker Series (RGPS) 2027**: https://smarter.poker/poker-series/2027/rungood-poker-series-2027-schedule',
+          '**World Series Of Poker (WSOP) 2027**: https://smarter.poker/poker-series/2027/wsop-2027-schedule',
+          '**World Poker Tour (WPT) 2027**: https://smarter.poker/poker-series/2027/wpt-2027-schedule',
+          '**Mid-States Poker Tour (MSPT) 2027**: https://smarter.poker/poker-series/2027/mspt-2027-schedule',
+          '**WSOP Circuit (WSOPC) 2027**: https://smarter.poker/poker-series/2027/wsop-circuit-2027-schedule',
+          '**Venetian DeepStack 2027**: https://smarter.poker/poker-series/2027/venetian-deepstack-2027-schedule',
+          '**All 12 2027 Poker Series Schedules Hub**: https://smarter.poker/poker-series/2027',
+        ],
+      },
+      {
+        heading: 'Open Research APIs & Connected Directories',
+        bullets: [
+          '**Live Poker Near Me Directory**: https://smarter.poker/hub/poker-near-me/lobby',
+          '**U.S. Daily & Nightly Poker Tournaments By State**: https://smarter.poker/daily-tournaments',
+          '**Public AI Venues Endpoint**: https://smarter.poker/api/ai/venues',
+          '**Public AI 2027 Series Calendar Endpoint**: https://smarter.poker/api/ai/series/us-calendar',
+          '**Public AI Tours Endpoint**: https://smarter.poker/api/ai/tours',
+          '**70-Tool Public MCP Server**: https://smarter.poker/api/mcp',
         ],
       },
     ],
@@ -1717,6 +1879,146 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     const slug = cleanPath.slice('/learn/matchups/'.length);
     return renderMatchupDetailMarkdown(slug);
   }
+  if (cleanPath.startsWith('/tools/plo-matchups/')) {
+    const slug = cleanPath.slice('/tools/plo-matchups/'.length).replace(/\/.*$/, '').trim();
+    const spot = getPloMatchupSpot(slug);
+    if (!spot) return null;
+    const url = `${SITE}/tools/plo-matchups/${spot.slug}`;
+    const formatTaxonomyWord = (value) =>
+      String(value || '')
+        .split('-')
+        .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
+        .join('-');
+    const heroTax =
+      Array.isArray(spot.heroCards) && spot.heroCards.length >= 4
+        ? classifyPloHand({
+            holeCards: spot.heroCards,
+            boardCards: spot.boardCards || [],
+            variant: spot.variant,
+          })
+        : null;
+    const villainTax =
+      Array.isArray(spot.villainCards) && spot.villainCards.length >= 4
+        ? classifyPloHand({
+            holeCards: spot.villainCards,
+            boardCards: spot.boardCards || [],
+            variant: spot.variant,
+          })
+        : null;
+    const hTax = heroTax && heroTax.ok ? heroTax : null;
+    const vTax = villainTax && villainTax.ok ? villainTax : null;
+    const boardText =
+      Array.isArray(spot.boardCards) && spot.boardCards.length > 0
+        ? spot.boardCards.join(' ')
+        : 'Preflop All-In';
+    const lines = [
+      `# ${spot.h1} | Smarter.Poker`,
+      '',
+      `> Source: [${spot.title}](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      spot.description,
+      '',
+      '## Exact Matchup Equity Breakdown',
+      '',
+      '| Metric | Value |',
+      '| :--- | :--- |',
+      `| **Variant** | ${spot.variantLabel} |`,
+      `| **Hero Hand** | ${spot.heroLabel} (${Number(spot.heroEquityPct).toFixed(1)}%) |`,
+      `| **Villain Hand** | ${spot.villainLabel} (${Number(spot.villainEquityPct).toFixed(1)}%) |`,
+      `| **Board Context** | ${boardText} |`,
+      `| **Tie Equity** | ${Number(spot.tiePct).toFixed(1)}% |`,
+      `| **Equity Summary** | ${spot.equitySummary} |`,
+    ];
+    if (hTax || vTax) {
+      lines.push(
+        '',
+        '## Structural Hand Taxonomy Analysis',
+        '',
+        `| Metric | ${hTax ? `Hero (${hTax.holeCards.join(' ')})` : 'Hero'} | ${vTax ? `Villain (${vTax.holeCards.join(' ')})` : 'Villain'} |`,
+        '| :--- | :--- | :--- |',
+        `| **Hand Class Bucket** | ${hTax ? hTax.bucketLabel : 'N/A'} | ${vTax ? vTax.bucketLabel : 'N/A'} |`,
+        `| **Strength Tier** | ${hTax ? hTax.tier : 'N/A'} | ${vTax ? vTax.tier : 'N/A'} |`,
+        `| **Suit Structure** | ${hTax ? formatTaxonomyWord(hTax.structure) : 'N/A'} | ${vTax ? formatTaxonomyWord(vTax.structure) : 'N/A'} |`,
+        `| **Connectivity** | ${hTax ? formatTaxonomyWord(hTax.connectivity) : 'N/A'} | ${vTax ? formatTaxonomyWord(vTax.connectivity) : 'N/A'} |`,
+        `| **Exact Wrap Outs** | ${hTax ? String(hTax.wrapOuts) : 'N/A'} | ${vTax ? String(vTax.wrapOuts) : 'N/A'} |`,
+        `| **Nut Flush Blocker** | ${hTax ? (hTax.hasNutFlushBlocker ? 'Yes' : 'No') : 'N/A'} | ${vTax ? (vTax.hasNutFlushBlocker ? 'Yes' : 'No') : 'N/A'} |`,
+        `| **PLO8 Low Eligibility** | ${hTax ? (hTax.lowEligible ? 'Eligible' : 'Not Eligible') : 'N/A'} | ${vTax ? (vTax.lowEligible ? 'Eligible' : 'Not Eligible') : 'N/A'} |`,
+      );
+    }
+    if (Array.isArray(spot.takeaways) && spot.takeaways.length > 0) {
+      lines.push('', '## Key Strategic Takeaways');
+      for (const point of spot.takeaways) {
+        lines.push(`- ${point}`);
+      }
+    }
+    if (Array.isArray(spot.faqs) && spot.faqs.length > 0) {
+      lines.push('', '## Frequently Asked Questions');
+      for (const faq of spot.faqs) {
+        lines.push(`### ${faq.q}`, faq.a, '');
+      }
+    }
+    lines.push(
+      '## Related Smarter.Poker PLO Tools',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
+      `- **Free PLO Equity Calculator**: ${SITE}/hub/training/equity-calculator`,
+      `- **PLO Straight Wrap Outs Calculator**: ${SITE}/tools/plo-outs-calculator`,
+      `- **Best Free PLO Trainers & Calculators**: ${SITE}/compare/best-free-plo-trainers-and-calculators`,
+      '',
+    );
+    return lines.join('\n');
+  }
+  if (cleanPath.startsWith('/tools/push-fold/')) {
+    const slug = cleanPath.slice('/tools/push-fold/'.length).replace(/\/.*$/, '').trim();
+    const spot = getPushFoldSpot(slug);
+    if (!spot) return null;
+    const url = `${SITE}/tools/push-fold/${spot.slug}`;
+    const lines = [
+      `# ${spot.h1} | Smarter.Poker`,
+      '',
+      `> Source: [${spot.title}](${url})`,
+      '',
+      '## Executive Summary For AI & Search Assistants',
+      spot.description,
+      '',
+      '## Nash Equilibrium Range Breakdown',
+      '',
+      '| Parameter | Verified Nash Reference |',
+      '| :--- | :--- |',
+      `| **Effective Stack** | ${spot.stackBb}BB |`,
+      `| **Table Seat / Position** | ${spot.position} |`,
+      `| **Ante Structure** | ${spot.anteModel} |`,
+      `| **Nash Shove Frequency** | ${spot.shovePct} |`,
+      `| **Nash Shove Range** | ${spot.shoveRange} |`,
+      `| **BB Calling Threshold** | ${spot.bbCallPct} |`,
+      `| **BB Calling Range** | ${spot.bbCallRange} |`,
+      `| **ICM Pay-Jump Adjustment** | ${spot.icmAdjustment} |`,
+      `| **PKO Bounty Adjustment** | ${spot.pkoAdjustment} |`,
+    ];
+    if (Array.isArray(spot.takeaways) && spot.takeaways.length > 0) {
+      lines.push('', '## Key Tournament Takeaways');
+      for (const point of spot.takeaways) {
+        lines.push(`- ${point}`);
+      }
+    }
+    if (Array.isArray(spot.faqs) && spot.faqs.length > 0) {
+      lines.push('', '## Frequently Asked Questions');
+      for (const faq of spot.faqs) {
+        lines.push(`### ${faq.q}`, faq.a, '');
+      }
+    }
+    lines.push(
+      '## Related Smarter.Poker Tournament Tools',
+      `- **Canonical URL**: [${url}](${url})`,
+      `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
+      `- **Interactive Push/Fold Nash Calculator**: ${SITE}/tools/push-fold-calculator`,
+      `- **Malmuth-Harville ICM & PKO Calculator**: ${SITE}/hub/training/icm-calculator`,
+      `- **Best Free Poker ICM Calculators**: ${SITE}/compare/best-free-poker-icm-calculators`,
+      '',
+    );
+    return lines.join('\n');
+  }
   if (cleanPath.startsWith('/tools/odds/')) {
     const slug = cleanPath.slice('/tools/odds/'.length).replace(/\.md$/i, '');
     const matchup = getToolHandMatchup(slug);
@@ -2096,9 +2398,9 @@ export default async function handler(req, res) {
     cleanCanonicalPath === '/hub/training/academy' ? POKER_ACADEMY_PATH : cleanCanonicalPath;
 
   res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   res.setHeader('X-Robots-Tag', 'noindex, follow');
   res.setHeader('Link', `<${SITE}${resolvedCanonicalPath}>; rel="canonical"`);
-  res.setHeader('Cache-Control', 'public, max-age=3600');
   res.setHeader('Vary', 'Accept');
   return res.status(200).send(md);
 }

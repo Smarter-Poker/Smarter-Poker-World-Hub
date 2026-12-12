@@ -1677,13 +1677,18 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 68. Wave 19: Commercial compare + Training PvP Markdown mirrors return 200 text/markdown
+  // 68. Wave 19/20: Commercial compare, Training PvP, PLO/Push-Fold, PA Review & ES/PT Markdown mirrors return 200 text/markdown
   {
     const paths = [
       '/compare/best-free-gto-wizard-alternatives.md',
       '/compare/best-free-plo-trainers-and-calculators.md',
       '/compare/best-free-pko-bounty-calculators.md',
       '/hub/training/pvp-lobby.md',
+      '/tools/plo-matchups/aakk-ds-vs-jt98-ds.md',
+      '/tools/push-fold/10bb-btn-push-fold.md',
+      '/hub/personal-assistant/review.md',
+      '/es/herramientas-poker.md',
+      '/pt/ferramentas-poker.md',
     ];
     const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
     const all200 = responses.every((r) => r.status === 200);
@@ -1768,7 +1773,26 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 68. Phase 22: Zero 404s on new .md mirrors (/daily-tournaments.md, /daily-tournaments/nevada.md, /poker-series/2027.md, /compare/best-free-poker-courses.md)
+  // 73. Wave 20: /hub/training/gto-vs-exploitative & /hub/personal-assistant/leaks emit Edge CDN s-maxage Cache-Control headers
+  {
+    const paths = [
+      '/hub/training/gto-vs-exploitative',
+      '/hub/personal-assistant/leaks',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const all200 = responses.every((r) => r.status === 200);
+    const edgeCached = responses.every((r) => {
+      const cc = (r.headers.get('cache-control') || '').toLowerCase();
+      return cc.includes('public') && cc.includes('s-maxage=') && !cc.includes('no-store');
+    });
+    record(
+      'wave20-gto-exploitative-and-pa-leaks-edge-cache',
+      all200 && edgeCached,
+      `statuses=${responses.map((r) => r.status).join(',')} cacheControls=${responses.map((r) => r.headers.get('cache-control') || '').join(' | ')}`,
+    );
+  }
+
+  // 74. Phase 22: Zero 404s on new .md mirrors (/daily-tournaments.md, /daily-tournaments/nevada.md, /poker-series/2027.md, /compare/best-free-poker-courses.md)
   {
     const [dtMd, nvMd, s27Md, cmpMd] = await Promise.all([
       fetchImpl(`${origin}/daily-tournaments.md`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),

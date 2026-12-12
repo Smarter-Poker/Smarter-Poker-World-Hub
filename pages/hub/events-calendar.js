@@ -249,11 +249,58 @@ async function fetchCalendarData(url) {
   return data;
 }
 
+function formatChipStack(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/,/g, '');
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? num.toLocaleString() : null;
+  }
+  return trimmed;
+}
+
+function formatBountyAmount(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/^\$/, '').replace(/,/g, '').trim();
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? `$${num.toLocaleString()}` : null;
+  }
+  return trimmed.startsWith('$') ? trimmed : `$${trimmed}`;
+}
+
+function formatLateRegistration(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  return /^\d+$/.test(trimmed) ? `Lvl ${trimmed}` : trimmed;
+}
+
 /* ───── Event Card Component ───── */
 const EventCard = memo(function EventCard({ event, todayKey }) {
   const distanceUnit = useDistanceUnit();
   const sourceLabel = SOURCE_LABELS[event.source] || SOURCE_LABELS.daily;
   const dateIsToday = event.event_date === todayKey;
+  const stackDisplay = formatChipStack(event.starting_stack || event.starting_chips);
+  const bountyDisplay = formatBountyAmount(event.bounty_amount);
+  const lateRegDisplay = formatLateRegistration(event.late_registration);
+  const structurePdfUrl = event.structure_sheet_url || event.structure_pdf_url || '';
+  const hasStructurePdf = /^https?:\/\//i.test(structurePdfUrl);
+  const hasSchedulePdf = /^https?:\/\//i.test(event.schedule_pdf_url || '');
+  const hasStructureMeta = Boolean(
+    stackDisplay
+    || event.level_duration_minutes
+    || event.blind_levels
+    || lateRegDisplay
+    || event.rebuy_addon
+    || bountyDisplay
+    || hasStructurePdf
+    || hasSchedulePdf
+  );
 
   const href = useMemo(() => {
     if (event.venue_id && event.source === 'daily') return `/hub/venues/${event.venue_slug || event.venue_id}`;
@@ -356,11 +403,11 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
         </div>
 
         {/* Structure & PDF Details Row */}
-        {(event.starting_stack || event.starting_chips || event.level_duration_minutes || event.blind_levels || event.late_registration || event.rebuy_addon || event.bounty_amount > 0 || event.structure_sheet_url || event.structure_pdf_url || event.schedule_pdf_url) && (
+        {hasStructureMeta && (
           <div className="ev-meta" style={{ marginTop: 4, gap: 10 }}>
-            {(event.starting_stack || event.starting_chips) && (
+            {stackDisplay && (
               <span className="ev-meta-item">
-                Stack: {Number(event.starting_stack || event.starting_chips).toLocaleString()}
+                Stack: {stackDisplay}
               </span>
             )}
             {(event.level_duration_minutes || event.blind_levels) && (
@@ -368,9 +415,9 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Blinds: {event.level_duration_minutes ? `${event.level_duration_minutes}m` : event.blind_levels}
               </span>
             )}
-            {event.late_registration && (
+            {lateRegDisplay && (
               <span className="ev-meta-item">
-                Late Reg: {event.late_registration}
+                Late Reg: {lateRegDisplay}
               </span>
             )}
             {event.rebuy_addon && (
@@ -378,14 +425,14 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Rules: {event.rebuy_addon}
               </span>
             )}
-            {event.bounty_amount > 0 && (
+            {bountyDisplay && (
               <span className="ev-meta-item">
-                Bounty: ${Number(event.bounty_amount).toLocaleString()}
+                Bounty: {bountyDisplay}
               </span>
             )}
-            {/^https?:\/\//i.test(event.structure_sheet_url || event.structure_pdf_url || '') && (
+            {hasStructurePdf && (
               <a
-                href={event.structure_sheet_url || event.structure_pdf_url}
+                href={structurePdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ev-venue-link"
@@ -393,7 +440,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Structure PDF
               </a>
             )}
-            {/^https?:\/\//i.test(event.schedule_pdf_url || '') && (
+            {hasSchedulePdf && (
               <a
                 href={event.schedule_pdf_url}
                 target="_blank"
@@ -901,15 +948,20 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const groups = {};
     const order = [];
     
-    // Apply local day of week filter (empty string = show all)
+    // Apply local day of week filter (empty string = show all, 'weekend' = Fri-Sun)
+    const matchesDayFilter = (eventDate) => {
+      if (!dayOfWeek) return true;
+      if (!eventDate) return false;
+      const d = new Date(eventDate + 'T12:00:00');
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+      if (dayOfWeek === 'weekend') {
+        return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
+      }
+      return dayName === dayOfWeek.toLowerCase();
+    };
     const filteredEvents = !dayOfWeek
-      ? events 
-      : events.filter(e => {
-          if (!e.event_date) return false;
-          const d = new Date(e.event_date + 'T12:00:00');
-          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-          return dayName.toLowerCase() === dayOfWeek.toLowerCase();
-        });
+      ? events
+      : events.filter(e => matchesDayFilter(e.event_date));
         
     const visible = filteredEvents.slice(0, visibleCount);
     for (const evt of visible) {
@@ -927,7 +979,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     setVisibleCount(50);
   }, [dayOfWeek, eventType, gameType, searchQuery]);
 
-  // Calendar grid data
+  // Calendar grid data (respects active dayOfWeek / weekend filter)
   const calendarCells = useMemo(() => {
     const daysInMonth = getDaysInMonth(calYear, calMonth);
     const firstDay = getFirstDayOfMonth(calYear, calMonth);
@@ -935,10 +987,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     for (let i = 0; i < firstDay; i++) cells.push({ day: null, key: `empty-${i}` });
     for (let d = 1; d <= daysInMonth; d++) {
       const dateKey = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, dateKey, count: dateCounts[dateKey] || 0, isToday: dateKey === todayKey, key: dateKey });
+      let matchesDay = true;
+      if (dayOfWeek) {
+        const dt = new Date(dateKey + 'T12:00:00');
+        const dayName = dt.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        matchesDay = dayOfWeek === 'weekend'
+          ? (dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday')
+          : dayName === dayOfWeek.toLowerCase();
+      }
+      cells.push({ day: d, dateKey, count: matchesDay ? (dateCounts[dateKey] || 0) : 0, isToday: dateKey === todayKey, key: dateKey });
     }
     return cells;
-  }, [calYear, calMonth, dateCounts, todayKey]);
+  }, [calYear, calMonth, dateCounts, todayKey, dayOfWeek]);
 
   const selectedCalEvents = useMemo(() => {
     if (!selectedCalDate) return [];
@@ -946,8 +1006,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       if (e.event_date !== selectedCalDate) return false;
       if (dayOfWeek) {
         const d = new Date(e.event_date + 'T12:00:00');
-        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-        if (dayName.toLowerCase() !== dayOfWeek.toLowerCase()) return false;
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        if (dayOfWeek === 'weekend') {
+          if (dayName !== 'friday' && dayName !== 'saturday' && dayName !== 'sunday') return false;
+        } else if (dayName !== dayOfWeek.toLowerCase()) {
+          return false;
+        }
       }
       return true;
     });
@@ -962,8 +1026,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       : events.filter(e => {
           if (!e.event_date) return false;
           const d = new Date(e.event_date + 'T12:00:00');
-          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-          return dayName.toLowerCase() === dayOfWeek.toLowerCase();
+          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+          if (dayOfWeek === 'weekend') {
+            return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
+          }
+          return dayName === dayOfWeek.toLowerCase();
         });
     sourceEvents.forEach(e => {
       if (!e.latitude || !e.longitude) return;
@@ -1187,7 +1254,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 // [B2 FIX] Compute today index once for all 7 tabs instead of 7× per render
                 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
                 const todayIdx = todayDayIndex;
-                return DAYS.map(day => {
+                return [
+                  <button
+                    type="button"
+                    key="weekend"
+                    data-testid="calendar-weekend-filter-btn"
+                    className={`ec-day-tab${dayOfWeek === 'weekend' ? ' active' : ''}`}
+                    onClick={() => setDayOfWeek(dayOfWeek === 'weekend' ? '' : 'weekend')}
+                    aria-pressed={dayOfWeek === 'weekend'}
+                  >
+                    Weekend (Fri-Sun)
+                  </button>,
+                  ...DAYS.map(day => {
                   const dayIdx = DAYS.indexOf(day);
                   let daysAhead = dayIdx - todayIdx;
                   if (daysAhead < 0) daysAhead += 7;
@@ -1206,7 +1284,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                       <span className="ec-day-full">{day}</span>
                     </button>
                   );
-                });
+                }),
+                ];
               })()}
             </div>
           </div>
