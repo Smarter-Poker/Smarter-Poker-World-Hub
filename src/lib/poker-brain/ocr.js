@@ -258,7 +258,7 @@ class PokerOCR {
   }
   
   /**
-   * Initialize Tesseract.js from CDN with fallbacks
+   * Initialize Tesseract.js from the same-origin, pinned engine
    * @returns {Promise<void>}
    */
   async initialize() {
@@ -278,25 +278,25 @@ class PokerOCR {
     this.isInitializing = true;
     
     try {
-      // Try to load Tesseract from global scope
-      if (typeof Tesseract === 'undefined') {
-        // Load from CDN
-        const script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-        script.async = true;
-        
-        await new Promise((resolve, reject) => {
-          script.onload = () => resolve();
-          script.onerror = () => reject(new Error('Failed to load Tesseract.js from CDN'));
-          document.head.appendChild(script);
-        });
-      }
-      
-      if (typeof Tesseract === 'undefined') {
-        throw new Error('Tesseract.js not available after loading');
-      }
-      
-      this.tesseract = Tesseract;
+      // Same-origin engine (2026-12-11, front door): the pinned npm package
+      // (package.json tesseract.js) with its worker, core and English data
+      // served from /tesseract/<version> (scripts/copy-tesseract-assets.mjs),
+      // exactly like the receipt scanner (src/lib/docscan/ocr.mjs). This used
+      // to inject tesseract.js 5 from a public CDN (an unpinned major, which
+      // then pulled its worker and core from that CDN too).
+      const [{ createWorker }, { TESSERACT_ASSETS }] = await Promise.all([
+        import('tesseract.js'),
+        import('../docscan/ocr.mjs'),
+      ]);
+      this.tesseract = {
+        createWorker: (language = 'eng') => createWorker(language, 1, {
+          workerPath: TESSERACT_ASSETS.workerPath,
+          corePath: TESSERACT_ASSETS.corePath,
+          langPath: TESSERACT_ASSETS.langPath,
+          gzip: true,
+          cacheMethod: 'write',
+        }),
+      };
       this.isInitialized = true;
     } catch (error) {
       console.warn('Tesseract.js initialization failed:', error);

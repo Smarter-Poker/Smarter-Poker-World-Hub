@@ -143,6 +143,9 @@ function loginHandler(name, context, page = 'login') {
     needsMfaChallenge:async()=>false,withPhoneWelcome:async p=>p,
     AUTH_ORIGIN_KEY:'origin',beginOAuthAttribution:()=>null,withAttributionNonce:p=>p,
     callbackUrl:()=> 'https://example.invalid/auth/callback',reportAuthError(){},
+    // The front door (2026-12-11) admits this person; its refusals are driven
+    // in front-door-bot-and-abuse-blocking.test.mjs.
+    passFrontDoor:async()=>({ok:true}),FrontDoorRefusal:Error,
     ...context,
   });
 }

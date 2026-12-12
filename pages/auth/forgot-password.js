@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
+import { passFrontDoor } from '../../src/lib/security/frontDoorClient';
 
 export default function ForgotPasswordPage() {
     const router = useRouter();
@@ -40,6 +41,14 @@ export default function ForgotPasswordPage() {
         setLoading(true);
 
         try {
+            // The front door (BotID + durable caps) before Supabase Auth. A
+            // refusal names the browser or the network, never the account,
+            // so it tells an attacker nothing about which addresses exist.
+            const door = await passFrontDoor('password-reset');
+            if (!door.ok) {
+                setError(door.message);
+                return;
+            }
             const { error: resetErr } = await supabase.auth.resetPasswordForEmail(safeEmail, {
                 // The email link points here. /auth/callback handles the OTP /
                 // PKCE exchange and forwards to /auth/reset-password.

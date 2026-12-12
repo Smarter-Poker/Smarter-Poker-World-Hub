@@ -248,6 +248,12 @@ export async function loadSmsStack({ env = {} } = {}) {
         phoneVerification,
         smsSendGuard: { ...(await import('../../src/lib/smsSendGuard.mjs')) },
         apiRateLimit: { durableCallerKey: () => 'a:unit-caller' },
+        // The front door (2026-12-11): the SMS and MFA code routes ask Vercel
+        // BotID first. These suites are about the send guard, so the browser is
+        // a person here; front-door-bot-and-abuse-blocking.test.mjs drives the
+        // bot verdicts.
+        botGate: { botVerdictFor: async () => ({ verdict: 'human' }) },
+        frontDoor: { ...(await import('../../src/lib/security/frontDoor.mjs')) },
         // The one signing-key resolver every mint and verifier uses (2026-12-10).
         adminMfaProof: { ...(await import('../../src/lib/adminMfaProof.js')) },
         transactionalEmail: {
