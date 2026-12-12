@@ -1544,6 +1544,8 @@ import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
 import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
+// 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
+import './default-poker-avatar-is-ninja.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

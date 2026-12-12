@@ -135,7 +135,7 @@ function PlayerSeat({ seat, player, avatarSrc, index, holeCardCount, heroCards }
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.35, delay: index * 0.04 }}
-        onError={(event) => { event.currentTarget.src = '/avatars/table/free_fox.webp'; }}
+        onError={(event) => { event.currentTarget.src = HERO_DEFAULT_AVATAR; }}
       />
       <span className="sp-club-position">{player.position}</span>
       <div className="sp-club-nameplate">
