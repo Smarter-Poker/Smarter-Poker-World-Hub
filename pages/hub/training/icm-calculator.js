@@ -378,10 +378,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     return params.toString();
   }, [stacks, prizes, prizePool, pkoMode]);
 
-  const dynamicOgImage = useMemo(() => {
-    const modeLabel = pkoMode ? 'ICM+PKO+Bounty+Spot' : 'Malmuth-Harville+ICM+Spot';
-    return `/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=${stacks.length}+Players+%7C+${modeLabel}&statLabel=PRECISION&statValue=EXACT+MODEL`;
-  }, [stacks.length, pkoMode]);
+  const icmOgModeLabel = pkoMode ? 'ICM+PKO+Bounty+Spot' : 'Malmuth-Harville+ICM+Spot';
 
   const copyShareableSpotLink = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -442,7 +439,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
         description="Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker."
         canonical={effectiveCanonical}
         jsonLd={schema}
-        ogImage={dynamicOgImage}
+        ogImage={`/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=${stacks.length}+Players+%7C+${icmOgModeLabel}&statLabel=PRECISION&statValue=EXACT+MODEL`}
         markdownUrl="https://smarter.poker/tools/icm-calculator.md"
       />
 

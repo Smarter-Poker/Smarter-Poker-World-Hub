@@ -455,7 +455,7 @@ export default function DrillBriefingPage({ game, config, related }) {
         {related.length > 0 ? (
           <section aria-labelledby="related-drills" style={{ marginBottom: 24 }}>
             <h2 id="related-drills" style={{ fontSize: 22, color: '#f8fafc', margin: '0 0 12px' }}>
-              Related {categoryLabel} Drills
+              {`Related ${categoryLabel} Drill Library`}
             </h2>
             <div
               style={{

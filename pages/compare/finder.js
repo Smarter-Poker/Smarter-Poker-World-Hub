@@ -130,9 +130,9 @@ const TOOL_CATALOG = {
   pokerNearMe: {
     key: 'pokerNearMe',
     name: 'Poker Near Me Live Room Directory',
-    badge: `${VENUE_COUNT_LABEL} Verified Poker Rooms`,
-    href: '/hub/poker-near-me?src=compare-finder',
-    summary: `Search ${VENUE_COUNT_LABEL} Verified Casino Cardrooms, Daily Tournaments, Travel Series Schedules, And Room Details.`,
+    badge: `${VENUE_COUNT_LABEL} Listed Poker Rooms`,
+    href: '/hub/poker-near-me/lobby?src=compare-finder',
+    summary: `Search ${VENUE_COUNT_LABEL} Listed Casino Cardrooms, Daily Tournaments, Travel Series Schedules, And Room Details.`,
     cta: 'Explore Poker Near Me',
   },
   bankroll: {
@@ -250,7 +250,7 @@ function computeRecommendation({ fmt, goal, lvl, dev }) {
     comparison = {
       href: '/compare/best-live-poker-room-finders?src=compare-finder',
       label: 'Compare Best Live Poker Room Finders (2027)',
-      reason: `See How Smarter.Poker Covers ${VENUE_COUNT_LABEL} Verified Poker Rooms, Daily Schedules, And Travel Series.`,
+      reason: `See How Smarter.Poker Covers ${VENUE_COUNT_LABEL} Listed Poker Rooms, Daily Schedules, And Travel Series.`,
     };
   }
 

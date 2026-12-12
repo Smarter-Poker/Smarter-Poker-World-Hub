@@ -100,7 +100,7 @@ test('all interactive tools, glossary terms, and about pages pass dynamic ogImag
   assert.match(glossaryCode, /ogImage=\{`\/api\/og\/tool-card\?tool=glossary/);
 
   const icmCode = read('pages/hub/training/icm-calculator.js');
-  assert.match(icmCode, /ogImage="\/api\/og\/tool-card\?tool=icm/);
+  assert.match(icmCode, /ogImage=(?:"|\{`)\/api\/og\/tool-card\?tool=icm/);
 
   const rangesCode = read('src/components/seo/PreflopRangeMatrixHub.jsx');
   assert.match(rangesCode, /ogImage=\{`\/api\/og\/tool-card\?tool=ranges/);
