@@ -38,7 +38,7 @@ async function main() {
 
   // Desktop pass (1280x900)
   const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  desktopPage.on('pageerror', (e) => errors.push(`desktop: ${String(e)}`));
+  desktopPage.on('pageerror', (e) => errors.push(`desktop[${desktopPage.url()}]: ${String(e)}`));
   for (const route of ROUTES) {
     const url = `${origin}${route.path}`;
     await desktopPage.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -50,8 +50,12 @@ async function main() {
 
   // Interactive E2E assertions on Desktop
   const interactions = [];
-  // 1. Events Calendar weekend filter toggle
-  await desktopPage.goto(`${origin}/hub/events-calendar`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  // 1. Events Calendar weekend filter toggle (already on /hub/events-calendar from last ROUTES item)
+  await desktopPage.waitForLoadState('load');
+  const disclosureSummary = desktopPage.locator('details.ec-map-filter-disclosure:not([open]) > summary').first();
+  if (await disclosureSummary.count() > 0) {
+    await disclosureSummary.click();
+  }
   const wkBtn = desktopPage.locator('[data-testid="calendar-weekend-filter-btn"]').first();
   await wkBtn.waitFor({ state: 'visible', timeout: 20000 });
   await wkBtn.click();
@@ -62,7 +66,7 @@ async function main() {
   interactions.push({ name: 'events_calendar_weekend_filter', ok: true });
 
   // 2. Compare rooms <-> tournaments tab toggle
-  await desktopPage.goto(`${origin}/hub/poker-near-me/compare`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await desktopPage.goto(`${origin}/hub/poker-near-me/compare`, { waitUntil: 'load', timeout: 30000 });
   const tourTab = desktopPage.locator('button[role="tab"]:has-text("Compare Tournament Structures")').first();
   const roomTab = desktopPage.locator('button[role="tab"]:has-text("Compare Rooms")').first();
   await tourTab.waitFor({ state: 'visible', timeout: 20000 });
@@ -79,7 +83,7 @@ async function main() {
   interactions.push({ name: 'compare_rooms_tournaments_toggle', ok: true });
 
   // 3. Daily Tournaments My Plan tray + Copy Plan Link + Export ICS wiring
-  await desktopPage.goto(`${origin}/hub/daily-tournaments`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await desktopPage.goto(`${origin}/hub/daily-tournaments`, { waitUntil: 'load', timeout: 30000 });
   const planToggle = desktopPage.locator('[data-testid="daily-plan-toggle-btn"]').first();
   await planToggle.waitFor({ state: 'visible', timeout: 20000 });
   await planToggle.click();
