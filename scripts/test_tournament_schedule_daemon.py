@@ -2444,6 +2444,7 @@ class CollectorRootCauseTests(unittest.TestCase):
             mock.patch.object(DAEMON, "alert_push", return_value=True),
             mock.patch.object(DAEMON, "deactivate_past_events", return_value=True),
             mock.patch.object(DAEMON, "deactivate_stale_recurring_projections", return_value=True),
+            mock.patch.object(DAEMON, "run_enrichment_pass", return_value=None),
             mock.patch.object(DAEMON, "log"),
             mock.patch.object(DAEMON.time, "sleep"),
             mock.patch.object(DAEMON.ShutdownGuard, "install"),

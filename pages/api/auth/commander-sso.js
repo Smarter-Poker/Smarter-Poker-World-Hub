@@ -27,6 +27,7 @@
  *   - Only users with a valid Supabase JWT can create tokens
  *   - Commander /auth/sso deletes the token row on use (consumed-once)
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import crypto from 'crypto';
@@ -39,8 +40,7 @@ let _adminClient = null;
 function getAdminClient() {
   if (!_adminClient) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!key) throw new Error('[commander-sso] SUPABASE_SERVICE_ROLE_KEY not configured');
+    const key = requireServiceRoleKey('auth/commander-sso');
     _adminClient = createClient(url, key);
   }
   return _adminClient;
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
   try {
     // Validate the caller's Supabase session using the canonical hub pattern
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('auth/commander-sso');
     const supabase = createClient(url, key);
 
     const { user, error: authError } = await getServerUserWithFallback(req, supabase);
@@ -109,6 +109,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ url: ssoUrl, email: user.email });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.error('[commander-sso] Unexpected error:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }

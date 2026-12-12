@@ -335,7 +335,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   // page is showing that schedule, and only the ones still to come.
   const events = schedule.source !== 'database'
     ? upcomingRegistryEvents(Array.isArray(registryEntry?.series_2026) ? registryEntry.series_2026 : [], today)
-      .slice(0, 30).map((event) => ({
+      .slice(0, 120).map((event) => ({
         name: String(event?.name || '').trim(),
         dates: event.dates || null,
         buyin: Number.isFinite(event?.buyin) ? event.buyin : null,
@@ -515,7 +515,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
 
   // Smarter.Poker Standard: fetch full event schedule (only when tour identity is known)
   const scheduleKey = code && identity === 'known'
-    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true`
+    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true&pdf_detail=true`
     : null;
   const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
   const allStops = scheduleData?.stops || [];

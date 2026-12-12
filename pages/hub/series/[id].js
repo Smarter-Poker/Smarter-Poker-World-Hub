@@ -1982,10 +1982,14 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                       <span className="detail-value">{typeof (evt.starting_stack || evt.starting_chips) === 'number' ? (evt.starting_stack || evt.starting_chips).toLocaleString() : (evt.starting_stack || evt.starting_chips)}</span>
                                     </div>
                                   )}
-                                  {(evt.levels || evt.blind_levels) && (
+                                  {(evt.levels || evt.blind_levels || evt.level_duration_minutes) && (
                                     <div className="detail-field">
                                       <span className="detail-label">Blind Levels</span>
-                                      <span className="detail-value">{evt.levels || evt.blind_levels}{evt.level_duration_minutes ? ` (${evt.level_duration_minutes} min each)` : ''}</span>
+                                      <span className="detail-value">
+                                        {evt.levels || evt.blind_levels
+                                          ? `${evt.levels || evt.blind_levels}${evt.level_duration_minutes ? ` (${evt.level_duration_minutes} min each)` : ''}`
+                                          : `${evt.level_duration_minutes} min levels`}
+                                      </span>
                                     </div>
                                   )}
                                   {(evt.late_reg_levels || evt.late_reg || evt.late_registration) && (
