@@ -85,6 +85,7 @@ import { persistMarkAllNotificationsRead } from '../../../src/lib/notificationRe
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
+  listMutedNotificationTargets,
   resolveNotificationMuteTarget,
   fetchMutedNotificationTypes,
   setNotificationTypeEnabled,
@@ -3724,6 +3725,7 @@ function SocialMediaPage() {
   const [mutedNotifKeys, setMutedNotifKeys] = useState(() => new Set());
   const [mutingNotifKey, setMutingNotifKey] = useState(null);
   const [notifUndoMute, setNotifUndoMute] = useState(null);
+  const [showSocialMutedPanel, setShowSocialMutedPanel] = useState(false);
   const notifLongPressRef = useRef(null);
   const notifTouchOriginRef = useRef({ x: 0, y: 0 });
   const notifSuppressClickRef = useRef(false);
@@ -3736,6 +3738,13 @@ function SocialMediaPage() {
   }, []);
 
   useEffect(() => () => clearNotifLongPress(), [clearNotifLongPress]);
+
+  // Auto-dismiss Undo bar after 8s so it does not linger across a session
+  useEffect(() => {
+    if (!notifUndoMute) return;
+    const timer = setTimeout(() => setNotifUndoMute(null), 8000);
+    return () => clearTimeout(timer);
+  }, [notifUndoMute]);
 
   // Hydrate muted notification types whenever the drawer opens & sync across tabs/surfaces
   useEffect(() => {
@@ -4680,6 +4689,7 @@ function SocialMediaPage() {
                 /* non-critical */
               }
             }
+            if (cancelled) return;
             const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
             setNotifications((prev) => {
               // Deduplicate — skip if this notification ID is already in the list
@@ -7764,6 +7774,29 @@ function SocialMediaPage() {
                     Notifications
                   </h3>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {(() => {
+                      const mutedCount = listMutedNotificationTargets(mutedNotifKeys).length;
+                      if (mutedCount === 0) return null;
+                      return (
+                        <button
+                          type="button"
+                          data-testid="social-muted-manager-trigger"
+                          onClick={() => setShowSocialMutedPanel((p) => !p)}
+                          style={{
+                            background: '#E4E6EB',
+                            border: 'none',
+                            borderRadius: 14,
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            color: C.text,
+                            fontWeight: 600,
+                            padding: '4px 10px',
+                          }}
+                        >
+                          {`Muted (${mutedCount})`}
+                        </button>
+                      );
+                    })()}
                     {notifications.some((n) => !n.read) && (
                       <button
                         onClick={async () => {
@@ -7818,6 +7851,56 @@ function SocialMediaPage() {
                     </button>
                   </div>
                 </div>
+                {/* Muted Notifications quick-manager inside Social Media drawer */}
+                {showSocialMutedPanel && (() => {
+                  const mutedTargets = listMutedNotificationTargets(mutedNotifKeys);
+                  if (mutedTargets.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="social-muted-manager-panel"
+                      style={{
+                        padding: '10px 16px',
+                        background: '#F7F8FA',
+                        borderBottom: `1px solid ${C.border}`,
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: C.textSec, marginBottom: 6 }}>
+                        Muted Notifications
+                      </div>
+                      {mutedTargets.map((target) => (
+                        <div
+                          key={target.key}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '5px 0',
+                          }}
+                        >
+                          <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{target.label}</span>
+                          <button
+                            type="button"
+                            disabled={mutingNotifKey === target.key}
+                            onClick={() => void handleToggleNotifTypeMute(target, true)}
+                            style={{
+                              background: C.blue,
+                              border: 'none',
+                              borderRadius: 8,
+                              color: '#FFFFFF',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              padding: '5px 10px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Turn On
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 {/* Undo bar for per-type notification mute */}
                 {notifUndoMute && (
                   <div

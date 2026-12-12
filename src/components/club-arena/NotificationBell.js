@@ -12,6 +12,7 @@ import { persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
+  listMutedNotificationTargets,
   resolveNotificationMuteTarget,
   fetchMutedNotificationTypes,
   setNotificationTypeEnabled,
@@ -51,6 +52,7 @@ export default function NotificationBell({ userId }) {
   const [mutingKey, setMutingKey] = useState(null);
   const [muteNotice, setMuteNotice] = useState(null);
   const [muteError, setMuteError] = useState(null);
+  const [showMutedPanel, setShowMutedPanel] = useState(false);
   const panelRef = useRef(null);
   const mountedRef = useRef(true);
   const longPressRef = useRef(null);
@@ -71,6 +73,13 @@ export default function NotificationBell({ userId }) {
     };
   }, [clearLongPress]);
 
+  // Auto-dismiss Undo notice after 8s
+  useEffect(() => {
+    if (!muteNotice) return;
+    const timer = setTimeout(() => setMuteNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [muteNotice]);
+
   // Reset mute UI state when switching accounts
   useEffect(() => {
     clearLongPress();
@@ -79,6 +88,7 @@ export default function NotificationBell({ userId }) {
     setMutingKey(null);
     setMuteNotice(null);
     setMuteError(null);
+    setShowMutedPanel(false);
   }, [userId, clearLongPress]);
 
   // Sync cross-surface / cross-tab per-type mute changes
@@ -268,18 +278,60 @@ export default function NotificationBell({ userId }) {
           {/* Header */}
           <div style={{
             padding: '12px 16px', borderBottom: `1px solid ${FB.border}`,
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
           }}>
             <span style={{ color: FB.text, fontSize: 15, fontWeight: 700 }}>Notifications</span>
-            {unreadCount > 0 && (
-              <button
-                onClick={markAllRead}
-                style={{ background: 'none', border: 'none', color: FB.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-              >
-                Mark All Read
-              </button>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {(() => {
+                const mutedCount = listMutedNotificationTargets(mutedTypeKeys).length;
+                if (mutedCount === 0) return null;
+                return (
+                  <button
+                    type="button"
+                    data-testid="bell-muted-manager-trigger"
+                    onClick={() => setShowMutedPanel(p => !p)}
+                    style={{
+                      background: '#3A3B3C', border: 'none', borderRadius: 12,
+                      color: FB.text, fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: '3px 8px',
+                    }}
+                  >
+                    {`Muted (${mutedCount})`}
+                  </button>
+                );
+              })()}
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllRead}
+                  style={{ background: 'none', border: 'none', color: FB.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Mark All Read
+                </button>
+              )}
+            </div>
           </div>
+
+          {showMutedPanel && (() => {
+            const mutedTargets = listMutedNotificationTargets(mutedTypeKeys);
+            if (mutedTargets.length === 0) return null;
+            return (
+              <div data-testid="bell-muted-manager-panel" style={{ padding: '8px 14px', background: '#18191A', borderBottom: `1px solid ${FB.border}` }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: FB.dim, marginBottom: 6 }}>Muted Notifications</div>
+                {mutedTargets.map(target => (
+                  <div key={target.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0' }}>
+                    <span style={{ fontSize: 12, color: FB.text }}>{target.label}</span>
+                    <button
+                      type="button"
+                      disabled={mutingKey === target.key}
+                      onClick={() => void handleToggleTypeMute(target, true)}
+                      style={{ background: FB.primary, border: 'none', borderRadius: 6, color: '#fff', fontSize: 11, fontWeight: 600, padding: '3px 8px', cursor: 'pointer' }}
+                    >
+                      Turn On
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Error feedback for per-type mute */}
           {muteError && (
