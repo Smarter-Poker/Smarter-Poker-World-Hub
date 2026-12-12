@@ -40,11 +40,29 @@ import {
     GROUP_QUIZ_MAX_TOPICS,
     resolveGroupQuizDeck,
 } from '../../../src/lib/trivia/groupQuizCodec.mjs';
+import { TRAINING_SPOT_MAP } from '../../../src/lib/trivia/trainingSpotMap.mjs';
+import { useAvatar } from '../../../src/contexts/AvatarContext';
+import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 
 const DEFAULT_SELECTED_TOPICS = ['gto-preflop-fundamentals', 'plo-omaha-basics'];
 const QUESTION_COUNTS = [5, 10];
+const COACH_DECK_COUNTS = [5, 10, 15];
+const COACH_DECK_DIFFICULTIES = [
+    { id: 'all', label: 'All Difficulties' },
+    { id: 'easy', label: 'Easy' },
+    { id: 'medium', label: 'Medium' },
+    { id: 'hard', label: 'Hard' },
+];
+
+function formatElapsedSeconds(ms) {
+    if (!Number.isFinite(Number(ms)) || Number(ms) <= 0) return '-';
+    const totalSec = Math.round(Number(ms) / 1000);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+}
 
 function generateSeed() {
     const nowPart = Date.now().toString(36).slice(-5);
@@ -54,6 +72,8 @@ function generateSeed() {
 
 export default function GroupQuizPage() {
     const router = useRouter();
+    const { user: avatarUser } = useAvatar();
+    const signedInUser = avatarUser || getAuthUser();
     const allTopics = useMemo(() => listPublicQuizTopics(), []);
 
     // Creator mode state
@@ -64,6 +84,30 @@ export default function GroupQuizPage() {
     const [seed, setSeed] = useState('sp2026');
     const [copyNotice, setCopyNotice] = useState('');
     const [creatorError, setCreatorError] = useState('');
+
+    // Persistent Coach Deck creator state
+    const [coachDescription, setCoachDescription] = useState('');
+    const [coachCategory, setCoachCategory] = useState('all');
+    const [coachDifficulty, setCoachDifficulty] = useState('all');
+    const [coachCount, setCoachCount] = useState(10);
+    const [savingCoachDeck, setSavingCoachDeck] = useState(false);
+    const [coachDeckSaveError, setCoachDeckSaveError] = useState('');
+    const [savedCoachDeck, setSavedCoachDeck] = useState(null);
+    const [coachCopyNotice, setCoachCopyNotice] = useState('');
+
+    // Persistent Coach Deck player state (?deck=<slug>)
+    const [coachDeckLoading, setCoachDeckLoading] = useState(false);
+    const [coachDeckError, setCoachDeckError] = useState('');
+    const [activeCoachDeck, setActiveCoachDeck] = useState(null);
+    const [coachDeckQuestions, setCoachDeckQuestions] = useState([]);
+    const [coachDeckLeaderboard, setCoachDeckLeaderboard] = useState([]);
+    const [coachStudentName, setCoachStudentName] = useState('');
+    const [coachCurrentIndex, setCoachCurrentIndex] = useState(0);
+    const [coachAnswersById, setCoachAnswersById] = useState({});
+    const [coachSubmitting, setCoachSubmitting] = useState(false);
+    const [coachSubmitError, setCoachSubmitError] = useState('');
+    const [coachResult, setCoachResult] = useState(null);
+    const coachStartMsRef = useRef(0);
 
     // Player mode state
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -81,12 +125,79 @@ export default function GroupQuizPage() {
     }, []);
 
     const rawToken = typeof router.query?.q === 'string' ? router.query.q.trim() : '';
+    const rawDeckSlug = typeof router.query?.deck === 'string' ? router.query.deck.trim().toLowerCase() : '';
+    const isCoachDeckMode = Boolean(rawDeckSlug);
     const resolvedDeck = useMemo(
-        () => (rawToken ? resolveGroupQuizDeck(rawToken) : null),
-        [rawToken],
+        () => (!isCoachDeckMode && rawToken ? resolveGroupQuizDeck(rawToken) : null),
+        [isCoachDeckMode, rawToken],
     );
-    const isPlayerMode = Boolean(rawToken && resolvedDeck?.ok);
-    const hasInvalidToken = Boolean(router.isReady && rawToken && !resolvedDeck?.ok);
+    const isPlayerMode = Boolean(!isCoachDeckMode && rawToken && resolvedDeck?.ok);
+    const hasInvalidToken = Boolean(router.isReady && !isCoachDeckMode && rawToken && !resolvedDeck?.ok);
+
+    // Hydrate persistent Coach Deck when ?deck=<slug> is present
+    useEffect(() => {
+        if (!router.isReady || !rawDeckSlug) {
+            setActiveCoachDeck(null);
+            setCoachDeckQuestions([]);
+            setCoachDeckLeaderboard([]);
+            setCoachDeckError('');
+            setCoachDeckLoading(false);
+            setCoachCurrentIndex(0);
+            setCoachAnswersById({});
+            setCoachResult(null);
+            setCoachSubmitError('');
+            return undefined;
+        }
+        const controller = new AbortController();
+        let active = true;
+        setCoachDeckLoading(true);
+        setCoachDeckError('');
+        setCoachResult(null);
+        setCoachSubmitError('');
+        setCoachCurrentIndex(0);
+        setCoachAnswersById({});
+
+        (async () => {
+            try {
+                const resp = await fetch(`/api/trivia/coach-decks?slug=${encodeURIComponent(rawDeckSlug)}`, {
+                    method: 'GET',
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    signal: controller.signal,
+                });
+                const payload = await resp.json().catch(() => null);
+                if (!active || controller.signal.aborted) return;
+                if (!resp.ok || !payload?.ok || !payload?.deck) {
+                    setCoachDeckError(
+                        resp.status === 404
+                            ? 'That Coach Deck Could Not Be Found. Ask Your Coach For A Fresh Link Or Build A New Quiz Below.'
+                            : 'We Could Not Load This Coach Deck Right Now. Please Try Again.',
+                    );
+                    setActiveCoachDeck(null);
+                    setCoachDeckQuestions([]);
+                    setCoachDeckLeaderboard([]);
+                    return;
+                }
+                setActiveCoachDeck(payload.deck);
+                setCoachDeckQuestions(Array.isArray(payload.questions) ? payload.questions : []);
+                setCoachDeckLeaderboard(Array.isArray(payload.leaderboard) ? payload.leaderboard : []);
+                coachStartMsRef.current = Date.now();
+            } catch (err) {
+                if (!active || err?.name === 'AbortError' || controller.signal.aborted) return;
+                setCoachDeckError('We Could Not Load This Coach Deck Right Now. Please Try Again.');
+            } finally {
+                if (active && !controller.signal.aborted) {
+                    setCoachDeckLoading(false);
+                }
+            }
+        })();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [rawDeckSlug, router.isReady]);
 
     // Reset player state whenever the active quiz token changes
     useEffect(() => {
@@ -197,6 +308,118 @@ export default function GroupQuizPage() {
         void handleCopyText(generatedShareUrl, setCopyNotice, 'Shareable Group Quiz Link Copied.');
     }, [generatedShareUrl, handleCopyText, questionCount, selectedTopics.length, totalAvailableForSelection]);
 
+    const handleSaveAsCoachDeck = useCallback(async () => {
+        if (savingCoachDeck) return;
+        const cleanTitle = String(groupTitle || '').trim();
+        if (cleanTitle.length < 3) {
+            setCoachDeckSaveError('Enter A Deck Title Of At Least 3 Characters.');
+            return;
+        }
+        setSavingCoachDeck(true);
+        setCoachDeckSaveError('');
+        setCoachCopyNotice('');
+        try {
+            const resp = await authedFetch('/api/trivia/coach-decks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    action: 'create',
+                    title: cleanTitle,
+                    description: String(coachDescription || '').trim(),
+                    category: coachCategory,
+                    difficulty: coachDifficulty,
+                    count: coachCount,
+                }),
+            });
+            const payload = await resp.json().catch(() => null);
+            if (!resp.ok || !payload?.ok || !payload?.deck) {
+                if (resp.status === 401) {
+                    setCoachDeckSaveError('Sign In Required To Save A Permanent Coach Deck.');
+                } else {
+                    setCoachDeckSaveError('Could Not Save Coach Deck Right Now. Please Check Your Selection And Try Again.');
+                }
+                return;
+            }
+            setSavedCoachDeck(payload.deck);
+            const fullShareUrl = `${shareOrigin}${payload.shareUrl || payload.deck.shareUrl}`;
+            void handleCopyText(fullShareUrl, setCoachCopyNotice, 'Permanent Coach Deck Link Copied.');
+        } catch {
+            setCoachDeckSaveError('Could Not Save Coach Deck Right Now. Please Try Again.');
+        } finally {
+            setSavingCoachDeck(false);
+        }
+    }, [coachCategory, coachCount, coachDescription, coachDifficulty, groupTitle, handleCopyText, savingCoachDeck, shareOrigin]);
+
+    const currentCoachQuestion = isCoachDeckMode && !coachResult && coachDeckQuestions.length > 0
+        ? (coachDeckQuestions[coachCurrentIndex] || null)
+        : null;
+    const currentCoachSelected = currentCoachQuestion
+        ? (coachAnswersById[currentCoachQuestion.id] ?? null)
+        : null;
+
+    const handleSelectCoachOption = useCallback((optionIdx) => {
+        if (!currentCoachQuestion || coachSubmitting || coachResult) return;
+        setCoachSubmitError('');
+        setCoachAnswersById((prev) => ({
+            ...prev,
+            [currentCoachQuestion.id]: optionIdx,
+        }));
+        try { triviaAudio.playCardSnap(); } catch { /* audio optional */ }
+    }, [coachResult, coachSubmitting, currentCoachQuestion]);
+
+    const handleSubmitCoachDeck = useCallback(async (answersMapOverride = null) => {
+        if (!activeCoachDeck?.slug || coachSubmitting || coachDeckQuestions.length === 0) return;
+        const map = answersMapOverride || coachAnswersById;
+        const answers = coachDeckQuestions.map((q) => ({
+            questionId: q.id,
+            selectedIndex: Number.isInteger(map[q.id]) ? map[q.id] : -1,
+        }));
+        const elapsedMs = coachStartMsRef.current > 0
+            ? Math.max(0, Date.now() - coachStartMsRef.current)
+            : null;
+        setCoachSubmitting(true);
+        setCoachSubmitError('');
+        try {
+            const resp = await authedFetch('/api/trivia/coach-decks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    action: 'submit',
+                    slug: activeCoachDeck.slug,
+                    displayName: String(coachStudentName || '').trim() || undefined,
+                    answers,
+                    elapsedMs,
+                }),
+            });
+            const payload = await resp.json().catch(() => null);
+            if (!resp.ok || !payload?.ok) {
+                setCoachSubmitError('Could Not Grade Your Coach Deck Submission. Please Try Again.');
+                return;
+            }
+            setCoachResult(payload);
+            if (Array.isArray(payload.leaderboard)) {
+                setCoachDeckLeaderboard(payload.leaderboard);
+            }
+            try { triviaAudio.playFinalTableSting(); } catch { /* audio optional */ }
+        } catch {
+            setCoachSubmitError('Could Not Grade Your Coach Deck Submission. Please Try Again.');
+        } finally {
+            setCoachSubmitting(false);
+        }
+    }, [activeCoachDeck?.slug, coachAnswersById, coachDeckQuestions, coachStudentName, coachSubmitting]);
+
+    const handleAdvanceCoachQuestion = useCallback(() => {
+        if (!currentCoachQuestion || currentCoachSelected === null) return;
+        if (coachCurrentIndex + 1 >= coachDeckQuestions.length) {
+            void handleSubmitCoachDeck();
+            return;
+        }
+        try { triviaAudio.playChipRiffle(); } catch { /* audio optional */ }
+        setCoachCurrentIndex((prev) => prev + 1);
+    }, [coachCurrentIndex, coachDeckQuestions.length, currentCoachQuestion, currentCoachSelected, handleSubmitCoachDeck]);
+
     const handleLaunchQuiz = useCallback(() => {
         if (selectedTopics.length === 0) {
             setCreatorError('Select At Least One Poker Topic.');
@@ -302,23 +525,43 @@ export default function GroupQuizPage() {
                     <div
                         className="smarterdesign trivia-progress-page trivia-group-quiz-page"
                         data-trivia-surface="group-quiz"
-                        data-group-quiz-mode={isPlayerMode ? (finished ? 'results' : 'player') : 'creator'}
+                        data-group-quiz-mode={isCoachDeckMode ? (coachResult ? 'coach_results' : 'coach_player') : isPlayerMode ? (finished ? 'results' : 'player') : 'creator'}
                     >
                         <UniversalHeader pageDepth={2} />
                         <main className="trivia-progress-shell" aria-labelledby="group-quiz-title">
                             <TriviaConsole
                                 className="trivia-progress-console"
-                                eyebrow={isPlayerMode ? `Hosted By ${resolvedDeck.config.creatorName}` : 'Shareable Group Quiz'}
-                                title={isPlayerMode ? resolvedDeck.config.title : 'Challenge Your Poker Group'}
+                                eyebrow={isCoachDeckMode
+                                    ? (activeCoachDeck ? `Coach Deck By ${activeCoachDeck.creatorName}` : 'Coach Study Deck')
+                                    : isPlayerMode
+                                        ? `Hosted By ${resolvedDeck.config.creatorName}`
+                                        : 'Shareable Group Quiz'}
+                                title={isCoachDeckMode
+                                    ? (activeCoachDeck?.title || 'Coach Study Deck')
+                                    : isPlayerMode
+                                        ? resolvedDeck.config.title
+                                        : 'Challenge Your Poker Group'}
                                 titleAs="h1"
                                 titleId="group-quiz-title"
-                                subtitle={isPlayerMode
-                                    ? `${questions.length} Deterministic Questions | Spoiler-Free Link`
-                                    : 'Pick 1 To 3 Topics And Share One Clean Link With Your Table'}
-                                pill={isPlayerMode
-                                    ? (finished ? `${correctCount} / ${questions.length}` : `Q${currentIndex + 1} / ${questions.length}`)
-                                    : `${effectiveCreatorCount} Questions`}
-                                pillInk={finished ? (correctCount >= Math.ceil(questions.length * 0.7) ? 'green' : 'blue') : 'blue'}
+                                subtitle={isCoachDeckMode
+                                    ? (activeCoachDeck?.description || 'Server-Graded Coach Deck With Persistent Class Leaderboard')
+                                    : isPlayerMode
+                                        ? `${questions.length} Deterministic Questions | Spoiler-Free Link`
+                                        : 'Pick 1 To 3 Topics Or Save A Persistent Coach Deck With Class Leaderboard'}
+                                pill={isCoachDeckMode
+                                    ? (coachResult
+                                        ? `${coachResult.correctCount} / ${coachResult.totalQuestions}`
+                                        : coachDeckQuestions.length > 0
+                                            ? `Q${coachCurrentIndex + 1} / ${coachDeckQuestions.length}`
+                                            : 'Coach Deck')
+                                    : isPlayerMode
+                                        ? (finished ? `${correctCount} / ${questions.length}` : `Q${currentIndex + 1} / ${questions.length}`)
+                                        : `${effectiveCreatorCount} Questions`}
+                                pillInk={coachResult
+                                    ? (coachResult.correctCount >= Math.ceil(coachResult.totalQuestions * 0.7) ? 'green' : 'blue')
+                                    : finished
+                                        ? (correctCount >= Math.ceil(questions.length * 0.7) ? 'green' : 'blue')
+                                        : 'blue'}
                                 headerAction={(
                                     <button
                                         type="button"
@@ -347,20 +590,42 @@ export default function GroupQuizPage() {
                                         ?
                                     </button>
                                 )}
-                                secondaryAction={isPlayerMode
+                                secondaryAction={(isPlayerMode || isCoachDeckMode)
                                     ? { label: 'Build New Quiz', onClick: () => router.push('/hub/trivia/group-quiz') }
                                     : { label: 'Trivia Lobby', onClick: () => router.push('/hub/trivia') }}
-                                primaryAction={isPlayerMode
-                                    ? (finished
-                                        ? { label: 'Challenge Friends Back', ink: 'green', onClick: handleChallengeFriendsBack }
-                                        : isRevealed
+                                primaryAction={isCoachDeckMode
+                                    ? (coachResult
+                                        ? {
+                                            label: 'Copy Coach Deck Link',
+                                            ink: 'green',
+                                            onClick: () => {
+                                                const url = `${shareOrigin}/hub/trivia/group-quiz?deck=${encodeURIComponent(activeCoachDeck?.slug || rawDeckSlug)}`;
+                                                void handleCopyText(url, setCoachCopyNotice, 'Coach Deck Link Copied.');
+                                            },
+                                        }
+                                        : currentCoachQuestion && currentCoachSelected !== null
                                             ? {
-                                                label: currentIndex + 1 >= questions.length ? 'View Score Breakdown' : 'Next Question',
+                                                label: coachSubmitting
+                                                    ? 'Grading Deck...'
+                                                    : coachCurrentIndex + 1 >= coachDeckQuestions.length
+                                                        ? 'Submit Deck For Grading'
+                                                        : 'Next Question',
                                                 ink: 'green',
-                                                onClick: handleAdvance,
+                                                disabled: coachSubmitting,
+                                                onClick: handleAdvanceCoachQuestion,
                                             }
                                             : undefined)
-                                    : { label: 'Copy Shareable Link', ink: 'green', onClick: handleCopyGeneratedLink }}
+                                    : isPlayerMode
+                                        ? (finished
+                                            ? { label: 'Challenge Friends Back', ink: 'green', onClick: handleChallengeFriendsBack }
+                                            : isRevealed
+                                                ? {
+                                                    label: currentIndex + 1 >= questions.length ? 'View Score Breakdown' : 'Next Question',
+                                                    ink: 'green',
+                                                    onClick: handleAdvance,
+                                                }
+                                                : undefined)
+                                        : { label: 'Copy Shareable Link', ink: 'green', onClick: handleCopyGeneratedLink }}
                             >
                                 <TriviaNetworkBanner />
                                 {hasInvalidToken ? (
@@ -380,7 +645,253 @@ export default function GroupQuizPage() {
                                     </div>
                                 ) : null}
 
-                                {!isPlayerMode ? (
+                                {isCoachDeckMode ? (
+                                    <div className="gq-player" data-coach-deck-view="true">
+                                        {coachDeckLoading ? (
+                                            <p role="status" className="trivia-console-copy tc-ink--silver">
+                                                Loading Coach Study Deck...
+                                            </p>
+                                        ) : coachDeckError ? (
+                                            <div role="alert" className="gq-share-box" style={{ borderColor: '#ff5b6e' }}>
+                                                <p className="trivia-console-copy tc-ink--red" style={{ margin: 0 }}>
+                                                    {coachDeckError}
+                                                </p>
+                                                <div className="gq-share-actions">
+                                                    <TriviaGlassAction
+                                                        label="Build New Group Quiz"
+                                                        ink="blue"
+                                                        onClick={() => router.push('/hub/trivia/group-quiz')}
+                                                    />
+                                                </div>
+                                            </div>
+                                        ) : coachResult ? (
+                                            <section className="gq-results" data-coach-deck-results="true" aria-label="Coach Deck Graded Results">
+                                                <div className="gq-results__hero">
+                                                    <span className="tc-label">Server-Graded Coach Deck Score</span>
+                                                    <h2 className="gq-results__score">
+                                                        {`${coachResult.correctCount} Of ${coachResult.totalQuestions} Correct (${Math.round((coachResult.correctCount / Math.max(1, coachResult.totalQuestions)) * 100)}%)`}
+                                                    </h2>
+                                                    <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
+                                                        {`Submitted As ${coachResult.displayName || 'Player'}${coachResult.elapsedMs ? ` - Time ${formatElapsedSeconds(coachResult.elapsedMs)}` : ''}`}
+                                                    </p>
+                                                </div>
+
+                                                <section
+                                                    className="gq-breakdown"
+                                                    data-coach-deck-leaderboard="true"
+                                                    aria-label="Class Leaderboard"
+                                                >
+                                                    <span className="tc-label">Class Leaderboard</span>
+                                                    {coachDeckLeaderboard.length > 0 ? (
+                                                        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                            {coachDeckLeaderboard.map((entry) => (
+                                                                <li key={`lb-${entry.rank}-${entry.displayName}-${entry.createdAt || ''}`} className="gq-breakdown__row">
+                                                                    <span style={{ color: '#f2f7ff', fontWeight: 700 }}>
+                                                                        {`#${entry.rank} ${entry.displayName}`}
+                                                                    </span>
+                                                                    <span style={{ color: '#86daff', fontWeight: 700 }}>
+                                                                        {`${entry.correctCount} / ${entry.totalQuestions} (${formatElapsedSeconds(entry.elapsedMs)})`}
+                                                                    </span>
+                                                                </li>
+                                                            ))}
+                                                        </ol>
+                                                    ) : (
+                                                        <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
+                                                            You Are First On This Class Leaderboard.
+                                                        </p>
+                                                    )}
+                                                </section>
+
+                                                {Array.isArray(coachResult.review) && coachResult.review.length > 0 ? (
+                                                    <section className="gq-breakdown" aria-label="Answer Key And Explanations">
+                                                        <span className="tc-label">Verified Answer Key</span>
+                                                        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                                            {coachResult.review.map((item, idx) => (
+                                                                <li
+                                                                    key={item.questionId || idx}
+                                                                    style={{
+                                                                        padding: '10px 12px',
+                                                                        borderRadius: '8px',
+                                                                        border: item.wasCorrect ? '1px solid #4ade80' : '1px solid #ff5b6e',
+                                                                        background: '#040d18',
+                                                                        display: 'flex',
+                                                                        flexDirection: 'column',
+                                                                        gap: '6px',
+                                                                    }}
+                                                                >
+                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                                                                        <span className="tc-label">{`Question ${idx + 1}`}</span>
+                                                                        <strong className={item.wasCorrect ? 'tc-ink--green' : 'tc-ink--red'}>
+                                                                            {item.wasCorrect ? 'Correct' : 'Missed'}
+                                                                        </strong>
+                                                                    </div>
+                                                                    <p style={{ margin: 0, color: '#f2f7ff', fontWeight: 700, fontSize: '14px' }}>
+                                                                        <TriviaCardText text={item.question} formatText={toTitleCase} cardStyle="mini" />
+                                                                    </p>
+                                                                    <p style={{ margin: 0, color: '#4ade80', fontSize: '13px', fontWeight: 700 }}>
+                                                                        {`Correct Answer: ${item.options?.[item.correctIndex] || ''}`}
+                                                                    </p>
+                                                                    {item.explanation ? (
+                                                                        <>
+                                                                            <p style={{ margin: 0, color: '#bdd0e2', fontSize: '13px' }}>
+                                                                                <TriviaCardText text={item.explanation} formatText={toTitleCase} cardStyle="mini" />
+                                                                            </p>
+                                                                            <TriviaFormulaPill
+                                                                                question={item.question}
+                                                                                explanation={item.explanation}
+                                                                                category={item.category}
+                                                                            />
+                                                                        </>
+                                                                    ) : null}
+                                                                </li>
+                                                            ))}
+                                                        </ol>
+                                                    </section>
+                                                ) : null}
+
+                                                <div className="gq-share-actions">
+                                                    <TriviaGlassAction
+                                                        label="Copy Coach Deck Link"
+                                                        ink="green"
+                                                        onClick={() => {
+                                                            const url = `${shareOrigin}/hub/trivia/group-quiz?deck=${encodeURIComponent(activeCoachDeck?.slug || rawDeckSlug)}`;
+                                                            void handleCopyText(url, setCoachCopyNotice, 'Coach Deck Link Copied.');
+                                                        }}
+                                                    />
+                                                    <TriviaGlassAction
+                                                        label="Retake Coach Deck"
+                                                        ink="blue"
+                                                        onClick={() => {
+                                                            setCoachResult(null);
+                                                            setCoachAnswersById({});
+                                                            setCoachCurrentIndex(0);
+                                                            setCoachSubmitError('');
+                                                            coachStartMsRef.current = Date.now();
+                                                        }}
+                                                    />
+                                                </div>
+                                                {coachCopyNotice ? (
+                                                    <p role="status" aria-live="polite" className="tc-ink--green" style={{ margin: 0, fontSize: '13px', fontWeight: 700 }}>
+                                                        {coachCopyNotice}
+                                                    </p>
+                                                ) : null}
+                                            </section>
+                                        ) : currentCoachQuestion ? (
+                                            <section className="gq-player" data-coach-deck-player="true" aria-label="Active Coach Deck Question">
+                                                {!signedInUser ? (
+                                                    <label className="gq-label">
+                                                        <span>Your Name For The Class Leaderboard (Optional)</span>
+                                                        <input
+                                                            type="text"
+                                                            className="gq-input"
+                                                            value={coachStudentName}
+                                                            onChange={(e) => setCoachStudentName(e.target.value)}
+                                                            maxLength={32}
+                                                            placeholder="Student Or Table Name"
+                                                        />
+                                                    </label>
+                                                ) : null}
+                                                <div className="trivia-play-topbar">
+                                                    <div className="trivia-play-topbar__row">
+                                                        <span className="trivia-play-topbar__count">
+                                                            {`Question ${coachCurrentIndex + 1} Of ${coachDeckQuestions.length}`}
+                                                        </span>
+                                                        <div className="trivia-play-topbar__badges">
+                                                            <span className="trivia-play-topbar__badge tc-ink--cyan">
+                                                                {TRAINING_SPOT_MAP[currentCoachQuestion.category]?.categoryLabel || toTitleCase(String(currentCoachQuestion.category || 'Poker').replace(/_/g, ' '))}
+                                                            </span>
+                                                            <span className="trivia-play-topbar__badge tc-ink--blue">
+                                                                {`${Object.keys(coachAnswersById).length} Answered`}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <TriviaQuestionProgress
+                                                        total={coachDeckQuestions.length}
+                                                        currentIndex={coachCurrentIndex}
+                                                        outcomes={coachDeckQuestions.map((q) => (coachAnswersById[q.id] !== undefined ? 'answered' : null))}
+                                                        label={`Question ${coachCurrentIndex + 1} Of ${coachDeckQuestions.length}`}
+                                                    />
+                                                </div>
+
+                                                <h2 className="gq-question">
+                                                    <TriviaCardText text={currentCoachQuestion.question} formatText={toTitleCase} structured />
+                                                </h2>
+
+                                                <div className="gq-options" role="group" aria-label="Coach Deck Answer Options">
+                                                    {currentCoachQuestion.options.map((option, idx) => (
+                                                        <TriviaAnswerOption
+                                                            key={`${currentCoachQuestion.id}-${idx}`}
+                                                            index={idx}
+                                                            option={toTitleCase(option)}
+                                                            rawOption={option}
+                                                            formatText={toTitleCase}
+                                                            selectedAnswer={currentCoachSelected}
+                                                            correctIndex={-1}
+                                                            showResult={false}
+                                                            disabled={coachSubmitting}
+                                                            onSelect={handleSelectCoachOption}
+                                                        />
+                                                    ))}
+                                                </div>
+
+                                                {coachSubmitError ? (
+                                                    <p role="alert" className="trivia-console-copy tc-ink--red" style={{ margin: 0 }}>
+                                                        {coachSubmitError}
+                                                    </p>
+                                                ) : null}
+
+                                                <div className="gq-share-actions">
+                                                    {coachCurrentIndex > 0 ? (
+                                                        <TriviaGlassAction
+                                                            label="Previous Question"
+                                                            ink="blue"
+                                                            disabled={coachSubmitting}
+                                                            onClick={() => setCoachCurrentIndex((prev) => Math.max(0, prev - 1))}
+                                                        />
+                                                    ) : null}
+                                                    {currentCoachSelected !== null ? (
+                                                        <TriviaGlassAction
+                                                            label={coachSubmitting
+                                                                ? 'Grading Deck...'
+                                                                : coachCurrentIndex + 1 >= coachDeckQuestions.length
+                                                                    ? 'Submit Deck For Grading'
+                                                                    : 'Next Question'}
+                                                            ink="green"
+                                                            disabled={coachSubmitting}
+                                                            onClick={handleAdvanceCoachQuestion}
+                                                        />
+                                                    ) : null}
+                                                </div>
+
+                                                <section
+                                                    className="gq-breakdown"
+                                                    data-coach-deck-leaderboard="true"
+                                                    aria-label="Class Leaderboard"
+                                                >
+                                                    <span className="tc-label">Class Leaderboard</span>
+                                                    {coachDeckLeaderboard.length > 0 ? (
+                                                        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                            {coachDeckLeaderboard.slice(0, 10).map((entry) => (
+                                                                <li key={`pre-lb-${entry.rank}-${entry.displayName}-${entry.createdAt || ''}`} className="gq-breakdown__row">
+                                                                    <span style={{ color: '#f2f7ff', fontWeight: 700 }}>
+                                                                        {`#${entry.rank} ${entry.displayName}`}
+                                                                    </span>
+                                                                    <span style={{ color: '#86daff', fontWeight: 700 }}>
+                                                                        {`${entry.correctCount} / ${entry.totalQuestions} (${formatElapsedSeconds(entry.elapsedMs)})`}
+                                                                    </span>
+                                                                </li>
+                                                            ))}
+                                                        </ol>
+                                                    ) : (
+                                                        <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
+                                                            Complete This Deck To Post The First Score On The Class Leaderboard.
+                                                        </p>
+                                                    )}
+                                                </section>
+                                            </section>
+                                        ) : null}
+                                    </div>
+                                ) : !isPlayerMode ? (
                                     <div className="gq-creator" data-group-quiz-creator="true">
                                         <div className="gq-field-grid">
                                             <label className="gq-label">
@@ -504,6 +1015,116 @@ export default function GroupQuizPage() {
                                             {copyNotice ? (
                                                 <p role="status" aria-live="polite" className="tc-ink--green" style={{ margin: 0, fontSize: '13px', fontWeight: 700 }}>
                                                     {copyNotice}
+                                                </p>
+                                            ) : null}
+                                        </section>
+
+                                        <section className="gq-share-box" data-save-coach-deck="true" aria-label="Save Persistent Coach Study Deck">
+                                            <span className="tc-label">Persistent Coach & Study-Group Deck</span>
+                                            <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0, fontSize: '13px' }}>
+                                                Save A Permanent Server-Graded Study Deck With Its Own Short Link And Persistent Class Leaderboard.
+                                            </p>
+                                            <div className="gq-field-grid">
+                                                <label className="gq-label">
+                                                    <span>Deck Description (Optional)</span>
+                                                    <input
+                                                        type="text"
+                                                        className="gq-input"
+                                                        value={coachDescription}
+                                                        onChange={(e) => setCoachDescription(e.target.value)}
+                                                        maxLength={240}
+                                                        placeholder="Weekly Study Group Assignment"
+                                                    />
+                                                </label>
+                                                <label className="gq-label">
+                                                    <span>Category Focus</span>
+                                                    <select
+                                                        className="gq-input"
+                                                        value={coachCategory}
+                                                        onChange={(e) => setCoachCategory(e.target.value)}
+                                                    >
+                                                        <option value="all">All Verified Categories</option>
+                                                        {Object.entries(TRAINING_SPOT_MAP).map(([catKey, meta]) => (
+                                                            <option key={catKey} value={catKey}>{meta.categoryLabel}</option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                            </div>
+                                            <div className="gq-field-grid">
+                                                <label className="gq-label">
+                                                    <span>Difficulty</span>
+                                                    <select
+                                                        className="gq-input"
+                                                        value={coachDifficulty}
+                                                        onChange={(e) => setCoachDifficulty(e.target.value)}
+                                                    >
+                                                        {COACH_DECK_DIFFICULTIES.map((diff) => (
+                                                            <option key={diff.id} value={diff.id}>{diff.label}</option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                                <label className="gq-label">
+                                                    <span>Deck Length</span>
+                                                    <select
+                                                        className="gq-input"
+                                                        value={coachCount}
+                                                        onChange={(e) => setCoachCount(Number(e.target.value) || 10)}
+                                                    >
+                                                        {COACH_DECK_COUNTS.map((cnt) => (
+                                                            <option key={cnt} value={cnt}>{`${cnt} Questions`}</option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                            </div>
+                                            {coachDeckSaveError ? (
+                                                <p role="alert" className="trivia-console-copy tc-ink--red" style={{ margin: 0, fontSize: '13px' }}>
+                                                    {coachDeckSaveError}
+                                                </p>
+                                            ) : null}
+                                            <div className="gq-share-actions">
+                                                {signedInUser ? (
+                                                    <TriviaGlassAction
+                                                        label={savingCoachDeck ? 'Saving Coach Deck...' : 'Save As Coach Deck'}
+                                                        ink="green"
+                                                        disabled={savingCoachDeck}
+                                                        data-save-coach-deck-btn="true"
+                                                        onClick={() => void handleSaveAsCoachDeck()}
+                                                    />
+                                                ) : (
+                                                    <Link
+                                                        href="/auth/login?redirect=/hub/trivia/group-quiz"
+                                                        className="tc-word tc-ink--cyan gq-inline-link"
+                                                    >
+                                                        Sign In To Save Coach Deck
+                                                    </Link>
+                                                )}
+                                            </div>
+                                            {savedCoachDeck ? (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                    <code className="gq-share-url" data-coach-deck-share-url="true">
+                                                        {`${shareOrigin}${savedCoachDeck.shareUrl}`}
+                                                    </code>
+                                                    <div className="gq-share-actions">
+                                                        <TriviaGlassAction
+                                                            label="Copy Coach Link"
+                                                            ink="blue"
+                                                            onClick={() => void handleCopyText(
+                                                                `${shareOrigin}${savedCoachDeck.shareUrl}`,
+                                                                setCoachCopyNotice,
+                                                                'Permanent Coach Deck Link Copied.',
+                                                            )}
+                                                        />
+                                                        <TriviaGlassAction
+                                                            label="Open Coach Deck"
+                                                            ink="green"
+                                                            onClick={() => router.push(savedCoachDeck.shareUrl)}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ) : null}
+                                            {coachCopyNotice ? (
+                                                <p role="status" aria-live="polite" className="tc-ink--green" style={{ margin: 0, fontSize: '13px', fontWeight: 700 }}>
+                                                    {coachCopyNotice}
                                                 </p>
                                             ) : null}
                                         </section>

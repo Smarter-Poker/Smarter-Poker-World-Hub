@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AdminQuestionEditorModal from './AdminQuestionEditorModal';
 
 function formatToken(raw, fallback = 'General') {
     const clean = String(raw || '').trim();
@@ -222,6 +223,9 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
     const [rowActionState, setRowActionState] = useState({});
     const [busyRowIds, setBusyRowIds] = useState({});
     const [actionFeedback, setActionFeedback] = useState(null);
+    const [editingRow, setEditingRow] = useState(null);
+    const [batchDryRun, setBatchDryRun] = useState(null);
+    const [batchBusy, setBatchBusy] = useState(false);
     const requestIdRef = useRef(0);
     const obsCopyTimerRef = useRef(null);
 
@@ -396,6 +400,97 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
             });
         }
     }, [busyRowIds, fetchWithAuth, onMutated]);
+
+    const handleBatchApplyHumanMismatches = useCallback(async (dryRun = true) => {
+        if (batchBusy) return;
+        setBatchBusy(true);
+        setActionFeedback(null);
+        try {
+            const resp = await fetchWithAuth('/api/admin/trivia-slo-and-integrity', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'batch_apply_human_difficulty',
+                    dryRun,
+                    minHumanAnswers: 30,
+                }),
+            });
+            const result = resp && typeof resp.json === 'function' ? await resp.json().catch(() => ({})) : {};
+            if (!resp || resp.status === 401) {
+                setActionFeedback({
+                    kind: 'error',
+                    text: 'Operator Session Expired. Please Sign In Again.',
+                    actionHref: '/auth/login?redirect=%2Fadmin%2Ftrivia-pool',
+                    actionLabel: 'Sign In Again',
+                });
+                return;
+            }
+            if (resp.status === 403 && result?.requiresMfa === true) {
+                const isEnrollment = result.requiresEnrollment === true;
+                setActionFeedback({
+                    kind: 'error',
+                    text: isEnrollment
+                        ? 'MFA Enrollment Required Before Executing Batch Difficulty Writes.'
+                        : (result.error || 'MFA Verification Required Before Executing Batch Difficulty Writes.'),
+                    actionHref: isEnrollment
+                        ? '/auth/mfa?enroll=1&next=%2Fadmin%2Ftrivia-pool'
+                        : '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-pool',
+                    actionLabel: isEnrollment ? 'Enroll MFA Now' : 'Verify MFA Step-Up',
+                });
+                return;
+            }
+            if (!resp.ok || result?.success === false) {
+                setActionFeedback({
+                    kind: 'error',
+                    text: `Batch Human Mismatch Action Failed: ${result?.error || `HTTP ${resp.status}`}`,
+                });
+                return;
+            }
+            const candidateCount = Number(
+                (dryRun ? result?.totalMatched : (result?.totalUpdated ?? result?.totalMatched))
+                ?? result?.candidateCount
+                ?? result?.matchedCount
+                ?? result?.updatedCount
+                ?? result?.affectedCount
+                ?? (Array.isArray(result?.candidates) ? result.candidates.length : 0),
+            ) || 0;
+            if (dryRun) {
+                setBatchDryRun({
+                    count: candidateCount,
+                    groups: result?.groups || null,
+                    candidates: Array.isArray(result?.candidates) ? result.candidates : [],
+                });
+                setActionFeedback({
+                    kind: 'success',
+                    text: candidateCount > 0
+                        ? `Dry-Run Preview Found ${candidateCount} Question(s) With >=30 Human Answers Ready To Re-Tier. Confirm Below To Apply.`
+                        : 'Dry-Run Preview Found Zero Questions With >=30 Human Answers Needing Re-Tier.',
+                });
+                return;
+            }
+            setBatchDryRun(null);
+            const receiptIds = Array.isArray(result?.receipts)
+                ? result.receipts.map((r) => r?.receiptId).filter(Boolean).join(', ')
+                : String(result?.receiptId || result?.receipt_id || '');
+            setActionFeedback({
+                kind: 'success',
+                text: `Applied Empirical Human Difficulty To ${candidateCount} Question(s).${receiptIds ? ` Receipt(s) ${receiptIds}.` : ''}`,
+            });
+            void loadData(days);
+            try {
+                onMutated?.();
+            } catch {
+                // Non-blocking parent refresh callback
+            }
+        } catch {
+            setActionFeedback({
+                kind: 'error',
+                text: 'Could Not Reach Batch Human Difficulty Endpoint.',
+            });
+        } finally {
+            setBatchBusy(false);
+        }
+    }, [batchBusy, days, fetchWithAuth, loadData, onMutated]);
 
     const digestRows = useMemo(() => (Array.isArray(data?.digest) ? data.digest : []), [data]);
     const telemetryRows = useMemo(() => (Array.isArray(data?.telemetry) ? data.telemetry : []), [data]);
@@ -776,7 +871,7 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
             {/* Sub-View 2: Empirical Question Telemetry & Difficulty Calibration */}
             {subView === 'telemetry' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} data-telemetry-view="telemetry">
-                    <div role="group" aria-label="Telemetry Filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    <div role="group" aria-label="Telemetry Filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                         {TELEMETRY_FILTERS.map((pill) => {
                             const active = telemetryFilter === pill.id;
                             return (
@@ -801,7 +896,95 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                 </button>
                             );
                         })}
+                        <button
+                            type="button"
+                            className="sd-button"
+                            data-batch-apply-human-mismatches="true"
+                            disabled={batchBusy}
+                            onClick={() => void handleBatchApplyHumanMismatches(true)}
+                            style={{
+                                marginLeft: 'auto',
+                                minHeight: '44px',
+                                padding: '8px 14px',
+                                borderRadius: '8px',
+                                fontSize: '12.5px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                border: '1px solid #4ade80',
+                                background: 'rgba(74, 222, 128, 0.14)',
+                                color: '#bbf7d0',
+                            }}
+                        >
+                            {batchBusy ? 'Checking Mismatches...' : 'Batch Apply Human Mismatches (>=30 Human)'}
+                        </button>
                     </div>
+
+                    {batchDryRun ? (
+                        <div
+                            role="status"
+                            data-batch-human-mismatch-preview="true"
+                            className="sd-panel"
+                            style={{
+                                padding: '12px 14px',
+                                borderColor: '#86daff',
+                                background: 'rgba(12, 85, 192, 0.18)',
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                                fontSize: '13px',
+                                color: '#f2f7ff',
+                            }}
+                        >
+                            <span>
+                                {`Dry-Run Preview: ${batchDryRun.count} Question(s) With >=30 Human Answers Will Be Re-Tiered To Their Empirical Human Difficulty.`}
+                            </span>
+                            <div style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {batchDryRun.count > 0 ? (
+                                    <button
+                                        type="button"
+                                        className="sd-button sd-primary"
+                                        data-confirm-batch-apply-human-mismatches="true"
+                                        disabled={batchBusy}
+                                        onClick={() => void handleBatchApplyHumanMismatches(false)}
+                                        style={{
+                                            minHeight: '44px',
+                                            padding: '6px 14px',
+                                            borderRadius: '6px',
+                                            border: '1px solid #4ade80',
+                                            background: '#166534',
+                                            color: '#f2f7ff',
+                                            fontWeight: 700,
+                                            fontSize: '12.5px',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {batchBusy ? 'Applying...' : `Confirm Apply (${batchDryRun.count})`}
+                                    </button>
+                                ) : null}
+                                <button
+                                    type="button"
+                                    className="sd-button"
+                                    disabled={batchBusy}
+                                    onClick={() => setBatchDryRun(null)}
+                                    style={{
+                                        minHeight: '44px',
+                                        padding: '6px 12px',
+                                        borderRadius: '6px',
+                                        border: '1px solid #445e77',
+                                        background: '#040d18',
+                                        color: '#bdd0e2',
+                                        fontWeight: 700,
+                                        fontSize: '12.5px',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    ) : null}
 
                     <div tabIndex={0} role="region" aria-label="Empirical Question Telemetry Table" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                         {filteredTelemetry.length === 0 ? (
@@ -928,6 +1111,21 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                                                         <button
                                                             type="button"
                                                             className="sd-button"
+                                                            data-edit-telemetry-question={row.questionId}
+                                                            onClick={() => setEditingRow(row)}
+                                                            style={{
+                                                                minHeight: '44px',
+                                                                padding: '6px 12px',
+                                                                fontSize: '12px',
+                                                                border: '1px solid #86daff',
+                                                                color: '#86daff',
+                                                            }}
+                                                        >
+                                                            Edit Question
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="sd-button"
                                                             onClick={() => {
                                                                 setSelectedQuestionId(row.questionId);
                                                                 handleExportSpotCard(row);
@@ -1004,6 +1202,22 @@ export default function AdminTelemetryAndDigestPanel({ fetchWithAuth, onMutated 
                     </div>
                 </div>
             ) : null}
+
+            <AdminQuestionEditorModal
+                isOpen={Boolean(editingRow)}
+                questionRow={editingRow}
+                fetchWithAuth={fetchWithAuth}
+                onClose={() => setEditingRow(null)}
+                onSaved={() => {
+                    setEditingRow(null);
+                    void loadData(days);
+                    try {
+                        onMutated?.();
+                    } catch {
+                        // Non-blocking parent refresh callback
+                    }
+                }}
+            />
         </section>
     );
 }

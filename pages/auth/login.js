@@ -12,7 +12,7 @@ import { beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acqui
    Vanguard Silver | Next.js Unified
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
@@ -40,6 +40,7 @@ import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
+import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
 
 // The first screen after signing in offers the welcome package (Verify or
 // Skip) to a player who has not verified a phone and has not skipped it
@@ -109,7 +110,21 @@ export default function LoginPage() {
   useEffect(() => {
     if (!error || errorDetail) return undefined;
     const t = setTimeout(() => setError(null), 8000);
-    return () => clearTimeout(t);
+    const triviaHandoff = useMemo(() => {
+    const rawRedirect = Array.isArray(router.query?.redirect)
+      ? router.query.redirect[0]
+      : router.query?.redirect;
+    if (typeof rawRedirect !== 'string' || !isSafeRelativePath(rawRedirect)) return null;
+    try {
+      const parsed = new URL(rawRedirect, 'https://smarter.poker');
+      if (parsed.pathname !== '/hub/trivia/daily') return null;
+      return readGuestQuizHandoffFromUrl(parsed.searchParams);
+    } catch {
+      return null;
+    }
+  }, [router.query?.redirect]);
+
+  return () => clearTimeout(t);
   }, [error, errorDetail]);
 
   // ── Show the reason the callback bounced us here (Dan 2026-08-25) ────────
@@ -544,6 +559,20 @@ export default function LoginPage() {
     }
   };
 
+  const triviaHandoff = useMemo(() => {
+    const rawRedirect = Array.isArray(router.query?.redirect)
+      ? router.query.redirect[0]
+      : router.query?.redirect;
+    if (typeof rawRedirect !== 'string' || !isSafeRelativePath(rawRedirect)) return null;
+    try {
+      const parsed = new URL(rawRedirect, 'https://smarter.poker');
+      if (parsed.pathname !== '/hub/trivia/daily') return null;
+      return readGuestQuizHandoffFromUrl(parsed.searchParams);
+    } catch {
+      return null;
+    }
+  }, [router.query?.redirect]);
+
   return (
     <>
       {OpeningComponent}
@@ -582,6 +611,25 @@ export default function LoginPage() {
           </div>
         ) : (
           <>
+            {triviaHandoff ? (
+              <div
+                data-trivia-login-handoff-callout="true"
+                role="status"
+                style={{
+                  marginBottom: '14px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid #86daff',
+                  background: '#0a1829',
+                  color: '#f2f7ff',
+                  fontSize: '0.88rem',
+                  fontWeight: 600,
+                  lineHeight: 1.45,
+                }}
+              >
+                {`Sign In To Save Your ${triviaHandoff.score}/${triviaHandoff.total} Poker Quiz Score And Claim Today's Daily Challenge`}
+              </div>
+            ) : null}
             <form onSubmit={mode === 'login' ? handleLogin : handleSignup} autoComplete="on">
               {(error || message) && (
                 <div className="bridge-feedback" role={error ? 'alert' : 'status'}>

@@ -422,6 +422,27 @@ export default function PublicPokerQuizIndexPage({ topics = [] }) {
                             >
                                 Challenge A Poker Group
                             </Link>
+                            <Link
+                                href="/hub/trivia/embeds"
+                                prefetch={false}
+                                data-trivia-embeds-cta="true"
+                                className="sd-button"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
+                                    border: '1px solid #445e77',
+                                    background: '#040d18',
+                                    color: '#f2f7ff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Embed On Your Site Or OBS Stream
+                            </Link>
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                             <label htmlFor="quiz-library-search" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' }}>

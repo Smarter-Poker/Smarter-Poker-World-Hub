@@ -62,6 +62,10 @@ const TriviaKeyboardShortcutsModal = dynamic(
     () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
     { ssr: false },
 );
+const WatchFinalSpectatorPanel = dynamic(
+    () => import('../../../src/components/trivia/WatchFinalSpectatorPanel'),
+    { ssr: false },
+);
 import { TRIVIA_INTRO_ART_TOURNAMENTS } from '../../../src/config/triviaIntroArt.mjs';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -2106,6 +2110,19 @@ function TournamentPageExperience({ user, authLoading }) {
                                         setActiveTab('bracket');
                                     }}
                                 />
+                                {tournament?.state === 'live' ? (
+                                    <WatchFinalSpectatorPanel
+                                        tournament={tournament}
+                                        summary={summary}
+                                        myRun={myRun}
+                                        matchups={spectatorMatchups.length > 0 ? spectatorMatchups : (bracket?.items || []).slice(0, 4)}
+                                        nowMs={nowMs}
+                                        onWatchRound={(round) => {
+                                            selectRound(round);
+                                            setActiveTab('bracket');
+                                        }}
+                                    />
+                                ) : null}
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Displayed Tournament Data May Be Stale. Reconnect Before Entering Or Playing." tone="red" role="alert" /> : null}
                                 {errors.core ? <TournamentStateBanner title="Run Refresh Delayed" message={errors.core} tone="red" role="alert" action={{ label: 'Retry Run', onClick: () => loadCore(tournamentId, { quiet: true }) }} /> : null}
                                 {playError ? (

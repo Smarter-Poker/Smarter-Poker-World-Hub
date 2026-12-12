@@ -1075,8 +1075,38 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
     );
 }
 
+async function computeTournamentSha256Hex(payloadText) {
+    const raw = String(payloadText || '');
+    try {
+        if (typeof crypto !== 'undefined' && crypto?.subtle?.digest && typeof TextEncoder !== 'undefined') {
+            const bytes = new TextEncoder().encode(raw);
+            const digest = await crypto.subtle.digest('SHA-256', bytes);
+            return Array.from(new Uint8Array(digest))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+    } catch {
+        // Fallback deterministic digest when Web Crypto is unavailable.
+    }
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 ^= (ch + i);
+        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return `fallback-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
 export function TournamentReceipt({ receipt, tournament = null, myRun = null, loading, error, signedIn, onSignIn, onRetry, onReturnCurrent = null }) {
     const [copiedNote, setCopiedNote] = useState('');
+    const [proofDownloadedNote, setProofDownloadedNote] = useState('');
+    const isSettledReceipt = Boolean(
+        receipt
+        && ['settled', 'refunded', 'voided'].includes(String(receipt?.settlement?.state || '').toLowerCase()),
+    );
     const handleCopyReceipt = async () => {
         const text = formatTournamentSupportReceipt({ tournament, receipt, myRun });
         if (!text) return;
@@ -1090,6 +1120,37 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
             // Fall through to status notice.
         }
         setCopiedNote('Receipt References Are Displayed Above For Support.');
+    };
+    const handleDownloadFairPlayProof = async () => {
+        if (typeof window === 'undefined' || typeof document === 'undefined' || !receipt) return;
+        const core = {
+            tournamentId: tournament?.tournamentId || receipt?.tournamentId || null,
+            entrantId: myRun?.entrant?.entrantId || myRun?.entrant?.id || receipt?.entrantId || null,
+            finalRank: myRun?.entrant?.rank ?? receipt?.finalRank ?? null,
+            tiebreakMsTotal: myRun?.entrant?.tiebreakMsTotal ?? receipt?.tiebreakMsTotal ?? null,
+            seedCommitment: tournament?.seedCommitment || receipt?.seedCommitment || receipt?.settlement?.idempotencyKey || null,
+            payout: Number.isFinite(Number(receipt?.payout?.amount)) ? Number(receipt.payout.amount) : 0,
+        };
+        const sha256Proof = await computeTournamentSha256Hex(JSON.stringify(core));
+        const proofPayload = {
+            ...core,
+            sha256Proof,
+        };
+        try {
+            const blob = new Blob([`${JSON.stringify(proofPayload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            const slug = String(core.tournamentId || 'tournament').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'tournament';
+            anchor.download = `smarter-poker-tournament-fair-play-proof-${slug}.json`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 1500);
+            setProofDownloadedNote('Fair-Play Proof JSON Downloaded.');
+        } catch {
+            setProofDownloadedNote('Fair-Play Proof Unavailable In This Browser.');
+        }
     };
     return (
         <section className="tt-receipt tt-section" aria-labelledby="tt-receipt-title">
@@ -1142,9 +1203,33 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
                         >
                             Copy Receipt Summary
                         </button>
+                        {isSettledReceipt ? (
+                            <button
+                                type="button"
+                                className="tc-word tc-ink--green"
+                                data-tournament-fair-play-proof="true"
+                                onClick={() => void handleDownloadFairPlayProof()}
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #4ade80',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#4ade80',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Download Fair-Play Proof
+                            </button>
+                        ) : null}
                         {copiedNote ? (
                             <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
                                 {copiedNote}
+                            </span>
+                        ) : null}
+                        {proofDownloadedNote ? (
+                            <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
+                                {proofDownloadedNote}
                             </span>
                         ) : null}
                     </div>

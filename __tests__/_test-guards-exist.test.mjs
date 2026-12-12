@@ -1623,3 +1623,4 @@ import './independent-security-review.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
 // 2026-12-12 (Trivia Wave J 24-Hour Forensic Bug Hunt & Hardening): Postgrest thenable safety, 8 live SQL RPCs, OBS isolation, guest handoff, offline runner, unified SRS & PvP rematch.
 import './trivia-master-wave-j-forensic-hardening-20261212.test.mjs';
+import './trivia-master-wave-k-laws-20261212.test.mjs';

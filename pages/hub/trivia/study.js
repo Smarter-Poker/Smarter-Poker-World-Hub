@@ -18,8 +18,14 @@ import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardContr
 import { TRIVIA_STUDY_ART } from '../../../src/config/triviaStudyArt.mjs';
 import {
     getTrainingSpotForCategory,
+    resolveSpotLevelTrainingLink,
     TRAINING_SPOT_MAP,
 } from '../../../src/lib/trivia/trainingSpotMap.mjs';
+import { buildDistractorCoachingNotes } from '../../../src/lib/trivia/distractorCoaching.mjs';
+import {
+    publishTriviaTabEvent,
+    subscribeTriviaTabEvents,
+} from '../../../src/lib/trivia/multiTabSync.mjs';
 import {
     formatStudyDeckExport,
     loadStudyBookmarks,
@@ -361,6 +367,75 @@ export default function TriviaStudyDeck() {
     const [reloadKey, setReloadKey] = useState(0);
     const [leakDrillLoading, setLeakDrillLoading] = useState(false);
     const [leakDrillError, setLeakDrillError] = useState('');
+    const [isSpeaking, setIsSpeaking] = useState(false);
+    const [speechSupported, setSpeechSupported] = useState(false);
+
+    const stopSpeech = useCallback(() => {
+        if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+            try {
+                window.speechSynthesis.cancel();
+            } catch {
+                // Ignore synthesis cancellation errors in restricted browsers.
+            }
+        }
+        setIsSpeaking(false);
+    }, []);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const supported = Boolean(
+            window.speechSynthesis
+            && typeof window.speechSynthesis.speak === 'function'
+            && typeof window.SpeechSynthesisUtterance === 'function',
+        );
+        setSpeechSupported(supported);
+        const handleVisibility = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                stopSpeech();
+            }
+        };
+        document.addEventListener('visibilitychange', handleVisibility);
+        return () => {
+            document.removeEventListener('visibilitychange', handleVisibility);
+            stopSpeech();
+        };
+    }, [stopSpeech]);
+
+    const handleToggleReadAloud = useCallback((card, includeAnswer = false) => {
+        if (isSpeaking) {
+            stopSpeech();
+            return;
+        }
+        if (!card || typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
+            return;
+        }
+        try {
+            window.speechSynthesis.cancel();
+            const parts = [String(card.question || '').trim()];
+            if (Array.isArray(card.options) && card.options.length > 0) {
+                card.options.forEach((opt, idx) => {
+                    parts.push(`Option ${OPTION_LETTERS[idx] || idx + 1}: ${String(opt || '').trim()}`);
+                });
+            }
+            if (includeAnswer) {
+                const correctText = Array.isArray(card.options) ? card.options[card.correctIndex] : '';
+                if (correctText) {
+                    parts.push(`Correct answer: Option ${OPTION_LETTERS[card.correctIndex] || card.correctIndex + 1}, ${String(correctText).trim()}.`);
+                }
+                if (card.explanation) {
+                    parts.push(String(card.explanation).trim());
+                }
+            }
+            const utterance = new window.SpeechSynthesisUtterance(parts.filter(Boolean).join('. '));
+            utterance.rate = 1.0;
+            utterance.onend = () => setIsSpeaking(false);
+            utterance.onerror = () => setIsSpeaking(false);
+            setIsSpeaking(true);
+            window.speechSynthesis.speak(utterance);
+        } catch {
+            setIsSpeaking(false);
+        }
+    }, [isSpeaking, stopSpeech]);
 
     // Zero-reward local practice drill state (never calls session-start or session-submit)
     const [drillActive, setDrillActive] = useState(false);
@@ -604,6 +679,7 @@ export default function TriviaStudyDeck() {
         if (!userId || !questionId) return;
         const nextSpaced = recordSpacedReviewOutcome(userId, questionId, gotIt, now);
         setSpacedMap(nextSpaced);
+        publishTriviaTabEvent('srs_updated', { action: 'review', questionId, gotIt: Boolean(gotIt) }, { accountId: userId });
         const updatedRecord = nextSpaced[questionId] || null;
         authedFetch('/api/trivia/study-srs', {
             method: 'POST',
@@ -633,6 +709,16 @@ export default function TriviaStudyDeck() {
             nowMs: now,
         });
         setSpacedMap(nextSpaced);
+        publishTriviaTabEvent('srs_updated', { action: 'reset', questionId }, { accountId: userId });
+    }, [userId]);
+
+    useEffect(() => {
+        if (!userId) return undefined;
+        return subscribeTriviaTabEvents((event) => {
+            if (event?.type !== 'srs_updated') return;
+            setSpacedMap(readSpacedRepetitionMap(userId));
+            setBookmarkedItems(loadStudyBookmarks(userId));
+        }, { accountId: userId });
     }, [userId]);
 
     const deckPartition = useMemo(() => {
@@ -730,6 +816,25 @@ export default function TriviaStudyDeck() {
     const activeSpot = activeCard
         ? (activeCard.trainingSpot || getTrainingSpotForCategory(activeCard.category))
         : null;
+    const activeSpotLevelLink = useMemo(
+        () => (activeCard
+            ? resolveSpotLevelTrainingLink(activeCard.question || '', activeCard.category || '', activeCard.subcategory || null)
+            : null),
+        [activeCard],
+    );
+    const activeDistractorNotes = useMemo(
+        () => (activeCard && isFlipped
+            ? buildDistractorCoachingNotes({
+                question: activeCard.question || '',
+                options: activeCard.options || [],
+                correctIndex: activeCard.correctIndex,
+                explanation: activeCard.explanation || '',
+                category: activeCard.category || '',
+                difficulty: activeCard.difficulty || '',
+            })
+            : []),
+        [activeCard, isFlipped],
+    );
     const activeSpacedMeta = activeCard
         ? getQuestionBoxMeta(spacedMap, activeCard.questionId)
         : null;
@@ -1024,6 +1129,29 @@ export default function TriviaStudyDeck() {
     };
 
     const currentDrillCard = drillActive && !drillCompleted ? (drillQuestions[drillIndex] || null) : null;
+    const currentDrillSpotLink = useMemo(
+        () => (currentDrillCard && drillSelectedOption !== null
+            ? resolveSpotLevelTrainingLink(currentDrillCard.question || '', currentDrillCard.category || '', currentDrillCard.subcategory || null)
+            : null),
+        [currentDrillCard, drillSelectedOption],
+    );
+    const currentDrillDistractorNotes = useMemo(
+        () => (currentDrillCard && drillSelectedOption !== null
+            ? buildDistractorCoachingNotes({
+                question: currentDrillCard.question || '',
+                options: currentDrillCard.options || [],
+                correctIndex: currentDrillCard.correctIndex,
+                explanation: currentDrillCard.explanation || '',
+                category: currentDrillCard.category || '',
+                difficulty: currentDrillCard.difficulty || '',
+            })
+            : []),
+        [currentDrillCard, drillSelectedOption],
+    );
+
+    useEffect(() => {
+        stopSpeech();
+    }, [activeCard?.questionId, categoryFilter, currentDrillCard?.questionId, drillActive, drillIndex, safeIndex, stopSpeech, studyMode]);
     useTriviaKeyboardControls({
         enabled: !isLoading && Boolean(userId) && (Boolean(currentDrillCard) || (!drillActive && Boolean(activeCard))),
         optionCount: currentDrillCard ? (currentDrillCard.options?.length || 0) : 0,
@@ -1077,6 +1205,7 @@ export default function TriviaStudyDeck() {
             saveStudyBookmarks(userId, next);
             return next;
         });
+        publishTriviaTabEvent('srs_updated', { action: 'bookmark', questionId: qid, bookmarked: !wasBookmarked }, { accountId: userId });
         authedFetch('/api/trivia/study-srs', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1286,10 +1415,56 @@ export default function TriviaStudyDeck() {
                                                             explanation={currentDrillCard.explanation || ''}
                                                             category={currentDrillCard.category || ''}
                                                         />
+                                                        {currentDrillDistractorNotes.length > 0 ? (
+                                                            <div
+                                                                data-distractor-coaching="true"
+                                                                style={{
+                                                                    marginTop: '10px',
+                                                                    padding: '10px 12px',
+                                                                    borderRadius: '8px',
+                                                                    border: '1px solid #445e77',
+                                                                    background: '#040d18',
+                                                                    display: 'flex',
+                                                                    flexDirection: 'column',
+                                                                    gap: '6px',
+                                                                }}
+                                                            >
+                                                                <strong style={{ color: '#86daff', fontSize: '12px' }}>Why Other Options Miss</strong>
+                                                                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                                                    {currentDrillDistractorNotes.map((note) => (
+                                                                        <li key={`drill-note-${currentDrillCard.questionId}-${note.index}`} style={{ fontSize: '12px', lineHeight: 1.45, color: '#bdd0e2' }}>
+                                                                            <strong style={{ color: '#ff5b6e' }}>{`${note.label}: `}</strong>
+                                                                            <span>{note.reason}</span>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            </div>
+                                                        ) : null}
+                                                        {currentDrillSpotLink?.href ? (
+                                                            <div style={{ marginTop: '10px' }}>
+                                                                <Link
+                                                                    href={currentDrillSpotLink.href}
+                                                                    data-spot-training-link="true"
+                                                                    className="study-btn study-btn--train"
+                                                                >
+                                                                    {`${currentDrillSpotLink.badge ? `${currentDrillSpotLink.badge}: ` : ''}${currentDrillSpotLink.label}`}
+                                                                </Link>
+                                                            </div>
+                                                        ) : null}
                                                     </section>
                                                 ) : null}
 
                                                 <div className="study-card__actions">
+                                                    <button
+                                                        type="button"
+                                                        className="study-btn"
+                                                        data-audio-study-toggle="true"
+                                                        aria-pressed={isSpeaking}
+                                                        disabled={!speechSupported}
+                                                        onClick={() => handleToggleReadAloud(currentDrillCard, drillSelectedOption !== null)}
+                                                    >
+                                                        {isSpeaking ? 'Stop Audio' : 'Read Aloud'}
+                                                    </button>
                                                     {drillSelectedOption !== null ? (
                                                         <button
                                                             type="button"
@@ -1609,10 +1784,56 @@ export default function TriviaStudyDeck() {
                                                             explanation={activeCard.explanation || ''}
                                                             category={activeCard.category || ''}
                                                         />
+                                                        {activeDistractorNotes.length > 0 ? (
+                                                            <div
+                                                                data-distractor-coaching="true"
+                                                                style={{
+                                                                    marginTop: '10px',
+                                                                    padding: '10px 12px',
+                                                                    borderRadius: '8px',
+                                                                    border: '1px solid #445e77',
+                                                                    background: '#040d18',
+                                                                    display: 'flex',
+                                                                    flexDirection: 'column',
+                                                                    gap: '6px',
+                                                                }}
+                                                            >
+                                                                <strong style={{ color: '#86daff', fontSize: '12px' }}>Why Other Options Miss</strong>
+                                                                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                                                    {activeDistractorNotes.map((note) => (
+                                                                        <li key={`card-note-${activeCard.questionId}-${note.index}`} style={{ fontSize: '12px', lineHeight: 1.45, color: '#bdd0e2' }}>
+                                                                            <strong style={{ color: '#ff5b6e' }}>{`${note.label}: `}</strong>
+                                                                            <span>{note.reason}</span>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            </div>
+                                                        ) : null}
+                                                        {activeSpotLevelLink?.href ? (
+                                                            <div style={{ marginTop: '10px' }}>
+                                                                <Link
+                                                                    href={activeSpotLevelLink.href}
+                                                                    data-spot-training-link="true"
+                                                                    className="study-btn study-btn--train"
+                                                                >
+                                                                    {`${activeSpotLevelLink.badge ? `${activeSpotLevelLink.badge}: ` : ''}${activeSpotLevelLink.label}`}
+                                                                </Link>
+                                                            </div>
+                                                        ) : null}
                                                     </section>
                                                 ) : null}
 
                                                 <div className="study-card__actions">
+                                                    <button
+                                                        type="button"
+                                                        className="study-btn"
+                                                        data-audio-study-toggle="true"
+                                                        aria-pressed={isSpeaking}
+                                                        disabled={!speechSupported}
+                                                        onClick={() => handleToggleReadAloud(activeCard, isFlipped)}
+                                                    >
+                                                        {isSpeaking ? 'Stop Audio' : 'Read Aloud'}
+                                                    </button>
                                                     <button
                                                         type="button"
                                                         className="study-btn study-btn--flip"

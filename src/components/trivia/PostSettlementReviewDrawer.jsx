@@ -4,7 +4,11 @@ import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaCardText from './TriviaCardText';
 import TriviaFormulaPill from './TriviaFormulaPill';
 import ReportQuestionButton from './ReportQuestionButton';
-import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
+import {
+    getTrainingSpotForCategory,
+    resolveSpotLevelTrainingLink,
+} from '../../lib/trivia/trainingSpotMap.mjs';
+import { buildDistractorCoachingNotes } from '../../lib/trivia/distractorCoaching.mjs';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { authedFetch, getAccessToken } from '../../lib/authUtils';
@@ -475,6 +479,23 @@ export default function PostSettlementReviewDrawer({
                                 const gtoHref = gtoSpot?.href
                                     ? `${gtoSpot.href}${gtoSpot.href.includes('?') ? '&' : '?'}source=trivia_review&leak=${encodeURIComponent(item.category || 'gto_scenarios')}`
                                     : spot.href;
+                                const spotLevelLink = resolveSpotLevelTrainingLink(
+                                    item.question || '',
+                                    item.category || '',
+                                    item.subcategory || null,
+                                );
+                                const spotLevelHref = spotLevelLink?.href
+                                    ? `${spotLevelLink.href}${spotLevelLink.href.includes('?') ? '&' : '?'}source=trivia_review_spot`
+                                    : gtoHref;
+                                const distractorNotes = !item.wasCorrect
+                                    ? buildDistractorCoachingNotes({
+                                        question: item.question || '',
+                                        options: item.options || [],
+                                        correctIndex: item.correctIndex,
+                                        explanation: item.explanation || '',
+                                        category: item.category || '',
+                                    })
+                                    : [];
                                 const statusInk = item.wasSkipped ? 'muted' : item.wasCorrect ? 'green' : 'red';
                                 const statusLabel = item.wasSkipped ? 'Skipped' : item.wasCorrect ? 'Correct' : 'Missed';
                                 const communitySplit = item?.communitySplit && typeof item.communitySplit === 'object'
@@ -619,6 +640,54 @@ export default function PostSettlementReviewDrawer({
                                                     category={item.category || ''}
                                                 />
                                             </>
+                                        ) : null}
+                                        {!item.wasCorrect && distractorNotes.length > 0 ? (
+                                            <section
+                                                data-distractor-coaching="true"
+                                                aria-label="Why Other Options Miss"
+                                                style={{
+                                                    padding: '10px 12px',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid #445e77',
+                                                    background: '#040d18',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: '6px',
+                                                }}
+                                            >
+                                                <span className="tc-label" style={{ color: '#86daff' }}>Why Other Options Miss</span>
+                                                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                                    {distractorNotes.map((note) => (
+                                                        <li key={`note-${item.questionId || item.position}-${note.index}`} style={{ fontSize: '12px', lineHeight: 1.45, color: '#bdd0e2' }}>
+                                                            <strong style={{ color: '#ff5b6e' }}>{`${note.label}: `}</strong>
+                                                            <span>{note.reason}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </section>
+                                        ) : null}
+                                        {!item.wasCorrect && spotLevelLink?.href ? (
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                                <Link
+                                                    href={spotLevelHref}
+                                                    data-spot-training-link="true"
+                                                    className="tc-word tc-ink--green"
+                                                    style={{
+                                                        minHeight: '44px',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        padding: '0 12px',
+                                                        borderRadius: '6px',
+                                                        border: '1px solid #4ade80',
+                                                        background: '#040d18',
+                                                        color: '#4ade80',
+                                                        fontWeight: 700,
+                                                        fontSize: '12px',
+                                                    }}
+                                                >
+                                                    {`${spotLevelLink.badge ? `${spotLevelLink.badge}: ` : ''}${spotLevelLink.label}`}
+                                                </Link>
+                                            </div>
                                         ) : null}
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>

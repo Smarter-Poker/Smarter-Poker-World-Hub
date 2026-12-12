@@ -65,6 +65,37 @@ import {
     createAccountOperationScope,
     isStaleAccountOperation,
 } from '../../../src/lib/trivia/accountOperationScope.mjs';
+import {
+    publishTriviaTabEvent,
+    subscribeTriviaTabEvents,
+} from '../../../src/lib/trivia/multiTabSync.mjs';
+
+function parseDailyFriendChallenge(query) {
+    if (!query || typeof query !== 'object') return null;
+    const pick = (val) => (Array.isArray(val) ? val[0] : val);
+    const rawFrom = pick(query.challengeFrom);
+    const rawScore = pick(query.targetScore);
+    const rawTotal = pick(query.targetTotal);
+    if (typeof rawFrom !== 'string' || typeof rawScore !== 'string' || typeof rawTotal !== 'string') {
+        return null;
+    }
+    const challengeFrom = rawFrom.trim();
+    if (!/^[a-zA-Z0-9_-]{1,32}$/.test(challengeFrom)) return null;
+    if (!/^\d+$/.test(rawScore.trim()) || !/^\d+$/.test(rawTotal.trim())) return null;
+    const targetScore = Number.parseInt(rawScore.trim(), 10);
+    const targetTotal = Number.parseInt(rawTotal.trim(), 10);
+    if (
+        !Number.isInteger(targetScore)
+        || !Number.isInteger(targetTotal)
+        || targetTotal < 1
+        || targetTotal > 50
+        || targetScore < 0
+        || targetScore > targetTotal
+    ) {
+        return null;
+    }
+    return { challengeFrom, targetScore, targetTotal };
+}
 
 // Phase 55 - gameplay quality floor. Questions tagged below this by the audit
 // pipeline (qs=2 auto-demoted via 3-strike user reports, qs=4 unclear English,
@@ -642,6 +673,26 @@ export default function TriviaModePage() {
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'daily_trivia_plays', filter: `user_id=eq.${userId}` }, () => { loadDailyLeaderboard(); })
             .subscribe();
         return () => { supabase.removeChannel(_ch); };
+    }, [userId, mode]);
+
+    useEffect(() => {
+        if (!userId) return undefined;
+        let cancelled = false;
+        return subscribeTriviaTabEvents((event) => {
+            if (cancelled || !event) return;
+            if (event.type === 'diamonds_updated') {
+                readOwnProfile(supabase, 'diamonds', { expectId: userId })
+                    .then(({ data }) => {
+                        if (!cancelled && data && typeof data.diamonds === 'number') {
+                            setUserDiamonds(data.diamonds);
+                        }
+                    })
+                    .catch(() => {});
+            } else if (event.type === 'run_lock_changed' && mode === 'daily' && gameStateRef.current === 'ready') {
+                void loadDailyAccountState(userId);
+                void loadTodayChallengeBoard(true);
+            }
+        }, { accountId: userId });
     }, [userId, mode]);
 
     async function getUserDiamonds(userId) {
@@ -1598,6 +1649,10 @@ export default function TriviaModePage() {
         });
 
         setGameState('results');
+        if (userId) {
+            publishTriviaTabEvent('diamonds_updated', { mode }, { accountId: userId });
+            publishTriviaTabEvent('run_lock_changed', { mode, state: 'settled' }, { accountId: userId });
+        }
         if (useServerPayout) {
             soloJourneyTrackerRef.current.track(mode, 'settlement', {
                 surface: 'daily',
@@ -1986,6 +2041,7 @@ export default function TriviaModePage() {
                 : { label: 'Try Again', onClick: () => window.location.reload() };
     }
 
+    const dailyFriendChallenge = parseDailyFriendChallenge(router.query);
     const rawSeoTarget = typeof router.query?.targetScore === 'string'
         ? Number.parseInt(router.query.targetScore, 10)
         : NaN;
@@ -2141,7 +2197,32 @@ export default function TriviaModePage() {
                                     </button>
                                 </div>
                             ) : null}
-                            {(() => {
+                            {dailyFriendChallenge ? (
+                                <div
+                                    data-daily-friend-challenge-banner="true"
+                                    role="status"
+                                    style={{
+                                        marginBottom: '12px',
+                                        padding: '10px 14px',
+                                        border: '1px solid #86daff',
+                                        borderRadius: '8px',
+                                        background: '#0a1829',
+                                        color: '#f2f7ff',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <span className="tc-label" style={{ color: '#86daff' }}>
+                                        {`Friend Challenge From ${dailyFriendChallenge.challengeFrom}`}
+                                    </span>
+                                    <strong style={{ color: '#4ade80' }}>
+                                        {`Target To Beat: ${formatTriviaDisplayNumber(dailyFriendChallenge.targetScore)}/${formatTriviaDisplayNumber(dailyFriendChallenge.targetTotal)}`}
+                                    </strong>
+                                </div>
+                            ) : (() => {
                                 const rawTarget = Array.isArray(router.query?.targetScore) ? router.query.targetScore[0] : router.query?.targetScore;
                                 const parsedTarget = Number(rawTarget);
                                 const targetScore = Number.isInteger(parsedTarget) && parsedTarget > 0 && parsedTarget <= 100
@@ -2467,6 +2548,44 @@ export default function TriviaModePage() {
 
                     {gameState === 'results' && result && (
                         <div className="results-section">
+                            {dailyFriendChallenge ? (() => {
+                                const myCorrect = Number.isFinite(Number(result.correctCount)) ? Number(result.correctCount) : 0;
+                                const myTotal = Number.isFinite(Number(result.totalQuestions)) ? Number(result.totalQuestions) : dailyFriendChallenge.targetTotal;
+                                const didBeat = myCorrect > dailyFriendChallenge.targetScore;
+                                const didTie = myCorrect === dailyFriendChallenge.targetScore;
+                                const borderColor = didBeat ? '#4ade80' : didTie ? '#86daff' : '#445e77';
+                                const verdictColor = didBeat ? '#4ade80' : '#86daff';
+                                const verdictText = didBeat
+                                    ? `You Beat ${dailyFriendChallenge.challengeFrom} (${formatTriviaDisplayNumber(myCorrect)}/${formatTriviaDisplayNumber(myTotal)} Vs ${formatTriviaDisplayNumber(dailyFriendChallenge.targetScore)}/${formatTriviaDisplayNumber(dailyFriendChallenge.targetTotal)})`
+                                    : didTie
+                                        ? `You Tied ${dailyFriendChallenge.challengeFrom} At ${formatTriviaDisplayNumber(myCorrect)}/${formatTriviaDisplayNumber(myTotal)}`
+                                        : `${dailyFriendChallenge.challengeFrom} Still Leads (${formatTriviaDisplayNumber(dailyFriendChallenge.targetScore)}/${formatTriviaDisplayNumber(dailyFriendChallenge.targetTotal)} Vs Your ${formatTriviaDisplayNumber(myCorrect)}/${formatTriviaDisplayNumber(myTotal)})`;
+                                return (
+                                    <div
+                                        data-daily-friend-challenge-banner="true"
+                                        data-challenge-outcome={didBeat ? 'won' : didTie ? 'tied' : 'trailed'}
+                                        role="status"
+                                        style={{
+                                            marginBottom: '12px',
+                                            padding: '10px 14px',
+                                            border: `1px solid ${borderColor}`,
+                                            borderRadius: '8px',
+                                            background: '#0a1829',
+                                            color: '#f2f7ff',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            flexWrap: 'wrap',
+                                        }}
+                                    >
+                                        <span className="tc-label" style={{ color: '#86daff' }}>
+                                            {`Beat-My-Score Result Vs ${dailyFriendChallenge.challengeFrom}`}
+                                        </span>
+                                        <strong style={{ color: verdictColor }}>{verdictText}</strong>
+                                    </div>
+                                );
+                            })() : null}
                             {result.projectionWarning && (
                                 <p className="trivia-console-copy tc-ink--cyan cap-callout" role="status">
                                     {result.projectionWarning}

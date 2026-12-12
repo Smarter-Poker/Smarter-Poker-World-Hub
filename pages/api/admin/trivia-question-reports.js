@@ -9,6 +9,7 @@
  */
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { requireAdminSecret } from '../../../src/lib/trivia/adminAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -19,7 +20,7 @@ const STATES = new Set(['triaged', 'upheld', 'dismissed', 'duplicate']);
 let cachedServiceClient = null;
 function getServiceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const key = serviceRoleKeyOrNull('api/admin/trivia-question-reports');
     if (!url || !key) return null;
     if (!cachedServiceClient) {
         cachedServiceClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -34,10 +35,20 @@ async function handler(req, res) {
             res.setHeader('Allow', 'GET, POST');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
-        if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
+        if (!applyRateLimit(req, res, {
+            ...(req.method === 'POST' ? LIMITS.write : LIMITS.read),
+            scope: 'admin-trivia-question-reports',
+        })) return;
         if (!requireAdminSecret(req, res, { label: 'trivia-question-reports' })) return;
         const sb = getServiceClient();
-        if (!sb) return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
+        if (!sb) {
+            res.setHeader('Retry-After', '60');
+            return res.status(503).json({
+                success: false,
+                error: 'server_configuration_unavailable',
+                code: SERVICE_ROLE_KEY_MISSING,
+            });
+        }
         if (req.method === 'GET') {
             const { data, error } = await sb.from('trivia_question_report_queue_v1')
                 .select('report_id, question_id, state, valid, reason, note, created_at, age_hours, open_valid_for_question, reject_reasons, category, difficulty, triaged_at, triaged_by')

@@ -61,9 +61,37 @@ export function resolveSessionPermutation(permutations, questionId) {
     return null;
 }
 
+function isMissingRpcError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || err || '');
+    return code === '42883'
+        || code === 'PGRST202'
+        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
+}
+
+async function callCommunitySplitRpc(sb, questionIds) {
+    const v2Res = await Promise.resolve()
+        .then(() => sb.rpc('trivia_question_community_split_v2', { p_question_ids: questionIds }))
+        .catch((err) => ({ data: null, error: err || { message: 'rpc_threw' } }));
+
+    if (!v2Res?.error) {
+        return v2Res;
+    }
+
+    if (isMissingRpcError(v2Res.error)) {
+        return Promise.resolve()
+            .then(() => sb.rpc('trivia_question_community_split_v1', { p_question_ids: questionIds }))
+            .catch((err) => ({ data: null, error: err || { message: 'rpc_threw' } }));
+    }
+
+    return v2Res;
+}
+
 /**
- * Normalize one raw row from `trivia_question_community_split_v1` into a
- * post-answer DTO with display-order `displayOptionPcts`.
+ * Normalize one raw row from `trivia_question_community_split_v2` (or `v1`)
+ * into a post-answer DTO with display-order `displayOptionPcts` and optional
+ * human-only split stats (`humanAnswers`, `humanCorrectPct`).
  */
 export function buildPostAnswerCommunitySplit(row, permutation = null, { optionCount = null, includeCanonical = false } = {}) {
     if (!row || typeof row !== 'object') return null;
@@ -71,6 +99,15 @@ export function buildPostAnswerCommunitySplit(row, permutation = null, { optionC
     if (totalAnswers < MIN_COMMUNITY_ANSWERS) return null;
 
     const correctPct = clampPct(row.correct_pct);
+    const hasHumanAnswers = row.human_answers !== undefined
+        && row.human_answers !== null
+        && Number.isFinite(Number(row.human_answers));
+    const humanAnswers = hasHumanAnswers ? Math.max(0, Math.trunc(Number(row.human_answers))) : undefined;
+    const hasHumanCorrectPct = row.human_correct_pct !== undefined
+        && row.human_correct_pct !== null
+        && Number.isFinite(Number(row.human_correct_pct));
+    const humanCorrectPct = hasHumanCorrectPct ? clampPct(row.human_correct_pct) : undefined;
+
     const rawPcts = Array.isArray(row.option_pcts) ? row.option_pcts : [];
     const canonicalLen = Number.isInteger(optionCount) && optionCount > 0
         ? Math.min(optionCount, rawPcts.length)
@@ -84,6 +121,8 @@ export function buildPostAnswerCommunitySplit(row, permutation = null, { optionC
         totalAnswers,
         totalResponses: totalAnswers,
         correctPct,
+        ...(humanAnswers !== undefined ? { humanAnswers } : {}),
+        ...(humanCorrectPct !== undefined ? { humanCorrectPct } : {}),
         displayOptionPcts,
         ...(includeCanonical ? { optionPcts: canonicalOptionPcts } : {}),
     };
@@ -91,15 +130,14 @@ export function buildPostAnswerCommunitySplit(row, permutation = null, { optionC
 
 /**
  * Best-effort, non-blocking fetch of post-answer community split for a single
- * questionId. Never throws; returns `null` when unavailable or < 25 answers.
+ * questionId. Prefers O(1) `trivia_question_community_split_v2` with clean
+ * fallback to `v1` when absent in unit-test mocks. Never throws.
  */
 export async function fetchPostAnswerCommunitySplit(sb, questionId, permutation = null, options = {}) {
     if (!sb || typeof sb.rpc !== 'function' || !isValidTriviaUuid(questionId)) return null;
     try {
         const normalizedId = questionId.trim().toLowerCase();
-        const { data, error } = await sb.rpc('trivia_question_community_split_v1', {
-            p_question_ids: [normalizedId],
-        });
+        const { data, error } = await callCommunitySplitRpc(sb, [normalizedId]);
         if (error || !Array.isArray(data) || data.length === 0) return null;
         const row = data.find((r) => String(r?.question_id || '').trim().toLowerCase() === normalizedId) || data[0];
         return buildPostAnswerCommunitySplit(row, permutation, options);
@@ -111,6 +149,8 @@ export async function fetchPostAnswerCommunitySplit(sb, questionId, permutation 
 /**
  * Best-effort, non-blocking batched fetch of post-answer community splits for
  * a list of questionIds (chunks of 25 executed in parallel via Promise.all).
+ * Prefers O(1) `trivia_question_community_split_v2` with clean fallback to `v1`
+ * only if `v2` reports a missing function in unit-test mocks.
  * Returns Map<lowercaseQuestionId, rawRpcRow>.
  */
 export async function fetchCommunitySplitRowsBatched(sb, questionIds) {
@@ -133,9 +173,7 @@ export async function fetchCommunitySplitRowsBatched(sb, questionIds) {
 
     try {
         const results = await Promise.all(
-            chunks.map((chunk) => Promise.resolve(
-                sb.rpc('trivia_question_community_split_v1', { p_question_ids: chunk }),
-            ).catch(() => ({ data: null, error: true }))),
+            chunks.map((chunk) => callCommunitySplitRpc(sb, chunk)),
         );
         for (const res of results) {
             if (!res || res.error || !Array.isArray(res.data)) continue;

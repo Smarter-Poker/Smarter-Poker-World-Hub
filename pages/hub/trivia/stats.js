@@ -11,6 +11,7 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaLeakProfileCard from '../../../src/components/trivia/TriviaLeakProfileCard';
 import TriviaReadinessCard from '../../../src/components/trivia/TriviaReadinessCard';
+import WeeklyTriviaQuestsCard from '../../../src/components/trivia/WeeklyTriviaQuestsCard';
 import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
@@ -595,6 +596,8 @@ export default function TriviaStats() {
                                             signedIn={Boolean(userId)}
                                             trophyCount={nightlyCareer?.titlesWon ?? 0}
                                         />
+
+                                        <WeeklyTriviaQuestsCard userId={userId} />
 
                                         <section
                                             className="trivia-progress-section trivia-streak-calendar-panel"

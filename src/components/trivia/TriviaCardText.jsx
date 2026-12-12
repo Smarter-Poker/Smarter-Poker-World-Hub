@@ -6,6 +6,7 @@ import {
 } from '../../lib/trivia/pokerCardText.mjs';
 import PokerCardSvg from './PokerCardSvg';
 import TriviaSpotContextBar from './TriviaSpotContextBar';
+import TriviaMiniTableSvg from './TriviaMiniTableSvg';
 
 function renderCardGraphic(token, key, size = 'hero', extraClass = '') {
     const dims = size === 'board' || size === 'hole'
@@ -115,8 +116,10 @@ export default function TriviaCardText({
     formatText,
     structured = false,
     cardStyle = 'pill',
+    showMiniTable = false,
 }) {
     const raw = String(text ?? '');
+    const allowMiniTable = Boolean(showMiniTable || (structured && raw.length >= 45));
 
     const parsed = useMemo(() => {
         if (!structured) return null;
@@ -157,6 +160,7 @@ export default function TriviaCardText({
         return (
             <span className="trivia-q-structured" data-structured-question="true">
                 <TriviaSpotContextBar text={raw} />
+                {allowMiniTable ? <TriviaMiniTableSvg text={raw} /> : null}
                 {setupLineTokens.length > 0 ? (
                     <span className="trivia-q-line trivia-q-line--setup">
                         {setupLineTokens.map((lineTokens, lineIdx) => (
@@ -205,6 +209,19 @@ export default function TriviaCardText({
     }
 
     if (!flatTokens || flatTokens.length === 0) return null;
+    if (allowMiniTable) {
+        return (
+            <>
+                <TriviaMiniTableSvg text={raw} />
+                {renderInlineTokens(flatTokens, {
+                    formatText,
+                    cardStyle: structured ? 'image' : cardStyle,
+                    cardSize: 'hero',
+                    keyPrefix: 'flat',
+                })}
+            </>
+        );
+    }
     return renderInlineTokens(flatTokens, {
         formatText,
         cardStyle: structured ? 'image' : cardStyle,

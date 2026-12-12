@@ -21,6 +21,7 @@
 // raw '@supabase/supabase-js' (build-safety-gate CHECK 3 blocks the raw import,
 // and the patched client carries the JWT-decode/GoTrue resilience fixes).
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -31,7 +32,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 let cachedServiceClient = null;
 function getServiceClient() {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-  const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const srKey = serviceRoleKeyOrNull('api/trivia/report-question');
   if (!url || !srKey) return null;
   if (!cachedServiceClient) {
     cachedServiceClient = createClient(url, srKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -46,11 +47,12 @@ export default async function handler(req, res) {
       res.setHeader('Allow', 'POST');
       return res.status(405).json({ error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-report-question' })) return;
 
     const adm = getServiceClient();
     if (!adm) {
-      return res.status(503).json({ error: 'Server configuration unavailable' });
+      res.setHeader('Retry-After', '60');
+      return res.status(503).json({ error: 'Server configuration unavailable', code: SERVICE_ROLE_KEY_MISSING });
     }
     const { user: authUser, error: uErr } = await getServerUserWithFallback(req, adm);
     if (uErr || !authUser?.id) {

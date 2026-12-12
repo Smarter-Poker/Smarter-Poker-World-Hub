@@ -2,16 +2,51 @@
  * First-Party Trivia RUM Beacon Endpoint: POST /api/trivia/rum-beacon
  *
  * Accepts compact Core Web Vitals (LCP, INP, CLS) + API latency samples.
- * Strict payload validation, max 4KB, zero PII, zero DB writes.
- * Emits one structured JSON log line and responds 204 No Content.
+ * Strict payload validation, max 4KB, zero PII.
+ * Emits one structured JSON log line, persists a compact anonymized sample row
+ * into `public.trivia_rum_samples` (best-effort, non-fatal when service key is
+ * unavailable in local/test envs), and responds 204 No Content.
  */
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 
 const MAX_BEACON_BYTES = 4096;
 const MAX_API_LATENCIES = 20;
 const SURFACE_RE = /^[a-z0-9_-]{1,40}$/i;
 const ENDPOINT_RE = /^\/[a-z0-9/_.-]{1,120}$/i;
+
+let cachedServiceClient = null;
+function getServiceClient() {
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = serviceRoleKeyOrNull('api/trivia/rum-beacon');
+    if (!url || !key) return null;
+    if (!cachedServiceClient) {
+        cachedServiceClient = createClient(url, key, {
+            auth: { persistSession: false, autoRefreshToken: false },
+        });
+    }
+    return cachedServiceClient;
+}
+
+function computeApiLatencySummary(apiLatencies) {
+    if (!Array.isArray(apiLatencies) || apiLatencies.length === 0) {
+        return { apiP95Ms: null, apiErrorCount: 0 };
+    }
+    const durations = apiLatencies
+        .map((item) => Math.round(Number(item.durationMs) || 0))
+        .filter((d) => Number.isFinite(d) && d >= 0 && d <= 120_000)
+        .sort((a, b) => a - b);
+    const apiP95Ms = durations.length > 0
+        ? durations[Math.min(durations.length - 1, Math.max(0, Math.ceil(durations.length * 0.95) - 1))]
+        : null;
+    const apiErrorCount = apiLatencies.reduce(
+        (acc, item) => acc + ((item.status >= 500 || item.status === 0) ? 1 : 0),
+        0,
+    );
+    return { apiP95Ms, apiErrorCount };
+}
 
 export const config = {
     api: {
@@ -137,6 +172,24 @@ export default async function handler(req, res) {
         };
 
         console.info(JSON.stringify(record));
+
+        try {
+            const sb = getServiceClient();
+            if (sb) {
+                const { apiP95Ms, apiErrorCount } = computeApiLatencySummary(apiLatencies.value);
+                await sb.from('trivia_rum_samples').insert({
+                    surface: surface.toLowerCase(),
+                    lcp_ms: record.lcpMs,
+                    inp_ms: record.inpMs,
+                    cls: record.cls,
+                    api_p95_ms: apiP95Ms,
+                    api_error_count: apiErrorCount,
+                });
+            }
+        } catch {
+            // Non-fatal: beacon still responds 204 if DB persistence is unavailable.
+        }
+
         return res.status(204).end();
     } catch {
         if (!res.headersSent) {

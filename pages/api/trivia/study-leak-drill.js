@@ -76,6 +76,15 @@ function pickWeakestCategories(masteryRows) {
     return ranked.slice(0, 2).map((entry) => entry.category);
 }
 
+function isMissingRpcError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || err || '');
+    return code === '42883'
+        || code === 'PGRST202'
+        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
+}
+
 function buildDrillTitle(targetCategories) {
     const labels = targetCategories
         .map((cat) => getTrainingSpotForCategory(cat).categoryLabel)
@@ -83,6 +92,54 @@ function buildDrillTitle(targetCategories) {
     if (labels.length === 0) return 'Targeted Poker Leak Drill';
     if (labels.length === 1) return `Targeted Leak Drill: ${labels[0]}`;
     return `Targeted Leak Drill: ${labels[0]} & ${labels[1]}`;
+}
+
+function formatDrillQuestionRow(row, { fromSrs = false, source = 'serving_fill', srsBox = null } = {}) {
+    const spot = getTrainingSpotForCategory(row.category);
+    return {
+        id: row.id,
+        questionId: row.id,
+        question: row.question,
+        options: row.options,
+        correct_index: row.correct_index,
+        correctIndex: row.correct_index,
+        explanation: typeof row.explanation === 'string' ? row.explanation : '',
+        category: row.category,
+        categoryLabel: spot.categoryLabel,
+        difficulty: row.difficulty || 'medium',
+        subcategory: row.subcategory || null,
+        fromSrs,
+        source,
+        srsBox,
+        trainingSpot: {
+            label: spot.label,
+            href: spot.href,
+            specialty: spot.specialty,
+        },
+    };
+}
+
+function isValidDrillRow(row) {
+    return Boolean(
+        row
+        && Array.isArray(row.options)
+        && row.options.length >= 2
+        && Number.isInteger(row.correct_index)
+        && row.correct_index >= 0
+        && row.correct_index < row.options.length,
+    );
+}
+
+function deriveCategoriesFromRows(rows, categoryOverride) {
+    if (categoryOverride) return [categoryOverride];
+    const cats = [];
+    for (const row of rows) {
+        if (VALID_CATEGORIES.has(row?.category) && !cats.includes(row.category)) {
+            cats.push(row.category);
+            if (cats.length >= 2) break;
+        }
+    }
+    return cats.length > 0 ? cats : [...FALLBACK_TARGET_CATEGORIES];
 }
 
 export default async function handler(req, res) {
@@ -131,6 +188,63 @@ export default async function handler(req, res) {
             ? Math.min(MAX_DRILL_COUNT, Math.max(1, rawCount))
             : DEFAULT_DRILL_COUNT;
 
+        // Primary path: single-query indexed RPC `trivia_study_leak_drill_v1`
+        if (typeof sb.rpc === 'function') {
+            let rpcMissing = false;
+            try {
+                const { data: rpcRows, error: rpcErr } = await sb.rpc('trivia_study_leak_drill_v1', {
+                    p_user_id: userId,
+                    p_category: categoryOverride || null,
+                    p_count: targetCount,
+                });
+                if (!rpcErr && Array.isArray(rpcRows)) {
+                    const validRows = rpcRows.filter(isValidDrillRow);
+                    const targetCategories = deriveCategoriesFromRows(validRows, categoryOverride);
+                    const sourceCounts = { srsDue: 0, categoryFill: 0, servingFill: 0 };
+                    const questions = validRows.map((row) => {
+                        const src = row.source === 'srs_due'
+                            ? 'srs_due'
+                            : (row.source === 'category_fill' ? 'category_fill' : 'serving_fill');
+                        if (src === 'srs_due') sourceCounts.srsDue += 1;
+                        else if (src === 'category_fill') sourceCounts.categoryFill += 1;
+                        else sourceCounts.servingFill += 1;
+                        const srsBox = Number.isFinite(Number(row.srs_box))
+                            ? Math.trunc(Number(row.srs_box))
+                            : null;
+                        return formatDrillQuestionRow(row, {
+                            fromSrs: src === 'srs_due',
+                            source: src,
+                            srsBox,
+                        });
+                    });
+                    return res.status(200).json({
+                        ok: true,
+                        success: true,
+                        drillTitle: buildDrillTitle(targetCategories),
+                        targetCategories,
+                        sourceCounts,
+                        questions,
+                    });
+                }
+                if (rpcErr && isMissingRpcError(rpcErr)) {
+                    rpcMissing = true;
+                } else if (rpcErr) {
+                    try { reportApiError(rpcErr, { route: 'trivia/study-leak-drill', operation: 'rpc_v1', userId }); } catch (_) {}
+                    return res.status(503).json({ ok: false, success: false, error: 'leak_drill_unavailable' });
+                }
+            } catch (rpcThrown) {
+                if (isMissingRpcError(rpcThrown)) {
+                    rpcMissing = true;
+                } else {
+                    throw rpcThrown;
+                }
+            }
+            if (!rpcMissing) {
+                return res.status(503).json({ ok: false, success: false, error: 'leak_drill_unavailable' });
+            }
+        }
+
+        // Legacy multi-query fallback (only when `trivia_study_leak_drill_v1` is absent in unit-test mocks)
         const nowMs = Date.now();
         const [srsRes, masteryRes] = await Promise.all([
             sb
@@ -258,6 +372,7 @@ export default async function handler(req, res) {
                 success: true,
                 drillTitle: buildDrillTitle(targetCategories),
                 targetCategories,
+                sourceCounts: { srsDue: 0, categoryFill: 0, servingFill: 0 },
                 questions: [],
             });
         }
@@ -277,37 +392,19 @@ export default async function handler(req, res) {
             (Array.isArray(fullRows) ? fullRows : []).map((row) => [String(row.id).toLowerCase(), row]),
         );
 
+        const sourceCounts = { srsDue: 0, categoryFill: 0, servingFill: 0 };
         const questions = selectedIds
             .map((id) => rowById.get(String(id).toLowerCase()))
-            .filter((row) => (
-                row
-                && Array.isArray(row.options)
-                && row.options.length >= 2
-                && Number.isInteger(row.correct_index)
-                && row.correct_index >= 0
-                && row.correct_index < row.options.length
-            ))
+            .filter(isValidDrillRow)
             .map((row) => {
-                const spot = getTrainingSpotForCategory(row.category);
-                return {
-                    id: row.id,
-                    questionId: row.id,
-                    question: row.question,
-                    options: row.options,
-                    correct_index: row.correct_index,
-                    correctIndex: row.correct_index,
-                    explanation: typeof row.explanation === 'string' ? row.explanation : '',
-                    category: row.category,
-                    categoryLabel: spot.categoryLabel,
-                    difficulty: row.difficulty || 'medium',
-                    subcategory: row.subcategory || null,
-                    fromSrs: srsIdSet.has(String(row.id).toLowerCase()),
-                    trainingSpot: {
-                        label: spot.label,
-                        href: spot.href,
-                        specialty: spot.specialty,
-                    },
-                };
+                const isSrs = srsIdSet.has(String(row.id).toLowerCase());
+                const src = isSrs
+                    ? 'srs_due'
+                    : (categoryOverride && row.category === categoryOverride ? 'category_fill' : 'serving_fill');
+                if (src === 'srs_due') sourceCounts.srsDue += 1;
+                else if (src === 'category_fill') sourceCounts.categoryFill += 1;
+                else sourceCounts.servingFill += 1;
+                return formatDrillQuestionRow(row, { fromSrs: isSrs, source: src, srsBox: null });
             });
 
         return res.status(200).json({
@@ -315,6 +412,7 @@ export default async function handler(req, res) {
             success: true,
             drillTitle: buildDrillTitle(targetCategories),
             targetCategories,
+            sourceCounts,
             questions,
         });
     } catch (error) {

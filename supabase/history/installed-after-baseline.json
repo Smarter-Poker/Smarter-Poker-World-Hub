@@ -1363,6 +1363,24 @@
       "sha256": "be065ae771f65287c6a62bd84d22c31fa08dc7f1ce96c5a13f412ae03104752a",
       "installedVersion": "20261212163455",
       "installedName": "trivia_wave_j_rpc_hardening_and_leaderboards"
+    },
+    {
+      "path": "supabase/migrations/20261212180403_trivia_wave_k_tables_rollup_and_indexes.sql",
+      "sha256": "dcc275521b14d2579782d5a53693995c94b0cf13244dddd2d6bbfc29745a1156",
+      "installedVersion": "20261212180403",
+      "installedName": "trivia_wave_k_tables_rollup_and_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261212180459_trivia_wave_k_rpcs_quests_editor_slo_and_drill.sql",
+      "sha256": "b847982b8c1f80efdb67b0b8f369f13cd290799cb026dea5921d45ecd0aca219",
+      "installedVersion": "20261212180459",
+      "installedName": "trivia_wave_k_rpcs_quests_editor_slo_and_drill"
+    },
+    {
+      "path": "supabase/migrations/20261212182400_trivia_wave_k_operator_edit_v2.sql",
+      "sha256": "8bca8bb6bf864b9e3abbb88d350dad5d5de8dc321b284fe847b02c9219be8496",
+      "installedVersion": "20261212182400",
+      "installedName": "trivia_wave_k_operator_edit_v2"
     }
   ]
 }

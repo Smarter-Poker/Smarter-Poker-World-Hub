@@ -14,6 +14,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled, verifyMfaCookie, verifyTrustedDevice, TRUSTED_DEVICE_MAX_AGE_SEC } from '../../../src/lib/mfaGate';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import {
     buildTriviaOperationsSnapshot,
@@ -36,7 +37,7 @@ const TOURNAMENT_METRIC_COLUMNS = [
 let cachedClient = null;
 function serviceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const key = serviceRoleKeyOrNull('api/admin/trivia-operations');
     if (!url || !key) return null;
     if (!cachedClient) cachedClient = createClient(url, key, { auth: { persistSession: false } });
     return cachedClient;
@@ -286,10 +287,20 @@ async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
     }
-    if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
+    if (!applyRateLimit(req, res, {
+        ...(req.method === 'POST' ? LIMITS.write : LIMITS.read),
+        scope: 'admin-trivia-operations',
+    })) return;
 
     const client = serviceClient();
-    if (!client) return res.status(503).json({ success: false, error: 'server_misconfigured' });
+    if (!client) {
+        res.setHeader('Retry-After', '60');
+        return res.status(503).json({
+            success: false,
+            error: 'server_misconfigured',
+            code: SERVICE_ROLE_KEY_MISSING,
+        });
+    }
     try {
         const operator = await requireTriviaOperator(req, res, client);
         if (!operator) return;

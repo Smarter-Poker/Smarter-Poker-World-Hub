@@ -52,6 +52,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { serviceClient } from './tournament-lifecycle';
 import {
     PVP_MATCH_JOIN_WINDOW_MS,
@@ -226,6 +228,28 @@ async function broadcastPvpSettlement(match, matchId, state = 'result') {
     await emitTriviaRealtimeBroadcasts(entries);
 }
 
+let cachedRouteServiceClient = null;
+function getRouteServiceClient() {
+    const key = serviceRoleKeyOrNull('api/trivia/pvp-settle-match');
+    if (!key) return null;
+    try {
+        const legacy = serviceClient();
+        if (legacy && (typeof legacy.from === 'function' || typeof legacy.rpc === 'function')) {
+            return legacy;
+        }
+    } catch (_) {
+        // Fallback below supports SUPABASE_SECRET_KEY when legacy env var is absent.
+    }
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    if (!url) return null;
+    if (!cachedRouteServiceClient) {
+        cachedRouteServiceClient = createClient(url, key, {
+            auth: { persistSession: false, autoRefreshToken: false },
+        });
+    }
+    return cachedRouteServiceClient;
+}
+
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     try {
@@ -233,12 +257,20 @@ export default async function handler(req, res) {
             res.setHeader('Allow', 'POST');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
-        if (!applyRateLimit(req, res, LIMITS.write)) return;
+        if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-pvp-settle-match' })) return;
         if (!isTriviaPvpReleased(process.env)) {
             return rejectUnavailableTriviaPvp(res);
         }
 
-        const sb = serviceClient();
+        const sb = getRouteServiceClient();
+        if (!sb) {
+            res.setHeader('Retry-After', '60');
+            return res.status(503).json({
+                success: false,
+                error: 'server_configuration_unavailable',
+                code: SERVICE_ROLE_KEY_MISSING,
+            });
+        }
 
         // --- AUTH (identity from the token/cookie, never from the body) ---
         const { user: authUser, error: authErr } = await getServerUserWithFallback(req, sb);

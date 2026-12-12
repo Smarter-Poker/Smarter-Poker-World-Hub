@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import NightlyShowUpPanel from '../../src/components/trivia/admin/NightlyShowUpPanel';
+import AdminRumSloAndIntegrityPanel from '../../src/components/trivia/admin/AdminRumSloAndIntegrityPanel';
 
 export async function getServerSideProps() {
     return { props: {} };
@@ -1039,6 +1040,10 @@ export default function TriviaOperationsPage() {
 
             <Panel title="Matinee & Nightly Show-Up Report">
                 <NightlyShowUpPanel fetchWithAuth={fetchWithTokenRefresh} />
+            </Panel>
+
+            <Panel title="RUM SLO Budgets And Fair-Play Anomaly Triage">
+                <AdminRumSloAndIntegrityPanel fetchWithAuth={fetchWithTokenRefresh} />
             </Panel>
 
             <Panel title="Next seven nightly events">

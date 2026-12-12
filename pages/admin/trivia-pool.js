@@ -26,6 +26,10 @@ const AdminTelemetryAndDigestPanel = dynamic(
     () => import('../../src/components/trivia/admin/AdminTelemetryAndDigestPanel'),
     { ssr: false },
 );
+const AdminQuestionEditorModal = dynamic(
+    () => import('../../src/components/trivia/admin/AdminQuestionEditorModal'),
+    { ssr: false },
+);
 
 const ADMIN_POOL_PATH = '/admin/trivia-pool';
 
@@ -380,6 +384,7 @@ export default function TriviaPoolDashboard({
     const [calibrationReason, setCalibrationReason] = useState('Empirical Difficulty Calibration Re-Tier');
     const [actionBusy, setActionBusy] = useState(false);
     const [actionFeedback, setActionFeedback] = useState(null);
+    const [editingQuestionRow, setEditingQuestionRow] = useState(null);
     const reasonInputRef = useRef(null);
     const approveBtnRef = useRef(null);
     const quarantineBtnRef = useRef(null);
@@ -1599,8 +1604,31 @@ export default function TriviaPoolDashboard({
                                                     </td>
                                                     <td style={{ padding: '10px 10px', fontSize: 13, lineHeight: 1.45 }}>
                                                         <div>{item.question}</div>
-                                                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-                                                            ID {item.questionId.slice(0, 8)} · Source {item.source}
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+                                                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+                                                                ID {item.questionId.slice(0, 8)} · Source {item.source}
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                data-edit-pool-question={item.questionId}
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setEditingQuestionRow(item);
+                                                                }}
+                                                                style={{
+                                                                    minHeight: 44,
+                                                                    padding: '6px 12px',
+                                                                    borderRadius: 6,
+                                                                    fontSize: 12,
+                                                                    fontWeight: 700,
+                                                                    cursor: 'pointer',
+                                                                    background: 'rgba(12, 85, 192, 0.28)',
+                                                                    color: '#86daff',
+                                                                    border: '1px solid #86daff',
+                                                                }}
+                                                            >
+                                                                Edit Question
+                                                            </button>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -1749,6 +1777,19 @@ export default function TriviaPoolDashboard({
                                                             style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(74, 222, 128, 0.18)', color: '#f2f7ff', border: '1px solid rgba(74, 222, 128, 0.45)' }}
                                                         >
                                                             Hard
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            data-edit-calibration-question={row.question_id}
+                                                            onClick={() => setEditingQuestionRow({
+                                                                questionId: row.question_id,
+                                                                question: row.question_preview,
+                                                                category: row.category,
+                                                                difficulty: row.difficulty,
+                                                            })}
+                                                            style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(12, 85, 192, 0.28)', color: '#86daff', border: '1px solid #86daff' }}
+                                                        >
+                                                            Edit
                                                         </button>
                                                         <button
                                                             type="button"
@@ -2365,6 +2406,19 @@ export default function TriviaPoolDashboard({
                         />
                     </section>
                 )}
+
+                <AdminQuestionEditorModal
+                    isOpen={Boolean(editingQuestionRow)}
+                    questionRow={editingQuestionRow}
+                    fetchWithAuth={adminPanelFetchWithAuth}
+                    onClose={() => setEditingQuestionRow(null)}
+                    onSaved={() => {
+                        setEditingQuestionRow(null);
+                        void loadWorkbench();
+                        void refreshPoolStatus();
+                        if (watchdogData) void loadWatchdog();
+                    }}
+                />
             </div>
         </main>
     );

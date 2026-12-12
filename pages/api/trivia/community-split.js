@@ -16,6 +16,7 @@
  * - Never leaks user identities, raw answer keys, or individual attempts.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
@@ -25,17 +26,24 @@ const MIN_COMMUNITY_ANSWERS = 25;
 
 let cachedServiceClient = null;
 function getServiceClient() {
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = serviceRoleKeyOrNull('api/trivia/community-split');
+    if (!url || !key) return null;
     if (!cachedServiceClient) {
-        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-        const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-        if (!url || !key) {
-            throw new Error('community_split_server_configuration_unavailable');
-        }
         cachedServiceClient = createClient(url, key, {
             auth: { persistSession: false, autoRefreshToken: false },
         });
     }
     return cachedServiceClient;
+}
+
+function isMissingRpcError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || err || '');
+    return code === '42883'
+        || code === 'PGRST202'
+        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
 }
 
 export function parseCommunitySplitIds(rawIds) {
@@ -105,19 +113,26 @@ export default async function handler(req, res) {
         return res.status(400).json({ ok: false, error: parsed.error });
     }
 
-    let client;
-    try {
-        client = getServiceClient();
-    } catch (error) {
-        try { reportApiError(error, { route: 'trivia/community-split', operation: 'service_client' }); } catch (_) {}
+    const client = getServiceClient();
+    if (!client) {
         res.setHeader('Cache-Control', 'no-store');
-        return res.status(503).json({ ok: false, error: 'server_configuration_unavailable' });
+        res.setHeader('Retry-After', '60');
+        return res.status(503).json({
+            ok: false,
+            error: 'server_configuration_unavailable',
+            code: SERVICE_ROLE_KEY_MISSING,
+        });
     }
 
     try {
-        const { data, error } = await client.rpc('trivia_question_community_split_v1', {
+        let { data, error } = await client.rpc('trivia_question_community_split_v2', {
             p_question_ids: parsed.ids,
         });
+        if (error && isMissingRpcError(error)) {
+            ({ data, error } = await client.rpc('trivia_question_community_split_v1', {
+                p_question_ids: parsed.ids,
+            }));
+        }
 
         if (error) {
             try { reportApiError(error, { route: 'trivia/community-split', operation: 'rpc', count: parsed.ids.length }); } catch (_) {}
@@ -130,7 +145,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, splits });
     } catch (error) {
         try { reportApiError(error, { route: 'trivia/community-split', operation: 'handler' }); } catch (_) {}
-        res.setHeader('Cache-Control', 'no-store');
-        return res.status(500).json({ ok: false, error: 'community_split_lookup_failed' });
+        if (!res.headersSent) {
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(500).json({ ok: false, error: 'community_split_lookup_failed' });
+        }
+        return undefined;
     }
 }
