@@ -555,6 +555,21 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
     }
   }
 
+  const shortcutControlsRef = useRef({});
+  shortcutControlsRef.current = { toggle, toggleCommuteMode };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onVoiceShortcut = () => shortcutControlsRef.current.toggle?.();
+    const onCommuteShortcut = () => shortcutControlsRef.current.toggleCommuteMode?.();
+    window.addEventListener('sp-academy-shortcut-voice', onVoiceShortcut);
+    window.addEventListener('sp-academy-shortcut-commute', onCommuteShortcut);
+    return () => {
+      window.removeEventListener('sp-academy-shortcut-voice', onVoiceShortcut);
+      window.removeEventListener('sp-academy-shortcut-commute', onCommuteShortcut);
+    };
+  }, []);
+
   const statusText = commuteMode && playing
     ? ui.commuteActive
     : (ui[status] || (autoRead && !hasActivation() ? ui.tapToStart : ''));

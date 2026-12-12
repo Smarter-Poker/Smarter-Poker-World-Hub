@@ -45,6 +45,11 @@ import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+import {
+  READER_SHORTCUT_EVENTS,
+  isInteractiveShortcutTarget,
+  resolveReaderShortcut,
+} from '../../../lib/academy/readerShortcuts.mjs';
 
 // studyNotesSync (33 KB) is only needed after paint and on note/bookmark edits,
 // so loading it lazily trims the initial lesson bundle while still keeping it
@@ -959,6 +964,49 @@ export default function LessonCanvas({
     academyMediaCoordinator().setPlaying('narration', speaking);
   }, [speaking]);
 
+  const shortcutStateRef = useRef({ canPrev: false, canNext: false, goPrev: null, goNext: null });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onKeyDown = (event) => {
+      const modalOpen =
+        typeof document !== 'undefined' &&
+        Boolean(document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]'));
+      const state = shortcutStateRef.current;
+      const action = resolveReaderShortcut(event, {
+        modalOpen,
+        canPrev: state.canPrev,
+        canNext: state.canNext,
+        isInteractiveTarget: isInteractiveShortcutTarget(event?.target),
+      });
+      if (!action) return;
+      if (action === 'prev') {
+        event.preventDefault();
+        state.goPrev?.();
+      } else if (action === 'next') {
+        event.preventDefault();
+        state.goNext?.();
+      } else if (action === 'toggle-voice') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent(READER_SHORTCUT_EVENTS.VOICE));
+      } else if (action === 'toggle-commute') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent(READER_SHORTCUT_EVENTS.COMMUTE));
+      } else if (action === 'ask') {
+        const askBtn =
+          typeof document !== 'undefined'
+            ? document.querySelector('[data-ask-about-page]')
+            : null;
+        if (askBtn && typeof askBtn.click === 'function') {
+          event.preventDefault();
+          askBtn.click();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   if (!lesson || !page) return null;
 
   const lessonId = String(lesson.id || '');
@@ -1346,6 +1394,8 @@ export default function LessonCanvas({
     }
   }
 
+  shortcutStateRef.current = { canPrev: !prevDisabled, canNext: !nextDisabled, goPrev, goNext };
+
   return (
     <article className={reader.reader} data-academy-reader="" data-reading-comfort={readingComfort || undefined}
       lang={lesson.lang === 'es' ? 'es' : 'en'} data-course-lang={courseLang} data-text-size={prefs.fontSize}
@@ -1412,6 +1462,24 @@ export default function LessonCanvas({
           {isLast && completionAction?.label ? completionAction.label : ui.next} <ArrowRight size={18} aria-hidden="true" />
         </button>
       </nav>
+      {courseLang !== 'es' && (
+        <>
+          <style>{'@media (max-width: 600px) { .sp-academy-kbd-hint { display: none; } }'}</style>
+          <p
+            className="sp-academy-kbd-hint"
+            data-academy-kbd-hint="true"
+            style={{
+              margin: '2px 0 0',
+              fontSize: 12,
+              lineHeight: 1.4,
+              color: '#94A3B8',
+              textAlign: 'center',
+            }}
+          >
+            Shortcuts: Left / Right Turn Page · Space Listen · C Commute · ? Ask
+          </p>
+        </>
+      )}
       {readerToolsHost && createPortal(<div className={reader.tools}>
         <details className={styles.disclosure}>
           <summary>{ui.readingSettings}</summary>
