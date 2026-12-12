@@ -82,6 +82,11 @@ export const ORGANIZATION_SAME_AS = [
   'https://github.com/Smarter-Poker/smarter-poker-mcp',
   'https://twitter.com/SmarterPoker',
   'https://x.com/SmarterPoker',
+  'https://bsky.app/profile/smarterpoker.bsky.social',
+  'https://mastodon.social/@SmarterPoker',
+  'https://www.reddit.com/r/SmarterPoker/',
+  'https://www.reddit.com/user/SmarterPoker/',
+  'https://www.youtube.com/@DanBek-s7q',
   'https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp',
   'https://doi.org/10.5281/zenodo.24115647',
   'https://doi.org/10.5281/zenodo.24115636',
@@ -111,6 +116,17 @@ export const FOUNDER = Object.freeze({
 
 if (schemas && schemas.organization) {
   schemas.organization.sameAs = ORGANIZATION_SAME_AS;
+  schemas.organization.knowsAbout = [
+    'Texas Holdem Poker',
+    'Pot-Limit Omaha',
+    'Game Theory Optimal Poker',
+    'Independent Chip Model (ICM)',
+    'Poker Odds And Equity',
+    'Live Poker Room Discovery',
+    'Poker Bankroll Management',
+    'Poker Tournament Schedules',
+    'Free Online Poker Education',
+  ];
   schemas.organization.foundingDate = '2025-10';
   schemas.organization.founder = {
     '@type': 'Person',
