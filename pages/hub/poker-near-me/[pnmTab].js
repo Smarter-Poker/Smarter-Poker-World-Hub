@@ -750,7 +750,14 @@ export default function PokerNearMePage({ initialDirectory = null }) {
       if (typeof document !== 'undefined' && document.hidden) return;
       buildLiveDataMap();
     }, 15 * 60 * 1000); // 15-min refresh
-    return () => clearInterval(refreshTimer);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) buildLiveDataMap();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(refreshTimer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [buildLiveDataMap]);
   const liveDataMapRef = useRef({});
   useEffect(() => {
