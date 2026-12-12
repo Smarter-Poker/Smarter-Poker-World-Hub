@@ -43,7 +43,7 @@ test('the only remaining JSX colors are live calendar, identity and heatmap data
   }
 
   const socialStyles = [...sources['SocialLayer.jsx'].matchAll(/style=\{\{([^}]*)\}\}/g)].map((match) => match[1]);
-  assert.deepEqual(socialStyles, [' background: stringToColor(name) '], 'social inline color is avatar identity data only');
+  assert.deepEqual(socialStyles, [], 'SocialLayer uses Shadow Ninja avatar image styled via CSS without inline styles');
 
   const heatmapStyles = [...sources['PeakActivityHeatmap.jsx'].matchAll(/style=\{\{([^}]*)\}\}/g)].map((match) => match[1]);
   assert.equal(heatmapStyles.length, 2);

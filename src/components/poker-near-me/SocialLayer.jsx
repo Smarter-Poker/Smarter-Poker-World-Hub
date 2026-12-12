@@ -26,21 +26,6 @@ function timeAgo(dateStr) {
     return `${Math.floor(diff / 86400)}d ago`;
 }
 
-// Generate a deterministic color from a string
-function stringToColor(str) {
-    let hash = 0;
-    for (let i = 0; i < (str || '').length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const h = Math.abs(hash) % 360;
-    return `hsl(${h}, 60%, 55%)`;
-}
-
-function getInitials(name) {
-    if (!name) return '?';
-    return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-}
-
 export default function SocialLayer({ userId, userLocation, venues = [], authToken, requireOnline }) {
     // Raw recent friend check-ins; the per-venue grouping is derived at render
     // time (friendCheckins below) so a new venue list never costs a re-fetch.
@@ -416,12 +401,11 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                                     const name = c.user_name || c.friend?.display_name || 'Player';
                                     return (
                                         <div key={ci} className="sl-friend-card">
-                                            <div className="sl-avatar" style={{ overflow: 'hidden', background: '#1a1a2e' }}>
+                                            <div className="sl-avatar">
                                                 <img
                                                     src={resolveAvatarDisplay(c.avatar_url || c.friend?.avatar_url, name)}
                                                     alt={name}
                                                     onError={handleAvatarImageError}
-                                                    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
                                                     loading="lazy"
                                                 />
                                             </div>

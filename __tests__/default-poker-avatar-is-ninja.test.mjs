@@ -136,6 +136,7 @@ test('ensure-profile sanitizes birth avatar URLs, persists Shadow Ninja, and aud
     'https://0x7f000001/avatar.png',
     'https://2130706433/avatar.png',
     'https://localhost/avatar.png',
+    'https://localhost./avatar.png',
     'https://metadata.google.internal/avatar.png',
     'https://user:pass@lh3.googleusercontent.com/a.jpg',
     '//evil.com/avatar.png',

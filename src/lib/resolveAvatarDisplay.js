@@ -42,7 +42,7 @@ export function sanitizeProfileAvatarUrl(raw) {
     }
     if (parsed.protocol !== 'https:') return null;
     if (parsed.username || parsed.password) return null;
-    const host = (parsed.hostname || '').toLowerCase();
+    const host = (parsed.hostname || '').toLowerCase().replace(/\.+$/, '');
     if (!host || !host.includes('.')) return null;
     if (host.startsWith('[') || host.includes(':')) return null;
     if (IPV4_LITERAL_RE.test(host)) return null;
