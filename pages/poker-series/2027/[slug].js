@@ -150,7 +150,7 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
               style={{
                 minHeight: 44,
                 padding: '0 16px',
-                borderRadius: 6,
+                borderRadius: 0,
                 background: '#00D4FF',
                 color: '#06101F',
                 fontSize: 13,
@@ -162,6 +162,62 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
             >
               View Live Confirmed Stops
             </Link>
+            <a
+              href={`/api/calendar/series-2027.ics?slug=${schedule.slug}`}
+              style={{
+                minHeight: 44,
+                padding: '0 16px',
+                borderRadius: 0,
+                background: '#0F172A',
+                color: '#38BDF8',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                fontSize: 13,
+                fontWeight: 800,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              Add To Calendar (.Ics)
+            </a>
+            <a
+              href={`${canonicalPath}.md`}
+              style={{
+                minHeight: 44,
+                padding: '0 16px',
+                borderRadius: 0,
+                background: '#0F172A',
+                color: '#E2E8F0',
+                border: '1px solid rgba(148, 163, 184, 0.35)',
+                fontSize: 13,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              Markdown Mirror (.Md)
+            </a>
+            <a
+              href={`https://chatgpt.com/?q=${encodeURIComponent(`Summarize the 2027 ${schedule.shortName} poker schedule from https://smarter.poker${canonicalPath}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                minHeight: 44,
+                padding: '0 16px',
+                borderRadius: 0,
+                background: '#0F172A',
+                color: '#4ADE80',
+                border: '1px solid rgba(74, 222, 128, 0.35)',
+                fontSize: 13,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              Summarize In ChatGPT
+            </a>
             <Link
               href="/tools/icm-calculator"
               style={{

@@ -166,7 +166,7 @@ test('Phase 41: Competitor Comparison Matrix includes 30+ verified pages', () =>
 });
 
 test('Phase 44: MCP Server exposes 70 tools and 24 resource templates plus .well-known/mcp-registry.json and .well-known/mcp.json', async () => {
-  assert.equal(MCP_TOOLS.length, 70);
+  assert.equal(MCP_TOOLS.length, 73);
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24);
 
   const handResult = await executeMcpTool('lookup_starting_hand', { hand: '72o' });
@@ -225,11 +225,11 @@ test('Phase 44: MCP Server exposes 70 tools and 24 resource templates plus .well
 
   const registry = JSON.parse(read('public/.well-known/mcp-registry.json'));
   assert.equal(registry.name, 'io.github.smarter-poker/mcp-server');
-  assert.equal(registry.tools_count, 70);
+  assert.equal(registry.tools_count, 73);
   assert.equal(registry.resource_templates_count, 24);
 
   const mcpManifest = JSON.parse(read('public/.well-known/mcp.json'));
-  assert.equal(mcpManifest.tools_count, 70);
+  assert.equal(mcpManifest.tools_count, 73);
   assert.equal(mcpManifest.resource_templates_count, 24);
 });
 

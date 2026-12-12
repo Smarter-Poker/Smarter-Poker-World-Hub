@@ -1583,6 +1583,7 @@ import './world-hub-phase18-us-tournaments-tours-series.law.test.mjs';
 import './world-hub-phase19-complete-us-series-tours.law.test.mjs';
 import './world-hub-phase20-homepage-pagerank-and-ai-manifests.law.test.mjs';
 import './world-hub-phase21-forensic-hardening-and-wiring.law.test.mjs';
+import './world-hub-phase22-md-mcp-cities-ics-embeds.law.test.mjs';
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
