@@ -45,9 +45,10 @@
   background: #0b3a66;
 }
 /* Keep all four resting voice controls on a single 44px row on narrow phones
-   (320px-479px) so the voice bar never wraps and pushes lesson visuals below
-   the mobile fold, while preserving the Commute button's accessible name. */
-@media (max-width: 479px) {
+   (<=600px, sanctioned Training breakpoint) so the voice bar never wraps and
+   pushes lesson visuals below the mobile fold, while preserving the Commute
+   button's accessible name. */
+@media (max-width: 600px) {
   .controls {
     gap: 4px;
   }

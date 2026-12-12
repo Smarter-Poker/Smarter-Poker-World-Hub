@@ -646,9 +646,9 @@ test('LessonCanvas and [courseId].js defer non-initial modules without loosening
   assert.doesNotMatch(canvas, /^import [^;]*studyNotesSync/m);
   assert.match(canvas, /const AcademyLessonVideoPlayer = dynamic\(\(\) => import\('\.\/AcademyLessonVideoPlayer'\), \{ ssr: false \}\)/);
   assert.match(canvas, /import\('\.\.\/\.\.\/\.\.\/lib\/academy\/studyNotesSync'\)/);
-  // LessonVoiceBar stays compact single-row on narrow phones (320px-479px) so it never pushes visuals below the fold
+  // LessonVoiceBar stays compact single-row on phones (<=600px sanctioned breakpoint) so it never pushes visuals below the fold
   const voiceCss = read('src/components/training/academy/LessonVoice.module.css');
-  assert.match(voiceCss, /@media \(max-width: 479px\)/);
+  assert.match(voiceCss, /@media \(max-width: 600px\)/);
   assert.match(voiceCss, /\.commuteLabel\s*\{/);
   // LessonVoiceBar receives exact prev/next page navigation props from LessonCanvas
   assert.match(canvas, /onPrevPage=\{prevDisabled \? null : goPrev\}/);
