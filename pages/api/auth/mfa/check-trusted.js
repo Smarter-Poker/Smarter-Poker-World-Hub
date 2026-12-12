@@ -33,6 +33,7 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { verifyTrustedDevice, signMfaProofToken } from '../../../../src/lib/mfaGate';
+import { listAuthenticatorFactors, factorMethods } from '../../../../src/lib/authenticatorFactor';
 
 let _supabase = null;
 function getSupabase() {
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
     // ── Is there a factor at all? ───────────────────────────────────────
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled, proof_epoch')
+        .select('enabled, proof_epoch, secret')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -84,20 +85,26 @@ export default async function handler(req, res) {
 
     const mfaEnabled = factor?.enabled === true;
     if (!mfaEnabled) {
-        return res.status(200).json({ mfaEnabled: false, trusted: false });
+        return res.status(200).json({ mfaEnabled: false, trusted: false, methods: { sms: false, authenticator: false, preferred: null } });
     }
+
+    // [2026-12-11, wave 2] Which factors are on: the text code, the
+    // authenticator app, or both. The app is preferred when it is on. An
+    // unreadable factor list reads as "unknown" (null), never "off".
+    const listed = await listAuthenticatorFactors(supabase, user.id);
+    const methods = factorMethods(factor, listed.ok ? listed.verified : null);
 
     // ── Does this browser hold a live 30-day trusted device? ────────────
     const trusted = verifyTrustedDevice(req, user.id);
     if (!trusted.ok) {
-        return res.status(200).json({ mfaEnabled: true, trusted: false, reason: trusted.reason });
+        return res.status(200).json({ mfaEnabled: true, trusted: false, reason: trusted.reason, methods });
     }
     // [2026-12-10, F2.12] A trusted device signed before the factor's proof
     // epoch was last raised (password change, re-enrolment, factor moved) is
     // void, and must not mint a fresh session at the new epoch.
     const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
     if (!(trusted.epoch >= proofEpoch)) {
-        return res.status(200).json({ mfaEnabled: true, trusted: false, reason: 'Second factor was reset on this account - please re-verify' });
+        return res.status(200).json({ mfaEnabled: true, trusted: false, reason: 'Second factor was reset on this account - please re-verify', methods });
     }
 
     // ── Trusted. Mint a fresh 12h session cookie. ───────────────────────
@@ -117,6 +124,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
         mfaEnabled: true,
         trusted: true,
+        methods,
         mfaVerifiedUntil: new Date(issuedAt + MFA_TOKEN_TTL_MS).toISOString(),
     });
 

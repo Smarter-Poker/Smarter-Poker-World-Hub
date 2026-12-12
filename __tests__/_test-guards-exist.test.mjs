@@ -1462,6 +1462,8 @@ import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
 import './password-change-tells-the-account-address.test.mjs';
 import './second-factor-proof-epoch-voids-older-proofs.test.mjs';
+// 2026-12-11 (wave 2): the authenticator app (Supabase TOTP) is a second factor beside the text code.
+import './authenticator-app-second-factor.test.mjs';
 // 2026-12-08 (W3H): credentialed CORS only for origins we own (no registrable vercel.app pattern, no prod localhost).
 import './cors-allows-only-origins-we-own.test.mjs';
 // 2026-12-08 (W3H): shared secrets are header only and compared in constant time (cron, venue trigger, lobby images).

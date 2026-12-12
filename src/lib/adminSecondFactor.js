@@ -51,9 +51,23 @@
  * The handler keeps its own permission checks; this wrapper adds to them and
  * replaces none.
  *
+ * AUTHENTICATOR APP (2026-12-11, wave 2). An aal2 sign-in made with the
+ * authenticator app (Supabase Auth MFA TOTP, the factor Club Arena and Club
+ * Commander staff use) is accepted as the second factor alongside the text
+ * code proof cookies, and it is PREFERRED: it is checked first, and the
+ * cookies are the fallback. It must be the verified bearer of this request
+ * (signature checked here, never only at the edge), name this user, carry a
+ * 'totp' amr entry verified inside the last 12 hours, AND that verification
+ * must be no older than the factor row's last change (user_mfa_factors.
+ * updated_at, which raising the proof epoch moves: password change, factor
+ * change, Sign Out Everywhere). The factor row must still be enabled. A text
+ * code cannot be replayed through this path and an SMS-only account is not
+ * affected by it.
+ *
  * `req.adminSecondFactor` tells the handler what was verified:
  *   { kind: 'machine', credential }                      machine caller
- *   { kind: 'mfa', userId, trustedDevice, issuedAt }     verified proof
+ *   { kind: 'mfa', userId, trustedDevice, issuedAt, method }  verified proof
+ *                                                        (method 'authenticator' or 'cookie')
  *   { kind: 'none' }                                     read, nothing required
  */
 import {
@@ -64,6 +78,7 @@ import {
   proofEpochOf,
   readCookie,
   resolveMfaSigningSecret,
+  totpProofFromClaims,
   verifyMfaProofCookies,
 } from './adminMfaProof.js';
 
@@ -120,11 +135,21 @@ async function defaultDeps() {
       if (result?.user?.id) return { user: result.user };
       return { user: null, unavailable: result?.status === 503 || result?.unavailable === true };
     },
-    /** The user's factor row: { enabled, proof_epoch } or null. Throws when it cannot tell. */
+    /**
+     * The bearer's claims, signature VERIFIED (ES256 against the project's
+     * keys), or null. Only the authenticator path reads claims.
+     */
+    async verifiedBearerClaims(req) {
+      const token = bearerValue(req);
+      if (!token) return null;
+      const { verifySupabaseJwt } = await import('./serverAuth.js');
+      return (await verifySupabaseJwt(token)) || null;
+    },
+    /** The user's factor row: { enabled, proof_epoch, updated_at } or null. Throws when it cannot tell. */
     async loadFactor(userId) {
       const { data, error } = await (await serviceDb())
         .from('user_mfa_factors')
-        .select('enabled, proof_epoch')
+        .select('enabled, proof_epoch, updated_at')
         .eq('user_id', userId)
         .maybeSingle();
       if (error) throw new Error(error.message || 'factor lookup failed');
@@ -189,6 +214,19 @@ export async function verifyAdminSecondFactor(req, userId, deps) {
   if (typeof userId !== 'string' || !userId) {
     return { ok: false, status: 401, body: { error: 'Not Authenticated', code: 'unauthorized' } };
   }
+
+  // Preferred: the authenticator app (aal2 TOTP sign-in). Any failure here
+  // falls through to the proof cookies; it never refuses on its own.
+  const authenticator = await verifyAuthenticatorSecondFactor(req, userId, d);
+  if (authenticator.ok) return authenticator;
+  if (authenticator.unavailable) {
+    return {
+      ok: false,
+      status: 503,
+      body: { error: 'Second Factor Could Not Be Checked. Try Again', code: 'mfa_unavailable' },
+    };
+  }
+
   const signing = resolveMfaSigningSecret(d.env);
   if (!signing) {
     console.warn('[adminSecondFactor] no signing secret is configured - refusing');
@@ -258,7 +296,46 @@ export async function verifyAdminSecondFactor(req, userId, deps) {
       body: { error: mfaRefusalMessage(current.code), code: 'mfa_required', requiresMfa: true },
     };
   }
-  return { ok: true, userId, trustedDevice: current.trustedDevice, issuedAt: current.issuedAt };
+  return { ok: true, userId, trustedDevice: current.trustedDevice, issuedAt: current.issuedAt, method: 'cookie' };
+}
+
+/** A factor row's last change in ms, or NaN when it has none that parses. */
+export function factorChangedAt(row) {
+  const raw = row?.updated_at;
+  if (typeof raw !== 'string' || !raw) return NaN;
+  return Date.parse(raw);
+}
+
+/**
+ * The authenticator-app proof for an ALREADY VERIFIED user id.
+ *   { ok: true, userId, trustedDevice: false, issuedAt, method: 'authenticator' }
+ *   { ok: false }                       not an authenticator proof (try the cookies)
+ *   { ok: false, unavailable: true }    an aal2 TOTP bearer, but the factor row could not be read
+ */
+export async function verifyAuthenticatorSecondFactor(req, userId, deps) {
+  const d = deps || (await defaultDeps());
+  if (typeof d.verifiedBearerClaims !== 'function') return { ok: false };
+  let claims = null;
+  try {
+    claims = await d.verifiedBearerClaims(req);
+  } catch (err) {
+    console.warn('[adminSecondFactor] bearer claims could not be verified:', err?.message || err);
+    claims = null;
+  }
+  const now = d.now();
+  const shape = totpProofFromClaims(claims, { expectedUserId: userId, now });
+  if (!shape.ok) return { ok: false };
+  let factor;
+  try {
+    factor = await d.loadFactor(userId);
+  } catch (err) {
+    console.warn('[adminSecondFactor] factor lookup failed (authenticator) - refusing:', err?.message || err);
+    return { ok: false, unavailable: true };
+  }
+  if (!factor || factor.enabled !== true) return { ok: false };
+  const proof = totpProofFromClaims(claims, { expectedUserId: userId, now, notBefore: factorChangedAt(factor) });
+  if (!proof.ok) return { ok: false };
+  return { ok: true, userId, trustedDevice: false, issuedAt: proof.verifiedAt, method: 'authenticator' };
 }
 
 /** The one switch that makes the /horses console strict. Exactly 'true'. */
@@ -387,7 +464,7 @@ export async function requirePlatformAuthoritySecondFactor(req, res, userId, dep
   }
   const proof = await verifyAdminSecondFactor(req, userId, { ...d, loadFactor: async () => factor });
   if (proof.ok) {
-    req.adminSecondFactor = { kind: 'mfa', userId, trustedDevice: proof.trustedDevice, issuedAt: proof.issuedAt };
+    req.adminSecondFactor = { kind: 'mfa', userId, trustedDevice: proof.trustedDevice, issuedAt: proof.issuedAt, method: proof.method };
     return true;
   }
   refuse(res, proof.status, proof.body);
@@ -475,6 +552,7 @@ export function withAdminSecondFactor(handler, options = {}, deps) {
       userId,
       trustedDevice: proof.trustedDevice,
       issuedAt: proof.issuedAt,
+      method: proof.method,
     };
     return handler(req, res);
   }

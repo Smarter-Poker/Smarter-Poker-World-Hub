@@ -318,6 +318,9 @@ export default function TwoFactorAuthModal({
             onKeyDown={(e) => { if (e.key === 'Escape') closeAndReset(); }}
             tabIndex={-1}
             style={{
+                // The page font (2026-12-11): the overlay sits outside the
+                // Settings container that carries it.
+                fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                 position: 'fixed',
                 top: 0,
                 left: 0,
