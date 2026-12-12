@@ -1442,6 +1442,8 @@ import './sms-code-limits-survive-code-replacement.test.mjs';
 import './sms-send-guard-refuses-pumping.test.mjs';
 // 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
 import './supabase-secret-key-is-per-app.test.mjs';
+// 2026-12-11 (security wave 2): hendonmob sync, drill-pack and the Academy assessment read as the caller; the row rules hold.
+import './caller-token-routes-keep-to-their-own-rows.test.mjs';
 // 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 // 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased
