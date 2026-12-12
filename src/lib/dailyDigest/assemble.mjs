@@ -2,6 +2,7 @@
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
+import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 
 export { SMS_ERROR_LABELS };
 
@@ -668,7 +669,7 @@ export async function loadAcademyReminder(sb, nowMs = Date.now()) {
 
 export const ACADEMY_SCORECARD_WINDOW_DAYS = 7;
 export const ACADEMY_SCORECARD_TIMEOUT_MS = 5000;
-export const ACADEMY_SCORECARD_FIRST_LESSON_ID = 'lesson-1-1-1';
+export const ACADEMY_SCORECARD_FIRST_LESSON_ID = FIRST_LESSON_ID;
 export const ACADEMY_SCORECARD_FIRST_SEAT_EVENT = 'first_seat_pressed';
 
 function wholeCount(value) {
