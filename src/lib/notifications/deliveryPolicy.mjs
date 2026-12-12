@@ -10,11 +10,15 @@ export const PLATFORM_ALERT_TITLES = Object.freeze([
   'Push Notifications Are Off', 'Money Check Failed', 'Engine Restart Storm',
   'Tables Have Stopped Dealing', 'Production Alerts Has Stopped Reading', 'Tournament Schedule Active',
 ]);
+export const OWNER_REAL_ALERT_SOURCE = 'owner-real-alert';
 export function isPlatformAlert(row = {}) {
   const type = row.type || row.event;
   return type === 'platform_admin_alert' || row.data?.audience === 'platform_admin' || OWNER_OPERATIONAL_TYPES.has(type) || ((type === 'system' || !type) && (
     PLATFORM_ALERT_TITLES.includes(row.title)
     || /^Horse Fleet (?:Alert|Recovered): /.test(String(row.title || ''))
+    // Club Arena's owner page route (fn_ca_a_real_alert_reaches_the_owner)
+    // invents its titles; its data.source is the stable marker (2026-12-01).
+    || row.data?.source === OWNER_REAL_ALERT_SOURCE
     || (row.data?.component === 'club-arena-engine' && typeof row.data?.alertname === 'string' && row.data.alertname.length > 0)
   ));
 }
