@@ -42,7 +42,7 @@ import {
   clearAssistantClientCache,
 } from '../../../src/hooks/useAssistant';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
-import { getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
+import { getFreshAccessToken } from '../../../src/lib/authUtils';
 import {
   T, F, S, R, Z, FONT, DISPLAY_FONT, DATA_FONT, card, cardCompact, btn, iconBtn, pill, numeric,
 } from '../../../src/components/sandbox/paTokens';
@@ -2994,7 +2994,7 @@ export default function LeakFinderPage() {
   const [sisterSpotsNotice, setSisterSpotsNotice] = useState(null);
 
   const handleReplaySisterSpots = useCallback(async (leak = null) => {
-    const token = getAccessToken();
+    const token = await getFreshAccessToken();
     if (!token) {
       setSisterSpotsAuthNeeded(true);
       setSisterSpotsNotice(null);
