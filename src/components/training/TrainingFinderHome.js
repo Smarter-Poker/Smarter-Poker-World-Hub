@@ -29,8 +29,14 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
   return (
     <div className={styles.home} data-training-finder="home">
       <header className={styles.hero} data-tutorial="hero">
+        {/* THE HERO IS THE PAGE'S LCP (2026-12-11). Safari decodes an image
+            marked "auto" off the paint path, so the hero arrived in under a
+            second and still painted frames later, behind the footer and header
+            art that were already marked high priority. On a busy phone that put
+            /hub/training at 2.5-3.5s against its 2.5s budget. Fetch it first and
+            decode it in the frame it arrives in. */}
         <img className={styles.heroArt} src="/images/training/finder/training-games-hero.webp"
-          width="926" height="388" alt="" loading="eager" />
+          width="926" height="388" alt="" loading="eager" fetchpriority="high" decoding="sync" />
         <div className={styles.heroCopy}>
           <h1>Training<br />Games</h1>
           <p>Find Your Next Game</p>

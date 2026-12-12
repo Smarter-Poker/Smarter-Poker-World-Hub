@@ -244,10 +244,16 @@ jobs:
 
       # Mobile performance budget: the twelve non-Social World roots and the
       # Equity Calculator at 375px against scripts/ci/mobile-budget.json.
+      # ONE PAGE LOAD AT A TIME (2026-12-11). An LCP budget is a property of
+      # one page load. With two workers on this 2-vCPU runner, beside the Next
+      # server, each route was charged for whatever the other worker's page
+      # was decoding: the same commit measured /hub/video-library at 629ms and
+      # 3408ms, and /hub/training missed at 3476ms while video-library loaded
+      # beside it. The budgets are unchanged; only the noise is removed.
       - name: Mobile performance budget (twelve World roots and the Equity Calculator)
         id: mobile_budget
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=2
+        run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=1
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}

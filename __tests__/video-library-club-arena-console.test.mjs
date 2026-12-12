@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { searchBarScrollDecision } from '../src/lib/videoLibrarySearchBarScroll.mjs';
 
 /*
  * OWNER UPDATE (Video Library, 2026-10-11) — supersedes the painted-console
@@ -156,4 +157,39 @@ test('browse index omits removed filter and study-streak frames and renders over
   }
   const onDiskFiles = readdirSync(new URL('../public/images/video-sources', import.meta.url)).sort();
   assert.deepEqual(onDiskFiles, [...referencedFiles].sort(), 'public/images/video-sources must contain only canonical referenced HD logos (zero orphaned or backup assets)');
+});
+
+test('the search bar never fights scroll anchoring (2026-12-11)', () => {
+  // A browser with scroll anchoring answers the bar's 38px collapse by moving
+  // scrollY 38px. The old rule read that as the player scrolling up, showed
+  // the bar, the browser moved scrollY back down, and it flickered forever:
+  // mobile WebKit could never click a channel avatar ("element is not stable").
+  const BAR = 38;
+  const play = (rule) => {
+    let scroll = 960, shown = true, toggles = 0, prev = scroll, prevSize = BAR;
+    // The player scrolls down 20px once, then lets go.
+    scroll += 20;
+    for (let event = 0; event < 20; event += 1) {
+      const size = shown ? BAR : 0;
+      const decision = rule({ current: scroll, previous: prev, size, previousSize: prevSize });
+      prev = scroll; prevSize = size;
+      const next = decision === 'show' ? true : decision === 'hide' ? false : shown;
+      if (next === shown) break;
+      toggles += 1; shown = next;
+      scroll += shown ? BAR : -BAR; // the browser keeps the content still
+    }
+    return { toggles, shown };
+  };
+  const oldRule = ({ current, previous }) => (current < 80 || current < previous - 3 ? 'show' : current > previous + 3 ? 'hide' : null);
+  assert.equal(play(oldRule).toggles, 20, 'the old rule never settles');
+  assert.deepEqual(play(searchBarScrollDecision), { toggles: 1, shown: false }, 'one real scroll hides it once and it stays hidden');
+
+  // The player's own scrolling still drives it, with or without anchoring.
+  assert.equal(searchBarScrollDecision({ current: 500, previous: 480, size: 38, previousSize: 38 }), 'hide');
+  assert.equal(searchBarScrollDecision({ current: 480, previous: 500, size: 0, previousSize: 0 }), 'show');
+  assert.equal(searchBarScrollDecision({ current: 40, previous: 60, size: 0, previousSize: 0 }), 'show');
+  assert.equal(searchBarScrollDecision({ current: 500, previous: 480, size: 38, previousSize: 38, focused: true }), 'show');
+  // No anchoring: the collapse moves nothing, and the next real scroll keeps its direction.
+  assert.equal(searchBarScrollDecision({ current: 510, previous: 500, size: 0, previousSize: 38 }), 'hide');
+  assert.match(SEARCH, /searchBarScrollDecision\(\{ current, previous, size, previousSize: previousFootprint, focused \}\)/);
 });

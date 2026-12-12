@@ -227,6 +227,12 @@ test('approved lobby keeps chrome controls, readable mobile text, and native acc
   const hero = finder.match(/<img[^>]+className=\{styles\.heroArt\}[^>]+src="([^"]+)"/s)?.[1];
   assert.ok(hero, 'the approved finder hero renders a real image');
   assert.ok(hub.includes('rel="preload" as="image" href="' + hero + '"'), 'preload the above-the-fold artwork');
+  // 2026-12-11: the hero is the page's LCP. WebKit painted an "auto"-decoded
+  // hero frames after it arrived, behind high-priority footer and header art.
+  const heroTag = finder.match(/<img[^>]+className=\{styles\.heroArt\}[^>]*\/>/s)?.[0] || '';
+  assert.match(heroTag, /fetchpriority="high"/, 'the LCP hero is fetched first');
+  assert.match(heroTag, /decoding="sync"/, 'the LCP hero paints in the frame it arrives in');
+  assert.ok(hub.includes('rel="preload" as="image" href="' + hero + '" fetchpriority="high"'), 'the hero preload is high priority');
   assert.equal(fs.existsSync(path.join(ROOT, 'public/__training_review_c868.html')), false);
 });
 
