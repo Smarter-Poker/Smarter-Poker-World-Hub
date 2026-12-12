@@ -1268,7 +1268,7 @@ export default function DailyTournaments() {
                                                     key={`backup-${b.id || bi}`}
                                                     type="button"
                                                     onClick={() => togglePlannedEvent(b)}
-                                                    style={{ minHeight: '36px', padding: '0 10px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(30,41,59,0.8)', color: '#e0f2fe', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                                                    style={{ minHeight: '36px', padding: '0 10px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(30,41,59,0.8)', color: '#e0f2fe', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
                                                 >
                                                     + {b.start_time || 'Later'} {b.venue_name} (${b.buy_in || 0})
                                                 </button>

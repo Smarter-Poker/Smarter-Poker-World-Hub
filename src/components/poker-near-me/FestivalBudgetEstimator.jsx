@@ -212,7 +212,7 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
               ? `$${stats.totalTripCost.toLocaleString()} Cash To Break Even`
               : 'Local Grinder Session'}
           </div>
-          <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
+          <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
             {buyinRoll >= 5000 ? 'Conservative Multi-Bullet Roll' : buyinRoll >= 2500 ? 'Balanced Weekend Stop Roll' : 'Shot-Taking Single-Bullet Roll'}
           </div>
         </div>

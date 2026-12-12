@@ -3652,22 +3652,22 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>Weekly Events</div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Weekly Events</div>
                         <div style={{ fontSize: '15px', fontWeight: 800, color: '#f8fafc' }}>{playbook.totalEvents}</div>
                       </div>
                       <div>
-                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>Nightly (5 PM+)</div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Nightly (5 PM+)</div>
                         <div style={{ fontSize: '15px', fontWeight: 800, color: '#38bdf8' }}>{playbook.nightlyCount}</div>
                       </div>
                       {playbook.highestGtd > 0 && (
                         <div>
-                          <div style={{ fontSize: '11px', color: '#94a3b8' }}>Top Weekly GTD</div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Weekly GTD</div>
                           <div style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>${playbook.highestGtd.toLocaleString()}</div>
                         </div>
                       )}
                       {playbook.bestValueDay && (
                         <div>
-                          <div style={{ fontSize: '11px', color: '#94a3b8' }}>Top Value Day</div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Value Day</div>
                           <div style={{ fontSize: '15px', fontWeight: 800, color: '#e0f2fe' }}>{playbook.bestValueDay}</div>
                         </div>
                       )}
