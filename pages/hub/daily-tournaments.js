@@ -1313,6 +1313,21 @@ export default function DailyTournaments() {
 
                     
                 </div>
+                <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
+                    <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
+                            Browse Complete State-By-State Nightly Schedules &amp; 2027 Series Hubs:
+                        </span>
+                        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 14 }}>
+                            <Link href="/daily-tournaments" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'underline' }}>
+                                U.S. Daily Tournaments By State
+                            </Link>
+                            <Link href="/poker-series/2027" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'underline' }}>
+                                2027 Major Series Schedules
+                            </Link>
+                        </span>
+                    </div>
+                </div>
                 <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
                     <SmarterAccountUnlockGate
                         variant="live-venue-intel"
