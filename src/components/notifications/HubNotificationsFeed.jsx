@@ -49,7 +49,7 @@
 
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
-import { persistNotificationReads } from '../../lib/notificationReads.mjs';
+import { persistNotificationReads, persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
 import SEOHead from '../../components/seo/SEOHead';
 import { ThumbsUp, Heart, MessageCircle, AtSign, UserPlus, UserCheck, Eye, Radio, Spade, Bell, Share2, Star, Trophy, Banknote, ShieldCheck, Users, Megaphone, Gift, TrendingUp, Zap, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/router';
@@ -112,7 +112,11 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // note 4 in the header: without it they share one realtime channel topic
     // and the loser stops receiving inserts.
     const instanceId = useId();
-    const { refreshNotifications } = useUnreadCount();
+    const {
+        notificationCount: liveNotificationCount,
+        refreshNotifications,
+        setNotificationCount: setLiveNotificationCount,
+    } = useUnreadCount();
     const feedRoot = useRef(null);
     const [menuOpen, setMenuOpen] = useState(false);
     const [notifications, setNotifications] = useState([]);
@@ -526,11 +530,15 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             notificationsRef.current = next;
             setNotifications(next);
             try { localStorage.setItem('sp-notif-cache', notificationCache(next, actor)); } catch (_) { /* storage unavailable */ }
+            if (typeof setLiveNotificationCount === 'function') {
+                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - savedIds.length));
+            }
             eventBus.emit(EventType.NOTIFICATIONS_READ, { count: savedIds.length }, 'NotificationsPage');
             busEmit.dataMutated('notifications');
             broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
             if (fresh && getAuthUser()?.id === actor) {
+                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
                 publishCount(fresh.notificationCount);
                 if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin);
             }
@@ -563,6 +571,42 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         feedRoot.current?.querySelectorAll('.unread-notification-row').forEach(el => observer.observe(el));
         return () => observer.disconnect();
     }, [notifications, loading, user?.id]);
+
+    const markAllAsRead = async () => {
+        const actor = getAuthUser()?.id;
+        if (!actor || actor !== user?.id || document.visibilityState === 'hidden') return false;
+        try {
+            await persistMarkAllNotificationsRead(await getAccessToken());
+            if (!mounted.current || getAuthUser()?.id !== actor) return false;
+            feedRequestSequence.current++;
+            paginationRef.current.loading = false;
+            setLoadingMore(false);
+            const next = notificationsRef.current.map(n => ({ ...n, read: true, is_read: true }));
+            notificationsRef.current = next;
+            setNotifications(next);
+            try {
+                localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                localStorage.setItem('sp-notif-count', '0');
+            } catch (_) { /* storage unavailable */ }
+            if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(0);
+            publishCount(0);
+            if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: 0 }, window.location.origin);
+            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: next.length, allRead: true }, 'NotificationsPage');
+            busEmit.dataMutated('notifications');
+            broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
+            const fresh = await refreshNotifications({ force: true, invalidate: true });
+            if (fresh && getAuthUser()?.id === actor) {
+                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                publishCount(fresh.notificationCount);
+                if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin);
+            }
+            return true;
+        } catch (error) {
+            console.warn('[Notifications] Mark all read failed:', error);
+            toast.error('Read Status Could Not Be Saved. Please Try Again.');
+            return false;
+        }
+    };
 
     // ═══════════════════════════════════════════════════════════════════════════
     // FRIEND REQUEST HANDLERS (SmarterPoker-style: Decline = Auto-Follow)
@@ -775,25 +819,25 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 <header className="notif-header-bar" style={{ background: C.card, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${C.border}` }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: C.text }}>Notifications</h1>
-                        {unreadCount > 0 && (
+                        {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                             <span style={{
                                 background: C.red, color: 'white', borderRadius: 12,
                                 padding: '2px 8px', fontSize: 12, fontWeight: 600
-                            }}>{unreadCount}</span>
+                            }}>{Math.max(unreadCount, liveNotificationCount || 0)}</span>
                         )}
                     </div>
-                    {unreadCount > 0 && (
+                    {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                         <button
                             onClick={async () => {
-                                const saved = await markAsRead(notificationsRef.current.filter(n => !n.read).map(n => n.id));
-                                if (saved) toast.success('These Notifications Are Marked As Read');
+                                const saved = await markAllAsRead();
+                                if (saved) toast.success('All Notifications Marked As Read');
                             }}
                             style={{
                                 background: 'transparent', border: 'none', color: C.blue,
                                 fontWeight: 600, fontSize: 14, cursor: 'pointer', padding: '4px 8px'
                             }}
                         >
-                            Mark These As Read
+                            Mark All As Read
                         </button>
                     )}
                 </header>
