@@ -813,11 +813,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         if (dateRange !== 'all') count++;
         if (selectedType !== 'all') count++;
         if (selectedRegion !== 'all') count++;
+        if (selectedState !== 'all') count++;
+        if (minGuaranteed) count++;
         if (buyinFilter !== 'all') count++;
         if (distanceFilter !== 'all') count++;
         if (liveOnly) count++;
         return count;
-    }, [searchQuery, dateRange, selectedType, selectedRegion, buyinFilter, distanceFilter, liveOnly]);
+    }, [searchQuery, dateRange, selectedType, selectedRegion, selectedState, minGuaranteed, buyinFilter, distanceFilter, liveOnly]);
 
     // ─── Favorites toggle ───
     const toggleFavorite = useCallback((tourCode, e) => {
@@ -1081,7 +1083,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 {activeFilterCount > 0 && (
                                     <button
                                         className="tours-clear-all-btn"
-                                        onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
+                                        onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setSelectedState('all'); setMinGuaranteed(''); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
                                     >
                                         Clear All ({activeFilterCount})
                                     </button>
@@ -1168,7 +1170,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                 <p>No Tours Match Your Current Filters{searchQuery ? ` for "${searchQuery}"` : ''}{dateRange !== 'all' ? ` within ${{'7d':'7 days','14d':'2 weeks','30d':'30 days','60d':'2 months','90d':'3 months','6m':'6 months','1y':'1 year'}[dateRange]}` : ''}{distanceFilter !== 'all' ? ` within ${distanceFilter} miles` : ''}.</p>
                                 <button
                                     className="tours-empty-reset"
-                                    onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
+                                    onClick={() => { setSearchQuery(''); setDateRange('all'); setSelectedType('all'); setSelectedRegion('all'); setSelectedState('all'); setMinGuaranteed(''); setBuyinFilter('all'); setDistanceFilter('all'); setLiveOnly(false); setSortBy('distance'); }}
                                 >
                                     Reset All Filters
                                 </button>

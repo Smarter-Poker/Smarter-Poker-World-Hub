@@ -697,10 +697,12 @@ export default async function handler(req, res) {
         mergedBaseVenues.push(v);
       }
     }
-    for (const cv of commanderBridge.commanderVenues || []) {
-      if (cv.venue_id != null && !seenVenueIds.has(String(cv.venue_id))) {
-        seenVenueIds.add(String(cv.venue_id));
-        mergedBaseVenues.push(cv);
+    if (!venue && !venueIdParam) {
+      for (const cv of commanderBridge.commanderVenues || []) {
+        if (cv.venue_id != null && !seenVenueIds.has(String(cv.venue_id))) {
+          seenVenueIds.add(String(cv.venue_id));
+          mergedBaseVenues.push(cv);
+        }
       }
     }
     for (const hgv of commanderBridge.homeGameVenues || []) {
@@ -999,7 +1001,7 @@ export default async function handler(req, res) {
           duplicate_rows_removed: dedupedRows,
           final_venues: venues.length,
           filtered_venues: outputVenues.length,
-          filtered_tables: outputVenues.reduce((acc, v) => acc + (Number(v.total_tables_running ?? v.tables_running ?? 0) || 0), 0),
+          filtered_tables: outputVenues.reduce((acc, v) => acc + (Number(v.tables_running_total ?? v.total_tables_running ?? v.tables_running ?? 0) || 0), 0),
           live_tables: totalLiveTables,
           published_tables: totalTablesPublished,
           data_mode: dataMode,

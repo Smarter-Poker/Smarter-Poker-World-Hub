@@ -17,7 +17,7 @@ import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
-import { fromPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { fromPokerSeriesRouteId, toPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 
 let _sb = null;
 function getSupabase() {
@@ -269,9 +269,9 @@ export default async function handler(req, res) {
       }
 
       const combinedRows = [
-        ...(tsRes.data || []).map((s) => ({ ...s, series_name: s.name || s.short_name || 'Poker Series' })),
-        ...(psRes.data || []).map((s) => ({ ...s, series_name: s.series_name || 'Poker Series' })),
-        ...fallbackPsRows.map((s) => ({ ...s, series_name: s.series_name || 'Poker Series' })),
+        ...(tsRes.data || []).map((s) => ({ ...s, route_id: s.id, series_name: s.name || s.short_name || 'Poker Series' })),
+        ...(psRes.data || []).map((s) => ({ ...s, route_id: toPokerSeriesRouteId(s.id), series_name: s.series_name || 'Poker Series' })),
+        ...fallbackPsRows.map((s) => ({ ...s, route_id: toPokerSeriesRouteId(s.id), series_name: s.series_name || 'Poker Series' })),
       ];
       const activeSeries = combinedRows.filter((s) => !s.is_suppressed);
       if (activeSeries.length === 0) {
@@ -302,7 +302,8 @@ export default async function handler(req, res) {
         })
         .map((ev, idx) => {
           const parent = seriesByUid.get(String(ev.series_uid)) || activeSeries[0];
-          const synthVenueId = Number(parent.id) || (idx + 1);
+          const parentRouteId = parent.route_id ?? parent.id;
+          const synthVenueId = Number(parentRouteId) || (idx + 1);
           const st = String(parent.state || '').trim().toUpperCase();
           const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
             ? 'America/Los_Angeles'
@@ -321,9 +322,9 @@ export default async function handler(req, res) {
             });
           }
           return {
-            id: ev.id || `series-${parent.id}-${ev.event_number || idx}`,
+            id: ev.id || `series-${parentRouteId}-${ev.event_number || idx}`,
             venue_id: synthVenueId,
-            series_id: parent.id,
+            series_id: parentRouteId,
             event_date: ev.start_date ? String(ev.start_date).slice(0, 10) : (parent.start_date ? String(parent.start_date).slice(0, 10) : null),
             start_time: ev.start_time || null,
             buy_in: ev.buy_in ?? null,
@@ -340,11 +341,18 @@ export default async function handler(req, res) {
         });
 
       // If individual events aren't published yet for a requested series, emit its parent festival entry
-      if (normalized.length === 0) {
+      if (normalized.length === 0 && rawEvts.length === 0 && (!eventFilterSet || eventFilterSet.size === 0)) {
         normalized = activeSeries
-          .filter((s) => Boolean(s.start_date))
+          .filter((s) => {
+            if (!s.start_date) return false;
+            const d = String(s.start_date).slice(0, 10);
+            if (startDate && d < startDate) return false;
+            if (endDate && d > endDate) return false;
+            return true;
+          })
           .map((parent, idx) => {
-            const synthVenueId = Number(parent.id) || (idx + 1);
+            const parentRouteId = parent.route_id ?? parent.id;
+            const synthVenueId = Number(parentRouteId) || (idx + 1);
             const st = String(parent.state || '').trim().toUpperCase();
             const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
               ? 'America/Los_Angeles'
@@ -363,9 +371,9 @@ export default async function handler(req, res) {
               });
             }
             return {
-              id: `series-parent-${parent.id}`,
+              id: `series-parent-${parentRouteId}`,
               venue_id: synthVenueId,
-              series_id: parent.id,
+              series_id: parentRouteId,
               event_date: String(parent.start_date).slice(0, 10),
               start_time: null,
               buy_in: null,
@@ -452,7 +460,7 @@ export default async function handler(req, res) {
     const { rows, error: tErr } = await readVenueTournamentRows(sb, activeIds);
     if (tErr) throw tErr;
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     const startBound = rawStart ? String(rawStart).trim() : todayIso;
     const endBound = rawEnd ? String(rawEnd).trim() : null;
     const weekdayName = dayToken && dayToken !== 'all' && dayToken !== 'today' ? dayToken : null;

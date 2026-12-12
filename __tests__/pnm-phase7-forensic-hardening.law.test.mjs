@@ -234,7 +234,7 @@ test('Phase 7 Law 6: Rate-limit/API/OG Cache-Control safety, PII-before-truncate
   // calendar-feed series mode emits /hub/series/<id> and sets no-store on 405
   const cfSrc = readRepo('pages/api/poker/calendar-feed.js');
   assert.match(cfSrc, /https:\/\/smarter\.poker\/hub\/series\/\$\{encodeURIComponent/);
-  assert.match(cfSrc, /series_id:\s*parent\.id/);
+  assert.match(cfSrc, /series_id:\s*(?:parentRouteId|parent\.id)/);
 
   // series.js filters state/minGuaranteed BEFORE slice(0, parsedLimit)
   const serSrc = readRepo('pages/api/poker/series.js');
