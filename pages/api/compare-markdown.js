@@ -349,7 +349,7 @@ const COMMERCIAL_COMPARE_MIRRORS = {
     ],
     links: [
       '- Canonical Page: https://smarter.poker/compare/best-free-poker-odds-calculators',
-      '- Free Equity Calculator: https://smarter.poker/tools/equity-calculator',
+      '- Free Odds & Equity Calculator: https://smarter.poker/tools/poker-odds-calculator',
       '- All 52 Free Poker Calculators: https://smarter.poker/tools',
     ],
   },
@@ -363,7 +363,7 @@ const COMMERCIAL_COMPARE_MIRRORS = {
     links: [
       '- Canonical Page: https://smarter.poker/compare/best-free-poker-icm-calculators',
       '- Free ICM Calculator: https://smarter.poker/tools/icm-calculator',
-      '- Free PKO Bounty Calculator: https://smarter.poker/tools/pko-bounty-calculator',
+      '- Free PKO Bounty Calculator: https://smarter.poker/tools/bounty-calculator',
     ],
   },
   'best-live-poker-room-finders': {
@@ -413,7 +413,7 @@ const COMMERCIAL_COMPARE_MIRRORS = {
     ],
     links: [
       '- Canonical Page: https://smarter.poker/compare/best-free-pko-bounty-calculators',
-      '- Free PKO Calculator: https://smarter.poker/tools/pko-bounty-calculator',
+      '- Free PKO Calculator: https://smarter.poker/tools/bounty-calculator',
       '- All 52 Free Tools: https://smarter.poker/tools',
     ],
   },
@@ -426,7 +426,7 @@ const COMMERCIAL_COMPARE_MIRRORS = {
     links: [
       '- Canonical Page: https://smarter.poker/compare/best-free-plo-trainers-and-calculators',
       '- PLO Rules & Strategy: https://smarter.poker/games/pot-limit-omaha',
-      '- Free Equity Calculator: https://smarter.poker/tools/equity-calculator',
+      '- Free Odds & Equity Calculator: https://smarter.poker/tools/poker-odds-calculator',
     ],
   },
   'best-free-poker-preflop-charts-and-range-trainers': {
