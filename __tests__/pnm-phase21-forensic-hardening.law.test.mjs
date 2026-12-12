@@ -76,6 +76,6 @@ test('Phase 21 Law 9: calendar-feed preserves namespaced poker_series route_id, 
 
     assert.match(calSrc, /route_id:\s*toPokerSeriesRouteId\(s\.id\)/, 'calendar-feed must preserve namespaced poker_series route_id');
     assert.match(calSrc, /if\s*\(normalized\.length === 0 && rawEvts\.length === 0 && \(!eventFilterSet \|\| eventFilterSet\.size === 0\)\)/, 'series parent fallback must not bypass start/end or event_ids filters');
-    assert.match(calSrc, /const todayIso = isoDateInTimeZone\(new Date\(\), PNM_DEFAULT_TIME_ZONE\);/, 'calendar-feed todayIso must use US poker day timezone');
+    assert.match(calSrc, /const todayIso = new Date\(\)\.toLocaleDateString\('en-CA',\s*\{\s*timeZone:\s*'America\/Chicago'\s*\}\);/, 'calendar-feed todayIso must use US poker day timezone');
     assert.match(ogSrc, /\.slice\(0,\s*600\)\s*\n\s*\.split\('\|'\)\s*\n\s*\.slice\(0,\s*12\)/, 'plan-card OG must bound events query string before split');
 });

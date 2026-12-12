@@ -18,7 +18,6 @@ import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs'
 import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { fromPokerSeriesRouteId, toPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
-import { isoDateInTimeZone, PNM_DEFAULT_TIME_ZONE } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 let _sb = null;
 function getSupabase() {
@@ -461,7 +460,7 @@ export default async function handler(req, res) {
     const { rows, error: tErr } = await readVenueTournamentRows(sb, activeIds);
     if (tErr) throw tErr;
 
-    const todayIso = isoDateInTimeZone(new Date(), PNM_DEFAULT_TIME_ZONE);
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     const startBound = rawStart ? String(rawStart).trim() : todayIso;
     const endBound = rawEnd ? String(rawEnd).trim() : null;
     const weekdayName = dayToken && dayToken !== 'all' && dayToken !== 'today' ? dayToken : null;
