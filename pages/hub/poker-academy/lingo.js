@@ -35,6 +35,7 @@ import {
   resolveLingoDrillShortcut,
   revealDrillCard,
 } from '../../../src/lib/academy/lingoDrill.mjs';
+import { hasOpenModalDialog } from '../../../src/lib/academy/readerShortcuts.mjs';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
 import { ACADEMY_LINGO, LINGO_CATEGORIES, rankLingoResults } from '../../../src/content/academy/lingo';
 import {
@@ -60,6 +61,7 @@ export default function PokerAcademyBilingualLingoPage({
 
   const masteredSlugsRef = useRef([]);
   masteredSlugsRef.current = masteredSlugs;
+  const drillPanelRef = useRef(null);
   const masteredSet = useMemo(() => new Set(masteredSlugs), [masteredSlugs]);
 
   const categoryDeck = useMemo(
@@ -154,9 +156,15 @@ export default function PokerAcademyBilingualLingoPage({
   }, []);
 
   useEffect(() => {
+    if (viewMode === 'drill') {
+      drillPanelRef.current?.focus?.({ preventScroll: true });
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
     if (viewMode !== 'drill') return undefined;
     const onKeyDown = (event) => {
-      const modalOpen = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+      const modalOpen = hasOpenModalDialog();
       const card = drillState.currentCard;
       const action = resolveLingoDrillShortcut(event, {
         revealed: drillState.revealed,
@@ -547,6 +555,8 @@ export default function PokerAcademyBilingualLingoPage({
 
             {viewMode === 'drill' ? (
               <div
+                ref={drillPanelRef}
+                tabIndex={-1}
                 data-lingo-flashcard-drill="true"
                 style={{
                   padding: '18px 16px',
