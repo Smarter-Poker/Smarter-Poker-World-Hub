@@ -9,6 +9,91 @@
  */
 
 export const DEFAULT_POKER_AVATAR = '/avatars/table/free_ninja.webp';
+export const DEFAULT_POKER_AVATAR_PERSISTED = '/avatars/table/free_ninja@2x.webp';
+
+const MAX_AVATAR_URL_LENGTH = 2048;
+const SAFE_RELATIVE_AVATAR_RE = /^\/avatars\/(?:free|vip|table)\/[A-Za-z0-9._@-]+\.(?:webp|png|jpg|jpeg)$/i;
+const UNSAFE_URL_CHARS_RE = /[\u0000-\u001F\u007F\s'"()<>\\]/;
+const IPV4_LITERAL_RE = /^\d+(?:\.\d+)*$/;
+const PRIVATE_OR_LOCAL_HOST_RE = /(?:^|\.)(?:localhost|local|internal|arpa|home\.arpa)$/i;
+
+/**
+ * Strict server-side sanitizer for profile avatar URLs persisted under
+ * service_role (where DB trigger fn_validate_home_url_fields bypasses checks).
+ * Accepts only known relative /avatars/(free|vip|table)/* image assets or
+ * public https:// URLs on DNS hostnames (no credentials, IP literals,
+ * localhost/internal hosts, control/whitespace/CSS-breaking characters, or
+ * unsafe schemes). Never throws on non-string inputs.
+ */
+export function sanitizeProfileAvatarUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > MAX_AVATAR_URL_LENGTH) return null;
+    if (UNSAFE_URL_CHARS_RE.test(trimmed)) return null;
+    if (SAFE_RELATIVE_AVATAR_RE.test(trimmed) && !trimmed.includes('..')) {
+        return trimmed;
+    }
+    if (!trimmed.startsWith('https://')) return null;
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return null;
+    }
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = (parsed.hostname || '').toLowerCase().replace(/\.+$/, '');
+    if (!host || !host.includes('.')) return null;
+    if (host.startsWith('[') || host.includes(':')) return null;
+    if (IPV4_LITERAL_RE.test(host)) return null;
+    if (PRIVATE_OR_LOCAL_HOST_RE.test(host)) return null;
+    return trimmed;
+}
+
+/**
+ * Resolve the initial profile avatar_url at birth, preferring server-verified
+ * authUser.user_metadata over caller-supplied body fields, strictly sanitized
+ * through sanitizeProfileAvatarUrl, and falling back to Shadow Ninja.
+ */
+export function resolveBirthAvatarUrl({ authUser, bodyAvatarUrl, bodyMetadata } = {}) {
+    const verifiedMeta =
+        authUser && typeof authUser.user_metadata === 'object' && authUser.user_metadata !== null
+            ? authUser.user_metadata
+            : null;
+    const clientMeta =
+        bodyMetadata && typeof bodyMetadata === 'object' && !Array.isArray(bodyMetadata)
+            ? bodyMetadata
+            : null;
+    const candidates = [
+        verifiedMeta?.avatar_url,
+        verifiedMeta?.picture,
+        bodyAvatarUrl,
+        clientMeta?.avatar_url,
+        clientMeta?.picture,
+    ];
+    for (const candidate of candidates) {
+        const safe = sanitizeProfileAvatarUrl(candidate);
+        if (safe) return safe;
+    }
+    return DEFAULT_POKER_AVATAR_PERSISTED;
+}
+
+/**
+ * Loop-safe `onError` handler for player avatar `<img>` elements: swaps any
+ * broken image once to Shadow Ninja instead of leaving a broken icon or letter.
+ */
+export function handleAvatarImageError(event) {
+    const img = event?.currentTarget || event?.target;
+    if (!img || typeof img !== 'object') return;
+    if (img.dataset?.avatarFallbackApplied === '1') {
+        img.onerror = null;
+        return;
+    }
+    if (img.dataset) img.dataset.avatarFallbackApplied = '1';
+    if (img.getAttribute?.('src') !== DEFAULT_POKER_AVATAR) {
+        img.src = DEFAULT_POKER_AVATAR;
+    }
+}
 
 /**
  * Returns true for legacy generated letter/monogram data:image/svg+xml avatars

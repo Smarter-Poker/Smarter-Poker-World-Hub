@@ -3,6 +3,7 @@
  * desktop. Decline and Accept are 72px targets above the home indicator.
  */
 import { Phone, PhoneOff, Video } from 'lucide-react';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 export default function IncomingCallScreen({ call, onAccept, onDecline }) {
     const isVideo = call.callType === 'video';
@@ -20,11 +21,15 @@ export default function IncomingCallScreen({ call, onAccept, onDecline }) {
             <div style={{ textAlign: 'center', width: '100%', maxWidth: 420 }}>
                 <div style={{
                     width: 132, height: 132, borderRadius: '50%', margin: '0 auto 24px',
-                    background: call.peer?.avatar ? `url(${JSON.stringify(call.peer.avatar)}) center/cover` : 'linear-gradient(135deg, #1877F2 0%, #0a3d8f 100%)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 52, fontWeight: 700,
+                    overflow: 'hidden', background: '#1a1a2e',
                     animation: 'sp-ring 1.6s ease-in-out infinite',
                 }} aria-hidden="true">
-                    {!call.peer?.avatar && name.slice(0, 1).toUpperCase()}
+                    <img
+                        src={resolveAvatarDisplay(call.peer?.avatar, name)}
+                        alt=""
+                        onError={handleAvatarImageError}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
                 </div>
                 <div style={{ fontSize: 28, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
                 <div style={{ fontSize: 16, opacity: 0.8, marginTop: 8 }}>Incoming {isVideo ? 'Video' : 'Voice'} Call</div>

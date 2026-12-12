@@ -1,42 +1,25 @@
 import React from 'react';
 import { defaultTheme } from './MessengerTheme';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 export function Avatar({ src, name, size = 40, online, showOnline = true, theme: C = defaultTheme }) {
-    const initials = name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
-    const colors = ['#1877F2', '#42B72A', '#F02849', '#8B5CF6', '#F59E0B', '#EC4899'];
-    const bgColor = colors[name?.charCodeAt(0) % colors.length || 0];
+    const resolvedSrc = resolveAvatarDisplay(src, name);
 
     return (
         <div style={{ position: 'relative', flexShrink: 0 }}>
-            {src ? (
-                <img
-                    src={src}
-                    alt={name}
-                    style={{
-                        width: size,
-                        height: size,
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                    }}
-                    loading="lazy" />
-            ) : (
-                <div
-                    style={{
-                        width: size,
-                        height: size,
-                        borderRadius: '50%',
-                        background: bgColor,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white',
-                        fontWeight: 600,
-                        fontSize: size * 0.4,
-                    }}
-                >
-                    {initials}
-                </div>
-            )}
+            <img
+                src={resolvedSrc}
+                alt={name || 'Player'}
+                onError={handleAvatarImageError}
+                style={{
+                    width: size,
+                    height: size,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    background: '#1a1a2e',
+                }}
+                loading="lazy"
+            />
             {showOnline && (
                 <div
                     style={{

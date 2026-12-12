@@ -24,6 +24,7 @@ import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/session
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { TrainingConsoleSkeleton } from '../../../src/components/training/console/TrainingConsoleStates';
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 // TRAIN-WIRE-EMPTY-2b — adoption: shared empty-state primitive
 
 
@@ -61,7 +62,6 @@ function FlameSvg({ size })    { return <_Svg size={size}><path d="M8.5 14.5A2.5
 function TrophySvg({ size })   { return <_Svg size={size}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></_Svg>; }
 function StarSvg({ size })     { return <_Svg size={size}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></_Svg>; }
 function ChartSvg({ size })    { return <_Svg size={size}><line x1="3" y1="21" x2="21" y2="21"/><rect x="5" y="13" width="3" height="7"/><rect x="10" y="8" width="3" height="12"/><rect x="15" y="4" width="3" height="16"/></_Svg>; }
-function UserSvg({ size })     { return <_Svg size={size}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></_Svg>; }
 function EventIcon({ kind, size=10 }) {
   switch (kind) {
     case 'target': return <TargetSvg size={size}/>;
@@ -186,8 +186,13 @@ function FeedItem({ item }) {
     >
       {/* Avatar */}
       <span className={sd.avatar} aria-hidden>
-        {/* TRAIN-FEED-A11Y-1: SVG user */}
-        {item.isYou ? <UserSvg size={18} /> : item.user.charAt(0)}
+        <img
+          src={resolveAvatarDisplay(item.avatarUrl || item.avatar_url, item.user)}
+          alt=""
+          onError={handleAvatarImageError}
+          style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+          loading="lazy"
+        />
       </span>
 
       {/* Content */}

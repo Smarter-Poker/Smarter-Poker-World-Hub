@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import PlayingCard from '../poker/PlayingCard';
 import { triggerHaptic } from '../../state/userPreferences';
 import { supabase } from '../../lib/supabase';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const METAL = {
   bg: '#0d1117',
@@ -175,11 +176,12 @@ const WinnersTab = ({ winners }) => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                {w.loserAvatar ? (
-                  <img src={w.loserAvatar} style={STYLES.avatar} alt="Avatar" />
-                ) : (
-                  <div style={STYLES.avatar}>{w.loserName.charAt(0)}</div>
-                )}
+                <img
+                  src={resolveAvatarDisplay(w.loserAvatar, w.loserName)}
+                  style={STYLES.avatar}
+                  alt={w.loserName || 'Avatar'}
+                  onError={handleAvatarImageError}
+                />
                 <div>
                   <div style={{ fontSize: '18px', fontWeight: 700, color: METAL.text }}>{capitalizeWords(w.loserName)}</div>
                   <div style={{ fontSize: '13px', color: METAL.textMuted }}>
@@ -222,11 +224,12 @@ const WinnersTab = ({ winners }) => {
                 <div style={{ marginBottom: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      {w.winnerAvatar ? (
-                        <img src={w.winnerAvatar} style={{...STYLES.avatar, width: '24px', height: '24px', fontSize: '12px'}} alt="Avatar" />
-                      ) : (
-                        <div style={{...STYLES.avatar, width: '24px', height: '24px', fontSize: '12px'}}>{w.winnerName.charAt(0)}</div>
-                      )}
+                      <img
+                        src={resolveAvatarDisplay(w.winnerAvatar, w.winnerName)}
+                        style={{ ...STYLES.avatar, width: '24px', height: '24px', fontSize: '12px' }}
+                        alt={w.winnerName || 'Avatar'}
+                        onError={handleAvatarImageError}
+                      />
                       <span style={{ color: METAL.text, fontWeight: 700 }}>{capitalizeWords(w.winnerName)} (Hand Winner)</span>
                     </div>
                     <span style={{ color: METAL.textMuted }}>{capitalizeWords(w.winnerHand)} - {winnerPayout}</span>

@@ -18,6 +18,7 @@
  * CallProvider; this screen only reports what it sees in the room.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import {
     LiveKitRoom,
     RoomAudioRenderer,
@@ -41,16 +42,20 @@ function initials(name) {
 }
 
 function PeerPortrait({ peer, size = 128, pulse = false }) {
+    const portraitSrc = resolveAvatarDisplay(peer?.avatar, peer?.name);
     return (
         <div style={{
             width: size, height: size, borderRadius: '50%', margin: '0 auto',
-            background: peer?.avatar ? `url(${JSON.stringify(peer.avatar)}) center/cover` : 'linear-gradient(135deg, #1877F2 0%, #0a3d8f 100%)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'white', fontSize: Math.round(size * 0.4), fontWeight: 700,
+            overflow: 'hidden', background: '#1a1a2e',
             boxShadow: '0 0 0 4px rgba(24,119,242,0.35), 0 0 40px rgba(24,119,242,0.35)',
             animation: pulse ? 'sp-call-pulse 1.6s ease-in-out infinite' : 'none',
         }} aria-hidden="true">
-            {!peer?.avatar && initials(peer?.name)}
+            <img
+                src={portraitSrc}
+                alt=""
+                onError={handleAvatarImageError}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
         </div>
     );
 }

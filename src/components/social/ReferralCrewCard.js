@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const T = {
     bg: '#0a0a0a',
@@ -205,17 +206,12 @@ export default function ReferralCrewCard() {
                                     background: 'linear-gradient(135deg, #4facfe, #00f2fe)',
                                     overflow: 'hidden', flexShrink: 0,
                                 }}>
-                                    {ref.referredUser?.avatar_url ? (
-                                        <img src={ref.referredUser.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                    ) : (
-                                        <div style={{
-                                            width: '100%', height: '100%', display: 'flex',
-                                            alignItems: 'center', justifyContent: 'center',
-                                            fontSize: 10, fontWeight: 800, color: '#000',
-                                        }}>
-                                            {(ref.referredUser?.username || '?').charAt(0).toUpperCase()}
-                                        </div>
-                                    )}
+                                    <img
+                                        src={resolveAvatarDisplay(ref.referredUser?.avatar_url, ref.referredUser?.username)}
+                                        alt=""
+                                        onError={handleAvatarImageError}
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    />
                                 </div>
                                 <span style={{ color: T.text, fontSize: 13, fontWeight: 600, flex: 1 }}>
                                     {ref.referredUser?.username || 'Player'}

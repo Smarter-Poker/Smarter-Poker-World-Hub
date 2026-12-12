@@ -28,6 +28,7 @@ import useSWR, { useSWRConfig } from 'swr';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 // CATEGORIES
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -313,8 +314,14 @@ export default function CommunityLeaderboardPage() {
                   data-tone={entry.isYou ? 'ice' : undefined}
                 >
                   <span className={sd.rankNumber}>{entry.rank}</span>
-                  <span className={sd.avatar} style={{ background: entry.avatarColor }} aria-hidden>
-                    {entry.name.charAt(0)}
+                  <span className={sd.avatar} aria-hidden>
+                    <img
+                      src={resolveAvatarDisplay(entry.avatarUrl || entry.avatar_url, entry.name)}
+                      alt=""
+                      onError={handleAvatarImageError}
+                      style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+                      loading="lazy"
+                    />
                   </span>
                   <span className={sd.rankIdentity}>
                     <span className={`${sd.title} ${entry.isYou ? sd.ice : ''}`}>{entry.name}</span>

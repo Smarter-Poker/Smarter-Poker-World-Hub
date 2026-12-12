@@ -22,6 +22,8 @@ function getSb() {
   return _sb;
 }
 
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/resolveAvatarDisplay';
+
 const C = {
   bg: '#050810', card: 'rgba(15,23,42,.65)', border: 'rgba(148,163,184,.12)',
   text: '#e2e8f0', textSec: '#94a3b8', textMuted: '#475569',
@@ -30,12 +32,13 @@ const C = {
 };
 
 function Avatar({ src, name, size = 80 }) {
-  const initials = (name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-  if (src) return <img src={src} alt={name} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,255,255,.1)' }} />;
   return (
-    <div style={{ width: size, height: size, borderRadius: '50%', background: 'linear-gradient(135deg,#8b5cf6,#06b6d4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: size / 3, border: '3px solid rgba(255,255,255,.1)' }}>
-      {initials}
-    </div>
+    <img
+      src={resolveAvatarDisplay(src, name)}
+      alt={name || 'Player'}
+      onError={handleAvatarImageError}
+      style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', border: '3px solid rgba(255,255,255,.1)', background: '#1a1a2e' }}
+    />
   );
 }
 

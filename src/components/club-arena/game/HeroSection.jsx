@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { getCardImagePath } from '../../../lib/CardAssets';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../lib/resolveAvatarDisplay';
 
 const HAND_STRENGTH_COLORS = {
   'Royal Flush': '#f59e0b',
@@ -49,13 +50,12 @@ export default function HeroSection({
         }`}
         style={isMyTurn ? { animation: 'hero-pulse 2s ease-in-out infinite' } : {}}
       >
-        {avatarUrl ? (
-          <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-indigo-600 to-purple-800 flex items-center justify-center text-white font-bold text-xl">
-            {name.charAt(0).toUpperCase()}
-          </div>
-        )}
+        <img
+          src={resolveAvatarDisplay(avatarUrl, name)}
+          alt={name || 'Player'}
+          onError={handleAvatarImageError}
+          className="w-full h-full object-cover"
+        />
       </div>
 
       {/* Hole cards */}
