@@ -1324,17 +1324,23 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                 const href = series.id ? '/hub/series/' + series.id : null;
                                                 const label = cleanHtml(series.name || series.series_name || 'Poker Series');
                                                 const where = [series.city, series.state].filter(Boolean).join(', ');
+                                                const metaParts = [
+                                                    where || null,
+                                                    Number(series.events_count || series.total_events) > 0 ? `${series.events_count || series.total_events} Events` : null,
+                                                    Number(series.total_guaranteed || series.main_event_guaranteed) > 0 ? `$${Number(series.total_guaranteed || series.main_event_guaranteed).toLocaleString()} GTD` : null,
+                                                    Number(series.main_event_buyin) > 0 ? `$${Number(series.main_event_buyin).toLocaleString()} Main` : null,
+                                                ].filter(Boolean).join(' · ');
                                                 return (
                                                     <li key={series.series_uid || series.id || 'idx-' + idx}>
                                                         {href ? (
                                                             <Link href={href} className="series-more__link">
                                                                 <span className="series-more__name">{label}</span>
-                                                                {where && <span className="series-more__where">{where}</span>}
+                                                                {metaParts && <span className="series-more__where" data-testid="series-more-meta">{metaParts}</span>}
                                                             </Link>
                                                         ) : (
                                                             <span className="series-more__link">
                                                                 <span className="series-more__name">{label}</span>
-                                                                {where && <span className="series-more__where">{where}</span>}
+                                                                {metaParts && <span className="series-more__where" data-testid="series-more-meta">{metaParts}</span>}
                                                             </span>
                                                         )}
                                                     </li>

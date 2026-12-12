@@ -2308,12 +2308,26 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         game = game_from(gm.group(1).strip() if gm else (tname or (raw_tname if bare_game_title else "NLH")))
 
         # Days — <li class="active">Mon</li> etc (exact class token so "inactive" never matches)
+        # Map captured weekday text rather than positional index so Sun..Sat ordering never shifts days.
+        _PA_DAY_MAP = {
+            "mon": "Monday", "monday": "Monday",
+            "tue": "Tuesday", "tues": "Tuesday", "tuesday": "Tuesday",
+            "wed": "Wednesday", "wednesday": "Wednesday",
+            "thu": "Thursday", "thur": "Thursday", "thurs": "Thursday", "thursday": "Thursday",
+            "fri": "Friday", "friday": "Friday",
+            "sat": "Saturday", "saturday": "Saturday",
+            "sun": "Sunday", "sunday": "Sunday",
+        }
         active = _PA_DAYS[:]
         dm = re.search(r'class="days"[^>]*>(.*?)(?:</ul>|</div>)', block, re.DOTALL)
         if dm:
             items = re.findall(r'<li[^>]*class="([^"]*)"[^>]*>\s*(\w+)\s*</li>', dm.group(1))
             if items:
-                active = [_PA_DAYS[i] for i, (cls, _) in enumerate(items) if i < 7 and "active" in cls.split()]
+                active = [
+                    _PA_DAY_MAP.get(lbl.strip().lower(), _PA_DAYS[i])
+                    for i, (cls, lbl) in enumerate(items)
+                    if i < 7 and "active" in cls.split()
+                ]
                 if not active:
                     continue
 
@@ -4598,7 +4612,7 @@ def load_venues(batch_num: int = 0) -> list | None:
     # permanently locked out 103 venues (WinStar, Choctaw, River Spirit,
     # Live! Philadelphia…). Unproven venues now get a retry every
     # RETRY_UNPROVEN_DAYS instead of never.
-    RETRY_UNPROVEN_DAYS = 14
+    RETRY_UNPROVEN_DAYS = 5
     # NB: strftime-Z, not isoformat() — the "+00:00" offset breaks the raw
     # PostgREST querystring ("+" decodes to a space → HTTP 400).
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETRY_UNPROVEN_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -6040,6 +6054,16 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
 
         # Flush remaining (tail chunk, or the finished venues before a stop)
         flush_buffer()
+
+        # Run a bounded post-cycle PokerAtlas detail-page enrichment pass so
+        # starting_stack, level_duration_minutes, late_registration, and
+        # structure_sheet_url populate automatically without manual --enrich runs.
+        if not stopped_by_signal:
+            try:
+                log("  Starting automatic post-cycle tournament detail enrichment pass...")
+                run_enrichment_pass(session_mgr)
+            except Exception as enrich_err:
+                log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
 
         try: session_mgr.disconnect()
         except Exception: pass

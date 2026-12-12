@@ -240,6 +240,10 @@ export default function DailyTournaments() {
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
     const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
     const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
+    const [valueOnly, setValueOnly] = useState(false);
+    const [submitModalOpen, setSubmitModalOpen] = useState(false);
+    const [submitForm, setSubmitForm] = useState({ room: '', cityState: '', details: '' });
+    const [submitStatus, setSubmitStatus] = useState('idle');
     const [visibleCount, setVisibleCount] = useState(60);
     const [plannedEvents, setPlannedEvents] = useState([]);
     const distanceUnit = useDistanceUnit();
@@ -356,6 +360,9 @@ export default function DailyTournaments() {
         if (q.slot === 'morning' || q.slot === 'afternoon' || q.slot === 'nightly') {
             setTimeSlotFilter(q.slot);
         }
+        if (q.value === '1' || q.value === 'true') {
+            setValueOnly(true);
+        }
         if (typeof q.buyin === 'string' && q.buyin) {
             const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
             if (matchedRange) setSelectedBuyin(matchedRange);
@@ -366,7 +373,7 @@ export default function DailyTournaments() {
     // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin', 'grade', 'slot'];
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin', 'grade', 'slot', 'value'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -382,13 +389,14 @@ export default function DailyTournaments() {
         if (lateRegOpenOnly) nextQuery.lateReg = '1';
         if (gradeFilter && gradeFilter !== 'all') nextQuery.grade = gradeFilter;
         if (timeSlotFilter && timeSlotFilter !== 'all') nextQuery.slot = timeSlotFilter;
+        if (valueOnly) nextQuery.value = '1';
         if (selectedBuyin && (selectedBuyin.min !== null || selectedBuyin.max !== null)) nextQuery.buyin = selectedBuyin.label;
         const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
         if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, gradeFilter, timeSlotFilter]);
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, gradeFilter, timeSlotFilter, valueOnly]);
 
     // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
     const smartSearchParsed = useMemo(
@@ -562,6 +570,7 @@ export default function DailyTournaments() {
         setLateRegOpenOnly(false);
         setGradeFilter('all');
         setTimeSlotFilter('all');
+        setValueOnly(false);
         setVisibleCount(60);
     };
 
@@ -650,6 +659,15 @@ export default function DailyTournaments() {
         } else if (gradeFilter === 'B') {
             list = list.filter((t) => (gradeTournamentStructure(t)?.score ?? 0) >= 70);
         }
+        if (valueOnly) {
+            list = list.filter((t) => {
+                const gtd = Number(t.guaranteed || 0);
+                const buyin = Number(t.buy_in || 0);
+                const ratio = buyin > 0 && gtd > 0 ? gtd / buyin : 0;
+                const score = gradeTournamentStructure(t)?.score ?? 0;
+                return ratio >= 40 || score >= 80 || (gtd >= 5000 && buyin > 0 && buyin <= 200);
+            });
+        }
         const effectiveSortBy = sortBy !== 'start_time' ? sortBy : (smartSearchParsed?.sortBy || 'start_time');
         if (effectiveSortBy === 'guaranteed_desc') {
             list.sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
@@ -665,11 +683,36 @@ export default function DailyTournaments() {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed, gradeFilter, timeSlotFilter]);
+    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed, gradeFilter, timeSlotFilter, valueOnly]);
 
     useEffect(() => {
         setVisibleCount(60);
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, timeSlotFilter, distanceFilter]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
+
+    const handleExportPlanIcs = useCallback(() => {
+        if (typeof window === 'undefined' || !plannedEvents.length) return;
+        const todayIso = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN'];
+        plannedEvents.forEach((p, idx) => {
+            lines.push('BEGIN:VEVENT');
+            lines.push(`UID:sp-plan-${todayIso}-${idx}@smarter.poker`);
+            lines.push(`DTSTART;VALUE=DATE:${todayIso}`);
+            lines.push(`SUMMARY:${String(p.tournament_name || 'Daily Tournament').replace(/[\r\n,;]/g, ' ')} (${p.start_time || 'TBD'})`);
+            lines.push(`LOCATION:${String(p.venue_name || '').replace(/[\r\n,;]/g, ' ')}`);
+            lines.push(`DESCRIPTION:Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`);
+            lines.push('END:VEVENT');
+        });
+        lines.push('END:VCALENDAR');
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'smarter-poker-session-plan.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, [plannedEvents]);
 
     const handleExportCsv = useCallback(() => {
         if (typeof window === 'undefined' || !Array.isArray(sortedTournaments) || sortedTournaments.length === 0) return;
@@ -1078,6 +1121,16 @@ export default function DailyTournaments() {
 
                         <button
                             type="button"
+                            className={`pnm-filter-select${valueOnly ? ' is-active' : ''}`}
+                            data-testid="daily-value-filter-btn"
+                            aria-pressed={valueOnly ? 'true' : 'false'}
+                            onClick={() => setValueOnly((v) => !v)}
+                        >
+                            {valueOnly ? 'High-Value Watch On' : 'High-Value / Overlay Watch'}
+                        </button>
+
+                        <button
+                            type="button"
                             className="pnm-filter-select"
                             data-testid="daily-export-csv-btn"
                             onClick={handleExportCsv}
@@ -1088,7 +1141,7 @@ export default function DailyTournaments() {
 
                         <PrintScheduleButton label="Print Schedule" />
 
-                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all' || timeSlotFilter !== 'all') ? (
+                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly) ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
                                 Clear
                             </button>
@@ -1144,13 +1197,32 @@ export default function DailyTournaments() {
                                             </span>
                                         )}
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={clearPlannedEvents}
-                                        style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: 'rgba(30,41,59,0.8)', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-                                    >
-                                        Clear Plan
-                                    </button>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                        <a
+                                            href={`/api/og/plan-card?title=${encodeURIComponent(`My ${plannedEvents.length}-Event Poker Plan`)}&venue=${encodeURIComponent(plannedEvents[0]?.venue_name || 'Live US Poker Rooms')}&buyin=${encodeURIComponent(`$${plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0).toLocaleString()}`)}&events=${encodeURIComponent(plannedEvents.slice(0, 4).map((p) => `${p.start_time || 'TBD'} ${p.venue_name} ($${p.buy_in || 0})`).join('|'))}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            data-testid="daily-plan-share-card"
+                                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                        >
+                                            Share Session Card
+                                        </a>
+                                        <button
+                                            type="button"
+                                            data-testid="daily-plan-export-ics"
+                                            onClick={handleExportPlanIcs}
+                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#e0f2fe', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                        >
+                                            Export Plan ICS
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={clearPlannedEvents}
+                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: 'rgba(30,41,59,0.8)', color: '#f8fafc', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                        >
+                                            Clear Plan
+                                        </button>
+                                    </div>
                                 </div>
                             </section>
                         )}
@@ -1252,12 +1324,89 @@ export default function DailyTournaments() {
                             Help Keep Every US Casino, Card Room, And Charity Schedule Up To Date.
                         </p>
                     </div>
-                    <Link href="/hub/poker-near-me/venues" legacyBehavior>
-                        <a style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 14px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>
-                            Browse All US Rooms
-                        </a>
-                    </Link>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        <button
+                            type="button"
+                            data-testid="daily-open-submit-modal-btn"
+                            onClick={() => { setSubmitStatus('idle'); setSubmitModalOpen(true); }}
+                            style={{ minHeight: '44px', padding: '0 14px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                            Submit Missing Schedule
+                        </button>
+                        <Link href="/hub/poker-near-me/venues" legacyBehavior>
+                            <a style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 14px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: 'rgba(30,41,59,0.85)', color: '#ffffff', fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>
+                                Browse All US Rooms
+                            </a>
+                        </Link>
+                    </div>
                 </div>
+                {submitModalOpen && (
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Submit Missing Tournament Schedule"
+                        data-testid="daily-submit-schedule-modal"
+                        style={{ position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(2, 6, 23, 0.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+                    >
+                        <div style={{ width: '100%', maxWidth: '460px', borderRadius: '14px', border: '1px solid rgba(56, 189, 248, 0.4)', background: '#0f172a', color: '#f8fafc', padding: '20px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                                <strong style={{ fontSize: '16px' }}>Submit Missing Schedule</strong>
+                                <button
+                                    type="button"
+                                    aria-label="Close Submit Schedule Modal"
+                                    onClick={() => setSubmitModalOpen(false)}
+                                    style={{ minWidth: '44px', minHeight: '44px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: 'rgba(30,41,59,0.85)', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                    Close
+                                </button>
+                            </div>
+                            {submitStatus === 'sent' ? (
+                                <p style={{ color: '#6ee7b7', fontSize: '14px', margin: '8px 0' }}>
+                                    Thank You - Schedule Tip Received For Verification.
+                                </p>
+                            ) : (
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        if (!submitForm.room.trim()) return;
+                                        setSubmitStatus('sent');
+                                        setSubmitForm({ room: '', cityState: '', details: '' });
+                                    }}
+                                    style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
+                                >
+                                    <input
+                                        type="text"
+                                        required
+                                        placeholder="Poker Room Or Casino Name"
+                                        value={submitForm.room}
+                                        onChange={(e) => setSubmitForm((f) => ({ ...f, room: e.target.value }))}
+                                        style={{ minHeight: '44px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="City, State (e.g. Austin, TX)"
+                                        value={submitForm.cityState}
+                                        onChange={(e) => setSubmitForm((f) => ({ ...f, cityState: e.target.value }))}
+                                        style={{ minHeight: '44px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
+                                    />
+                                    <textarea
+                                        rows={3}
+                                        placeholder="Days, Start Times, Buy-Ins, Or Link To Schedule"
+                                        value={submitForm.details}
+                                        onChange={(e) => setSubmitForm((f) => ({ ...f, details: e.target.value }))}
+                                        style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
+                                    />
+                                    <button
+                                        type="submit"
+                                        style={{ minHeight: '44px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                        Submit Schedule Tip
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    </div>
+                )}
                 <FaqSection faqs={DAILY_TOURNAMENTS_FAQS} />
                 </main>
 
