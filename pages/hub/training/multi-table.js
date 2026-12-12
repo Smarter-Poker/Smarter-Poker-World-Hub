@@ -23,6 +23,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import PokerSoundManager from '../../../src/components/poker/PokerSoundManager';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import tp from '../../../src/styles/training/training-play.module.css';
 function computePaneSpatialPan(paneIndex, totalTables) {
   const count = Math.max(1, Number(totalTables) || 1);
@@ -111,6 +112,9 @@ export default function MultiTablePage() {
   // rest. Clicking a table makes it the owner; the first table owns it on load
   // so the keyboard works before the player has clicked anything.
   const [focusedGameId, setFocusedGameId] = useState(null);
+  const [autoAdvancePane, setAutoAdvancePane] = useState(true);
+  const [sessionStartedAt, setSessionStartedAt] = useState(null);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
   const [tableStates, setTableStates] = useState({});
   const tableStatesRef = React.useRef({});
   const liveTableTallyRef = React.useRef({});
@@ -279,6 +283,29 @@ export default function MultiTablePage() {
   const activeGameId =
     focusedGameId && visibleGames.includes(focusedGameId) ? focusedGameId : visibleGames[0];
 
+  const activeTableIndex = useMemo(() => {
+    const idx = visibleGames.indexOf(activeGameId);
+    return idx >= 0 ? idx + 1 : 1;
+  }, [visibleGames, activeGameId]);
+
+  const liveTickerStats = useMemo(() => {
+    const answered = Math.max(0, Number(combinedStats.totalHands) || 0);
+    const correct = Math.max(0, Number(combinedStats.totalCorrect) || 0);
+    const accuracyPct = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+    const elapsedMs = sessionStartedAt ? Math.max(60000, Math.max(nowTickMs, sessionStartedAt) - sessionStartedAt) : 60000;
+    const handsPerHour = answered > 0 ? Math.round(answered / (elapsedMs / 3600000)) : 0;
+    return { answered, accuracyPct, handsPerHour };
+  }, [combinedStats.totalHands, combinedStats.totalCorrect, sessionStartedAt, nowTickMs]);
+
+  useEffect(() => {
+    if (!isStarted || showSummary) return undefined;
+    setNowTickMs(Date.now());
+    const intervalId = setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 5000);
+    return () => clearInterval(intervalId);
+  }, [isStarted, showSummary]);
+
 
 
   // Automatic focus progression to the next unanswered table when a table's
@@ -393,7 +420,7 @@ export default function MultiTablePage() {
           }
       }
 
-      if (justAnswered && visibleGames.length > 1) {
+      if (autoAdvancePane && justAnswered && visibleGames.length > 1) {
         const startIdx = Math.max(0, visibleGames.indexOf(id));
         soundMgrRef.current?.playSpatial('deal', startIdx, tableCount);
         for (let offset = 1; offset < visibleGames.length; offset += 1) {
@@ -407,7 +434,7 @@ export default function MultiTablePage() {
             return;
           }
         }
-      } else if (justBecameReady && visibleGames.length > 1) {
+      } else if (autoAdvancePane && justBecameReady && visibleGames.length > 1) {
         const currentFocused =
           focusedGameId && visibleGames.includes(focusedGameId) ? focusedGameId : visibleGames[0];
         const focusedState = updatedMap[currentFocused];
@@ -423,34 +450,64 @@ export default function MultiTablePage() {
         }
       }
     },
-    [visibleGames, completedTables, focusedGameId, tableCount],
+    [autoAdvancePane, visibleGames, completedTables, focusedGameId, tableCount],
   );
 
-  // Keyboard table-focus switching: '[' / ']' or Alt+1..Alt+4 moves active focus between visible tables
+  // Keyboard table-focus switching: Tab / Shift+Tab, 1-4 direct pane jump, '[' / ']', or Alt+1..Alt+4
   useEffect(() => {
     if (!isStarted || showSummary || visibleGames.length <= 1) return undefined;
     const onKeyDown = (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-      if (e.altKey && e.key >= '1' && e.key <= '4') {
+      const target = e.target;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        const curIdx = Math.max(0, visibleGames.indexOf(activeGameId));
+        const nextIdx = e.shiftKey
+          ? (curIdx - 1 + visibleGames.length) % visibleGames.length
+          : (curIdx + 1) % visibleGames.length;
+        setFocusedGameId(visibleGames[nextIdx]);
+        soundMgrRef.current?.playSpatial('yourTurn', nextIdx, tableCount);
+        return;
+      }
+      if (e.key >= '1' && e.key <= '4' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const idx = Number(e.key) - 1;
         if (visibleGames[idx]) {
           e.preventDefault();
           setFocusedGameId(visibleGames[idx]);
+          soundMgrRef.current?.playSpatial('yourTurn', idx, tableCount);
         }
         return;
       }
-      if (e.key === '[' || e.key === ']') {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.key >= '1' && e.key <= '4') {
+        const idx = Number(e.key) - 1;
+        if (visibleGames[idx]) {
+          e.preventDefault();
+          setFocusedGameId(visibleGames[idx]);
+          soundMgrRef.current?.playSpatial('yourTurn', idx, tableCount);
+        }
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === '[' || e.key === ']')) {
         e.preventDefault();
         const curIdx = Math.max(0, visibleGames.indexOf(activeGameId));
         const nextIdx = e.key === ']'
           ? (curIdx + 1) % visibleGames.length
           : (curIdx - 1 + visibleGames.length) % visibleGames.length;
         setFocusedGameId(visibleGames[nextIdx]);
+        soundMgrRef.current?.playSpatial('yourTurn', nextIdx, tableCount);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isStarted, showSummary, visibleGames, activeGameId]);
+  }, [isStarted, showSummary, visibleGames, activeGameId, tableCount]);
 
   // Listen for session-complete events from each table (NOT from ourselves)
   useEffect(() => {
@@ -760,6 +817,8 @@ export default function MultiTablePage() {
                           // all treated as already-counted and contribute
                           // nothing to the combined stats.
                           setRunId(`mt-${Date.now()}`);
+                          setSessionStartedAt(Date.now());
+                          setNowTickMs(Date.now());
                           reportedTablesRef.current = new Set();
                           liveTableTallyRef.current = {};
                           tableStatesRef.current = {};
@@ -784,6 +843,7 @@ export default function MultiTablePage() {
                         onClick={() => {
                           setShowSummary(false);
                           setIsStarted(false);
+                          setSessionStartedAt(null);
                           reportedTablesRef.current = new Set();
                           liveTableTallyRef.current = {};
                           tableStatesRef.current = {};
@@ -917,6 +977,8 @@ export default function MultiTablePage() {
                 // distinct rows instead of colliding on one, and a PLAY AGAIN
                 // starts a genuinely new run rather than appending to the last.
                 setRunId(`mt-${Date.now()}`);
+                setSessionStartedAt(Date.now());
+                setNowTickMs(Date.now());
                 reportedTablesRef.current = new Set();
                 liveTableTallyRef.current = {};
                 tableStatesRef.current = {};
@@ -947,6 +1009,7 @@ export default function MultiTablePage() {
                 type="button"
                 onClick={() => {
                   setIsStarted(false);
+                  setSessionStartedAt(null);
                   reportedTablesRef.current = new Set();
                   liveTableTallyRef.current = {};
                   tableStatesRef.current = {};
@@ -991,6 +1054,8 @@ export default function MultiTablePage() {
                         if (selectedVariant === v.id) return;
                         setSelectedVariant(v.id);
                         setRunId(`mt-${Date.now()}`);
+                        setSessionStartedAt(Date.now());
+                        setNowTickMs(Date.now());
                         reportedTablesRef.current = new Set();
                         liveTableTallyRef.current = {};
                         tableStatesRef.current = {};
@@ -1014,7 +1079,7 @@ export default function MultiTablePage() {
               </div>
               {!isPhone && (
                 <span data-multi-table-hotkey-hint="true" className={tp.barHint}>
-                  Keys: [ / ] Switch Table
+                  Keys: Tab Or 1-4 Switch Table
                 </span>
               )}
               <div className={tp.barStats}>
@@ -1032,6 +1097,63 @@ export default function MultiTablePage() {
                   Done: <strong>{completedTables.size}/{tableCount}</strong>
                 </span>
               </div>
+            </div>
+
+            {/* Unified Live Session Ticker */}
+            <div
+              data-multitable-live-ticker="true"
+              className={tp.playBar}
+              style={{
+                borderTop: '1px solid rgba(56, 189, 248, 0.22)',
+                background: 'rgba(6, 18, 34, 0.92)',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, fontSize: 12, color: '#E4E6EB' }}>
+                <span style={{ color: '#00D4FF', fontWeight: 700 }}>Live Session Ticker</span>
+                <span>
+                  Answered: <strong style={{ color: '#E4E6EB' }}>{countLabel(liveTickerStats.answered, 'Hand')}</strong>
+                </span>
+                <span>
+                  Combined Accuracy:{' '}
+                  <strong style={{ color: liveTickerStats.accuracyPct >= 75 ? '#22C55E' : '#38BDF8' }}>
+                    {liveTickerStats.accuracyPct}%
+                  </strong>
+                </span>
+                <span>
+                  Pace: <strong style={{ color: '#38BDF8' }}>{countLabel(liveTickerStats.handsPerHour, 'Hand')}/Hr</strong>
+                </span>
+                <span
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(0, 212, 255, 0.35)',
+                    background: 'rgba(0, 212, 255, 0.12)',
+                    color: '#00D4FF',
+                    fontWeight: 700,
+                    fontSize: 12,
+                  }}
+                >
+                  Table {activeTableIndex} Of {visibleGames.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-multitable-auto-advance="true"
+                aria-pressed={autoAdvancePane}
+                onClick={() => setAutoAdvancePane((prev) => !prev)}
+                className={`sd-button ${tp.barButton}`}
+                style={{
+                  borderRadius: 6,
+                  fontSize: 12,
+                  borderColor: autoAdvancePane ? '#00D4FF' : 'rgba(148, 163, 184, 0.35)',
+                  color: autoAdvancePane ? '#00D4FF' : '#94A3B8',
+                }}
+              >
+                Auto-Advance Pane: {autoAdvancePane ? 'On' : 'Off'}
+              </button>
             </div>
 
             {/* Live Multi-Table Decision Queue & Per-Table EV Ledger Bar */}

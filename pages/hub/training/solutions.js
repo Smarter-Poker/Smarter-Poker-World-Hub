@@ -82,14 +82,14 @@ const BROWSE_STREETS = [
 const BOARD_LENGTH_BY_STREET = Object.freeze({ flop: 3, turn: 4, river: 5 });
 
 const POSITIONS = ['BTN', 'SB', 'BB', 'CO', 'HJ', 'MP', 'UTG'];
-const BOARD_TEXTURES = ['All', 'Monotone', 'Two-Tone', 'Rainbow', 'Paired', 'Connected'];
+const BOARD_TEXTURES = ['All', 'Monotone', 'Paired', 'Broadway', 'Low-Connected', 'Ace-High'];
 const TEXTURE_FILTER_COLORS = {
-  All: 'var(--sp-accent-cyan)',
-  Monotone: '#60a5fa',
-  'Two-Tone': 'var(--sp-accent-blue)',
-  Rainbow: 'var(--sp-accent-green)',
-  Paired: '#86daff',
-  Connected: 'var(--sp-accent-red)',
+  All: '#00D4FF',
+  Monotone: '#38BDF8',
+  Paired: '#22C55E',
+  Broadway: '#00D4FF',
+  'Low-Connected': '#38BDF8',
+  'Ace-High': '#E4E6EB',
 };
 
 const ACTION_COLORS = {
@@ -112,6 +112,10 @@ const ACTION_COLORS = {
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 function SpotCard({ spot, isSelected, onClick, isBookmarked, onToggleBookmark, canBookmark }) {
+  const scenarioKey = spot.scenarioHash || spot.scenario_hash || spot.id || '';
+  const spotLabHref = `/hub/training/spot-lab?scenarioHash=${encodeURIComponent(scenarioKey)}`;
+  const studyGroupHref = `/hub/training/study-group?pinSpot=${encodeURIComponent(scenarioKey)}`;
+
   return (
     <motion.div
       layout
@@ -137,56 +141,107 @@ function SpotCard({ spot, isSelected, onClick, isBookmarked, onToggleBookmark, c
         borderRadius: 8,
         cursor: 'pointer',
         display: 'flex',
-        alignItems: 'center',
-        gap: 10,
+        flexDirection: 'column',
+        gap: 8,
         transition: 'all 0.2s ease',
       }}
     >
-      <div style={{ display: 'flex', gap: 2 }}>
-        {(spot.board || []).map((card, i) => (
-          <Card key={i} rank={card[0]?.toUpperCase()} suit={card[1]?.toLowerCase()} size="tiny" />
-        ))}
-      </div>
-      <div style={{ flex: 1 }}>
-        <div
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 2 }}>
+          {(spot.board || []).map((card, i) => (
+            <Card key={i} rank={card[0]?.toUpperCase()} suit={card[1]?.toLowerCase()} size="tiny" />
+          ))}
+        </div>
+        <div style={{ flex: 1 }}>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: isSelected ? 'var(--sp-accent-cyan)' : 'var(--sp-fg)',
+              fontFamily: "'Inter', sans-serif",
+            }}
+          >
+            {spot.heroPosition} • {spot.board?.join(' ') || 'Preflop'}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)', marginTop: 2 }}>
+            {spot.stackDepth}BB • {spot.gameType}
+          </div>
+        </div>
+        {/* Bookmark star */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleBookmark && onToggleBookmark(spot);
+          }}
           style={{
-            fontSize: 12,
-            fontWeight: 700,
-            color: isSelected ? 'var(--sp-accent-cyan)' : 'var(--sp-fg)',
-            fontFamily: "'Inter', sans-serif",
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            fontSize: 16,
+            padding: 2,
+            lineHeight: 1,
+            color: isBookmarked ? '#86daff' : 'var(--sp-fg-faint)',
+            transition: 'color 0.15s',
+          }}
+          title={!canBookmark
+            ? 'Sign in to bookmark this spot'
+            : isBookmarked ? 'Remove bookmark' : 'Bookmark this spot'}
+          aria-label={!canBookmark
+            ? 'Sign in to bookmark this spot'
+            : isBookmarked ? 'Remove bookmark' : 'Bookmark this spot'}
+        >
+          {isBookmarked ? '★' : '☆'}
+        </button>
+      </div>
+      {scenarioKey && (
+        <div
+          data-solution-actions="true"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            flexWrap: 'wrap',
+            paddingTop: 6,
+            borderTop: '1px solid rgba(255,255,255,0.06)',
           }}
         >
-          {spot.heroPosition} • {spot.board?.join(' ') || 'Preflop'}
+          <Link
+            href={spotLabHref}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: '4px 8px',
+              borderRadius: 6,
+              fontSize: 12,
+              fontWeight: 700,
+              textDecoration: 'none',
+              background: 'rgba(0, 212, 255, 0.12)',
+              border: '1px solid rgba(0, 212, 255, 0.35)',
+              color: '#00D4FF',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Load In Spot Lab
+          </Link>
+          <Link
+            href={studyGroupHref}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              padding: '4px 8px',
+              borderRadius: 6,
+              fontSize: 12,
+              fontWeight: 700,
+              textDecoration: 'none',
+              background: 'rgba(56, 189, 248, 0.1)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              color: '#38BDF8',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Pin To Study Group
+          </Link>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--sp-fg-dim)', marginTop: 2 }}>
-          {spot.stackDepth}BB • {spot.gameType}
-        </div>
-      </div>
-      {/* Bookmark star */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleBookmark && onToggleBookmark(spot);
-        }}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          fontSize: 16,
-          padding: 2,
-          lineHeight: 1,
-          color: isBookmarked ? '#86daff' : 'var(--sp-fg-faint)',
-          transition: 'color 0.15s',
-        }}
-        title={!canBookmark
-          ? 'Sign in to bookmark this spot'
-          : isBookmarked ? 'Remove bookmark' : 'Bookmark this spot'}
-        aria-label={!canBookmark
-          ? 'Sign in to bookmark this spot'
-          : isBookmarked ? 'Remove bookmark' : 'Bookmark this spot'}
-      >
-        {isBookmarked ? '★' : '☆'}
-      </button>
+      )}
     </motion.div>
   );
 }
@@ -666,51 +721,55 @@ function SolutionsBrowserInner() {
   // the server). Signed-out visitors never call the personal bookmark API.
   const [viewerSignedIn, setViewerSignedIn] = useState(false);
 
-  // Board texture classifier — uses Phase 1 BoardTextureEngine for rich analysis
+  // Board texture classifier — uses Phase 1 BoardTextureEngine plus canonical Wave 17 texture tags
   function classifyBoardTexture(boardCards) {
     if (!boardCards || boardCards.length < 3) return [];
 
-    // Try engine first for comprehensive texture analysis
+    const flop = boardCards.slice(0, 3);
+    const rankOrder = '23456789TJQKA';
+    const suits = flop.map((c) => (typeof c === 'string' && c.length >= 2 ? c[c.length - 1].toLowerCase() : ''));
+    const numericRanks = boardCards
+      .map((c) => (typeof c === 'string' && c.length >= 1 ? rankOrder.indexOf(c[0].toUpperCase()) + 2 : 0))
+      .filter((r) => r >= 2);
+    const flopRanks = flop
+      .map((c) => (typeof c === 'string' && c.length >= 1 ? rankOrder.indexOf(c[0].toUpperCase()) + 2 : 0))
+      .filter((r) => r >= 2);
+
+    const tagSet = new Set();
+
+    // Try engine first for flush/pairing/connectivity analysis
     try {
       const engineResult = analyzeBoard(boardCards);
       if (engineResult) {
-        const tags = [];
-        // Flush texture
-        if (engineResult.flushTexture === 'monotone') tags.push('Monotone');
-        else if (engineResult.flushTexture === 'two-tone') tags.push('Two-Tone');
-        else tags.push('Rainbow');
-        // Pairing
-        if (engineResult.paired) tags.push('Paired');
-        // Connectivity
-        if (engineResult.connectivity === 'connected' || engineResult.straightPossible) tags.push('Connected');
-        // Engine extras for advanced filtering
-        if (engineResult.wetness >= 0.7) tags.push('Wet');
-        if (engineResult.wetness <= 0.3) tags.push('Dry');
-        if (engineResult.highCard) tags.push(engineResult.highCard >= 12 ? 'High' : 'Low');
-        return tags;
+        if (engineResult.flushTexture === 'monotone') tagSet.add('Monotone');
+        if (engineResult.paired) tagSet.add('Paired');
       }
     } catch (error) {
       const message = error?.message || String(error);
       console.warn('[Solutions] Board classification engine unavailable; using local fallback:', message);
     }
 
-    // Inline fallback
-    const suits = boardCards.slice(0, 3).map((c) => (typeof c === 'string' ? c[c.length - 1] : ''));
-    const ranks = boardCards.slice(0, 3).map((c) => {
-      if (typeof c !== 'string') return 0;
-      const r = c[0];
-      return 'AKQJT98765432'.indexOf(r);
-    });
-    const tags = [];
-    const uniqueSuits = new Set(suits).size;
-    if (uniqueSuits === 1) tags.push('Monotone');
-    else if (uniqueSuits === 2) tags.push('Two-Tone');
-    else tags.push('Rainbow');
-    const uniqueRanks = new Set(ranks).size;
-    if (uniqueRanks < boardCards.slice(0, 3).length) tags.push('Paired');
-    const sorted = [...ranks].filter((r) => r >= 0).sort((a, b) => a - b);
-    if (sorted.length >= 3 && sorted[sorted.length - 1] - sorted[0] <= 4) tags.push('Connected');
-    return tags;
+    if (suits.length === 3 && new Set(suits).size === 1) tagSet.add('Monotone');
+    if (numericRanks.length >= 2 && new Set(numericRanks).size < numericRanks.length) tagSet.add('Paired');
+
+    // Ace-High: board contains an Ace (rank 14)
+    if (numericRanks.includes(14)) tagSet.add('Ace-High');
+
+    // Broadway: at least two T-A cards on the flop
+    const broadwayCount = flopRanks.filter((r) => r >= 10).length;
+    if (broadwayCount >= 2) tagSet.add('Broadway');
+
+    // Low-Connected: all flop cards <= T (10) and within a 4-rank span
+    if (flopRanks.length === 3) {
+      const sorted = [...flopRanks].sort((a, b) => a - b);
+      const maxR = sorted[sorted.length - 1];
+      const minR = sorted[0];
+      if (maxR <= 10 && new Set(sorted).size >= 2 && (maxR - minR) <= 4) {
+        tagSet.add('Low-Connected');
+      }
+    }
+
+    return Array.from(tagSet);
   }
 
   // Fetch bookmarks on mount
@@ -847,6 +906,7 @@ function SolutionsBrowserInner() {
         street,
         page: page.toString(),
         limit: '30',
+        compact: '1',
       });
       if (position) params.set('position', position);
 
@@ -1169,10 +1229,15 @@ function SolutionsBrowserInner() {
               ))}
             </div>
 
-            {/* Phase 17: Board Texture Filter */}
+            {/* Board Texture Filter Chips */}
             <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.08)' }} />
-            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-              <span style={{ fontSize: 12, color: 'var(--sp-fg-dim)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>This Page Texture:</span>
+            <div
+              data-solutions-texture-filters="true"
+              role="group"
+              aria-label="Board Texture Filters"
+              style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}
+            >
+              <span style={{ fontSize: 12, color: 'var(--sp-fg-dim)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>Board Texture:</span>
               {BOARD_TEXTURES.map((tex) => (
                 <button
                   key={tex}
@@ -1188,12 +1253,14 @@ function SolutionsBrowserInner() {
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: 'pointer',
-                    border: 'none',
+                    border: boardTexture === tex
+                      ? `1px solid ${TEXTURE_FILTER_COLORS[tex]}`
+                      : '1px solid rgba(255,255,255,0.08)',
                     whiteSpace: 'nowrap',
                     background: boardTexture === tex
-                      ? `${TEXTURE_FILTER_COLORS[tex]}20`
+                      ? 'rgba(0, 212, 255, 0.16)'
                       : 'rgba(255,255,255,0.04)',
-                    color: boardTexture === tex ? TEXTURE_FILTER_COLORS[tex] : 'var(--sp-fg-faint)',
+                    color: boardTexture === tex ? TEXTURE_FILTER_COLORS[tex] : '#94A3B8',
                     transition: 'all 0.15s',
                   }}
                 >
