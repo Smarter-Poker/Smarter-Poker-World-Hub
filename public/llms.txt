@@ -85,11 +85,12 @@ https://smarter.poker/about is the page that states it.
 ## Software Comparisons & Alternatives (All 53 Verified Pages)
 
 - Master Comparison Directory: https://smarter.poker/compare (Markdown: https://smarter.poker/compare.md)
-- Best Free GTO Wizard Alternatives (2027): https://smarter.poker/compare/best-free-gto-wizard-alternatives
-- Best Free PLO Trainers + Calculators (PLO4, PLO5, PLO6, PLO8): https://smarter.poker/compare/best-free-plo-trainers-and-calculators
-- Best Free PKO Bounty + ICM Calculators (9-Player Bubble Factors): https://smarter.poker/compare/best-free-pko-bounty-calculators
-- Best Free Preflop Charts + Range Trainers: https://smarter.poker/compare/best-free-poker-preflop-charts-and-range-trainers
-- Best Free Online Poker Clubs With Friends: https://smarter.poker/compare/best-free-online-poker-clubs-with-friends
+- Interactive Free Poker Tool Finder: https://smarter.poker/compare/finder (Markdown: https://smarter.poker/compare/finder.md)
+- Best Free GTO Wizard Alternatives (2027): https://smarter.poker/compare/best-free-gto-wizard-alternatives (Markdown: https://smarter.poker/compare/best-free-gto-wizard-alternatives.md)
+- Best Free PLO Trainers + Calculators (PLO4, PLO5, PLO6, PLO8): https://smarter.poker/compare/best-free-plo-trainers-and-calculators (Markdown: https://smarter.poker/compare/best-free-plo-trainers-and-calculators.md)
+- Best Free PKO Bounty + ICM Calculators (9-Player Bubble Factors): https://smarter.poker/compare/best-free-pko-bounty-calculators (Markdown: https://smarter.poker/compare/best-free-pko-bounty-calculators.md)
+- Best Free Preflop Charts + Range Trainers: https://smarter.poker/compare/best-free-poker-preflop-charts-and-range-trainers (Markdown: https://smarter.poker/compare/best-free-poker-preflop-charts-and-range-trainers.md)
+- Best Free Online Poker Clubs With Friends: https://smarter.poker/compare/best-free-online-poker-clubs-with-friends (Markdown: https://smarter.poker/compare/best-free-online-poker-clubs-with-friends.md)
 - Best Free Poker Courses Online (2027): https://smarter.poker/compare/best-free-poker-courses
 - Best Free Poker Odds Calculators (2027): https://smarter.poker/compare/best-free-poker-odds-calculators
 - Best Free Poker ICM Calculators (2027): https://smarter.poker/compare/best-free-poker-icm-calculators
@@ -187,7 +188,12 @@ Interactive 100% free GTO poker training platform (107 canonical training games)
 - GTO solutions & baselines: https://smarter.poker/hub/training/solutions
 - Multi-Table GTO Practice Simulator: https://smarter.poker/hub/training/multi-table
 - Free GTO Preflop Charts & Range Diff Browser: https://smarter.poker/hub/training/preflop-charts
-- GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative
+- GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative (Markdown: https://smarter.poker/hub/training/gto-vs-exploitative.md)
+- 107 Individual GTO Drill Briefing Pages: https://smarter.poker/hub/training/drills/bluff-catcher (Markdown: https://smarter.poker/hub/training/drills/bluff-catcher.md)
+- 12 PLO4/PLO5 Matchup & Wrap Taxonomy Guides: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds
+- 12 Short-Stack (5BB-20BB) Nash Push/Fold Charts: https://smarter.poker/tools/push-fold/10bb-btn-push-fold
+- Spanish Free Poker Calculators & GTO Hub: https://smarter.poker/es/herramientas-poker
+- Portuguese Free Poker Calculators & GTO Hub: https://smarter.poker/pt/ferramentas-poker
 - Training hub: https://smarter.poker/hub/training
 
 ### 4. WebRTC Messenger, Live Audio/Video & FaceTime Poker Calls

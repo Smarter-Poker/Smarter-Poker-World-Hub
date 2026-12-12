@@ -1650,6 +1650,29 @@ const nextConfig = {
           },
         ],
       },
+      // Edge cache public Training routes and 107 GTO drill landers for faster TTFB and crawl efficiency
+      ...[
+        '/hub/training/solutions',
+        '/hub/training/multi-table',
+        '/hub/training/pvp-lobby',
+        '/hub/training/weakness-scanner',
+        '/hub/training/tournament-prep',
+        '/hub/training/range-builder',
+        '/hub/training/coach-mode',
+        '/hub/training/hand-history-upload',
+        '/hub/training/custom-solve',
+        '/hub/training/daily-challenge',
+        '/hub/training/gto-preloader',
+        '/hub/training/drills/:gameId',
+      ].map((source) => ({
+        source,
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      })),
       // [Webmaster Calculator Embeds] Public poker calculators under /tools/*
       // are designed to be embedded via <iframe> on external blogs, forums,
       // cardroom websites, and educational portals (see /tools/embeds).
@@ -2353,6 +2376,16 @@ const nextConfig = {
           source: '/hub/training/academy/:phaseId/:courseId',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
+        {
+          source: '/hub/training/pvp-lobby',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/pvp-lobby',
+        },
+        {
+          source: '/hub/training/gto-vs-exploitative',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/gto-vs-exploitative',
         },
         {
           source: '/compare',
@@ -4234,6 +4267,18 @@ const nextConfig = {
         {
           source: '/hub/home-games/:slug.md',
           destination: '/api/hub-tool-markdown?path=/hub/home-games/:slug',
+        },
+        {
+          source: '/hub/training/pvp-lobby.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/pvp-lobby',
+        },
+        {
+          source: '/hub/training/gto-vs-exploitative.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/gto-vs-exploitative',
+        },
+        {
+          source: '/hub/training/drills/:gameId.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/drills/:gameId',
         },
         {
           source: '/hub/training/:slug.md',

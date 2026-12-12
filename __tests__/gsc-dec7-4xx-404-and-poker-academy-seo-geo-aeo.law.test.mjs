@@ -368,9 +368,9 @@ test('Law 5: Poker Academy is published across Sitemaps, Features, Search, Feed,
       },
     }
   );
-  assert.equal(ragPayload.total_chunks, 135);
+  assert.equal(ragPayload.total_chunks, 141);
   assert.equal(ragPayload.category_counts['poker-academy'], 6);
-  assert.equal(buildFreshnessLedger().counts.ragCitationChunksCount, 135);
+  assert.equal(buildFreshnessLedger().counts.ragCitationChunksCount, 141);
 
   const { DEFAULT_PRIORITY_PATHS } = await import('../scripts/seo/ping-indexnow.mjs');
   assert.ok(DEFAULT_PRIORITY_PATHS.includes('/hub/poker-academy'));

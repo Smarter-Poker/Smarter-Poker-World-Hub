@@ -42,7 +42,7 @@ import {
   clearAssistantClientCache,
 } from '../../../src/hooks/useAssistant';
 import { useFeatureGate } from '../../../src/components/gates/FeatureGatePopup';
-import { getFreshAccessToken } from '../../../src/lib/authUtils';
+import { getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import {
   T, F, S, R, Z, FONT, DISPLAY_FONT, DATA_FONT, card, cardCompact, btn, iconBtn, pill, numeric,
 } from '../../../src/components/sandbox/paTokens';
@@ -1661,6 +1661,7 @@ function ResolutionProgressSection({ record }) {
 
 function LeakDetail({
   leak, onOpenHandReview, onReviewExample, onOpenOnTable, onStartReview, onTrainDrills,
+  onReplaySisterSpots, sisterSpotsBusy,
   onMarkResolved, onReopen, isResolving, reviewRecord,
 }) {
   const isDemoLeak = isDemoLeakId(leak?.id);
@@ -1974,6 +1975,28 @@ function LeakDetail({
               {exactTrainingGame ? 'Open Exact Training Game' : 'Browse Related Training'}
             </button>
           </div>
+
+          {onReplaySisterSpots && (
+            <div style={styles.fixCard}>
+              <div style={styles.fixHead}>
+                <Sparkles size={18} strokeWidth={2} aria-hidden="true" style={{ color: T.accent }} />
+                <h4 style={styles.fixTitle}>Replay Hand + 9 PioSOLVER Sister Spots</h4>
+              </div>
+              <p style={styles.fixText}>
+                Launch Your Representative Spot Paired With Up To 9 Validated PioSOLVER Sister Boards Sharing The Same Street And Stack Bucket.
+              </p>
+              <button
+                type="button"
+                className="pa-btn"
+                style={btn('primary', { block: true, disabled: Boolean(sisterSpotsBusy) })}
+                disabled={Boolean(sisterSpotsBusy)}
+                onClick={() => onReplaySisterSpots(leak)}
+              >
+                <Target size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{sisterSpotsBusy ? 'Loading Sister Spots...' : 'Replay Hand + 9 PioSOLVER Sister Spots'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <AutoGuidanceToggle value={autoGuidance} onChange={toggleAutoGuidance} />
@@ -2965,6 +2988,75 @@ export default function LeakFinderPage() {
     }
     router.push(`/hub/training/hand-history-upload?source=personal-assistant-leak-example${leakParam}`);
   }, [guardAction, router, selectedLeak?.id]);
+
+  const [sisterSpotsBusy, setSisterSpotsBusy] = useState(false);
+  const [sisterSpotsAuthNeeded, setSisterSpotsAuthNeeded] = useState(false);
+  const [sisterSpotsNotice, setSisterSpotsNotice] = useState(null);
+
+  const handleReplaySisterSpots = useCallback(async (leak = null) => {
+    const token = getAccessToken();
+    if (!token) {
+      setSisterSpotsAuthNeeded(true);
+      setSisterSpotsNotice(null);
+      return;
+    }
+    setSisterSpotsBusy(true);
+    setSisterSpotsAuthNeeded(false);
+    setSisterSpotsNotice(null);
+    try {
+      const target = leak || selectedLeak || null;
+      const drillGameId = leakToTrainingGame(target, TRAINING_GAME_IDS) || 'cash-002';
+      const repHand = target?.representativeHand || target?.adviceExplanation?.representativeHand || {};
+      const drillParams = target ? (leakToDrill(target) || {}) : {};
+      const rawStreet = String(repHand.street || drillParams.street || target?.street || 'flop').trim().toLowerCase();
+      const street = ['flop', 'turn', 'river'].includes(rawStreet) ? rawStreet : 'flop';
+      const rawPos = String(repHand.heroPosition || repHand.position || drillParams.position || target?.heroPosition || 'BTN').trim().toUpperCase();
+      const heroPosition = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'].includes(rawPos) ? rawPos : 'BTN';
+      const stackDepth = Number.isFinite(Number(repHand.stackBb)) && Number(repHand.stackBb) > 0
+        ? Math.round(Number(repHand.stackBb))
+        : 100;
+      const body = {
+        heroPosition,
+        street,
+        stackDepth,
+      };
+      const rawHandId = String(repHand.handId || repHand.hand_id || '').trim();
+      if (rawHandId && !isDemoLeakId(rawHandId)) body.handId = rawHandId;
+      const boardList = parseMiniCards(repHand.board).map((c) => c.code);
+      if (boardList.length >= 3) body.board = boardList;
+
+      const res = await fetch('/api/training/replay-hand-drill', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const payload = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setSisterSpotsAuthNeeded(true);
+        return;
+      }
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.error || 'Could Not Load Validated PioSOLVER Sister Spots.');
+      }
+      const targetHref = payload.drillLaunchHref
+        || `/hub/training/arena/${encodeURIComponent(drillGameId)}?source=replay_hand_drill&street=${encodeURIComponent(street)}&position=${encodeURIComponent(heroPosition)}&stackDepth=${encodeURIComponent(String(stackDepth))}`;
+      setSisterSpotsNotice({
+        tone: 'info',
+        text: `Launching Replay Hand + ${Number(payload.sisterCount || 0)} Validated Sister Spots In Training Arena.`,
+      });
+      router.push(targetHref);
+    } catch (err) {
+      setSisterSpotsNotice({
+        tone: 'error',
+        text: err?.message || 'Unable To Launch Replay Sister Spots Right Now.',
+      });
+    } finally {
+      setSisterSpotsBusy(false);
+    }
+  }, [router, selectedLeak]);
 
   const handleTrainDrills = useCallback((leak) => {
     if (!guardAction()) return;
@@ -3994,6 +4086,80 @@ export default function LeakFinderPage() {
                   </div>
                 )}
               </div>
+
+              {/* Token-Guarded 1-Click Replay Hand + 9 PioSOLVER Sister Spots Launcher */}
+              <section
+                data-pa-replay-sister-spots="true"
+                aria-labelledby="pa-replay-sister-spots-title"
+                className={toolStyles.instrumentPanel}
+                style={{
+                  ...cardCompact,
+                  marginBottom: S.md,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: S.sm,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.sm, flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <h3 id="pa-replay-sister-spots-title" style={{ margin: 0, fontSize: F.body, fontWeight: 700, color: T.text }}>
+                      Replay Hand + 9 PioSOLVER Sister Spots
+                    </h3>
+                    <p style={{ margin: '4px 0 0', fontSize: F.caption, color: T.textMuted, lineHeight: 1.45 }}>
+                      Pair Your Active Leak Spot With Up To 9 Validated PioSOLVER Sister Boards On The Same Street And Stack Bucket.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="pa-btn"
+                    style={btn('primary', { disabled: sisterSpotsBusy })}
+                    disabled={sisterSpotsBusy}
+                    onClick={() => handleReplaySisterSpots(activeLeaks[0] || selectedLeak || null)}
+                  >
+                    <Target size={16} strokeWidth={2} aria-hidden="true" />
+                    <span>{sisterSpotsBusy ? 'Loading Sister Spots...' : 'Replay Hand + 9 PioSOLVER Sister Spots'}</span>
+                  </button>
+                </div>
+
+                {sisterSpotsAuthNeeded && (
+                  <div
+                    role="status"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: S.sm,
+                      flexWrap: 'wrap',
+                      padding: `${S.xs}px ${S.sm}px`,
+                      borderRadius: R.sm,
+                      background: T.surface2,
+                      fontSize: F.caption,
+                      color: T.text,
+                    }}
+                  >
+                    <span>Sign In To Replay Your Hand With 9 Validated PioSOLVER Sister Spots.</span>
+                    <a
+                      href="/auth/login?redirect=/hub/personal-assistant/leaks"
+                      className="pa-btn"
+                      style={{ ...btn('secondary'), textDecoration: 'none', minHeight: 36 }}
+                    >
+                      <span>Sign In To Launch</span>
+                    </a>
+                  </div>
+                )}
+
+                {sisterSpotsNotice && (
+                  <div
+                    role={sisterSpotsNotice.tone === 'error' ? 'alert' : 'status'}
+                    style={{
+                      fontSize: F.caption,
+                      color: sisterSpotsNotice.tone === 'error' ? T.danger : T.success,
+                    }}
+                  >
+                    {sisterSpotsNotice.text}
+                  </div>
+                )}
+              </section>
 
               {/* Compact Single-Row Filter Chip Strip (All, Due, Cash, MTT, Fixed) + Filters Pill */}
               <div className={toolStyles.filterStripWrap} role="group" aria-label="Quick Leak Filters">
@@ -5270,6 +5436,8 @@ export default function LeakFinderPage() {
                 onOpenOnTable={handleOpenLeakOnTable}
                 onStartReview={handleStartReview}
                 onTrainDrills={handleTrainDrills}
+                onReplaySisterSpots={handleReplaySisterSpots}
+                sisterSpotsBusy={sisterSpotsBusy}
                 onMarkResolved={handleMarkResolved}
                 onReopen={handleReopen}
                 isResolving={resolvingLeakId != null && String(resolvingLeakId) === String(selectedLeak.id)}

@@ -50,6 +50,21 @@ const LiveSpotQuickEntry = dynamic(
   { ssr: false },
 );
 
+const PA_SEO_FAQS = Object.freeze([
+  {
+    q: 'How Does Personal Assistant Identify Statistical Poker Leaks Instead Of Single-Hand Variance?',
+    a: 'Personal Assistant Groups Your Audited Decisions By Street, Table Position, Pot Geometry, And Action Class Rather Than Judging One Isolated Cooler. A Pattern Is Flagged As An Active Leak Only When Repeated Deviations From Audited Solver Baselines Compound Measurable Expected Value Loss Over Multiple Samples, Keeping Normal Card Variance Separate From True Strategic Habits.',
+  },
+  {
+    q: 'Can I Use Personal Assistant During Live Cash Games Or Active Online Tournaments?',
+    a: 'No. Personal Assistant Is Strictly A Post-Session Study And Hand Review Workspace Built For Off-Table Improvement. Every Audit, Virtual Sandbox Exploration, And Corrective Review Drill Operates On Completed Hands And Archived Training Sessions To Uphold Fair Play Standards Across Live Cardrooms And Online Clubs.',
+  },
+  {
+    q: 'How Do Saved Hands, Virtual Sandbox, And My Leaks Connect Into One Improvement Loop?',
+    a: 'Start By Logging A Live Hand Or Importing Your Completed Club Arena Hands Inside Review My Play. Next, Explore Alternative Sizing Lines And Runouts Inside Virtual Sandbox To Understand Why Certain Combos Shift Frequency. Finally, Track Recurring Patterns Inside My Leaks And Schedule Spaced-Repetition Corrective Drills Until Live Results Confirm The Fix.',
+  },
+]);
+
 export default function PersonalAssistantPage() {
   const router = useRouter();
   const { user, initializing: authInitializing } = useAvatar();
@@ -381,6 +396,20 @@ export default function PersonalAssistantPage() {
                 { '@type': 'ListItem', position: 3, name: 'Personal Assistant', item: 'https://smarter.poker/hub/personal-assistant' },
               ],
             },
+            {
+              '@type': 'FAQPage',
+              '@id': 'https://smarter.poker/hub/personal-assistant#faq',
+              url: 'https://smarter.poker/hub/personal-assistant',
+              inLanguage: 'en-US',
+              mainEntity: PA_SEO_FAQS.map((item) => ({
+                '@type': 'Question',
+                name: item.q,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: item.a,
+                },
+              })),
+            },
           ],
         }}
       />
@@ -651,6 +680,118 @@ export default function PersonalAssistantPage() {
 
                 </>
               )}
+
+              {/* Server-Rendered Educational Methodology & FAQ Guide */}
+              <section
+                data-pa-seo-guide="true"
+                aria-labelledby="pa-methodology-heading"
+                style={{
+                  marginTop: 28,
+                  padding: '22px 20px',
+                  borderRadius: 8,
+                  background: 'rgba(10, 26, 43, 0.9)',
+                  border: '1px solid rgba(56, 189, 248, 0.24)',
+                  color: '#E4E6EB',
+                  display: 'grid',
+                  gap: 18,
+                }}
+              >
+                <header style={{ display: 'grid', gap: 6 }}>
+                  <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                    Post-Session Poker Study Methodology
+                  </p>
+                  <h2 id="pa-methodology-heading" style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#E4E6EB', lineHeight: 1.3 }}>
+                    How Smarter.Poker Personal Assistant Turns Raw Hands Into Measurable Winrate Gains
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: '#94a3b8' }}>
+                    Most Poker Players Study In Circles Because They Rewatch Isolated Bad Beats Without Separating Card Variance From Repeatable Strategic Mistakes. Smarter.Poker Personal Assistant Replaces Guesswork With A Structured Post-Session Study Loop Connecting Saved Hand Reviews, Multi-Street Scenario Exploration In Virtual Sandbox, Provenance-Audited Leak Detection, And Spaced-Repetition Corrective Drills Inside One Workspace.
+                  </p>
+                </header>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                  <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                      1. Capture And Audit Every Key Decision
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                      Log Live Casino Spots Using Plain-English Shorthand Or Import Your Private Club Arena Sessions Directly Into Review My Play. Every Completed Hand Is Preserved Street By Street With Exact Stacks, Pot Sizes, Positions, And Board Cards. Whenever An Exact Solver Node Exists, Decisions Receive Transparent Action-EV Grading; Unmatched Lines Remain Replay-Only Rather Than Fabricating Approximations.
+                    </p>
+                  </article>
+
+                  <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                      2. Stress-Test Lines In Virtual Sandbox
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                      Open Any Reviewed Spot Directly On The Virtual Sandbox Table To Test Alternate Bet Sizes, Villain Ranges, Turn Overcards, And River Runouts Across Holdem And Pot-Limit Omaha. Real-Time Pot Odds, Minimum Defense Frequency, And Range Advantage Displays Help You Internalize Why Certain Hands Prefer Checking For Showdown Value While Other Combos Barrel For Fold Equity And Thin Value.
+                    </p>
+                  </article>
+
+                  <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                      3. Eliminate Recurring Leaks With Spaced Repetition
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                      My Leaks Surfaces Statistical Habits Ranked By Total Big Blind Bleed Across Preflop 3-Bet Pots, Flop Continuation Bets, Turn Double Barrels, And River Bluff-Catching. Each Confirmed Leak Automatically Enters A Spaced-Repetition Drill Queue Paired With Validated PioSOLVER Sister Spots And Weekly Coaching Focus Plans So Corrections Stick Under Real Table Pressure.
+                    </p>
+                  </article>
+                </div>
+
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+                    Core Standards Of Evidence-Backed Post-Session Study
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: '#94a3b8' }}>
+                    Reliable Poker Coaching Demands Strict Honesty About Sample Size And Solver Provenance. Personal Assistant Separates Exact Solver Matches From Heuristic Notes, Never Reveals Unshown Opponent Hole Cards From Non-Showdown Hands, And Tracks Trend Sparklines Across Consecutive Audits So You Can Verify When An Emerging Weakness Transitions To Improving And Finally To Verified Fixed In Live Play.
+                  </p>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: '#94a3b8' }}>
+                    Whether You Grind 6-Max No-Limit Holdem Cash Tables, Multi-Table Tournaments With Independent Chip Model Bubble Pressure, Or Four-Card And Five-Card Pot-Limit Omaha Sessions, Consistent Weekly Review Beats Marathon Study Cramming. Spend Ten Minutes After Each Session Logging Your Two Toughest River Or Turn Decisions, Inspecting Range Equity Shifts Inside Virtual Sandbox, And Completing One Due Spaced-Repetition Drill Before Sitting Down Again. Over Thirty Days Of Disciplined Review, Small Big Blind Savings On Recurring Turn Barrels, Blind-Versus-Blind Defenses, And Polarized River Decisions Compound Directly Into Measurable Winrate Stability Across Both Live Cardrooms And Private Online Clubs.
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <Link href="/hub/personal-assistant/review" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                      Open Review My Play
+                    </Link>
+                    <Link href="/hub/personal-assistant/sandbox" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                      Open Virtual Sandbox
+                    </Link>
+                    <Link href="/hub/personal-assistant/leaks" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                      Inspect My Leaks
+                    </Link>
+                    <Link href="/hub/personal-assistant/leaks?tab=plan" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                      Open My Coaching Plan
+                    </Link>
+                    <Link href="/hub/personal-assistant/leaks?settings=1" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                      Configure Review Settings
+                    </Link>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: 12 }}>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+                    Frequently Asked Questions
+                  </h3>
+                  {PA_SEO_FAQS.map((faq) => (
+                    <article
+                      key={faq.q}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 6,
+                        background: '#040d18',
+                        border: '1px solid rgba(56, 189, 248, 0.16)',
+                        display: 'grid',
+                        gap: 6,
+                      }}
+                    >
+                      <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#38BDF8', lineHeight: 1.4 }}>
+                        {faq.q}
+                      </h4>
+                      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                        {faq.a}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </section>
             </div>
           </PullToRefresh>
         </div>
