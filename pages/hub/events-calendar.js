@@ -40,7 +40,7 @@ import PrintScheduleButton from '../../src/components/poker-near-me/PrintSchedul
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
-import { formatDistance } from '../../src/lib/poker-near-me/constants.mjs';
+import { formatDistance, formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -568,6 +568,7 @@ export async function getServerSideProps(context) {
 
 /* ───── Main Page Component ───── */
 export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
+  const distanceUnit = useDistanceUnit();
   const router = useRouter();
   const initialDate = useMemo(() => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(initialDateKey || '');
@@ -1193,7 +1194,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 onChange={e => setDistance(e.target.value)}
                 id="ec-distance"
               >
-                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.key === 'any' ? d.label : (formatRadiusOption(Number(d.key), distanceUnit) || d.label)}</option>)}
               </select>
             </div>
           )}

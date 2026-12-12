@@ -1854,6 +1854,15 @@ function TournamentCard({ tournament }) {
                 >
                     <a className="card-link" data-testid="daily-log-tournament-link">Log Tournament</a>
                 </Link>
+                <a
+                    href={`/api/og/plan-card?title=${encodeURIComponent(t.tournament_name || 'Daily Tournament')}&venue=${encodeURIComponent(t.venue_name || '')}&time=${encodeURIComponent(t.start_time || '')}&buyin=${encodeURIComponent(t.buy_in ? `$${t.buy_in}` : '')}&gtd=${encodeURIComponent(t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()}` : '')}&city=${encodeURIComponent([t.city, t.state].filter(Boolean).join(', '))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="card-link"
+                    data-testid="daily-share-plan-link"
+                >
+                    Share Plan Card
+                </a>
             </div>
         </div>
     );

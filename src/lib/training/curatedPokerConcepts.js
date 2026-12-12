@@ -320,7 +320,9 @@ export function generateCuratedPokerConceptBatch({
     const variant = Math.floor(index / (topics.length * 4));
     const field = fieldForStyle(style);
     const street = forcedStreet || fact.street;
-    const boardCards = STREET_BOARD[street] || [];
+    const boardCards = topic === 'plo8_scoop' && street === 'flop'
+      ? ['8s', '7d', '2c']
+      : (STREET_BOARD[street] || []);
     const heroPosition = effectivePositions[index % Math.max(effectivePositions.length, 1)] || (topic === 'bb_defense' ? 'BB' : 'BTN');
     const villainPosition = heroPosition === 'BB' ? 'BTN' : 'BB';
     const stackDepth = Number(stackDepths[index % Math.max(stackDepths.length, 1)] || gameConfig?.pioStackDepth || 100);

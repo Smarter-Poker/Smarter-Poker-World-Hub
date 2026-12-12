@@ -47,6 +47,10 @@ import {
   CROSSFADE, buildClipTimeline, clipVtt, mp4Duration, retimeVtt, scriptHash, statedSeconds, vttCueTexts,
 } from './course1ClipTimeline.mjs';
 import { lessonIdForTopic } from '../../src/content/academy/lessonRegistry.mjs';
+import {
+  BUTTON, CARD, CHIP, INK, MATRIX, SD, STEEL, TABLE, TONES, clearlyGreenOrYellow,
+} from './clipPalette.mjs';
+import { cardArtFile } from './cardArt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FFMPEG = process.env.FFMPEG || (existsSync('/usr/local/bin/ffmpeg') ? '/usr/local/bin/ffmpeg' : 'ffmpeg');
@@ -58,10 +62,12 @@ const FPS = 30;
 const MAX_SECONDS = 60;
 const FONT = 'Inter, DejaVu Sans, sans-serif';
 
-const C = {
-  white: '#F8FAFC', ice: '#BAE6FD', cyan: '#38BDF8', green: '#4ADE80', red: '#F87171', slate: '#94A3B8', gold: '#E8C872',
-};
-const tone = (name) => C[name] || C.white;
+// Every colour comes from clipPalette.mjs (#SmarterDesign); this file writes no colour literal
+// (__tests__/academy-clip-palette.law.test.mjs). C.cyan is the ice emphasis line and glow.
+const C = { white: SD.white, silver: SD.silver, ice: SD.ice, cyan: SD.ice, strong: SD.iceStrong, red: SD.errorRed, slate: SD.silverDim };
+const tone = (name) => TONES[name] || C.white;
+// Every clip is drawn in the #SmarterDesign palette; a palette change re-renders every clip.
+export const PALETTE_REVISION = 'smarterdesign-navy-1';
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function run(cmd, args) {
@@ -72,13 +78,13 @@ function run(cmd, args) {
 
 const assetCache = new Map();
 /** A public/ image as a PNG data URI, scaled to `width` (ffmpeg decodes WebP too). */
-function asset(rel, width) {
-  const key = `${rel}@${width}`;
+function asset(rel, width, { rotate = false } = {}) {
+  const key = `${rel}@${width}${rotate ? '@r' : ''}`;
   if (assetCache.has(key)) return assetCache.get(key);
   const dir = mkdtempSync(join(tmpdir(), 'c1asset-'));
   try {
     const out = join(dir, 'a.png');
-    run(FFMPEG, ['-y', '-v', 'error', '-i', join(ROOT, 'public', rel), '-vf', `scale=${width}:-1:flags=lanczos`, '-frames:v', '1', out]);
+    run(FFMPEG, ['-y', '-v', 'error', '-i', join(ROOT, 'public', rel), '-vf', `${rotate ? 'transpose=1,' : ''}scale=${width}:-1:flags=lanczos`, '-frames:v', '1', out]);
     const uri = 'data:image/png;base64,' + readFileSync(out).toString('base64');
     assetCache.set(key, uri);
     return uri;
@@ -87,19 +93,22 @@ function asset(rel, width) {
   }
 }
 
-const SUIT_FILE = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
-
 /** Card art is public/cards, the house four-colour deck (spades black, hearts red, diamonds blue, clubs green). */
 function cardArt(code) {
-  const rank = code.slice(0, -1).toUpperCase();
-  const suit = SUIT_FILE[code.slice(-1)];
-  if (!suit || !/^(?:[2-9]|T|10|J|Q|K|A)$/.test(rank)) throw new Error(`bad card ${code}`);
-  const name = rank === 'T' ? '10' : rank.toLowerCase();
-  const rel = `cards/${suit}_${name}.png`;
-  return asset(rel, 300);
+  return asset(cardArtFile(code), 300);
 }
 const avatar = (name) => asset(`avatars/free/${name}.webp`, 220);
 const logo = () => asset('smarter-poker-logo-nobg.png', 240);
+// The Club Arena Ocean Blue table (clubArenaTheme's ocean_blue skin): navy felt, steel rail, ice line.
+// The skin is drawn upright for phones, so the clips turn it on its side.
+const tableSkin = () => asset('hub/table-theme/tables/skin_ocean_blue.png', 1000, { rotate: true });
+
+// Card, avatar and logo art drawn into the current frame. The frame check reads
+// every other pixel of the rendered picture and refuses green or yellow there.
+let artRegions = [];
+const art = (x, y, w, h) => { artRegions.push([x, y, w, h]); };
+/** The art regions [x, y, w, h] of the frame drawn last. */
+export const frameArtRegions = () => artRegions;
 
 // ---------------------------------------------------------------- text -----
 
@@ -129,35 +138,36 @@ const textWidth = (value, size, weight = 700) => String(value).length * size * (
 
 // ---------------------------------------------------------- shared defs ----
 
-const DEFS = `
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A1830"/><stop offset="0.55" stop-color="#050D1B"/><stop offset="1" stop-color="#02060D"/></linearGradient>
-<radialGradient id="glow" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#1D4E89" stop-opacity="0.55"/><stop offset="1" stop-color="#1D4E89" stop-opacity="0"/></radialGradient>
-<radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></radialGradient>
-<linearGradient id="gunmetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D5DEE8"/><stop offset="0.22" stop-color="#6B7889"/><stop offset="0.5" stop-color="#2B3442"/><stop offset="0.78" stop-color="#8794A6"/><stop offset="1" stop-color="#E2E8F0"/></linearGradient>
-<linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0F2136"/><stop offset="1" stop-color="#060F1C"/></linearGradient>
-<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#132A44"/><stop offset="1" stop-color="#0A1729"/></linearGradient>
-<linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.45" stop-color="#CBD5E1"/><stop offset="0.55" stop-color="#8A99AD"/><stop offset="1" stop-color="#E2E8F0"/></linearGradient>
-<linearGradient id="led" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38BDF8" stop-opacity="0"/><stop offset="0.5" stop-color="#38BDF8"/><stop offset="1" stop-color="#38BDF8" stop-opacity="0"/></linearGradient>
-<radialGradient id="rivet" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#F1F5F9"/><stop offset="0.5" stop-color="#7C8798"/><stop offset="1" stop-color="#1E2530"/></radialGradient>
-<radialGradient id="felt" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#23895A"/><stop offset="0.7" stop-color="#11553A"/><stop offset="1" stop-color="#0A3524"/></radialGradient>
-<linearGradient id="rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A6534"/><stop offset="0.35" stop-color="#6B3F1D"/><stop offset="0.7" stop-color="#4A2A12"/><stop offset="1" stop-color="#8A5A2E"/></linearGradient>
-<linearGradient id="btn-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EF4444"/><stop offset="1" stop-color="#7F1D1D"/></linearGradient>
-<linearGradient id="btn-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient>
-<linearGradient id="btn-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#14532D"/></linearGradient>
-<linearGradient id="btn-gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64748B"/><stop offset="1" stop-color="#1E293B"/></linearGradient>
-<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
-<filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity="0.6"/></filter>
-<filter id="glowcyan" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="9" flood-color="#38BDF8" flood-opacity="0.95"/></filter>
-<filter id="glowgreen" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#4ADE80" flood-opacity="0.9"/></filter>
-<filter id="glowgold" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#E8C872" flood-opacity="0.9"/></filter>`;
+const stops = (pairs) => pairs.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a === undefined ? '' : ` stop-opacity="${a}"`}/>`).join('');
+const vgrad = (id, pairs) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops(pairs)}</linearGradient>`;
+const glow = (id, colour, dev, opacity) => `<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="${dev}" flood-color="${colour}" flood-opacity="${opacity}"/></filter>`;
 
-const rivet = (x, y, r = 7) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#rivet)" stroke="#0B0F16" stroke-width="1.2"/>`;
+const DEFS = [
+  vgrad('bg', [[0, INK.canvasTop], [0.55, INK.canvas], [1, INK.canvasBottom]]),
+  `<radialGradient id="glow" cx="0.5" cy="0" r="0.75">${stops([[0, INK.glow, 0.55], [1, INK.glow, 0]])}</radialGradient>`,
+  `<radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75">${stops([[0.6, INK.shadow, 0], [1, INK.shadow, 0.55]])}</radialGradient>`,
+  `<linearGradient id="gunmetal" x1="0" y1="0" x2="1" y2="1">${stops([[0, STEEL.bright], [0.22, STEEL.low], [0.5, STEEL.dark], [0.78, STEEL.mid], [1, STEEL.hi]])}</linearGradient>`,
+  vgrad('panel', [[0, INK.panel], [1, INK.plate]]),
+  vgrad('tile', [[0, INK.raised], [1, INK.tile]]),
+  vgrad('chrome', [[0, STEEL.chromeTop], [0.45, STEEL.chromeMid], [0.55, STEEL.chromeLow], [1, STEEL.hi]]),
+  `<linearGradient id="led" x1="0" y1="0" x2="1" y2="0">${stops([[0, SD.ice, 0], [0.5, SD.ice], [1, SD.ice, 0]])}</linearGradient>`,
+  `<radialGradient id="rivet" cx="0.35" cy="0.3" r="0.8">${stops([[0, STEEL.rivetHi], [0.5, STEEL.rivetMid], [1, STEEL.rivetLow]])}</radialGradient>`,
+  `<radialGradient id="felt" cx="0.5" cy="0.45" r="0.6">${stops([[0, TABLE.feltCentre], [0.7, TABLE.feltMid], [1, TABLE.feltEdge]])}</radialGradient>`,
+  vgrad('rail', [[0, TABLE.railTop], [0.35, TABLE.railMid], [0.7, TABLE.railLow], [1, TABLE.railTop]]),
+  ...Object.entries(BUTTON).map(([name, [top, bottom]]) => vgrad(`btn-${name}`, [[0, top], [1, bottom]])),
+  '<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>',
+  `<filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="${INK.shadow}" flood-opacity="0.6"/></filter>`,
+  glow('glowcyan', SD.ice, 9, 0.95),
+  glow('glowice', SD.iceStrong, 8, 0.9),
+].join('\n');
+
+const rivet = (x, y, r = 7) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#rivet)" stroke="${STEEL.edge}" stroke-width="1.2"/>`;
 
 /** A bevelled gunmetal plate with a blue LED line and rivets at the corners. */
 function plate(x, y, w, h, { rx = 22, rivets = true, led = true } = {}) {
   let svg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="url(#panel)" filter="url(#shadow)"/>`;
   svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="url(#gunmetal)" stroke-width="5"/>`;
-  svg += `<rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" rx="${rx - 6}" fill="none" stroke="#38BDF8" stroke-opacity="${led ? 0.55 : 0.18}" stroke-width="1.6"/>`;
+  svg += `<rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" rx="${rx - 6}" fill="none" stroke="${SD.ice}" stroke-opacity="${led ? 0.55 : 0.18}" stroke-width="1.6"/>`;
   if (led) svg += `<rect x="${x + w * 0.2}" y="${y + 3}" width="${w * 0.6}" height="3" rx="1.5" fill="url(#led)" filter="url(#glowcyan)"/>`;
   if (rivets) svg += [rivet(x + 18, y + 18), rivet(x + w - 18, y + 18), rivet(x + 18, y + h - 18), rivet(x + w - 18, y + h - 18)].join('');
   return svg;
@@ -167,11 +177,12 @@ function plate(x, y, w, h, { rx = 22, rivets = true, led = true } = {}) {
 
 function cardImage(x, y, w, code, { hi = false, dim = false } = {}) {
   const h = Math.round(w * 1.4);
+  art(x - 6, y - 6, w + 12, h + 12);
   let svg = `<g opacity="${dim ? 0.3 : 1}">`;
   if (hi) svg += `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="${w * 0.1}" fill="none" stroke="${C.cyan}" stroke-width="5" filter="url(#glowcyan)"/>`;
-  svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w * 0.08}" fill="#FFFFFF" filter="url(#shadow)"/>`;
+  svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w * 0.08}" fill="${CARD.stock}" filter="url(#shadow)"/>`;
   svg += `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${cardArt(code)}"/>`;
-  svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w * 0.08}" fill="none" stroke="#CBD5E1" stroke-width="1.5"/>`;
+  svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w * 0.08}" fill="none" stroke="${CARD.edge}" stroke-width="1.5"/>`;
   return svg + '</g>';
 }
 
@@ -185,16 +196,16 @@ const SEAT_LAYOUT = {
 function chipStack(x, y, amount) {
   let svg = '';
   for (let i = 0; i < 3; i += 1) {
-    svg += `<ellipse cx="${x}" cy="${y - i * 6}" rx="17" ry="7" fill="${i === 2 ? '#2563EB' : '#1E40AF'}" stroke="#E2E8F0" stroke-width="2" stroke-dasharray="5 4"/>`;
+    svg += `<ellipse cx="${x}" cy="${y - i * 6}" rx="17" ry="7" fill="${i === 2 ? CHIP.top : CHIP.body}" stroke="${CHIP.edge}" stroke-width="2" stroke-dasharray="5 4"/>`;
   }
-  svg += `<rect x="${x + 22}" y="${y - 30}" width="${textWidth(amount, 24) + 20}" height="36" rx="10" fill="#06101F" stroke="#334155"/>`;
+  svg += `<rect x="${x + 22}" y="${y - 30}" width="${textWidth(amount, 24) + 20}" height="36" rx="10" fill="${INK.well}" stroke="${INK.trackLine}"/>`;
   svg += `<text x="${x + 32}" y="${y - 5}" font-family="${FONT}" font-size="24" font-weight="800" fill="${C.white}">${esc(amount)}</text>`;
   return svg;
 }
 
 function pill(cx, cy, label, toneName) {
   const w = textWidth(label, 22, 800) + 34;
-  const fill = { blue: 'url(#btn-blue)', green: 'url(#btn-green)', red: 'url(#btn-red)', gray: 'url(#btn-gray)' }[toneName] || 'url(#btn-blue)';
+  const fill = BUTTON[toneName] ? `url(#btn-${toneName})` : 'url(#btn-blue)';
   return `<rect x="${cx - w / 2}" y="${cy - 19}" width="${w}" height="38" rx="19" fill="${fill}" stroke="url(#chrome)" stroke-width="1.6"/>`
     + `<text x="${cx}" y="${cy + 8}" font-family="${FONT}" font-size="22" font-weight="800" fill="${C.white}" text-anchor="middle">${esc(label)}</text>`;
 }
@@ -215,11 +226,8 @@ function renderTable(v, top, W) {
   const ry = 128;
   const seatRy = ry + 56;
   const cy = top + seatRy + 46 + 52;
-  let svg = `<ellipse cx="${cx}" cy="${cy + 14}" rx="${rx + 44}" ry="${ry + 44}" fill="#000" opacity="0.55" filter="url(#soft)"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${rx + 34}" ry="${ry + 34}" fill="url(#rail)" stroke="#2A170A" stroke-width="3"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${rx + 6}" ry="${ry + 6}" fill="none" stroke="${C.gold}" stroke-width="3" stroke-opacity="0.85"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#felt)"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${rx - 30}" ry="${ry - 26}" fill="none" stroke="#E8C872" stroke-opacity="0.35" stroke-width="2"/>`;
+  let svg = `<ellipse cx="${cx}" cy="${cy + 14}" rx="${rx + 44}" ry="${ry + 44}" fill="${INK.shadow}" opacity="0.55" filter="url(#soft)"/>`;
+  svg += `<image x="${cx - rx - 40}" y="${cy - ry - 44}" width="${2 * (rx + 40)}" height="${2 * (ry + 44)}" preserveAspectRatio="none" href="${tableSkin()}"/>`;
   const place = potLabelPlacement(v);
   const potY = place === 'below-board' ? cy + 82 : place === 'above-board' ? cy - 92 : cy - 8;
   svg += `<text x="${cx}" y="${potY}" font-family="${FONT}" font-size="26" font-weight="800" fill="${C.white}" text-anchor="middle">${esc(v.pot || '')}</text>`;
@@ -241,12 +249,13 @@ function renderTable(v, top, W) {
     const avatarClip = `clip-${i}-${Math.round(sx)}`;
     svg += `<defs><clipPath id="${avatarClip}"><circle cx="${sx}" cy="${sy}" r="${r - 4}"/></clipPath></defs>`;
     svg += `<g opacity="${s.folded ? 0.45 : 1}">`;
-    svg += `<circle cx="${sx}" cy="${sy}" r="${r + 5}" fill="#0B1220" stroke="url(#gunmetal)" stroke-width="5"${s.hero ? ' filter="url(#glowgreen)"' : ''}/>`;
+    svg += `<circle cx="${sx}" cy="${sy}" r="${r + 5}" fill="${INK.seat}" stroke="url(#gunmetal)" stroke-width="5"${s.hero ? ' filter="url(#glowice)"' : ''}/>`;
+    art(sx - r, sy - r, 2 * r, 2 * r);
     svg += `<image x="${sx - r + 4}" y="${sy - r + 4}" width="${2 * r - 8}" height="${2 * r - 8}" clip-path="url(#${avatarClip})" href="${avatar(s.avatar || 'shark')}"/>`;
-    if (s.hero) svg += `<circle cx="${sx}" cy="${sy}" r="${r + 5}" fill="none" stroke="${C.green}" stroke-width="3"/>`;
+    if (s.hero) svg += `<circle cx="${sx}" cy="${sy}" r="${r + 5}" fill="none" stroke="${C.strong}" stroke-width="3"/>`;
     const plateW = Math.max(170, textWidth(s.name, 22) + 30);
     const py = sy + r + 8;
-    svg += `<rect x="${sx - plateW / 2}" y="${py}" width="${plateW}" height="58" rx="12" fill="#07111F" stroke="${s.hero ? C.green : '#475569'}" stroke-width="2"/>`;
+    svg += `<rect x="${sx - plateW / 2}" y="${py}" width="${plateW}" height="58" rx="12" fill="${INK.label}" stroke="${s.hero ? C.strong : INK.idle}" stroke-width="2"/>`;
     svg += `<text x="${sx}" y="${py + 25}" font-family="${FONT}" font-size="22" font-weight="800" fill="${C.white}" text-anchor="middle">${esc(s.name)}</text>`;
     svg += `<text x="${sx}" y="${py + 49}" font-family="${FONT}" font-size="19" font-weight="600" fill="${C.ice}" text-anchor="middle">${s.tag ? `${esc(s.tag)} · ` : ''}${esc(s.chips)} Chips</text>`;
     svg += '</g>';
@@ -262,8 +271,8 @@ function renderTable(v, top, W) {
       const side = sx > cx + 1 ? -1 : sx < cx - 1 ? 1 : -1;
       const dx = sx + side * (r + 34);
       const dy = sy - (Math.sin(a) > 0.5 ? 6 : -4);
-      svg += `<circle cx="${dx}" cy="${dy}" r="20" fill="url(#chrome)" stroke="#0F172A" stroke-width="2"/>`;
-      svg += `<text x="${dx}" y="${dy + 8}" font-family="${FONT}" font-size="22" font-weight="900" fill="#0F172A" text-anchor="middle">D</text>`;
+      svg += `<circle cx="${dx}" cy="${dy}" r="20" fill="url(#chrome)" stroke="${INK.dark}" stroke-width="2"/>`;
+      svg += `<text x="${dx}" y="${dy + 8}" font-family="${FONT}" font-size="22" font-weight="900" fill="${INK.dark}" text-anchor="middle">D</text>`;
     }
     if (s.heroCards) {
       s.heroCards.forEach((code, k) => { svg += cardImage(sx + r + 104 + k * 62, sy - 52, 76, code, { hi: true }); });
@@ -279,10 +288,10 @@ function renderButtons(v, top, W) {
   let svg = '';
   v.items.forEach((item, i) => {
     const x = 60 + i * (w + gap);
-    svg += `<rect x="${x}" y="${top}" width="${w}" height="96" rx="16" fill="url(#btn-${item.tone || 'blue'})" stroke="${item.on ? '#FFFFFF' : 'url(#chrome)'}" stroke-width="${item.on ? 4 : 2}"${item.on ? ' filter="url(#glowcyan)"' : ''}/>`;
-    svg += `<rect x="${x + 10}" y="${top + 6}" width="${w - 20}" height="30" rx="12" fill="#FFFFFF" opacity="0.12"/>`;
+    svg += `<rect x="${x}" y="${top}" width="${w}" height="96" rx="16" fill="url(#btn-${item.tone || 'blue'})" stroke="${item.on ? SD.white : 'url(#chrome)'}" stroke-width="${item.on ? 4 : 2}"${item.on ? ' filter="url(#glowcyan)"' : ''}/>`;
+    svg += `<rect x="${x + 10}" y="${top + 6}" width="${w - 20}" height="30" rx="12" fill="${SD.white}" opacity="0.12"/>`;
     svg += `<text x="${x + w / 2}" y="${top + 44}" font-family="${FONT}" font-size="30" font-weight="900" fill="${C.white}" text-anchor="middle">${esc(item.label)}</text>`;
-    svg += text(x + w / 2, top + 76, item.sub || '', { size: 19, weight: 600, fill: '#E2E8F0', anchor: 'middle', width: w - 20, maxLines: 1 }).svg;
+    svg += text(x + w / 2, top + 76, item.sub || '', { size: 19, weight: 600, fill: SD.silver, anchor: 'middle', width: w - 20, maxLines: 1 }).svg;
   });
   return { svg, height: 100 };
 }
@@ -332,9 +341,9 @@ function renderList(v, top, W, { alone = false } = {}) {
     const rowH = alone ? 108 : 86;
     const mid = y + rowH / 2;
     svg += `<rect x="60" y="${y}" width="${W - 120}" height="${rowH}" rx="16" fill="url(#tile)" stroke="url(#gunmetal)" stroke-width="2"/>`;
-    svg += `<rect x="60" y="${y + 14}" width="6" height="${rowH - 28}" rx="3" fill="${done ? C.green : '#475569'}"${done ? ' filter="url(#glowgreen)"' : ''}/>`;
-    svg += `<circle cx="118" cy="${mid}" r="26" fill="${done ? 'rgba(74,222,128,0.2)' : '#0B1B2E'}" stroke="${done ? C.green : '#475569'}" stroke-width="3"${done ? ' filter="url(#glowgreen)"' : ''}/>`;
-    if (done) svg += `<path d="M 105 ${mid + 1} l 9 10 l 17 -20" fill="none" stroke="${C.green}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    svg += `<rect x="60" y="${y + 14}" width="6" height="${rowH - 28}" rx="3" fill="${done ? C.strong : INK.idle}"${done ? ' filter="url(#glowice)"' : ''}/>`;
+    svg += `<circle cx="118" cy="${mid}" r="26" fill="${done ? SD.cobalt3 : INK.sunk}" stroke="${done ? C.strong : INK.idle}" stroke-width="3"${done ? ' filter="url(#glowice)"' : ''}/>`;
+    if (done) svg += `<path d="M 105 ${mid + 1} l 9 10 l 17 -20" fill="none" stroke="${SD.white}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
     svg += text(170, mid + (alone ? 14 : 12), item, { size: alone ? 40 : 34, weight: 700, fill: C.white, width: W - 270, maxLines: 1 }).svg;
     y += rowH + (alone ? 22 : 18);
   });
@@ -346,7 +355,7 @@ function renderFormula(v, top, W) {
   let svg = `<rect x="60" y="${top}" width="${W - 120}" height="${h}" rx="18" fill="url(#tile)" stroke="${C.cyan}" stroke-width="2.5"/>`;
   v.lines.forEach((line, i) => {
     const last = i === v.lines.length - 1;
-    svg += `<text x="${W / 2}" y="${top + 70 + i * 64}" font-family="${FONT}" font-size="${last ? 46 : 38}" font-weight="${last ? 900 : 700}" fill="${last ? C.green : C.white}" text-anchor="middle">${esc(line)}</text>`;
+    svg += `<text x="${W / 2}" y="${top + 70 + i * 64}" font-family="${FONT}" font-size="${last ? 46 : 38}" font-weight="${last ? 900 : 700}" fill="${last ? C.strong : C.white}" text-anchor="middle">${esc(line)}</text>`;
   });
   return { svg, height: h + 24 };
 }
@@ -355,33 +364,34 @@ function renderOnline(v, top, W) {
   const x = 120;
   const w = W - 240;
   const h = 560;
-  let svg = `<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="34" fill="#030812" stroke="url(#gunmetal)" stroke-width="6"/>`;
-  svg += `<rect x="${x + 16}" y="${top + 16}" width="${w - 32}" height="${h - 32}" rx="22" fill="#0A1422"/>`;
+  let svg = `<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="34" fill="${INK.bezel}" stroke="url(#gunmetal)" stroke-width="6"/>`;
+  svg += `<rect x="${x + 16}" y="${top + 16}" width="${w - 32}" height="${h - 32}" rx="22" fill="${INK.screen}"/>`;
   const cx = W / 2;
   const cy = top + 190;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="250" ry="110" fill="#0B3B2A" stroke="#1F2937" stroke-width="10"/>`;
+  svg += `<ellipse cx="${cx}" cy="${cy}" rx="250" ry="110" fill="${TABLE.onlineFelt}" stroke="${TABLE.onlineRail}" stroke-width="10"/>`;
   svg += `<text x="${cx}" y="${cy + 10}" font-family="${FONT}" font-size="26" font-weight="800" fill="${C.white}" text-anchor="middle">Pot: 14</text>`;
   [[cx - 300, cy - 40, 'cowboy'], [cx + 300, cy - 40, 'fox'], [cx, cy - 150, 'detective']].forEach(([sx, sy, who], i) => {
     svg += `<defs><clipPath id="on-${i}"><circle cx="${sx}" cy="${sy}" r="32"/></clipPath></defs>`;
-    svg += `<circle cx="${sx}" cy="${sy}" r="36" fill="#111827" stroke="url(#gunmetal)" stroke-width="4"/>`;
+    svg += `<circle cx="${sx}" cy="${sy}" r="36" fill="${INK.seat}" stroke="url(#gunmetal)" stroke-width="4"/>`;
+    art(sx - 32, sy - 32, 64, 64);
     svg += `<image x="${sx - 32}" y="${sy - 32}" width="64" height="64" clip-path="url(#on-${i})" href="${avatar(who)}" opacity="0.8"/>`;
   });
   const hy = cy + 150;
-  svg += `<circle cx="${cx}" cy="${hy}" r="46" fill="none" stroke="#1E3A5F" stroke-width="8"/>`;
-  svg += `<path d="M ${cx} ${hy - 46} A 46 46 0 1 1 ${cx - 40} ${hy + 23}" fill="none" stroke="${C.green}" stroke-width="8" stroke-linecap="round" filter="url(#glowgreen)"/>`;
-  svg += `<circle cx="${cx}" cy="${hy}" r="34" fill="#0F2A1C" stroke="${C.green}" stroke-width="3"/>`;
+  svg += `<circle cx="${cx}" cy="${hy}" r="46" fill="none" stroke="${MATRIX.offsuit}" stroke-width="8"/>`;
+  svg += `<path d="M ${cx} ${hy - 46} A 46 46 0 1 1 ${cx - 40} ${hy + 23}" fill="none" stroke="${C.strong}" stroke-width="8" stroke-linecap="round" filter="url(#glowice)"/>`;
+  svg += `<circle cx="${cx}" cy="${hy}" r="34" fill="${SD.cobalt3}" stroke="${C.strong}" stroke-width="3"/>`;
   svg += `<text x="${cx}" y="${hy + 8}" font-family="${FONT}" font-size="22" font-weight="900" fill="${C.white}" text-anchor="middle">You</text>`;
-  svg += pill(cx + 150, hy - 10, 'Your Turn', 'green');
+  svg += pill(cx + 150, hy - 10, 'Your Turn', 'ice');
   const by = top + h - 150;
   const bw = (w - 32 - 2 * 16 - 40) / 3;
-  [['Fold', 'red'], [`Call ${v.toCall}`, 'blue'], [`Raise To ${v.raiseTo}`, 'green']].forEach(([label, t], i) => {
+  [['Fold', 'red'], [`Call ${v.toCall}`, 'blue'], [`Raise To ${v.raiseTo}`, 'ice']].forEach(([label, t], i) => {
     const bx = x + 36 + i * (bw + 16);
-    svg += `<rect x="${bx}" y="${by}" width="${bw}" height="70" rx="14" fill="url(#btn-${t})" stroke="${i === 1 ? '#FFFFFF' : 'url(#chrome)'}" stroke-width="${i === 1 ? 3 : 1.5}"${i === 1 ? ' filter="url(#glowcyan)"' : ''}/>`;
+    svg += `<rect x="${bx}" y="${by}" width="${bw}" height="70" rx="14" fill="url(#btn-${t})" stroke="${i === 1 ? SD.white : 'url(#chrome)'}" stroke-width="${i === 1 ? 3 : 1.5}"${i === 1 ? ' filter="url(#glowcyan)"' : ''}/>`;
     svg += `<text x="${bx + bw / 2}" y="${by + 45}" font-family="${FONT}" font-size="28" font-weight="900" fill="${C.white}" text-anchor="middle">${esc(label)}</text>`;
   });
   const ty = top + h - 52;
   svg += `<text x="${x + 40}" y="${ty + 6}" font-family="${FONT}" font-size="22" font-weight="800" fill="${C.ice}">Time Bank</text>`;
-  svg += `<rect x="${x + 190}" y="${ty - 12}" width="${w - 240}" height="20" rx="10" fill="#0B1B2E" stroke="#334155"/>`;
+  svg += `<rect x="${x + 190}" y="${ty - 12}" width="${w - 240}" height="20" rx="10" fill="${INK.sunk}" stroke="${INK.trackLine}"/>`;
   svg += `<rect x="${x + 190}" y="${ty - 12}" width="${(w - 240) * v.timeBank}" height="20" rx="10" fill="${C.cyan}" filter="url(#glowcyan)"/>`;
   return { svg, height: h + 20 };
 }
@@ -399,19 +409,25 @@ function renderHands(v, top, W) {
   let y = top;
   let svg = '';
   for (const row of v.rows) {
-    const win = row.tone === 'green';
-    svg += `<rect x="60" y="${y}" width="${W - 120}" height="${rowH - 14}" rx="16" fill="url(#tile)" stroke="${win ? C.green : 'url(#gunmetal)'}" stroke-width="${win ? 3 : 2}"${win ? ' filter="url(#glowgreen)"' : ''}/>`;
+    // The winning row is marked in ice with a check, never green (#SmarterDesign).
+    const win = row.tone === 'ice';
+    svg += `<rect x="60" y="${y}" width="${W - 120}" height="${rowH - 14}" rx="16" fill="url(#tile)" stroke="${win ? C.strong : 'url(#gunmetal)'}" stroke-width="${win ? 3 : 2}"${win ? ' filter="url(#glowice)"' : ''}/>`;
     const n = row.cards.length;
     const cardsW = n * cw + (n - 1) * gap;
     const cx0 = W - 84 - cardsW;
-    const labelW = cx0 - 84 - 20;
     const mid = y + (rowH - 14) / 2;
+    const lx = win ? 132 : 84;
+    const labelW = cx0 - lx - 20;
+    if (win) {
+      svg += `<circle cx="102" cy="${mid}" r="20" fill="${SD.cobalt3}" stroke="${C.strong}" stroke-width="3"/>`;
+      svg += `<path d="M 92 ${mid + 1} l 7 8 l 13 -15" fill="none" stroke="${SD.white}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
     const fit = (value, max) => Math.min(max, Math.floor(labelW / (String(value).length * 0.57)));
     if (row.note) {
-      svg += `<text x="84" y="${mid - 8}" font-family="${FONT}" font-size="${fit(row.label, 30)}" font-weight="800" fill="${C.white}">${esc(row.label)}</text>`;
-      svg += `<text x="84" y="${mid + 26}" font-family="${FONT}" font-size="${fit(row.note, 23)}" font-weight="700" fill="${tone(row.tone || 'ice')}">${esc(row.note)}</text>`;
+      svg += `<text x="${lx}" y="${mid - 8}" font-family="${FONT}" font-size="${fit(row.label, 30)}" font-weight="800" fill="${C.white}">${esc(row.label)}</text>`;
+      svg += `<text x="${lx}" y="${mid + 26}" font-family="${FONT}" font-size="${fit(row.note, 23)}" font-weight="700" fill="${tone(row.tone || 'ice')}">${esc(row.note)}</text>`;
     } else {
-      svg += `<text x="84" y="${mid + 10}" font-family="${FONT}" font-size="${fit(row.label, 30)}" font-weight="800" fill="${C.white}">${esc(row.label)}</text>`;
+      svg += `<text x="${lx}" y="${mid + 10}" font-family="${FONT}" font-size="${fit(row.label, 30)}" font-weight="800" fill="${C.white}">${esc(row.label)}</text>`;
     }
     row.cards.forEach((code, i) => {
       svg += cardImage(cx0 + i * (cw + gap), mid - ch / 2, cw, code, { hi: row.hi?.includes(i), dim: row.dim?.includes(i) });
@@ -431,19 +447,19 @@ function renderMatrix(v, top, W) {
   const size = cell * 13;
   const x0 = (W - size) / 2;
   const marks = new Map((v.mark || []).map((m) => [m.hand, m.tone || 'cyan']));
-  let svg = `<rect x="${x0 - 8}" y="${top - 8}" width="${size + 16}" height="${size + 16}" rx="14" fill="#06101F" stroke="url(#gunmetal)" stroke-width="3"/>`;
+  let svg = `<rect x="${x0 - 8}" y="${top - 8}" width="${size + 16}" height="${size + 16}" rx="14" fill="${INK.well}" stroke="url(#gunmetal)" stroke-width="3"/>`;
   for (let r = 0; r < 13; r += 1) {
     for (let c = 0; c < 13; c += 1) {
       const name = matrixHandName(r, c);
       const region = r === c ? 'pairs' : c > r ? 'suited' : 'offsuit';
       const shaded = (v.shade || []).includes(region);
-      const base = { pairs: '#7C5E12', suited: '#14532D', offsuit: '#1E3A5F' }[region];
+      const base = MATRIX[region];
       const x = x0 + c * cell;
       const y = top + r * cell;
       const mark = marks.get(name);
       svg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cell - 3}" height="${cell - 3}" rx="6" fill="${mark ? tone(mark) : base}" opacity="${mark || shaded ? 1 : 0.32}"/>`;
-      svg += `<text x="${x + cell / 2}" y="${y + cell / 2 + 6}" font-family="${FONT}" font-size="${name.length === 3 ? 15 : 17}" font-weight="800" fill="${mark ? '#04101C' : C.white}" fill-opacity="${mark || shaded ? 1 : 0.55}" text-anchor="middle">${esc(name)}</text>`;
-      if (mark) svg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cell - 3}" height="${cell - 3}" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>`;
+      svg += `<text x="${x + cell / 2}" y="${y + cell / 2 + 6}" font-family="${FONT}" font-size="${name.length === 3 ? 15 : 17}" font-weight="800" fill="${mark ? INK.onLight : C.white}" fill-opacity="${mark || shaded ? 1 : 0.55}" text-anchor="middle">${esc(name)}</text>`;
+      if (mark) svg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cell - 3}" height="${cell - 3}" rx="6" fill="none" stroke="${SD.white}" stroke-width="2.5"/>`;
     }
   }
   if (HAND_MATRIX_RANKS.length !== 13) throw new Error('the chart has thirteen ranks');
@@ -485,18 +501,20 @@ export function clipFrameSvg({ slug, script, frameIndex, cue }) {
   const H = 1414;
   const frame = script.frames[frameIndex];
   const count = script.frames.length;
+  artRegions = [];
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${DEFS}</defs>`;
   svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H * 0.5}" fill="url(#glow)"/>`;
-  for (let i = -H; i < W; i += 46) svg += `<line x1="${i}" y1="0" x2="${i + H}" y2="${H}" stroke="#FFFFFF" stroke-opacity="0.018" stroke-width="2"/>`;
+  for (let i = -H; i < W; i += 46) svg += `<line x1="${i}" y1="0" x2="${i + H}" y2="${H}" stroke="${SD.white}" stroke-opacity="0.018" stroke-width="2"/>`;
   svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="30" fill="none" stroke="url(#gunmetal)" stroke-width="7"/>`;
-  svg += `<rect x="26" y="26" width="${W - 52}" height="${H - 52}" rx="22" fill="none" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.5"/>`;
+  svg += `<rect x="26" y="26" width="${W - 52}" height="${H - 52}" rx="22" fill="none" stroke="${SD.ice}" stroke-opacity="0.45" stroke-width="1.5"/>`;
   svg += [rivet(32, 32, 8), rivet(W - 32, 32, 8), rivet(32, H - 32, 8), rivet(W - 32, H - 32, 8)].join('');
 
   // Header: logo, brand and the lessons this clip plays in.
   svg += `<image x="44" y="42" width="120" height="120" href="${logo()}"/>`;
+  art(44, 42, 120, 120);
   svg += `<text x="180" y="96" font-family="${FONT}" font-size="46" font-weight="900" fill="url(#chrome)">Smarter.Poker</text>`;
   const pillX = 180 + textWidth('Smarter.Poker', 46, 900) + 8;
-  svg += `<rect x="${pillX}" y="62" width="214" height="44" rx="22" fill="#0B2540" stroke="${C.cyan}" stroke-width="2" filter="url(#glowcyan)"/>`;
+  svg += `<rect x="${pillX}" y="62" width="214" height="44" rx="22" fill="${INK.pill}" stroke="${C.cyan}" stroke-width="2" filter="url(#glowcyan)"/>`;
   svg += `<text x="${pillX + 107}" y="92" font-family="${FONT}" font-size="22" font-weight="800" fill="${C.ice}" text-anchor="middle">Poker Academy</text>`;
   const header = clipHeader(slug, script);
   // The longest lesson list (nine lessons) is shrunk to stay on its one line.
@@ -510,12 +528,12 @@ export function clipFrameSvg({ slug, script, frameIndex, cue }) {
   let y = 244 + title.height - 18;
   const step = `Step ${frameIndex + 1} Of ${count} · ${frame.step}`;
   const stepW = Math.min(W - 96, textWidth(step, 24, 800) + 44);
-  svg += `<rect x="48" y="${y}" width="${stepW}" height="48" rx="24" fill="#0B2540" stroke="${C.cyan}" stroke-width="2"/>`;
+  svg += `<rect x="48" y="${y}" width="${stepW}" height="48" rx="24" fill="${INK.pill}" stroke="${C.cyan}" stroke-width="2"/>`;
   svg += `<text x="70" y="${y + 33}" font-family="${FONT}" font-size="24" font-weight="800" fill="${C.cyan}">${esc(step)}</text>`;
   y += 66;
   const seg = (W - 96 - (count - 1) * 10) / count;
   for (let i = 0; i < count; i += 1) {
-    svg += `<rect x="${48 + i * (seg + 10)}" y="${y}" width="${seg}" height="8" rx="4" fill="${i <= frameIndex ? C.cyan : '#1E293B'}"${i === frameIndex ? ' filter="url(#glowcyan)"' : ''}/>`;
+    svg += `<rect x="${48 + i * (seg + 10)}" y="${y}" width="${seg}" height="8" rx="4" fill="${i <= frameIndex ? C.cyan : INK.track}"${i === frameIndex ? ' filter="url(#glowcyan)"' : ''}/>`;
   }
   y += 28;
 
@@ -537,14 +555,14 @@ export function clipFrameSvg({ slug, script, frameIndex, cue }) {
 
   // Coach narration box with the words being spoken.
   const boxTop = 1136;
-  svg += `<rect x="36" y="${boxTop}" width="${W - 72}" height="176" rx="22" fill="#08121F" stroke="url(#gunmetal)" stroke-width="3"/>`;
+  svg += `<rect x="36" y="${boxTop}" width="${W - 72}" height="176" rx="22" fill="${INK.narration}" stroke="url(#gunmetal)" stroke-width="3"/>`;
   svg += `<rect x="60" y="${boxTop + 1}" width="${W - 120}" height="3" fill="url(#led)"/>`;
   svg += `<text x="64" y="${boxTop + 40}" font-family="${FONT}" font-size="22" font-weight="800" fill="${C.cyan}">Coach Narration · Step ${frameIndex + 1} Of ${count}</text>`;
   svg += `<text x="${W - 64}" y="${boxTop + 40}" font-family="${FONT}" font-size="20" font-weight="700" fill="${C.slate}" text-anchor="end">Play-Credit Training Example</text>`;
   svg += text(64, boxTop + 88, cue, { size: 34, weight: 800, fill: C.white, width: W - 128, lh: 1.25, maxLines: 3 }).svg;
 
   svg += `<rect x="200" y="1336" width="${W - 400}" height="1.5" fill="url(#led)"/>`;
-  svg += `<text x="${W / 2}" y="1374" font-family="${FONT}" font-size="26" font-weight="800" fill="#E2E8F0" text-anchor="middle">Practice Every Decision Free In Smarter.Poker Academy</text>`;
+  svg += `<text x="${W / 2}" y="1374" font-family="${FONT}" font-size="26" font-weight="800" fill="${SD.silver}" text-anchor="middle">Practice Every Decision Free In Smarter.Poker Academy</text>`;
   svg += `<rect width="${W}" height="${H}" fill="url(#vignette)" pointer-events="none"/>`;
   return svg + '</svg>';
 }
@@ -555,27 +573,29 @@ export function foundationFrameSvg({ slug, script, frameIndex, cue }) {
   const H = 540;
   const frame = script.frames[frameIndex];
   const count = script.frames.length;
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${DEFS}
-    <linearGradient id="fbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123326"/><stop offset="1" stop-color="#071A13"/></linearGradient></defs>`;
-  svg += `<rect width="${W}" height="${H}" fill="url(#fbg)"/>`;
+  // Ink-navy canvas, one steel rim, a white and silver wordmark, ice rules and a cobalt-to-ice progress bar
+  // (#SmarterDesign). The only green in the frame is the club suit on a four-colour card.
+  artRegions = [];
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${DEFS}</defs>`;
+  svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H * 0.6}" fill="url(#glow)"/>`;
   svg += `<rect x="6" y="6" width="${W - 12}" height="${H - 12}" rx="14" fill="none" stroke="url(#gunmetal)" stroke-width="3"/>`;
-  svg += `<text x="32" y="40" font-family="${FONT}" font-size="17" font-weight="800" fill="${C.gold}" letter-spacing="1">SMARTER.POKER</text>`;
-  svg += `<text x="${W - 32}" y="40" font-family="${FONT}" font-size="15" font-weight="700" fill="#A7B8AE" text-anchor="end" letter-spacing="1">POKER ACADEMY</text>`;
-  svg += `<rect x="32" y="56" width="${W - 64}" height="1.5" fill="#E8C872" opacity="0.35"/>`;
-  svg += `<text x="32" y="98" font-family="${FONT}" font-size="31" font-weight="800" fill="#F5F0E1">${esc(frame.step.charAt(0).toUpperCase() + frame.step.slice(1))}</text>`;
+  svg += `<text x="32" y="40" font-family="${FONT}" font-size="18" font-weight="900" fill="url(#chrome)" letter-spacing="0.5">Smarter.Poker</text>`;
+  svg += `<text x="${W - 32}" y="40" font-family="${FONT}" font-size="15" font-weight="700" fill="${SD.silver}" text-anchor="end" letter-spacing="0.5">Poker Academy</text>`;
+  svg += `<rect x="32" y="56" width="${W - 64}" height="1.5" fill="url(#led)" opacity="0.7"/>`;
+  svg += `<text x="32" y="98" font-family="${FONT}" font-size="31" font-weight="800" fill="${SD.white}">${esc(frame.step)}</text>`;
   let y = 118;
   for (const visual of frame.visuals) {
     if (visual.type !== 'cards') throw new Error(`${slug}: foundation clips show cards only`);
-    const out = renderCards(visual, y, W, { cardW: visual.groups.length > 1 ? 70 : 96, labelSize: 17, labelFill: '#CFE3D6', gap: 12, after: 12 });
+    const out = renderCards(visual, y, W, { cardW: visual.groups.length > 1 ? 70 : 96, labelSize: 17, labelFill: SD.ice, gap: 12, after: 12 });
     svg += out.svg;
     y += out.height;
   }
   if (y > 432) throw new Error(`${slug} frame ${frameIndex + 1} overflows (${Math.round(y)})`);
-  svg += `<rect x="32" y="440" width="${W - 64}" height="1.5" fill="#E8C872" opacity="0.35"/>`;
-  svg += text(32, 478, cue, { size: 24, weight: 800, fill: '#F5F0E1', width: W - 64, maxLines: 2, lh: 1.2 }).svg;
+  svg += `<rect x="32" y="440" width="${W - 64}" height="1.5" fill="url(#led)" opacity="0.7"/>`;
+  svg += text(32, 478, cue, { size: 24, weight: 800, fill: SD.white, width: W - 64, maxLines: 2, lh: 1.2 }).svg;
   const seg = (W - 64 - (count - 1) * 6) / count;
   for (let i = 0; i < count; i += 1) {
-    svg += `<rect x="${32 + i * (seg + 6)}" y="518" width="${seg}" height="5" rx="2.5" fill="${i <= frameIndex ? C.gold : '#29443A'}"/>`;
+    svg += `<rect x="${32 + i * (seg + 6)}" y="518" width="${seg}" height="5" rx="2.5" fill="${i < frameIndex ? SD.cobalt1 : i === frameIndex ? SD.ice : INK.track}"/>`;
   }
   return svg + '</svg>';
 }
@@ -591,7 +611,7 @@ export function pictureHash(script) {
   // A clip whose table shows a board is drawn by the revised table layout, so
   // its hash names that revision and a layout change re-renders it.
   const boardTable = script.frames.some((f) => f.visuals.some((v) => v.type === 'table' && v.board));
-  return createHash('sha256').update(JSON.stringify(script) + (boardTable ? TABLE_LAYOUT_REVISION : '')).digest('hex').slice(0, 16);
+  return createHash('sha256').update(JSON.stringify(script) + (boardTable ? TABLE_LAYOUT_REVISION : '') + PALETTE_REVISION).digest('hex').slice(0, 16);
 }
 
 export function readRenders() {
@@ -694,7 +714,12 @@ export function renderClip(slug, { silent = false, out = null, stills = null } =
       const pngPath = join(work, `c${i}.png`);
       const draw = foundation ? foundationFrameSvg : clipFrameSvg;
       writeFileSync(svgPath, draw({ slug, script, frameIndex: seg.cue.frame, cue: seg.cue.text }));
+      const regions = frameArtRegions();
       run('rsvg-convert', ['-w', String(W), '-h', String(H), svgPath, '-o', pngPath]);
+      const off = offPalettePixels(pngPath, W, H, regions);
+      if (off.count > OFF_PALETTE_LIMIT) {
+        throw new Error(`${slug} picture ${i + 1}: ${off.count} green or yellow pixels outside the card and avatar art (first at ${off.first.join(',')}); clips use the #SmarterDesign palette`);
+      }
       return pngPath;
     });
     // Each picture is an input looped for its segment plus the crossfade it hands to the next.
@@ -737,6 +762,40 @@ export function renderClip(slug, { silent = false, out = null, stills = null } =
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+// A frame may hold a few anti-aliased pixels where a glow meets art; a green
+// table, bar or wordmark is tens of thousands.
+export const OFF_PALETTE_LIMIT = 40;
+
+/** True when (x, y) is inside one of the art regions [x, y, w, h]. */
+export function inArt(regions, x, y) {
+  return regions.some(([rx, ry, rw, rh]) => x >= rx && x < rx + rw && y >= ry && y < ry + rh);
+}
+
+/**
+ * Count the clearly green or yellow pixels of an RGB24 buffer outside the art
+ * regions (card faces, avatars, the logo). Returns { count, first }.
+ */
+export function offPaletteInRgb(rgb, W, H, regions) {
+  let count = 0;
+  let first = null;
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const i = (y * W + x) * 3;
+      if (!clearlyGreenOrYellow(rgb[i], rgb[i + 1], rgb[i + 2])) continue;
+      if (inArt(regions, x, y)) continue;
+      count += 1;
+      if (!first) first = [x, y];
+    }
+  }
+  return { count, first };
+}
+
+/** The frame check on one rendered picture (ffmpeg decodes it to raw RGB). */
+export function offPalettePixels(png, W, H, regions) {
+  const rgb = execFileSync(FFMPEG, ['-v', 'error', '-i', png, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  return offPaletteInRgb(rgb, W, H, regions);
 }
 
 /** Decode the whole MP4 and check streams, length, faststart and captions. Throws on any problem. */

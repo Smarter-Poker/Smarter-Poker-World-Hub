@@ -393,6 +393,10 @@ function GodModeArenaInner({
   // tables the player is not currently looking at.
   isFocused = true,
   onTableStateChange = null,
+  exploitArchetype = null,
+  matchCode = null,
+  ritualMode = null,
+  replayHandId = null,
 }) {
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
   // SPECIALIZED TRAINERS (Phase 14) -> Safely moved to exported wrapper
@@ -823,6 +827,34 @@ function GodModeArenaInner({
   const activeExploitPreset = String(
     initialConfig?.exploitPreset || trainerConfig?.exploitPreset || '',
   ).trim();
+  const effectiveExploitArchetype = String(
+    exploitArchetype
+    || initialConfig?.exploitArchetype
+    || trainerConfig?.exploitArchetype
+    || '',
+  ).trim() || null;
+  const effectiveMatchCode = String(
+    matchCode
+    || pvpMatchCode
+    || initialConfig?.matchCode
+    || trainerConfig?.matchCode
+    || '',
+  ).trim().toUpperCase() || null;
+  const rawRitualMode = String(
+    ritualMode
+    || initialConfig?.ritualMode
+    || trainerConfig?.ritualMode
+    || '',
+  ).trim().toLowerCase();
+  const effectiveRitualMode = rawRitualMode === 'warmup' || rawRitualMode === 'cooldown'
+    ? rawRitualMode
+    : null;
+  const effectiveReplayHandId = String(
+    replayHandId
+    || initialConfig?.replayHandId
+    || trainerConfig?.replayHandId
+    || '',
+  ).trim() || null;
 
   const ergonomicsPromptText = useMemo(() => {
     if (!currentQuestion) return '';
@@ -1363,14 +1395,29 @@ function GodModeArenaInner({
     ...trainerConfig,
     ...(tableConfigOverride || {}),
     // Merge GodModeArena timer settings if no custom config timer; enforce PvP shot clock when active
-    timerEnabled: trainerConfig?.timerEnabled ?? (pvpMatchCode ? true : isTimerEnabled(timerMode)),
-    timerSeconds: trainerConfig?.timerSeconds ?? (pvpMatchCode ? (pvpShotClockSec || 15) : resolveTimerSeconds(timerMode)),
+    timerEnabled: trainerConfig?.timerEnabled ?? (effectiveMatchCode ? true : isTimerEnabled(timerMode)),
+    timerSeconds: trainerConfig?.timerSeconds ?? (effectiveMatchCode ? (pvpShotClockSec || 15) : resolveTimerSeconds(timerMode)),
     feedbackRule: 'every',
     autoAdvance: false,
     autoAdvanceDelayMs: 0,
     outboxPendingCount,
     nextHandPrefetched,
-  }), [trainerConfig, tableConfigOverride, timerMode, outboxPendingCount, nextHandPrefetched, pvpMatchCode, pvpShotClockSec]);
+    ...(effectiveExploitArchetype ? { exploitArchetype: effectiveExploitArchetype } : {}),
+    ...(effectiveMatchCode ? { matchCode: effectiveMatchCode } : {}),
+    ...(effectiveRitualMode ? { ritualMode: effectiveRitualMode } : {}),
+    ...(effectiveReplayHandId ? { replayHandId: effectiveReplayHandId } : {}),
+  }), [
+    trainerConfig,
+    tableConfigOverride,
+    timerMode,
+    outboxPendingCount,
+    nextHandPrefetched,
+    effectiveMatchCode,
+    pvpShotClockSec,
+    effectiveExploitArchetype,
+    effectiveRitualMode,
+    effectiveReplayHandId,
+  ]);
   const handleConfigClick = useCallback(() => setShowConfigModal(true), []);
   const handleDefaultNextHand = useCallback((arg) => nextQuestion(arg), [nextQuestion]);
 
@@ -4727,6 +4774,37 @@ function GodModeArenaInner({
                 </div>
               ) : currentQuestion ? (
                 <>
+                {effectiveRitualMode && (
+                  <div
+                    data-arena-ritual-mode={effectiveRitualMode}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      padding: '6px 12px',
+                      marginBottom: 4,
+                      borderRadius: 6,
+                      background: effectiveRitualMode === 'warmup'
+                        ? 'rgba(0, 212, 255, 0.14)'
+                        : 'rgba(34, 197, 94, 0.14)',
+                      border: `1px solid ${effectiveRitualMode === 'warmup' ? '#00D4FF' : '#22C55E'}`,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: '#E4E6EB',
+                    }}
+                  >
+                    <span style={{ color: effectiveRitualMode === 'warmup' ? '#00D4FF' : '#22C55E' }}>
+                      {effectiveRitualMode === 'warmup'
+                        ? '2-Minute A-Game Calibration'
+                        : 'Post-Session Cooldown Review'}
+                    </span>
+                    <span style={{ color: '#94A3B8', fontWeight: 700, fontSize: 12 }}>
+                      {effectiveRitualMode === 'warmup' ? 'Pre-Session Focus' : 'Mistake Consolidation'}
+                    </span>
+                  </div>
+                )}
                 {activeExploitPreset && (
                   <div
                     data-active-exploit-preset={activeExploitPreset}
@@ -4850,6 +4928,9 @@ function GodModeArenaInner({
                   onConfigClick={presetOnly ? null : handleConfigClick}
                   onTableConfigChange={handleTableConfigChange}
                   trainerConfig={resolvedTrainerConfig}
+                  exploitArchetype={effectiveExploitArchetype}
+                  matchCode={effectiveMatchCode}
+                  ritualMode={effectiveRitualMode}
                   customHotkeys={customHotkeys}
                   onOpenMultiStreetSim={canPracticeCurrentHand ? handleOpenMultiStreetSim : null}
                   externalModalOpen={isHandPracticeOpen}
@@ -5012,6 +5093,9 @@ function GodModeArenaInner({
             onNavigateLinkedNodeInline={loadLinkedNodeInline}
             onTableConfigChange={handleTableConfigChange}
             trainerConfig={resolvedTrainerConfig}
+            exploitArchetype={effectiveExploitArchetype}
+            matchCode={effectiveMatchCode}
+            ritualMode={effectiveRitualMode}
             customHotkeys={customHotkeys}
             onOpenMultiStreetSim={canPracticeCurrentHand ? handleOpenMultiStreetSim : null}
             externalModalOpen={isHandPracticeOpen}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { authedFetch } from '../../lib/authUtils';
+import { buildForensicSpotReportBundle } from '../../lib/training/wave16Core.mjs';
 
 const REASONS = [
     ['inaccurate_answer', 'Answer'],
@@ -13,7 +14,14 @@ const REASONS = [
  * psychology trainer. Keeping it here prevents one gameplay family from
  * silently losing the audit/reporting path when its feedback UI changes.
  */
-export default function TrainingQuestionReport({ gameId, question }) {
+export default function TrainingQuestionReport({
+    gameId,
+    question,
+    attemptId = null,
+    snapshotKey = null,
+    trainerConfig = null,
+    actionTimeline = null,
+}) {
     const [state, setState] = useState({
         open: false,
         submitting: false,
@@ -31,16 +39,34 @@ export default function TrainingQuestionReport({ gameId, question }) {
         if (!gameId || !questionId) {
             setState((current) => ({
                 ...current,
-                error: 'This question has no canonical report id.',
+                error: 'This Question Has No Canonical Report Id.',
             }));
             return;
         }
 
         setState({ open: true, submitting: true, sent: false, error: '' });
         try {
+            const viewport = typeof window !== 'undefined'
+                ? {
+                    width: window.innerWidth,
+                    height: window.innerHeight,
+                    dpr: window.devicePixelRatio || 1,
+                }
+                : null;
+            const resolvedAttemptId = attemptId || question?.attemptId || null;
+            const resolvedSnapshotKey = snapshotKey || question?.snapshotKey || question?.solverProvenance?.snapshotKey || null;
+            const diagnosticBundle = buildForensicSpotReportBundle({
+                question,
+                attemptId: resolvedAttemptId,
+                snapshotKey: resolvedSnapshotKey,
+                commitSha: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || null,
+                viewport,
+                trainerConfig,
+                actionTimeline,
+            });
             const response = await authedFetch('/api/training/report-question', {
                 method: 'POST',
-                body: JSON.stringify({ gameId, questionId, reason }),
+                body: JSON.stringify({ gameId, questionId, reason, diagnosticBundle }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok || data.success === false) {
@@ -52,7 +78,7 @@ export default function TrainingQuestionReport({ gameId, question }) {
                 open: true,
                 submitting: false,
                 sent: false,
-                error: error?.message || 'Could not submit report.',
+                error: error?.message || 'Could Not Submit Report.',
             });
         }
     };
@@ -71,11 +97,11 @@ export default function TrainingQuestionReport({ gameId, question }) {
                 style={{
                     minHeight: 44,
                     padding: '8px 16px',
-                    borderRadius: 10,
+                    borderRadius: 8,
                     border: '2px solid transparent',
                     background: 'linear-gradient(180deg, #34434c 0%, #0d1b25 12%, #030a0e 52%, #07151d 86%, #142e3b 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
-            backgroundOrigin: 'border-box',
-                    color: state.sent ? '#53f2a0' : '#f3f7fb',
+                    backgroundOrigin: 'border-box',
+                    color: state.sent ? '#22C55E' : '#E4E6EB',
                     fontSize: 13,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -86,7 +112,7 @@ export default function TrainingQuestionReport({ gameId, question }) {
             {state.open && (
                 <div
                     role="group"
-                    aria-label="Report question problem"
+                    aria-label="Report Question Problem"
                     style={{
                         flexBasis: '100%',
                         display: 'flex',
@@ -96,6 +122,18 @@ export default function TrainingQuestionReport({ gameId, question }) {
                         paddingTop: 6,
                     }}
                 >
+                    <span
+                        data-forensic-report-bundle="true"
+                        style={{
+                            flexBasis: '100%',
+                            textAlign: 'center',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: '#38BDF8',
+                        }}
+                    >
+                        Includes Forensic Spot Receipt
+                    </span>
                     {REASONS.map(([reason, label]) => (
                         <button
                             type="button"
@@ -105,10 +143,10 @@ export default function TrainingQuestionReport({ gameId, question }) {
                             style={{
                                 minHeight: 44,
                                 padding: '6px 14px',
-                                borderRadius: 10,
+                                borderRadius: 8,
                                 border: '2px solid transparent',
                                 background: 'linear-gradient(180deg, #3d1c23 0%, #1c0b10 60%, #110609 100%) padding-box, linear-gradient(180deg, #cde7f8 0%, #7ba0bc 38%, #47647a 74%, #8db2cc 100%) border-box',
-            backgroundOrigin: 'border-box',
+                                backgroundOrigin: 'border-box',
                                 color: '#fecaca',
                                 fontSize: 13,
                                 fontWeight: 700,
@@ -121,7 +159,7 @@ export default function TrainingQuestionReport({ gameId, question }) {
                     {state.error && (
                         <span
                             role="alert"
-                            style={{ flexBasis: '100%', color: '#fecaca', fontSize: 12 }}
+                            style={{ flexBasis: '100%', color: '#EF4444', fontSize: 12 }}
                         >
                             {state.error}
                         </span>

@@ -65,6 +65,7 @@ const MessageBubble = compiled('../src/components/messenger/MessageBubble.js', n
     '../../lib/authUtils': { getAccessToken: () => null, authedFetch: async () => ({}) },
     '../../lib/accountingMessage.mjs': accounting,
     '../../lib/messenger/messageMedia.mjs': messageMedia,
+    '../../lib/messenger/useMessageAttachmentSrc': { useMessageAttachmentSrc: u => ({ src: u || null, status: u ? 'ready' : 'unavailable' }) },
     '../../lib/messenger/liveInvite.mjs': liveInvite,
     '../../lib/messenger/callReceipt.mjs': callReceipt,
     '../../lib/unionEco.mjs': unionEco,

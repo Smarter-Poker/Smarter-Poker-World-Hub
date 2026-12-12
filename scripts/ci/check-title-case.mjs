@@ -35,7 +35,7 @@
  * Run:  node scripts/ci/check-title-case.mjs [--fix]
  */
 
-import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -223,77 +223,99 @@ function jsxCopyNodes(file, source, scanAttributes) {
   return out;
 }
 
-const offenders = [];
-let fixedNodes = 0;
-let fixedFiles = 0;
+// The scan runs when this file is run (CI, hooks, --fix). Importing it only
+// lends titleCaseText to the Academy clip check (clipOnScreenText.mjs).
+const isMain = Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// Not awaited: main() imports the clip check, which imports this module for its
+// rule, so this module must finish evaluating first.
+if (isMain) main().catch((err) => { console.error(err); process.exit(2); });
 
-const files = scanFile ? [scanFile] : [...new Set(SCAN_ROOTS.flatMap((r) => walk(r)))];
+async function main() {
+  const offenders = [];
+  let fixedNodes = 0;
+  let fixedFiles = 0;
 
-for (const file of files) {
-  const original = readFileSync(file, 'utf8');
-  if (!original.includes('<')) continue;
-  const relativeFile = file.replace(ROOT, '').replaceAll('\\', '/');
+  const files = scanFile ? [scanFile] : [...new Set(SCAN_ROOTS.flatMap((r) => walk(r)))];
 
-  let nodes;
-  try {
-    nodes = jsxCopyNodes(file, original, Boolean(scanFile) || MARKETPLACE_ATTRIBUTE_PATH.test(relativeFile));
-  } catch {
-    continue; // a file the parser cannot read is not this gate's problem
-  }
+  for (const file of files) {
+    const original = readFileSync(file, 'utf8');
+    if (!original.includes('<')) continue;
+    const relativeFile = file.replace(ROOT, '').replaceAll('\\', '/');
 
-  const changes = [];
-  for (const n of nodes) {
-    let cased;
-    if (n.suffix) {
-      // Leave the suffix word alone, case the rest of the node.
-      const m = n.text.match(/^[A-Za-z][A-Za-z0-9'’]*/);
-      const head = m ? m[0] : '';
-      cased = head + titleCaseText(n.text.slice(head.length));
+    let nodes;
+    try {
+      nodes = jsxCopyNodes(file, original, Boolean(scanFile) || MARKETPLACE_ATTRIBUTE_PATH.test(relativeFile));
+    } catch {
+      continue; // a file the parser cannot read is not this gate's problem
+    }
+
+    const changes = [];
+    for (const n of nodes) {
+      let cased;
+      if (n.suffix) {
+        // Leave the suffix word alone, case the rest of the node.
+        const m = n.text.match(/^[A-Za-z][A-Za-z0-9'’]*/);
+        const head = m ? m[0] : '';
+        cased = head + titleCaseText(n.text.slice(head.length));
+      } else {
+        cased = titleCaseText(n.text);
+      }
+      if (n.prefix) {
+        // Leave the trailing prefix-word alone, keep the casing of the rest.
+        // `x{count}` stays `x`; "Buy In x{n}" keeps "Buy In" cased and its x.
+        const m = n.text.match(/[A-Za-z][A-Za-z0-9'’]*$/);
+        if (m) cased = cased.slice(0, cased.length - m[0].length) + m[0];
+      }
+      if (cased !== n.text) changes.push({ ...n, cased });
+    }
+    if (changes.length === 0) continue;
+
+    if (fix) {
+      let out = original;
+      // Back to front, so earlier offsets stay valid.
+      for (let i = changes.length - 1; i >= 0; i--) {
+        const c = changes[i];
+        out = out.slice(0, c.start) + c.cased + out.slice(c.end);
+      }
+      writeFileSync(file, out, 'utf8');
+      fixedNodes += changes.length;
+      fixedFiles++;
     } else {
-      cased = titleCaseText(n.text);
+      for (const c of changes) {
+        const line = original.slice(0, c.start).split('\n').length;
+        const context = c.kind === 'text' ? '' : ` [${c.kind}]`;
+        offenders.push(`${relativeFile}:${line}${context}: ${c.text.trim().slice(0, 90)}`);
+      }
     }
-    if (n.prefix) {
-      // Leave the trailing prefix-word alone, keep the casing of the rest.
-      // `x{count}` stays `x`; "Buy In x{n}" keeps "Buy In" cased and its x.
-      const m = n.text.match(/[A-Za-z][A-Za-z0-9'’]*$/);
-      if (m) cased = cased.slice(0, cased.length - m[0].length) + m[0];
-    }
-    if (cased !== n.text) changes.push({ ...n, cased });
   }
-  if (changes.length === 0) continue;
+
+  // The Academy clips draw their own words into each picture (titles, step
+  // labels, table and stack labels, buttons, captions on the frame). Those are
+  // forward-facing too, and are cased at their source: the clip scripts.
+  // The Vercel upload view (.vercelignore) leaves out scripts/academy-video, so
+  // build:vercel's copy of this gate has no clip scripts to read; every CI
+  // checkout (CHECK 20, the Academy gate) has them and runs the clip check.
+  const CLIP_TEXT = new URL('../academy-video/clipOnScreenText.mjs', import.meta.url);
+  if (!scanFile && existsSync(fileURLToPath(CLIP_TEXT))) {
+    const { clipTitleCaseProblems } = await import(CLIP_TEXT.href);
+    offenders.push(...clipTitleCaseProblems());
+  }
 
   if (fix) {
-    let out = original;
-    // Back to front, so earlier offsets stay valid.
-    for (let i = changes.length - 1; i >= 0; i--) {
-      const c = changes[i];
-      out = out.slice(0, c.start) + c.cased + out.slice(c.end);
-    }
-    writeFileSync(file, out, 'utf8');
-    fixedNodes += changes.length;
-    fixedFiles++;
-  } else {
-    for (const c of changes) {
-      const line = original.slice(0, c.start).split('\n').length;
-      const context = c.kind === 'text' ? '' : ` [${c.kind}]`;
-      offenders.push(`${relativeFile}:${line}${context}: ${c.text.trim().slice(0, 90)}`);
-    }
+    console.log(`check-title-case: fixed ${fixedNodes} text node(s) across ${fixedFiles} file(s).`);
+    process.exit(0);
   }
+
+  if (offenders.length > 0) {
+    console.error('\ncheck-title-case FAILED: page copy is not Title Cased.\n');
+    console.error("Dan 2026-08-21: the first letter of every word is capitalized on every");
+    console.error('forward-facing page. Run: node scripts/ci/check-title-case.mjs --fix\n');
+    offenders.slice(0, 60).forEach((o) => console.error('  ' + o));
+    if (offenders.length > 60) console.error(`  ... and ${offenders.length - 60} more`);
+    console.error('');
+    process.exit(1);
+  }
+
+  console.log('check-title-case: OK - every word on every page starts with a capital.');
 }
 
-if (fix) {
-  console.log(`check-title-case: fixed ${fixedNodes} text node(s) across ${fixedFiles} file(s).`);
-  process.exit(0);
-}
-
-if (offenders.length > 0) {
-  console.error('\ncheck-title-case FAILED: page copy is not Title Cased.\n');
-  console.error("Dan 2026-08-21: the first letter of every word is capitalized on every");
-  console.error('forward-facing page. Run: node scripts/ci/check-title-case.mjs --fix\n');
-  offenders.slice(0, 60).forEach((o) => console.error('  ' + o));
-  if (offenders.length > 60) console.error(`  ... and ${offenders.length - 60} more`);
-  console.error('');
-  process.exit(1);
-}
-
-console.log('check-title-case: OK - every word on every page starts with a capital.');

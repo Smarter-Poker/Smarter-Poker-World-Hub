@@ -52,5 +52,59 @@
 
 /scripts/git-safe-push.sh
 /scripts/openclaw-cron-dispatcher.py
-/.github/workflows/
 /vercel.json
+
+# ─── SENSITIVE-PATH REGISTER (2026-12-11) ───────────────────────────────────
+# Every path in this file, except the bare catch-all `*` above, is a sensitive
+# path for scripts/ci/check-sensitive-paths-reviewed.mjs (step
+# "sensitive-paths-reviewed" in the Pre-Deploy Safety Checks job): a pull
+# request that touches one must carry a filled "Security review:" section in
+# its body. Still no owners (see the header). Add a path here and the check
+# covers it; __tests__/supply-chain-and-sensitive-paths.test.mjs keeps every
+# entry pointing at something that exists.
+
+# Database: every migration file changes the shared production database.
+/supabase/migrations/
+/migrations/
+
+# Auth, sessions and the second factor.
+/src/lib/auth/
+/src/lib/auth-middleware.js
+/src/lib/serverAuth.js
+/src/lib/supabaseServerClient.js
+/src/lib/supabaseAdmin.js
+/src/lib/supabaseServer.ts
+/src/lib/adminSecondFactor.js
+/src/lib/adminMfaProof.js
+/src/lib/mfaGate.js
+/src/lib/mfaSmsCode.js
+/src/lib/probeTicket.js
+/src/lib/relayTicket.js
+/pages/api/session/
+/pages/api/account/
+/pages/api/admin/
+/pages/api/emergency/
+/pages/api/internal/
+
+# Money: rewards, VIP, promotions, Club Arena purchases, payment webhooks.
+/pages/api/rewards/
+/pages/api/vip/
+/pages/api/promo/
+/pages/api/club-arena/
+/pages/api/webhooks/
+/src/lib/diamonds/
+/src/lib/rewards/
+/src/lib/claimReward.js
+/src/lib/commanderBilling.mjs
+
+# Response headers (CSP, frame, CORS) and the edge.
+/next.config.js
+
+# Supply chain and these guardrails themselves: workflows, actions, the
+# dependency lockfiles and this register.
+/.github/
+/package-lock.json
+/scripts/yt-transcode-worker/package-lock.json
+/scripts/ci/check-actions-pinned.mjs
+/scripts/ci/check-lockfile-integrity.mjs
+/scripts/ci/check-sensitive-paths-reviewed.mjs

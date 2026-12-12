@@ -29,6 +29,7 @@ import {
 } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import FestivalBudgetEstimator from '../../../src/components/poker-near-me/FestivalBudgetEstimator';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
@@ -1107,14 +1108,20 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                     )}
 
                     {srcEvents.length > 0 && (
-                      <FestivalItineraryBuilder
-                        title={tour?.tour_name || code || 'Poker Tour'}
-                        events={srcEvents}
-                        selectedIds={tourItineraryIds}
-                        currency={inferCurrencyForEvent(tour || srcEvents[0] || {})}
-                        surface="tour_detail"
-                        onClear={clearTourPlan}
-                      />
+                      <>
+                        <FestivalItineraryBuilder
+                          title={tour?.tour_name || code || 'Poker Tour'}
+                          events={srcEvents}
+                          selectedIds={tourItineraryIds}
+                          currency={inferCurrencyForEvent(tour || srcEvents[0] || {})}
+                          surface="tour_detail"
+                          onClear={clearTourPlan}
+                        />
+                        <FestivalBudgetEstimator
+                          events={srcEvents}
+                          title={tour?.tour_name || code || 'Poker Tour'}
+                        />
+                      </>
                     )}
                     {filtered.length > 0 && (
                       <>

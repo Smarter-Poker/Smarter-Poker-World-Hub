@@ -30,6 +30,8 @@ import DailyPersonalQuiz from '../../../src/components/training/DailyPersonalQui
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { trainingSourcePresentation } from '../../../src/lib/training/cacheTruthContract.mjs';
 import { formatTrainingQuestionPrompt } from '../../../src/lib/training/formatQuestionPrompt.mjs';
+import { buildSpoilerFreeDailyShareText } from '../../../src/lib/training/wave16Core.mjs';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import styles from '../../../src/styles/training/daily-challenge-casino.module.css';
 
 import TrainingPageHead, { TrainingDailyNav } from '../../../src/components/training/TrainingPageHead';
@@ -159,6 +161,7 @@ export default function DailyChallengePage() {
   const [spotOfTheDay, setSpotOfTheDay] = useState(null);
   const [spotShareCopied, setSpotShareCopied] = useState(false);
   const [resultShareStatus, setResultShareStatus] = useState('idle');
+  const [spoilerShareStatus, setSpoilerShareStatus] = useState('idle');
   const resultShareTimerRef = useRef(null);
   useEffect(() => () => {
     if (resultShareTimerRef.current) window.clearTimeout(resultShareTimerRef.current);
@@ -525,6 +528,58 @@ export default function DailyChallengePage() {
     }
   };
 
+  const dailyOgCardHref = useMemo(() => {
+    const cleanDate = String(dailyId || new Date().toISOString().slice(0, 10)).replace(/^daily-/, '');
+    const grade = resultIsCorrect
+      ? 'PERFECT'
+      : (alreadyCompleted || showResult ? 'LEAK' : 'SOLVED');
+    const params = new URLSearchParams({
+      date: cleanDate,
+      streak: String(currentStreak || 0),
+      grade,
+    });
+    if (feedback?.evLossMeasured === true && Number.isFinite(Number(feedback?.evLoss))) {
+      params.set('evLoss', Number(feedback.evLoss).toFixed(2));
+    }
+    return `/api/og/training-daily-card?${params.toString()}`;
+  }, [dailyId, currentStreak, resultIsCorrect, alreadyCompleted, showResult, feedback]);
+
+  const handleCopySpoilerFreeGrid = async () => {
+    const text = buildSpoilerFreeDailyShareText({
+      dailyId: dailyId || new Date().toISOString().slice(0, 10),
+      streak: currentStreak || 0,
+      isCorrect: resultIsCorrect,
+      evLossBb: feedback?.evLossMeasured === true && Number.isFinite(Number(feedback?.evLoss))
+        ? Number(feedback.evLoss)
+        : null,
+      accuracyPct: (alreadyCompleted || showResult) ? (resultIsCorrect ? 100 : 0) : null,
+    });
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'Smarter.Poker Daily GTO Grid', text });
+        setSpoilerShareStatus('copied');
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setSpoilerShareStatus('copied');
+      } else {
+        setSpoilerShareStatus('error');
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          setSpoilerShareStatus('copied');
+        } else {
+          setSpoilerShareStatus('error');
+        }
+      } catch {
+        setSpoilerShareStatus('error');
+      }
+    }
+    window.setTimeout(() => setSpoilerShareStatus('idle'), 2500);
+  };
+
   return (
     <>
       <SEOHead
@@ -602,6 +657,57 @@ export default function DailyChallengePage() {
             <div><span>Current Run</span><strong>{currentStreak}</strong><small>Day Streak</small></div>
             <div><span>History</span><strong>{completedDays.length}</strong><small>Days Completed</small></div>
             <div className={styles.rewardMetric}><span>Decision Record</span><strong>{recordStatus}</strong><small>Server Status</small></div>
+          </section>
+
+          {/* Earned Streak Shield & Spoiler-Free Wordle Grid Share Bar */}
+          <section
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+              padding: '10px 14px',
+              marginBottom: 14,
+              borderRadius: 8,
+              background: 'rgba(15, 23, 42, 0.84)',
+              border: currentStreak >= 7 ? '1px solid #22C55E' : '1px solid rgba(56, 189, 248, 0.3)',
+            }}
+          >
+            <div data-earned-streak-shield="true" style={{ display: 'grid', gap: 2 }}>
+              <strong style={{ fontSize: 13, color: currentStreak >= 7 ? '#22C55E' : '#38BDF8' }}>
+                {currentStreak >= 7 ? 'Earned Streak Shield Active' : 'Earned Streak Shield Locked'}
+              </strong>
+              <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                {currentStreak >= 7
+                  ? `Protected By Your Verified ${countLabel(currentStreak, 'Day')} Streak.`
+                  : `${Math.min(7, currentStreak)} Of 7 Days To Unlock Shield`}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                className="sd-button sd-primary"
+                data-daily-spoiler-free-share="true"
+                onClick={handleCopySpoilerFreeGrid}
+                style={{ fontSize: 12, fontWeight: 700 }}
+              >
+                {spoilerShareStatus === 'copied'
+                  ? 'Spoiler-Free Grid Copied'
+                  : spoilerShareStatus === 'error'
+                    ? 'Copy Failed - Retry'
+                    : 'Share Spoiler-Free Grid'}
+              </button>
+              <a
+                href={dailyOgCardHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sd-button"
+                style={{ textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+              >
+                Preview Daily Share Card
+              </a>
+            </div>
           </section>
 
           {error && (

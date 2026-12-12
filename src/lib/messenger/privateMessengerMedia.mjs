@@ -131,3 +131,84 @@ export async function resolveMessengerMediaSrc(storageClient, value, options) {
   if (messengerMediaPathFrom(value)) return signMessengerMediaPath(storageClient, value, options);
   return externalMediaUrl(value);
 }
+
+// ---------------------------------------------------------------------------
+// The main Messenger (2026-12-11, security lane X3).
+//
+// pages/hub/messenger.js and the dock wrote attachments into the PUBLIC
+// social-media bucket under messages/<uid>/ and stored the public URL in the
+// message text (`[Image](https://...)`). They now upload to messenger_media
+// under the conversation (/api/social/upload-url, bucket messenger_media) and
+// store the object's AUTHENTICATED storage address, which is an https URL the
+// message dialect accepts but which no browser can open without a session:
+// every reader signs it with its own session (participant policy).
+//
+// Messages written before this change carry a public social-media URL under
+// messages/<uid>/. Those objects were not moved (existing files are never
+// deleted), so a reader asks /api/messenger/attachment-url for a short-lived
+// signed URL; the route answers only a participant of a conversation that
+// holds the message. The app never renders the permanent public address again.
+// ---------------------------------------------------------------------------
+
+/** The stored (authenticated, unsigned) address of a messenger_media object. */
+export function messengerMediaStoredUrl(supabaseUrl, objectPath) {
+  const path = messengerMediaPathFrom(objectPath);
+  const base = String(supabaseUrl || '').trim().replace(/\/+$/, '');
+  if (!path || !/^https:\/\//i.test(base)) return null;
+  return `${base}/storage/v1/object/authenticated/${MESSENGER_MEDIA_BUCKET}/${path}`;
+}
+
+export const LEGACY_MESSAGE_ATTACHMENT_ROUTE = '/api/messenger/attachment-url';
+const LEGACY_MESSAGE_OBJECT = new RegExp(
+  `/storage/v1/(?:object|render/image)/(?:public|sign|authenticated)/social-media/(messages/${UUID}/[^/?#\\\\]+)`,
+  'i',
+);
+
+/** The social-media object path of a pre-2026-12-11 message attachment, or null. */
+export function legacyMessageAttachmentPathFrom(value) {
+  const raw = rawValue(value);
+  if (!raw) return null;
+  const match = raw.match(LEGACY_MESSAGE_OBJECT);
+  if (!match) return null;
+  let path;
+  try { path = decodeURIComponent(match[1]); } catch { return null; }
+  return path.includes('..') ? null : path;
+}
+
+const legacyCache = new Map();
+
+/**
+ * What to put in an <img>/<video>/<audio> src for a stored message value:
+ *   messenger_media reference  -> signed with the reader's own session;
+ *   legacy social-media/messages URL -> a signed URL from the participant-only
+ *     route (fetchLegacy(url) -> { signedUrl, expiresIn });
+ *   any other https/blob URL (a GIF from the picker, a preview) -> itself.
+ * Null (show nothing) when the reader may not see it or the request fails.
+ */
+export async function resolveMessageAttachmentSrc(value, { storageClient, fetchLegacy, now = Date.now } = {}) {
+  if (messengerMediaPathFrom(value)) return signMessengerMediaPath(storageClient, value, { now });
+  const legacy = legacyMessageAttachmentPathFrom(value);
+  if (legacy) {
+    const cached = legacyCache.get(legacy);
+    if (cached && cached.expiresAt - REUSE_MARGIN_SECONDS * 1000 > now()) return cached.url;
+    if (typeof fetchLegacy !== 'function') return null;
+    try {
+      const answer = await fetchLegacy(rawValue(value));
+      const url = answer && typeof answer.signedUrl === 'string' && /^https:\/\//i.test(answer.signedUrl) ? answer.signedUrl : null;
+      if (!url) { legacyCache.delete(legacy); return null; }
+      const ttl = Number(answer.expiresIn) > 0 ? Number(answer.expiresIn) : MESSENGER_MEDIA_SIGNED_URL_TTL_SECONDS;
+      legacyCache.set(legacy, { url, expiresAt: now() + ttl * 1000 });
+      return url;
+    } catch {
+      legacyCache.delete(legacy);
+      return null;
+    }
+  }
+  const raw = rawValue(value);
+  return /^(https:|blob:https:)/i.test(raw) ? raw : null;
+}
+
+/** Forget every cached legacy signed URL (sign-out, tests). */
+export function clearLegacyMessageAttachmentUrls() {
+  legacyCache.clear();
+}

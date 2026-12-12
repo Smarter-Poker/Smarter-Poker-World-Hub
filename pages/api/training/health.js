@@ -34,11 +34,17 @@ function getSupabase() {
 // this route no longer grows with the number of callers. The answer itself
 // still says when it was measured (`timestamp`) and how old it is (`ageMs`).
 export const PROBE_TTL_MS = 30_000;
+export const CACHE_TTL_MS = PROBE_TTL_MS;
+const MIN_FRESH_BYPASS_MS = 5_000;
 let _probe = null; // { at, status, body }
 let _probeInFlight = null;
 
-async function sharedProbe() {
-    if (_probe && Date.now() - _probe.at < PROBE_TTL_MS) return _probe;
+async function sharedProbe({ forceFresh = false } = {}) {
+    const now = Date.now();
+    const canBypass = forceFresh && (!_probe || (now - _probe.at) >= MIN_FRESH_BYPASS_MS);
+    if (!canBypass && _probe && now - _probe.at < PROBE_TTL_MS) {
+        return { probe: _probe, cacheHit: true };
+    }
     if (!_probeInFlight) {
         _probeInFlight = runProbe()
             .then((result) => {
@@ -47,7 +53,8 @@ async function sharedProbe() {
             })
             .finally(() => { _probeInFlight = null; });
     }
-    return _probeInFlight;
+    const probe = await _probeInFlight;
+    return { probe, cacheHit: false };
 }
 
 export default async function handler(req, res) {
@@ -63,7 +70,9 @@ export default async function handler(req, res) {
             return res.status(405).json({ status: 'error', error: 'Method not allowed' });
         }
 
-        const probe = await sharedProbe();
+        const forceFresh = String(req.query?.fresh || '') === '1';
+        const { probe, cacheHit } = await sharedProbe({ forceFresh });
+        res.setHeader('X-Health-Cache', cacheHit ? 'HIT' : 'MISS');
         return res.status(probe.status).json({ ...probe.body, ageMs: Math.max(0, Date.now() - probe.at) });
 
     } catch (err) {
@@ -94,6 +103,16 @@ async function runProbe() {
             gamesBelowFloor: [],
             customSolveQueueStalled: null,
             maxExploitabilityPct: 0.5,
+        };
+
+        let coverageGaps = {
+            totalSpots: 0,
+            bucketCounts: {
+                validated: 0,
+                icmPostflop: 0,
+                multistreetChains: 0,
+            },
+            sparseGames: [],
         };
 
         // 1. Supabase connectivity & exact Training SLO telemetry
@@ -131,6 +150,23 @@ async function runProbe() {
                     slo.gamesBelowFloor = pairs
                         .filter(([, cnt]) => cnt < slo.cacheFloorTargetPerGame)
                         .map(([gid, cnt]) => ({ gameId: gid, count: cnt }));
+                    const sparseGames = [...pairs]
+                        .sort((a, b) => (a[1] - b[1]) || String(a[0]).localeCompare(String(b[0])))
+                        .slice(0, 10)
+                        .map(([gid, cnt]) => ({
+                            gameId: gid,
+                            count: cnt,
+                            deficit: Math.max(0, slo.cacheFloorTargetPerGame - cnt),
+                        }));
+                    coverageGaps = {
+                        totalSpots: slo.solvedSpotsValidated || 0,
+                        bucketCounts: {
+                            validated: slo.solvedSpotsValidated || 0,
+                            icmPostflop: slo.icmPostflopSpots || 0,
+                            multistreetChains: slo.multistreetChainSpots || 0,
+                        },
+                        sparseGames,
+                    };
                 }
             }
             checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';
@@ -176,6 +212,7 @@ async function runProbe() {
                 latencyMs,
                 checks,
                 slo,
+                coverageGaps,
                 observability,
                 timestamp: new Date().toISOString(),
                 version: '2.0.0',

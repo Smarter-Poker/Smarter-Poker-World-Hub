@@ -27,7 +27,232 @@ const POSITION_LABELS = {
   MP: 'Middle Position',
 };
 
+const STRICT_CARD_RE = /^([2-9TJQKA])([cdhs])$/i;
+const UNICODE_SUITS = Object.freeze({ '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c' });
+const HAND_CLASS_RE = /^([2-9TJQKA])([2-9TJQKA])([so])?$/i;
+const BOARD_CARDS_BY_STREET = Object.freeze({
+  preflop: 0,
+  flop: 3,
+  turn: 4,
+  river: 5,
+});
+const HOLDING_CARDS_BY_VARIANT = Object.freeze({
+  nlh: 2,
+  holdem: 2,
+  short_deck: 2,
+  pineapple: 3,
+  plo: 4,
+  plo4: 4,
+  plo8: 4,
+  omaha: 4,
+  plo5: 5,
+  plo6: 6,
+});
+const RANK_ORDER = '23456789TJQKA';
+const SUIT_ORDER = 'cdhs';
+const CORRUPT_STRING_RE = /^(?:\[object\s+\w+\]|undefined|null|nan)$/i;
+
 const cleanSpaces = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+
+function compareActionId(left, right) {
+  const a = String(left ?? '').toLowerCase();
+  const b = String(right ?? '').toLowerCase();
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeSuitSymbols(value) {
+  return String(value ?? '').replace(/[♠♥♦♣]/g, (symbol) => UNICODE_SUITS[symbol] || symbol);
+}
+
+function parseSingleCard(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = normalizeSuitSymbols(raw).trim();
+  const match = STRICT_CARD_RE.exec(trimmed);
+  if (!match) return null;
+  return `${match[1].toUpperCase()}${match[2].toLowerCase()}`;
+}
+
+function parseCardArrayField(value) {
+  if (!Array.isArray(value)) return { ok: false, cards: [] };
+  const cards = [];
+  for (const entry of value) {
+    const parsed = parseSingleCard(entry);
+    if (!parsed) return { ok: false, cards: [] };
+    cards.push(parsed);
+  }
+  return { ok: true, cards };
+}
+
+function parseCardSequenceString(value) {
+  if (typeof value !== 'string') return { ok: false, cards: [] };
+  const normalized = normalizeSuitSymbols(value).trim();
+  if (!normalized) return { ok: true, cards: [] };
+  const tokens = normalized.split(/[\s,|-]+/).filter(Boolean);
+  if (tokens.length > 1) {
+    const cards = [];
+    for (const token of tokens) {
+      const parsed = parseSingleCard(token);
+      if (!parsed) return { ok: false, cards: [] };
+      cards.push(parsed);
+    }
+    return { ok: true, cards };
+  }
+  const compact = tokens[0];
+  if (compact.length % 2 !== 0) return { ok: false, cards: [] };
+  const cards = [];
+  for (let i = 0; i < compact.length; i += 2) {
+    const parsed = parseSingleCard(compact.slice(i, i + 2));
+    if (!parsed) return { ok: false, cards: [] };
+    cards.push(parsed);
+  }
+  return { ok: true, cards };
+}
+
+function cardsToHandNotation(cards) {
+  if (!Array.isArray(cards) || cards.length !== 2) return null;
+  const sorted = [...cards].sort((a, b) => (
+    RANK_ORDER.indexOf(b[0]) - RANK_ORDER.indexOf(a[0])
+    || SUIT_ORDER.indexOf(a[1]) - SUIT_ORDER.indexOf(b[1])
+  ));
+  if (sorted[0][0] === sorted[1][0]) return `${sorted[0][0]}${sorted[1][0]}`;
+  return `${sorted[0][0]}${sorted[1][0]}${sorted[0][1] === sorted[1][1] ? 's' : 'o'}`;
+}
+
+function parseHeroHandField(raw) {
+  if (Array.isArray(raw)) {
+    const parsed = parseCardArrayField(raw);
+    if (!parsed.ok || parsed.cards.length === 0) return { ok: false };
+    return {
+      ok: true,
+      kind: 'cards',
+      cards: parsed.cards,
+      notation: cardsToHandNotation(parsed.cards),
+    };
+  }
+  if (typeof raw !== 'string') return { ok: false };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false };
+
+  // Exact card sequence (e.g. "As Kh", "AsKh", "A♠K♠", "AsKsQhJh")
+  const seq = parseCardSequenceString(trimmed);
+  if (seq.ok && seq.cards.length >= 2) {
+    return {
+      ok: true,
+      kind: 'cards',
+      cards: seq.cards,
+      notation: cardsToHandNotation(seq.cards),
+    };
+  }
+
+  // Hand-class notation (e.g. "AKs", "AKo", "TT", "AK")
+  const classMatch = HAND_CLASS_RE.exec(trimmed);
+  if (classMatch) {
+    const r1 = classMatch[1].toUpperCase();
+    const r2 = classMatch[2].toUpperCase();
+    const suffix = classMatch[3] ? classMatch[3].toLowerCase() : '';
+    if (r1 === r2 && suffix) return { ok: false };
+    const [hi, lo] = RANK_ORDER.indexOf(r1) >= RANK_ORDER.indexOf(r2) ? [r1, r2] : [r2, r1];
+    return {
+      ok: true,
+      kind: 'notation',
+      cards: null,
+      notation: `${hi}${lo}${suffix}`,
+    };
+  }
+
+  return { ok: false };
+}
+
+function canonicalHoldingKey(cards) {
+  return [...cards]
+    .map((card) => `${card[0].toUpperCase()}${card[1].toLowerCase()}`)
+    .sort((a, b) => (
+      RANK_ORDER.indexOf(b[0]) - RANK_ORDER.indexOf(a[0])
+      || SUIT_ORDER.indexOf(a[1]) - SUIT_ORDER.indexOf(b[1])
+    ))
+    .join(',');
+}
+
+function canonicalBoardKey(cards) {
+  const norm = cards.map((card) => `${card[0].toUpperCase()}${card[1].toLowerCase()}`);
+  const sortSlice = (slice) => [...slice].sort((a, b) => (
+    RANK_ORDER.indexOf(b[0]) - RANK_ORDER.indexOf(a[0])
+    || SUIT_ORDER.indexOf(a[1]) - SUIT_ORDER.indexOf(b[1])
+  ));
+  if (norm.length <= 3) return sortSlice(norm).join(',');
+  return [...sortSlice(norm.slice(0, 3)), ...norm.slice(3)].join(',');
+}
+
+function expectedHoldingCount(question) {
+  const variant = cleanSpaces(
+    question?.solverPolicy?.key?.variant
+    || question?.scenario?.variant
+    || question?.scenario?.gameVariant
+    || question?.variant
+    || '',
+  ).toLowerCase();
+  return HOLDING_CARDS_BY_VARIANT[variant] || 2;
+}
+
+function handNotationsCompatible(left, right) {
+  if (!left || !right) return true;
+  if (left === right) return true;
+  // Unsuited-unspecified notation like "AK" is compatible with "AKs" or "AKo".
+  if (left.length === 2 && right.length === 3 && left[0] !== left[1]) {
+    return right.startsWith(left);
+  }
+  if (right.length === 2 && left.length === 3 && right[0] !== right[1]) {
+    return left.startsWith(right);
+  }
+  return false;
+}
+
+function readFacingBetState(question) {
+  const scenario = question?.scenario || {};
+  const rawCandidates = [
+    ['question.facingBet', question?.facingBet],
+    ['scenario.facingBet', scenario.facingBet],
+    ['question.toCall', question?.toCall],
+    ['scenario.toCall', scenario.toCall],
+    ['question.villainBet', question?.villainBet],
+    ['scenario.villainBet', scenario.villainBet],
+  ];
+  const explicitValues = [];
+  for (const [label, raw] of rawCandidates) {
+    if (raw === undefined || raw === null || raw === '') continue;
+    const numeric = typeof raw === 'number' ? raw : Number(raw);
+    if (!Number.isFinite(numeric) || numeric < 0) {
+      return { valid: false, issue: `${label} must be a non-negative finite number.`, facingBet: null };
+    }
+    explicitValues.push({ label, value: numeric });
+  }
+  const policyFacing = question?.solverPolicy?.node?.facingBetBb;
+  const policyNumeric = typeof policyFacing === 'number' && Number.isFinite(policyFacing) && policyFacing >= 0
+    ? policyFacing
+    : null;
+
+  // Detect positive vs zero contradictions among explicitly declared facing-bet fields.
+  const hasExplicitPositive = explicitValues.some((entry) => entry.value > 0);
+  const hasExplicitZero = explicitValues.some((entry) => entry.value === 0);
+  if (hasExplicitPositive && hasExplicitZero) {
+    return {
+      valid: false,
+      issue: 'Facing bet fields contradict each other (both zero and positive values declared).',
+      facingBet: null,
+    };
+  }
+  if (explicitValues.length > 0) {
+    return { valid: true, issue: null, facingBet: explicitValues[0].value, explicit: true };
+  }
+  if (policyNumeric !== null) {
+    return { valid: true, issue: null, facingBet: policyNumeric, explicit: false };
+  }
+  return { valid: true, issue: null, facingBet: null, explicit: false };
+}
 
 export function positionLabel(value) {
   const raw = cleanSpaces(value);
@@ -209,12 +434,28 @@ function decisionNode(question) {
   const declared = cleanSpaces(
     question?.scenario?.nodeType || question?.scenario?.spotType
   ).toLowerCase().replace(/[\s-]+/g, '_');
-  if (declared === 'hero_faces_bet' || declared === 'facing_bet') return 'faces-bet';
+  if (declared === 'hero_faces_all_in' || declared === 'facing_all_in') return 'faces-all-in';
+  if (
+    declared === 'hero_faces_bet'
+    || declared === 'facing_bet'
+    || declared === 'facing_wager'
+    || declared === 'facing_raise'
+  ) return 'faces-bet';
   if (
     declared === 'hero_bets_or_checks'
     || declared === 'checked_to_hero'
     || declared === 'first_to_act'
+    || declared === 'check_or_bet'
   ) return 'check-or-bet';
+
+  const policySemantics = cleanSpaces(question?.solverPolicy?.node?.semantics).toLowerCase();
+  if (policySemantics === 'facing_wager') return 'faces-bet';
+  if (policySemantics === 'check_or_bet') return 'check-or-bet';
+
+  const facingState = readFacingBetState(question);
+  if (facingState.valid && facingState.facingBet !== null) {
+    return facingState.facingBet > 0 ? 'faces-bet' : 'check-or-bet';
+  }
 
   const context = questionContext(question);
   if (/\bchecks? to you\b|\byou are first to act\b/.test(context)) return 'check-or-bet';
@@ -300,12 +541,17 @@ function normalizePreflopResponseOptions(question, options) {
   });
 }
 
-function optionLegalForNode(option, node) {
+function optionLegalForNode(option, node, decisionType = null) {
   const family = optionFamily(option);
   if (node === 'check-or-bet') {
     return family === 'check' || family === 'bet' || family === 'allin';
   }
+  if (node === 'faces-all-in') {
+    if (decisionType === 'yes-no') return family === 'yes' || family === 'no';
+    return family === 'fold' || family === 'call';
+  }
   if (node === 'faces-bet') {
+    if (decisionType === 'yes-no') return family === 'yes' || family === 'no';
     return family === 'fold' || family === 'call' || family === 'raise' || family === 'allin';
   }
   return true;
@@ -495,31 +741,368 @@ function chooseFour(options, correctAnswer) {
   return options.filter((option) => selected.has(option.id));
 }
 
-export function validateTrainingQuestion(question) {
-  const issues = [];
-  if (!question || typeof question !== 'object') return { valid: false, issues: ['Question is missing.'] };
+function validateQuestionCardsAndConsistency(question, issues, { requireCards = false } = {}) {
+  const scenario = isPlainObject(question?.scenario) ? question.scenario : {};
+  const isNonHandQuestion = scenario.isPsychology === true || scenario.isConceptQuestion === true;
 
-  const prompt = cleanSpaces(question.question || question.text);
-  const options = (question.options || []).map(normalizeOption);
-  const scenario = question?.scenario || {};
+  const topStreet = question?.street !== undefined && question?.street !== null
+    ? cleanSpaces(question.street).toLowerCase()
+    : '';
+  const scenarioStreet = scenario.street !== undefined && scenario.street !== null
+    ? cleanSpaces(scenario.street).toLowerCase()
+    : '';
+  if (topStreet && scenarioStreet && topStreet !== scenarioStreet) {
+    issues.push(`Top-level street "${topStreet}" contradicts scenario.street "${scenarioStreet}".`);
+  }
+  const street = scenarioStreet || topStreet;
+  if (street && !isNonHandQuestion && !Object.prototype.hasOwnProperty.call(BOARD_CARDS_BY_STREET, street)) {
+    issues.push(`Declared street "${street}" is not a valid poker street.`);
+  }
+
+  const expectedHolding = expectedHoldingCount(question);
+  const heroCardSources = [];
+  const heroHandSources = [];
+
+  if (question.heroCards !== undefined) {
+    const parsed = parseCardArrayField(question.heroCards);
+    if (!parsed.ok) {
+      issues.push('heroCards contains invalid card codes.');
+    } else if (!isNonHandQuestion && parsed.cards.length !== expectedHolding) {
+      issues.push(`heroCards must contain ${expectedHolding} valid cards; received ${parsed.cards.length}.`);
+    } else if (parsed.cards.length > 0) {
+      heroCardSources.push({ label: 'heroCards', cards: parsed.cards });
+    }
+  }
+  if (scenario.heroCards !== undefined) {
+    const parsed = parseCardArrayField(scenario.heroCards);
+    if (!parsed.ok) {
+      issues.push('scenario.heroCards contains invalid card codes.');
+    } else if (!isNonHandQuestion && parsed.cards.length !== expectedHolding) {
+      issues.push(`scenario.heroCards must contain ${expectedHolding} valid cards; received ${parsed.cards.length}.`);
+    } else if (parsed.cards.length > 0) {
+      heroCardSources.push({ label: 'scenario.heroCards', cards: parsed.cards });
+    }
+  }
+
+  for (const [label, raw] of [['heroHand', question.heroHand], ['scenario.heroHand', scenario.heroHand]]) {
+    if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) continue;
+    const parsed = parseHeroHandField(raw);
+    if (!parsed.ok) {
+      issues.push(`${label} "${String(raw)}" is not a valid poker hand.`);
+      continue;
+    }
+    heroHandSources.push({ label, ...parsed });
+    if (parsed.kind === 'cards') {
+      heroCardSources.push({ label, cards: parsed.cards });
+    }
+  }
+
+  // Check duplicates within hero cards and contradictions across hero card / heroHand sources.
+  for (const source of heroCardSources) {
+    const lowerCards = source.cards.map((card) => card.toLowerCase());
+    if (new Set(lowerCards).size !== lowerCards.length) {
+      issues.push(`${source.label} contains duplicate cards.`);
+    }
+  }
+  if (heroCardSources.length > 1) {
+    const base = heroCardSources[0];
+    const baseKey = canonicalHoldingKey(base.cards);
+    for (const other of heroCardSources.slice(1)) {
+      if (canonicalHoldingKey(other.cards) !== baseKey) {
+        issues.push(`${base.label} contradicts ${other.label}.`);
+      }
+    }
+  }
+  if (heroHandSources.length > 1) {
+    const [first, second] = heroHandSources;
+    if (first.kind === 'cards' && second.kind === 'cards') {
+      if (canonicalHoldingKey(first.cards) !== canonicalHoldingKey(second.cards)) {
+        issues.push(`${first.label} contradicts ${second.label}.`);
+      }
+    } else if (!handNotationsCompatible(first.notation, second.notation)) {
+      issues.push(`${first.label} "${first.notation}" contradicts ${second.label} "${second.notation}".`);
+    }
+  }
+  if (heroCardSources.length > 0 && heroHandSources.length > 0) {
+    const primaryCards = heroCardSources[0].cards;
+    const primaryNotation = cardsToHandNotation(primaryCards);
+    if (primaryNotation) {
+      for (const handSource of heroHandSources) {
+        if (handSource.kind === 'notation' && !handNotationsCompatible(primaryNotation, handSource.notation)) {
+          issues.push(`${heroCardSources[0].label} (${primaryNotation}) contradicts ${handSource.label} (${handSource.notation}).`);
+        }
+      }
+    }
+  }
+
+  // Validate board fields (arrays and strings) and check street board length + cross-field contradictions.
+  const boardSources = [];
+  for (const [label, raw] of [
+    ['boardCards', question.boardCards],
+    ['scenario.boardCards', scenario.boardCards],
+  ]) {
+    if (raw === undefined) continue;
+    const parsed = parseCardArrayField(raw);
+    if (!parsed.ok) {
+      issues.push(`${label} contains invalid card codes.`);
+    } else {
+      boardSources.push({ label, cards: parsed.cards });
+    }
+  }
+  for (const [label, raw] of [
+    ['board', question.board],
+    ['scenario.board', scenario.board],
+  ]) {
+    if (raw === undefined || raw === null) continue;
+    const parsed = Array.isArray(raw) ? parseCardArrayField(raw) : parseCardSequenceString(raw);
+    if (!parsed.ok) {
+      issues.push(`${label} contains invalid card codes.`);
+    } else {
+      boardSources.push({ label, cards: parsed.cards });
+    }
+  }
+
+  const expectedBoardCount = Object.prototype.hasOwnProperty.call(BOARD_CARDS_BY_STREET, street)
+    ? BOARD_CARDS_BY_STREET[street]
+    : null;
+
+  for (const source of boardSources) {
+    const lowerCards = source.cards.map((card) => card.toLowerCase());
+    if (new Set(lowerCards).size !== lowerCards.length) {
+      issues.push(`${source.label} contains duplicate cards.`);
+    }
+    if (!isNonHandQuestion) {
+      if (expectedBoardCount !== null && source.cards.length !== expectedBoardCount) {
+        issues.push(`${source.label} has ${source.cards.length} cards, but street "${street}" requires ${expectedBoardCount}.`);
+      } else if (expectedBoardCount === null && ![0, 3, 4, 5].includes(source.cards.length)) {
+        issues.push(`${source.label} has an impossible board length (${source.cards.length}).`);
+      }
+    }
+  }
+  if (boardSources.length > 1) {
+    const base = boardSources[0];
+    const baseKey = canonicalBoardKey(base.cards);
+    for (const other of boardSources.slice(1)) {
+      if (canonicalBoardKey(other.cards) !== baseKey) {
+        issues.push(`${base.label} contradicts ${other.label}.`);
+      }
+    }
+  }
+
+  // Hero vs board duplicate card collision check (case-insensitive).
+  if (heroCardSources.length > 0 && boardSources.length > 0) {
+    const heroSet = new Set(heroCardSources[0].cards.map((card) => card.toLowerCase()));
+    const collisions = boardSources[0].cards.filter((card) => heroSet.has(card.toLowerCase()));
+    if (collisions.length > 0) {
+      issues.push(`Hero hole cards collide with board cards: ${collisions.join(', ')}.`);
+    }
+  }
+
+  if (requireCards && !isNonHandQuestion) {
+    if (expectedBoardCount === null) {
+      issues.push('A valid poker street (preflop, flop, turn, or river) is required before public serve.');
+    }
+    if (heroCardSources.length === 0 && heroHandSources.length === 0) {
+      issues.push('Hero hole cards are required before public serve.');
+    }
+    if (expectedBoardCount !== null && expectedBoardCount > 0 && boardSources.length === 0) {
+      issues.push(`Board cards (${expectedBoardCount}) are required for street "${street}" before public serve.`);
+    }
+  }
+}
+
+function readFrequencyValue(map, optionId) {
+  if (!isPlainObject(map)) return { present: false, value: 0 };
+  if (Object.prototype.hasOwnProperty.call(map, optionId)) {
+    return { present: true, value: map[optionId] };
+  }
+  const lower = String(optionId).toLowerCase();
+  const matchedKey = Object.keys(map).find((key) => String(key).toLowerCase() === lower);
+  if (matchedKey !== undefined) {
+    return { present: true, value: map[matchedKey] };
+  }
+  return { present: false, value: 0 };
+}
+
+function validateFrequenciesAndEv(question, options, issues) {
+  const isTruncatedGrouped = Boolean(question?._difficultyApplied)
+    && Array.isArray(question?._originalOptions)
+    && question._originalOptions.length > options.length
+    && isPlainObject(question?._originalFrequencies);
+
+  // Validate option-level frequency annotations when present.
+  for (const option of options) {
+    if (option.frequency === undefined || option.frequency === null) continue;
+    const freq = typeof option.frequency === 'number' ? option.frequency : Number(option.frequency);
+    if (!Number.isFinite(freq) || freq < 0 || freq > 100) {
+      issues.push(`Option "${option.id}" has an invalid frequency (${String(option.frequency)}).`);
+    }
+  }
+
+  // Validate gtoFrequencies (percent scale [0, 100]) when present.
+  if (question.gtoFrequencies !== undefined && question.gtoFrequencies !== null) {
+    if (!isPlainObject(question.gtoFrequencies)) {
+      issues.push('gtoFrequencies must be a plain object.');
+    } else {
+      const entries = Object.entries(question.gtoFrequencies);
+      if (entries.length > 0) {
+        let hasInvalidValue = false;
+        for (const [key, rawVal] of entries) {
+          const numeric = typeof rawVal === 'number' ? rawVal : Number(rawVal);
+          if (rawVal === null || rawVal === '' || !Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
+            issues.push(`gtoFrequencies["${key}"] is non-finite or out of [0, 100] range.`);
+            hasInvalidValue = true;
+          }
+        }
+        if (!hasInvalidValue && options.length > 0) {
+          const servedEntries = options.map((option) => {
+            const found = readFrequencyValue(question.gtoFrequencies, option.id);
+            const numeric = found.present ? Number(found.value) : 0;
+            return { id: option.id, frequency: numeric };
+          });
+          const servedSum = servedEntries.reduce((total, entry) => total + entry.frequency, 0);
+
+          if (isTruncatedGrouped) {
+            const origValues = Object.values(question._originalFrequencies).map(Number);
+            const origValid = origValues.every((value) => Number.isFinite(value) && value >= 0 && value <= 100);
+            const origSum = origValid ? origValues.reduce((a, b) => a + b, 0) : NaN;
+            if (!origValid || !Number.isFinite(origSum) || Math.abs(origSum - 100) > 2) {
+              issues.push('Original gtoFrequencies before grouping do not sum to 100.');
+            }
+            if (!(servedSum > 0) || servedSum > 102) {
+              issues.push(`Grouped gtoFrequencies sum (${servedSum.toFixed(2)}) is out of valid bounds.`);
+            }
+          } else if (Math.abs(servedSum - 100) > 2) {
+            issues.push(`gtoFrequencies sum to ${servedSum.toFixed(2)}, which drifts too far from 100.`);
+          }
+
+          // Deterministic argmax check: highest frequency wins; exact ties break by lowercased id ascending.
+          if (servedSum > 0 && question.correctAnswer) {
+            const argmax = servedEntries.reduce((best, entry) => {
+              if (!best) return entry;
+              if (entry.frequency > best.frequency + 1e-9) return entry;
+              if (
+                Math.abs(entry.frequency - best.frequency) <= 1e-9
+                && compareActionId(entry.id, best.id) < 0
+              ) return entry;
+              return best;
+            }, null);
+            if (argmax && compareActionId(question.correctAnswer, argmax.id) !== 0) {
+              issues.push(
+                `correctAnswer "${question.correctAnswer}" disagrees with gtoFrequencies argmax "${argmax.id}" (${argmax.frequency}%).`,
+              );
+            }
+          }
+        }
+      } else if (hasExactSolverAuthority(question)) {
+        issues.push('Solver-exact question has an empty gtoFrequencies distribution.');
+      }
+    }
+  }
+
+  // Validate unit-scale frequencies map [0, 1] when present.
+  const hasGtoFrequencies = isPlainObject(question.gtoFrequencies)
+    && Object.keys(question.gtoFrequencies).length > 0;
+  if (question.frequencies !== undefined && question.frequencies !== null) {
+    if (!isPlainObject(question.frequencies)) {
+      issues.push('frequencies must be a plain object.');
+    } else {
+      const entries = Object.entries(question.frequencies);
+      if (entries.length > 0) {
+        let allValid = true;
+        let sum = 0;
+        for (const [key, rawVal] of entries) {
+          const numeric = typeof rawVal === 'number' ? rawVal : Number(rawVal);
+          if (rawVal === null || rawVal === '' || !Number.isFinite(numeric) || numeric < 0 || numeric > 1) {
+            issues.push(`frequencies["${key}"] is non-finite or out of [0, 1] range.`);
+            allValid = false;
+          } else {
+            sum += numeric;
+          }
+        }
+        // When gtoFrequencies is already present (e.g. after difficulty grouping
+        // remaps gtoFrequencies without rewriting the legacy frequencies map),
+        // gtoFrequencies owns the sum check; still require every value in [0, 1].
+        if (allValid && !hasGtoFrequencies && !isTruncatedGrouped && Math.abs(sum - 1) > 0.02) {
+          issues.push(`frequencies sum to ${sum.toFixed(4)}, which drifts too far from 1.0.`);
+        }
+      }
+    }
+  }
+
+  // Validate EV maps and EV-loss values when present.
+  for (const [label, evMap] of [
+    ['actionEVs', question.actionEVs],
+    ['evData.actionEVs', question?.evData?.actionEVs],
+  ]) {
+    if (evMap === undefined || evMap === null) continue;
+    if (!isPlainObject(evMap)) {
+      issues.push(`${label} must be a plain object.`);
+      continue;
+    }
+    for (const [key, rawVal] of Object.entries(evMap)) {
+      if (rawVal === null || rawVal === undefined) continue;
+      const numeric = typeof rawVal === 'number' ? rawVal : Number(rawVal);
+      if (!Number.isFinite(numeric)) {
+        issues.push(`${label}["${key}"] is not a finite number.`);
+      }
+    }
+  }
+  for (const [label, rawLoss] of [
+    ['evLoss', question.evLoss],
+    ['evData.evLoss', question?.evData?.evLoss],
+  ]) {
+    if (rawLoss === undefined || rawLoss === null) continue;
+    const numeric = typeof rawLoss === 'number' ? rawLoss : Number(rawLoss);
+    if (!Number.isFinite(numeric) || numeric < 0) {
+      issues.push(`${label} must be a non-negative finite number.`);
+    }
+  }
+}
+
+export function validateTrainingQuestion(question, { requireExplanation = false, requireCards = false } = {}) {
+  const issues = [];
+  if (!question || typeof question !== 'object' || Array.isArray(question)) {
+    return { valid: false, issues: ['Question is missing.'] };
+  }
+
+  const rawPrompt = question.question !== undefined ? question.question : question.text;
+  const prompt = typeof rawPrompt === 'string' ? cleanSpaces(rawPrompt) : '';
+  const options = (Array.isArray(question.options) ? question.options : []).map(normalizeOption);
+  const scenario = isPlainObject(question?.scenario) ? question.scenario : {};
   const decisionType = getDecisionType({ ...question, options });
   const expected = decisionType === 'four-choice'
     ? 4
     : decisionType === 'solver-node' ? options.length : 2;
 
-  if (!prompt || prompt.length < 12) issues.push('Question prompt is incomplete.');
+  if (!prompt || prompt.length < 12 || CORRUPT_STRING_RE.test(prompt)) {
+    issues.push('Question prompt is incomplete.');
+  }
+
+  const hasExplanationProp = Object.prototype.hasOwnProperty.call(question, 'explanation');
+  if (requireExplanation || hasExplanationProp) {
+    const explanation = typeof question.explanation === 'string' ? cleanSpaces(question.explanation) : '';
+    if (!explanation || CORRUPT_STRING_RE.test(explanation)) {
+      issues.push('Question explanation is missing or blank.');
+    }
+  }
+
   if (options.length !== expected) issues.push(`Expected ${expected} answer choices; received ${options.length}.`);
   if (!question.correctAnswer || !options.some((option) => option.id === question.correctAnswer)) {
     issues.push('Correct answer does not map to a served choice.');
   }
 
   const signatures = new Set();
+  const optionIds = new Set();
   for (const option of options) {
     const signature = optionSignature(option);
+    const idLower = cleanSpaces(option.id).toLowerCase();
     if (!signature || GENERIC_OPTION_RE.test(option.text)) issues.push(`Choice "${option.text || 'blank'}" is not meaningful.`);
     if (LEAK_MARKER_RE.test(option.text)) issues.push(`Choice "${option.text}" leaks grading information.`);
     if (signatures.has(signature)) issues.push(`Duplicate choice: "${option.text}".`);
+    if (!idLower || optionIds.has(idLower)) issues.push(`Duplicate choice id: "${option.id}".`);
     signatures.add(signature);
+    optionIds.add(idLower);
   }
 
   const hasSizingBand = options.some((option) => sizingVocabulary(option) === 'band');
@@ -531,14 +1114,56 @@ export function validateTrainingQuestion(question) {
     issues.push('Answer choices mix a generic aggressive action with a contained sizing choice.');
   }
 
+  const street = questionStreet(question);
+  const isNonHandQuestion = scenario.isPsychology === true || scenario.isConceptQuestion === true;
+  const facingState = readFacingBetState(question);
+  if (!facingState.valid) {
+    issues.push(facingState.issue);
+  }
+
   const node = decisionNode(question);
   const illegalOptions = node
-    ? options.filter((option) => !optionLegalForNode(option, node))
+    ? options.filter((option) => !optionLegalForNode(option, node, decisionType))
     : [];
   if (illegalOptions.length > 0) {
     issues.push(
-      `${node === 'faces-bet' ? 'Facing a bet' : 'A check-or-bet node'} includes illegal choices: ${illegalOptions.map((option) => `"${option.text}"`).join(', ')}.`
+      `${node === 'check-or-bet' ? 'A check-or-bet node' : 'Facing a bet'} includes illegal choices: ${illegalOptions.map((option) => `"${option.text}"`).join(', ')}.`
     );
+  }
+
+  // Enforce node vs facingBet consistency on postflop spots.
+  if (!isNonHandQuestion && street && street !== 'preflop' && facingState.valid && facingState.facingBet !== null) {
+    if (node === 'check-or-bet' && facingState.facingBet > 0) {
+      issues.push('Check-or-bet node contradicts positive facingBet.');
+    }
+    if ((node === 'faces-bet' || node === 'faces-all-in') && facingState.facingBet === 0) {
+      issues.push('Facing-bet node contradicts facingBet === 0.');
+    }
+  }
+
+  // Enforce preflop facing-bet action legality (cannot check when facing a bet; cannot recommend fold when checking is free).
+  if (!isNonHandQuestion && street === 'preflop' && decisionType !== 'yes-no') {
+    const policySemantics = cleanSpaces(question?.solverPolicy?.node?.semantics).toLowerCase();
+    const preflopFacingWager = (facingState.valid && facingState.facingBet !== null && facingState.facingBet > 0)
+      || policySemantics === 'preflop_facing_wager'
+      || preflopResponseBetDepth(question) !== null;
+    if (preflopFacingWager) {
+      const illegalChecks = options.filter((option) => optionFamily(option) === 'check');
+      if (illegalChecks.length > 0) {
+        issues.push(`Preflop facing a wager includes illegal check choice: ${illegalChecks.map((option) => `"${option.text}"`).join(', ')}.`);
+      }
+    }
+    const freeCheckAvailable = facingState.valid
+      && facingState.explicit === true
+      && facingState.facingBet === 0
+      && (options.some((option) => optionFamily(option) === 'check')
+        || cleanSpaces(scenario.heroPosition).toUpperCase() === 'BB');
+    if (freeCheckAvailable) {
+      const correctOpt = options.find((option) => option.id === question.correctAnswer);
+      if (correctOpt && optionFamily(correctOpt) === 'fold') {
+        issues.push('Fold cannot be recommended when facingBet is 0 and checking is free.');
+      }
+    }
   }
 
   const overStackOptions = options.filter((option) => !optionFitsEffectiveStack(question, option));
@@ -570,7 +1195,6 @@ export function validateTrainingQuestion(question) {
   if (/\b(?:button|btn) opens\b/i.test(prompt)) issues.push('Prompt uses ambiguous “Button opens” wording.');
   if (/\byour in\b/i.test(prompt)) issues.push('Prompt uses “your” instead of “you’re.”');
 
-  const street = questionStreet(question);
   const heroPosition = cleanSpaces(scenario.heroPosition);
   const villainPosition = cleanSpaces(scenario.villainPosition);
   if (heroPosition && villainPosition && heroPosition.toUpperCase() === villainPosition.toUpperCase()) {
@@ -584,7 +1208,17 @@ export function validateTrainingQuestion(question) {
     issues.push('Postflop action says the opponent checks before a hero who must act first.');
   }
 
+  validateQuestionCardsAndConsistency(question, issues, { requireCards });
+  validateFrequenciesAndEv(question, options, issues);
+
   return { valid: issues.length === 0, issues, decisionType, expectedOptions: expected };
+}
+
+export function validateQuestionBeforePublicServe(question) {
+  return validateTrainingQuestion(question, {
+    requireExplanation: true,
+    requireCards: true,
+  });
 }
 
 export function enforceTrainingQuestionContract(question) {
@@ -592,11 +1226,12 @@ export function enforceTrainingQuestionContract(question) {
 
   const rawOptions = Array.isArray(question.options) ? question.options : [];
   const correctAnswer = inferCorrectAnswer(question, rawOptions);
-  const rawPrompt = question.question
-    || question.text
-    || question.prompt
-    || question.situation
-    || question.scenario?.question
+  const stringOrEmpty = (value) => (typeof value === 'string' ? value : '');
+  const rawPrompt = stringOrEmpty(question.question)
+    || stringOrEmpty(question.text)
+    || stringOrEmpty(question.prompt)
+    || stringOrEmpty(question.situation)
+    || stringOrEmpty(question.scenario?.question)
     || '';
 
   let normalized = {
@@ -629,8 +1264,9 @@ export function enforceTrainingQuestionContract(question) {
   // place makes validation fail closed so the API rejects the corrupted row.
   const node = decisionNode(normalized);
   if (node) {
+    const preDecisionType = getDecisionType({ ...normalized, options });
     options = options.filter((option) => (
-      option.id === correctAnswer || optionLegalForNode(option, node)
+      option.id === correctAnswer || optionLegalForNode(option, node, preDecisionType)
     ));
   }
 
@@ -719,21 +1355,38 @@ export function enforceTrainingQuestionContract(question) {
   }
 
   const allowedIds = new Set(options.map((option) => option.id));
-  const filterKeyedData = (value) => {
+  const filterKeyedData = (value, { preserveInvalidNumbers = false, requireNonNegative = false } = {}) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.entries(value).filter(([key]) => allowedIds.has(key)));
+    return Object.fromEntries(Object.entries(value).filter(([key, entryVal]) => {
+      if (allowedIds.has(key)) return true;
+      if (!preserveInvalidNumbers) return false;
+      const numeric = typeof entryVal === 'number' ? entryVal : Number(entryVal);
+      if (entryVal === null || entryVal === '' || !Number.isFinite(numeric)) return true;
+      if (requireNonNegative && numeric < 0) return true;
+      return false;
+    }));
   };
 
   normalized.options = options;
   normalized.correctAnswerText = options.find((option) => option.id === correctAnswer)?.text
     || normalized.correctAnswerText;
-  normalized.gtoFrequencies = filterKeyedData(normalized.gtoFrequencies);
-  normalized.frequencies = filterKeyedData(normalized.frequencies);
-  normalized.actionEVs = filterKeyedData(normalized.actionEVs);
+  normalized.gtoFrequencies = filterKeyedData(normalized.gtoFrequencies, {
+    preserveInvalidNumbers: true,
+    requireNonNegative: true,
+  });
+  normalized.frequencies = filterKeyedData(normalized.frequencies, {
+    preserveInvalidNumbers: true,
+    requireNonNegative: true,
+  });
+  normalized.actionEVs = filterKeyedData(normalized.actionEVs, {
+    preserveInvalidNumbers: true,
+  });
   if (normalized.evData?.actionEVs) {
     normalized.evData = {
       ...normalized.evData,
-      actionEVs: filterKeyedData(normalized.evData.actionEVs),
+      actionEVs: filterKeyedData(normalized.evData.actionEVs, {
+        preserveInvalidNumbers: true,
+      }),
     };
   }
 

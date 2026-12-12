@@ -19,6 +19,7 @@ import {
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import FestivalBudgetEstimator from '../../../src/components/poker-near-me/FestivalBudgetEstimator';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
@@ -1752,6 +1753,12 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 seriesId={series.id || id}
                 currency={safeSeriesCurrency(series)}
                 onClear={clearItinerary}
+              />
+            )}
+            {typeof FestivalBudgetEstimator === 'function' && (
+              <FestivalBudgetEstimator
+                events={events}
+                title={series.name || 'Poker Series'}
               />
             )}
             {events.length > 3 && (

@@ -134,7 +134,7 @@ async function handler(req, res) {
               starts_before_min: _starts_before_min,
               include_groups: _include_groups,
               compact: _compact,
-              limit: _limit = 999
+              limit: _limit
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?day[]=A&day[]=B as an array.
@@ -156,7 +156,7 @@ async function handler(req, res) {
           const sort = safeStr(_sort) || 'time';
           const venue_id = safeStr(_venue_id);
           const venue_ids = safeStr(_venue_ids);
-          const limit = safeStr(_limit) || 999;
+          const rawLimitParam = safeStr(_limit);
           const sourceWarnings = [];
           const safeStateParam = state ? state.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50) : null;
           const now = new Date();
@@ -235,8 +235,10 @@ async function handler(req, res) {
                   .filter(Number.isFinite);
           }
 
-          const rawLimit = parseInt(limit, 10);
-          const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 999, 1), 5000);
+          const defaultLimit = anchor.kind === 'all' ? 3500 : 999;
+          const effectiveCompactMode = compactMode || (anchor.kind === 'all' && compactRaw !== '0' && compactRaw !== 'false');
+          const rawLimit = rawLimitParam !== undefined && rawLimitParam !== '' ? parseInt(rawLimitParam, 10) : defaultLimit;
+          const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : defaultLimit, 1), 5000);
           const requestedVenueId = venue_id ? String(venue_id).trim() : null;
           const parsedVenueId = requestedVenueId && /^\d+$/.test(requestedVenueId)
               ? Number.parseInt(requestedVenueId, 10)
@@ -943,6 +945,8 @@ async function handler(req, res) {
           // stats were built over the full untruncated set — the same objects
           // appeared up to three times in one (CDN-cached) body and stats.total
           // reported a number the paginating client could never reach.
+          const untruncatedTotal = tournaments.length;
+          const hasMore = untruncatedTotal > parsedLimit;
           tournaments = tournaments.slice(0, parsedLimit);
 
           // Coverage stats derived from the data actually being served, rather
@@ -960,8 +964,15 @@ async function handler(req, res) {
           // Strip internal scraper columns and attach decision-intelligence fields
           // (fee_pct, entries_to_cover, structure_speed) before serializing.
           const sanitizedTournaments = tournaments.map(sanitizePublicTournamentRow);
-          const publicTournaments = compactMode
-              ? sanitizedTournaments.map((t) => ({
+          const stripEmptyCompactFields = (obj) => {
+              const out = {};
+              for (const [k, v] of Object.entries(obj)) {
+                  if (v !== null && v !== undefined && v !== false && v !== '') out[k] = v;
+              }
+              return out;
+          };
+          const publicTournaments = effectiveCompactMode
+              ? sanitizedTournaments.map((t) => stripEmptyCompactFields({
                   id: t.id,
                   venue_id: t.venue_id,
                   venue_name: t.venue_name,
@@ -1014,7 +1025,7 @@ async function handler(req, res) {
               meta: {
                   generatedAt: new Date().toISOString(),
                   degraded: hasDegradedWarning,
-                  compact: compactMode,
+                  compact: effectiveCompactMode,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,
@@ -1032,9 +1043,11 @@ async function handler(req, res) {
               stateCounts,
               // Compact state-key map by default (eliminates 3x payload triplication;
               // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
-              byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
+              byState: includeGroups && !effectiveCompactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
                   total: publicTournaments.length,
+                  untruncatedTotal,
+                  hasMore,
                   venueCount: new Set(publicTournaments.map(t => t.venue_name)).size,
                   avgBuyin: publicTournaments.length > 0
                       ? Math.round(publicTournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / publicTournaments.length)
@@ -1066,7 +1079,7 @@ async function handler(req, res) {
                       date: payload.date,
                       totalVenues: payload.totalVenues,
                       lastUpdated: payload.lastUpdated,
-                      compact: compactMode,
+                      compact: effectiveCompactMode,
                       includeGroups,
                       tournaments: publicTournaments,
                   }))

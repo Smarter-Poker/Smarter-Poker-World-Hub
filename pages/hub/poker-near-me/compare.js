@@ -21,6 +21,7 @@ import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poke
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
 import RakeCostCalculator from '../../../src/components/poker-near-me/RakeCostCalculator';
+import RoadTripCorridorPlanner from '../../../src/components/poker-near-me/RoadTripCorridorPlanner';
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
@@ -796,6 +797,7 @@ export default function PokerRoomComparePage({
             </section>
           )}
           <RakeCostCalculator />
+          <RoadTripCorridorPlanner venues={catalog.length > 0 ? catalog : selectedVenues} />
         </div>
       </main>
 

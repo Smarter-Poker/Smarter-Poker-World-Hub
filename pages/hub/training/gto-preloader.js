@@ -12,7 +12,7 @@
 // TRAIN-CSS-TOKENS-BATCH5-19 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-14 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 // TRAIN-CSS-TOKENS-BATCH6-6 — hex sweep batch 6: extended palette literals routed
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -161,9 +161,13 @@ export default function GtoPreloaderPage() {
   const [isOnline, setIsOnline] = useState(true);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
+  const [autoSyncStatus, setAutoSyncStatus] = useState('Monitoring Connection For Auto-Sync On Reconnect.');
+  const [browserStorageQuota, setBrowserStorageQuota] = useState({ usage: 0, quota: 0, supported: false });
+  const [warmupModeActive, setWarmupModeActive] = useState(false);
   const [activeStudyGameId, setActiveStudyGameId] = useState(null);
   const [activeStudyIdx, setActiveStudyIdx] = useState(0);
   const [selectedStudyOption, setSelectedStudyOption] = useState(null);
+  const syncFnRef = useRef(null);
 
   const STUDY_PACK_GAMES = [
     { gameId: 'cash-002', label: '6-Max 100BB Postflop V31' },
@@ -175,8 +179,17 @@ export default function GtoPreloaderPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
+    const onOnline = () => {
+      setIsOnline(true);
+      setAutoSyncStatus('Reconnected: Auto-Syncing Queued Offline Study Results...');
+      if (typeof syncFnRef.current === 'function') {
+        void syncFnRef.current({ auto: true });
+      }
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      setAutoSyncStatus('Offline Mode Active: Study Results Queue Locally And Auto-Sync On Reconnect.');
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
@@ -184,6 +197,22 @@ export default function GtoPreloaderPage() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return undefined;
+    let active = true;
+    navigator.storage.estimate()
+      .then((est) => {
+        if (!active || !est) return;
+        setBrowserStorageQuota({
+          usage: Number(est.usage || 0),
+          quota: Number(est.quota || 0),
+          supported: true,
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [downloads, idbPacks]);
 
   const refreshStudyPacks = async () => {
     const scopeUser = userId || 'anon';
@@ -218,8 +247,9 @@ export default function GtoPreloaderPage() {
     if (estimate) setStorageEstimate(estimate);
   };
 
-  const handleSyncOfflineStudy = async () => {
-    if (!isOnline || syncBusy) return;
+  const handleSyncOfflineStudy = useCallback(async ({ auto = false } = {}) => {
+    if (syncBusy) return;
+    if (!auto && !isOnline) return;
     setSyncBusy(true);
     setSyncMessage('');
     try {
@@ -243,18 +273,42 @@ export default function GtoPreloaderPage() {
         },
       });
       if (result.flushedCount > 0) {
-        setSyncMessage(`Synced ${countLabel(result.flushedCount, 'Session')} To Your Training Ledger.`);
+        const msg = `Synced ${countLabel(result.flushedCount, 'Session')} To Your Training Ledger.`;
+        setSyncMessage(msg);
+        if (auto) setAutoSyncStatus(`Reconnect Auto-Sync Complete: ${msg}`);
       } else if (result.failedCount > 0) {
-        setSyncMessage(`${countLabel(result.remainingCount, 'Session')} Queued For Retry.`);
+        const msg = `${countLabel(result.remainingCount, 'Session')} Queued For Retry.`;
+        setSyncMessage(msg);
+        if (auto) setAutoSyncStatus(`Reconnect Auto-Sync Deferred: ${msg}`);
       } else {
         setSyncMessage('Offline Study Queue Is Up To Date.');
+        if (auto) setAutoSyncStatus('Reconnected: Offline Sync Queue Is Already Up To Date.');
       }
       await refreshStudyPacks();
     } catch {
       setSyncMessage('Unable To Sync Offline Study Right Now.');
+      if (auto) setAutoSyncStatus('Reconnect Auto-Sync Encountered A Network Error.');
     } finally {
       setSyncBusy(false);
     }
+  }, [isOnline, syncBusy, userId]);
+
+  useEffect(() => {
+    syncFnRef.current = handleSyncOfflineStudy;
+  }, [handleSyncOfflineStudy]);
+
+  const handleLaunchOfflineDailyWarmup = () => {
+    const firstCachedGame = STUDY_PACK_GAMES.find(
+      (item) => Array.isArray(studyPacks[item.gameId]) && studyPacks[item.gameId].length > 0,
+    );
+    if (firstCachedGame) {
+      setWarmupModeActive(true);
+      setActiveStudyGameId(firstCachedGame.gameId);
+      setActiveStudyIdx(0);
+      setSelectedStudyOption(null);
+      return;
+    }
+    router.push('/hub/training/arena/cash-002?level=1&mode=adaptive&hands=5&ritual=warmup');
   };
 
   // Boot: verify every level, rather than trusting a display-only local flag.
@@ -457,7 +511,7 @@ export default function GtoPreloaderPage() {
         <TrainingPageHead slug="training-gto-preloader" note="Signed Question Cache Sync" />
 
         <div className={s.page}>
-          {/* Storage Summary */}
+          {/* Auto-Sync On Reconnect Banner + Storage Meter + Offline Daily 5-Hand Warmup */}
           <section className={`sd-panel ${s.panel}`} aria-labelledby="preloader-storage-title">
             <div className={s.panelHead}>
               <div>
@@ -468,6 +522,80 @@ export default function GtoPreloaderPage() {
                 <strong className={s.metricValue} data-tone="ice">{getDiskUsage()}</strong>
                 <span className={s.metricLabel}>On Device</span>
               </div>
+            </div>
+
+            <div
+              data-offline-autosync-banner="true"
+              role="status"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                flexWrap: 'wrap',
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: isOnline ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.14)',
+                border: isOnline ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(239, 68, 68, 0.4)',
+              }}
+            >
+              <span style={{ fontSize: 12, color: '#E4E6EB' }}>
+                <strong style={{ color: isOnline ? '#22C55E' : '#EF4444' }}>
+                  {isOnline ? 'Online · Auto-Sync Armed' : 'Offline · Queueing Locally'}
+                </strong>{' '}
+                · {autoSyncStatus}
+              </span>
+              <button
+                type="button"
+                className="sd-button sd-primary"
+                data-offline-daily-warmup="true"
+                onClick={handleLaunchOfflineDailyWarmup}
+              >
+                Launch Offline Daily 5-Hand Warmup
+              </button>
+            </div>
+
+            <div
+              data-offline-storage-meter="true"
+              style={{
+                display: 'grid',
+                gap: 6,
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'rgba(15, 23, 42, 0.78)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+              }}
+            >
+              {(() => {
+                const usedBytes = browserStorageQuota.supported ? browserStorageQuota.usage : (storageEstimate.usedBytes || 0);
+                const quotaBytes = browserStorageQuota.supported && browserStorageQuota.quota > 0
+                  ? browserStorageQuota.quota
+                  : (storageEstimate.quotaBytes || 5 * 1024 * 1024);
+                const pct = quotaBytes > 0 ? Math.min(100, +((usedBytes / quotaBytes) * 100).toFixed(2)) : 0;
+                const formatBytes = (b) => (b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(2)} MB` : `${(b / 1024).toFixed(1)} KB`);
+                return (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+                      <strong style={{ color: '#E4E6EB' }}>Device Storage Usage Meter</strong>
+                      <span style={{ color: '#38BDF8', fontWeight: 700 }}>
+                        {formatBytes(usedBytes)} / {formatBytes(quotaBytes)} ({pct}%)
+                      </span>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label="Offline Browser Storage Usage"
+                      aria-valuenow={Math.round(pct)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      style={{ height: 8, borderRadius: 6, background: 'rgba(30, 41, 59, 0.9)', overflow: 'hidden' }}
+                    >
+                      <div style={{ width: `${Math.max(pct, usedBytes > 0 ? 2 : 0)}%`, height: '100%', background: '#00D4FF' }} />
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </section>
 
@@ -531,7 +659,7 @@ export default function GtoPreloaderPage() {
                     className="sd-button sd-primary"
                     data-sync-offline-study="true"
                     disabled={syncBusy}
-                    onClick={handleSyncOfflineStudy}
+                    onClick={() => handleSyncOfflineStudy()}
                   >
                     {syncBusy ? 'Syncing Offline Study...' : 'Sync Offline Study'}
                   </button>
@@ -601,6 +729,7 @@ export default function GtoPreloaderPage() {
                             type="button"
                             className="sd-button sd-primary"
                             onClick={() => {
+                              setWarmupModeActive(false);
                               setActiveStudyGameId(isOpen ? null : item.gameId);
                               setActiveStudyIdx(0);
                               setSelectedStudyOption(null);
@@ -624,7 +753,8 @@ export default function GtoPreloaderPage() {
             </div>
 
             {activeStudyGameId && Array.isArray(studyPacks[activeStudyGameId]) && studyPacks[activeStudyGameId].length > 0 && (() => {
-              const pack = studyPacks[activeStudyGameId];
+              const rawPack = studyPacks[activeStudyGameId];
+              const pack = warmupModeActive ? rawPack.slice(0, 5) : rawPack;
               const q = pack[Math.min(activeStudyIdx, pack.length - 1)] || pack[0];
               const options = Array.isArray(q?.options) ? q.options : [];
               const board = q?.scenario?.board || q?.board || '';
@@ -646,7 +776,7 @@ export default function GtoPreloaderPage() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <strong style={{ color: '#38bdf8', fontSize: 13 }}>
-                      Hand {activeStudyIdx + 1} Of {pack.length} ({activeStudyGameId})
+                      {warmupModeActive ? 'Offline 5-Hand Warmup · ' : ''}Hand {activeStudyIdx + 1} Of {pack.length} ({activeStudyGameId})
                     </strong>
                     <span style={{ fontSize: 12, color: '#94a3b8' }}>Unranked Local Study</span>
                   </div>

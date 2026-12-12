@@ -1,0 +1,962 @@
+/**
+ * WAVE 16 CORE TRAINING ENGINES & CONTRACTS
+ * -----------------------------------------------------------------------------
+ * Pure isomorphic ESM module (zero network, zero DB, zero side effects).
+ * Shared across Training APIs, Arena UI, Spot Lab, Range Library, Daily
+ * Challenge, Coach Assignments, Ops Telemetry, and unit tests.
+ */
+
+const RANKS_DESC = 'AKQJT98765432';
+const VALID_RANKS = new Set(RANKS_DESC.split(''));
+const VALID_SUITS = new Set(['s', 'h', 'd', 'c']);
+
+const SUIT_WORD_TO_CODE = Object.freeze({
+  spade: 's',
+  spades: 's',
+  heart: 'h',
+  hearts: 'h',
+  diamond: 'd',
+  diamonds: 'd',
+  club: 'c',
+  clubs: 'c',
+});
+
+const POSITIONS_ORDER = Object.freeze([
+  'UTG',
+  'UTG+1',
+  'UTG+2',
+  'LJ',
+  'HJ',
+  'MP',
+  'CO',
+  'BTN',
+  'SB',
+  'BB',
+]);
+
+const IP_POSITIONS = new Set(['BTN', 'CO', 'HJ', 'LJ', 'MP', 'IP']);
+const OOP_POSITIONS = new Set(['SB', 'BB', 'UTG', 'UTG+1', 'UTG+2', 'OOP']);
+
+const VALID_FELT_THEMES = new Set(['obsidian', 'emerald', 'midnight', 'slate']);
+const VALID_DISPLAY_MODES = new Set(['bb', 'chips', 'percent']);
+
+const SENSITIVE_KEY_PATTERN = /(token|authorization|cookie|password|passwd|secret|email|phone|jwt|apikey|api_key|service_role|servicerole|receipt|hmac|signature|ssn|bearer)/i;
+const SENSITIVE_VALUE_PATTERN = /(Bearer\s+[A-Za-z0-9._-]+|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/gi;
+
+function sanitizeAsciiText(value, maxLen = 500) {
+  return String(value ?? '')
+    .replace(/[\u2014\u2013]/g, '-')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function clampFinite(value, min, max, fallback = min) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+function roundTo(value, decimals = 1) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  const factor = 10 ** decimals;
+  return Math.round(num * factor) / factor;
+}
+
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function deepFreezeEntries(list) {
+  return Object.freeze(list.map((entry) => Object.freeze({
+    ...entry,
+    ...(Array.isArray(entry.aliases) ? { aliases: Object.freeze([...entry.aliases]) } : {}),
+  })));
+}
+
+// -----------------------------------------------------------------------------
+// 1. Inline Poker Glossary & Term Extractor
+// -----------------------------------------------------------------------------
+
+export const POKER_GLOSSARY_INLINE = deepFreezeEntries([
+  {
+    term: 'MDF',
+    aliases: ['minimum defense frequency', 'minimum defence frequency'],
+    shortDef: 'Minimum share of your range to continue vs a bet so opponent bluffs cannot auto-profit: Pot / (Pot + Bet).',
+    slug: 'mdf',
+    academyHref: '/hub/training/glossary?term=mdf',
+  },
+  {
+    term: 'SPR',
+    aliases: ['stack to pot ratio', 'stack-to-pot ratio'],
+    shortDef: 'Effective stack divided by pot size; low SPR lowers commitment thresholds while high SPR favors nutted draws.',
+    slug: 'spr',
+    academyHref: '/hub/training/glossary?term=spr',
+  },
+  {
+    term: 'Polarized',
+    aliases: ['polarised', 'polar range', 'polarized range'],
+    shortDef: 'A betting range concentrated in strong value hands and bluffs while medium-strength hands check to control pot size.',
+    slug: 'polarized',
+    academyHref: '/hub/training/glossary?term=polarized',
+  },
+  {
+    term: 'Blocker',
+    aliases: ['blockers', 'card removal', 'removal'],
+    shortDef: 'A card in your hand that reduces the number of specific value or bluff combinations your opponent can hold.',
+    slug: 'blocker',
+    academyHref: '/hub/training/glossary?term=blocker',
+  },
+  {
+    term: 'ICM',
+    aliases: ['independent chip model', 'bubble factor', 'icm pressure'],
+    shortDef: 'Tournament equity model mapping chip stacks to real prize-pool dollars, making survival worth more than raw chips.',
+    slug: 'icm',
+    academyHref: '/hub/training/glossary?term=icm',
+  },
+  {
+    term: 'Node-Lock',
+    aliases: ['nodelock', 'node lock', 'node-locking', 'nodelocking'],
+    shortDef: 'Fixing an opponent strategy at a specific game-tree node so the solver computes the maximally exploitative counter.',
+    slug: 'node-lock',
+    academyHref: '/hub/training/glossary?term=node-lock',
+  },
+  {
+    term: 'EQR',
+    aliases: ['equity realization', 'equity realisation'],
+    shortDef: 'Percentage of raw hand equity converted into actual EV; position, playability, and range advantage raise EQR.',
+    slug: 'eqr',
+    academyHref: '/hub/training/glossary?term=eqr',
+  },
+  {
+    term: 'C-Bet',
+    aliases: ['cbet', 'continuation bet', 'c-betting'],
+    shortDef: 'A postflop bet by the previous street aggressor leveraging range and nut advantage on favorable textures.',
+    slug: 'c-bet',
+    academyHref: '/hub/training/glossary?term=c-bet',
+  },
+  {
+    term: '3-Bet',
+    aliases: ['3bet', 'three-bet', 'three bet', '3-betting'],
+    shortDef: 'A preflop re-raise over an open raise (or postflop re-raise over a raise) to build pots with strong value and bluffs.',
+    slug: '3-bet',
+    academyHref: '/hub/training/glossary?term=3-bet',
+  },
+  {
+    term: 'Range Advantage',
+    aliases: ['equity advantage'],
+    shortDef: 'Higher overall average equity of one player range versus the opponent range on a given board texture.',
+    slug: 'range-advantage',
+    academyHref: '/hub/training/glossary?term=range-advantage',
+  },
+  {
+    term: 'Nut Advantage',
+    aliases: ['nuts advantage', 'nutted advantage'],
+    shortDef: 'Higher density of top-tier made hands (sets, straights, flushes, top two pair) supporting larger and overbet sizings.',
+    slug: 'nut-advantage',
+    academyHref: '/hub/training/glossary?term=nut-advantage',
+  },
+  {
+    term: 'Pot Odds',
+    aliases: ['pot-odds'],
+    shortDef: 'Ratio of the amount you must call to the total resulting pot, defining the minimum equity needed to break even.',
+    slug: 'pot-odds',
+    academyHref: '/hub/training/glossary?term=pot-odds',
+  },
+  {
+    term: 'Equity',
+    aliases: ['raw equity', 'hand equity'],
+    shortDef: 'Percentage share of the pot a hand or range expects to win if the hand runs directly to showdown with no further betting.',
+    slug: 'equity',
+    academyHref: '/hub/training/glossary?term=equity',
+  },
+  {
+    term: 'Overbet',
+    aliases: ['overbets', 'overbetting', 'over-bet'],
+    shortDef: 'A bet larger than 100% of the current pot, deployed with a polarized range when holding a clear nut advantage.',
+    slug: 'overbet',
+    academyHref: '/hub/training/glossary?term=overbet',
+  },
+  {
+    term: 'Check-Raise',
+    aliases: ['check raise', 'x/r', 'check-raising'],
+    shortDef: 'Checking out of position to induce a bet and then raising with a polarized mix of strong value hands and high-equity draws.',
+    slug: 'check-raise',
+    academyHref: '/hub/training/glossary?term=check-raise',
+  },
+]);
+
+export function extractPokerGlossaryTerms(text) {
+  if (typeof text !== 'string' || !text.trim()) return [];
+  const matches = [];
+  const seen = new Set();
+
+  for (const entry of POKER_GLOSSARY_INLINE) {
+    if (seen.has(entry.slug)) continue;
+    const candidates = [entry.term, ...(entry.aliases || [])];
+    let earliestIdx = Infinity;
+    for (const phrase of candidates) {
+      const escaped = escapeRegExp(phrase);
+      const pattern = new RegExp(`(?:^|[^a-z0-9])(${escaped})(?:$|[^a-z0-9])`, 'i');
+      const m = pattern.exec(text);
+      if (m && m.index < earliestIdx) {
+        earliestIdx = m.index;
+      }
+    }
+    if (earliestIdx < Infinity) {
+      seen.add(entry.slug);
+      matches.push({ entry, idx: earliestIdx });
+    }
+  }
+
+  matches.sort((a, b) => a.idx - b.idx);
+  return matches.map((m) => m.entry);
+}
+
+// -----------------------------------------------------------------------------
+// 2. Range Advantage, Nut Advantage & Hero Equity Realization (EQR)
+// -----------------------------------------------------------------------------
+
+export function computeRangeAdvantageAndEQR({
+  oopEquityPct,
+  ipEquityPct,
+  oopNutSharePct,
+  ipNutSharePct,
+  heroPosition = 'BTN',
+  street = 'flop',
+  isInPosition,
+} = {}) {
+  const hasOopEq = oopEquityPct !== null && oopEquityPct !== undefined && oopEquityPct !== '' && Number.isFinite(Number(oopEquityPct));
+  const hasIpEq = ipEquityPct !== null && ipEquityPct !== undefined && ipEquityPct !== '' && Number.isFinite(Number(ipEquityPct));
+
+  let ipEq = hasIpEq ? clampFinite(ipEquityPct, 0, 100, 50) : (hasOopEq ? clampFinite(100 - Number(oopEquityPct), 0, 100, 50) : 50);
+  let oopEq = hasOopEq ? clampFinite(oopEquityPct, 0, 100, 50) : (hasIpEq ? clampFinite(100 - ipEq, 0, 100, 50) : 50);
+
+  if (hasOopEq && hasIpEq && (ipEq + oopEq) > 0 && Math.abs((ipEq + oopEq) - 100) > 0.5) {
+    const sum = ipEq + oopEq;
+    ipEq = roundTo((ipEq / sum) * 100, 1);
+    oopEq = roundTo(100 - ipEq, 1);
+  }
+
+  const hasOopNut = oopNutSharePct !== null && oopNutSharePct !== undefined && oopNutSharePct !== '' && Number.isFinite(Number(oopNutSharePct));
+  const hasIpNut = ipNutSharePct !== null && ipNutSharePct !== undefined && ipNutSharePct !== '' && Number.isFinite(Number(ipNutSharePct));
+  const ipNut = hasIpNut ? clampFinite(ipNutSharePct, 0, 100, 50) : (hasOopNut ? clampFinite(100 - Number(oopNutSharePct), 0, 100, 50) : 50);
+  const oopNut = hasOopNut ? clampFinite(oopNutSharePct, 0, 100, 50) : (hasIpNut ? clampFinite(100 - ipNut, 0, 100, 50) : 50);
+
+  const rawRangeDiff = ipEq - oopEq;
+  const rawNutDiff = ipNut - oopNut;
+
+  const rangeAdvantageLeader = rawRangeDiff > 1.5 ? 'IP' : (rawRangeDiff < -1.5 ? 'OOP' : 'EVEN');
+  const rangeAdvantageDeltaPct = roundTo(Math.abs(rawRangeDiff), 1);
+
+  const nutAdvantageLeader = rawNutDiff > 2.0 ? 'IP' : (rawNutDiff < -2.0 ? 'OOP' : 'EVEN');
+  const nutAdvantageDeltaPct = roundTo(Math.abs(rawNutDiff), 1);
+
+  const normPos = String(heroPosition || 'BTN').trim().toUpperCase();
+  const resolvedIp = typeof isInPosition === 'boolean'
+    ? isInPosition
+    : (OOP_POSITIONS.has(normPos) ? false : IP_POSITIONS.has(normPos) ? true : true);
+
+  const normStreet = String(street || 'flop').trim().toLowerCase();
+  const baseEqrByStreet = resolvedIp
+    ? { preflop: 108, flop: 110, turn: 106, river: 102 }
+    : { preflop: 88, flop: 86, turn: 90, river: 95 };
+  const baseEqr = baseEqrByStreet[normStreet] ?? (resolvedIp ? 108 : 88);
+
+  const heroRangeEdge = resolvedIp ? rawRangeDiff : -rawRangeDiff;
+  const heroNutEdge = resolvedIp ? rawNutDiff : -rawNutDiff;
+  const heroEqrPct = roundTo(clampFinite(baseEqr + heroRangeEdge * 0.45 + heroNutEdge * 0.25, 55, 145, baseEqr), 1);
+
+  const rangeText = rangeAdvantageLeader === 'EVEN'
+    ? 'Range Advantage: EVEN'
+    : `Range Advantage: ${rangeAdvantageLeader} (+${rangeAdvantageDeltaPct.toFixed(1)}%)`;
+  const nutText = nutAdvantageLeader === 'EVEN'
+    ? 'Nut Advantage: EVEN'
+    : `Nut Advantage: ${nutAdvantageLeader} (+${nutAdvantageDeltaPct.toFixed(1)}%)`;
+  const roleLabel = resolvedIp ? 'IP' : 'OOP';
+  const summary = sanitizeAsciiText(`${rangeText} | ${nutText} | Hero (${normPos} ${roleLabel}) EQR: ${heroEqrPct.toFixed(1)}%`);
+
+  return {
+    rangeAdvantageLeader,
+    rangeAdvantageDeltaPct,
+    nutAdvantageLeader,
+    nutAdvantageDeltaPct,
+    heroEqrPct,
+    summary,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 3. Exploit Archetypes & GTO-vs-Exploit Delta Calculator
+// -----------------------------------------------------------------------------
+
+export const EXPLOIT_ARCHETYPES = deepFreezeEntries([
+  {
+    id: 'live_1_2_station',
+    label: 'Live 1/2 Calling Station',
+    summary: 'Over-calls flops and turns with weak pairs and draws while severely under-bluffing rivers.',
+    exploitBias: 'Expand thin value betting and size up with strong hands; cut low-equity bluffs and fold vs river aggression.',
+    evGainRule: 'Thin value expansion + bluff pruning captures +1.4 to +3.2 BB/100 in single-raised and 3-bet pots.',
+  },
+  {
+    id: 'overfolding_nit',
+    label: 'Over-Folding Nit',
+    summary: 'Folds more than 62% to continuation bets and 3-bets while only continuing with top-of-range holdings.',
+    exploitBias: 'Increase small-sizing c-bet and 3-bet bluff frequency; shut down vs resistance when their range narrows.',
+    evGainRule: 'High-frequency small probes exploit fold-equity surplus for +1.8 to +3.8 BB/100.',
+  },
+  {
+    id: 'underbluffing_river_reg',
+    label: 'Under-Bluffing River Reg',
+    summary: 'Constructs value-heavy river betting and raising ranges with far fewer bluffs than GTO equilibrium.',
+    exploitBias: 'Over-fold pure bluff-catchers facing large river bets and raises; reserve calls for hands blocking value.',
+    evGainRule: 'Disciplined river hero-folds save +1.2 to +2.9 BB/100 against value-weighted pools.',
+  },
+  {
+    id: 'hyper_lag_3bettor',
+    label: 'Hyper-LAG 3-Bettor',
+    summary: '3-bets more than 14% preflop and fires wide multi-street barrels across high-card and dynamic textures.',
+    exploitBias: 'Widen 4-bet value and call-down ranges, trap strong top pairs in position, and punish capped check-backs.',
+    evGainRule: 'Trapping and defending wider captures +1.6 to +3.4 BB/100 from over-bluffed lines.',
+  },
+]);
+
+function normalizeFrequenciesObject(gtoFrequencies) {
+  const entries = [];
+  if (Array.isArray(gtoFrequencies)) {
+    for (const item of gtoFrequencies) {
+      if (!item || typeof item !== 'object') continue;
+      const key = String(item.action || item.id || item.label || '').trim();
+      const val = Number(item.frequencyPct ?? item.frequency ?? item.pct);
+      if (key && Number.isFinite(val) && val >= 0) {
+        entries.push([key, val]);
+      }
+    }
+  } else if (gtoFrequencies && typeof gtoFrequencies === 'object') {
+    for (const [k, v] of Object.entries(gtoFrequencies)) {
+      const val = Number(v);
+      if (k && Number.isFinite(val) && val >= 0) {
+        entries.push([String(k).trim(), val]);
+      }
+    }
+  }
+
+  if (entries.length === 0) {
+    return { Check: 50, 'Bet 50%': 50 };
+  }
+
+  const maxVal = entries.reduce((m, [, v]) => Math.max(m, v), 0);
+  const scale = maxVal > 0 && maxVal <= 1.001 ? 100 : 1;
+  const out = {};
+  for (const [k, v] of entries) {
+    out[k] = roundTo(clampFinite(v * scale, 0, 100, 0), 1);
+  }
+  return out;
+}
+
+function classifyActionBucket(actionName) {
+  const lower = String(actionName || '').toLowerCase();
+  if (lower === 'f' || lower.includes('fold')) return 'fold';
+  if (lower === 'x' || lower.includes('check')) return 'check';
+  if (lower === 'c' || lower.includes('call')) return 'call';
+  if (lower.includes('all') || lower.includes('jam') || lower.includes('shove') || lower.includes('raise') || /^r\d*/.test(lower)) return 'raise';
+  if (lower.includes('bet') || /^b\d*/.test(lower)) return 'bet';
+  return 'other';
+}
+
+export function buildExploitArchetypeDelta({
+  archetypeId,
+  gtoFrequencies,
+  street = 'flop',
+  heroAction = '',
+} = {}) {
+  const archetype = EXPLOIT_ARCHETYPES.find((p) => p.id === archetypeId) || EXPLOIT_ARCHETYPES[0];
+  const freqMap = normalizeFrequenciesObject(gtoFrequencies);
+  const actionKeys = Object.keys(freqMap);
+
+  const sortedActions = [...actionKeys].sort((a, b) => {
+    const diff = (freqMap[b] || 0) - (freqMap[a] || 0);
+    if (Math.abs(diff) > 0.001) return diff;
+    return a.localeCompare(b);
+  });
+
+  const gtoTopAction = sortedActions[0] || 'Check';
+  const gtoFreqPct = roundTo(clampFinite(freqMap[gtoTopAction], 0, 100, 50), 1);
+  const normStreet = String(street || 'flop').trim().toLowerCase();
+
+  const findByBucket = (buckets) => sortedActions.find((a) => buckets.includes(classifyActionBucket(a))) || null;
+
+  let exploitAction = gtoTopAction;
+  let shiftPct = 12;
+  let baseEvGain = 0.24;
+  let coachingNote = archetype.exploitBias;
+
+  if (archetype.id === 'live_1_2_station') {
+    const betAction = findByBucket(['bet', 'raise']);
+    const passiveAction = findByBucket(['check', 'fold']);
+    if (normStreet === 'river' && findByBucket(['fold']) && classifyActionBucket(gtoTopAction) === 'call') {
+      exploitAction = findByBucket(['fold']);
+      shiftPct = 22;
+      baseEvGain = 0.42;
+      coachingNote = 'Against a Live 1/2 Calling Station on the river, fold pure bluff-catchers since value dominates their aggression.';
+    } else if (betAction) {
+      exploitAction = betAction;
+      shiftPct = 18;
+      baseEvGain = 0.34;
+      coachingNote = `Increase ${betAction} frequency for thin value against loose calls and remove zero-equity bluffs.`;
+    } else if (passiveAction) {
+      exploitAction = passiveAction;
+      shiftPct = 14;
+      baseEvGain = 0.22;
+    }
+  } else if (archetype.id === 'overfolding_nit') {
+    const aggAction = findByBucket(['bet', 'raise']);
+    if (aggAction) {
+      exploitAction = aggAction;
+      shiftPct = 24;
+      baseEvGain = 0.46;
+      coachingNote = `Over-Folding Nits surrender excess fold equity: shift toward ${aggAction} with high-frequency small probes.`;
+    }
+  } else if (archetype.id === 'underbluffing_river_reg') {
+    const foldAction = findByBucket(['fold']);
+    const checkAction = findByBucket(['check']);
+    if (normStreet === 'river' && foldAction) {
+      exploitAction = foldAction;
+      shiftPct = 26;
+      baseEvGain = 0.52;
+      coachingNote = `Under-Bluffing River Regs arrive value-heavy: deviate to ${foldAction} with bluff-catchers lacking key value blockers.`;
+    } else if (checkAction) {
+      exploitAction = checkAction;
+      shiftPct = 15;
+      baseEvGain = 0.26;
+      coachingNote = `Protect checking range with ${checkAction} and avoid paying off polarized late-street aggression.`;
+    }
+  } else if (archetype.id === 'hyper_lag_3bettor') {
+    const defendAction = findByBucket(['call', 'raise']);
+    if (defendAction) {
+      exploitAction = defendAction;
+      shiftPct = 20;
+      baseEvGain = 0.38;
+      coachingNote = `Against a Hyper-LAG 3-Bettor, widen ${defendAction} to punish over-bluffed ranges and keep their air in.`;
+    }
+  }
+
+  const baseExploitFreq = freqMap[exploitAction] ?? gtoFreqPct;
+  const exploitFreqPct = roundTo(clampFinite(baseExploitFreq + shiftPct, 0, 100, 100), 1);
+  const effectiveDeltaPct = Math.abs(exploitFreqPct - (freqMap[exploitAction] ?? 0));
+  const heroActionNote = heroAction ? ` (Hero selected ${sanitizeAsciiText(heroAction, 40)})` : '';
+  const estimatedEvGainBb = effectiveDeltaPct <= 0.1
+    ? 0
+    : roundTo(baseEvGain * clampFinite(effectiveDeltaPct / 18, 0.4, 1.5, 1), 2);
+
+  return {
+    archetype,
+    gtoTopAction,
+    exploitAction,
+    gtoFreqPct,
+    exploitFreqPct,
+    estimatedEvGainBb,
+    coachingNote: sanitizeAsciiText(`${coachingNote}${heroActionNote}`, 280),
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 4. Natural-Language Live Poker Hand Parser
+// -----------------------------------------------------------------------------
+
+function normalizeBoardTokens(rawBoardStr, heroCardsUsed = new Set()) {
+  const cards = [];
+  const used = new Set(heroCardsUsed);
+  const warnings = [];
+  const text = String(rawBoardStr || '').trim();
+  if (!text) return { board: [], warnings };
+
+  // Pattern A: explicit cards like "Ks 9d 4c" or "Ks9d4c"
+  const explicitMatches = text.match(/\b(?:10|[2-9TJQKA])[shdc♠♥♦♣]\b/gi);
+  if (explicitMatches && explicitMatches.length >= 3) {
+    const suitSym = { '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c' };
+    for (const tok of explicitMatches.slice(0, 5)) {
+      const cleaned = tok.startsWith('10') ? `T${tok.slice(2)}` : tok;
+      const r = cleaned[0].toUpperCase();
+      const s = suitSym[cleaned[1]] || cleaned[1].toLowerCase();
+      const card = `${r}${s}`;
+      if (VALID_RANKS.has(r) && VALID_SUITS.has(s) && !used.has(card)) {
+        used.add(card);
+        cards.push(card);
+      }
+    }
+    if (cards.length >= 3) return { board: cards, warnings };
+  }
+
+  // Pattern B: compact ranks like "K94 two spades" or "A72 rainbow" or "QT8 monotone hearts"
+  const compactMatch = text.match(/\b([2-9TJQKA]{3,5})\b/i);
+  if (compactMatch) {
+    const ranks = compactMatch[1].toUpperCase().split('').slice(0, 5);
+    const lower = text.toLowerCase();
+    const suitWordMatch = lower.match(/\b(spades?|hearts?|diamonds?|clubs?)\b/);
+    const primarySuit = suitWordMatch ? SUIT_WORD_TO_CODE[suitWordMatch[1]] : 's';
+    const isMonotone = /\b(monotone|all|three|3)\b/.test(lower) && Boolean(suitWordMatch);
+    const isTwoTone = /\b(two|2|flush draw|fd|two-tone|twotone)\b/.test(lower);
+    const otherSuits = ['s', 'h', 'd', 'c'].filter((s) => s !== primarySuit);
+
+    ranks.forEach((r, idx) => {
+      let preferredSuits;
+      if (isMonotone) {
+        preferredSuits = [primarySuit, ...otherSuits];
+      } else if (isTwoTone) {
+        preferredSuits = idx < 2 ? [primarySuit, ...otherSuits] : [...otherSuits, primarySuit];
+      } else {
+        preferredSuits = [otherSuits[idx % otherSuits.length], primarySuit, ...otherSuits];
+      }
+      for (const s of preferredSuits) {
+        const candidate = `${r}${s}`;
+        if (!used.has(candidate)) {
+          used.add(candidate);
+          cards.push(candidate);
+          break;
+        }
+      }
+    });
+    if (cards.length >= 3) {
+      warnings.push('Inferred exact board suits from shorthand texture notation.');
+      return { board: cards, warnings };
+    }
+  }
+
+  return { board: [], warnings };
+}
+
+export function parseLivePokerNaturalLanguage(rawText) {
+  if (typeof rawText !== 'string' || rawText.trim().length < 3) {
+    return { ok: false, error: 'Please enter a live poker hand description to parse.' };
+  }
+
+  const text = sanitizeAsciiText(rawText, 600);
+  const lower = text.toLowerCase();
+  const warnings = [];
+
+  // 1. Stakes (e.g., "2/5", "1/3", "$5/$10", "NL200")
+  let stakes = null;
+  let bigBlindDollars = null;
+  const slashStakes = text.match(/\$?(\d+(?:\.\d+)?)\s*\/\s*\$?(\d+(?:\.\d+)?)(?:\s*\/\s*\$?(\d+(?:\.\d+)?))?/);
+  if (slashStakes) {
+    const sb = Number(slashStakes[1]);
+    const bb = Number(slashStakes[2]);
+    if (Number.isFinite(sb) && Number.isFinite(bb) && bb > 0) {
+      stakes = slashStakes[3] ? `${sb}/${bb}/${slashStakes[3]}` : `${sb}/${bb}`;
+      bigBlindDollars = bb;
+    }
+  } else {
+    const nlStakes = text.match(/\bNL(\d{2,5})\b/i);
+    if (nlStakes) {
+      stakes = `NL${nlStakes[1]}`;
+      bigBlindDollars = Number(nlStakes[1]) / 100;
+    }
+  }
+
+  // 2. Effective stack in BB
+  let effectiveStackBb = null;
+  const bbMatch = text.match(/\b(\d{1,4}(?:\.\d+)?)\s*bb\b/i);
+  if (bbMatch) {
+    effectiveStackBb = roundTo(clampFinite(bbMatch[1], 5, 1000, 100), 1);
+  } else {
+    const dollarStack = text.match(/\$(\d{2,6})\s*(?:eff|effective|deep|stack)/i);
+    if (dollarStack && bigBlindDollars && bigBlindDollars > 0) {
+      effectiveStackBb = roundTo(clampFinite(Number(dollarStack[1]) / bigBlindDollars, 5, 1000, 100), 1);
+    }
+  }
+
+  // 3. Positions mentioned
+  const posRegex = /\b(UTG\+2|UTG\+1|UTG|LJ|HJ|MP|CO|BTN|SB|BB)\b/gi;
+  const mentionedPositions = [];
+  let posMatch;
+  while ((posMatch = posRegex.exec(text)) !== null) {
+    const p = posMatch[1].toUpperCase();
+    if (!mentionedPositions.includes(p)) mentionedPositions.push(p);
+  }
+
+  let heroPosition = null;
+  let villainPosition = null;
+  const heroExplicit = text.match(/\bhero\b[^,.;]{0,24}\b(UTG\+2|UTG\+1|UTG|LJ|HJ|MP|CO|BTN|SB|BB)\b/i)
+    || text.match(/\b(UTG\+2|UTG\+1|UTG|LJ|HJ|MP|CO|BTN|SB|BB)\b[^,.;]{0,16}\bhero\b/i);
+  if (heroExplicit) {
+    heroPosition = heroExplicit[1].toUpperCase();
+  } else if (mentionedPositions.length >= 2) {
+    heroPosition = mentionedPositions[1];
+  } else if (mentionedPositions.length === 1) {
+    heroPosition = mentionedPositions[0];
+  }
+
+  villainPosition = mentionedPositions.find((p) => p !== heroPosition) || null;
+
+  // 4. Hero hand (explicit two cards OR canonical class like A5s, AKo, QQ)
+  let heroHand = null;
+  const heroCardsUsed = new Set();
+  const explicitHandMatch = text.match(/\b(?:with|hold(?:s|ing)?|have|had)\s+((?:10|[2-9TJQKA])[shdc]\s*(?:10|[2-9TJQKA])[shdc])\b/i)
+    || text.match(/\b([2-9TJQKA][shdc][2-9TJQKA][shdc])\b/);
+  if (explicitHandMatch) {
+    const compact = explicitHandMatch[1].replace(/\s+/g, '').replace(/10/g, 'T');
+    if (compact.length === 4) {
+      const c1 = `${compact[0].toUpperCase()}${compact[1].toLowerCase()}`;
+      const c2 = `${compact[2].toUpperCase()}${compact[3].toLowerCase()}`;
+      if (VALID_RANKS.has(c1[0]) && VALID_SUITS.has(c1[1]) && VALID_RANKS.has(c2[0]) && VALID_SUITS.has(c2[1]) && c1 !== c2) {
+        heroHand = `${c1}${c2}`;
+        heroCardsUsed.add(c1);
+        heroCardsUsed.add(c2);
+      }
+    }
+  }
+  if (!heroHand) {
+    const handClassMatch = text.match(/\b(?:with|hold(?:s|ing)?|have|had)?\s*([AKQJT98765432]{2}[so]?)\b/);
+    if (handClassMatch) {
+      const raw = handClassMatch[1];
+      const r1 = raw[0].toUpperCase();
+      const r2 = raw[1].toUpperCase();
+      const sfx = raw[2] ? raw[2].toLowerCase() : '';
+      if (VALID_RANKS.has(r1) && VALID_RANKS.has(r2)) {
+        if (r1 === r2 && !sfx) {
+          heroHand = `${r1}${r2}`;
+        } else if (r1 !== r2 && (sfx === 's' || sfx === 'o')) {
+          const i1 = RANKS_DESC.indexOf(r1);
+          const i2 = RANKS_DESC.indexOf(r2);
+          heroHand = i1 < i2 ? `${r1}${r2}${sfx}` : `${r2}${r1}${sfx}`;
+        }
+      }
+    }
+  }
+
+  // 5. Board extraction (look after flop/turn/river/board keywords)
+  let board = [];
+  const boardSectionMatch = text.match(/\b(?:flop|board|turn|river)\b[:\s-]*(.+)$/i);
+  if (boardSectionMatch) {
+    const parsedBoard = normalizeBoardTokens(boardSectionMatch[1], heroCardsUsed);
+    board = parsedBoard.board;
+    warnings.push(...parsedBoard.warnings);
+  }
+
+  // 6. Pot type & street
+  let potType = 'srp';
+  if (/\b(?:4b|4-?bet|four-?bet)\b/i.test(lower)) potType = '4bp';
+  else if (/\b(?:3b|3-?bet|three-?bet)\b/i.test(lower)) potType = '3bp';
+  else if (/\blimp/i.test(lower)) potType = 'limped';
+
+  let street = 'preflop';
+  if (board.length >= 5 || /\briver\b/i.test(lower)) street = 'river';
+  else if (board.length === 4 || /\bturn\b/i.test(lower)) street = 'turn';
+  else if (board.length === 3 || /\bflop\b/i.test(lower)) street = 'flop';
+
+  // Ensure input actually contains recognizable poker structure
+  const hasActionKeyword = /\b(open|opens|raise|raises|3b|3-bet|4b|4-bet|call|calls|cbet|c-bet|check|shove|jam|limp|flop|turn|river)\b/i.test(lower);
+  const signalCount = [stakes, effectiveStackBb, heroPosition, heroHand, board.length >= 3 ? board : null, hasActionKeyword ? true : null]
+    .filter(Boolean)
+    .length;
+
+  if (signalCount < 2) {
+    return {
+      ok: false,
+      error: 'Could not recognize enough live poker hand details (include stakes, position, hand, or board).',
+    };
+  }
+
+  if (effectiveStackBb === null) {
+    effectiveStackBb = 100;
+    warnings.push('Effective stack not stated; defaulted to 100 BB.');
+  }
+  if (!heroPosition) {
+    heroPosition = 'BTN';
+    warnings.push('Hero position not stated; defaulted to BTN.');
+  }
+  if (!villainPosition) {
+    villainPosition = heroPosition === 'BB' ? 'BTN' : 'BB';
+  }
+
+  const summaryParts = [
+    stakes ? `${stakes} Live` : null,
+    `${effectiveStackBb}bb Eff`,
+    `${heroPosition} vs ${villainPosition}`,
+    potType.toUpperCase(),
+    heroHand ? `Hero ${heroHand}` : null,
+    board.length >= 3 ? `Board ${board.join(' ')}` : 'Preflop',
+  ].filter(Boolean);
+  const actionSummary = sanitizeAsciiText(summaryParts.join(' | '), 260);
+
+  const spotParams = new URLSearchParams();
+  spotParams.set('street', street);
+  spotParams.set('stack', String(Math.round(effectiveStackBb)));
+  spotParams.set('position', heroPosition);
+  spotParams.set('villain', villainPosition);
+  spotParams.set('potType', potType);
+  if (heroHand) spotParams.set('hand', heroHand);
+  if (board.length >= 3) spotParams.set('board', board.join(','));
+  const spotLabHref = `/hub/training/spot-lab?${spotParams.toString()}`;
+
+  const recommendedGameId = potType === '3bp' || potType === '4bp'
+    ? 'cash-007'
+    : street === 'river'
+      ? 'cash-012'
+      : street === 'turn'
+        ? 'cash-003'
+        : street === 'flop'
+          ? 'cash-002'
+          : 'cash-001';
+
+  const arenaParams = new URLSearchParams();
+  arenaParams.set('street', street);
+  arenaParams.set('position', heroPosition);
+  arenaParams.set('preset', `${potType}_${Math.round(effectiveStackBb)}bb`);
+  const arenaHref = `/hub/training/arena/${recommendedGameId}?${arenaParams.toString()}`;
+
+  return {
+    ok: true,
+    stakes,
+    effectiveStackBb,
+    heroPosition,
+    villainPosition,
+    heroHand,
+    board,
+    street,
+    potType,
+    actionSummary,
+    spotLabHref,
+    arenaHref,
+    warnings,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 5. Spoiler-Free Daily Challenge Share Text (ASCII, Zero Emojis, Zero Em Dashes)
+// -----------------------------------------------------------------------------
+
+export function buildSpoilerFreeDailyShareText({
+  dailyId = '',
+  streak = 0,
+  isCorrect = false,
+  evLossBb = null,
+  accuracyPct = null,
+} = {}) {
+  const safeId = sanitizeAsciiText(dailyId || new Date().toISOString().slice(0, 10), 40);
+  const safeStreak = Math.max(0, Math.floor(clampFinite(streak, 0, 9999, 0)));
+  const hasEv = evLossBb !== null && evLossBb !== undefined && evLossBb !== '' && Number.isFinite(Number(evLossBb));
+  const cleanEv = hasEv ? roundTo(Math.max(0, Number(evLossBb)), 2) : null;
+  const hasAcc = accuracyPct !== null && accuracyPct !== undefined && accuracyPct !== '' && Number.isFinite(Number(accuracyPct));
+  const cleanAcc = hasAcc ? Math.round(clampFinite(accuracyPct, 0, 100, 0)) : null;
+
+  let badge = '[LEAK]';
+  let blocks = '[X][ ][ ]';
+  if (isCorrect && (cleanEv === null || cleanEv <= 0.05)) {
+    badge = '[PERFECT]';
+    blocks = '[#][#][#]';
+  } else if (isCorrect || (cleanEv !== null && cleanEv <= 0.35)) {
+    badge = '[CLOSE]';
+    blocks = '[#][#][ ]';
+  }
+
+  const metrics = [
+    `Result: ${badge} ${blocks}`,
+    `Streak: ${safeStreak}d`,
+    cleanAcc !== null ? `Accuracy: ${cleanAcc}%` : null,
+    cleanEv !== null ? `EV Loss: ${cleanEv.toFixed(2)} BB` : null,
+  ].filter(Boolean);
+
+  return sanitizeAsciiText(
+    `Smarter.Poker Daily GTO Challenge ${safeId} | ${metrics.join(' | ')} | https://smarter.poker/hub/training/daily-challenge`,
+    400,
+  );
+}
+
+// -----------------------------------------------------------------------------
+// 6. Solver Coverage Gap Aggregator (M1/M2 Farm Scheduling)
+// -----------------------------------------------------------------------------
+
+export function computeSolverCoverageGaps(rows = []) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  let totalSpots = 0;
+  const stackBuckets = {};
+  const streetBuckets = {};
+  const comboMap = new Map();
+
+  for (const row of safeRows) {
+    if (!row || typeof row !== 'object') continue;
+    const rawCount = row.count !== undefined ? Number(row.count) : 1;
+    const weight = Number.isFinite(rawCount) && rawCount >= 0 ? Math.round(rawCount) : 1;
+    const stackVal = row.stackDepth ?? row.stack_depth ?? 'unknown';
+    const stackKey = String(stackVal);
+    const gameType = String(row.gameType ?? row.game_type ?? 'unknown').trim() || 'unknown';
+    const street = String(row.street ?? 'unknown').trim().toLowerCase() || 'unknown';
+
+    totalSpots += weight;
+    stackBuckets[stackKey] = (stackBuckets[stackKey] || 0) + weight;
+    streetBuckets[street] = (streetBuckets[street] || 0) + weight;
+
+    const comboKey = `${gameType}|${stackKey}|${street}`;
+    const existing = comboMap.get(comboKey);
+    if (existing) {
+      existing.count += weight;
+    } else {
+      comboMap.set(comboKey, {
+        gameType,
+        stackDepth: Number.isFinite(Number(stackVal)) ? Number(stackVal) : stackKey,
+        street,
+        count: weight,
+      });
+    }
+  }
+
+  const buckets = [...comboMap.values()];
+  const avgBucketCount = buckets.length > 0 ? totalSpots / buckets.length : 0;
+  const sparseBuckets = buckets
+    .sort((a, b) => (a.count - b.count) || a.gameType.localeCompare(b.gameType) || a.street.localeCompare(b.street))
+    .slice(0, 10)
+    .map((b) => ({
+      ...b,
+      deficit: Math.max(0, Math.round(avgBucketCount - b.count)),
+    }));
+
+  return {
+    totalSpots,
+    stackBuckets,
+    streetBuckets,
+    sparseBuckets,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 7. User Preferences Normalizer
+// -----------------------------------------------------------------------------
+
+const DEFAULT_HOTKEYS = Object.freeze({
+  fold: '1',
+  checkCall: '2',
+  betRaise: '3',
+  allIn: '4',
+  nextHand: 'Space',
+  rngRoll: 'Shift+R',
+});
+
+function sanitizeHotkeys(rawHotkeys) {
+  const out = { ...DEFAULT_HOTKEYS };
+  if (!rawHotkeys || typeof rawHotkeys !== 'object' || Array.isArray(rawHotkeys)) {
+    return out;
+  }
+  const allowedActionKeys = Object.keys(DEFAULT_HOTKEYS);
+  for (const actionKey of allowedActionKeys) {
+    const val = rawHotkeys[actionKey];
+    if (typeof val === 'string') {
+      const cleaned = val.trim().replace(/[^a-zA-Z0-9+\-_]/g, '').slice(0, 16);
+      if (cleaned.length >= 1) {
+        out[actionKey] = cleaned;
+      }
+    }
+  }
+  return out;
+}
+
+export function normalizeUserPreferences(raw = {}) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const rawPush = src.pushPrefs && typeof src.pushPrefs === 'object' && !Array.isArray(src.pushPrefs)
+    ? src.pushPrefs
+    : {};
+
+  const rawFelt = String(src.feltTheme || 'obsidian').trim().toLowerCase();
+  const rawDisplay = String(src.displayMode || 'bb').trim().toLowerCase();
+
+  return {
+    customHotkeys: sanitizeHotkeys(src.customHotkeys),
+    thumbMode: src.thumbMode === true,
+    fourColorDeck: src.fourColorDeck !== false,
+    feltTheme: VALID_FELT_THEMES.has(rawFelt) ? rawFelt : 'obsidian',
+    colorblindMatrix: src.colorblindMatrix === true,
+    displayMode: VALID_DISPLAY_MODES.has(rawDisplay) ? rawDisplay : 'bb',
+    textScale: roundTo(clampFinite(src.textScale, 0.85, 1.35, 1), 2),
+    audioCoaching: src.audioCoaching === true,
+    speedGrindMode: src.speedGrindMode === true,
+    soundMuted: src.soundMuted === true,
+    pushPrefs: {
+      streakAtRisk: rawPush.streakAtRisk !== false,
+      customSolveReady: rawPush.customSolveReady !== false,
+      pvpInvite: rawPush.pvpInvite !== false,
+      coachHomework: rawPush.coachHomework !== false,
+    },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 8. Forensic Spot Report Bundle Builder (PII / Token Sanitized & Bounded)
+// -----------------------------------------------------------------------------
+
+function sanitizeForensicValue(value, depth = 0) {
+  if (depth > 4) return '[TRUNCATED]';
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') {
+    const redacted = value.replace(SENSITIVE_VALUE_PATTERN, '[REDACTED]');
+    return sanitizeAsciiText(redacted, 280);
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 40).map((item) => sanitizeForensicValue(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    const entries = Object.entries(value).slice(0, 40);
+    for (const [k, v] of entries) {
+      if (SENSITIVE_KEY_PATTERN.test(k)) continue;
+      out[k] = sanitizeForensicValue(v, depth + 1);
+    }
+    return out;
+  }
+  return null;
+}
+
+export function buildForensicSpotReportBundle({
+  question = null,
+  attemptId = null,
+  snapshotKey = null,
+  commitSha = null,
+  viewport = null,
+  trainerConfig = null,
+  actionTimeline = [],
+} = {}) {
+  const safeQuestion = question && typeof question === 'object'
+    ? {
+      id: sanitizeAsciiText(question.id || '', 140) || null,
+      gameId: sanitizeAsciiText(question.gameId || '', 80) || null,
+      type: sanitizeAsciiText(question.type || '', 40) || null,
+      street: sanitizeAsciiText(question.street || question.scenario?.street || '', 24) || null,
+      heroCards: Array.isArray(question.heroCards) ? question.heroCards.slice(0, 6).map((c) => sanitizeAsciiText(c, 8)) : [],
+      boardCards: Array.isArray(question.boardCards) ? question.boardCards.slice(0, 5).map((c) => sanitizeAsciiText(c, 8)) : [],
+      heroPosition: sanitizeAsciiText(question.scenario?.heroPosition || '', 16) || null,
+      villainPosition: sanitizeAsciiText(question.scenario?.villainPosition || '', 16) || null,
+      pot: Number.isFinite(Number(question.scenario?.pot)) ? Number(question.scenario.pot) : null,
+      stackDepth: Number.isFinite(Number(question.scenario?.stackDepth)) ? Number(question.scenario.stackDepth) : null,
+      options: Array.isArray(question.options)
+        ? question.options.slice(0, 12).map((o) => ({
+          id: sanitizeAsciiText(o?.id || '', 40),
+          text: sanitizeAsciiText(o?.text || o?.label || '', 80),
+        }))
+        : [],
+    }
+    : null;
+
+  const safeViewport = viewport && typeof viewport === 'object'
+    ? {
+      width: Number.isFinite(Number(viewport.width)) ? Math.round(clampFinite(viewport.width, 0, 10000, 0)) : null,
+      height: Number.isFinite(Number(viewport.height)) ? Math.round(clampFinite(viewport.height, 0, 10000, 0)) : null,
+      dpr: Number.isFinite(Number(viewport.dpr)) ? roundTo(clampFinite(viewport.dpr, 0.5, 6, 1), 2) : null,
+    }
+    : null;
+
+  return {
+    schemaVersion: 'wave16.forensic.v1',
+    capturedAt: new Date().toISOString(),
+    attemptId: attemptId ? sanitizeAsciiText(attemptId, 120) : null,
+    snapshotKey: snapshotKey ? sanitizeAsciiText(snapshotKey, 160) : null,
+    commitSha: commitSha ? sanitizeAsciiText(commitSha, 64) : null,
+    viewport: safeViewport,
+    trainerConfig: sanitizeForensicValue(trainerConfig, 0),
+    question: safeQuestion,
+    actionTimeline: sanitizeForensicValue(Array.isArray(actionTimeline) ? actionTimeline.slice(0, 40) : [], 0),
+  };
+}

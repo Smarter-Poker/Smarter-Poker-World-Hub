@@ -28,11 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Load the immutable canonical shared schema qualification source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
           ref: 05a856ef1d6b62200719ef21b53335ea2c7eaa0a
@@ -44,14 +44,14 @@ jobs:
             .github/workflows
           persist-credentials: false
       - name: Load the exact Club Arena migration inventory source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Smarter-Software-PIQ/Smarter-Poker-Club-Arena
           ref: 9d15966fd1fa33ac659c46992bffc83c18b17b71
           path: audited-arena-source
           sparse-checkout: supabase/migrations
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.12.0
       - name: Verify pinned source and admission boundaries

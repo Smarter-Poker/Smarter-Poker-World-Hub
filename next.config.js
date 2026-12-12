@@ -2314,6 +2314,16 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
         },
         {
+          source: '/hub/poker-academy/lessons',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons',
+        },
+        {
+          source: '/hub/poker-academy/lessons/:topic',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons/:topic',
+        },
+        {
           source: '/hub/poker-academy/lingo',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
@@ -3398,6 +3408,14 @@ const nextConfig = {
         {
           source: '/hub/poker-academy.md',
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lessons.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons',
+        },
+        {
+          source: '/hub/poker-academy/lessons/:topic.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons/:topic',
         },
         {
           source: '/hub/poker-academy/lingo.md',

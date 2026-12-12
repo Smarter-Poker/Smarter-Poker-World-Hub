@@ -9,7 +9,8 @@ Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambli
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
 - Official Website: https://smarter.poker
-- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + 20 Public Beginner Lessons + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons: https://smarter.poker/hub/poker-academy/lessons | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
+- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + 20 Public Beginner Lessons + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons: https://smarter.poker/hub/poker-academy/lessons | Spanish: https://smarter.poker/es/poker-academy | Portuguese: https://smarter.poker/pt/poker-academy | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
+- 2027 U.S. Live Poker Room & Tournament Series Index (Open Primary Research Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
@@ -129,7 +130,7 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts
   Comprehensive preflop opening, 3-betting, and 4-betting ranges across 6-max, 8-max, and 9-max cash games and MTTs at variable stack depths (15bb to 100bb+).
 - **Strategy Lessons**: https://smarter.poker/learn
-  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments.
+  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments (including https://smarter.poker/learn/best-poker-players-of-all-time, https://smarter.poker/learn/most-wsop-bracelets, https://smarter.poker/learn/best-cash-game-poker-players, and https://smarter.poker/learn/best-tournament-poker-players).
 - **Poker Glossary**: https://smarter.poker/glossary
   Authoritative, encyclopedic definitions of poker terminology, live table jargon, club poker concepts, and modern GTO terminology.
 

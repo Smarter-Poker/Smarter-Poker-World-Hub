@@ -309,7 +309,8 @@ export function policyKeyCompleteness(key) {
   if (!Array.isArray(key?.holding)
     || !holdingCount
     || key.holding.length !== holdingCount) missing.push('holding');
-  const cards = [...(key?.board || []), ...(key?.holding || [])];
+  const cards = [...(key?.board || []), ...(key?.holding || [])]
+    .map((entry) => String(entry || '').toLowerCase());
   if (new Set(cards).size !== cards.length) missing.push('cardUniqueness');
   if (key?.publicActionHistory?.complete !== true
     || (key?.street !== 'preflop' && key?.publicActionHistory?.actions?.length === 0)) {
@@ -705,7 +706,13 @@ function solverPolicyKeyShapeIsValid(key) {
     && entry.eligibleSeats.every((seat) => Number.isInteger(seat) && seat >= 0)
     && typeof entry.heroEligible === 'boolean';
   const cards = [...(Array.isArray(key.board) ? key.board : []),
-    ...(Array.isArray(key.holding) ? key.holding : [])];
+    ...(Array.isArray(key.holding) ? key.holding : [])]
+    .map((entry) => String(entry || '').toLowerCase());
+  const boardLen = Array.isArray(key.board) ? key.board.length : -1;
+  const expectedBoardForStreet = { preflop: 0, flop: 3, turn: 4, river: 5 }[key.street];
+  const boardLenValid = [0, 3, 4, 5].includes(boardLen)
+    && !(key.street === 'preflop' && boardLen > 0)
+    && !(boardLen > 0 && expectedBoardForStreet !== undefined && boardLen !== expectedBoardForStreet);
   const historyActions = Array.isArray(key.publicActionHistory.actions)
     ? key.publicActionHistory.actions : [];
   const historyOrdered = historyActions.every((entry, index) => (
@@ -756,7 +763,7 @@ function solverPolicyKeyShapeIsValid(key) {
     && Array.isArray(key.payouts) && key.payouts.every(money)
     && Array.isArray(key.bounties) && key.bounties.every(money)
     && VALID_STREETS.has(key.street)
-    && Array.isArray(key.board) && key.board.every((value) => CARD_RE.test(value))
+    && Array.isArray(key.board) && boardLenValid && key.board.every((value) => CARD_RE.test(value))
     && Array.isArray(key.holding) && key.holding.every((value) => CARD_RE.test(value))
     && new Set(cards).size === cards.length
     && hasExactKeys(key.publicActionHistory, ['complete', 'actions'])
@@ -815,9 +822,45 @@ export function validateSolverPolicyAnswer(answer) {
     const ids = new Set();
     for (const action of actionList) {
       if (!actionShapeIsValid(action) || ids.has(action.id)) errors.push('action');
+      if (action?.legal === false && typeof action?.frequency === 'number' && action.frequency > 0) {
+        errors.push('illegalActionFrequency');
+      }
       ids.add(action?.id);
       if (Math.abs((answer?.distribution?.[action?.id] ?? -1) - action.frequency) > 1e-9) {
         errors.push('distributionMismatch');
+      }
+    }
+    if (
+      answer?.kind !== POLICY_KIND.CURATED
+      && answer?.kind !== POLICY_KIND.UNAVAILABLE
+      && answer?.node
+      && typeof answer.node === 'object'
+    ) {
+      const sem = answer.node.semantics;
+      const facingBb = answer.node.facingBetBb;
+      if (sem === NODE_SEMANTICS.CHECK_OR_BET && typeof facingBb === 'number' && facingBb > 0) {
+        errors.push('node');
+      }
+      if (
+        (sem === NODE_SEMANTICS.FACING_WAGER || sem === NODE_SEMANTICS.PREFLOP_FACING_WAGER)
+        && typeof facingBb === 'number'
+        && facingBb === 0
+      ) {
+        errors.push('node');
+      }
+      const legalActions = actionList.filter((action) => action?.legal === true);
+      if (sem === NODE_SEMANTICS.CHECK_OR_BET) {
+        if (legalActions.some((action) => ['fold', 'call', 'raise'].includes(action.family))) {
+          errors.push('illegalNodeAction');
+        }
+      } else if (sem === NODE_SEMANTICS.FACING_WAGER) {
+        if (legalActions.some((action) => ['check', 'bet'].includes(action.family))) {
+          errors.push('illegalNodeAction');
+        }
+      } else if (sem === NODE_SEMANTICS.PREFLOP_FACING_WAGER) {
+        if (legalActions.some((action) => action.family === 'check')) {
+          errors.push('illegalNodeAction');
+        }
       }
     }
     if (answer?.distribution && Object.entries(answer.distribution).some(([id, value]) => (

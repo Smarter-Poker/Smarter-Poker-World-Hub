@@ -79,6 +79,8 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/api/og/compare-card" in url:
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/og/plan-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/hub/poker-near-me/compare?format=md" in url:
                     return 200, {"content-type": "text/markdown; charset=utf-8"}, "# Compare US Poker Rooms Side By Side\n"
                 if "/api/poker/checkins" in url:

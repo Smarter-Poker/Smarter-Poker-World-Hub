@@ -130,6 +130,9 @@ import CardSkeletons, {
   DAILY_SKELETON_CARDS,
   VENUE_SKELETON_CARDS,
 } from '../../../src/components/poker-near-me/CardSkeletons';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
+import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
+import { formatRadiusOption } from '../../../src/lib/poker-near-me/constants.mjs';
 
 // Every panel is a dynamic chunk (code splitting) and the heavy ones (map,
 // live feed, tournaments, tours, series, calendar, the More tools) are also
@@ -198,6 +201,7 @@ const LocationEnableModal = dynamic(
 // ---- Geofence Alert Banner (bottom of screen) ----------------------------
 export default function PokerNearMePage({ initialDirectory = null }) {
   const router = useRouter();
+  const distanceUnit = useDistanceUnit();
   // Route-first section ordering: derive the initial entry slug from the
   // dynamic route parameter so SSR and initial client hydration match 100%,
   // and keep it stable during in-page anchor clicks (which use native
@@ -742,7 +746,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [isLiveEntryFresh]);
   useEffect(() => {
     buildLiveDataMap(); // Initial fetch on mount
-    const refreshTimer = setInterval(buildLiveDataMap, 15 * 60 * 1000); // 15-min refresh
+    const refreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      buildLiveDataMap();
+    }, 15 * 60 * 1000); // 15-min refresh
     return () => clearInterval(refreshTimer);
   }, [buildLiveDataMap]);
   const liveDataMapRef = useRef({});
@@ -3882,6 +3889,8 @@ export default function PokerNearMePage({ initialDirectory = null }) {
         jsonLd={pageJsonLd}
       />
 
+      <SkipToMainLink targetId="main-content" />
+
       <HubPageShell
         className="pnm"
         maxWidth={1080}
@@ -4153,15 +4162,15 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                     }))
                   }
                 >
-                  <option value={25}>25 Miles</option>
-                  <option value={50}>50 Miles</option>
-                  <option value={100}>100 Miles</option>
+                  <option value={25}>{formatRadiusOption(25, distanceUnit)}</option>
+                  <option value={50}>{formatRadiusOption(50, distanceUnit)}</option>
+                  <option value={100}>{formatRadiusOption(100, distanceUnit)}</option>
                   {/* BUG FIX: 200 Miles / 500 Miles / "Any Distance" used to be
                       offered here, but /api/poker/venues hard-caps the radius at
                       150mi in both query paths — all three returned exactly the
                       150mi result set while the UI implied the search had widened.
                       150 is the real ceiling, so that is what we offer. */}
-                  <option value={150}>150 Miles (Max)</option>
+                  <option value={150}>{`${formatRadiusOption(150, distanceUnit)} (Max)`}</option>
                 </select>
               </div>
               <div className="pnm-filter-group">
@@ -4241,7 +4250,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
                 Showing {routeMeta.breadcrumb}
               </p>
               <div className="pnm-main">
-                <div className="pnm-content" ref={contentRef}>
+                <div id="main-content" className="pnm-content" ref={contentRef}>
                   {/* Fetch error retry banner — A11Y FIX: this was a clickable <div>,
                       which made the page's primary recovery affordance unreachable by
                       keyboard. aria-live announces the failure without overriding the

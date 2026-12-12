@@ -4,6 +4,8 @@
  * and extracts structured intent filters ("under $150", "24 hour", "PLO", "tonight").
  */
 
+import { normalizeUsStateCode } from './constants.mjs';
+
 export const POKER_ROOM_NICKNAMES = {
   'bike': 'Parkwest Bicycle Casino',
   'the bike': 'Parkwest Bicycle Casino',
@@ -156,6 +158,24 @@ export function parseSmartDiscoveryQuery(rawQuery) {
   const openNow = /\b(open\s*now|running\s*now|tonight)\b/i.test(lower);
   const tournamentIntent = /\b(tournament|tournaments|tourney|tourneys|mtt|daily|gtd|guaranteed|deepstack|bounty|freeroll)\b/i.test(lower) || maxBuyin !== null || minGuaranteed !== null;
 
+  let openAfterMinutes = null;
+  const afterMatch = lower.match(/\b(?:open\s+)?after\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if (afterMatch) {
+    let h = parseInt(afterMatch[1], 10);
+    const m = afterMatch[2] ? parseInt(afterMatch[2], 10) : 0;
+    const mer = afterMatch[3].toLowerCase();
+    if (mer === 'pm' && h !== 12) h += 12;
+    if (mer === 'am' && h === 12) h = 0;
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) openAfterMinutes = h * 60 + m;
+  }
+
+  let sortBy = null;
+  if (/\b(?:biggest|largest|highest|top)\s+(?:gtd|guarantee|guaranteed|prize\s*pool)\b/i.test(lower)) {
+    sortBy = 'guaranteed_desc';
+  } else if (/\b(?:cheapest|lowest)\s+(?:buy[-\s]?in|tournament|entry)\b/i.test(lower)) {
+    sortBy = 'buyin_asc';
+  }
+
   let dayIntent = null;
   if (/\btonight\b/i.test(lower)) dayIntent = 'tonight';
   else if (/\btoday\b/i.test(lower)) dayIntent = 'today';
@@ -195,6 +215,14 @@ export function parseSmartDiscoveryQuery(rawQuery) {
     const stMatch = original.match(/\b(?:in|near)\s+([A-Z]{2})\b/);
     if (stMatch) stateCode = stMatch[1];
   }
+  if (!stateCode) {
+    const fullStMatch = lower.match(/\b(?:in|near)\s+([a-z]+)(?:\s+([a-z]+))?\b/);
+    if (fullStMatch) {
+      const twoWord = fullStMatch[2] ? `${fullStMatch[1]} ${fullStMatch[2]}` : null;
+      const resolvedSt = (twoWord && normalizeUsStateCode(twoWord)) || normalizeUsStateCode(fullStMatch[1]);
+      if (resolvedSt) stateCode = resolvedSt;
+    }
+  }
 
   return {
     original,
@@ -205,6 +233,8 @@ export function parseSmartDiscoveryQuery(rawQuery) {
     gameFamily,
     open24h,
     openNow,
+    openAfterMinutes,
+    sortBy,
     tournamentIntent,
     dayIntent,
     corridor,

@@ -58,8 +58,22 @@ export default function NotificationBell({ userId }) {
 
   useEffect(() => {
     loadNotifications();
-    const iv = setInterval(loadNotifications, 30000); // Poll every 30s
-    return () => clearInterval(iv);
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadNotifications();
+    }, 30000); // Poll every 30s
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) loadNotifications();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    return () => {
+      clearInterval(iv);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [loadNotifications]);
 
   // Close on outside click
