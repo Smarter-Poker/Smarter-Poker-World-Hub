@@ -102,6 +102,7 @@ import './pnm-phase13-complete-platform.law.test.mjs';
 import './pnm-phase14-complete-platform.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
+import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
