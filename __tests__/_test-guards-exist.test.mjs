@@ -1010,6 +1010,8 @@ import './video-operations-phase10.test.mjs';
 import './news-sidebar-dock-sticks.test.mjs';
 // Dan 2026-10-11: four World Hub cards hidden from everyone but him.
 import './owner-only-hub-cards.test.mjs';
+// 2026-12-12: failed WebGL texture fetches never crash 3D Canvas Engine (alert 455590).
+import './hub-webgl-safe-texture.law.test.mjs';
 // 2026-11-28: venue games from the PokerAtlas catalog, touring rows are not rooms (20261128164243/164318/164501, 20261128112757).
 import './venue-directory-data-root-postgres.test.mjs';
 // 2026-11-28: wrong PokerAtlas slugs and duplicate rooms fixed in the data (20261128164646, 20261128164731).
