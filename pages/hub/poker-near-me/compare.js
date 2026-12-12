@@ -131,9 +131,8 @@ export default function PokerRoomComparePage({
   const pickerRef = useRef(null);
 
   useEffect(() => {
-    if (router?.isReady && router?.query?.mode === 'tournaments') {
-      setCompareMode('tournaments');
-    }
+    if (!router?.isReady) return;
+    setCompareMode(router?.query?.mode === 'tournaments' ? 'tournaments' : 'rooms');
   }, [router?.isReady, router?.query?.mode]);
 
   useEffect(() => {

@@ -108,6 +108,7 @@ import './pnm-phase15-us-coverage-all-details.law.test.mjs';
 import './pnm-phase16-complete-platform.law.test.mjs';
 import './pnm-phase17-forensic-hardening.law.test.mjs';
 import './pnm-phase18-complete-platform.law.test.mjs';
+import './pnm-phase19-deep-forensic-hardening.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
 import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
