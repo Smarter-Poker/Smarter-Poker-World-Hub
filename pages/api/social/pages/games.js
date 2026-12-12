@@ -25,6 +25,7 @@ import {
     resolveSocialPageBySlugOrId,
 } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { homeGamePageReadAccess, privateHomeGameFloorPayload } from '../../../../src/lib/home-games/pageReadAccess.mjs';
 
 const PAGE_COLUMNS = 'id, name, slug, page_type, avatar_url, cover_url, location_city, location_state, owner_id, is_public, linked_venue_id, linked_entity_type, linked_entity_id, metadata';
@@ -37,7 +38,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('social/pages/games');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -998,6 +999,7 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
