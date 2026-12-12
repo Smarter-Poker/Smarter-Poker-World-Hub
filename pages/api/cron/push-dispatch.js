@@ -390,9 +390,10 @@ async function handler(req, res) {
         // vocabulary, so this is a handful of writes regardless of batch size.
         for (const [reason, ids] of suppressed) {
             try {
-                await supabase.from('push_outbox')
+                const { error: suppressErr } = await supabase.from('push_outbox')
                     .update({ status: 'skipped', failure_reason: reason })
                     .in('id', ids);
+                if (suppressErr) throw suppressErr;
             } catch (e) {
                 // Leave them claimed; requeue_stuck_push_outbox reclaims them
                 // rather than losing the rows to a bookkeeping failure.
@@ -442,7 +443,14 @@ async function handler(req, res) {
             const { title: digestTitle, body: digestBody, tag: digestTag } = composeDigest(group, label);
 
             try {
-                await supabase.from('push_outbox')
+                // Update the carrier FIRST so if it fails, no absorbed rows
+                // have been marked skipped yet and every row sends normally.
+                const { error: carrierErr } = await supabase.from('push_outbox')
+                    .update({ title: digestTitle, body: digestBody, tag: digestTag })
+                    .eq('id', carrier.id);
+                if (carrierErr) throw carrierErr;
+
+                const { error: absorbErr } = await supabase.from('push_outbox')
                     .update({
                         // `skipped`, not `sent`: nothing was delivered for this
                         // row specifically, and marking it sent would inflate
@@ -451,15 +459,7 @@ async function handler(req, res) {
                         failure_reason: `digested_into:${carrier.id}`,
                     })
                     .in('id', rest.map((r) => r.id));
-
-                // Persist the digest onto the carrier too. The in-memory copy
-                // alone was not enough: if the carrier fails and is retried by a
-                // later run, that run re-reads the row from the database and
-                // would have sent the original single-item text as though the
-                // burst never happened.
-                await supabase.from('push_outbox')
-                    .update({ title: digestTitle, body: digestBody, tag: digestTag })
-                    .eq('id', carrier.id);
+                if (absorbErr) throw absorbErr;
 
                 carrier.title = digestTitle;
                 carrier.body = digestBody;
@@ -525,17 +525,34 @@ async function handler(req, res) {
                 continue;
             }
 
-            const { data: subs } = await supabase
+            const { data: subs, error: subsErr } = await supabase
                 .from('push_subscriptions')
                 .select(SUBSCRIPTION_COLUMNS)
                 .eq('user_id', row.recipient_user_id)
                 .eq('is_active', true);
 
+            if (subsErr) {
+                // Transient DB read failure must NEVER be misclassified as
+                // `no_subscription` (which permanently drops the push). Requeue
+                // the row for retry on the next tick instead.
+                console.warn('[push-dispatch] subscription lookup failed:', subsErr.message);
+                const { error: requeueErr } = await supabase.from('push_outbox')
+                    .update({ status: 'pending', failure_reason: `sub_lookup:${String(subsErr.message || 'error').slice(0, 200)}` })
+                    .eq('id', row.id);
+                if (requeueErr) console.warn('[push-dispatch] requeue write failed:', requeueErr.message);
+                stats.failed += 1;
+                continue;
+            }
+
             if (!subs || subs.length === 0) {
-                await supabase.from('push_outbox')
+                const { error: noSubErr } = await supabase.from('push_outbox')
                     .update({ status: 'skipped', failure_reason: 'no_subscription' })
                     .eq('id', row.id);
-                stats.skipped += 1;
+                if (noSubErr) {
+                    console.warn('[push-dispatch] no_subscription write failed:', noSubErr.message);
+                } else {
+                    stats.skipped += 1;
+                }
                 continue;
             }
 
@@ -629,21 +646,30 @@ async function handler(req, res) {
 
             if (accepted > 0) {
                 stats.sent += 1;
-                await supabase.from('push_outbox')
+                const { error: sentErr } = await supabase.from('push_outbox')
                     .update({ status: 'sent', sent_at: new Date().toISOString(), failure_reason: null })
                     .eq('id', row.id);
+                if (sentErr) {
+                    console.warn('[push-dispatch] sent-status write failed (retrying once):', sentErr.message);
+                    const { error: retrySentErr } = await supabase.from('push_outbox')
+                        .update({ status: 'sent', sent_at: new Date().toISOString(), failure_reason: null })
+                        .eq('id', row.id);
+                    if (retrySentErr) console.error('[push-dispatch] sent-status retry failed:', retrySentErr.message);
+                }
             } else if ((row.attempts || 1) >= MAX_ATTEMPTS) {
                 stats.failed += 1;
-                await supabase.from('push_outbox')
+                const { error: failErr } = await supabase.from('push_outbox')
                     .update({ status: 'failed', failure_reason: String(lastError || 'all endpoints failed').slice(0, 300) })
                     .eq('id', row.id);
+                if (failErr) console.warn('[push-dispatch] failed-status write failed:', failErr.message);
             } else {
                 // Back to pending -- the next run retries. attempts was already
                 // incremented inside claim_push_outbox_batch().
                 stats.failed += 1;
-                await supabase.from('push_outbox')
+                const { error: pendingErr } = await supabase.from('push_outbox')
                     .update({ status: 'pending', failure_reason: String(lastError || 'retry').slice(0, 300) })
                     .eq('id', row.id);
+                if (pendingErr) console.warn('[push-dispatch] pending-status write failed:', pendingErr.message);
             }
         }
 

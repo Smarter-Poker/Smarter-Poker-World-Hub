@@ -106,6 +106,7 @@ import './pnm-phase13-complete-platform.law.test.mjs';
 import './pnm-phase14-complete-platform.law.test.mjs';
 import './pnm-phase15-us-coverage-all-details.law.test.mjs';
 import './pnm-phase16-complete-platform.law.test.mjs';
+import './pnm-phase17-forensic-hardening.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
 import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
@@ -1621,3 +1622,5 @@ import './decoy-credentials.test.mjs';
 import './provider-account-watch.test.mjs';
 import './independent-security-review.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
+// Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
+import './wave3-routes-proxy-webhooks-redaction.test.mjs';

@@ -243,7 +243,9 @@ export default function DailyTournaments() {
     const [valueOnly, setValueOnly] = useState(false);
     const [submitModalOpen, setSubmitModalOpen] = useState(false);
     const [submitForm, setSubmitForm] = useState({ room: '', cityState: '', details: '' });
-    const [submitStatus, setSubmitStatus] = useState('idle');
+    const [submitStatus, setSubmitStatus] = useState('idle'); // 'idle' | 'submitting' | 'sent' | 'error'
+    const [submitError, setSubmitError] = useState('');
+    const [submitReference, setSubmitReference] = useState('');
     const [visibleCount, setVisibleCount] = useState(60);
     const [plannedEvents, setPlannedEvents] = useState([]);
     const distanceUnit = useDistanceUnit();
@@ -258,6 +260,10 @@ export default function DailyTournaments() {
     useEffect(() => {
         if (typeof document === 'undefined') return undefined;
         const onKey = (e) => {
+            if (e.key === 'Escape' && submitModalOpen) {
+                setSubmitModalOpen(false);
+                return;
+            }
             if (e.key === 'Escape' && calendarOpen) {
                 setCalendarOpen(false);
                 return;
@@ -275,7 +281,7 @@ export default function DailyTournaments() {
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [calendarOpen]);
+    }, [calendarOpen, submitModalOpen]);
 
     useEffect(() => {
         const now = new Date();
@@ -362,6 +368,9 @@ export default function DailyTournaments() {
         }
         if (q.value === '1' || q.value === 'true') {
             setValueOnly(true);
+        }
+        if (typeof q.event === 'string' && q.event.trim() && !q.day) {
+            setSelectedDay('All');
         }
         if (typeof q.buyin === 'string' && q.buyin) {
             const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
@@ -1407,7 +1416,7 @@ export default function DailyTournaments() {
                         <button
                             type="button"
                             data-testid="daily-open-submit-modal-btn"
-                            onClick={() => { setSubmitStatus('idle'); setSubmitModalOpen(true); }}
+                            onClick={() => { setSubmitStatus('idle'); setSubmitError(''); setSubmitReference(''); setSubmitModalOpen(true); }}
                             style={{ minHeight: '44px', padding: '0 14px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
                         >
                             Submit Missing Schedule
@@ -1425,6 +1434,7 @@ export default function DailyTournaments() {
                         aria-modal="true"
                         aria-label="Submit Missing Tournament Schedule"
                         data-testid="daily-submit-schedule-modal"
+                        onClick={(e) => { if (e.target === e.currentTarget) setSubmitModalOpen(false); }}
                         style={{ position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(2, 6, 23, 0.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
                     >
                         <div style={{ width: '100%', maxWidth: '460px', borderRadius: '14px', border: '1px solid rgba(56, 189, 248, 0.4)', background: '#0f172a', color: '#f8fafc', padding: '20px' }}>
@@ -1440,16 +1450,54 @@ export default function DailyTournaments() {
                                 </button>
                             </div>
                             {submitStatus === 'sent' ? (
-                                <p style={{ color: '#6ee7b7', fontSize: '14px', margin: '8px 0' }}>
-                                    Thank You - Schedule Tip Received For Verification.
+                                <p style={{ color: '#6ee7b7', fontSize: '14px', margin: '8px 0' }} role="status">
+                                    Thank You - Schedule Tip Logged For Verification{submitReference ? ` (Ref ${submitReference})` : ''}.
                                 </p>
                             ) : (
                                 <form
-                                    onSubmit={(e) => {
+                                    onSubmit={async (e) => {
                                         e.preventDefault();
-                                        if (!submitForm.room.trim()) return;
-                                        setSubmitStatus('sent');
-                                        setSubmitForm({ room: '', cityState: '', details: '' });
+                                        const roomName = submitForm.room.trim();
+                                        if (!roomName) return;
+                                        setSubmitStatus('submitting');
+                                        setSubmitError('');
+                                        try {
+                                            const searchRes = await fetch(`/api/poker/venues?search=${encodeURIComponent(roomName)}&limit=1`);
+                                            const searchJson = searchRes.ok ? await searchRes.json() : null;
+                                            const matchedVenue = Array.isArray(searchJson?.data) && searchJson.data[0]?.id ? searchJson.data[0] : null;
+                                            if (!matchedVenue) {
+                                                setSubmitStatus('error');
+                                                setSubmitError('Could Not Match That Room In Our Directory Yet. Please Check The Room Name Or Browse All US Rooms.');
+                                                return;
+                                            }
+                                            const detailText = [
+                                                `Missing Schedule Tip For ${roomName}`,
+                                                submitForm.cityState.trim() ? `Location: ${submitForm.cityState.trim()}` : '',
+                                                submitForm.details.trim() || 'Missing Daily Or Nightly Tournament Schedule',
+                                            ].filter(Boolean).join(' | ');
+                                            const reportRes = await fetch('/api/poker/venue-reports', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({
+                                                    venue_id: matchedVenue.id,
+                                                    field: 'other',
+                                                    details: detailText.slice(0, 1000),
+                                                    tournament: roomName.slice(0, 200),
+                                                }),
+                                            });
+                                            const reportJson = await reportRes.json().catch(() => ({}));
+                                            if (!reportRes.ok || !reportJson?.success) {
+                                                setSubmitStatus('error');
+                                                setSubmitError(reportJson?.error || 'Could Not Submit Schedule Tip Right Now. Please Try Again.');
+                                                return;
+                                            }
+                                            setSubmitReference(reportJson.reference || '');
+                                            setSubmitStatus('sent');
+                                            setSubmitForm({ room: '', cityState: '', details: '' });
+                                        } catch {
+                                            setSubmitStatus('error');
+                                            setSubmitError('Network Error Submitting Schedule Tip. Please Try Again.');
+                                        }
                                     }}
                                     style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
                                 >
@@ -1475,11 +1523,17 @@ export default function DailyTournaments() {
                                         onChange={(e) => setSubmitForm((f) => ({ ...f, details: e.target.value }))}
                                         style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
                                     />
+                                    {submitError && (
+                                        <p role="alert" style={{ color: '#fca5a5', fontSize: '12px', margin: 0 }}>
+                                            {submitError}
+                                        </p>
+                                    )}
                                     <button
                                         type="submit"
-                                        style={{ minHeight: '44px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontWeight: 700, cursor: 'pointer' }}
+                                        disabled={submitStatus === 'submitting'}
+                                        style={{ minHeight: '44px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', border: 'none', fontWeight: 700, cursor: submitStatus === 'submitting' ? 'wait' : 'pointer', opacity: submitStatus === 'submitting' ? 0.7 : 1 }}
                                     >
-                                        Submit Schedule Tip
+                                        {submitStatus === 'submitting' ? 'Submitting Tip...' : 'Submit Schedule Tip'}
                                     </button>
                                 </form>
                             )}
@@ -2264,6 +2318,7 @@ export default function DailyTournaments() {
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
 const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, onTogglePlan = null }) {
+    const [copiedLink, setCopiedLink] = useState(false);
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
     const isRealVenue = Number.isFinite(Number(t.venue_id)) && Number(t.venue_id) > 0;
@@ -2373,14 +2428,21 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         type="button"
                         className="card-link"
                         data-testid="daily-copy-event-link"
+                        aria-live="polite"
                         onClick={() => {
                             if (typeof window === 'undefined') return;
                             const shareUrl = `${window.location.origin}/hub/daily-tournaments?event=${encodeURIComponent(String(t.id))}`;
-                            navigator.clipboard?.writeText?.(shareUrl).catch(() => {});
+                            const done = () => {
+                                setCopiedLink(true);
+                                setTimeout(() => setCopiedLink(false), 2000);
+                            };
+                            if (navigator.clipboard?.writeText) {
+                                navigator.clipboard.writeText(shareUrl).then(done).catch(() => {});
+                            }
                         }}
                         style={{ cursor: 'pointer' }}
                     >
-                        Copy Event Link
+                        {copiedLink ? 'Copied Link!' : 'Copy Event Link'}
                     </button>
                 )}
             </div>

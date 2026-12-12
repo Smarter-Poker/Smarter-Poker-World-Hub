@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import nodeCrypto from 'node:crypto';
 import test from 'node:test';
 import * as alerts from '../src/lib/operationalAlerts.mjs';
+import * as webhookReplay from '../src/lib/security/webhookReplay.mjs';
 import { validateCronAuth } from '../src/utils/cron-auth.js';
 import { fakeRes, loadRoute, routeSource } from './helpers/route-harness.mjs';
 
@@ -32,6 +33,7 @@ function harness(env) {
   const db = { rpc: async (name, args) => { rpc.push({ name, args }); return { data: { ok: true, success: true, sent: 0 }, error: null }; } };
   const imports = {
     operationalAlerts: { ...alerts, authorizedAlert: (req, expected, header) => { compares.push(header ?? 'authorization'); return alerts.authorizedAlert(req, expected, header); } },
+    webhookReplay,
     'cron-auth': { validateCronAuth: (req) => { compares.push('cron-auth'); const before = process.env.CRON_SECRET; process.env.CRON_SECRET = env.CRON_SECRET ?? ''; if (!env.CRON_SECRET) delete process.env.CRON_SECRET; try { return validateCronAuth(req); } finally { if (before === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = before; } } },
     adminSecondFactor: { withAdminSecondFactor: (handler) => handler },
     apiErrorHandler: { reportApiError() {} },

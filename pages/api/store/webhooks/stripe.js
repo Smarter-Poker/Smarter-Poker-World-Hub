@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { alertEventKey, recordOperationalAlerts } from '../../../../src/lib/operationalAlerts.mjs';
 import {
     STRIPE_VIP_AUTHORITY,
     classifyStripeCheckoutSessionForVip,
@@ -200,10 +201,10 @@ export default async function handler(req, res) {
       }
 
       try {
-          // Get raw body for signature verification
+          // Get raw body for signature verification (explicit 300s / 5-minute replay tolerance)
           const rawBody = await getRawBody(req);
 
-          event = stripe.webhooks.constructEvent(rawBody, sig, endpointSecret);
+          event = stripe.webhooks.constructEvent(rawBody, sig, endpointSecret, 300);
       } catch (err) {
           if (err?.code === 'BODY_TOO_LARGE') {
               return res.status(413).json({ error: 'Webhook payload too large' });
@@ -1799,8 +1800,65 @@ async function lifetimePurchaseChargeAmount(purchaseId) {
     return cents;
 }
 
+async function emitStripeDisputeAlert({
+    dispute,
+    eventType,
+    correlation,
+    purchaseId = null,
+    evidenceDueBy = null,
+}) {
+    try {
+        const disputeId = String(dispute?.id || '').trim();
+        if (!disputeId) return;
+        const rawAmount = Number(dispute?.amount);
+        const amountCents = Number.isSafeInteger(rawAmount) && rawAmount >= 0 ? rawAmount : null;
+        const currency = String(dispute?.currency || 'usd').toLowerCase().slice(0, 10);
+        const reason = String(dispute?.reason || 'unknown').slice(0, 80);
+        const status = String(dispute?.status || 'unknown').slice(0, 40);
+        const severity = eventType === 'charge.dispute.closed' && status === 'won' ? 'info' : 'critical';
+        const alertname = eventType === 'charge.dispute.created'
+            ? 'StripeChargeDisputeCreated'
+            : 'StripeChargeDisputeUpdated';
+        await recordOperationalAlerts([{
+            source: 'worldhub.stripe-webhook',
+            event_key: alertEventKey({
+                source: 'worldhub.stripe-webhook',
+                alertname,
+                dispute_id: disputeId,
+                event_type: eventType,
+                status,
+            }),
+            alertname,
+            status: 'firing',
+            severity,
+            payload: {
+                summary: `Stripe ${eventType} (${disputeId}, ${correlation}, reason=${reason}, amount_cents=${amountCents ?? 'unknown'} ${currency})`,
+                dispute_id: disputeId,
+                event_type: eventType,
+                dispute_status: status,
+                correlation,
+                purchase_id: purchaseId,
+                amount_cents: amountCents,
+                currency,
+                reason,
+                evidence_due_by: evidenceDueBy,
+            },
+        }]);
+    } catch (alertErr) {
+        console.warn('[stripe-webhook] dispute alert could not be recorded:', alertErr?.message || alertErr);
+    }
+}
+
 async function handleDispute(dispute, eventType) {
-    if (await reverseVipGift(getSupabase(), stripe, dispute, eventType)) return;
+    const rawDueByTop = Number(dispute?.evidence_details?.due_by);
+    const evidenceDueByTop = Number.isFinite(rawDueByTop) && rawDueByTop > 0
+        ? new Date(rawDueByTop * 1000).toISOString()
+        : null;
+
+    if (await reverseVipGift(getSupabase(), stripe, dispute, eventType)) {
+        await emitStripeDisputeAlert({ dispute, eventType, correlation: 'vip_gift', evidenceDueBy: evidenceDueByTop });
+        return;
+    }
     const paymentIntent = typeof dispute?.payment_intent === 'string'
         ? dispute.payment_intent
         : dispute?.payment_intent?.id;
@@ -1828,13 +1886,25 @@ async function handleDispute(dispute, eventType) {
                 disputeId,
                 disputeAmount,
             });
+            await emitStripeDisputeAlert({
+                dispute,
+                eventType,
+                correlation: 'vip_lifetime',
+                purchaseId: lifetimePurchaseId,
+                evidenceDueBy: evidenceDueByTop,
+            });
             return;
         }
         // Disputes are raised against merchandise, VIP and subscription charges
-        // as well, and those are not this handler's business. Not correlating is
-        // a normal outcome, not a failure: throwing here would make Stripe retry
-        // a merchandise dispute forever.
-        console.warn(`[stripe-webhook] ${eventType} ${disputeId} did not correlate to a diamond purchase; nothing frozen, nothing reversed`);
+        // as well. Alert Production Alerts so no chargeback goes unseen, while
+        // returning cleanly so Stripe does not retry forever.
+        console.warn(`[stripe-webhook] ${eventType} ${disputeId} did not correlate to a diamond purchase; alerting Production Alerts`);
+        await emitStripeDisputeAlert({
+            dispute,
+            eventType,
+            correlation: 'uncorrelated_non_diamond',
+            evidenceDueBy: evidenceDueByTop,
+        });
         return;
     }
 
@@ -1852,10 +1922,7 @@ async function handleDispute(dispute, eventType) {
     // Review R2-09 (2026-09-07): Stripe sends the evidence deadline as evidence_details.due_by
     // (unix seconds). It is the one field that decides whether the dispute is lost by silence,
     // so it travels with the event instead of being recorded as unknown.
-    const rawDueBy = Number(dispute?.evidence_details?.due_by);
-    const evidenceDueBy = Number.isFinite(rawDueBy) && rawDueBy > 0
-        ? new Date(rawDueBy * 1000).toISOString()
-        : null;
+    const evidenceDueBy = evidenceDueByTop;
 
     const { data: result, error: disputeError } = await getSupabase()
         .rpc('fn_diamond_purchase_dispute', {
@@ -1869,6 +1936,13 @@ async function handleDispute(dispute, eventType) {
     if (!result?.success) {
         throw new Error(`Diamond dispute handling failed: ${result?.error || 'unknown_error'}`);
     }
+    await emitStripeDisputeAlert({
+        dispute,
+        eventType,
+        correlation: 'diamond_purchase',
+        purchaseId,
+        evidenceDueBy,
+    });
 }
 
 // The live Stripe refund handler is `fn_diamond_purchase_refund` (renamed 2026-09-07 from

@@ -51,6 +51,7 @@ import {
     freshAuthenticatorProof,
     listAuthenticatorFactors,
 } from '../../../../src/lib/authenticatorFactor';
+import { record2faFailureAndAlert } from '../../../../src/lib/security/authAnomalyAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -180,13 +181,19 @@ export default async function handler(req, res) {
                 return res.status(503).json({ error: 'Backup Code Could Not Be Checked. Try Again' });
             }
             const r = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
-            if (!r?.consumed) return res.status(400).json({ error: 'Invalid Or Already Used Backup Code' });
+            if (!r?.consumed) {
+                await record2faFailureAndAlert({ db, userId: user.id, method: 'backup_code', route: '/api/auth/mfa/authenticator' });
+                return res.status(400).json({ error: 'Invalid Or Already Used Backup Code' });
+            }
             proven = true;
             via = 'backup_code';
         } else {
             proven = freshAuthenticatorProof(claims, user.id, { now, notBefore: rowOn ? factorChangedAtMs(factor) : undefined }).ok;
         }
-        if (!proven) return res.status(403).json(CODE_REFUSAL);
+        if (!proven) {
+            await record2faFailureAndAlert({ db, userId: user.id, method: 'totp_remove', route: '/api/auth/mfa/authenticator' });
+            return res.status(403).json(CODE_REFUSAL);
+        }
 
         // Void every proof first: if this cannot happen, nothing changes.
         const raised = await raiseMfaProofEpoch(db, user.id);
@@ -242,7 +249,10 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Two-Factor Is Not Turned On For This Account', code: 'MFA_NOT_ENABLED' });
         }
         const fresh = freshAuthenticatorProof(claims, user.id, { now, notBefore: factorChangedAtMs(factor) });
-        if (!fresh.ok) return res.status(403).json(CODE_REFUSAL);
+        if (!fresh.ok) {
+            await record2faFailureAndAlert({ db, userId: user.id, method: 'totp_proof', route: '/api/auth/mfa/authenticator' });
+            return res.status(403).json(CODE_REFUSAL);
+        }
         const minted = proofCookies(user.id, proofEpochOf(factor), signing.secret, rememberDevice);
         res.setHeader('Set-Cookie', minted.cookies);
         return res.status(200).json({
@@ -258,7 +268,10 @@ export default async function handler(req, res) {
     // The code may be older than the row's last change only for a row that is
     // not on yet (a fresh enrolment); an enabled row's change voids it.
     const fresh = freshAuthenticatorProof(claims, user.id, { now, notBefore: rowOn ? factorChangedAtMs(factor) : undefined });
-    if (!fresh.ok) return res.status(403).json(CODE_REFUSAL);
+    if (!fresh.ok) {
+        await record2faFailureAndAlert({ db, userId: user.id, method: 'totp_activate', route: '/api/auth/mfa/authenticator' });
+        return res.status(403).json(CODE_REFUSAL);
+    }
 
     if (rowOn) {
         // Already on (text code, or the app already). Nothing to revoke: a

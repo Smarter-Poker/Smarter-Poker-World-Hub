@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * LiveKit Token Generation API — Messenger 1:1 Video Calls
@@ -16,12 +17,14 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizeCallConversation } from '../../../src/lib/calls/callAuthorization.mjs';
 import { parseCallRoomConversation } from '../../../src/lib/calls/callRoom.mjs';
 
+const ROOM_NAME_RE = /^[A-Za-z0-9:_-]{1,128}$/;
+const LIVEKIT_TOKEN_TTL = '2h'; // Short TTL (<= 2h)
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required');
+        const key = requireServiceRoleKey('livekit/token');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -46,10 +49,10 @@ export default async function handler(req, res) {
       const _authUser = authData?.user;
       if (authErr || !_authUser) return res.status(401).json({ error: 'Invalid token' });
 
-      const { roomName, participantName, participantId } = req.body;
+      const { roomName, participantName } = req.body || {};
 
-      if (!roomName || !participantName) {
-          return res.status(400).json({ error: 'Missing roomName or participantName' });
+      if (!roomName || !participantName || typeof roomName !== 'string' || !ROOM_NAME_RE.test(roomName)) {
+          return res.status(400).json({ error: 'Missing or invalid roomName or participantName' });
       }
 
       // ── [2026-07-25] ROOM AUTHORIZATION (closes IDOR) ────────────────────
@@ -96,19 +99,65 @@ export default async function handler(req, res) {
           } else {
               const { data: sess } = await sb
                   .from('live_sessions')
-                  .select('user_id, status, ended_at')
+                  .select('user_id, status, privacy, ended_at')
                   .eq('livekit_room', roomName)
                   .limit(1)
                   .maybeSingle();
               const liveStatuses = new Set(['live', 'active', 'streaming', 'started']);
               if (sess && !sess.ended_at && liveStatuses.has(String(sess.status || '').toLowerCase())) {
+                  if (sess.user_id !== _authUser.id) {
+                      const privacy = String(sess.privacy || 'friends').toLowerCase();
+                      if (privacy === 'private' || (privacy !== 'public' && privacy !== 'friends')) {
+                          return res.status(403).json({ error: 'This live session is private.' });
+                      }
+                      if (privacy === 'friends') {
+                          const [f1, f2] = await Promise.all([
+                              sb.from('friendships')
+                                  .select('status')
+                                  .eq('user_id', _authUser.id)
+                                  .eq('friend_id', sess.user_id)
+                                  .eq('status', 'accepted')
+                                  .maybeSingle(),
+                              sb.from('friendships')
+                                  .select('status')
+                                  .eq('user_id', sess.user_id)
+                                  .eq('friend_id', _authUser.id)
+                                  .eq('status', 'accepted')
+                                  .maybeSingle(),
+                          ]);
+                          if (f1.error || f2.error) {
+                              return res.status(503).json({ error: 'Could not verify session access.' });
+                          }
+                          if (!f1.data && !f2.data) {
+                              return res.status(403).json({ error: 'Only friends can join this live session.' });
+                          }
+                      }
+                      const clubMatch = /^club[:-]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[:_-]|$)/i.exec(roomName);
+                      if (clubMatch) {
+                          // Club-scoped room: verify active club membership before issuing a token
+                          const { data: membership, error: memberErr } = await sb
+                              .from('club_members')
+                              .select('status, role')
+                              .eq('club_id', clubMatch[1])
+                              .eq('user_id', _authUser.id)
+                              .maybeSingle();
+                          if (memberErr) {
+                              return res.status(503).json({ error: 'Could not verify club membership.' });
+                          }
+                          const activeMember = membership && !['banned', 'rejected', 'removed', 'suspended'].includes(String(membership.status || '').toLowerCase());
+                          if (!activeMember) {
+                              return res.status(403).json({ error: 'Active club membership is required for this room.' });
+                          }
+                      }
+                  }
                   authorized = true;
                   canPublish = sess.user_id === _authUser.id; // only the broadcaster publishes
               }
           }
       } catch (authzErr) {
+          if (sendServiceKeyMissing(res, authzErr)) return;
           console.warn('[livekit/token] room authorization check failed:', authzErr?.message || authzErr);
-          return res.status(500).json({ error: 'Could not verify room access' });
+          return res.status(503).json({ error: 'Could not verify room access' });
       }
       if (!authorized) {
           return res.status(403).json({ error: 'You are not authorized to join this room.' });
@@ -121,8 +170,8 @@ export default async function handler(req, res) {
 
       if (!apiKey || !apiSecret || !wsUrl) {
           console.warn('LiveKit API credentials not configured');
-          return res.status(500).json({
-              error: 'Video calling not configured. Please set LIVEKIT_API_KEY, LIVEKIT_API_SECRET, and NEXT_PUBLIC_LIVEKIT_URL.'
+          return res.status(503).json({
+              error: 'Video calling is temporarily unavailable.'
           });
       }
 
@@ -134,12 +183,15 @@ export default async function handler(req, res) {
           const token = new AccessToken(apiKey, apiSecret, {
               identity: _authUser.id,
               name: String(participantName).slice(0, 80),
-              ttl: '4h',
+              ttl: LIVEKIT_TOKEN_TTL,
           });
 
           token.addGrant({
               roomJoin: true,
               room: roomName,
+              roomCreate: false,
+              roomAdmin: false,
+              roomList: false,
               canPublish,                 // 1:1 parties + broadcaster only
               canSubscribe: true,
               canPublishData: canPublish, // spectators can't inject data either
@@ -148,6 +200,7 @@ export default async function handler(req, res) {
           // FIX: toJwt() is async in livekit-server-sdk v2
           const jwt = await token.toJwt();
 
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(200).json({
               token: jwt,
               wsUrl: wsUrl,
@@ -158,6 +211,7 @@ export default async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
