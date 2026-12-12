@@ -148,6 +148,7 @@ import './pa-forensic-api-hardening.law.test.mjs';
 import './pa-forensic-review-auth.law.test.mjs';
 import './pa-forensic-sandbox.law.test.mjs';
 import './bankroll-forensic-hardening.law.test.mjs';
+import './academy-w3-learner-ux.test.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';

@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Database,
   Download,
+  FileText,
   Globe,
   HardDrive,
   RefreshCw,
@@ -32,6 +33,7 @@ import {
   getOfflineStorageStats,
 } from '../../../lib/academy/offlineCache';
 import { buildAcademyStudyDataExport } from '../../../lib/academy/masteryIntelligence';
+import { buildAcademyStudyGuideMarkdown } from '../../../lib/academy/readerShortcuts.mjs';
 import {
   downloadTextFile,
   resolveAcademyDeckStyle,
@@ -83,6 +85,7 @@ export default function AcademyStudyDataDrawer({
   const [clearingKey, setClearingKey] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [exportConfirmed, setExportConfirmed] = useState(false);
+  const [markdownExportConfirmed, setMarkdownExportConfirmed] = useState(false);
 
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
@@ -151,6 +154,7 @@ export default function AcademyStudyDataDrawer({
     if (!isOpen) return undefined;
     setStatusMessage('');
     setExportConfirmed(false);
+    setMarkdownExportConfirmed(false);
     refreshStorageStats();
 
     const onKey = (e) => {
@@ -237,6 +241,31 @@ export default function AcademyStudyDataDrawer({
       }
     } catch {
       setStatusMessage('Could Not Build Academy Study Data Export Right Now.');
+    }
+  }
+
+  function handleExportStudyGuideMarkdown() {
+    safeHaptic('success');
+    try {
+      const exportObj = buildAcademyStudyDataExport(progress);
+      const markdown = buildAcademyStudyGuideMarkdown({
+        notes: exportObj?.localStudyState?.notes || [],
+        bookmarks: exportObj?.localStudyState?.bookmarks || [],
+        exportedAt: exportObj?.exportedAt || null,
+      });
+      const ok = downloadTextFile(
+        'smarter-poker-academy-study-guide.md',
+        markdown,
+        'text/markdown;charset=utf-8'
+      );
+      if (ok) {
+        setMarkdownExportConfirmed(true);
+        setStatusMessage('Downloaded smarter-poker-academy-study-guide.md.');
+      } else {
+        setStatusMessage('Browser Blocked File Download - Please Allow Downloads For Smarter.Poker.');
+      }
+    } catch {
+      setStatusMessage('Could Not Build Academy Study Guide Right Now.');
     }
   }
 
@@ -710,32 +739,62 @@ export default function AcademyStudyDataDrawer({
             <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.5 }}>
               Download A Clean, Portable JSON Snapshot Of Your Completed Lessons, 5-Pillar Scores, Lab Summary, Bookmarks, Personal Notes, Lingo Mastery, And Preferences With Zero Tokens Or Personal Info.
             </p>
-            <button
-              type="button"
-              onClick={handleExportStudyDataJson}
-              style={{
-                minHeight: 44,
-                padding: '0 16px',
-                borderRadius: 6,
-                border: 'none',
-                background: exportConfirmed ? '#4ADE80' : '#00D4FF',
-                color: '#06101F',
-                fontSize: 13.5,
-                fontWeight: 900,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 7,
-              }}
-            >
-              <Download size={15} aria-hidden="true" />
-              <span>
-                {exportConfirmed
-                  ? 'Exported Study Data (JSON)'
-                  : 'Export Full Academy Study Data (JSON)'}
-              </span>
-            </button>
+            <div style={{ display: 'grid', gap: 8 }}>
+              <button
+                type="button"
+                onClick={handleExportStudyDataJson}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: exportConfirmed ? '#4ADE80' : '#00D4FF',
+                  color: '#06101F',
+                  fontSize: 13.5,
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                }}
+              >
+                <Download size={15} aria-hidden="true" />
+                <span>
+                  {exportConfirmed
+                    ? 'Exported Study Data (JSON)'
+                    : 'Export Full Academy Study Data (JSON)'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportStudyGuideMarkdown}
+                style={{
+                  minHeight: 44,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  border: '1px solid #38BDF8',
+                  background: markdownExportConfirmed
+                    ? 'rgba(56, 189, 248, 0.22)'
+                    : 'rgba(56, 189, 248, 0.12)',
+                  color: '#F8FAFC',
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                }}
+              >
+                <FileText size={15} aria-hidden="true" />
+                <span>
+                  {markdownExportConfirmed
+                    ? 'Downloaded Study Guide (Markdown)'
+                    : 'Download Study Guide (Markdown)'}
+                </span>
+              </button>
+            </div>
           </section>
         </div>
       </div>
