@@ -1353,10 +1353,7 @@ export function useLeakDetection(authState = {}) {
         inFlight = false;
       }
     };
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      poll();
-    }, 2000);
+    const timer = setInterval(poll, 2000);
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && !document.hidden) poll();
     };

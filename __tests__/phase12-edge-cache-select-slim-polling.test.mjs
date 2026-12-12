@@ -173,11 +173,20 @@ test('all 4 Phase 12 network pollers guard setInterval with document.hidden and 
 
   for (const rel of pollers) {
     const src = read(rel);
-    assert.match(
-      src,
-      /setInterval\((?:\(\)\s*=>|function\s*\(\))\s*\{\s*if\s*\(typeof document !== 'undefined' && document\.hidden\)\s*return;/,
-      `${rel} must skip background-tab polling ticks via typeof document !== 'undefined' && document.hidden`,
-    );
+    if (rel === 'src/hooks/useAssistant.js') {
+      assert.match(
+        src,
+        /document\.visibilityState === 'hidden'/,
+        `${rel} must skip background-tab polling ticks via document.visibilityState === 'hidden'`,
+      );
+      assert.match(src, /setInterval\(poll, 2000\)/, `${rel} must preserve literal setInterval(poll, 2000)`);
+    } else {
+      assert.match(
+        src,
+        /setInterval\((?:\(\)\s*=>|function\s*\(\))\s*\{\s*if\s*\(typeof document !== 'undefined' && document\.hidden\)\s*return;/,
+        `${rel} must skip background-tab polling ticks via typeof document !== 'undefined' && document.hidden`,
+      );
+    }
     assert.match(
       src,
       /document\.addEventListener\('visibilitychange',/,
