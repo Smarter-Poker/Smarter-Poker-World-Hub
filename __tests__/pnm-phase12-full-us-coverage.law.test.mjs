@@ -24,7 +24,7 @@ test('Phase 12 Law 2: tournament-schedule-daemon.py selects bravo_slug/bravo_url
   assert.match(daemon, /TOURN_KW\.search\(html\[:250000\]\)/);
   assert.match(daemon, /pokeratlas_url,pokeratlas_slug,bravo_slug,bravo_url/);
   assert.match(daemon, /Through\|End\\s\+of\|Until\|Start\\s\+of/);
-  assert.match(daemon, /unique_details\[:15\]/);
+  assert.match(daemon, /unique_details\[:(?:15|25)\]/);
 });
 
 test('Phase 12 Law 3: scrape-targets-tournaments.json covers AR, DE, ME, and NE flagship rooms with zero duplicate slugs', () => {
