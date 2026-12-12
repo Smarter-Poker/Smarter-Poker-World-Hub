@@ -245,6 +245,42 @@ export const LANDING_GUIDES = [
     href: '/search',
     summary: 'Instant Command Search Across Over 400 Calculators, Starting Hands, Matchups, Floor Rules, Game Variants And Lessons.',
   },
+  {
+    id: 'us-daily-tournaments-by-state',
+    name: 'U.S. Daily & Nightly Poker Tournaments',
+    href: '/daily-tournaments',
+    summary: 'Live State-By-State Nightly Poker Tournament Schedules Across America With Buy-Ins, Start Times, Guarantees And Venue Links.',
+  },
+  {
+    id: 'series-2027-schedules',
+    name: '2027 Poker Tournament Series Schedules',
+    href: '/poker-series/2027',
+    summary: 'Complete 2027 Planning Hubs For WSOP, WPT, RunGood, MSPT, WSOP Circuit, Venetian, Wynn, Seminole Hard Rock, Borgata, Lodge, PGT And NAPT.',
+  },
+  {
+    id: 'best-free-poker-courses',
+    name: 'Best Free Poker Courses Online',
+    href: '/compare/best-free-poker-courses',
+    summary: 'Side-By-Side Comparison Of Free Interactive Poker Education Versus Paid Subscriptions Featuring Our 100-Lesson Poker Academy.',
+  },
+  {
+    id: 'best-free-poker-odds-calculators',
+    name: 'Best Free Poker Odds Calculators',
+    href: '/compare/best-free-poker-odds-calculators',
+    summary: 'Compare Zero-Paywall Browser Equity Calculators, 150 Preflop Hand Matchups And Instant Odds Tools Against Paid Desktop Apps.',
+  },
+  {
+    id: 'best-live-poker-room-finders',
+    name: 'Best Live Poker Room Finders',
+    href: '/compare/best-live-poker-room-finders',
+    summary: 'Compare Live U.S. Poker Room Directories, Nightly Schedules, Waitlists And Tournament Series Trackers Side By Side.',
+  },
+  {
+    id: 'us-live-poker-index-2027',
+    name: '2027 U.S. Live Poker Data Study',
+    href: '/research/2027-us-live-poker-room-and-tournament-index',
+    summary: 'Open Primary-Source Research Index Covering U.S. Poker Rooms, Nightly Schedules, Major Series And Buy-In Benchmarks.',
+  },
 ];
 
 export default function LandingProductSummary() {
@@ -322,8 +358,20 @@ export default function LandingProductSummary() {
           First-Time Casino Guide
         </Link>
         {' '}
-        <Link href="/learn/best-poker-players" style={styles.inlineLink}>
-          Best Poker Players
+        <Link href="/learn/best-poker-players-of-all-time" style={styles.inlineLink}>
+          Best Poker Players Of All Time
+        </Link>
+        {' '}
+        <Link href="/compare/best-free-poker-icm-calculators" style={styles.inlineLink}>
+          Best Free ICM Calculators
+        </Link>
+        {' '}
+        <Link href="/es/poker-academy" style={styles.inlineLink}>
+          Academia De Poker Gratis (ES)
+        </Link>
+        {' '}
+        <Link href="/pt/poker-academy" style={styles.inlineLink}>
+          Academia De Poker Gratis (PT)
         </Link>
         {' '}
         <Link href="/sitemap" style={styles.inlineLink}>
