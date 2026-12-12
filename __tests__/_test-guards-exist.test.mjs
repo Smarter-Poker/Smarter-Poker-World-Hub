@@ -1597,6 +1597,8 @@ import './academy-seo-quick-check-and-digest.test.mjs';
 import './academy-tier3-growth-and-coaching.test.mjs';
 // 2026-12-12: World Hub allows Web Serial and USB only on /commander proxy routes.
 import './commander-web-serial-policy.test.mjs';
+// 2026-12-12: World Hub proxies /zxing/:path* to Club Commander so iPad ID PDF417 WASM never 404s.
+import './commander-zxing-proxy.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
