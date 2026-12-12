@@ -15,6 +15,7 @@ import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../src/compone
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
@@ -1028,10 +1029,11 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 )}
 
                 {swrError && (
-                    <div className="tours-geo-notice" role="alert">
-                        <span>Live Tour Schedule Refresh Unavailable. Showing Cached Directory.</span>
-                        <button type="button" onClick={() => refreshTours()}>Retry</button>
-                    </div>
+                    <VenueOfflineBanner
+                        cachedAt={Date.now()}
+                        entityLabel="Poker Tours Directory"
+                        onRetry={() => refreshTours()}
+                    />
                 )}
 
                 {/* ═══ SIDEBAR + MAIN LAYOUT ═══ */}

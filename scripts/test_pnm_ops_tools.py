@@ -95,7 +95,10 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 401, {}, {"success": False}
                 if "/api/poker/daily-tournaments" in url:
                     return 200, {"cache-control": "public, s-maxage=120", "etag": 'W/"dt-test"'}, {
-                        "tournaments": [{"id": i} for i in range(200)],
+                        "tournaments": [
+                            {"id": i, "start_time": "7:00 PM" if i % 2 == 0 else "11:00 AM", "timezone": "America/Los_Angeles"}
+                            for i in range(200)
+                        ],
                         "stateCounts": {"NV": 0 if drop_nv else 45, "TX": 40, "FL": 50, "CA": 35},
                         "meta": {"degraded": degrade_daily},
                     }
