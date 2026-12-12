@@ -1589,6 +1589,8 @@ import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
 import './academy-seo-quick-check-and-digest.test.mjs';
 // 2026-12-11 (Academy Tier 3 Lane C): guest Lesson 1 carryover, World Hub resume bar, fast-track offer, GTO training bridge, and anonymized coaching hand replayer.
 import './academy-tier3-growth-and-coaching.test.mjs';
+// 2026-12-12: World Hub allows Web Serial and USB only on /commander proxy routes.
+import './commander-web-serial-policy.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
