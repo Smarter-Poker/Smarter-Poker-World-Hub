@@ -11,11 +11,23 @@
    Canonical sign-in page: /auth/login (do NOT move it here).
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
+
+const REDIRECT_QUERY_KEYS = new Set(['redirect', 'next', 'returnTo', 'callbackUrl']);
+
 export async function getServerSideProps({ query }) {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query || {})) {
-        if (typeof v === 'string') params.append(k, v);
-        else if (Array.isArray(v)) v.forEach((x) => params.append(k, x));
+        const values = Array.isArray(v) ? v : (typeof v === 'string' ? [v] : []);
+        for (const item of values) {
+            if (typeof item !== 'string') continue;
+            if (REDIRECT_QUERY_KEYS.has(k)) {
+                const safe = safeRedirectPath(item, null);
+                if (safe) params.append(k, safe);
+            } else {
+                params.append(k, item);
+            }
+        }
     }
     const qs = params.toString();
     return {

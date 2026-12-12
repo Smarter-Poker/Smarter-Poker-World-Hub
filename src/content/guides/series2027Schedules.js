@@ -44,7 +44,7 @@ export const SERIES_2027_SCHEDULES = [
         a: 'Practice 20-to-40 big blind ICM bubble decisions with Smarter.Poker Free ICM Calculator and complete Phase 4 and Phase 5 of the Free Zero-To-Hero Poker Academy before Day 1.',
       },
     ],
-    relatedGuideHref: '/hub/poker-series',
+    relatedGuideHref: '/poker-series/guides/rgps-rungood-poker-series',
   },
   {
     slug: 'wsop-2027-schedule',
@@ -112,7 +112,7 @@ export const SERIES_2027_SCHEDULES = [
         a: 'The WPT World Championship festival traditionally anchors the December tournament calendar at Wynn Las Vegas.',
       },
     ],
-    relatedGuideHref: '/poker-series/guides/wpt-world-championship-wynn',
+    relatedGuideHref: '/poker-series/guides/wpt-world-championship',
   },
   {
     slug: 'mspt-2027-schedule',
@@ -144,7 +144,7 @@ export const SERIES_2027_SCHEDULES = [
         a: 'Yes. MSPT partners closely with Venetian Las Vegas for major June and seasonal festivals alongside its core Midwest schedule.',
       },
     ],
-    relatedGuideHref: '/hub/poker-series',
+    relatedGuideHref: '/poker-series/guides/mspt-mid-states-poker-tour',
   },
   {
     slug: 'wsop-circuit-2027-schedule',
@@ -176,7 +176,7 @@ export const SERIES_2027_SCHEDULES = [
         a: 'Standard WSOP Circuit Main Events carry a $1,700 buy-in with two starting flights and 40-to-60 minute blind levels.',
       },
     ],
-    relatedGuideHref: '/hub/poker-series',
+    relatedGuideHref: '/poker-series/guides/wsop-circuit',
   },
   {
     slug: 'venetian-deepstack-2027-schedule',
@@ -208,7 +208,7 @@ export const SERIES_2027_SCHEDULES = [
         a: 'Smarter.Poker updates confirmed Venetian DeepStack dates inside the live Poker Series directory and Daily Tournaments calendar.',
       },
     ],
-    relatedGuideHref: '/poker-series/guides/venetian-deepstack-las-vegas',
+    relatedGuideHref: '/poker-series/guides/venetian-deepstack-championship',
   },
   {
     slug: 'wynn-millions-2027-schedule',

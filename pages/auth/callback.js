@@ -39,6 +39,7 @@ import {
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
+import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
@@ -124,9 +125,18 @@ export default function AuthCallback() {
             const rawRedirect = Array.isArray(router.query.redirect)
                 ? router.query.redirect[0]
                 : router.query.redirect;
+            const rawReturnTo = Array.isArray(router.query.returnTo)
+                ? router.query.returnTo[0]
+                : router.query.returnTo;
+            const rawCallbackUrl = Array.isArray(router.query.callbackUrl)
+                ? router.query.callbackUrl[0]
+                : router.query.callbackUrl;
+            const guardPath = (v) => (typeof safeRedirectPath === 'function'
+                ? safeRedirectPath(v, null)
+                : (isSafeRelativePath(v) ? v : null));
             const safeReturnPath = isSafeRelativePath(rawNext)
                 ? rawNext
-                : (isSafeRelativePath(rawRedirect) ? rawRedirect : null);
+                : (guardPath(rawRedirect) || guardPath(rawReturnTo) || guardPath(rawCallbackUrl));
             const redirectSuffix = safeReturnPath
                 ? `&redirect=${encodeURIComponent(safeReturnPath)}`
                 : '';
@@ -542,16 +552,27 @@ export default function AuthCallback() {
                     // localStorage unavailable (privacy mode) — default to /hub
                 }
 
-                // Honour an explicit ?next=/path (or ?redirect=/path) override if it's a same-origin path
+                // Honour an explicit ?next=/path (or ?redirect=/ ?returnTo=/ ?callbackUrl=) override if it's a same-origin path
                 let nextPath = null;
                 const rawNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
                 const rawRedirect = Array.isArray(router.query.redirect)
                     ? router.query.redirect[0]
                     : router.query.redirect;
+                const rawReturnTo = Array.isArray(router.query.returnTo)
+                    ? router.query.returnTo[0]
+                    : router.query.returnTo;
+                const rawCallbackUrl = Array.isArray(router.query.callbackUrl)
+                    ? router.query.callbackUrl[0]
+                    : router.query.callbackUrl;
+                const pickSafe = (v) => (typeof safeRedirectPath === 'function'
+                    ? safeRedirectPath(v, null)
+                    : (isSafeRelativePath(v) ? v : null));
                 if (isSafeRelativePath(rawNext)) {
                     nextPath = rawNext;
                 } else if (isSafeRelativePath(rawRedirect)) {
                     nextPath = rawRedirect;
+                } else {
+                    nextPath = pickSafe(rawReturnTo) || pickSafe(rawCallbackUrl);
                 }
 
                 const inviteDest = inviteJoinPath;
@@ -637,8 +658,11 @@ export default function AuthCallback() {
                     await router.replace(`/auth/signup?${params}`);
                     return;
                 }
-                if (safeClubArenaPath(dest)) window.location.replace(dest);
-                else router.replace(dest);
+                const safeDest = typeof safeRedirectPath === 'function'
+                    ? safeRedirectPath(dest, '/hub')
+                    : (isSafeRelativePath(dest) ? dest : '/hub');
+                if (safeClubArenaPath(safeDest)) window.location.replace(safeDest);
+                else router.replace(safeDest);
             } catch (err) {
                 console.warn('[auth-callback] unexpected error:', err);
                 goLogin(err?.message || 'Something went wrong. Please try signing in.', 'generic');

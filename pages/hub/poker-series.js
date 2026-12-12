@@ -1162,7 +1162,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                             <span>{badgeLabel}</span>
                                                         </div>
                                                         {/* Series Name lives inside header col when logo present */}
-                                                        <h4 className="tour-card-name" style={{ margin: 0 }}>{seriesName}</h4>
+                                                        <h3 className="tour-card-name" style={{ margin: 0 }}>{seriesName}</h3>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1380,6 +1380,22 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                 </ul>
                             </section>
                         )}
+
+                        <div style={{ maxWidth: 1120, margin: '20px auto 0', padding: '0 16px' }}>
+                            <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span style={{ color: '#e2e8f0', fontSize: 14, fontWeight: 600 }}>
+                                    Planning Ahead For 2027 Major Festivals Or Nightly Room Schedules?
+                                </span>
+                                <span style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 14 }}>
+                                    <Link href="/poker-series/2027" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'underline' }}>
+                                        2027 Major Series Schedules
+                                    </Link>
+                                    <Link href="/daily-tournaments" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'underline' }}>
+                                        U.S. Daily Tournaments By State
+                                    </Link>
+                                </span>
+                            </div>
+                        </div>
 
                         <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
                             <SmarterAccountUnlockGate

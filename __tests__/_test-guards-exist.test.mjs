@@ -28,6 +28,7 @@ import './video-library-study.test.mjs';
 import './video-library-social-share.test.mjs';
 import './video-library-channels.test.mjs';
 import './video-library-channel-follow.test.mjs';
+import './academy-w3-bundle-split.test.mjs';
 import './video-library-phase5-delivery.test.mjs';
 import './video-library-recent-searches.test.mjs';
 import './video-library-live.test.mjs';
@@ -79,6 +80,9 @@ import './support-mail-and-account-id-inputs-are-plain-values.test.mjs';
 import './route-secrets-are-judged-in-constant-time.test.mjs';
 // 2026-12-11 (security wave 2): no server code falls back from the server key to the anon key; a missing key answers 503.
 import './no-server-code-falls-back-to-the-anon-key.law.test.mjs';
+// 2026-12-12 (security wave 3): enforced CSP promotion, Pages Router 404 CSP fix, COOP/CORP headers, SRI guard, safeRedirectPath, and pinned deps.
+import './wave3-csp-headers-redirect-pins.law.test.mjs';
+import './academy-w3-voice-timings-coverage.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
 import './pnm-backend-hardening.law.test.mjs';
 import './pnm-frontend-wiring-hardening.law.test.mjs';
@@ -101,6 +105,7 @@ import './pnm-phase12-full-us-coverage.law.test.mjs';
 import './pnm-phase13-complete-platform.law.test.mjs';
 import './pnm-phase14-complete-platform.law.test.mjs';
 import './pnm-phase15-us-coverage-all-details.law.test.mjs';
+import './pnm-phase16-complete-platform.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
 import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
@@ -150,6 +155,7 @@ import './pa-forensic-api-hardening.law.test.mjs';
 import './pa-forensic-review-auth.law.test.mjs';
 import './pa-forensic-sandbox.law.test.mjs';
 import './bankroll-forensic-hardening.law.test.mjs';
+import './academy-w3-learner-ux.test.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -195,6 +201,7 @@ import './pg17-parallel-and-build-parity.law.test.mjs';
 import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
 import './phase7-polling-and-cdn-egress.test.mjs';
 import './phase8-root-cache-and-select-slim.test.mjs';
+import './phase12-edge-cache-select-slim-polling.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -1009,6 +1016,8 @@ import './video-operations-phase10.test.mjs';
 import './news-sidebar-dock-sticks.test.mjs';
 // Dan 2026-10-11: four World Hub cards hidden from everyone but him.
 import './owner-only-hub-cards.test.mjs';
+// 2026-12-12: failed WebGL texture fetches never crash 3D Canvas Engine (alert 455590).
+import './hub-webgl-safe-texture.law.test.mjs';
 // 2026-11-28: venue games from the PokerAtlas catalog, touring rows are not rooms (20261128164243/164318/164501, 20261128112757).
 import './venue-directory-data-root-postgres.test.mjs';
 // 2026-11-28: wrong PokerAtlas slugs and duplicate rooms fixed in the data (20261128164646, 20261128164731).
@@ -1574,6 +1583,8 @@ import './world-hub-phase15-best-players-cluster.law.test.mjs';
 import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
 import './world-hub-phase18-us-tournaments-tours-series.law.test.mjs';
 import './world-hub-phase19-complete-us-series-tours.law.test.mjs';
+import './world-hub-phase20-homepage-pagerank-and-ai-manifests.law.test.mjs';
+import './world-hub-phase21-forensic-hardening-and-wiring.law.test.mjs';
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
@@ -1609,5 +1620,6 @@ import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
 import './independent-security-review.test.mjs';
+import './academy-w3-program-health-analytics.test.mjs';
 // 2026-12-12 (Trivia Wave J 24-Hour Forensic Bug Hunt & Hardening): Postgrest thenable safety, 8 live SQL RPCs, OBS isolation, guest handoff, offline runner, unified SRS & PvP rematch.
 import './trivia-master-wave-j-forensic-hardening-20261212.test.mjs';

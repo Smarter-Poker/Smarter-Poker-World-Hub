@@ -23,6 +23,7 @@ import * as questionBankMod from '../src/content/academy/questionBank.server.js'
 import * as funnelReportMod from '../src/lib/academy/academyFunnelReport.server.mjs';
 import * as entryExperimentMod from '../src/lib/academy/entryExperiment.mjs';
 import * as graduateFunnelMod from '../src/lib/academy/academyGraduateFunnel.server.mjs';
+import * as programHealthMod from '../src/lib/academy/academyProgramHealth.server.mjs';
 import {
   RECENT_LESSONS_LABEL,
   countRecentItems,
@@ -77,6 +78,7 @@ function loadAdminApi(overrides = {}) {
     if (spec.includes('academyFunnelReport.server')) return funnelReportMod;
     if (spec.includes('entryExperiment')) return entryExperimentMod;
     if (spec.includes('academyGraduateFunnel.server')) return graduateFunnelMod;
+    if (spec.includes('academyProgramHealth.server')) return programHealthMod;
     if (spec.includes('adminSecondFactor')) return { withAdminSecondFactor: (h) => h };
     if (spec.includes('apiSupabase')) return { getServiceSupabase: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
@@ -239,7 +241,8 @@ test('handler: the aggregate RPC and the bounded paged fallback produce the same
   // is stubbed here so this test still proves the learning report's
   // aggregate path reads no raw rows.
   const handlerA = api.createAcademyAnalyticsHandler({ supabase: rpcDb, rateLimitFn: () => true, requireAdminFn: async () => ({ mode: 'secret' }),
-    loadFunnelReportFn: async () => ({ funnel: null, confusingPages: null }) });
+    loadFunnelReportFn: async () => ({ funnel: null, confusingPages: null }),
+    loadProgramHealthFn: async () => ({ programHealth: null, warnings: [] }) });
   const resA = makeRes();
   await handlerA({ method: 'GET', query: { days: '30' }, headers: {} }, resA);
   assert.equal(resA.statusCode, 200);

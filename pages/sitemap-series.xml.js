@@ -12,6 +12,10 @@ import {
   generateSitemapXml,
   sendSitemapXmlResponse,
 } from '../src/lib/seo/sitemapBuilders.mjs';
+import {
+  SERIES_2027_BASE_PATH,
+  SERIES_2027_SCHEDULES,
+} from '../src/content/guides/series2027Schedules';
 
 export async function getServerSideProps({ req, res }) {
   const pokerEventDetailUrls = await buildPokerEventDetailUrls();
@@ -25,7 +29,17 @@ export async function getServerSideProps({ req, res }) {
     return { props: {} };
   }
 
+  const series2027Urls = [
+    { path: SERIES_2027_BASE_PATH, priority: '0.9', changefreq: 'weekly' },
+    ...SERIES_2027_SCHEDULES.map((s) => ({
+      path: `${SERIES_2027_BASE_PATH}/${s.slug}`,
+      priority: '0.85',
+      changefreq: 'weekly',
+    })),
+  ];
+
   const sitemap = generateSitemapXml([
+    ...series2027Urls,
     ...pokerEventDetailUrls,
   ]);
 

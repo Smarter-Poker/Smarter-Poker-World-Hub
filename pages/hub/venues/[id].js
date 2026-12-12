@@ -73,7 +73,7 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
-import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure, computeRoomPlaybook } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
@@ -1409,9 +1409,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
     };
     fetchWaitlist();
-    var wlInterval = setInterval(fetchWaitlist, 30000);
+    var wlInterval = setInterval(function () {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchWaitlist();
+    }, 30000);
+    var handleVisibility = function () {
+      if (typeof document !== 'undefined' && !document.hidden) fetchWaitlist();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
     return function () {
       clearInterval(wlInterval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
       if (controller) controller.abort();
     };
   }, [id, venue?.commander_enabled]);
@@ -3621,6 +3633,47 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* Daily Tournaments Section */}
             {groupedSchedules && Object.keys(groupedSchedules || {}).length > 0 && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
+                {(() => {
+                  const flatVenueTourneys = Object.values(groupedSchedules || {}).flat();
+                  const playbook = computeRoomPlaybook(flatVenueTourneys);
+                  if (!playbook) return null;
+                  return (
+                    <div
+                      data-testid="venue-room-playbook"
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                        gap: '8px',
+                        marginBottom: '12px',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(56, 189, 248, 0.25)',
+                        background: 'rgba(15, 23, 42, 0.72)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Weekly Events</div>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: '#f8fafc' }}>{playbook.totalEvents}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>Nightly (5 PM+)</div>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: '#38bdf8' }}>{playbook.nightlyCount}</div>
+                      </div>
+                      {playbook.highestGtd > 0 && (
+                        <div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Weekly GTD</div>
+                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>${playbook.highestGtd.toLocaleString()}</div>
+                        </div>
+                      )}
+                      {playbook.bestValueDay && (
+                        <div>
+                          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Top Value Day</div>
+                          <div style={{ fontSize: '15px', fontWeight: 800, color: '#e0f2fe' }}>{playbook.bestValueDay}</div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>

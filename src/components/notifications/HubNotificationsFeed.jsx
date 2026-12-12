@@ -53,6 +53,7 @@ import { persistNotificationReads, persistMarkAllNotificationsRead } from '../..
 import {
     LONG_PRESS_MS,
     LONG_PRESS_MOVE_PX,
+    listMutedNotificationTargets,
     resolveNotificationMuteTarget,
     fetchMutedNotificationTypes,
     setNotificationTypeEnabled,
@@ -147,6 +148,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const [mutedTypeKeys, setMutedTypeKeys] = useState(() => new Set());
     const [mutingTypeKey, setMutingTypeKey] = useState(null);
     const [undoMute, setUndoMute] = useState(null);
+    const [showMutedManager, setShowMutedManager] = useState(false);
     // 🔲 Hide our own chrome when we are not the page. Two ways that happens:
     // the caller renders us inside the popup (`embedded`), or some surface
     // still frames this URL in an iframe. The iframe check is unchanged; it is
@@ -224,13 +226,16 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     useEffect(() => () => clearLongPressTimer(), [clearLongPressTimer]);
 
     useEffect(() => {
-        if (!actionSheetNotif) return;
+        if (!actionSheetNotif && !showMutedManager) return;
         const onKeyDown = (e) => {
-            if (e.key === 'Escape') setActionSheetNotif(null);
+            if (e.key === 'Escape') {
+                setActionSheetNotif(null);
+                setShowMutedManager(false);
+            }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [actionSheetNotif]);
+    }, [actionSheetNotif, showMutedManager]);
 
     const openActionSheet = useCallback((notif) => {
         clearLongPressTimer();
@@ -933,20 +938,45 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                             }}>{Math.max(unreadCount, liveNotificationCount || 0)}</span>
                         )}
                     </div>
-                    {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
-                        <button
-                            onClick={async () => {
-                                const saved = await markAllAsRead();
-                                if (saved) toast.success('All Notifications Marked As Read');
-                            }}
-                            style={{
-                                background: 'transparent', border: 'none', color: C.blue,
-                                fontWeight: 600, fontSize: 14, cursor: 'pointer', padding: '4px 8px'
-                            }}
-                        >
-                            Mark All As Read
-                        </button>
-                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {mutedTypeKeys.size > 0 && (
+                            <button
+                                type="button"
+                                data-testid="notif-muted-manager-trigger"
+                                onClick={() => setShowMutedManager(true)}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 5,
+                                    background: '#E4E6EB',
+                                    border: 'none',
+                                    borderRadius: 16,
+                                    color: C.text,
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    cursor: 'pointer',
+                                    padding: '5px 10px',
+                                }}
+                            >
+                                <BellOff size={14} color={C.textSec} />
+                                {`Muted (${mutedTypeKeys.size})`}
+                            </button>
+                        )}
+                        {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
+                            <button
+                                onClick={async () => {
+                                    const saved = await markAllAsRead();
+                                    if (saved) toast.success('All Notifications Marked As Read');
+                                }}
+                                style={{
+                                    background: 'transparent', border: 'none', color: C.blue,
+                                    fontWeight: 600, fontSize: 14, cursor: 'pointer', padding: '4px 8px'
+                                }}
+                            >
+                                Mark All As Read
+                            </button>
+                        )}
+                    </div>
                 </header>
 
                 {undoMute && (
@@ -1300,8 +1330,30 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 <span style={{ fontWeight: 700 }}>{n.actor_name || n.title}</span>
                                                 {' '}{notificationMessageText(n)}
                                             </div>
-                                            <div style={{ fontSize: 12, color: n.read ? C.textSec : C.blue, marginTop: 4, fontWeight: n.read ? 400 : 600 }}>
-                                                {timeAgo(n.created_at)}
+                                            <div style={{ fontSize: 12, color: n.read ? C.textSec : C.blue, marginTop: 4, fontWeight: n.read ? 400 : 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                                <span>{timeAgo(n.created_at)}</span>
+                                                {(() => {
+                                                    const rowMuteTarget = resolveNotificationMuteTarget(n);
+                                                    if (!rowMuteTarget || !mutedTypeKeys.has(rowMuteTarget.key)) return null;
+                                                    return (
+                                                        <span
+                                                            data-testid="notif-row-muted-pill"
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: 3,
+                                                                padding: '1px 7px',
+                                                                borderRadius: 999,
+                                                                fontSize: 11,
+                                                                fontWeight: 600,
+                                                                color: C.textSec,
+                                                                background: '#E4E6EB',
+                                                            }}
+                                                        >
+                                                            Muted
+                                                        </span>
+                                                    );
+                                                })()}
                                             </div>
 
                                             {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
@@ -1590,6 +1642,136 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     }}
                                 >
                                     Cancel
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })()}
+                {showMutedManager && (() => {
+                    const mutedTargets = listMutedNotificationTargets(mutedTypeKeys);
+                    return (
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Muted Notifications"
+                            data-testid="notif-muted-manager-sheet"
+                            onClick={() => setShowMutedManager(false)}
+                            style={{
+                                position: 'fixed',
+                                inset: 0,
+                                zIndex: 10050,
+                                background: 'rgba(0, 0, 0, 0.5)',
+                                display: 'flex',
+                                alignItems: 'flex-end',
+                                justifyContent: 'center',
+                                padding: 12,
+                            }}
+                        >
+                            <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                    width: '100%',
+                                    maxWidth: 480,
+                                    maxHeight: '75vh',
+                                    overflowY: 'auto',
+                                    background: C.card,
+                                    borderRadius: 16,
+                                    padding: '16px 14px 14px',
+                                    boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
+                                }}
+                            >
+                                <div style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    padding: '0 6px 12px',
+                                    borderBottom: `1px solid ${C.border}`,
+                                    marginBottom: 10,
+                                }}>
+                                    <div>
+                                        <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Muted Notifications</div>
+                                        <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>
+                                            Turn Any Category Back On At Any Time.
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        aria-label="Close Muted Notifications"
+                                        onClick={() => setShowMutedManager(false)}
+                                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex' }}
+                                    >
+                                        <X size={18} color={C.textSec} />
+                                    </button>
+                                </div>
+
+                                {mutedTargets.length === 0 ? (
+                                    <div style={{ padding: '18px 8px', textAlign: 'center', color: C.textSec, fontSize: 14 }}>
+                                        No Notification Types Are Muted.
+                                    </div>
+                                ) : (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        {mutedTargets.map((target) => {
+                                            const busy = mutingTypeKey === target.key;
+                                            return (
+                                                <div
+                                                    key={target.key}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'space-between',
+                                                        gap: 12,
+                                                        padding: '10px 10px',
+                                                        borderRadius: 10,
+                                                        background: '#F0F2F5',
+                                                    }}
+                                                >
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>{target.label}</div>
+                                                        {target.desc && (
+                                                            <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>{target.desc}</div>
+                                                        )}
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        disabled={busy}
+                                                        onClick={() => handleToggleNotificationType(target, true)}
+                                                        style={{
+                                                            flexShrink: 0,
+                                                            padding: '7px 12px',
+                                                            borderRadius: 8,
+                                                            border: 'none',
+                                                            background: C.blue,
+                                                            color: '#FFFFFF',
+                                                            fontSize: 13,
+                                                            fontWeight: 600,
+                                                            cursor: busy ? 'wait' : 'pointer',
+                                                        }}
+                                                    >
+                                                        Turn On
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowMutedManager(false)}
+                                    style={{
+                                        width: '100%',
+                                        marginTop: 12,
+                                        padding: '11px 12px',
+                                        borderRadius: 10,
+                                        border: 'none',
+                                        background: '#E4E6EB',
+                                        color: C.text,
+                                        fontSize: 15,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Done
                                 </button>
                             </div>
                         </div>

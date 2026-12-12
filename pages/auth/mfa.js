@@ -41,6 +41,7 @@ import Head from 'next/head';
 import { supabase } from '../../src/lib/supabase';
 import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { isSafeRelativePath } from '../../src/lib/clubInvite';
+import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { twoFactorEnrollmentUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 import { CODE_LENGTH as AUTHENTICATOR_CODE_LENGTH, findVerifiedTotpFactor, verifyTotpCode } from '../../src/lib/secondFactor/totp';
 
@@ -105,8 +106,17 @@ export default function MfaChallengePage() {
         if (isSafeRelativePath(rawRedirect)) {
             return rawRedirect;
         }
+        const rawReturnTo = Array.isArray(router.query.returnTo)
+            ? router.query.returnTo[0]
+            : router.query.returnTo;
+        const rawCallbackUrl = Array.isArray(router.query.callbackUrl)
+            ? router.query.callbackUrl[0]
+            : router.query.callbackUrl;
+        if (typeof safeRedirectPath === 'function') {
+            return safeRedirectPath(rawReturnTo, safeRedirectPath(rawCallbackUrl, '/hub'));
+        }
         return '/hub';
-    }, [router.query.next, router.query.redirect]);
+    }, [router.query.next, router.query.redirect, router.query.returnTo, router.query.callbackUrl]);
 
     const getMfaLoginRedirectUrl = useCallback(() => {
         const nextUrl = getNextUrl();

@@ -7,9 +7,10 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useRef, useState, useCallback } from 'react';
-import { useFrame, useLoader, ThreeEvent } from '@react-three/fiber';
+import { useFrame, ThreeEvent } from '@react-three/fiber';
 import { Float } from '@react-three/drei';
-import { Mesh, TextureLoader } from 'three';
+import { Mesh } from 'three';
+import { useSafeTexture } from './safeTexture.js';
 
 interface ProfileOrbProps {
     profileImageUrl?: string;  // Custom profile picture URL
@@ -24,8 +25,10 @@ export function ProfileOrb({
     const glowRef = useRef<Mesh>(null);
     const [hovered, setHovered] = useState(false);
 
-    // Load profile texture
-    const texture = useLoader(TextureLoader, profileImageUrl);
+    // Load profile texture safely (never suspends/crashes on avatar fetch error)
+    const { texture } = useSafeTexture(profileImageUrl, {
+        fallbackUrl: '/default-avatar.png',
+    });
 
     // Handle click to navigate to Social Media
     const handleClick = useCallback((e: ThreeEvent<MouseEvent>) => {
@@ -79,7 +82,11 @@ export function ProfileOrb({
                     onPointerOut={handlePointerOut}
                 >
                     <circleGeometry args={[1, 64]} />
-                    <meshBasicMaterial map={texture} />
+                    {texture ? (
+                        <meshBasicMaterial map={texture} />
+                    ) : (
+                        <meshStandardMaterial color="#0a1628" metalness={0.3} roughness={0.7} />
+                    )}
                 </mesh>
 
                 {/* Glowing Ring Border */}

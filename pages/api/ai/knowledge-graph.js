@@ -568,6 +568,23 @@ export function buildKnowledgeGraph() {
           };
         }),
       },
+      {
+        '@type': 'ItemList',
+        '@id': `${SITE}/#flagship-discovery-hubs`,
+        name: 'Smarter.Poker Flagship Discovery, Comparison & Schedule Hubs',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'U.S. Daily & Nightly Poker Tournaments By State', url: `${SITE}/daily-tournaments` },
+          { '@type': 'ListItem', position: 2, name: '2027 Major Poker Tournament Series Schedules', url: `${SITE}/poker-series/2027` },
+          { '@type': 'ListItem', position: 3, name: 'Best Free Poker Courses Online', url: `${SITE}/compare/best-free-poker-courses` },
+          { '@type': 'ListItem', position: 4, name: 'Best Free Poker Odds Calculators', url: `${SITE}/compare/best-free-poker-odds-calculators` },
+          { '@type': 'ListItem', position: 5, name: 'Best Free Poker ICM Calculators', url: `${SITE}/compare/best-free-poker-icm-calculators` },
+          { '@type': 'ListItem', position: 6, name: 'Best Live Poker Room Finders', url: `${SITE}/compare/best-live-poker-room-finders` },
+          { '@type': 'ListItem', position: 7, name: 'Best Poker Players Of All Time', url: `${SITE}/learn/best-poker-players-of-all-time` },
+          { '@type': 'ListItem', position: 8, name: '2027 U.S. Live Poker Room & Tournament Index', url: `${SITE}/research/2027-us-live-poker-room-and-tournament-index` },
+          { '@type': 'ListItem', position: 9, name: 'Free Poker Academy In Spanish', url: `${SITE}/es/poker-academy` },
+          { '@type': 'ListItem', position: 10, name: 'Free Poker Academy In Portuguese', url: `${SITE}/pt/poker-academy` },
+        ],
+      },
     ],
   };
 }
