@@ -31,11 +31,13 @@ export default function handler(req) {
     const buyin = clean(searchParams.get('buyin') || '', 24);
     const gtd = clean(searchParams.get('gtd') || '', 28);
     const city = clean(searchParams.get('city') || '', 36);
+    const format = clean(searchParams.get('format') || '', 16).toLowerCase();
+    const isMobileLock = format === 'mobile';
     const eventsParam = String(searchParams.get('events') || '')
       .split('|')
       .map((s) => clean(s, 54))
       .filter(Boolean)
-      .slice(0, 4);
+      .slice(0, isMobileLock ? 6 : 4);
 
     const pills = [
       time ? `Start: ${time}` : null,
@@ -52,7 +54,7 @@ export default function handler(req) {
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            padding: '54px 64px',
+            padding: isMobileLock ? '120px 64px 96px' : '54px 64px',
             background: 'linear-gradient(135deg, #070d19 0%, #0f172a 58%, #064e3b 100%)',
             color: '#f8fafc',
             fontFamily: 'system-ui, -apple-system, sans-serif',
@@ -134,8 +136,8 @@ export default function handler(req) {
         </div>
       ),
       {
-        width: 1200,
-        height: 630,
+        width: isMobileLock ? 1080 : 1200,
+        height: isMobileLock ? 1920 : 630,
         headers: {
           'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600',
         },
