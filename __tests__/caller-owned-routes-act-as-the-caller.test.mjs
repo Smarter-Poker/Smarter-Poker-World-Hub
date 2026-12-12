@@ -155,6 +155,13 @@ async function run(route, { method = 'GET', body, query = {} } = {}) {
 }
 
 const CASES = [
+  // 2026-12-11 (security wave 2): the last caller-owned routes from the W3-A
+  // backlog. Policies and column grants read the same day (profiles: SELECT
+  // and UPDATE of hendon_* / display_name / username for authenticated, own
+  // row on UPDATE; academy_*: SELECT user_id = auth.uid()).
+  ['pages/api/hendonmob/sync.js', { method: 'GET' }, ['profiles']],
+  ['pages/api/training/drill-pack.js', { method: 'POST', body: { gameId: 'cash-002' } }, ['profiles']],
+  ['pages/api/training/academy/assessment.js', { method: 'GET', query: { type: 'warmup', targetId: 'mistake-vault' } }, ['academy_enrollments', 'academy_review_queue', 'academy_lesson_progress']],
   ['pages/api/notifications/mark-read.js', { method: 'POST', body: {} }, ['notifications']],
   ['pages/api/notifications/mark-seen.js', { method: 'POST', body: {} }, ['notifications']],
   ['pages/api/notifications/delete.js', { method: 'POST', body: { id: SESSION } }, ['notifications']],

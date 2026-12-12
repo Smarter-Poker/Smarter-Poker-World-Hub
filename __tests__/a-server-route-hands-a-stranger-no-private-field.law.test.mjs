@@ -64,7 +64,6 @@ const REVIEWED = {
   'pages/api/diamonds/spend.js': "SELF: the caller's own balance",
   'pages/api/geeves/start-conversation.js': "SELF: greets the caller in their own conversation",
   'pages/api/health/header.js': 'reads a fixed test account; returns only whether the read worked',
-  'pages/api/hendonmob/sync.js': "SELF: the caller's own name, never returned or published",
   'pages/api/horses/anti-abuse.js': 'STAFF: withOperatorRoute players.read',
   'pages/api/horses/club-arena-admin.js': 'STAFF: withOperatorRoute clubs.read / clubs.write',
   'pages/api/horses/economy-stats.js': 'STAFF: withOperatorRoute money.read',

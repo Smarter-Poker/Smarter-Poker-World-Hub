@@ -383,6 +383,8 @@ function loadAcademyApi(rel) {
   const mod = { exports: {} };
   const localRequire = (spec) => {
     if (spec === './progress.js') return { loadAcademyProgressSnapshot: async () => ({}) };
+    // Tests pass deps.supabase; the caller-token client is never built here.
+    if (spec.includes('server/callerSupabase')) return { callerSupabase: () => { throw new Error('unmocked caller client'); } };
     if (spec.includes('supabaseServerClient')) return { createClient: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
     if (spec.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
