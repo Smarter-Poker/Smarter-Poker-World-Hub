@@ -27,6 +27,11 @@
 // failed fetch can never read as "everything was removed". No token, key or
 // secret is ever placed in an item, an event, a log line or a response.
 
+import { alertEventKey, withDestination } from '../operationalAlerts.mjs';
+
+export const COVERAGE_GAP_ALERT_SOURCE = 'worldhub.provider-account-watch';
+export const COVERAGE_GAP_ALERT_NAME = 'ProviderAccountWatchCoverageGap';
+
 export const REPOS = [
   'Smarter-Poker/Smarter-Poker-World-Hub',
   'Smarter-Poker/smarter-poker-commander',
@@ -293,6 +298,80 @@ export async function supabaseRpc({ url, key, fetchImpl = globalThis.fetch }, fn
   return res.json();
 }
 
+export function providerForEndpoint(label) {
+  const clean = String(label || '').toLowerCase();
+  if (clean.startsWith('github:')) return 'github';
+  if (clean.startsWith('vercel:')) return 'vercel';
+  if (clean.startsWith('supabase:')) return 'supabase';
+  return 'unknown';
+}
+
+export function isProviderConfigured(provider, env = {}) {
+  if (provider === 'github') return Boolean(String(env.GH_PAT || env.GITHUB_TOKEN || '').trim());
+  if (provider === 'vercel') return Boolean(String(env.VERCEL_TOKEN || '').trim());
+  if (provider === 'supabase') return Boolean(String(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || env.SUPABASE_ACCESS_TOKEN || '').trim());
+  return false;
+}
+
+/**
+ * Build deduplicated Production Alerts whenever a CONFIGURED provider returns
+ * HTTP 401 or 403 on one or more watched endpoints so blind spots never go
+ * silent. Grouped by (provider, http_status) and deduplicated per UTC day +
+ * exact failing endpoint set. Never includes tokens, keys, or secrets.
+ */
+export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } = {}) {
+  const endpoints = coverage?.endpoints && typeof coverage.endpoints === 'object' ? coverage.endpoints : {};
+  const gaps = coverage?.gaps && typeof coverage.gaps === 'object' ? coverage.gaps : {};
+  const grouped = new Map();
+
+  for (const [label, status] of Object.entries(endpoints)) {
+    if (status !== 401 && status !== 403) continue;
+    const provider = providerForEndpoint(label);
+    if (!isProviderConfigured(provider, env)) continue;
+    const groupKey = `${provider}:${status}`;
+    if (!grouped.has(groupKey)) grouped.set(groupKey, { provider, status, endpoints: [] });
+    grouped.get(groupKey).endpoints.push(label);
+  }
+
+  const utcDay = new Date(now).toISOString().slice(0, 10);
+  const alerts = [];
+  for (const { provider, status, endpoints: failing } of grouped.values()) {
+    const sortedEndpoints = [...failing].sort();
+    const providerGaps = Object.fromEntries(
+      Object.entries(gaps)
+        .filter(([k]) => k.startsWith(`${provider}:`))
+        .sort(([a], [b]) => a.localeCompare(b))
+    );
+    const eventKey = alertEventKey({
+      source: COVERAGE_GAP_ALERT_SOURCE,
+      alertname: COVERAGE_GAP_ALERT_NAME,
+      provider,
+      http_status: status,
+      endpoints: sortedEndpoints,
+      day: utcDay,
+    });
+    alerts.push({
+      source: COVERAGE_GAP_ALERT_SOURCE,
+      event_key: eventKey,
+      alertname: COVERAGE_GAP_ALERT_NAME,
+      status: 'firing',
+      severity: status === 401 ? 'critical' : 'warning',
+      payload: withDestination({
+        summary: `Provider account watch received HTTP ${status} from configured ${provider} credential on ${sortedEndpoints.length} endpoint(s)`,
+        provider,
+        http_status: status,
+        endpoint_count: sortedEndpoints.length,
+        endpoints: sortedEndpoints.slice(0, 30),
+        gaps: providerGaps,
+        next_step: status === 401
+          ? `Rotate or repair the expired/revoked ${provider} token in Vercel hub-vanguard env and re-run /api/internal/provider-account-watch?trigger=on-demand.`
+          : `Grant the missing read-only scopes listed in gaps for the ${provider} credential so provider-account-watch has full visibility.`,
+      }),
+    });
+  }
+  return alerts;
+}
+
 export async function runProviderAccountWatch({ env = process.env, fetchImpl = globalThis.fetch, trigger = 'scheduled', now = Date.now() } = {}) {
   const coverage = newCoverage();
   const supabase = { url: String(env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').trim(), key: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(), fetchImpl };
@@ -320,5 +399,18 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
   const result = await supabaseRpc(supabase, 'fn_provider_account_observe', {
     p_trigger: trigger, p_items: items, p_events: events, p_coverage: coverage,
   });
-  return { result, coverage, observed: items.length, events: events.length };
+
+  // Emit deduplicated Production Alerts for any HTTP 401/403 blind spots on configured providers.
+  const gapAlerts = buildCoverageGapAlerts({ coverage, env, now });
+  const coverageAlerts = { attempted: gapAlerts.length, recorded: 0 };
+  if (gapAlerts.length > 0) {
+    try {
+      const ids = await supabaseRpc(supabase, 'fn_record_operational_alerts', { p_events: gapAlerts });
+      if (Array.isArray(ids)) coverageAlerts.recorded = ids.length;
+    } catch (alertErr) {
+      console.warn('[provider-account-watch] coverage gap alert could not be recorded:', String(alertErr?.message || alertErr).slice(0, 160));
+    }
+  }
+
+  return { result, coverage, observed: items.length, events: events.length, coverageAlerts };
 }

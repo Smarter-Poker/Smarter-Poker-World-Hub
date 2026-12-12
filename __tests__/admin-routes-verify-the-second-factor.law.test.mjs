@@ -23,7 +23,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,7 +48,6 @@ const TOMBSTONES = new Set([
   // Retired 2026-12-10 (lane WH-D5): a one-time content deletion tool nothing called.
   'pages/api/admin/emergency-cleanup.js',
   'pages/api/emergency/create-sports-table.js',
-  ...readdirSync(join(ROOT, 'pages/api/debug')).map((file) => `pages/api/debug/${file}`),
 ]);
 
 /**
@@ -60,8 +59,10 @@ const TOMBSTONES = new Set([
 const TWO_DOOR_OPERATOR_ROUTES = new Set(['pages/api/horses/generate-avatars.js']);
 
 function listFiles(dir) {
+  const abs = join(ROOT, dir);
+  if (!existsSync(abs)) return [];
   const out = [];
-  for (const entry of readdirSync(join(ROOT, dir))) {
+  for (const entry of readdirSync(abs)) {
     const rel = `${dir}/${entry}`;
     if (statSync(join(ROOT, rel)).isDirectory()) out.push(...listFiles(rel));
     else out.push(rel);
@@ -76,7 +77,8 @@ function wrapperImportPath(file) {
 }
 
 test('the guarded directories hold route files only, and enough of them that an empty listing cannot pass', () => {
-  assert.ok(ALL.length >= 85, `expected the admin, debug, emergency, horses and clawbot routes, found ${ALL.length}`);
+  assert.ok(ALL.length >= 72, `expected the admin, emergency, horses and clawbot routes, found ${ALL.length}`);
+  assert.equal(existsSync(join(ROOT, 'pages/api/debug')), false, 'pages/api/debug dead tombstones remain deleted');
   for (const file of ALL) assert.match(file, /\.(js|ts)$/, `${file} is a route file`);
   assert.ok(ALL.includes('pages/api/admin/execute-sql.js'));
   assert.ok(ALL.includes('pages/api/horses/mint.js'));
@@ -142,7 +144,7 @@ test('the two-door operator route sends every bearer through the operator door',
 });
 
 test('every allowlisted tombstone is still nothing but a 410', () => {
-  assert.ok(TOMBSTONES.size >= 15);
+  assert.ok(TOMBSTONES.size >= 3);
   for (const file of TOMBSTONES) {
     assert.ok(ALL.includes(file), `${file} is on the allowlist but no longer exists; remove the entry`);
     const source = read(file);

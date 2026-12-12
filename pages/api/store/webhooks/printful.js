@@ -1,6 +1,8 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { verifyWebhookTimestamp } from '../../../../src/lib/security/webhookReplay.mjs';
 const { restoreUuidFromExternalId } = require('../../../../src/lib/store/printfulFulfillment');
 
 export const config = {
@@ -8,16 +10,30 @@ export const config = {
 };
 
 const MAX_WEBHOOK_BYTES = 256 * 1024;
+const MAX_PROCESSED_EVENT_IDS = 50;
 
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY not configured');
+        const key = requireServiceRoleKey('store/webhooks/printful');
         _supabase = createClient(url, key);
     }
     return _supabase;
+}
+
+function derivePrintfulEventId(body, orderId, type) {
+    const explicit = clean(body?.id ?? body?.event_id ?? body?.data?.id, 128);
+    if (explicit) return `pf:${explicit}`;
+    const shipment = body?.data?.shipment || body?.shipment || {};
+    const basis = JSON.stringify({
+        type,
+        orderId,
+        created: body?.created ?? null,
+        shipmentId: shipment?.id ?? null,
+        tracking: shipment?.tracking_number ?? null,
+    });
+    return `pfh:${createHash('sha256').update(basis).digest('hex').slice(0, 32)}`;
 }
 
 function safeEqual(actual, expected) {
@@ -101,6 +117,15 @@ export default async function handler(req, res) {
         } catch (_) {
             return res.status(400).json({ success: false, error: 'Invalid JSON' });
         }
+
+        // Reject stale replays (>5 min) whenever a webhook timestamp header or event created timestamp is supplied
+        const suppliedTs = req.headers['x-pf-webhook-timestamp'] ?? body?.created;
+        if (suppliedTs !== undefined && suppliedTs !== null && suppliedTs !== '') {
+            const freshness = verifyWebhookTimestamp(suppliedTs);
+            if (!freshness.ok) {
+                return res.status(401).json({ success: false, error: 'Stale or invalid webhook timestamp' });
+            }
+        }
         const expectedStoreId = clean(process.env.PRINTFUL_STORE_ID, 64);
         const observedStoreId = clean(
             body.store
@@ -143,6 +168,15 @@ export default async function handler(req, res) {
         const existingMetadata = order.metadata && typeof order.metadata === 'object'
             ? order.metadata
             : {};
+        const printfulEventId = derivePrintfulEventId(body, orderId, type);
+        const priorEventIds = Array.isArray(existingMetadata.processed_printful_event_ids)
+            ? existingMetadata.processed_printful_event_ids
+            : [];
+        if (priorEventIds.includes(printfulEventId)) {
+            return res.status(200).json({ success: true, duplicate: true });
+        }
+        const processedEventIds = [...priorEventIds, printfulEventId].slice(-MAX_PROCESSED_EVENT_IDS);
+
         const now = new Date().toISOString();
         const shipment = body?.data?.shipment || body?.shipment || {};
         const update = {
@@ -153,6 +187,7 @@ export default async function handler(req, res) {
                 fulfillment_event: type,
                 fulfillment_event_at: now,
                 printful_order_id: clean(providerOrder?.id, 80) || existingMetadata.printful_order_id || null,
+                processed_printful_event_ids: processedEventIds,
             },
         };
 
@@ -214,6 +249,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({ success: true });
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         try { reportApiError(error, req); } catch (_) { /* best effort */ }
         console.warn('[printful-webhook] handler failed:', error?.message || error);
         if (!res.headersSent) return res.status(500).json({ success: false, error: 'Webhook handler failed' });

@@ -16,6 +16,8 @@ import { requireAuth } from '../../../src/lib/auth-middleware';
 import { IncomingForm } from 'formidable';
 import fs from 'fs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { validateUploadBuffer, stripImageExif } from '../../../src/lib/security/uploadValidation.mjs';
+import { uploadStoragePath } from './upload-url';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
@@ -79,10 +81,10 @@ export default async function handler(req, res) {
       }
 
       const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-      const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+      requireServiceRoleKey('social/upload');
 
-      if (!supabaseUrl || !serviceKey) {
-          return res.status(500).json({ success: false, error: 'Server configuration error' });
+      if (!supabaseUrl) {
+          return res.status(503).json({ success: false, error: 'Service Temporarily Unavailable' });
       }
 
 
@@ -113,48 +115,71 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'No file provided' });
           }
 
-          // Validate file type — use sniffMime to handle iOS empty/codec-suffixed types
-          const mimeType = sniffMime(file);
-          if (!ALLOWED_TYPES.includes(mimeType)) {
-              return res.status(400).json({ success: false, error: `File type not allowed: ${mimeType}` });
+          let uploadBuffer;
+          let verifiedMime;
+          let canonicalExt;
+          try {
+              // Validate file size early before reading bytes
+              if (file.size > MAX_FILE_SIZE) {
+                  return res.status(413).json({ success: false, error: `File too large (max ${MAX_FILE_SIZE / 1024 / 1024}MB)` });
+              }
+
+              const declaredMime = sniffMime(file);
+              const rawBuffer = fs.readFileSync(file.filepath);
+              const validation = validateUploadBuffer(rawBuffer, {
+                  declaredMime,
+                  fileName: file.originalFilename || '',
+                  allowedMimes: ALLOWED_TYPES,
+                  maxBytes: MAX_FILE_SIZE,
+              });
+              if (!validation.ok) {
+                  return res.status(validation.status || 400).json({
+                      success: false,
+                      code: validation.code,
+                      error: validation.error,
+                  });
+              }
+
+              verifiedMime = validation.mime;
+              canonicalExt = validation.ext;
+              const cleaned = await stripImageExif(rawBuffer, verifiedMime);
+              uploadBuffer = cleaned.buffer;
+          } finally {
+              try { fs.unlinkSync(file.filepath); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
           }
 
-          // Validate file size
-          if (file.size > MAX_FILE_SIZE) {
-              return res.status(400).json({ success: false, error: `File too large (max ${MAX_FILE_SIZE / 1024 / 1024}MB)` });
-          }
-
-          // Build storage path
-          // AUDIT-MAX-4 (2026-05-03): Date.now() + same filename collision
-          // hazard. See upload-url.js for the same fix. 6-char random suffix
-          // makes path collision-free.
-          const ext = file.originalFilename?.split('.').pop() || 'bin';
+          // Build storage path using the same strict folder allowlist as upload-url.js
           const timestamp = Date.now();
           const rand = Math.random().toString(36).slice(2, 8);
-          const safeName = (file.originalFilename || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
-          const pathParts = [folder, prefix, `${timestamp}_${rand}_${safeName}`].filter(Boolean);
-          const storagePath = pathParts.join('/');
-
-          // Read file buffer
-          const fileBuffer = fs.readFileSync(file.filepath);
+          const rawBase = (file.originalFilename || 'file').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'file';
+          const uniqueName = `${timestamp}_${rand}_${rawBase}.${canonicalExt}`;
+          const isVideo = verifiedMime.startsWith('video/');
+          const storagePath = uploadStoragePath({
+              bucket: BUCKET,
+              folder: folder || undefined,
+              isVideo,
+              isAudio: false,
+              userId: prefix,
+              uniqueName,
+          });
+          if (!storagePath) {
+              return res.status(400).json({ success: false, error: 'Upload Folder Not Allowed' });
+          }
 
           // Upload to Supabase Storage using service role (bypasses RLS).
           // upsert: true matches upload-url.js — protects against retries to the
           // same timestamped path (rare but possible on flaky networks).
           const { data, error: uploadError } = await getSupabase().storage
               .from(BUCKET)
-              .upload(storagePath, fileBuffer, {
-                  contentType: mimeType,
+              .upload(storagePath, uploadBuffer, {
+                  contentType: verifiedMime,
                   cacheControl: '31536000',
                   upsert: true,
               });
 
-          // Clean up temp file
-          try { fs.unlinkSync(file.filepath); } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
-
           if (uploadError) {
               console.warn('[Upload API] Storage upload error:', uploadError.message);
-              return res.status(500).json({ success: false, error: 'Upload failed: ' + uploadError.message });
+              return res.status(500).json({ success: false, error: 'Upload failed' });
           }
 
           // Get public URL
@@ -165,15 +190,13 @@ export default async function handler(req, res) {
               return res.status(500).json({ success: false, error: 'Failed to get public URL' });
           }
 
-          const isVideo = mimeType.startsWith('video/');
-
           return res.status(200).json({
               success: true,
               url: publicUrl,
               type: isVideo ? 'video' : 'photo',
               path: storagePath,
-              size: file.size,
-              mimeType,
+              size: uploadBuffer.length,
+              mimeType: verifiedMime,
           });
 
       } catch (err) {
