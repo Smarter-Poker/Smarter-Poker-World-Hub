@@ -281,16 +281,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2492,
-      "venue_name": "Hollywood Casino Bangor",
-      "city": "Bangor",
-      "state": "ME",
-      "pa_slug": "hollywood-bangor",
-      "pa_name": "Hollywood Casino Bangor",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/hollywood-bangor/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2032,
       "venue_name": "Horseshoe Casino Tunica",
       "city": "Robinsonville",
@@ -1918,6 +1908,96 @@
       "pa_slug": "warhorse-casino-omaha",
       "pa_name": "WarHorse Casino Omaha",
       "tournament_url": "https://www.pokeratlas.com/poker-room/warhorse-casino-omaha/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Rivers Casino Portsmouth",
+      "city": "Portsmouth",
+      "state": "VA",
+      "pa_slug": "rivers-casino-portsmouth",
+      "pa_name": "Rivers Casino Portsmouth",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/rivers-casino-portsmouth/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Caesars Virginia",
+      "city": "Danville",
+      "state": "VA",
+      "pa_slug": "caesars-virginia-danville",
+      "pa_name": "Caesars Virginia",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/caesars-virginia-danville/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Hard Rock Casino Rockford",
+      "city": "Rockford",
+      "state": "IL",
+      "pa_slug": "hard-rock-casino-rockford",
+      "pa_name": "Hard Rock Casino Rockford",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/hard-rock-casino-rockford/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Gila River Resorts Lone Butte",
+      "city": "Chandler",
+      "state": "AZ",
+      "pa_slug": "lone-butte-casino-chandler",
+      "pa_name": "Gila River Resorts Lone Butte",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/lone-butte-casino-chandler/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Tulalip Resort Casino",
+      "city": "Tulalip",
+      "state": "WA",
+      "pa_slug": "tulalip-resort-casino-tulalip",
+      "pa_name": "Tulalip Resort Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/tulalip-resort-casino-tulalip/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Muckleshoot Casino",
+      "city": "Auburn",
+      "state": "WA",
+      "pa_slug": "muckleshoot-casino-auburn",
+      "pa_name": "Muckleshoot Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/muckleshoot-casino-auburn/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Portland Meadows Poker Room",
+      "city": "Portland",
+      "state": "OR",
+      "pa_slug": "portland-meadows-portland",
+      "pa_name": "Portland Meadows Poker Room",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/portland-meadows-portland/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Coeur d'Alene Casino",
+      "city": "Worley",
+      "state": "ID",
+      "pa_slug": "coeur-dalene-casino-worley",
+      "pa_name": "Coeur d'Alene Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/coeur-dalene-casino-worley/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Emerald Princess Casino",
+      "city": "Brunswick",
+      "state": "GA",
+      "pa_slug": "emerald-princess-casino-brunswick",
+      "pa_name": "Emerald Princess Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/emerald-princess-casino-brunswick/tournaments",
       "match_score": 1.0
     }
   ],

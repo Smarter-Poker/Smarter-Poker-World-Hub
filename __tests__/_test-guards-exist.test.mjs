@@ -100,8 +100,10 @@ import './pnm-phase11-complete-platform.law.test.mjs';
 import './pnm-phase12-full-us-coverage.law.test.mjs';
 import './pnm-phase13-complete-platform.law.test.mjs';
 import './pnm-phase14-complete-platform.law.test.mjs';
+import './pnm-phase15-us-coverage-all-details.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
+import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -1571,6 +1573,7 @@ import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
 import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
 import './world-hub-phase18-us-tournaments-tours-series.law.test.mjs';
+import './world-hub-phase19-complete-us-series-tours.law.test.mjs';
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
@@ -1601,5 +1604,8 @@ test('every guard in __tests__ is reachable by CI', () => {
         orphans.join('\n  '),
     );
 });
+// Decoy credentials are refused with the normal 401 and alerted once per source per hour.
+import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
+import './independent-security-review.test.mjs';

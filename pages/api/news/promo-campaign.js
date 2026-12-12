@@ -33,6 +33,7 @@ import {
     verifyOperatorTestSignature,
 } from '../../../src/lib/promoCampaigns/dispatch.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -88,6 +89,8 @@ async function authorizeAdmin(req) {
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/promo-campaign')) return;
     res.setHeader('Cache-Control', 'private, no-store');
 
     if (!['GET', 'POST'].includes(req.method)) {

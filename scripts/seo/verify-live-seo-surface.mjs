@@ -1581,6 +1581,53 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 64. Phase 19: All 6 new 2027 U.S. major poker series hubs return 200 with EventSeries + FAQPage
+  {
+    const paths = [
+      '/poker-series/2027/wynn-millions-2027-schedule',
+      '/poker-series/2027/seminole-hard-rock-poker-open-2027-schedule',
+      '/poker-series/2027/borgata-poker-open-2027-schedule',
+      '/poker-series/2027/lodge-championship-series-2027-schedule',
+      '/poker-series/2027/pokergo-tour-2027-schedule',
+      '/poker-series/2027/napt-las-vegas-2027-schedule',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allSchema = bodies.every(
+      (b) => /"@type"\s*:\s*"EventSeries"/.test(b) && /"@type"\s*:\s*"FAQPage"/.test(b),
+    );
+    record(
+      'phase19-2027-expanded-series-hubs',
+      all200 && allSchema,
+      `statuses=${responses.map((r) => r.status).join(',')} schemaOk=${allSchema}`,
+    );
+  }
+
+  // 65. Phase 19: Unified /api/ai/series/us-calendar (poker_series + 12 2027 hubs) and /api/ai/tours return complete U.S. data
+  {
+    const [seriesRes, toursRes] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/series/us-calendar?limit=50`),
+      fetchImpl(`${origin}/api/ai/tours`),
+    ]);
+    const seriesJson = seriesRes.status === 200 ? await seriesRes.json().catch(() => ({})) : {};
+    const toursJson = toursRes.status === 200 ? await toursRes.json().catch(() => ({})) : {};
+    const ok =
+      seriesRes.status === 200 &&
+      Array.isArray(seriesJson.data) &&
+      seriesJson.data.length >= 25 &&
+      Array.isArray(seriesJson.planningHubs2027) &&
+      seriesJson.planningHubs2027.length >= 12 &&
+      toursRes.status === 200 &&
+      Array.isArray(toursJson.data) &&
+      toursJson.data.length >= 25;
+    record(
+      'phase19-ai-series-and-tours-apis',
+      ok,
+      `series=${seriesJson?.data?.length || 0} hubs2027=${seriesJson?.planningHubs2027?.length || 0} tours=${toursJson?.data?.length || 0}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

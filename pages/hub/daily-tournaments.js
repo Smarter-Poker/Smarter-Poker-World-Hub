@@ -717,10 +717,11 @@ export default function DailyTournaments() {
     const handleExportCsv = useCallback(() => {
         if (typeof window === 'undefined' || !Array.isArray(sortedTournaments) || sortedTournaments.length === 0) return;
         const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const header = ['Start Time', 'Venue', 'City', 'State', 'Tournament', 'Game', 'Buy-In', 'Guaranteed', 'Starting Stack', 'Level Minutes', 'Late Reg'];
+        const header = ['Start Time', 'Venue', 'City', 'State', 'Tournament', 'Game', 'Buy-In', 'Guaranteed', 'Bounty', 'Starting Stack', 'Level Minutes', 'Late Reg', 'Rebuy/Addon', 'Structure Sheet URL', 'Timezone'];
         const rows = sortedTournaments.slice(0, 1000).map((t) => [
             t.start_time, t.venue_name, t.city, t.state, t.tournament_name, t.game_type,
-            t.buy_in, t.guaranteed, t.starting_stack, t.level_duration_minutes, t.late_registration,
+            t.buy_in, t.guaranteed, t.bounty_amount, t.starting_stack, t.level_duration_minutes,
+            t.late_registration, t.rebuy_addon, t.structure_sheet_url, t.timezone || t.venue_timezone,
         ].map(esc).join(','));
         const csv = [header.map(esc).join(','), ...rows].join('\r\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

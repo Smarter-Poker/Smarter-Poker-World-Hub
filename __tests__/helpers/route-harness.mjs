@@ -65,8 +65,16 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
   // configured server, unless the suite supplies its own double.
   const keyDouble = imports.serviceRoleKey ? null
     : serviceRoleKeyDoubleFor(() => context.process && context.process.env);
+  const decoyDouble = imports.decoyCredentials ? null : {
+    refuseIfDecoy: async () => false,
+    presentsDecoy: async () => null,
+    requestAddress: () => '',
+  };
   await module.link((specifier) => {
-    const exports = imports[baseName(specifier)] || (baseName(specifier) === 'serviceRoleKey' ? keyDouble : undefined);
+    const name = baseName(specifier);
+    const exports = imports[name]
+      || (name === 'serviceRoleKey' ? keyDouble : undefined)
+      || (name === 'decoyCredentials' ? decoyDouble : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);

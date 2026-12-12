@@ -612,28 +612,32 @@ export default async function handler(req, res) {
           // (type / region / search / tour_code filters are applied above,
           // before the coordinate work, and allUpcoming is computed there too.)
 
-          // Attach upcoming series per tour
-          if (include_series === 'true') {
-              const seriesByTour = {};
-              allUpcoming.forEach(s => {
-                  if (!seriesByTour[s.tour]) seriesByTour[s.tour] = [];
-                  seriesByTour[s.tour].push(s);
-              });
+          // Compute upcoming series counts and attach upcoming_series_total on every tour
+          const seriesByTour = {};
+          const seriesCountByTour = {};
+          allUpcoming.forEach(s => {
+              if (!seriesByTour[s.tour]) seriesByTour[s.tour] = [];
+              seriesByTour[s.tour].push(s);
+              seriesCountByTour[s.tour] = (seriesCountByTour[s.tour] || 0) + 1;
+          });
 
-              tours = tours.map(tour => {
-                  const upcoming = seriesByTour[tour.tour_code] || [];
+          tours = tours.map(tour => {
+              const upcoming = seriesByTour[tour.tour_code] || [];
+              const fallbackStopCount = Array.isArray(tour.stops_2026) && tour.stops_2026.length > 0
+                  ? tour.stops_2026.length
+                  : (Array.isArray(tour.series_2026) ? tour.series_2026.length : 0);
+              const upcomingTotal = upcoming.length > 0 ? upcoming.length : fallbackStopCount;
+              if (include_series === 'true') {
                   return {
                       ...tour,
                       upcoming_series: upcoming.slice(0, 12),
-                      upcoming_series_total: upcoming.length,
+                      upcoming_series_total: upcomingTotal,
                   };
-              });
-          }
-
-          // Get summary stats
-          const seriesCountByTour = {};
-          allUpcoming.forEach(s => {
-              seriesCountByTour[s.tour] = (seriesCountByTour[s.tour] || 0) + 1;
+              }
+              return {
+                  ...tour,
+                  upcoming_series_total: upcomingTotal,
+              };
           });
 
           if (scheduleDegraded) {
