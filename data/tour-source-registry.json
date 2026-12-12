@@ -1753,7 +1753,7 @@
       "established": 2015,
       "notes": "Ultra high stakes. Usually 2-3 stops per year in exotic locations.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "VENETIAN": {
       "tour_code": "VENETIAN",
@@ -1813,7 +1813,7 @@
       ],
       "notes": "Year-round series. Partners with MSPT for Poker Bowl.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "WYNN": {
       "tour_code": "WYNN",
@@ -1850,7 +1850,7 @@
       ],
       "notes": "Premium venue. Hosts WPT Championship in December.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "BORGATA": {
       "tour_code": "BORGATA",
@@ -1892,7 +1892,7 @@
       ],
       "notes": "East coast premier destination. Multiple opens per year.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "SEMINOLE": {
       "tour_code": "SEMINOLE",
@@ -1979,7 +1979,7 @@
       ],
       "notes": "Florida powerhouse. Hollywood and Tampa locations.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "LODGE": {
       "tour_code": "LODGE",
@@ -2016,7 +2016,7 @@
       ],
       "notes": "Doug Polk owned. Growing Texas poker hub.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "COMMERCE": {
       "tour_code": "COMMERCE",
@@ -2053,7 +2053,7 @@
       ],
       "notes": "Largest card room in US. LAPC is premiere west coast event.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "BESTBET": {
       "tour_code": "BESTBET",
@@ -2089,7 +2089,7 @@
       ],
       "notes": "Florida regional. Annual Blizzard series.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "BAY_101": {
       "tour_code": "BAY_101",
@@ -2125,7 +2125,7 @@
       ],
       "notes": "Bay Area premier room. Former WPT Shooting Star host.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "ROUGHRIDER": {
       "tour_code": "ROUGHRIDER",
@@ -2472,8 +2472,8 @@
       ],
       "headquarters": "Isle of Man",
       "established": 2004,
-      "notes": "REMOVED — Non-US tour. PokerStars owned. Premier European tour.",
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "notes": "REMOVED \u2014 Non-US tour. PokerStars owned. Premier European tour.",
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "NAPT": {
       "tour_code": "NAPT",
@@ -2770,8 +2770,8 @@
       ],
       "headquarters": "Manila, Philippines",
       "established": 2008,
-      "notes": "REMOVED — Non-US tour. Asian circuit. Manila, Macau, Korea, Vietnam stops.",
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "notes": "REMOVED \u2014 Non-US tour. Asian circuit. Manila, Macau, Korea, Vietnam stops.",
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "HPT": {
       "tour_code": "HPT",
@@ -2799,7 +2799,7 @@
       "headquarters": "Minneapolis, MN",
       "established": 2005,
       "notes": "DEFUNCT 2019. Was a Midwest televised circuit tour.",
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "AUPT": {
       "tour_code": "AUPT",
@@ -2972,6 +2972,60 @@
         "US"
       ],
       "official_website": "https://www.pokeratlas.com/poker-tournaments"
+    },
+    "CSOP": {
+      "tour_code": "CSOP",
+      "tour_name": "Charity Series of Poker",
+      "tour_type": "charity",
+      "priority": 2,
+      "official_website": "https://charityseriesofpoker.org",
+      "source_urls": {
+        "primary": "https://charityseriesofpoker.org/events/",
+        "pokeratlas": "https://www.pokeratlas.com/poker-tournaments"
+      },
+      "scrape_config": {
+        "method": "aggregator"
+      },
+      "refresh_interval_days": 7,
+      "typical_buyins": {
+        "min": 200,
+        "max": 1000,
+        "main_event": 300
+      },
+      "regions": [
+        "US"
+      ],
+      "headquarters": "Las Vegas, NV",
+      "established": 2014,
+      "is_active": true,
+      "notes": "National US traveling charity poker tour with stops across NV, FL, TX, CA, and NY."
+    },
+    "PLON": {
+      "tour_code": "PLON",
+      "tour_name": "Poker League of Nations",
+      "tour_type": "regional",
+      "priority": 2,
+      "official_website": "https://pokerleagueofnations.com",
+      "source_urls": {
+        "primary": "https://pokerleagueofnations.com/events/",
+        "pokeratlas": "https://www.pokeratlas.com/poker-tournaments"
+      },
+      "scrape_config": {
+        "method": "aggregator"
+      },
+      "refresh_interval_days": 7,
+      "typical_buyins": {
+        "min": 150,
+        "max": 600,
+        "main_event": 300
+      },
+      "regions": [
+        "US"
+      ],
+      "headquarters": "Las Vegas, NV",
+      "established": 2017,
+      "is_active": true,
+      "notes": "Active US traveling women's poker tour partnering with major casino series across NV, FL, TX, and CA."
     }
   },
   "aggregator_sources": {
