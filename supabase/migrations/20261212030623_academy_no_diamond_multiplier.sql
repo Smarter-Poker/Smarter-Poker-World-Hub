@@ -41,6 +41,15 @@ BEGIN
   END IF;
 END $pre$;
 
+DO $$
+DECLARE
+  v_md5 text := md5(pg_get_functiondef('public.award_diamonds_v2(uuid,text,text,text,jsonb)'::regprocedure));
+BEGIN
+  IF v_md5 IS DISTINCT FROM '10c92eb9b53e9199ef25613b240d063d' THEN
+    RAISE EXCEPTION 'public.award_diamonds_v2 installed body changed (md5=%), refusing blind replace', v_md5;
+  END IF;
+END $$;
+
 -- 2. THE CHANGE
 CREATE OR REPLACE FUNCTION public.award_diamonds_v2(p_user_id uuid, p_action_key text, p_reference_id text DEFAULT NULL::text, p_target_id text DEFAULT NULL::text, p_metadata jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
