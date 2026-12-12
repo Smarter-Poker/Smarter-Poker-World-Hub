@@ -7,6 +7,7 @@
  * hours tracked, freeroll progress, and active self-exclusion status.
  * Always sets Cache-Control: private, no-store, max-age=0.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -19,7 +20,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('social/player-club-rewards');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -109,6 +110,7 @@ export default async function handler(req, res) {
       updated_at: new Date().toISOString(),
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch { /* non-fatal */ }
     return res.status(500).json({ success: false, error: 'Failed to load club rewards' });
   }

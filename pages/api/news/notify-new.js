@@ -36,6 +36,7 @@
  * SAFETY: credentials required in every environment (no NODE_ENV escape
  * hatch), hard recipient cap, chunked sends, and structured logging.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendPushNotification, getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
@@ -47,7 +48,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('news/notify-new');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -408,6 +409,7 @@ export default async function handler(req, res) {
           skipped
       });
   } catch (error) {
+      if (sendServiceKeyMissing(res, error)) return;
       try { reportApiError(error, req); } catch (_e) { /* noop */ }
       console.warn('[News Push] Error:', error?.message || error);
       return res.status(500).json({ success: false, error: 'Push notification run failed' });

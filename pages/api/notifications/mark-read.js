@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -11,7 +12,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('notifications/mark-read');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -21,6 +22,7 @@ export default async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.write)) return;
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+    res.setHeader('Cache-Control', 'private, no-store');
 
     // PERF-FIX: Local HMAC JWT validation — eliminates ~1.5s GoTrue network round-trip
     const { user } = await getServerUserWithFallback(req, getSupabase());
@@ -68,11 +70,13 @@ export default async function handler(req, res) {
       return res.json({ success: true });
 
     } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       console.warn('[mark-read]', err);
       return res.status(500).json({ error: 'Failed to mark notifications' });
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

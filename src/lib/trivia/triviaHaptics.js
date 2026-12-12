@@ -15,6 +15,12 @@ import { isMuted } from './triviaAudio.js';
 
 export const TRIVIA_SETTINGS_STORAGE_KEY = 'trivia_settings';
 
+export const HAPTIC_INTENSITY_SCALES = Object.freeze({
+    low: 0.55,
+    medium: 1.0,
+    high: 1.45,
+});
+
 export const HAPTIC_PATTERNS = Object.freeze({
     tap: 10,
     lock: [18, 45, 28],
@@ -72,17 +78,63 @@ export function isHapticsAllowed() {
     }
 }
 
+function normalizeIntensity(value) {
+    return value === 'low' || value === 'medium' || value === 'high' ? value : 'medium';
+}
+
+export function getHapticIntensity() {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+        return 'medium';
+    }
+    try {
+        const raw = localStorage.getItem(TRIVIA_SETTINGS_STORAGE_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && typeof parsed.intensity === 'string') {
+                return normalizeIntensity(parsed.intensity);
+            }
+        }
+        const rawPrefs = localStorage.getItem('sp-trivia-prefs');
+        if (rawPrefs) {
+            const parsedPrefs = JSON.parse(rawPrefs);
+            if (parsedPrefs && typeof parsedPrefs === 'object' && typeof parsedPrefs.intensity === 'string') {
+                return normalizeIntensity(parsedPrefs.intensity);
+            }
+        }
+    } catch {
+        // Ignore storage errors and fall back to default medium intensity.
+    }
+    return 'medium';
+}
+
+export function getHapticIntensityScale() {
+    return HAPTIC_INTENSITY_SCALES[getHapticIntensity()] ?? 1.0;
+}
+
+export function scaleHapticPattern(pattern, intensity = getHapticIntensity()) {
+    const scale = HAPTIC_INTENSITY_SCALES[normalizeIntensity(intensity)] ?? 1.0;
+    if (scale === 1.0) return pattern;
+    if (typeof pattern === 'number') {
+        return Math.max(1, Math.round(pattern * scale));
+    }
+    if (Array.isArray(pattern)) {
+        return pattern.map((ms, idx) => (idx % 2 === 0 ? Math.max(1, Math.round(ms * scale)) : ms));
+    }
+    return pattern;
+}
+
 /**
  * Triggers a named Trivia haptic pattern when allowed; safely no-ops otherwise.
  *
- * @param {'tap' | 'correct' | 'wrong' | 'wheel'} [kind='tap']
+ * @param {'tap' | 'lock' | 'deal' | 'correct' | 'streak' | 'wrong' | 'wheel'} [kind='tap']
  * @returns {boolean} true if navigator.vibrate was invoked
  */
 export function triggerTriviaHaptic(kind = 'tap') {
     if (!isHapticsAllowed()) return false;
-    const pattern = Object.prototype.hasOwnProperty.call(HAPTIC_PATTERNS, kind)
+    const basePattern = Object.prototype.hasOwnProperty.call(HAPTIC_PATTERNS, kind)
         ? HAPTIC_PATTERNS[kind]
         : HAPTIC_PATTERNS.tap;
+    const pattern = scaleHapticPattern(basePattern);
     try {
         navigator.vibrate(pattern);
         return true;

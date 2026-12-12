@@ -18,6 +18,7 @@ import { supabase } from '../../src/lib/supabase';
 const DevicesModal = dynamic(() => import('../../src/components/settings/modals/DevicesModal'), { ssr: false });
 const DeleteAccountModal = dynamic(() => import('../../src/components/settings/modals/DeleteAccountModal'), { ssr: false });
 const TwoFactorAuthModal = dynamic(() => import('../../src/components/settings/modals/TwoFactorAuthModal'), { ssr: false });
+const AuthenticatorAppModal = dynamic(() => import('../../src/components/settings/modals/AuthenticatorAppModal'), { ssr: false });
 const CustomAvatarBuilder = dynamic(() => import('../../src/components/avatars/CustomAvatarBuilder'), { ssr: false });
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getCustomAvatarGallery } from '../../src/services/avatar-service';
@@ -36,6 +37,7 @@ import { broadcastSyncDebounced, listenBroadcast, BROADCAST_TAB_ID } from '../..
 import { getBlockedUsers, unblockUser } from '../../src/services/privacy-service';
 import styles from '../../src/components/settings/settingsStyles';
 import PushNotificationToggle from '../../src/components/notifications/PushNotificationToggle';
+import SignInDevicesCard from '../../src/components/settings/SignInDevicesCard';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 import {
     readRailOptIn,
@@ -172,6 +174,7 @@ export default function SettingsPage() {
     const [loadingAvatars, setLoadingAvatars] = useState(true);
 
     const [showDevicesModal, setShowDevicesModal] = useState(false);
+    const [openSignOutEverywhere, setOpenSignOutEverywhere] = useState(false);
     const [connectedDevices, setConnectedDevices] = useState([]);
     const [loadingMFA, setLoadingMFA] = useState(false);
 
@@ -183,6 +186,12 @@ export default function SettingsPage() {
     // Settings page was down, not just the 2FA card.
     const [show2FAModal, setShow2FAModal] = useState(false);
     const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+    // [2026-12-11, wave 2] The two second factors, each on or off: the texted
+    // code and the authenticator app. `twoFactorEnabled` stays "any factor on"
+    // (the enrolment return path below waits on it).
+    const [smsFactorOn, setSmsFactorOn] = useState(false);
+    const [authenticatorOn, setAuthenticatorOn] = useState(false);
+    const [showAuthenticatorModal, setShowAuthenticatorModal] = useState(false);
     const [verificationCode, setVerificationCode] = useState('');
     const [backupCodes, setBackupCodes] = useState([]);
     const [backupCodesCopied, setBackupCodesCopied] = useState(false);
@@ -336,6 +345,12 @@ export default function SettingsPage() {
         if (sectionParam && validSections.includes(sectionParam)) {
             setActiveSection(sectionParam);
         }
+        // "Not You? Sign Out Everywhere" from a new-sign-in notice: open the
+        // confirmation on the Account tab. It never signs out by itself.
+        if (params.get('protect') === 'sign-out-everywhere') {
+            setActiveSection('account');
+            setOpenSignOutEverywhere(true);
+        }
     }, []);
 
     // Update URL when section changes (without page reload)
@@ -343,6 +358,9 @@ export default function SettingsPage() {
         if (typeof window === 'undefined') return;
         const url = new URL(window.location.href);
         url.searchParams.set('section', activeSection);
+        // The notice's one-time "open the Sign Out Everywhere confirmation"
+        // flag is read on mount; a refresh must not reopen it.
+        url.searchParams.delete('protect');
         window.history.replaceState({}, '', url.toString());
     }, [activeSection]);
 
@@ -556,7 +574,13 @@ export default function SettingsPage() {
                 });
                 if (!res.ok || cancelled) return;
                 const json = await res.json().catch(() => ({}));
-                if (!cancelled) setTwoFactorEnabled(json?.mfaEnabled === true);
+                if (cancelled) return;
+                const on = json?.mfaEnabled === true;
+                const methods = json?.methods && typeof json.methods === 'object' ? json.methods : null;
+                setTwoFactorEnabled(on);
+                // An older response without `methods` means the text code.
+                setSmsFactorOn(on && (methods ? methods.sms === true : true));
+                setAuthenticatorOn(on && methods?.authenticator === true);
             } catch (err) {
                 console.warn('[Settings] 2FA status check failed:', err?.message || err);
             }
@@ -1357,16 +1381,31 @@ export default function SettingsPage() {
                                         </div>
                                     )}
                                     <button
+                                        onClick={() => setShowAuthenticatorModal(true)}
+                                        style={styles.secondaryButton}
+                                        aria-haspopup="dialog"
+                                        data-testid="authenticator-app-button"
+                                    >
+                                        {authenticatorOn
+                                            ? 'Authenticator App - On'
+                                            : 'Turn On Authenticator App'}
+                                    </button>
+                                    <div style={{ margin: '-4px 0 12px', fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
+                                        {authenticatorOn
+                                            ? 'A code from the app on your phone confirms sign-ins and sensitive actions. It is asked for first.'
+                                            : 'The strongest second factor: a 6 digit code from an app on your phone. It cannot be moved to another SIM.'}
+                                    </div>
+                                    <button
                                         onClick={() => setShow2FAModal(true)}
                                         style={styles.secondaryButton}
                                         aria-haspopup="dialog"
                                     >
-                                        {twoFactorEnabled
-                                            ? 'Two-Factor Authentication - On'
-                                            : 'Turn On Two-Factor Authentication'}
+                                        {smsFactorOn
+                                            ? 'Text Message Code - On'
+                                            : 'Turn On Text Message Code'}
                                     </button>
                                     <div style={{ margin: '-4px 0 12px', fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
-                                        {twoFactorEnabled
+                                        {smsFactorOn
                                             ? 'We text you a code when something sensitive needs confirming. Confirm once and this device stays trusted for 30 days.'
                                             : 'Adds a texted code to sign-ins and sensitive actions. One code keeps this device trusted for 30 days.'}
                                     </div>
@@ -1400,6 +1439,13 @@ export default function SettingsPage() {
                                         Connected Devices
                                     </button>
                                 </div>
+
+                                {user?.id && (
+                                    <SignInDevicesCard
+                                        openConfirm={openSignOutEverywhere}
+                                        onSignedOutEverywhere={handleLogout}
+                                    />
+                                )}
                             </div>
                         )}
 
@@ -2567,13 +2613,30 @@ export default function SettingsPage() {
                 />
             )}
 
+            {/* Authenticator App Modal (TOTP, 2026-12-11) */}
+            {showAuthenticatorModal && (
+                <AuthenticatorAppModal
+                    enabled={authenticatorOn}
+                    onClose={() => setShowAuthenticatorModal(false)}
+                    onChanged={(on, info) => {
+                        setAuthenticatorOn(on);
+                        if (on) setTwoFactorEnabled(true);
+                        else if (info?.twoFactorOff) { setTwoFactorEnabled(false); setSmsFactorOn(false); }
+                    }}
+                />
+            )}
+
             {/* Two-Factor Authentication Modal (SMS) */}
             {show2FAModal && (
                 <TwoFactorAuthModal
                     show2FAModal={show2FAModal}
                     setShow2FAModal={setShow2FAModal}
-                    twoFactorEnabled={twoFactorEnabled}
-                    setTwoFactorEnabled={setTwoFactorEnabled}
+                    twoFactorEnabled={smsFactorOn}
+                    setTwoFactorEnabled={(on) => {
+                        setSmsFactorOn(on === true);
+                        // Two-factor stays on while the authenticator app is.
+                        setTwoFactorEnabled(on === true || authenticatorOn);
+                    }}
                     verificationCode={verificationCode}
                     setVerificationCode={setVerificationCode}
                     backupCodes={backupCodes}

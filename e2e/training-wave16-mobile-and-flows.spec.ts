@@ -12,6 +12,8 @@ const BASE_URL = (process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000').re
 const BASE_ORIGIN = new URL(BASE_URL).origin;
 const MOBILE_VIEWPORT = { width: 375, height: 812 };
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 type PageMonitors = {
   pageErrors: string[];
   unauthorized: string[];
@@ -53,11 +55,15 @@ test.describe('Wave 16 Mobile Device Gate & Training Flows', () => {
     const monitors = attachPageMonitors(page);
 
     await page.goto(`${BASE_URL}/hub/training`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-training-workspace-dock="true"]').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-training-daily-warmup="true"]').first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(500);
-
     await assertNoHorizontalOverflow(page, '/hub/training');
+
+    await page.goto(`${BASE_URL}/hub/training?tab=tools`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-training-workspace-dock="true"]').first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+
+    await assertNoHorizontalOverflow(page, '/hub/training?tab=tools');
     expect(monitors.pageErrors, 'uncaught page errors on /hub/training').toEqual([]);
     expect(monitors.unauthorized, 'unexpected signed-out 401 requests on /hub/training').toEqual([]);
   });
@@ -67,8 +73,9 @@ test.describe('Wave 16 Mobile Device Gate & Training Flows', () => {
     const monitors = attachPageMonitors(page);
 
     await page.goto(`${BASE_URL}/hub/training/spot-lab`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-runout-texture-filters="true"]').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-spot-lab-eqr-strip="true"]').first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('tab', { name: /52-Card Runout Shift Matrix/i }).click();
+    await expect(page.locator('[data-runout-texture-filters="true"]').first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(500);
 
     await assertNoHorizontalOverflow(page, '/hub/training/spot-lab');

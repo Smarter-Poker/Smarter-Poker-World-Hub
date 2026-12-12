@@ -351,6 +351,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const [sharePosted, setSharePosted] = useState(false);
   const initialFollowerCount = data?.page?.follower_count || 0;
   const [isFollowing, setIsFollowing] = useState(false);
+  // A Home Game follow waits for the host's approval in Commander (F6b).
+  const [followPending, setFollowPending] = useState(false);
   const [followerCount, setFollowerCount] = useState(initialFollowerCount);
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState('');
@@ -470,6 +472,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
         const json = await resp.json();
         if (cancelled) return;
         if (typeof json.is_following === 'boolean') setIsFollowing(json.is_following);
+        setFollowPending(json.pending === true);
         if (typeof json.follower_count === 'number') setFollowerCount(json.follower_count);
       } catch {
         /* non-fatal */
@@ -507,21 +510,27 @@ export default function PublicHomeGamePage({ data, serverError }) {
     setFollowError('');
 
     // EAGER STATE SYNCHRONIZATION: Update UI immediately (BFCache-safe)
+    // Tapping while Following or Requested withdraws; otherwise it asks to
+    // follow, which the host approves before the count moves.
     const wasFollowing = isFollowing;
-    setIsFollowing(!wasFollowing);
-    setFollowerCount(prev => wasFollowing ? Math.max(0, prev - 1) : prev + 1);
+    const wasPending = followPending;
+    const wasActive = wasFollowing || wasPending;
+    setIsFollowing(false);
+    setFollowPending(!wasActive);
+    if (wasFollowing) setFollowerCount(prev => Math.max(0, prev - 1));
 
     try {
       const token = await getAccessToken();
       if (!token) {
         // Not signed in — rollback optimistic state and bounce to login
         setIsFollowing(wasFollowing);
-        setFollowerCount(prev => wasFollowing ? prev + 1 : Math.max(0, prev - 1));
+        setFollowPending(wasPending);
+        if (wasFollowing) setFollowerCount(prev => prev + 1);
         const returnTo = typeof window !== 'undefined' ? window.location.pathname : `/hub/home-games/${encodedSlug}`;
         router.push(`/auth/login?redirect=${encodeURIComponent(returnTo)}`);
         return;
       }
-      const method = wasFollowing ? 'DELETE' : 'POST';
+      const method = wasActive ? 'DELETE' : 'POST';
       const resp = await fetch(`/api/public/home-games/${encodedSlug}/follow`, {
         method,
         headers: { Authorization: `Bearer ${token}` },
@@ -530,7 +539,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (!resp.ok || !json.success) {
         throw new Error(json.error || 'Follow action failed');
       }
-      // Server may have authoritative count — use it if provided
+      // The server's answer is authoritative for the state and the count.
+      if (typeof json.is_following === 'boolean') setIsFollowing(json.is_following);
+      setFollowPending(json.pending === true);
       if (typeof json.follower_count === 'number') setFollowerCount(json.follower_count);
     } catch (err) {
       console.warn('[App] Handled exception:', err?.message || err);
@@ -545,6 +556,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
           if (resp.ok) {
             const json = await resp.json();
             if (typeof json.is_following === 'boolean') setIsFollowing(json.is_following);
+            setFollowPending(json.pending === true);
             if (typeof json.follower_count === 'number') setFollowerCount(json.follower_count);
           }
         }
@@ -1272,8 +1284,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
           ]}
           actions={(
             <>
-              <button type="button" className={isFollowing ? 'is-active' : ''} onClick={handleFollowToggle} disabled={followBusy}>
-                {isFollowing ? 'Following' : 'Follow game'}
+              <button type="button" className={isFollowing || followPending ? 'is-active' : ''} onClick={handleFollowToggle} disabled={followBusy}>
+                {isFollowing ? 'Following' : followPending ? 'Requested' : 'Follow game'}
               </button>
               <button type="button" onClick={handleShare}>Share Profile</button>
             </>
@@ -1367,13 +1379,13 @@ export default function PublicHomeGamePage({ data, serverError }) {
               </button>
             )}
             <button
-              className={'hgs-follow-btn' + (isFollowing ? ' hgs-follow-btn-on' : '')}
+              className={'hgs-follow-btn' + (isFollowing || followPending ? ' hgs-follow-btn-on' : '')}
               onClick={handleFollowToggle}
               disabled={followBusy}
-              aria-pressed={isFollowing}
-              aria-label={isFollowing ? 'Unfollow this home game' : 'Follow this home game'}
+              aria-pressed={isFollowing || followPending}
+              aria-label={isFollowing ? 'Unfollow this home game' : followPending ? 'Withdraw your follow request' : 'Follow this home game'}
             >
-              {followBusy ? '…' : (isFollowing ? '✓ Following' : '+ Follow')}
+              {followBusy ? '…' : (isFollowing ? '✓ Following' : followPending ? '✓ Requested' : '+ Follow')}
             </button>
             <button
               id="hgs-vouch-btn"

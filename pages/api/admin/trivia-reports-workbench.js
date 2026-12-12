@@ -62,11 +62,41 @@ async function handler(req, res) {
                 try { reportApiError(error, { route: 'admin/trivia-reports-workbench', method: 'GET' }); } catch (_) {}
                 return res.status(503).json({ success: false, error: 'report_queue_unavailable' });
             }
-            const reports = Array.isArray(data) ? data : [];
+            const rawReports = Array.isArray(data) ? data : [];
+            const questionIds = Array.from(
+                new Set(rawReports.map((r) => String(r?.question_id || '').trim()).filter((id) => UUID_RE.test(id))),
+            );
+            const questionById = new Map();
+            for (let start = 0; start < questionIds.length; start += 50) {
+                const { data: qRows } = await client
+                    .from('trivia_questions')
+                    .select('id, question, options, correct_index, explanation, category, difficulty')
+                    .in('id', questionIds.slice(start, start + 50));
+                for (const row of Array.isArray(qRows) ? qRows : []) {
+                    if (row?.id) questionById.set(row.id, row);
+                }
+            }
+            const reports = rawReports.map((row) => {
+                const q = questionById.get(row.question_id) || null;
+                return {
+                    ...row,
+                    question: q?.question || null,
+                    options: Array.isArray(q?.options) ? q.options : null,
+                    correct_index: Number.isInteger(q?.correct_index) ? q.correct_index : null,
+                    explanation: q?.explanation || null,
+                };
+            });
             return res.status(200).json({
                 success: true,
                 count: reports.length,
                 reports,
+            });
+        }
+
+        if (!operator.canCurate) {
+            return res.status(403).json({
+                success: false,
+                error: 'operator_capability_required',
             });
         }
 
@@ -75,9 +105,14 @@ async function handler(req, res) {
         // as the client and tested `!mfa`, which an answer object never is, so
         // the gate could not refuse (the route's wrapper still required a
         // proof on writes).
-        const mfa = await requireMfaEnrolled(req, client, operator.user);
-        if (!mfa?.ok) {
-            return res.status(mfa?.status || 403).json({ success: false, error: mfa?.reason || 'MFA challenge required', requiresMfa: true });
+        const mfaGate = await requireMfaEnrolled(req, client, operator.user);
+        if (!mfaGate?.ok) {
+            return res.status(mfaGate?.status || 403).json({
+                success: false,
+                error: mfaGate?.reason || 'MFA Challenge Required',
+                requiresMfa: true,
+                requiresEnrollment: mfaGate?.requiresEnrollment === true,
+            });
         }
 
         const body = req.body && typeof req.body === 'object' ? req.body : {};

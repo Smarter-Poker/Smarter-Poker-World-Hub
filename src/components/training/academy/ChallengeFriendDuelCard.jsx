@@ -917,9 +917,9 @@ export default function ChallengeFriendDuelCard({
         outcome: 'Victory',
         headline: <>Victory! You Beat <span data-user-content="true">{inboundChallenge.name}</span> ({score}/{total} Vs {challengerScore}/{challengerTotal}){pctSuffix}</>,
         detail: <>You Outscored <span data-user-content="true">{inboundChallenge.name}</span> On The Exact Same Seed (<span data-preserve-case="true">{seed}</span>). Send A Counter-Challenge Back!</>,
-        border: 'rgba(74, 222, 128, 0.55)',
-        bg: 'rgba(74, 222, 128, 0.14)',
-        color: '#86EFAC',
+        border: 'rgba(116, 223, 255, 0.55)',
+        bg: 'rgba(116, 223, 255, 0.14)',
+        color: '#86daff',
       };
     }
     if (cmp === 0) {
@@ -1132,9 +1132,9 @@ export default function ChallengeFriendDuelCard({
                       gap: 5,
                       padding: '2px 8px',
                       borderRadius: 5,
-                      background: 'rgba(74, 222, 128, 0.16)',
-                      border: '1px solid rgba(74, 222, 128, 0.45)',
-                      color: '#86EFAC',
+                      background: 'rgba(116, 223, 255, 0.16)',
+                      border: '1px solid rgba(116, 223, 255, 0.45)',
+                      color: '#86daff',
                       fontSize: 12,
                       fontWeight: 800,
                     }}
@@ -1203,19 +1203,19 @@ export default function ChallengeFriendDuelCard({
                   fontWeight: 800,
                   background: done
                     ? passed
-                      ? 'rgba(74, 222, 128, 0.18)'
+                      ? 'rgba(116, 223, 255, 0.18)'
                       : 'rgba(248, 113, 113, 0.18)'
                     : isActive
                       ? 'rgba(0, 212, 255, 0.2)'
                       : '#06101F',
                   border: done
                     ? passed
-                      ? '1px solid #4ADE80'
+                      ? '1px solid #74dfff'
                       : '1px solid #F87171'
                     : isActive
                       ? '1px solid #00D4FF'
                       : '1px solid rgba(148, 163, 184, 0.22)',
-                  color: done ? (passed ? '#86EFAC' : '#FCA5A5') : isActive ? '#BAE6FD' : '#94A3B8',
+                  color: done ? (passed ? '#86daff' : '#FCA5A5') : isActive ? '#BAE6FD' : '#94A3B8',
                 }}
               >
                 {idx + 1}
@@ -1224,7 +1224,7 @@ export default function ChallengeFriendDuelCard({
           })}
         </div>
         <div style={{ fontSize: 12.5, color: '#CBD5E1', fontWeight: 700 }}>
-          Score: <strong style={{ color: '#4ADE80' }}>{score}/{total}</strong>
+          Score: <strong style={{ color: '#74dfff' }}>{score}/{total}</strong>
         </div>
       </div>
 
@@ -1235,13 +1235,13 @@ export default function ChallengeFriendDuelCard({
             padding: 18,
             borderRadius: 6,
             background: '#06101F',
-            border: '1px solid rgba(74, 222, 128, 0.36)',
+            border: '1px solid rgba(116, 223, 255, 0.36)',
             display: 'grid',
             gap: 14,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Trophy size={24} color="#4ADE80" aria-hidden="true" />
+            <Trophy size={24} color="#74dfff" aria-hidden="true" />
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
                 {total}-Hand Duel Complete · Seed <span data-preserve-case="true">{seed}</span>
@@ -1319,12 +1319,12 @@ export default function ChallengeFriendDuelCard({
                   padding: '0 14px',
                   borderRadius: 6,
                   border: rematchNameSaved
-                    ? '1px solid #4ADE80'
+                    ? '1px solid #74dfff'
                     : '1px solid rgba(0, 212, 255, 0.45)',
                   background: rematchNameSaved
-                    ? 'rgba(74, 222, 128, 0.16)'
+                    ? 'rgba(116, 223, 255, 0.16)'
                     : 'rgba(0, 212, 255, 0.14)',
-                  color: rematchNameSaved ? '#86EFAC' : '#BAE6FD',
+                  color: rematchNameSaved ? '#86daff' : '#BAE6FD',
                   fontSize: 12.5,
                   fontWeight: 800,
                   cursor: savingRematchName || !challengerName.trim() ? 'not-allowed' : 'pointer',
@@ -1351,9 +1351,9 @@ export default function ChallengeFriendDuelCard({
                   gap: 5,
                   padding: '5px 10px',
                   borderRadius: 6,
-                  background: 'rgba(74, 222, 128, 0.14)',
-                  border: '1px solid rgba(74, 222, 128, 0.42)',
-                  color: '#86EFAC',
+                  background: 'rgba(116, 223, 255, 0.14)',
+                  border: '1px solid rgba(116, 223, 255, 0.42)',
+                  color: '#86daff',
                   fontSize: 12,
                   fontWeight: 800,
                 }}
@@ -1454,9 +1454,9 @@ export default function ChallengeFriendDuelCard({
                 minHeight: 44,
                 padding: '0 16px',
                 borderRadius: 6,
-                background: 'rgba(74, 222, 128, 0.14)',
-                border: '1px solid rgba(74, 222, 128, 0.4)',
-                color: '#86EFAC',
+                background: 'rgba(116, 223, 255, 0.14)',
+                border: '1px solid rgba(116, 223, 255, 0.4)',
+                color: '#86daff',
                 fontWeight: 800,
                 fontSize: 13.5,
                 textDecoration: 'none',
@@ -1589,13 +1589,13 @@ export default function ChallengeFriendDuelCard({
                     borderRadius: 6,
                     border:
                       selectedChoice !== null && currentItem.winner === 'hero'
-                        ? '1px solid #4ADE80'
+                        ? '1px solid #74dfff'
                         : selectedChoice === 'hero'
                           ? '1px solid #F87171'
                           : '1px solid rgba(0, 212, 255, 0.38)',
                     background:
                       selectedChoice !== null && currentItem.winner === 'hero'
-                        ? 'rgba(74, 222, 128, 0.18)'
+                        ? 'rgba(116, 223, 255, 0.18)'
                         : selectedChoice === 'hero'
                           ? 'rgba(248, 113, 113, 0.18)'
                           : 'rgba(0, 212, 255, 0.1)',
@@ -1618,13 +1618,13 @@ export default function ChallengeFriendDuelCard({
                     borderRadius: 6,
                     border:
                       selectedChoice !== null && currentItem.winner === 'opponent'
-                        ? '1px solid #4ADE80'
+                        ? '1px solid #74dfff'
                         : selectedChoice === 'opponent'
                           ? '1px solid #F87171'
                           : '1px solid rgba(56, 189, 248, 0.36)',
                     background:
                       selectedChoice !== null && currentItem.winner === 'opponent'
-                        ? 'rgba(74, 222, 128, 0.18)'
+                        ? 'rgba(116, 223, 255, 0.18)'
                         : selectedChoice === 'opponent'
                           ? 'rgba(248, 113, 113, 0.18)'
                           : 'rgba(56, 189, 248, 0.1)',
@@ -1647,13 +1647,13 @@ export default function ChallengeFriendDuelCard({
                     borderRadius: 6,
                     border:
                       selectedChoice !== null && currentItem.winner === 'split'
-                        ? '1px solid #4ADE80'
+                        ? '1px solid #74dfff'
                         : selectedChoice === 'split'
                           ? '1px solid #F87171'
                           : '1px solid rgba(148, 163, 184, 0.34)',
                     background:
                       selectedChoice !== null && currentItem.winner === 'split'
-                        ? 'rgba(74, 222, 128, 0.18)'
+                        ? 'rgba(116, 223, 255, 0.18)'
                         : selectedChoice === 'split'
                           ? 'rgba(248, 113, 113, 0.18)'
                           : 'rgba(255, 255, 255, 0.05)',
@@ -1699,13 +1699,13 @@ export default function ChallengeFriendDuelCard({
                         fontWeight: 600,
                         border:
                           selectedChoice !== null && isRight
-                            ? '1px solid #4ADE80'
+                            ? '1px solid #74dfff'
                             : isPicked && !isRight
                               ? '1px solid #F87171'
                               : '1px solid rgba(148, 163, 184, 0.24)',
                         background:
                           selectedChoice !== null && isRight
-                            ? 'rgba(74, 222, 128, 0.16)'
+                            ? 'rgba(116, 223, 255, 0.16)'
                             : isPicked && !isRight
                               ? 'rgba(248, 113, 113, 0.16)'
                               : 'rgba(255, 255, 255, 0.03)',
@@ -1729,16 +1729,16 @@ export default function ChallengeFriendDuelCard({
                 padding: 14,
                 borderRadius: 6,
                 background: isCurrentCorrect
-                  ? 'rgba(74, 222, 128, 0.12)'
+                  ? 'rgba(116, 223, 255, 0.12)'
                   : 'rgba(248, 113, 113, 0.12)',
                 border: isCurrentCorrect
-                  ? '1px solid rgba(74, 222, 128, 0.36)'
+                  ? '1px solid rgba(116, 223, 255, 0.36)'
                   : '1px solid rgba(248, 113, 113, 0.36)',
                 display: 'grid',
                 gap: 8,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14, color: isCurrentCorrect ? '#86EFAC' : '#FCA5A5' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14, color: isCurrentCorrect ? '#86daff' : '#FCA5A5' }}>
                 {isCurrentCorrect ? (
                   <CheckCircle2 size={17} aria-hidden="true" />
                 ) : (

@@ -39,6 +39,48 @@ export function unlockTriviaAudio() {
 // a parallel switch, otherwise muting in one mode leaves another mode loud.
 export const MUTE_KEY = 'trivia_audio_muted';
 export const SHOT_CLOCK_TICKS_KEY = 'trivia_shot_clock_ticks';
+export const TRIVIA_SETTINGS_KEY = 'trivia_settings';
+export const AUDIO_INTENSITY_GAINS = Object.freeze({
+    low: 0.45,
+    medium: 1.0,
+    high: 1.35,
+});
+
+function normalizeIntensity(value) {
+    return value === 'low' || value === 'medium' || value === 'high' ? value : 'medium';
+}
+
+export function getAudioIntensity() {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return 'medium';
+    try {
+        const rawSettings = localStorage.getItem(TRIVIA_SETTINGS_KEY);
+        if (rawSettings) {
+            const parsed = JSON.parse(rawSettings);
+            if (parsed && typeof parsed === 'object' && typeof parsed.intensity === 'string') {
+                return normalizeIntensity(parsed.intensity);
+            }
+        }
+        const rawPrefs = localStorage.getItem('sp-trivia-prefs');
+        if (rawPrefs) {
+            const parsedPrefs = JSON.parse(rawPrefs);
+            if (parsedPrefs && typeof parsedPrefs === 'object' && typeof parsedPrefs.intensity === 'string') {
+                return normalizeIntensity(parsedPrefs.intensity);
+            }
+        }
+    } catch {
+        // Ignore storage errors and fall back to default medium intensity.
+    }
+    return 'medium';
+}
+
+export function getAudioIntensityGain() {
+    return AUDIO_INTENSITY_GAINS[getAudioIntensity()] ?? 1.0;
+}
+
+function scaleAudioVolume(volume) {
+    const base = Number.isFinite(Number(volume)) ? Number(volume) : 0.3;
+    return Math.min(1, Math.max(0.002, base * getAudioIntensityGain()));
+}
 let _muted = false;
 let _shotClockTicksEnabled = true;
 try {
@@ -147,7 +189,7 @@ function playTone(freq, duration, type = 'sine', volume = 0.3) {
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.setValueAtTime(scaleAudioVolume(volume), ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + duration);
@@ -179,7 +221,7 @@ function playNoise(duration, volume = 0.15) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.setValueAtTime(scaleAudioVolume(volume), ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + safeDuration);
     src.connect(gain).connect(ctx.destination);
     // Random start offset keeps repeated hits from sounding identical.
@@ -279,7 +321,7 @@ export function fireWhoosh() {
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(100, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(2000, ctx.currentTime + 0.3);
-    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.setValueAtTime(scaleAudioVolume(0.2), ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.4);
@@ -352,7 +394,7 @@ export function cardDealWhoosh() {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(300, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
-    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+    gain.gain.setValueAtTime(scaleAudioVolume(0.1), ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.15);

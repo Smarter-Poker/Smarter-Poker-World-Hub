@@ -169,6 +169,30 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         },
     )
 
+    # 5b. Phase 13: Nightly (5 PM+) & timezone preservation gate on day=all
+    def _is_nightly_5pm(st):
+        s = str(st or "").lower()
+        if "pm" not in s:
+            return False
+        try:
+            h = int(s.split(":")[0].strip())
+            return 5 <= h < 12
+        except Exception:
+            return False
+
+    nightly_count = sum(1 for t in tournaments if isinstance(t, dict) and _is_nightly_5pm(t.get("start_time")))
+    tz_count = sum(1 for t in tournaments if isinstance(t, dict) and t.get("timezone"))
+    tz_pct = (tz_count / len(tournaments)) if tournaments else 0.0
+    record(
+        "daily_nightly_preservation",
+        status == 200 and len(tournaments) >= 100 and nightly_count >= min(50, len(tournaments) // 4) and tz_pct >= 0.9,
+        {
+            "nightly_5pm_plus": nightly_count,
+            "with_timezone": tz_count,
+            "tz_pct": round(tz_pct * 100, 1),
+        },
+    )
+
     # 6. Series (populated, 0 HTML entities, 0 blank series_name)
     status, _, body = fetch_fn(f"{base}/api/poker/series?limit=500")
     series = (body.get("data") or body.get("series") or []) if isinstance(body, dict) else []
@@ -320,6 +344,38 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         "plan_og_card",
         status_pl == 200 and "image/png" in pl_ct,
         {"status": status_pl, "content_type": pl_ct},
+    )
+
+    # 17. Phase 10: Traveling tours catalog API (populated, 0 HTML entities)
+    status_tr, _, body_tr = fetch_fn(f"{base}/api/poker/tours?limit=100")
+    tours_list = (body_tr.get("data") or []) if isinstance(body_tr, dict) else []
+    dirty_tours = sum(
+        1 for t in tours_list
+        if isinstance(t, dict) and ("&amp;" in str(t.get("tour_name") or "") or not str(t.get("tour_name") or "").strip())
+    )
+    record(
+        "tours_catalog",
+        status_tr == 200 and len(tours_list) >= 10 and dirty_tours == 0,
+        {"status": status_tr, "count": len(tours_list), "dirty": dirty_tours},
+    )
+
+    # 18. Phase 10: Live ICS calendar feed for venue schedules
+    status_ics, hdrs_ics, body_ics = fetch_fn(f"{base}/api/poker/calendar-feed?venue_id=1828")
+    ics_ct = str((hdrs_ics or {}).get("content-type") or "").lower()
+    ics_text = body_ics.decode("utf-8", "ignore") if isinstance(body_ics, (bytes, bytearray)) else str(body_ics or "")
+    record(
+        "calendar_feed_ics",
+        status_ics == 200 and "text/calendar" in ics_ct and "BEGIN:VCALENDAR" in ics_text,
+        {"status": status_ics, "content_type": ics_ct},
+    )
+
+    # 19. Phase 10: State-filtered compact venues endpoint (NV flagship market)
+    status_nv, hdrs_nv, body_nv = fetch_fn(f"{base}/api/poker/venues?state=NV&compact=1")
+    nv_rows = (body_nv.get("data") or []) if isinstance(body_nv, dict) else []
+    record(
+        "venues_state_nv",
+        status_nv == 200 and len(nv_rows) >= 10 and bool((hdrs_nv or {}).get("etag")),
+        {"status": status_nv, "count": len(nv_rows), "has_etag": bool((hdrs_nv or {}).get("etag"))},
     )
 
     failed = [c for c in checks if not c["ok"]]

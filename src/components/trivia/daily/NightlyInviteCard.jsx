@@ -20,7 +20,7 @@ export default function NightlyInviteCard() {
                 const response = await authedFetch('/api/trivia/nightly/schedule?days=2');
                 const payload = await response.json().catch(() => ({}));
                 if (!alive || !response.ok || payload?.success !== true) return;
-                setInvite(nightlyInviteFromSchedule(payload));
+                setInvite(nightlyInviteFromSchedule(payload, Date.now(), { includeAllSlots: true }));
             } catch {
                 // The fallback link below still works without the schedule.
             }
@@ -28,24 +28,29 @@ export default function NightlyInviteCard() {
         return () => { alive = false; };
     }, []);
 
+    const headline = invite?.headline || 'Tonight’s Nightly Trivia';
+    const startTimeLabel = invite?.startTimeLabel || '1 PM & 8 PM CT';
+    const ctaLabel = invite?.ctaLabel || 'Play Tonight’s Nightly';
+    const openLabel = invite?.openLabel || 'Open Tonight’s Nightly';
+
     if (invite?.entered) {
         return (
             <section className={styles.nightlyInvite} aria-labelledby="daily-nightly-invite" data-testid="daily-nightly-invite">
-                <h2 id="daily-nightly-invite" className="tc-label">Tonight’s Nightly Trivia</h2>
-                <p className="tc-ink--green">You Are Entered. Round 1 Starts At 8 PM CT.</p>
-                <a className="tc-word" href={invite.href}>Open Tonight’s Nightly</a>
+                <h2 id="daily-nightly-invite" className="tc-label">{headline}</h2>
+                <p className="tc-ink--green">{`You Are Entered. Round 1 Starts At ${invite?.startTimeLabel || '8 PM CT'}.`}</p>
+                <a className="tc-word" href={invite.href}>{openLabel}</a>
             </section>
         );
     }
 
     return (
         <section className={styles.nightlyInvite} aria-labelledby="daily-nightly-invite" data-testid="daily-nightly-invite">
-            <h2 id="daily-nightly-invite" className="tc-label">Tonight’s Nightly Trivia</h2>
-            <p>8 PM CT. Single Elimination. A Full 256-Seat Bracket.</p>
+            <h2 id="daily-nightly-invite" className="tc-label">{headline}</h2>
+            <p>{`${startTimeLabel}. Single Elimination. A Full 256-Seat Bracket.`}</p>
             {invite?.projectedLine ? <p className="tc-ink--blue">{invite.projectedLine}</p> : null}
             {invite?.firstNightlyFree ? <p className="tc-ink--green" data-testid="daily-nightly-free">Your First Nightly Is Free</p> : null}
             {!invite?.firstNightlyFree && invite?.seatTicket ? <p className="tc-ink--green" data-testid="daily-nightly-seat">Your Daily Seat Is Free</p> : null}
-            <a className="tc-word" href={invite?.href || '/hub/trivia/tournaments'} data-testid="daily-nightly-cta">Play Tonight’s Nightly</a>
+            <a className="tc-word" href={invite?.href || '/hub/trivia/tournaments'} data-testid="daily-nightly-cta">{ctaLabel}</a>
         </section>
     );
 }

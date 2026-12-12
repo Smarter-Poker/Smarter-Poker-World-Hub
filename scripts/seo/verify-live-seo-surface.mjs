@@ -1346,6 +1346,182 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 55. Phase 16: Spanish & Portuguese Free Poker Academy landing pages + bidirectional hreflang
+  {
+    const [rEs, rPt, rEn] = await Promise.all([
+      fetchImpl(`${origin}/es/poker-academy`),
+      fetchImpl(`${origin}/pt/poker-academy`),
+      fetchImpl(`${origin}/hub/poker-academy`),
+    ]);
+    const [hEs, hPt, hEn] = await Promise.all([rEs.text(), rPt.text(), rEn.text()]);
+    const ok =
+      rEs.status === 200 &&
+      /"@type"\s*:\s*"Course"/.test(hEs) &&
+      (hEs.includes('hrefLang="es"') || hEs.includes('hreflang="es"')) &&
+      rPt.status === 200 &&
+      /"@type"\s*:\s*"Course"/.test(hPt) &&
+      (hPt.includes('hrefLang="pt"') || hPt.includes('hreflang="pt"')) &&
+      (hEn.includes('/es/poker-academy') && hEn.includes('/pt/poker-academy'));
+    record(
+      'phase16-es-pt-poker-academy-hreflang',
+      ok,
+      `es=${rEs.status} pt=${rPt.status} enCrossLink=${hEn.includes('/es/poker-academy') && hEn.includes('/pt/poker-academy')}`,
+    );
+  }
+
+  // 56. Phase 16: 2027 U.S. Live Poker Room & Tournament Series Index primary-source research dataset
+  {
+    const r = await fetchImpl(`${origin}/research/2027-us-live-poker-room-and-tournament-index`);
+    const h = r.status === 200 ? await r.text() : '';
+    const hasDataset = /"@type"\s*:\s*"Dataset"/.test(h);
+    const hasFaq = /"@type"\s*:\s*"FAQPage"/.test(h);
+    const ok = r.status === 200 && hasDataset && hasFaq && h.includes('/poker-series/2027');
+    record(
+      'phase16-2027-us-poker-data-study',
+      ok,
+      `status=${r.status} dataset=${hasDataset} faq=${hasFaq}`,
+    );
+  }
+
+  // 57. Phase 17: Root Organization JSON-LD sameAs social profiles & knowsAbout entity authority
+  {
+    const r = await fetchImpl(`${origin}/`);
+    const h = r.status === 200 ? await r.text() : '';
+    const hasBsky = h.includes('bsky.app/profile/smarterpoker.bsky.social');
+    const hasReddit = h.includes('reddit.com/r/SmarterPoker');
+    const hasTwitch = /twitch\.tv\//i.test(h);
+    const hasKick = /kick\.com\//i.test(h);
+    const hasRumble = /rumble\.com\//i.test(h);
+    const hasKnowsAbout = h.includes('"knowsAbout"') && h.includes('Poker Odds And Equity');
+    const ok =
+      r.status === 200 &&
+      hasBsky &&
+      hasReddit &&
+      hasTwitch &&
+      hasKick &&
+      hasRumble &&
+      hasKnowsAbout;
+    record(
+      'phase17-organization-sameas-and-knowsabout',
+      ok,
+      `status=${r.status} bsky=${hasBsky} reddit=${hasReddit} twitch=${hasTwitch} kick=${hasKick} rumble=${hasRumble} knowsAbout=${hasKnowsAbout}`,
+    );
+  }
+
+  // 58. Phase 17: 4 commercial "Best Free [Category]" comparison hubs return 200 with ItemList + FAQPage
+  {
+    const paths = [
+      '/compare/best-free-poker-odds-calculators',
+      '/compare/best-free-poker-icm-calculators',
+      '/compare/best-live-poker-room-finders',
+      '/compare/best-free-poker-courses',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allSchema = bodies.every(
+      (b) => /"@type"\s*:\s*"ItemList"/.test(b) && /"@type"\s*:\s*"FAQPage"/.test(b),
+    );
+    record(
+      'phase17-best-free-category-comparison-hubs',
+      all200 && allSchema,
+      `statuses=${responses.map((r) => r.status).join(',')} schemaOk=${allSchema}`,
+    );
+  }
+
+  // 59. Wave 18: 5 new commercial "Best Free [Category]" comparison hubs return 200 with ItemList + FAQPage
+  {
+    const paths = [
+      '/compare/best-free-gto-wizard-alternatives',
+      '/compare/best-free-plo-trainers-and-calculators',
+      '/compare/best-free-pko-bounty-calculators',
+      '/compare/best-free-poker-preflop-charts-and-range-trainers',
+      '/compare/best-free-online-poker-clubs-with-friends',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allSchema = bodies.every(
+      (b) => /"@type"\s*:\s*"ItemList"/.test(b) && /"@type"\s*:\s*"FAQPage"/.test(b),
+    );
+    record(
+      'wave18-commercial-category-hubs',
+      all200 && allSchema,
+      `statuses=${responses.map((r) => r.status).join(',')} schemaOk=${allSchema}`,
+    );
+  }
+
+  // 60. Wave 18: Training PvP lobby indexability + ICM PKO Bounty & Equity PLO4/PLO5/Multiway head metadata
+  {
+    const [rPvp, rIcm, rEq] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/pvp-lobby`),
+      fetchImpl(`${origin}/hub/training/icm-calculator`),
+      fetchImpl(`${origin}/hub/training/equity-calculator`),
+    ]);
+    const [hPvp, hIcm, hEq] = await Promise.all([
+      rPvp.status === 200 ? rPvp.text() : Promise.resolve(''),
+      rIcm.status === 200 ? rIcm.text() : Promise.resolve(''),
+      rEq.status === 200 ? rEq.text() : Promise.resolve(''),
+    ]);
+    const extractTitleDesc = (html) => {
+      const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
+      const desc =
+        (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
+          html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) ||
+          [])[1] || '';
+      return `${title} ${desc}`;
+    };
+    const pvpNoNoindex =
+      !/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(hPvp) &&
+      !/<meta[^>]+content=["'][^"']*noindex[^"']*["'][^>]+name=["']robots["']/i.test(hPvp);
+    const pvpHasLd = /application\/ld\+json/i.test(hPvp);
+    const icmMeta = extractTitleDesc(hIcm);
+    const icmPkoBounty = /\bpko\b/i.test(icmMeta) && /\bbounty\b/i.test(icmMeta);
+    const eqMeta = extractTitleDesc(hEq);
+    const eqPloMultiway = /\bplo4\b/i.test(eqMeta) && /\bplo5\b/i.test(eqMeta) && /\bmultiway\b/i.test(eqMeta);
+    const ok =
+      rPvp.status === 200 &&
+      pvpNoNoindex &&
+      pvpHasLd &&
+      rIcm.status === 200 &&
+      icmPkoBounty &&
+      rEq.status === 200 &&
+      eqPloMultiway;
+    record(
+      'wave18-training-pvp-and-flagship-indexability',
+      ok,
+      `pvp=${rPvp.status}(noNoindex=${pvpNoNoindex},ld=${pvpHasLd}) icm=${rIcm.status}(pkoBounty=${icmPkoBounty}) eq=${rEq.status}(ploMultiway=${eqPloMultiway})`,
+    );
+  }
+
+  // 61. Wave 18: /sitemap-core.xml covers flagship Training hubs & /sitemap-compare.xml covers Wave 18 commercial + DTO hubs
+  {
+    const [rCore, rCompare] = await Promise.all([
+      fetchImpl(`${origin}/sitemap-core.xml`),
+      fetchImpl(`${origin}/sitemap-compare.xml`),
+    ]);
+    const [xCore, xCompare] = await Promise.all([
+      rCore.status === 200 ? rCore.text() : Promise.resolve(''),
+      rCompare.status === 200 ? rCompare.text() : Promise.resolve(''),
+    ]);
+    const coreTargets = [
+      '/hub/training/spot-lab',
+      '/hub/training/diagnostic',
+      '/hub/training/pvp-lobby',
+    ];
+    const compareTargets = [
+      '/compare/best-free-gto-wizard-alternatives',
+      '/compare/smarter-poker-vs-dto-poker',
+    ];
+    const coreOk = rCore.status === 200 && coreTargets.every((p) => xCore.includes(p));
+    const compareOk = rCompare.status === 200 && compareTargets.every((p) => xCompare.includes(p));
+    record(
+      'wave18-sitemap-training-and-compare-coverage',
+      coreOk && compareOk,
+      `core=${rCore.status}(${coreTargets.filter((p) => xCore.includes(p)).length}/${coreTargets.length}) compare=${rCompare.status}(${compareTargets.filter((p) => xCompare.includes(p)).length}/${compareTargets.length})`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

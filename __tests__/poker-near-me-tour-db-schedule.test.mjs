@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { readTourScheduleRows, databaseTourStops, attachDatabaseTourSchedules } from '../src/lib/poker/tourSchedule.mjs';
 import { tourStopRange } from '../src/lib/poker-near-me/tourStopCalendar.mjs';
+import { serviceRoleKeyDoubleFor } from './helpers/service-role-key-double.mjs';
 
 // Bundled registry stops carry ISO dates (2026-11-30); the informal string
 // alone no longer dates a stop.
@@ -107,6 +108,8 @@ async function apiResult({ fail = false, query = {}, ssr = false } = {}) {
   };
   class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-10-10T12:00:00Z'])); } }
   const context = vm.createContext({
+    // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
+    ...serviceRoleKeyDoubleFor(),
     Date: FixedDate, process: { env: {} }, console: { warn() {} },
     createClient: () => client, readTourScheduleRows, attachDatabaseTourSchedules,
     tourStopRange, tourCalendarToday: () => '2026-10-10',

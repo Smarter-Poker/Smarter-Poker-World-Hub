@@ -79,8 +79,23 @@ export default function VenueDetail() {
     const _c = new AbortController();
     fetchData(_c.signal);
     // Auto-refresh every minute
-    const interval = setInterval(() => fetchData(_c.signal), 60000);
-    return () => { _c.abort(); clearInterval(interval); };
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchData(_c.signal);
+    }, 60000);
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) fetchData(_c.signal);
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    return () => {
+      _c.abort();
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [id]);
   // Realtime listener - live floor updates for venue/[id].js
   useEffect(() => {

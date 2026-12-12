@@ -30,6 +30,7 @@
 import { prioritizeByRecentStudy, recentStudyScopes } from '../../../../src/lib/academy/recentStudyFocus.mjs';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
@@ -97,11 +98,18 @@ export function createAcademyAssessmentHandler(deps = {}) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
 
-    const supabase = deps.supabase || getSupabase();
-    const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, supabase);
+    const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, deps.supabase || getSupabase());
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
+    // [2026-12-11, security wave 2] Every table read below is the learner's
+    // own (academy_enrollments, academy_review_queue, academy_lesson_progress,
+    // academy_assessment_attempts, academy_milestones). Each has a SELECT
+    // policy user_id = auth.uid() for authenticated (pg_policies, 2026-12-11),
+    // so they are read with the learner's token and the row policies are a
+    // second wall behind the route's own user filters. The service role only
+    // verifies the token above.
+    const supabase = deps.supabase || callerSupabase(req);
 
     const rawLang = Array.isArray(req.query.lang) ? req.query.lang[0] : req.query.lang;
     const lang = typeof rawLang === 'string' && rawLang.trim().toLowerCase() === 'es' ? 'es' : 'en';

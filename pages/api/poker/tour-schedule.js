@@ -11,6 +11,7 @@
  * GET /api/poker/tour-schedule?tour_code=WSOP&all_stops=true
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -52,7 +53,7 @@ function getSupabase() {
     if (!_supabase) {
         _supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL,
-            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            requireServiceRoleKey('poker/tour-schedule')
         );
     }
     return _supabase;
@@ -547,6 +548,7 @@ export default async function handler(req, res) {
     });
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.warn('[tour-schedule] Error:', err);
     try { reportApiError(err, req); } catch (_reportError) {
       console.warn('[App] Handled exception:', _reportError?.message || _reportError);

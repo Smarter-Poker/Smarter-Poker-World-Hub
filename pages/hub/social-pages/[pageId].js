@@ -1289,7 +1289,8 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         if (!page?.id) return;
         if (!silent) setGamesLoading(true);
         try {
-            const res = await fetch(`/api/social/pages/games?page_id=${page.id}`, { cache: 'no-store' });
+            // The session goes along when there is one: a private Home Game answers only its host and approved players.
+            const res = await fetch(`/api/social/pages/games?page_id=${page.id}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
             const json = await res.json();
             if (json.success) {
                 const liveList = json.data || [];
@@ -4106,13 +4107,14 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 // ══════════════════════════════════════════════════════════════════════════
 
 import { createClient as _spgssCreateClient } from '@supabase/supabase-js';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import { spKeyActivate } from '../../../src/lib/keyboardActivate';
 
 let _spgssSupabase = null;
 function _spgssGetSupabase() {
     if (!_spgssSupabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = serviceRoleKeyOrNull('hub/social-pages');
         if (!url || !key) return null;
         try {
             _spgssSupabase = _spgssCreateClient(url, key, { auth: { persistSession: false } });

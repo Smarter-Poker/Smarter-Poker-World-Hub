@@ -46,9 +46,52 @@ const ACADEMY_INDEXNOW_PATHS = Object.freeze([
   ...ALL_COURSES.map((c) => `/hub/training/academy/${c.phaseId}/${c.id}`),
 ]);
 
+export const WAVE18_DISCOVERY_PATHS = Object.freeze([
+  // Wave 18 Commercial "Best Free [Category]" Hubs
+  '/compare/best-free-gto-wizard-alternatives',
+  '/compare/best-free-plo-trainers-and-calculators',
+  '/compare/best-free-pko-bounty-calculators',
+  '/compare/best-free-poker-preflop-charts-and-range-trainers',
+  '/compare/best-free-online-poker-clubs-with-friends',
+  // Phase 17 Commercial "Best Free [Category]" Hubs
+  '/compare/best-free-poker-odds-calculators',
+  '/compare/best-free-poker-icm-calculators',
+  '/compare/best-live-poker-room-finders',
+  '/compare/best-free-poker-courses',
+  // Key Head-To-Head Switcher & Category Comparisons
+  '/compare/smarter-poker-vs-gto-wizard',
+  '/compare/best-gto-poker-trainers',
+  '/compare/smarter-poker-vs-dto-poker',
+  '/compare/smarter-poker-vs-gto-plus',
+  '/compare/smarter-poker-vs-pokernow',
+  '/compare/smarter-poker-vs-plo-mastermind',
+  '/compare/smarter-poker-vs-freebetrange',
+  '/compare/smarter-poker-vs-icmizer',
+  '/compare/smarter-poker-vs-pokeratlas',
+  // Flagship Training Surfaces
+  '/hub/training',
+  '/hub/training/spot-lab',
+  '/hub/training/diagnostic',
+  '/hub/training/solutions',
+  '/hub/training/preflop-charts',
+  '/hub/training/icm-calculator',
+  '/hub/training/equity-calculator',
+  '/hub/training/multi-table',
+  '/hub/training/tournament-prep',
+  '/hub/training/daily-challenge',
+  '/hub/training/pvp-lobby',
+  '/hub/training/range-builder',
+  '/hub/training/weakness-scanner',
+  '/hub/training/gto-vs-exploitative',
+  // Core Discovery & Arena Hubs
+  '/hub/poker-near-me/lobby',
+  '/hub/club-arena',
+]);
+
 export const DEFAULT_PRIORITY_PATHS = Object.freeze([
   '/',
   ...ACADEMY_INDEXNOW_PATHS,
+  ...WAVE18_DISCOVERY_PATHS,
   '/features',
   '/learn',
   '/facts',
@@ -85,6 +128,7 @@ export const DEFAULT_PRIORITY_PATHS = Object.freeze([
 export const DEFAULT_SITEMAP_SOURCES = Object.freeze([
   'https://smarter.poker/sitemap-core.xml',
   'https://smarter.poker/sitemap-tools.xml',
+  'https://smarter.poker/sitemap-compare.xml',
   'https://smarter.poker/sitemap-authority.xml',
 ]);
 

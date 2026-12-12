@@ -77,7 +77,7 @@ function TourCardSkeleton({ venue }) {
     );
 }
 
-export default function RichTourCard({ venue, isFavorited, onFavorite, onNavigate }) {
+function RichTourCard({ venue, isFavorited, onFavorite, onNavigate }) {
     const tourCode = venue.tour_code || '';
     const detailUrl = tourCode ? '/hub/tours/' + tourCode : '/hub/venues/' + venue.id;
 
@@ -89,7 +89,7 @@ export default function RichTourCard({ venue, isFavorited, onFavorite, onNavigat
     });
 
     // Fetch live schedule (current/next stop)
-    const scheduleKey = tourCode ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(tourCode)}&all_stops=true` : null;
+    const scheduleKey = tourCode ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(tourCode)}&all_stops=true&pdf_detail=true` : null;
     const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null), {
         revalidateOnFocus: false,
         dedupingInterval: 300_000,
@@ -170,7 +170,7 @@ export default function RichTourCard({ venue, isFavorited, onFavorite, onNavigat
 
             <div className="pnm-console-card__header">
                 {logoUrl && !logoFailed ? (
-                    <img src={logoUrl} alt={tourCode} onError={() => setLogoFailed(true)} className="pnm-console-card__logo" />
+                    <img src={logoUrl} alt={tourCode} loading="lazy" decoding="async" onError={() => setLogoFailed(true)} className="pnm-console-card__logo" />
                 ) : (
                     <div className="pnm-console-card__brand" data-tone={tourTone}>
                         <span>{tourCode || 'TOUR'}</span>
@@ -273,3 +273,5 @@ export default function RichTourCard({ venue, isFavorited, onFavorite, onNavigat
         </PokerNearMePanelShell>
     );
 }
+
+export default React.memo(RichTourCard);

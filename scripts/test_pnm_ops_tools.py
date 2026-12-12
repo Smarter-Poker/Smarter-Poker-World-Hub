@@ -81,6 +81,12 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
                 if "/api/og/plan-card" in url:
                     return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/poker/tours" in url:
+                    return 200, {}, {"success": True, "data": [{"tour_code": f"T{i}", "tour_name": f"Tour {i}"} for i in range(15)]}
+                if "/api/poker/calendar-feed" in url:
+                    return 200, {"content-type": "text/calendar; charset=utf-8"}, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+                if "/api/poker/venues?state=NV&compact=1" in url:
+                    return 200, {"etag": 'W/"v-nv"'}, {"success": True, "data": [{"id": i, "name": f"NV Room {i}", "state": "NV"} for i in range(15)]}
                 if "/hub/poker-near-me/compare?format=md" in url:
                     return 200, {"content-type": "text/markdown; charset=utf-8"}, "# Compare US Poker Rooms Side By Side\n"
                 if "/api/poker/checkins" in url:
@@ -89,7 +95,10 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 401, {}, {"success": False}
                 if "/api/poker/daily-tournaments" in url:
                     return 200, {"cache-control": "public, s-maxage=120", "etag": 'W/"dt-test"'}, {
-                        "tournaments": [{"id": i} for i in range(200)],
+                        "tournaments": [
+                            {"id": i, "start_time": "7:00 PM" if i % 2 == 0 else "11:00 AM", "timezone": "America/Los_Angeles"}
+                            for i in range(200)
+                        ],
                         "stateCounts": {"NV": 0 if drop_nv else 45, "TX": 40, "FL": 50, "CA": 35},
                         "meta": {"degraded": degrade_daily},
                     }

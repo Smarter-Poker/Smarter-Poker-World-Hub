@@ -7,6 +7,11 @@ import { execFileSync } from 'node:child_process';
 import { homeGamePostAccess } from '../src/lib/home-games/socialPostAccessServer.mjs';
 import { publicHomeGameSettings, publicHomeGroupsByLinkedPages } from '../src/lib/home-games/publicVenueProjection.mjs';
 import { homeGameSocialWriteAccess } from '../src/lib/home-games/socialPrivacyServer.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -59,7 +64,7 @@ function load(sb, userId = null, routeSource = source) {
   const previous = [process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY];
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://privacy-fixture.invalid';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture-key-not-a-secret';
-  new Function('require', 'module', 'exports', 'fetch', code)(name => mocks[name] || (() => { throw Error(`Unexpected import ${name}`); })(), module, module.exports, async () => ({ ok: true }));
+  new Function('require', 'module', 'exports', 'fetch', code)(name => mocks[name] || (isServiceRoleKeySpecifier(name) ? SERVICE_ROLE_KEY_DOUBLE : null) || (() => { throw Error(`Unexpected import ${name}`); })(), module, module.exports, async () => ({ ok: true }));
   for (const [index, key] of ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'].entries()) {
     if (previous[index] === undefined) delete process.env[key];
     else process.env[key] = previous[index];

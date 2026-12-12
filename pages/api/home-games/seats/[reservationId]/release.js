@@ -6,6 +6,7 @@
  * a separate admin flow (not this endpoint) — this one is strictly self-serve.
  * Delegates authz to rpc_hg_release_seat (checks user_id = auth.uid()).
  */
+import { sendServiceKeyMissing } from '../../../../../src/lib/server/serviceRoleKey';
 import { bridgeRequest, mapRpcError, LIMITS } from '../../../../../src/lib/home-games/rpcBridge';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
 
@@ -32,6 +33,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ success: true });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     reportApiError?.(err, req);
     return res.status(500).json({ success: false, error: 'INTERNAL_ERROR' });
   }

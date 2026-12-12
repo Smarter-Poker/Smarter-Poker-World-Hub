@@ -7,6 +7,7 @@
  * - Plain text
  */
 
+import { requireServiceRoleKey } from '../server/serviceRoleKey.js';
 import { createClient } from '@supabase/supabase-js';
 
 // Common tournament types
@@ -40,7 +41,7 @@ export class TournamentScheduleParser {
     constructor() {
         this.supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL,
-            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            requireServiceRoleKey('src/lib/scrapers/TournamentScheduleParser')
         );
     }
 

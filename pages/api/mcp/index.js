@@ -11,6 +11,7 @@
  * directly to external autonomous agents and reasoning engines (Claude Desktop,
  * Cursor, OpenAI, ChatGPT, Windsurf, custom agents).
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey.js';
 import {
   handleMcpRpc,
   MCP_SERVER_INFO,
@@ -154,6 +155,7 @@ export default async function handler(req, res) {
       const rpcResponse = await handleMcpRpc(body, { origin, venueStats });
       return res.status(200).json(rpcResponse);
     } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       return res.status(400).json({
         jsonrpc: '2.0',
         id: null,

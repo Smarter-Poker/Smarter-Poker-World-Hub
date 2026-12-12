@@ -334,6 +334,7 @@ export default async function handler(req) {
       }
     );
   } catch (err) {
-    return new Response(`Failed to generate series card: ${err.message}`, { status: 500 });
+    console.warn('[og/series-card] render failed:', err?.message || err);
+    return new Response('Failed to generate series card', { status: 500 });
   }
 }

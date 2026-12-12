@@ -159,7 +159,7 @@ export default async function handler(req, res) {
     try {
         let queryBuilder = sb
             .from('magazine_issues')
-            .select('*')
+            .select('id, status, slug, issue_period, issue_number, volume_number, title, cover_headline, cover_subheadline, cover_image_url, editor_note, page_count, pdf_url, manifest_json')
             // in-list: bounded to 1..3 magazine issue status constants
             .in('status', allowedStatuses);
 
@@ -186,7 +186,7 @@ export default async function handler(req, res) {
         if ((!Array.isArray(rows) || rows.length === 0) && isPeriod) {
             const fallbackQuery = await sb
                 .from('magazine_issues')
-                .select('*')
+                .select('id, status, slug, issue_period, issue_number, volume_number, title, cover_headline, cover_subheadline, cover_image_url, editor_note, page_count, pdf_url, manifest_json')
                 // in-list: bounded to 1..3 magazine issue status constants
                 .in('status', allowedStatuses)
                 .eq('slug', selector)

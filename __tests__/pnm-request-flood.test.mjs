@@ -261,6 +261,7 @@ async function loadCheckinsHandler(rowsFor) {
     },
   };
   const mod = await compiled('pages/api/poker/checkins.js', {
+    '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'isolated-test-server-key', sendServiceKeyMissing: () => false },
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: null, error: 'none' }) },
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },

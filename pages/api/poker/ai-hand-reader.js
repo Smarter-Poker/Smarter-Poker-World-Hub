@@ -6,6 +6,7 @@
  * extract structured hand history data.
  */
 
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -84,7 +85,8 @@ export default async function handler(req, res) {
         let parsedImageUrl;
         try {
             parsedImageUrl = new URL(String(imageUrl));
-        } catch {
+        } catch (_keyErr) {
+            if (sendServiceKeyMissing(res, _keyErr)) return;
             return res.status(400).json({ error: 'Invalid imageUrl' });
         }
         const host = parsedImageUrl.hostname.toLowerCase();
@@ -157,6 +159,7 @@ export default async function handler(req, res) {
                 temperature: 0.1,
             });
         } catch (grokErr) {
+            if (sendServiceKeyMissing(res, grokErr)) return;
             console.warn('[AI-Hand-Reader] Grok API error:', grokErr?.status || '', grokErr?.message || grokErr);
             return res.status(502).json({ error: 'AI analysis failed' });
         }
@@ -170,6 +173,7 @@ export default async function handler(req, res) {
             const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
             handData = JSON.parse(jsonMatch ? jsonMatch[0] : rawContent);
         } catch (parseError) {
+            if (sendServiceKeyMissing(res, parseError)) return;
             console.warn('[AI-Hand-Reader] Failed to parse Grok response:', rawContent);
             return res.status(422).json({
                 error: 'Could not parse hand data from image',
@@ -183,12 +187,14 @@ export default async function handler(req, res) {
             source: 'grok-3',
         });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[AI-Hand-Reader] Error:', err);
         return res.status(500).json({ error: 'Internal server error' });
     }
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
       return res.status(500).json({ error: 'Internal server error' });

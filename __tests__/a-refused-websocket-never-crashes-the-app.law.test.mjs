@@ -261,8 +261,9 @@ test('source contract: no unguarded browser createClient() exists outside server
             // Strip line/block comments so historical comments mentioning createClient() don't match.
             const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/.*$/gm, '$1');
             if (!/\bcreateClient\s*\(/.test(src)) continue;
-            // Skip SSR-only server helpers (use SUPABASE_SERVICE_ROLE_KEY or only inside getServerSideProps).
-            const isServerHelperCall = /SUPABASE_SERVICE_ROLE_KEY/.test(src) && !/lib\/god-mode-service\.ts/.test(rel);
+            // Skip SSR-only server helpers (use SUPABASE_SERVICE_ROLE_KEY, the server-key resolver
+            // src/lib/server/serviceRoleKey.js since 2026-12-11, or only inside getServerSideProps).
+            const isServerHelperCall = /SUPABASE_SERVICE_ROLE_KEY|server\/serviceRoleKey/.test(src) && !/lib\/god-mode-service\.ts/.test(rel);
             const hasBrowserUse =
                 !isServerHelperCall &&
                 /typeof window|useEffect|useState|NEXT_PUBLIC_SUPABASE_ANON_KEY/.test(src) &&

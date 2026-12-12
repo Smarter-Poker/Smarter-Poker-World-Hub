@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
+import { isValidTriviaUuid } from '../../../lib/trivia/socialGrowthHelpers.mjs';
 import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
@@ -17,6 +18,7 @@ import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import PostSettlementReviewDrawer from '../PostSettlementReviewDrawer';
 import ShareResultCardModal from '../ShareResultCardModal';
+import ReportQuestionButton from '../ReportQuestionButton';
 import {
     applyPvpAnswerReceipt,
     buildPvpCategoryBreakdown,
@@ -1618,11 +1620,13 @@ export default function PvpCompetitiveExperience({
         }
     }, [adoptActionDto, busyAction, loadQuote, readDto]);
 
+    const answerInFlightRef = useRef(false);
     const handleAnswer = useCallback(async (displayIndex) => {
         const question = questions[questionIndex];
         const matchId = latestDtoRef.current?.match?.id;
-        if (!question || !matchId || finishing || answerState === 'sending' || answerState === 'recorded') return;
+        if (!question || !matchId || finishing || answerInFlightRef.current || answerState === 'sending' || answerState === 'recorded') return;
         if (answerState === 'error' && selectedAnswer !== displayIndex) return;
+        answerInFlightRef.current = true;
         const authority = dtoAuthorityRef.current;
         const actionGeneration = authority.beginAction();
         setSelectedAnswer(displayIndex);
@@ -1672,6 +1676,7 @@ export default function PvpCompetitiveExperience({
                 try { await readLatestStatus({ action: 'status', actionGeneration }); } catch (_statusError) { /* visible reconnect state handles this */ }
             }
         } finally {
+            answerInFlightRef.current = false;
             authority.finishAction(actionGeneration);
         }
     }, [answerState, completeSession, finishing, questionIndex, questions, readLatestStatus, selectedAnswer, serverRun.answer]);
@@ -2233,6 +2238,16 @@ export default function PvpCompetitiveExperience({
                                     />
                                 </div>
                             ) : null}
+                            {user?.id && isValidTriviaUuid(currentQuestion?.id) ? (
+                                <div className="trivia-pvp-report" style={{ marginTop: '8px' }}>
+                                    <ReportQuestionButton
+                                        key={currentQuestion.id}
+                                        questionId={currentQuestion.id}
+                                        sessionId={match?.mySessionId || serverRun.sessionId || undefined}
+                                        accountId={user.id}
+                                    />
+                                </div>
+                            ) : null}
                         </>
                     ) : (
                         <p className="trivia-pvp-state" aria-live="polite">Restoring Your Bound Question Roster.</p>
@@ -2499,6 +2514,7 @@ export default function PvpCompetitiveExperience({
                         diamonds={Number(result?.payout ?? 0)}
                         streak={0}
                         player={playerShareName}
+                        eloTier={settledEloDelta?.tierAfter || postMatchRating?.tier || null}
                         shareUrl="https://smarter.poker/hub/trivia/pvp"
                         matchId={effectiveShareMatch?.id || effectiveShareMatch?.matchId || result?.matchId || null}
                     />

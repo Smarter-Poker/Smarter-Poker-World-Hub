@@ -3,6 +3,7 @@
  * GET /api/public/home-game/[code] - Get public home game group info
  * No authentication required - returns only public data
  */
+import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 // audit F-13: this was the only public home-games route with no limiter,
@@ -19,7 +20,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('public/home-game/[code]');
         _supabase = createClient(url, key);
     }
     return _supabase;

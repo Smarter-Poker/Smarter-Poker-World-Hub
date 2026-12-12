@@ -22,6 +22,7 @@
    has a second factor at all.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
@@ -29,12 +30,13 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, resolveFactorPhone, sendAccountSecurityNotice } from '../../../../src/lib/mfaSmsCode';
 import { raiseMfaProofEpoch } from '../../../../src/lib/mfaProofEpoch';
+import { listAuthenticatorFactors } from '../../../../src/lib/authenticatorFactor';
 
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('auth/mfa/disable');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -79,7 +81,7 @@ export default async function handler(req, res) {
 
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled, backup_codes')
+        .select('enabled, backup_codes, secret')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -90,6 +92,23 @@ export default async function handler(req, res) {
     if (!factor || factor.enabled !== true) {
         return res.status(404).json({ error: 'Two-factor authentication is not enabled on this account' });
     }
+    // [2026-12-11, wave 2] This route turns the TEXT CODE off. An account
+    // whose only factor is the authenticator app removes it from its own
+    // route (/api/auth/mfa/authenticator, action 'remove').
+    if (factor.secret === 'totp') {
+        return res.status(409).json({
+            error: 'Text-Message Codes Are Not On For This Account. Remove The Authenticator App Instead.',
+            code: 'AUTHENTICATOR_ONLY',
+        });
+    }
+    // If the authenticator app is on beside the text code, turning the text
+    // code off leaves two-factor ON with the app. Read before any code is used.
+    const listedApps = await listAuthenticatorFactors(supabase, user.id);
+    if (!listedApps.ok) {
+        console.warn('[mfa/disable] Authenticator lookup failed:', listedApps.error?.message || listedApps.error);
+        return res.status(503).json({ error: 'Unable to update two-factor right now. Please try again.' });
+    }
+    const keepAuthenticator = listedApps.verified.length > 0;
 
     // ── Verify: backup code, or the texted code. ────────────────────────
     const useBackup = looksLikeBackupCode(code);
@@ -142,13 +161,17 @@ export default async function handler(req, res) {
     // Stale hashes left on the row would still be accepted by
     // fn_consume_mfa_backup_code if 2FA were ever re-enabled without
     // re-issuing, so they go with the factor.
+    // With the authenticator app still on, only the phone comes off the row:
+    // two-factor stays on and the backup codes stay valid.
     const { error: updateError } = await supabase
         .from('user_mfa_factors')
-        .update({
-            enabled: false,
-            disabled_at: new Date().toISOString(),
-            backup_codes: [],
-        })
+        .update(keepAuthenticator
+            ? { secret: 'totp' }
+            : {
+                enabled: false,
+                disabled_at: new Date().toISOString(),
+                backup_codes: [],
+            })
         .eq('user_id', user.id);
 
     if (updateError) {
@@ -166,7 +189,9 @@ export default async function handler(req, res) {
         userId: user.id,
         email: typeof user.email === 'string' ? user.email : '',
         phone: factorPhone,
-        what: 'Two-factor sign-in was turned off on your Smarter.Poker account.',
+        what: keepAuthenticator
+            ? 'Text-message codes were turned off on your Smarter.Poker account. Your authenticator app stays on.'
+            : 'Two-factor sign-in was turned off on your Smarter.Poker account.',
     });
 
     // Clear BOTH cookies. A surviving 30-day trusted device would keep
@@ -179,10 +204,14 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
         success: true,
-        message: 'Two-factor authentication has been turned off.',
+        twoFactorOn: keepAuthenticator,
+        message: keepAuthenticator
+            ? 'Text-message codes are off. Your authenticator app keeps two-factor on.'
+            : 'Two-factor authentication has been turned off.',
     });
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
     console.warn('[mfa/disable] Error:', err);
     if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });

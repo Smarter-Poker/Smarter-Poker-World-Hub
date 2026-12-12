@@ -8,6 +8,7 @@
  * Those entries persist to the group's roster ("save to the list once added once")
  * and can subsequently be seated via /seat-member.
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { bridgeRequest, mapRpcError, LIMITS } from '../../../src/lib/home-games/rpcBridge';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -59,6 +60,7 @@ export default async function handler(req, res) {
     }
     return res.status(201).json({ success: true, memberId: data });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     reportApiError?.(err, req);
     return res.status(500).json({ success: false, error: 'INTERNAL_ERROR' });
   }

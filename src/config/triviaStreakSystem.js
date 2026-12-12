@@ -168,19 +168,18 @@ export function getMultiplierPreview(streakDays) {
 /**
  * Streak shield item configuration.
  *
- * NOT YET CONSUMED: PrizeWheel hands out 'streak_shield' items, but no code
- * path spends one to preserve current_streak when a day is missed. Use
- * applyStreakShield() below from wherever the daily streak is recomputed, or
- * stop granting the item.
+ * Synced with live production `pages/api/trivia/streak-freeze.js` and
+ * migration `20261124201000` (25 Diamonds per shield, max 5 owned;
+ * automatically consumed on a 2-day gap to preserve current_streak).
  */
 export const STREAK_SHIELD = {
     id: 'streak_shield',
     name: 'Streak Shield',
-    description: 'Protects Your Streak if You Miss One Day',
-    cost: 50, // diamonds
+    description: 'Protects Your Streak If You Miss One Day',
+    cost: 25, // diamonds
     icon: 'Shield',
-    maxOwned: 3,
-    implemented: false,
+    maxOwned: 5,
+    implemented: true,
 };
 
 /**

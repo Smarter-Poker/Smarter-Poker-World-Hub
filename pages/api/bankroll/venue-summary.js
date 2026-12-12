@@ -11,6 +11,7 @@
  *   - full pagination via fetchAllRows
  * Strictly JWT-authenticated and never cached in shared CDN storage.
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -105,6 +106,7 @@ export default async function handler(req, res) {
       lastPlayed: sessions[0]?.entry_date || null,
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_) { /* ignore */ }
     console.warn('[bankroll/venue-summary] Error:', err?.message || err);
     return res.status(500).json({ success: false, error: 'Unable to load personal venue summary' });

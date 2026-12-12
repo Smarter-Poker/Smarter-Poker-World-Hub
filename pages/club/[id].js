@@ -475,7 +475,7 @@ export default function ClubPage() {
   const refetchLiveData = useCallback(async () => {
     if (!id) return;
     try {
-      const res = await fetch(`/api/public/venue/${id}`, { cache: 'no-store' });
+      const res = await fetch(`/api/public/venue/${id}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (!res.ok) return;
       const data = await res.json();
       if (data.success) {
@@ -498,7 +498,8 @@ export default function ClubPage() {
       setLoading(true);
       try {
         // Fetch venue info (works with both UUID and slug via API fallback)
-        const res = await fetch(`/api/public/venue/${id}`, { signal });
+        // The session goes along when there is one: a private Home Game answers only its host and approved players.
+        const res = await fetch(`/api/public/venue/${id}`, { signal, headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
         if (!res.ok) throw new Error(`Request failed (${res.status})`);
         const data = await res.json();
         if (data.success) {

@@ -11,6 +11,7 @@
  *   { success: true, notifications: [...], totalUnread: number }
  * ═══════════════════════════════════════════════════════════════
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -136,7 +137,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('notifications/feed');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -158,6 +159,7 @@ export default async function handler(req, res) {
         const limit = Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : 50, 1), 100);
         let cursor;
         try { cursor = decodeCursor(req.query.cursor); } catch (error) {
+            if (sendServiceKeyMissing(res, error)) return;
             return res.status(400).json({ success: false, error: error.message });
         }
         const bustCache = req.query.bust === '1';
@@ -480,6 +482,7 @@ export default async function handler(req, res) {
 
 
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_) {}
         console.warn('[/api/notifications/feed] Error:', err);
         if (!res.headersSent) {

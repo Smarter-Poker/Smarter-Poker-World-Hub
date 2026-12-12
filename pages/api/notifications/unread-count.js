@@ -4,6 +4,7 @@
  * Returns the authenticated user's unread notification count.
  * Used by the header bell badge. Cheap query — count only, no joins.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -14,7 +15,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('notifications/unread-count');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -52,6 +53,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({ count: count || 0, cached: false });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         console.warn('[unread-count] Error:', err.message);
         if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
     }

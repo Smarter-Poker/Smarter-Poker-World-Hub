@@ -2,15 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import TriviaAnswerOption from './TriviaAnswerOption';
+import ReportQuestionButton from './ReportQuestionButton';
 import {
     aggregateClubAllTimeStandings,
     buildNextWeekFreerollDraft,
 } from './tournaments/tournamentModel.mjs';
 import { authedFetch } from '../../lib/authUtils';
 import { toTitleCase } from '../../lib/trivia/titleCase';
+import { computeJitteredPollDelay } from '../../lib/trivia/realtimeJitter.mjs';
+import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 
 const MAX_PLAYER_OPTIONS = [16, 32, 64, 128, 256];
 const QUESTION_COUNT_OPTIONS = [10, 20];
+const CLUB_NIGHTS_POLL_BASE_MS = 12_000;
 
 function dateToLocalInputValue(date) {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
@@ -147,6 +151,7 @@ export default function ClubTriviaNightsPanel({
     const [activeRun, setActiveRun] = useState(null);
     const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
     const [selectedAnswers, setSelectedAnswers] = useState([]);
+    const [elapsedMs, setElapsedMs] = useState(0);
     const runStartedAtRef = useRef(0);
 
     // Active standings / winner / post-settlement review drawer state
@@ -232,7 +237,7 @@ export default function ClubTriviaNightsPanel({
         setNotice('Pre-Filled Next Week Freeroll Draft (0 Diamonds). Review And Submit To Schedule.');
     }, [hostableClubs]);
 
-    const loadClubNights = useCallback(async (signal) => {
+    const loadClubNights = useCallback(async (signal, { quiet = false } = {}) => {
         const requestId = ++loadRequestIdRef.current;
         if (!signedIn) {
             setClubs([]);
@@ -243,8 +248,10 @@ export default function ClubTriviaNightsPanel({
             setError('');
             return;
         }
-        setLoading(true);
-        setError('');
+        if (!quiet) {
+            setLoading(true);
+            setError('');
+        }
         try {
             const response = await authedFetch('/api/trivia/club-nights?limit=20', {
                 method: 'GET',
@@ -266,7 +273,9 @@ export default function ClubTriviaNightsPanel({
             }
         } catch (err) {
             if (err?.name === 'AbortError' || signal?.aborted || loadRequestIdRef.current !== requestId) return;
-            setError(err?.message || 'Could Not Load Private Club Trivia Nights.');
+            if (!quiet) {
+                setError(err?.message || 'Could Not Load Private Club Trivia Nights.');
+            }
         } finally {
             if (!signal?.aborted && loadRequestIdRef.current === requestId) {
                 setLoading(false);
@@ -386,16 +395,19 @@ export default function ClubTriviaNightsPanel({
         }
     };
 
-    const loadResultsView = useCallback(async (tournamentId) => {
+    const loadResultsView = useCallback(async (tournamentId, { quiet = false, signal } = {}) => {
         if (!signedIn || !tournamentId) return;
-        setBusyKey(`results:${tournamentId}`);
-        setError('');
+        if (!quiet) {
+            setBusyKey(`results:${tournamentId}`);
+            setError('');
+        }
         try {
             const response = await authedFetch(
                 `/api/trivia/club-nights?tournamentId=${encodeURIComponent(tournamentId)}&view=results`,
-                { method: 'GET', cache: 'no-store' },
+                { method: 'GET', cache: 'no-store', signal },
             );
             const payload = await response.json().catch(() => ({}));
+            if (signal?.aborted) return;
             if (!response.ok || payload?.success !== true) {
                 throw new Error(friendlyClubNightError(payload?.error, 'Could Not Load Club Standings.'));
             }
@@ -410,9 +422,14 @@ export default function ClubTriviaNightsPanel({
                 }));
             }
         } catch (err) {
-            setError(err?.message || 'Could Not Load Club Standings.');
+            if (err?.name === 'AbortError' || signal?.aborted) return;
+            if (!quiet) {
+                setError(err?.message || 'Could Not Load Club Standings.');
+            }
         } finally {
-            setBusyKey('');
+            if (!quiet && !signal?.aborted) {
+                setBusyKey('');
+            }
         }
     }, [signedIn]);
 
@@ -488,6 +505,7 @@ export default function ClubTriviaNightsPanel({
             setCurrentQuestionIdx(0);
             setConfirmIncompleteSubmit(false);
             runStartedAtRef.current = Date.now();
+            setElapsedMs(0);
         } catch (err) {
             setError(err?.message || 'Could Not Open Club Night Play Runner.');
         } finally {
@@ -515,7 +533,6 @@ export default function ClubTriviaNightsPanel({
             return;
         }
         setConfirmIncompleteSubmit(false);
-        const elapsedMs = Math.max(0, Date.now() - (runStartedAtRef.current || Date.now()));
         setBusyKey(`submit:${activeRun.clubTournamentId}`);
         setError('');
         setNotice('');
@@ -526,7 +543,6 @@ export default function ClubTriviaNightsPanel({
                     action: 'submit',
                     clubTournamentId: activeRun.clubTournamentId,
                     answers: selectedAnswers,
-                    elapsedMs,
                 }),
             });
             const payload = await response.json().catch(() => ({}));
@@ -605,6 +621,136 @@ export default function ClubTriviaNightsPanel({
 
     const activeQuestion = activeRun?.questions?.[currentQuestionIdx] || null;
     const answeredCount = selectedAnswers.filter((choice) => Number.isInteger(choice) && choice >= 0).length;
+    const hasOpenOrLiveNight = useMemo(
+        () => items.some((item) => item && (item.status === 'registration' || item.status === 'live')),
+        [items],
+    );
+    const liveResultsTournamentId = resultsView && resultsView.status !== 'settled'
+        ? resultsView.clubTournamentId
+        : '';
+
+    // Jittered auto-polling (~12s) while viewing open/live club nights or live standings,
+    // paused automatically when the browser tab is hidden.
+    useEffect(() => {
+        if (!signedIn || activeRun || (!hasOpenOrLiveNight && !liveResultsTournamentId)) {
+            return undefined;
+        }
+        if (typeof window === 'undefined' || typeof document === 'undefined') {
+            return undefined;
+        }
+        let cancelled = false;
+        let timerId = null;
+        let activeController = null;
+
+        const clearScheduled = () => {
+            if (timerId !== null) {
+                window.clearTimeout(timerId);
+                timerId = null;
+            }
+            if (activeController) {
+                activeController.abort();
+                activeController = null;
+            }
+        };
+
+        const runPollCycle = async () => {
+            if (cancelled || document.hidden) return;
+            activeController?.abort();
+            const controller = new AbortController();
+            activeController = controller;
+            await loadClubNights(controller.signal, { quiet: true });
+            if (!cancelled && !controller.signal.aborted && liveResultsTournamentId) {
+                await loadResultsView(liveResultsTournamentId, { quiet: true, signal: controller.signal });
+            }
+            if (!cancelled && !document.hidden) {
+                scheduleNext();
+            }
+        };
+
+        const scheduleNext = () => {
+            if (cancelled || document.hidden) return;
+            if (timerId !== null) window.clearTimeout(timerId);
+            const delayMs = computeJitteredPollDelay(CLUB_NIGHTS_POLL_BASE_MS);
+            timerId = window.setTimeout(() => {
+                timerId = null;
+                void runPollCycle();
+            }, delayMs);
+        };
+
+        const onVisibilityChange = () => {
+            if (document.hidden) {
+                clearScheduled();
+            } else if (!cancelled) {
+                void runPollCycle();
+            }
+        };
+
+        if (!document.hidden) {
+            scheduleNext();
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => {
+            cancelled = true;
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            clearScheduled();
+        };
+    }, [activeRun, hasOpenOrLiveNight, liveResultsTournamentId, loadClubNights, loadResultsView, signedIn]);
+
+    // Live elapsed timer during an active Club Trivia Night run (authoritative tiebreaker).
+    useEffect(() => {
+        if (!signedIn || !activeRun) {
+            setElapsedMs(0);
+            return undefined;
+        }
+        if (typeof window === 'undefined') return undefined;
+        const syncElapsed = () => {
+            setElapsedMs(Math.max(0, Date.now() - (runStartedAtRef.current || Date.now())));
+        };
+        syncElapsed();
+        const intervalId = window.setInterval(syncElapsed, 250);
+        const onVisibility = () => {
+            if (typeof document !== 'undefined' && !document.hidden) syncElapsed();
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibility);
+        }
+        return () => {
+            window.clearInterval(intervalId);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibility);
+            }
+        };
+    }, [activeRun, signedIn]);
+
+    const isSubmittingActiveRun = Boolean(activeRun && busyKey === `submit:${activeRun.clubTournamentId}`);
+    const currentSelectedAnswer = selectedAnswers[currentQuestionIdx];
+
+    useTriviaKeyboardControls({
+        enabled: Boolean(signedIn && activeRun && activeQuestion),
+        optionCount: Array.isArray(activeQuestion?.options) ? activeQuestion.options.length : 0,
+        canSelect: Boolean(activeRun && activeQuestion && !isSubmittingActiveRun),
+        canAdvance: Boolean(
+            activeRun
+            && activeQuestion
+            && !isSubmittingActiveRun
+            && Number.isInteger(currentSelectedAnswer)
+            && currentSelectedAnswer >= 0,
+        ),
+        onSelectOption: handleSelectOption,
+        onAdvance: () => {
+            if (!activeRun) return;
+            if (currentQuestionIdx < activeRun.questions.length - 1) {
+                setCurrentQuestionIdx((idx) => Math.min(activeRun.questions.length - 1, idx + 1));
+            } else {
+                void handleSubmitAnswers();
+            }
+        },
+        onPrev: () => setCurrentQuestionIdx((idx) => Math.max(0, idx - 1)),
+        onNext: () => {
+            if (!activeRun) return;
+            setCurrentQuestionIdx((idx) => Math.min(activeRun.questions.length - 1, idx + 1));
+        },
+    });
 
     return (
         <section
@@ -681,8 +827,11 @@ export default function ClubTriviaNightsPanel({
                 <div style={PANEL_BOX_STYLE} role="region" aria-label="Club Trivia Night Play Runner">
                     <div className="tt-section-head">
                         <strong className="tc-ink--blue">{activeRun.title}</strong>
-                        <span className="tc-ink--blue">
-                            Question {currentQuestionIdx + 1} Of {activeRun.questions.length} | Answered: {answeredCount}/{activeRun.questions.length}
+                        <span className="tc-ink--blue" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                            <span>Question {currentQuestionIdx + 1} Of {activeRun.questions.length} | Answered: {answeredCount}/{activeRun.questions.length}</span>
+                            <span className="tc-ink--green" data-club-elapsed-timer="true" aria-live="off">
+                                Elapsed: {formatElapsedSeconds(elapsedMs)}
+                            </span>
                         </span>
                     </div>
 
@@ -706,9 +855,15 @@ export default function ClubTriviaNightsPanel({
                         ))}
                     </div>
 
-                    <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0, fontSize: '12px' }}>
-                        All Answers Are Graded Strictly On The Server. Correct Answers And Explanations Unlock Only After Settlement.
-                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0, fontSize: '12px' }}>
+                            All Answers Are Graded Strictly On The Server. Keys 1-4 Select, Enter Advances. Correct Answers Unlock After Settlement.
+                        </p>
+                        <ReportQuestionButton
+                            questionId={activeQuestion.questionId || activeQuestion.id || null}
+                            sessionId={activeRun.clubTournamentId}
+                        />
+                    </div>
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>

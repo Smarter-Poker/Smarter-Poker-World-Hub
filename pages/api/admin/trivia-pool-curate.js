@@ -24,6 +24,7 @@ import {
     rankCurationCandidates,
     THIN_CATEGORY_PRIORITY,
 } from '../../../src/lib/trivia/questionQualityAudit.mjs';
+import { validateQuestion } from '../../../src/lib/triviaValidator.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_CATEGORIES = new Set(TRIVIA_STUDY_CATEGORIES);
@@ -37,6 +38,65 @@ const ALLOWED_ACTIONS = new Set([
     'set_difficulty_hard',
 ]);
 const MAX_BATCH_IDS = 100;
+const APPROVAL_FETCH_CHUNK_SIZE = 50;
+const HARD_APPROVAL_VALIDATION_RE = /^(?:STRUCT|SYNC|MATH|LOGIC|QUAL-06|QUAL-07|QUAL-08)-/;
+
+function normalizePromptText(text) {
+    if (typeof text !== 'string') return '';
+    return text.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/**
+ * Fetch candidate trivia_questions rows in 50-id chunks and validate each row
+ * with auditTriviaQuestionStructure + validateQuestion before approving into
+ * the live serving pool.
+ */
+async function validateApprovalCandidates(client, questionIds) {
+    const fetchedRows = [];
+    for (let start = 0; start < questionIds.length; start += APPROVAL_FETCH_CHUNK_SIZE) {
+        const chunkIds = questionIds.slice(start, start + APPROVAL_FETCH_CHUNK_SIZE);
+        const { data, error } = await client
+            .from('trivia_questions')
+            .select('id, category, difficulty, question, options, correct_index, explanation, audit_verified, quality_score, source, engine_metadata')
+            .in('id', chunkIds);
+        if (error) {
+            return { ok: false, fetchError: error, failedQuestions: [] };
+        }
+        if (Array.isArray(data)) fetchedRows.push(...data);
+    }
+
+    const failedQuestions = [];
+    for (const row of fetchedRows) {
+        const structuralAudit = typeof auditTriviaQuestionStructure === 'function'
+            ? auditTriviaQuestionStructure(row)
+            : null;
+        const structuralIssues = structuralAudit && structuralAudit.pass === false && Array.isArray(structuralAudit.issues)
+            ? structuralAudit.issues.filter((i) => typeof i === 'string' && i.length > 0)
+            : [];
+
+        const validatorResult = typeof validateQuestion === 'function'
+            ? validateQuestion(row)
+            : null;
+        const hardValidationErrors = Array.isArray(validatorResult?.errors)
+            ? validatorResult.errors.filter((e) => typeof e === 'string' && HARD_APPROVAL_VALIDATION_RE.test(e))
+            : [];
+
+        if (structuralIssues.length > 0 || hardValidationErrors.length > 0) {
+            const failureCodes = Array.from(new Set([
+                ...structuralIssues,
+                ...hardValidationErrors.map((err) => err.split(':')[0].trim()),
+            ]));
+            failedQuestions.push({
+                questionId: row.id,
+                structuralIssues,
+                validationErrors: hardValidationErrors,
+                failureCodes,
+            });
+        }
+    }
+
+    return { ok: failedQuestions.length === 0, fetchError: null, failedQuestions };
+}
 
 let cachedClient = null;
 function serviceClient() {
@@ -149,7 +209,10 @@ function parseBatchBody(body) {
 
 async function fetchOptionalEligibilityContext(client, items) {
     const ids = items.map((item) => item.questionId).filter(Boolean);
+    const idSet = new Set(ids);
     const questions = Array.from(new Set(items.map((item) => item.question).filter((q) => typeof q === 'string' && q.trim().length > 0)));
+    const candidateNormalizedPrompts = new Set(questions.map((q) => normalizePromptText(q)).filter(Boolean));
+    const categories = Array.from(new Set(items.map((item) => item.category).filter((c) => typeof c === 'string' && c.trim().length > 0)));
     const eligibilityById = new Map();
     const eligiblePrompts = [];
 
@@ -169,15 +232,33 @@ async function fetchOptionalEligibilityContext(client, items) {
         }
     }
 
-    if (questions.length > 0) {
+    if (candidateNormalizedPrompts.size > 0) {
         try {
-            const { data, error } = await client
+            const servingQuery = client
                 .from('trivia_eligible_questions_serving_v1')
-                .select('question')
-                .in('question', questions.slice(0, 100));
+                .select('id, question');
+            let data = null;
+            let error = null;
+            // Fetch serving prompts by category (bounded) rather than brittle case-sensitive
+            // exact prompt equality, then compare using normalized lowercase trimmed text.
+            if (categories.length > 0 && typeof servingQuery.in === 'function') {
+                const byCategory = servingQuery.in('category', categories.slice(0, 20));
+                if (typeof byCategory?.limit === 'function') {
+                    ({ data, error } = await byCategory.limit(5000));
+                } else {
+                    ({ data, error } = await byCategory);
+                }
+            } else if (typeof servingQuery.limit === 'function') {
+                ({ data, error } = await servingQuery.limit(5000));
+            }
             if (!error && Array.isArray(data)) {
                 for (const row of data) {
-                    if (typeof row?.question === 'string') eligiblePrompts.push(row.question);
+                    if (typeof row?.question !== 'string') continue;
+                    if (row.id && idSet.has(row.id)) continue;
+                    const normalized = normalizePromptText(row.question);
+                    if (normalized && candidateNormalizedPrompts.has(normalized)) {
+                        eligiblePrompts.push(row.question);
+                    }
                 }
             }
         } catch (_err) {
@@ -185,9 +266,14 @@ async function fetchOptionalEligibilityContext(client, items) {
         }
     }
 
-    const eligiblePromptHashes = typeof buildEligiblePromptHashSet === 'function'
+    const builtHashes = typeof buildEligiblePromptHashSet === 'function'
         ? buildEligiblePromptHashSet(eligiblePrompts)
-        : new Set();
+        : null;
+    const eligiblePromptHashes = builtHashes instanceof Set ? builtHashes : new Set();
+    for (const prompt of eligiblePrompts) {
+        const normalized = normalizePromptText(prompt);
+        if (normalized) eligiblePromptHashes.add(normalized);
+    }
 
     return { eligibilityById, eligiblePromptHashes };
 }
@@ -478,6 +564,28 @@ async function handler(req, res) {
         }
 
         const { questionIds, action, reason } = parsed.value;
+
+        // Enforce server-side structural & hard poker-logic validation before
+        // approving questions into the live serving pool. Reject/quarantine and
+        // difficulty recalibrations stay unconditional so bad rows can always be removed.
+        if (action === 'approve') {
+            const approvalCheck = await validateApprovalCandidates(client, questionIds);
+            if (approvalCheck.fetchError) {
+                try {
+                    reportApiError(approvalCheck.fetchError, { route: '/api/admin/trivia-pool-curate', op: 'approve_validation_fetch' });
+                } catch (_) {}
+                return res.status(503).json({ success: false, error: 'approval_validation_fetch_failed' });
+            }
+            if (!approvalCheck.ok) {
+                return res.status(422).json({
+                    success: false,
+                    error: 'approval_validation_failed',
+                    failedCount: approvalCheck.failedQuestions.length,
+                    failedQuestions: approvalCheck.failedQuestions,
+                });
+            }
+        }
+
         const { data, error } = await client.rpc('trivia_pool_batch_curate_v1', {
             p_operator_id: operator.user.id,
             p_question_ids: questionIds,

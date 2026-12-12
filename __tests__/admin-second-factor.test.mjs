@@ -262,7 +262,7 @@ test('wrapper: an admin write needs a proof signed for the verified user', async
     });
     assert.equal(legit.res.statusCode, 200);
     assert.equal(legit.reached, 1);
-    assert.deepEqual(legit.res.body.seen, { kind: 'mfa', userId: ADMIN, trustedDevice: false, issuedAt: NOW });
+    assert.deepEqual(legit.res.body.seen, { kind: 'mfa', userId: ADMIN, trustedDevice: false, issuedAt: NOW, method: 'cookie' });
 
     const cases = {
       'forged shape': `mfa_session=${forgedShape(ADMIN)}`,

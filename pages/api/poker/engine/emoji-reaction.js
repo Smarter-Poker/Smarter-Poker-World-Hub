@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 /**
  * Emoji Reaction API — Auth-Hardened
@@ -15,7 +16,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/engine/emoji-reaction');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -47,7 +48,8 @@ export default async function handler(req, res) {
       const user = authData?.user;
       if (authErr || !user) return res.status(401).json({ error: 'Invalid token' });
       userId = user.id;
-    } catch {
+    } catch (_keyErr) {
+      if (sendServiceKeyMissing(res, _keyErr)) return;
       return res.status(401).json({ error: 'Auth failed' });
     }
 
@@ -65,7 +67,8 @@ export default async function handler(req, res) {
       let controller;
       try {
         controller = await getController();
-      } catch {
+      } catch (_keyErr) {
+        if (sendServiceKeyMissing(res, _keyErr)) return;
         return res.status(503).json({ error: 'Engine not initialized' });
       }
 
@@ -85,11 +88,13 @@ export default async function handler(req, res) {
 
       return res.status(200).json({ ok: true, emoji: safeEmoji });
     } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       console.warn('[emoji-reaction] Error:', err.message);
       return res.status(500).json({ error: 'Internal server error' });
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

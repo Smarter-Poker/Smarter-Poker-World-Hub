@@ -2,8 +2,12 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 /**
  * Public Venue API
  * GET /api/public/venue/[id] - Get public venue information
- * No authentication required - returns only public data
+ * No authentication required - returns only public data.
+ * One exception (2026-12-11, audit F9): a private Home Game page answers a
+ * caller with no standing with its name and picture only. The host and the
+ * players the host approved send their session and get the page as before.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { canonicalPublicUrl } from '../../../../src/lib/publicOrigin.mjs';
@@ -12,6 +16,8 @@ import { readVenueTournamentRows, isServableDailyTournamentRow } from '../../../
 import { orderDiscoverySchedules } from '../../../../src/lib/poker-near-me/scheduleDiscovery.mjs';
 import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 import { fetchLiveClubFloorDetail } from '../../../../src/lib/social/clubLiveSnapshot.mjs';
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
+import { homeGamePageReadAccess, privateHomeGameVenuePayload } from '../../../../src/lib/home-games/pageReadAccess.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -20,7 +26,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('public/venue/[id]');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -137,7 +143,7 @@ export default async function handler(req, res) {
         // parallel and tolerating per-query errors keeps that safety while
         // cutting up to two round trips off every social-page request.
         // Priority on a tie is unchanged: id, then linked_venue_id, then slug.
-        const SP_COLUMNS = 'id, name, slug, description, avatar_url, cover_url, category, page_type, location_city, location_state, website, phone, follower_count, metadata, owner_id, linked_venue_id, linked_entity_id, linked_entity_type, created_at';
+        const SP_COLUMNS = 'id, name, slug, description, avatar_url, cover_url, category, page_type, location_city, location_state, website, phone, follower_count, metadata, owner_id, is_public, linked_venue_id, linked_entity_id, linked_entity_type, created_at';
         const spLookup = async (column, value, extra) => {
           try {
             let q = getSupabase().from('social_pages').select(SP_COLUMNS).eq(column, value);
@@ -163,6 +169,27 @@ export default async function handler(req, res) {
             success: false,
             error: { code: 'NOT_FOUND', message: 'Page not found' }
           });
+        }
+
+        // A private Home Game is not public data. This fallback used to serve
+        // any social page by id or slug with no privacy check at all, so a
+        // private game's address, phone, schedule, table settings and live
+        // floor answered anyone who had the link. Identity comes from the
+        // verified session only; a request with no session, an invalid one,
+        // or a player the host has not approved gets the reduced answer.
+        // Clubs, charities, unlisted non-Home-Game pages and public Home
+        // Games are untouched.
+        const readAccess = await homeGamePageReadAccess(getSupabase(), socialPage, async () => {
+          if (!req.headers?.authorization) return null;
+          const { user } = await getServerUserWithFallback(req, getSupabase());
+          return user?.id || null;
+        });
+        if (readAccess.homeGame) {
+          // The answer now depends on who asked; a shared cache must not keep it.
+          res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        }
+        if (readAccess.restricted) {
+          return res.status(200).json({ success: true, data: privateHomeGameVenuePayload(socialPage) });
         }
 
         // Bridge: look up linked poker_venue to get Commander data
@@ -595,6 +622,7 @@ export default async function handler(req, res) {
         }
       });
     } catch (error) {
+      if (sendServiceKeyMissing(res, error)) return;
       console.warn('Public venue API error:', error);
       reportApiError(error, req);
       return res.status(500).json({
@@ -604,6 +632,7 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

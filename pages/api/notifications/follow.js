@@ -7,6 +7,7 @@
    Auth: Bearer token required.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -19,7 +20,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('notifications/follow');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -68,6 +69,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({ success: true });
     } catch (e) {
+        if (sendServiceKeyMissing(res, e)) return;
         try { reportApiError(e, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[Follow Notification] Error:', e);
         return res.status(500).json({ success: false, error: 'Internal error' });

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cleanRecentSearch, readRecentSearches, rememberSearch, writeRecentSearches } from '../../lib/videoLibraryRecentSearches.mjs';
+import { searchBarScrollDecision } from '../../lib/videoLibrarySearchBarScroll.mjs';
 
 export default function BrowseSearch({ value, onChange, onSearch, inputRef, suggestions = [], placeholder = 'Search Videos...' }) {
     const [recent, setRecent] = useState([]);
@@ -35,12 +36,23 @@ export default function BrowseSearch({ value, onChange, onSearch, inputRef, sugg
     }, []);
     useEffect(() => { setActive(-1); }, [value]);
     useEffect(() => {
+        // The bar's own collapse is not a scroll: see searchBarScrollDecision.
+        const footprint = () => {
+            const element = rootRef.current;
+            if (!element) return 0;
+            const style = window.getComputedStyle(element);
+            return element.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+        };
         let previous = window.scrollY;
+        let previousFootprint = footprint();
         const scroll = () => {
             const current = window.scrollY;
-            if (focused || current < 80 || current < previous - 3) setHidden(false);
-            else if (current > previous + 3) { setHidden(true); setOpen(false); }
+            const size = footprint();
+            const decision = searchBarScrollDecision({ current, previous, size, previousSize: previousFootprint, focused });
+            if (decision === 'show') setHidden(false);
+            else if (decision === 'hide') { setHidden(true); setOpen(false); }
             previous = current;
+            previousFootprint = size;
         };
         window.addEventListener('scroll', scroll, { passive: true });
         if (focused) setHidden(false);

@@ -579,21 +579,40 @@ try {
     const banner = document.querySelector('[data-testid="guest-conversion-bar"]')?.getBoundingClientRect();
     return banner && stage.top >= banner.bottom && stage.height < 240;
   });
-  const compactControls = await compactPage.locator('[data-hub-card-navigation] button[aria-label="Previous world"], [data-hub-card-navigation] button[aria-label="Next world"]').evaluateAll(buttons => buttons.map(button => {
-    const bounds = button.getBoundingClientRect();
-    const x = bounds.x + bounds.width / 2;
-    const y = bounds.y + bounds.height / 2;
-    return { label: button.getAttribute('aria-label'), x, y, width: bounds.width, height: bounds.height, receivesPointer: button.contains(document.elementFromPoint(x, y)) };
-  }));
+  // Under reduced motion the global stylesheet gives every element a 0.01ms
+  // transition, so when the short-stage container query moves the arrows
+  // beside the art their old box stays painted until the next animation
+  // frame. A loaded CI runner can stretch that frame past a measurement, so
+  // read the arrows only once no transition is pending and two consecutive
+  // frames agree, and read them again before each tap: a coordinate taken
+  // from a stale frame lands on a card instead of the arrow.
+  const settledCompactControls = () => compactPage.evaluate(() => { window.__compactArrowFrame = null; }).then(() => compactPage.waitForFunction(() => {
+    const nav = document.querySelector('[data-hub-card-navigation]');
+    const controls = [...nav.querySelectorAll('button[aria-label="Previous world"], button[aria-label="Next world"]')].map(button => {
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      return { label: button.getAttribute('aria-label'), x, y, width: bounds.width, height: bounds.height, receivesPointer: button.contains(document.elementFromPoint(x, y)) };
+    });
+    // Polled once per animation frame: settled means nothing is still
+    // transitioning and this frame matches the one before it.
+    const frame = JSON.stringify(controls);
+    const settled = frame === window.__compactArrowFrame && nav.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
+    window.__compactArrowFrame = frame;
+    return settled && controls;
+  })).then(handle => handle.jsonValue());
+  const compactControls = await settledCompactControls();
   assert.equal(compactControls.length, 2);
   for (const control of compactControls) {
     assert.ok(control.width >= 44 && control.height >= 44, 'compact arrows retain full touch targets');
     assert.equal(control.receivesPointer, true, 'compact arrows receive pointer input above outer cards');
   }
   const next = compactControls.find(control => control.label === 'Next world');
-  const previous = compactControls.find(control => control.label === 'Previous world');
   await compactPage.mouse.click(next.x, next.y);
   await compactPage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
+  const returnControls = await settledCompactControls();
+  const previous = returnControls.find(control => control.label === 'Previous world');
+  assert.equal(previous.receivesPointer, true, 'the Previous arrow still receives pointer input after advancing');
   await compactPage.mouse.click(previous.x, previous.y);
   await compactPage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
   assert.deepEqual(compactErrors, []);

@@ -12,6 +12,8 @@ import {
 
 export default function NightlyReminderButton({
     tournamentId = null,
+    tournament = null,
+    reminderTimeLabel = '',
     signedIn = false,
     entered = false,
     onSignIn,
@@ -20,6 +22,11 @@ export default function NightlyReminderButton({
     offLabel = '',
     onLabel = '',
 }) {
+    const isMatinee = tournament?.localStartTime === '13:00'
+        || String(tournament?.scheduleKey || '').startsWith('matinee:');
+    const slotReminderTime = isMatinee ? '12:57 PM CT' : (reminderTimeLabel || '7:57 PM CT');
+    const slotName = isMatinee ? 'Trivia Matinee' : 'Nightly';
+    const isDefaultReminderTime = slotReminderTime === '7:57 PM CT';
     const [optedIn, setOptedIn] = useState(false);
     const [loading, setLoading] = useState(false);
     const [pending, setPending] = useState(false);
@@ -135,11 +142,11 @@ export default function NightlyReminderButton({
             setOptedIn(nextState);
             setStatusIsError(false);
             setStatusNote(nextState
-                ? 'Push Alert Set For 7:57 PM CT, 3 Minutes Before The Start.'
-                : 'Nightly Alert Turned Off.');
+                ? `Push Alert Set For ${slotReminderTime}, 3 Minutes Before The Start.`
+                : `${slotName} Alert Turned Off.`);
         } catch {
             setStatusIsError(true);
-            setStatusNote('Could Not Update Nightly Alert Right Now.');
+            setStatusNote(`Could Not Update ${slotName} Alert Right Now.`);
         } finally {
             setPending(false);
         }
@@ -173,16 +180,24 @@ export default function NightlyReminderButton({
     };
 
     const label = !signedIn
-        ? 'Sign In For The 7:57 PM CT Alert'
-        : pending
-            ? 'Updating Alert'
-            : effectiveOptedIn
-                ? (onLabel || '7:57 PM CT Reminder On')
-                : (offLabel || 'Remind Me At 7:57 PM CT');
+        ? `Sign In For The ${slotReminderTime} Alert`
+        : loading
+            ? 'Checking Alert...'
+            : pending
+                ? 'Updating Alert'
+                : effectiveOptedIn
+                    ? (isDefaultReminderTime
+                        ? (onLabel || '7:57 PM CT Reminder On')
+                        : (onLabel || `${slotReminderTime} Reminder On`))
+                    : (isDefaultReminderTime
+                        ? (offLabel || 'Remind Me At 7:57 PM CT')
+                        : (offLabel || `Remind Me At ${slotReminderTime}`));
 
     const effectiveStatusNote = statusNote
         || (signedIn && entered
-            ? 'Entered Players Automatically Receive The 7:57 PM CT And Live Round Alerts.'
+            ? (isDefaultReminderTime
+                ? 'Entered Players Automatically Receive The 7:57 PM CT And Live Round Alerts.'
+                : `Entered Players Automatically Receive The ${slotReminderTime} And Live Round Alerts.`)
             : '');
 
     const showDevicePushCta = signedIn
@@ -203,6 +218,7 @@ export default function NightlyReminderButton({
                 <p
                     className={`trivia-console-copy ${statusIsError ? 'tc-ink--red' : (effectiveOptedIn ? 'tc-ink--green' : 'tc-ink--muted')}`}
                     role={statusIsError ? 'alert' : 'status'}
+                    aria-live="polite"
                     style={{ margin: 0 }}
                 >
                     {effectiveStatusNote}
@@ -212,8 +228,17 @@ export default function NightlyReminderButton({
                 <p
                     className="trivia-console-copy tc-ink--cyan"
                     role="status"
+                    aria-live="polite"
                     data-device-push-status="active"
-                    style={{ margin: 0 }}
+                    style={{
+                        margin: 0,
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        border: '1px solid #445e77',
+                        background: '#040d18',
+                        alignSelf: 'flex-start',
+                        fontSize: '0.82rem',
+                    }}
                 >
                     Device Push Alerts Active
                 </p>
@@ -248,7 +273,7 @@ export default function NightlyReminderButton({
                                 fontSize: '0.88rem',
                             }}
                         >
-                            How To Re-Enable 7:57 PM CT Device Alerts
+                            {`How To Re-Enable ${slotReminderTime} Device Alerts`}
                         </summary>
                         <ol style={{ margin: '4px 0 8px', paddingLeft: '18px', color: '#bdd0e2', fontSize: '0.84rem', lineHeight: 1.5 }}>
                             <li>On Apple Mobile Devices: Open Settings, Tap Smarter.Poker (Home Screen App), Tap Notifications, And Turn Allow Notifications On.</li>
@@ -261,17 +286,24 @@ export default function NightlyReminderButton({
                 <div
                     data-ios-pwa-push-hint="true"
                     role="status"
+                    aria-live="polite"
                     style={{
                         border: '1px solid #445e77',
                         borderRadius: '8px',
                         background: '#0a1829',
-                        padding: '8px 10px',
+                        padding: '10px 12px',
                         fontSize: '0.84rem',
                         color: '#bdd0e2',
                         lineHeight: 1.45,
                     }}
                 >
-                    <strong className="tc-ink--blue">Apple Mobile Device Alerts:</strong> Tap Share, Choose Add To Home Screen, Then Open Smarter.Poker From Your Home Screen To Turn On 7:57 PM CT Lock Push Alerts.
+                    <strong className="tc-ink--blue" style={{ display: 'block', marginBottom: '4px' }}>
+                        Apple Mobile Device Alerts:
+                    </strong>
+                    <ol style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '3px' }}>
+                        <li>Tap Share And Choose Add To Home Screen.</li>
+                        <li>{`Open Smarter.Poker From Your Home Screen To Turn On ${slotReminderTime} Lock Push Alerts.`}</li>
+                    </ol>
                 </div>
             ) : null}
             {showDevicePushCta ? (

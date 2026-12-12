@@ -14,6 +14,7 @@ import { findOpenSessionFor, rankEntriesForReceipt, receiptActions } from '../..
 import toast from '../../../stores/toastStore';
 import { styles } from './bankrollPageStyles';
 import { lazySection } from './lazySection';
+import { BankrollFileImage } from '../BankrollFile';
 
 const ReceiptScanner = lazySection(() => import('../ReceiptScanner'));
 
@@ -125,8 +126,8 @@ export default function ReceiptScannerSheet({
           <div style={{ padding: 20 }}>
             {/* Receipt thumbnail */}
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
-              <img
-                src={scannerImageUrl}
+              <BankrollFileImage
+                url={scannerImageUrl}
                 alt="Receipt"
                 style={{ maxWidth: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 8, border: '2px solid rgba(255,255,255,0.1)' }}
                 loading="lazy" />

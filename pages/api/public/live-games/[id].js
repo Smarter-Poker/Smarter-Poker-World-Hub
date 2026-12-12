@@ -79,6 +79,34 @@ export default async function handler(req, res) {
   }
 }
 
+export const LIVE_GAME_NOTE_MAX = 1000;
+export const LIVE_GAME_COUNT_MAX = 1000;
+
+/** Validates the caller-supplied fields of a confirmation. */
+export function checkConfirmationFields(body) {
+    const count = (value, name) => {
+        if (value === undefined || value === null || value === '') return { value: null };
+        const n = Number(value);
+        if (typeof value === 'object' || !Number.isInteger(n) || n < 0 || n > LIVE_GAME_COUNT_MAX) {
+            return { error: `${name} must be a whole number from 0 to ${LIVE_GAME_COUNT_MAX}` };
+        }
+        return { value: n };
+    };
+    const seats = count(body.seats_open, 'seats_open');
+    if (seats.error) return { ok: false, error: seats.error };
+    const waitlist = count(body.waitlist_size, 'waitlist_size');
+    if (waitlist.error) return { ok: false, error: waitlist.error };
+    let notes = null;
+    if (body.notes !== undefined && body.notes !== null && body.notes !== '') {
+        if (typeof body.notes !== 'string') {
+            return { ok: false, error: 'notes must be text' };
+        }
+        // A long note is kept, cut to the limit, not refused.
+        notes = body.notes.slice(0, LIVE_GAME_NOTE_MAX);
+    }
+    return { ok: true, seats_open: seats.value, waitlist_size: waitlist.value, notes };
+}
+
 async function handleGet(req, res, id) {
     try {
         // NOTE: there is NO foreign key from live_games.venue_id to
@@ -151,7 +179,7 @@ async function handlePost(req, res, id) {
             return res.status(401).json({ success: false, error: 'Invalid or expired token' });
         }
 
-        const { action, seats_open, waitlist_size, notes } = req.body;
+        const { action } = req.body || {};
 
         // Validate action
         const validActions = ['confirm', 'update', 'expired', 'incorrect'];
@@ -161,6 +189,16 @@ async function handlePost(req, res, id) {
                 valid: validActions
             });
         }
+
+        // The note is published on the game and the two counts are stored
+        // with the confirmation, so all three are checked before any write:
+        // a note is text (cut to 1000 characters), a count is a whole number
+        // from 0 to 1000.
+        const checked = checkConfirmationFields(req.body || {});
+        if (!checked.ok) {
+            return res.status(400).json({ success: false, error: checked.error });
+        }
+        const { seats_open, waitlist_size, notes } = checked;
 
         // Get current game
         const { data: game, error: gameError } = await getSupabase()
@@ -218,14 +256,18 @@ async function handlePost(req, res, id) {
             if (notes) updateData.notes = notes;
         } else if (action === 'expired' || action === 'incorrect') {
             // If multiple people mark as expired/incorrect, deactivate
-            const { count } = await getSupabase()
+            // "Multiple people" means people, not rows: the count used to be
+            // of confirmation rows, so one account sending this twice could
+            // switch off any reported game. Count the distinct accounts.
+            const { data: reports } = await getSupabase()
                 .from('live_game_confirmations')
-                .select('*', { count: 'exact', head: true })
+                .select('user_id')
                 .eq('live_game_id', id)
                 .in('action', ['expired', 'incorrect'])
-                    .limit(100);
+                .limit(200);
 
-            if ((count || 0) >= 2) {
+            const reporters = new Set((reports || []).map((row) => row.user_id).filter(Boolean));
+            if (reporters.size >= 2) {
                 updateData.is_active = false;
             }
         }

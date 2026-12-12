@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import NightlyReminderButton from '../NightlyReminderButton';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import { eventClockLabel, isNightlySlot } from './eventSlots.mjs';
 import { nextNightlyAfter } from './tournamentModel.mjs';
 
 /**
@@ -33,12 +34,21 @@ export default function NightlyLateArrivalCard({ tournament, signedIn, onSignIn,
     }, [currentId, startsAt]);
 
     if (!tournament) return null;
+    const closedClock = eventClockLabel(tournament);
+    const isNightly = isNightlySlot(tournament);
+    const heading = closedClock === '8:00 PM CT'
+        ? 'Registration Closed At 8:00 PM CT'
+        : `Registration Closed At ${closedClock}`;
+    const closedPhrase = isNightly ? 'So Entry Is Closed Tonight.' : 'So Entry Is Closed For This Event.';
+    const fallbackNextPhrase = isNightly
+        ? ', And Enter Tomorrow Before 8:00 PM CT.'
+        : ', And Enter Before The Next Start.';
     return (
         <section className="tt-late tt-section" data-nightly-late-arrival="true" aria-labelledby="tt-late-title">
-            <h2 id="tt-late-title" className="tc-label">Registration Closed At 8:00 PM CT</h2>
+            <h2 id="tt-late-title" className="tc-label">{heading}</h2>
             <p className="tt-run__notice tc-ink--silver">
-                The Bracket Locked When Round 1 Started, So Entry Is Closed Tonight. Watch It Play Out Live
-                {next ? `, And Get A Reminder For ${next.label}.` : ', And Enter Tomorrow Before 8:00 PM CT.'}
+                The Bracket Locked When Round 1 Started, {closedPhrase} Watch It Play Out Live
+                {next ? `, And Get A Reminder For ${next.label}.` : fallbackNextPhrase}
             </p>
             <div className="tt-actions">
                 {typeof onWatchLive === 'function' ? (
