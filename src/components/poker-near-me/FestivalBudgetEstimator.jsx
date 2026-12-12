@@ -202,6 +202,20 @@ export default function FestivalBudgetEstimator({ events = [], metadata = null, 
             ${stats.totalTripCost.toLocaleString()}
           </div>
         </div>
+        <div
+          data-testid="festival-breakeven-guidance"
+          style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(30, 41, 59, 0.72)' }}
+        >
+          <div style={{ fontSize: '12px', color: '#94a3b8' }}>Break-Even &amp; Risk Profile</div>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: '#7dd3fc' }}>
+            {stats.totalTripCost > 0
+              ? `$${stats.totalTripCost.toLocaleString()} Cash To Break Even`
+              : 'Local Grinder Session'}
+          </div>
+          <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
+            {buyinRoll >= 5000 ? 'Conservative Multi-Bullet Roll' : buyinRoll >= 2500 ? 'Balanced Weekend Stop Roll' : 'Shot-Taking Single-Bullet Roll'}
+          </div>
+        </div>
       </div>
     </section>
   );
