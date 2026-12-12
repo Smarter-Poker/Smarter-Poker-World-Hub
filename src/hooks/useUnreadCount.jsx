@@ -3,7 +3,7 @@
  * requests; the existing visible-tab interval only observes incoming activity.
  */
 
-import { useState, useEffect, useRef, createContext, useContext } from 'react';
+import { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
 import { isLiveInvite, liveInviteHref } from '../lib/messenger/liveInvite.mjs';
 import { supabase } from '../lib/supabase';
 import { getAuthUser, getAccessToken } from '../lib/authUtils';
