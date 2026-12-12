@@ -1618,11 +1618,13 @@ export default function PvpCompetitiveExperience({
         }
     }, [adoptActionDto, busyAction, loadQuote, readDto]);
 
+    const answerInFlightRef = useRef(false);
     const handleAnswer = useCallback(async (displayIndex) => {
         const question = questions[questionIndex];
         const matchId = latestDtoRef.current?.match?.id;
-        if (!question || !matchId || finishing || answerState === 'sending' || answerState === 'recorded') return;
+        if (!question || !matchId || finishing || answerInFlightRef.current || answerState === 'sending' || answerState === 'recorded') return;
         if (answerState === 'error' && selectedAnswer !== displayIndex) return;
+        answerInFlightRef.current = true;
         const authority = dtoAuthorityRef.current;
         const actionGeneration = authority.beginAction();
         setSelectedAnswer(displayIndex);
@@ -1672,6 +1674,7 @@ export default function PvpCompetitiveExperience({
                 try { await readLatestStatus({ action: 'status', actionGeneration }); } catch (_statusError) { /* visible reconnect state handles this */ }
             }
         } finally {
+            answerInFlightRef.current = false;
             authority.finishAction(actionGeneration);
         }
     }, [answerState, completeSession, finishing, questionIndex, questions, readLatestStatus, selectedAnswer, serverRun.answer]);
@@ -2499,6 +2502,7 @@ export default function PvpCompetitiveExperience({
                         diamonds={Number(result?.payout ?? 0)}
                         streak={0}
                         player={playerShareName}
+                        eloTier={settledEloDelta?.tierAfter || postMatchRating?.tier || null}
                         shareUrl="https://smarter.poker/hub/trivia/pvp"
                         matchId={effectiveShareMatch?.id || effectiveShareMatch?.matchId || result?.matchId || null}
                     />

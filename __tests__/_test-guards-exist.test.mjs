@@ -1386,6 +1386,8 @@ import './forensic-seo-cls-heading-ui-20261205.law.test.mjs';
 import './international-phone-verification.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
+// 2026-12-05: Post-Wave-G 4-agent forensic hardening & UI craft laws (hooks crash, MFA bypass, leak profile/offline study/integrity/ghost schemas, 4-color propagation, Nightly OG DTO & XFO /embed scoping).
+import './trivia-forensic-hardening-laws-20261205.test.mjs';
 // 2026-12-06: Scraper fleet runtime markers, pagination, API contract & UI hardening laws.
 import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 // 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.

@@ -470,7 +470,16 @@ export default function TriviaSettings() {
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-notifications" title="Notifications">
-                                            <SettingRow title="Nightly 8 PM CT Reminder" description="Manage The 7:57 PM CT Tournament Lock Push Reminder Directly From The Nightly Lobby On /hub/trivia/tournaments."><span className="tc-ink--blue">Managed In Nightly Lobby</span></SettingRow>
+                                            <SettingRow title="Nightly 8 PM CT Reminder" description="Manage The 7:57 PM CT Tournament Lock Alert And Device Push Subscriptions In The Nightly Lobby.">
+                                                <button
+                                                    type="button"
+                                                    className="tc-word tc-ink--blue"
+                                                    onClick={() => router.push('/hub/trivia/tournaments')}
+                                                    style={{ minHeight: 44 }}
+                                                >
+                                                    Open Nightly Lobby
+                                                </button>
+                                            </SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-privacy" title="Privacy">
