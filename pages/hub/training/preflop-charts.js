@@ -461,8 +461,8 @@ export default function PreflopCharts() {
   return (
     <>
       <SEOHead
-        title="6-Max 100BB Preflop Range Browser"
-        description="Browse And Compare Authored 6-Max 100BB Cash Game Preflop Ranges By Table Position, Raise-First-In, And Three-Bet Scenario On Smarter.Poker."
+        title="Free GTO Preflop Charts + Range Diff Browser"
+        description="Browse Free 6-Max, MTT, And Cash GTO Preflop Charts With Interactive Range Diff Mode, Multi-Stack Profiles, And Cloud Range Library On Smarter.Poker."
         canonical="/hub/training/preflop-charts"
       />
 

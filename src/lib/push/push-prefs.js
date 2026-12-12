@@ -322,6 +322,22 @@ const EVENT_ALIASES = {
     // dispatcher also skips anyone whose push_type_prefs.nightly_invites is
     // false before it enqueues.
     trivia_nightly_invite: 'nightly_invites',
+
+    // Club Arena & rewards production event aliases so every notification row
+    // maps to a real preference key for per-type mute / push gating.
+    club_invite_joined: 'club_announcement',
+    club_join_request: 'club_announcement',
+    club_role_changed: 'club_announcement',
+    member_joined: 'club_announcement',
+    tournament_cash: 'tournament_starting',
+    tournament_reminder_15m: 'tournament_starting',
+    ticket_received: 'bonus',
+    diamond_spin_settlement: 'cashier',
+    chip_request: 'cashier',
+    bankroll_challenge_ended: 'daily_challenge',
+    page_update: 'venue_alert',
+    waitlist_ready: 'seat_open',
+    seat_available: 'seat_open',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks
@@ -348,6 +364,18 @@ export function eventToTypeKey(event) {
     if (PUSH_TYPE_KEYS.has(e)) return e;
     if (EVENT_ALIASES[e]) return EVENT_ALIASES[e];
     return null;
+}
+
+const PUSH_TYPE_BY_KEY = new Map(PUSH_TYPES.map((t) => [t.key, t]));
+
+/**
+ * Resolve a raw notification.type onto its canonical PUSH_TYPES metadata
+ * ({ key, group, label, desc }), or null for ungated/unknown types.
+ */
+export function getPushTypeInfo(rawType) {
+    const key = eventToTypeKey(rawType);
+    if (!key) return null;
+    return PUSH_TYPE_BY_KEY.get(key) || null;
 }
 
 /**

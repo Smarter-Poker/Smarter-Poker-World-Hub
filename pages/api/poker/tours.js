@@ -65,7 +65,7 @@ function getToursFromRegistry(excludeStationary = false) {
             tour_name: tour.tour_name,
             tour_type: tour.tour_type,
             priority: tour.priority || 3,
-            official_website: tour.official_website,
+            official_website: tour.official_website || tour.official_url || null,
             headquarters: tour.headquarters,
             established: tour.established,
             typical_buyins: tour.typical_buyins,
@@ -97,7 +97,7 @@ function mergeWithRegistry(dbTour, registryTour) {
         tour_type: dbTour.tour_type || registryTour.tour_type,
         headquarters: dbTour.headquarters || registryTour.headquarters,
         established: dbTour.established_year || dbTour.established || registryTour.established,
-        official_website: dbTour.official_website || registryTour.official_website,
+        official_website: dbTour.official_website || registryTour.official_website || registryTour.official_url || null,
         // Bundled schedule fallback; qualified DB stop summaries are attached below.
         typical_buyins: registryTour.typical_buyins || null,
         regions: (Array.isArray(dbTour.regions) && dbTour.regions.length > 0)
@@ -444,10 +444,14 @@ export async function getAllToursForSSR() {
         seriesByTour[s.tour].push(s);
     });
 
-    finalTours = finalTours.map(tour => ({
-        ...tour,
-        upcoming_series: (seriesByTour[tour.tour_code] || []).slice(0, 5),
-    }));
+    finalTours = finalTours.map(tour => {
+        const upcoming = seriesByTour[tour.tour_code] || [];
+        return {
+            ...tour,
+            upcoming_series: upcoming.slice(0, 12),
+            upcoming_series_total: upcoming.length,
+        };
+    });
 
     // Default sort by priority
     finalTours.sort((a, b) => (a.priority || 99) - (b.priority || 99));
@@ -604,10 +608,14 @@ export default async function handler(req, res) {
                   seriesByTour[s.tour].push(s);
               });
 
-              tours = tours.map(tour => ({
-                  ...tour,
-                  upcoming_series: (seriesByTour[tour.tour_code] || []).slice(0, 5),
-              }));
+              tours = tours.map(tour => {
+                  const upcoming = seriesByTour[tour.tour_code] || [];
+                  return {
+                      ...tour,
+                      upcoming_series: upcoming.slice(0, 12),
+                      upcoming_series_total: upcoming.length,
+                  };
+              });
           }
 
           // Get summary stats
