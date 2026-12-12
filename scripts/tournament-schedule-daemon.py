@@ -2380,6 +2380,15 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
         rm_inline = re.search(r'\b(unlimited\s+re-?entries|unlimited\s+rebuys|re-?entry|rebuy(?:\s*&\s*add-?on)?|freezeout)\b', plain_block, re.I)
         if rm_inline:
             inline_rebuy = rm_inline.group(1).strip()[:80]
+        inline_bounty = None
+        bm_inline = re.search(r'(?:\$(\d{2,5})\s*(?:bounty|ko|knockout|pko)\b|\b(?:bounty|ko|knockout)[:\s]*\$(\d{2,5})\b)', plain_block, re.I)
+        if bm_inline:
+            try:
+                bv = int(bm_inline.group(1) or bm_inline.group(2))
+                if 10 <= bv <= 25000:
+                    inline_bounty = bv
+            except ValueError:
+                pass
 
         for day in active:
             dk = f"{day}-{st}-{buyin}-{game}"
@@ -2393,6 +2402,7 @@ def parse_pa_html(html:str, venue_name:str, vid, batch_id:str, url:str, state:st
                 late_reg=inline_late_reg,
                 struct_url=inline_struct_url,
                 rebuy_addon=inline_rebuy,
+                bounty=inline_bounty,
                 state=state,
                 quality="scraped_verified" if labelled else "scraped_inferred",
                 buyin_labelled=labelled)
@@ -5495,30 +5505,41 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
                             continue
                         fields = extract_pa_detail_rich(dhtml)
                         if fields:
-                            patch = {
-                                key: value for key, value in fields.items()
-                                if matched_rec.get(key) in (None, "", 0)
-                            }
-                            if patch:
+                            parent_tid = matched_rec.get("parent_tournament_id")
+                            target_recs = [matched_rec]
+                            if parent_tid:
+                                for sib in recs:
+                                    if (
+                                        sib.get("id") != matched_rec.get("id")
+                                        and sib.get("parent_tournament_id") == parent_tid
+                                    ):
+                                        target_recs.append(sib)
+                            for target_rec in target_recs:
+                                patch = {
+                                    key: value for key, value in fields.items()
+                                    if target_rec.get(key) in (None, "", 0)
+                                }
+                                if not patch:
+                                    continue
                                 enrichment_field_count = len(patch)
-                                merged = {**matched_rec, **patch}
+                                merged = {**target_rec, **patch}
                                 patch["scrape_completeness_score"] = completeness_score(merged)
                                 patch["scrape_fail_count"] = 0
                                 if dry_run:
                                     log(
                                         f"    [DRY RUN] Would patch exact record "
-                                        f"{matched_rec.get('id')}: {list(patch.keys())}"
+                                        f"{target_rec.get('id')}: {list(patch.keys())}"
                                     )
                                     enriched_count += 1
                                     total_fields_filled += enrichment_field_count
                                 elif sb_patch_exact_row(
                                     "venue_daily_tournaments",
-                                    matched_rec.get("id"), patch,
+                                    target_rec.get("id"), patch,
                                 ):
                                     enriched_count += 1
                                     total_fields_filled += enrichment_field_count
                                 log(
-                                    f"    Detail page matched record {matched_rec.get('id')} "
+                                    f"    Detail page matched record {target_rec.get('id')} "
                                     f"with {len(patch)} patch field(s)"
                                 )
                 except Exception as e:

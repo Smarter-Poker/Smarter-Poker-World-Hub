@@ -136,6 +136,11 @@ export async function loadMiddleware() {
       // API path, and the real one is loaded so that stays proven, not assumed.
       return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
     }
+    if (specifier === './src/lib/security/decoyCredentials.mjs') {
+      // Decoy check has its own suite (__tests__/decoy-credentials.test.mjs);
+      // non-decoy traffic passes straight through to the admin gate below.
+      return synthetic({ presentsDecoy: async () => null, requestAddress: () => '' });
+    }
     throw new Error(`Unexpected middleware import: ${specifier}`);
   });
   await module.evaluate();
