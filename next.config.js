@@ -1026,6 +1026,44 @@ const nextConfig = {
       ...CLUB_ARENA_INLINE_SCRIPT_HASHES,
     ].join(' ');
 
+    // Shared resource-loading directives reconciled against overnight live
+    // production `csp_violation_shapes` (2026-12-12) and promoted from
+    // Report-Only into the ENFORCED Content-Security-Policy below. Keeping one
+    // constant per directive guarantees the enforced policy and the remaining
+    // Report-Only policy (which still stages `default-src 'self'` and
+    // `style-src`) never disagree or emit false-positive reports.
+    const fontSrcDirective =
+      "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:";
+    // Meta Pixel falls back to image beacons on both www.facebook.com/tr and
+    // connect.facebook.net (30 live report-only hits on 2026-12-12).
+    const imgSrcPolicyDirective =
+      `${imgSrcDirective()} https://www.facebook.com https://connect.facebook.net https://alb.reddit.com`;
+    // Connections: Supabase, Giphy, LiveKit, platform subdomains, PostHog,
+    // Meta/Reddit pixels, HIBP k-anonymity password breach check on /auth/signup
+    // (api.pwnedpasswords.com), Esri ArcGIS venue map basemap tiles
+    // (server.arcgisonline.com), and Club Arena table blob:/data: fetches.
+    const connectSrcDirective =
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com data: blob:";
+    const mediaSrcDirective = (() => {
+      const cdnOrigin = getStorageCdnOrigin();
+      return cdnOrigin
+        ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
+        : "media-src 'self' blob: data: https://*.supabase.co";
+    })();
+    const workerSrcDirective = "worker-src 'self' blob:";
+    // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe
+    // (9 live report-only hits on 2026-12-12).
+    const frameSrcDirective =
+      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com";
+    // Form submissions: self only, plus Meta Pixel's exact /tr beacon endpoint.
+    // Verified in fbevents.js (2026-12-12): for payloads over ~2 KB, Meta Pixel
+    // constructs a hidden <form method="post" action="https://www.facebook.com/tr/">
+    // targeting a hidden iframe (10 live enforced blocks overnight). Path-scoping
+    // strictly to /tr and /tr/ prevents arbitrary off-origin form exfiltration
+    // while keeping Meta attribution working without noisy CSP violations.
+    const formActionDirective =
+      "form-action 'self' https://www.facebook.com/tr https://www.facebook.com/tr/";
+
     const csp = [
       "default-src 'self'",
       // Scripts: self + OneSignal SDK + Google Maps + jsDelivr + unpkg (Leaflet/jsQR)
@@ -1057,39 +1095,19 @@ const nextConfig = {
       // falls back to this script-src, which already refuses inline handlers.
       // __tests__/the-injection-directives-stay-enforced.law.test.mjs.
       scriptSrcDirective,
-      // Styles: self + inline + Google Fonts
+      // Styles: self + inline + Google Fonts (stays Report-Only while 'unsafe-inline' remains)
       // unpkg.com and cdn.jsdelivr.net left 2026-12-11: Leaflet's stylesheet
       // is self-hosted (public/vendor/leaflet). Google Fonts stays for Club
       // Commander's proxied pages (dashboard, tablet) and public/training-ui.
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://commander.smarter.poker",
-      // Fonts: Google Fonts CDN
-      // Club Commander is served on this origin at /commander/* and its build
-      // pins /_next/* (fonts included) to https://commander.smarter.poker, so
-      // the proxied pages load their woff2 from that host (reported live on
-      // /commander/login, 2026-12-10). __tests__/proxied-apps-are-named-by-every-directive.test.mjs
-      "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:",
-      // Images: self + Supabase + Google Storage + Maps static + QR + YouTube thumbs + Giphy + data URIs
-      // Composed from src/lib/security/imageHosts.js, which the runtime guard
-      // reads too, so the policy and what the components will render cannot drift.
-      // Meta Pixel falls back to an image beacon on https://www.facebook.com/tr.
-      `${imgSrcDirective()} https://www.facebook.com https://alb.reddit.com`,
-      // Connections: API calls to Supabase, OneSignal, Google Maps (geocode), Giphy, LiveKit
-      //
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com data:",
-      // Media: self + blob (audio/video playback). data: carries the inline
-      // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
-      // turn them into blobs (connect-src above). Both were logged by the
-      // report-only policy on 2026-10-22; neither can reach another origin.
-      (() => {
-        const cdnOrigin = getStorageCdnOrigin();
-        return cdnOrigin
-          ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
-          : "media-src 'self' blob: data: https://*.supabase.co";
-      })(),
-      // Workers: self + blob (service worker, workbox)
-      "worker-src 'self' blob:",
-      // Frames: self (needed for our own iframe modals)
-      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
+      // Fonts, images, connections, media, workers, frames, form-action:
+      // shared with enforcedCsp below so Report-Only stays aligned.
+      fontSrcDirective,
+      imgSrcPolicyDirective,
+      connectSrcDirective,
+      mediaSrcDirective,
+      workerSrcDirective,
+      frameSrcDirective,
       // [Phase 6.1.14] frame-ancestors 'self' — CSP equivalent of X-Frame-Options: SAMEORIGIN.
       // Blocks external origins from embedding smarter.poker in an
       // iframe, while allowing our own site to use iframes for internal modals.
@@ -1099,8 +1117,7 @@ const nextConfig = {
       "object-src 'none'",
       // Base URI: self only (prevent base tag injection)
       "base-uri 'self'",
-      // Form submissions: self only
-      "form-action 'self'",
+      formActionDirective,
       // NOTE: upgrade-insecure-requests deliberately does NOT live here. See
       // the enforced header below — inside a Report-Only policy the browser
       // ignores it and says so, on every single page load.
@@ -1265,16 +1282,30 @@ const nextConfig = {
     // report could have named it. report-uri stays on this header, so a
     // refusal reports itself; reverting is moving these two lines back.
     // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
+    // connect-src, img-src, frame-src, media-src, and font-src GRADUATE HERE
+    // (2026-12-12, Wave 3). Every 2026-09-30 signed-in img-src gap is resolved
+    // (lh3.googleusercontent.com in imageHosts.js, ArticleCard link_image via
+    // newsImageUrl, self-hosted Leaflet under public/vendor/leaflet), and every
+    // legitimate origin observed in overnight live production
+    // `csp_violation_shapes` has been reconciled above. style-src remains in
+    // Report-Only while 'unsafe-inline' is still required for styled-jsx/inline
+    // styles. report-uri stays on both headers so any unforeseen miss surfaces
+    // immediately in production telemetry.
     const enforcedCsp = [
       scriptSrcDirective,
       "script-src-attr 'none'",
+      connectSrcDirective,
+      imgSrcPolicyDirective,
+      frameSrcDirective,
+      mediaSrcDirective,
+      fontSrcDirective,
       // Workers. With no worker-src here, a worker falls back to the ENFORCED
       // script-src, which has no blob:, so the OCR scanner's blob worker
       // (tesseract) would be refused. Same value as the report-only policy.
-      "worker-src 'self' blob:",
+      workerSrcDirective,
       "object-src 'none'",
       "base-uri 'self'",
-      "form-action 'self'",
+      formActionDirective,
       "frame-ancestors 'self'",
       ...(process.env.VERCEL ? ['upgrade-insecure-requests'] : []),
       reportingDirectives,
@@ -1326,6 +1357,22 @@ const nextConfig = {
           {
             key: 'X-DNS-Prefetch-Control',
             value: 'on',
+          },
+          // [Wave 3, 2026-12-12] Browser Isolation Headers (COOP & CORP).
+          // same-origin-allow-popups preserves Google/Facebook OAuth popups
+          // while severing cross-origin opener references (tab-napping /
+          // Spectre-adjacent process isolation). Cross-Origin-Resource-Policy:
+          // same-site prevents third-party sites from hotlinking or reading
+          // private subresources in no-cors mode; intentionally public embed,
+          // SDK, OG-card, badge, and open-data endpoints override to
+          // cross-origin below.
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'same-site',
           },
           // Permissions-Policy lists only features browsers still recognise.
           // bluetooth, ambient-light-sensor, browsing-topics and interest-cohort
@@ -1678,6 +1725,10 @@ const nextConfig = {
             key: 'Content-Security-Policy-Report-Only',
             value: `${csp.replace("frame-ancestors 'self'", "frame-ancestors 'self' https: http:")}; ${reportingDirectives}`,
           },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
         ],
       },
       // Embeddable Poker Near Me venue widgets (/embed/poker-venue/[slug]) allow
@@ -1692,6 +1743,77 @@ const nextConfig = {
           {
             key: 'Content-Security-Policy-Report-Only',
             value: `${csp.replace("frame-ancestors 'self'", "frame-ancestors 'self' https: http:")}; ${reportingDirectives}`,
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      // Public cross-origin embeddable assets, OG social cards, SEO badges/QR
+      // images, newsletter email images, and public open-data APIs explicitly
+      // opt into Cross-Origin-Resource-Policy: cross-origin so third-party
+      // websites, social unfurlers, and email clients can load them cleanly.
+      {
+        source: '/embed-sdk.js',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/api/og/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/api/seo/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/api/news/email-image',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/api/:publicApi(ai|datasets|feeds|mcp|stream)/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/images/og-card.jpg',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/icons/:path*',
+        headers: [
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
           },
         ],
       },

@@ -79,6 +79,8 @@ import './support-mail-and-account-id-inputs-are-plain-values.test.mjs';
 import './route-secrets-are-judged-in-constant-time.test.mjs';
 // 2026-12-11 (security wave 2): no server code falls back from the server key to the anon key; a missing key answers 503.
 import './no-server-code-falls-back-to-the-anon-key.law.test.mjs';
+// 2026-12-12 (security wave 3): enforced CSP promotion, Pages Router 404 CSP fix, COOP/CORP headers, SRI guard, safeRedirectPath, and pinned deps.
+import './wave3-csp-headers-redirect-pins.law.test.mjs';
 import './academy-w3-voice-timings-coverage.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
 import './pnm-backend-hardening.law.test.mjs';

@@ -35,11 +35,14 @@
  * __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs keep the
  * source true to them. They are asserted ENFORCED below.
  *
- * The other resource-loading directives - style-src, connect-src,
- * img-src, font-src, media-src, frame-src, worker-src - are deliberately NOT
- * asserted as enforced. They stay report-only until Club Arena's
- * tests/e2e/production-csp-violations.spec.ts has watched production for
- * longer than one afternoon.
+ * On 2026-12-12 (Wave 3), after overnight live production `csp_violation_shapes`
+ * telemetry and completion of all signed-in `img-src` guards
+ * (`lh3.googleusercontent.com`, `ArticleCard` `newsImageUrl`, self-hosted
+ * Leaflet), `connect-src`, `img-src`, `frame-src`, `media-src`, and `font-src`
+ * graduated into the ENFORCED `Content-Security-Policy` alongside the injection
+ * and script directives. `style-src` remains Report-Only while `'unsafe-inline'`
+ * is still needed. `form-action` stays locked to `'self'` plus Meta Pixel's
+ * path-scoped `/tr` beacon endpoint (`https://www.facebook.com/tr` and `/tr/`).
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -104,7 +107,6 @@ test('the four injection directives are in the ENFORCED policy', () => {
   for (const directive of [
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
     "frame-ancestors 'self'",
   ]) {
     assert.ok(
@@ -113,6 +115,12 @@ test('the four injection directives are in the ENFORCED policy', () => {
         'comment above enforcedCsp in next.config.js for what was checked.',
     );
   }
+  assert.match(ENFORCED, /^\s*formActionDirective,$/m, 'formActionDirective left the enforced policy');
+  assert.match(
+    CONFIG,
+    /const formActionDirective =\s*\n?\s*"form-action 'self' https:\/\/www\.facebook\.com\/tr https:\/\/www\.facebook\.com\/tr\/";/,
+    'form-action must stay locked to self plus Meta Pixel path-scoped /tr beacon endpoint only',
+  );
 });
 
 test('script-src and script-src-attr are ENFORCED (2026-12-10)', () => {
@@ -131,7 +139,8 @@ test('script-src and script-src-attr are ENFORCED (2026-12-10)', () => {
     'the report-only policy lost script-src: it falls back to default-src and reports every script');
   // A worker falls back to script-src when worker-src is absent; the enforced
   // script-src has no blob:, so the enforced policy names workers itself.
-  assert.ok(ENFORCED.includes(`"worker-src 'self' blob:"`));
+  assert.match(ENFORCED, /^\s*workerSrcDirective,$/m);
+  assert.match(CONFIG, /const workerSrcDirective = "worker-src 'self' blob:";/);
 });
 
 test('the enforced header is served everywhere, not only on Vercel', () => {
@@ -153,59 +162,32 @@ test('the enforced header is served everywhere, not only on Vercel', () => {
   );
 });
 
-test('the resource-loading directives are still only report-only', () => {
-  // Graduating one of these by accident is the failure the staged rollout
-  // exists to avoid: they name hosts, and a missing host takes the feature with
-  // it. retired error provider was missing for ten days under this very policy.
-  for (const directive of ['connect-src', 'img-src', 'style-src', 'font-src']) {
-    assert.ok(
-      !ENFORCED.includes(directive),
-      `${directive} was added to the enforced policy. It belongs in the report-only ` +
-        'one until production has been watched for longer than an afternoon.',
+test('reconciled resource-loading directives are ENFORCED (2026-12-12, Wave 3), while style-src stays report-only', () => {
+  for (const symbol of [
+    'connectSrcDirective',
+    'imgSrcPolicyDirective',
+    'frameSrcDirective',
+    'mediaSrcDirective',
+    'fontSrcDirective',
+  ]) {
+    assert.match(
+      ENFORCED,
+      new RegExp(`^\\s*${symbol},$`, 'm'),
+      `${symbol} left the enforced policy after Wave 3 promotion.`,
     );
   }
+  // style-src still carries 'unsafe-inline' and remains Report-Only until
+  // inline styles are migrated or hashed deliberately.
+  assert.ok(!ENFORCED.includes('style-src') && !ENFORCED.includes('styleSrcDirective'),
+    'style-src was enforced without deliberate review.');
 });
 
-test('and a composed directive cannot slip past the check above', () => {
-  // THIS LAW ALREADY EXISTED AND DID NOT HOLD (2026-09-30).
-  //
-  // img-src was enforced for several hours. The check above greps the array's
-  // text for the literal string `img-src`, and the change added
-  // `imgSrcDirective()` instead - a function that RETURNS the directive. The
-  // literal never appeared, the law passed, and the policy shipped.
-  //
-  // What it cost: 16 people who sign in with Google have an
-  // lh3.googleusercontent.com avatar, and it was blocked. 187 of the 187
-  // social posts carrying a link_image were blocked. The bankroll map lost
-  // its Leaflet pins. None of it is reachable signed out, so the sweep that
-  // cleared the change never saw any of it.
-  //
-  // A builder is exactly how a resource directive will arrive next time, so
-  // the law has to read the call as well as the string.
-  const BUILDERS = [
-    ['imgSrcDirective', 'img-src'],
-    ['styleSrcDirective', 'style-src'],
-    ['connectSrcDirective', 'connect-src'],
-    ['fontSrcDirective', 'font-src'],
-  ];
-  for (const [fn, directive] of BUILDERS) {
-    assert.ok(
-      !new RegExp(`${fn}\\s*\\(`).test(ENFORCED),
-      `${fn}() composes ${directive}, and calling it inside enforcedCsp enforces ` +
-        `${directive} without ever writing the words. That is how it shipped last ` +
-        'time. Put it in the report-only policy, or change this law deliberately.',
-    );
-  }
-  // Anything that reads like a directive builder, including one not yet
-  // written, so the next spelling is caught too.
+test('no unrecognised directive builder is called directly inside enforcedCsp', () => {
   const unknown = [...ENFORCED.matchAll(/([A-Za-z]+(?:Src|Source)[A-Za-z]*Directive)\s*\(/g)]
-    .map((m) => m[1])
-    .filter((name) => !BUILDERS.some(([fn]) => fn === name))
-    // script-src is enforced deliberately (test above); it is a constant, not a call.
-    .filter((name) => name !== 'scriptSrcDirective');
+    .map((m) => m[1]);
   assert.deepEqual(unknown, [],
     'an unrecognised directive builder is being called inside enforcedCsp: '
-    + `${unknown.join(', ')}. Add it to BUILDERS above, or do not enforce it.`);
+    + `${unknown.join(', ')}. Compose it into a shared constant checked by both policies.`);
 });
 
 test('the proxy still sets its own enforced policy, which is what makes base-uri safe', () => {

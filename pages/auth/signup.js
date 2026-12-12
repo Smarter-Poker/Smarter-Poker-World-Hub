@@ -44,6 +44,7 @@ import {
   safeClubArenaPath,
   resolveSignupClubPath,
 } from '../../src/lib/clubInvite';
+import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import {
   cleanPromoTokenShape,
   readPendingPromoSignupToken,
@@ -406,22 +407,28 @@ export default function SignUpPage() {
   const [redditOffer, setRedditOffer] = useState(false);
   const [arenaInviteOffer, setArenaInviteOffer] = useState(false);
 
-  // Safe same-origin redirect helper (?redirect= or ?next=), preserving clean
-  // return paths like /tools/preflop-ranges/btn or /hub/series/5001355.
+  // Safe same-origin redirect helper (?redirect= / ?next= / ?returnTo= / ?callbackUrl=),
+  // preserving clean return paths like /tools/preflop-ranges/btn or /hub/series/5001355.
   const getSafeRedirect = () => {
-    const fromRouter = Array.isArray(router.query?.redirect)
-      ? router.query.redirect[0]
-      : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
+    const firstQuery = (v) => (Array.isArray(v) ? v[0] : v);
+    const fromRouter =
+      firstQuery(router.query?.redirect) ||
+      firstQuery(router.query?.next) ||
+      firstQuery(router.query?.returnTo) ||
+      firstQuery(router.query?.callbackUrl);
     let raw = fromRouter;
     if (!raw && typeof window !== 'undefined' && window.location?.search) {
       try {
         const params = new URLSearchParams(window.location.search);
-        raw = params.get('redirect') || params.get('next');
+        raw = params.get('redirect') || params.get('next') || params.get('returnTo') || params.get('callbackUrl');
       } catch {
         /* ignore malformed search */
       }
     }
     if (typeof raw !== 'string' || !raw) return null;
+    if (typeof safeRedirectPath === 'function') {
+      return safeRedirectPath(raw, null);
+    }
     if (typeof isSafeRelativePath === 'function') {
       return isSafeRelativePath(raw) ? raw : null;
     }
@@ -494,8 +501,11 @@ export default function SignUpPage() {
       }
       if (!response.ok || !result.success) throw new Error(result.error || 'Your Profile Could Not Be Saved. Please Try Again.');
       referralEntry.clearDraft();
-      if (result.referralNotice) setSocialCompletion({ notice: result.referralNotice, next: result.next || socialNext });
-      else window.location.replace(result.next || socialNext);
+      const safeSocialDest = typeof safeRedirectPath === 'function'
+        ? safeRedirectPath(result.next, socialNext)
+        : (result.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(result.next) ? result.next : socialNext);
+      if (result.referralNotice) setSocialCompletion({ notice: result.referralNotice, next: safeSocialDest });
+      else window.location.replace(safeSocialDest);
     } catch (failure) {
       setError(failure.message || 'Your Profile Could Not Be Saved. Please Try Again.');
       setLoading(false);
@@ -1592,7 +1602,13 @@ export default function SignUpPage() {
               alias={formData.pokerAlias}
               city={formData.city}
               state={formData.outsideUs ? formData.country : formData.state}
-              onContinue={() => window.location.assign(signupClubPath || signupContinueNext(null))}
+              onContinue={() => {
+                const candidate = signupClubPath || signupContinueNext(null);
+                const safeTarget = typeof safeRedirectPath === 'function'
+                  ? safeRedirectPath(candidate, '/hub')
+                  : (candidate || '/hub');
+                window.location.assign(safeTarget);
+              }}
               onVerifyPhone={async () => {
                 const rawBtnRedirect = Array.isArray(router.query?.redirect)
                   ? router.query.redirect[0]
