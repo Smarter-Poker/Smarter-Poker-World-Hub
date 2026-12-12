@@ -403,6 +403,7 @@ test('UnreadProvider mounts recovery, handles Realtime + visibilitychange + focu
                 return refs[idx];
             },
             useEffect: (fn) => { effects.push(fn); },
+            useCallback: (fn) => fn,
             createElement: (_type, _props, children) => children,
         };
 
