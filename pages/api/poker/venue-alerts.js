@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * API: /api/poker/venue-alerts
@@ -14,7 +15,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker/venue-alerts');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -23,9 +24,9 @@ function getSupabase() {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization, Cookie');
-  const supabase = getSupabase();
 
   try {
+    const supabase = getSupabase();
     const limitType = req.method === 'GET' ? LIMITS.read : LIMITS.write;
     if (!applyRateLimit(req, res, limitType)) return;
 
@@ -115,6 +116,7 @@ export default async function handler(req, res) {
     
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Venue alerts error:', err);
     // The database's error text is logged above and never returned.

@@ -73,6 +73,63 @@ const COMPARE_FAQS = [
   },
 ];
 
+const BEST_FREE_CATEGORY_HUBS = [
+  {
+    href: '/compare/best-free-gto-wizard-alternatives',
+    badge: 'GTO Solver Category Hub',
+    title: 'Best Free GTO Wizard Alternatives (2027)',
+    description: 'Compare 107 Free GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab Against GTO Wizard Free Tier, GTO Nexus, TexasSolver, DTO Poker, GTO+, And Lucid Poker.',
+  },
+  {
+    href: '/compare/best-free-plo-trainers-and-calculators',
+    badge: 'Omaha Category Hub',
+    title: 'Best Free PLO Trainers & Calculators (2027)',
+    description: 'Compare Smarter.Poker PLO4/PLO5/PLO6/PLO8 Wrap Out Taxonomy And Multiway Equity Against PLO Mastermind, PLO.com, OmahaMate, PokerPro Tools, And HoldemCalc.',
+  },
+  {
+    href: '/compare/best-free-pko-bounty-calculators',
+    badge: 'Tournament Bounty Hub',
+    title: 'Best Free PKO Bounty & ICM Calculators (2027)',
+    description: 'Compare Bounty-Adjusted ICM, 9-Player Malmuth-Harville Bubble Factors, And Mystery Bounty Pool Tracking Against ICMIZER, HoldemResources Calculator, And PokerPro Tools.',
+  },
+  {
+    href: '/compare/best-free-poker-preflop-charts-and-range-trainers',
+    badge: 'Preflop Ranges Hub',
+    title: 'Best Free Preflop Charts & Range Trainers',
+    description: 'Compare Multi-Stack 6-Max/MTT Charts, Range Comparison Diff Mode, 13x13 Builder, And 169 Hand Guides Against FreeBetRange, Preflop Wizard, GTO Wizard, And Lucid Poker.',
+  },
+  {
+    href: '/compare/best-free-online-poker-clubs-with-friends',
+    badge: 'Private Clubs Hub (18+)',
+    title: 'Best Free Online Poker Clubs With Friends',
+    description: 'Compare Smarter.Poker Free-To-Play Private Clubs (Zero Real-Money Gambling, Play Credits Only, 18+) Against PokerNow, ClubGG, PokerBros, PPPoker, And Pokerrrr 2.',
+  },
+  {
+    href: '/compare/best-free-poker-odds-calculators',
+    badge: 'Equity Calculator Hub',
+    title: 'Best Free Poker Odds & Equity Calculators',
+    description: 'Compare Exact 1,712,304-Board Hold’em Preflop Enumeration And Multiway PLO/Stud Simulations Against Equilab, Flopzilla Pro, And CardPlayer.',
+  },
+  {
+    href: '/compare/best-free-poker-icm-calculators',
+    badge: 'Final Table ICM Hub',
+    title: 'Best Free Poker ICM Calculators',
+    description: 'Compare Unlimited Browser-Native Malmuth-Harville ICM Equity, Bubble Factor, And Final Table Chop Calculators Against ICMIZER 3 And HoldemResources Calculator.',
+  },
+  {
+    href: '/compare/best-free-poker-courses',
+    badge: 'Poker Education Hub',
+    title: 'Best Free Poker Courses Online (2027)',
+    description: 'Compare The Always-Free 20-Course, 100-Lesson Zero-To-Hero Poker Academy And 6-Max Felt Lab Against Upswing Poker Lab, Run It Once, And PokerCoaching.',
+  },
+  {
+    href: '/compare/best-live-poker-room-finders',
+    badge: 'Live Cardrooms Hub',
+    title: 'Best Live Poker Room Finders & Cardroom Apps',
+    description: 'Compare Smarter.Poker Live Poker Near Me Directory, Daily Tournaments, And Side-By-Side Room Tools Against PokerAtlas And Bravo Poker Live.',
+  },
+];
+
 function CompareHubPage() {
   // This page's room-count read (its venueStats prop, venueStatsContext).
   const roomLabel = useRoomLabel();
@@ -962,6 +1019,65 @@ function CompareHubPage() {
               <span>Explore GTO Training & AI Coach</span>
               <ArrowRight size={16} />
             </Link>
+          </div>
+        </section>
+
+        {/* High-Intent Best Free Category Comparison Hubs */}
+        <section id="best-free-category-hubs" style={{ marginBottom: '56px' }}>
+          <div style={{ marginBottom: '24px' }}>
+            <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 8px' }}>
+              Best Free Poker Software &amp; Club Category Hubs
+            </h2>
+            <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
+              Explore Side-By-Side 2027 Category Rankings Across Free GTO Trainers, PLO Calculators, PKO Bounty Tools, Preflop Charts, And Private Poker Clubs.
+            </p>
+          </div>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))',
+            gap: '14px',
+          }}>
+            {BEST_FREE_CATEGORY_HUBS.map((hub) => (
+              <Link
+                key={hub.href}
+                href={hub.href}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  padding: '18px 20px',
+                  backgroundColor: '#0a1a2b',
+                  border: '1px solid #38BDF8',
+                  borderRadius: 0,
+                  textDecoration: 'none',
+                  color: '#FFFFFF',
+                }}
+              >
+                <div>
+                  <span style={{
+                    display: 'inline-block',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: '#00D4FF',
+                    marginBottom: '6px',
+                  }}>
+                    {hub.badge}
+                  </span>
+                  <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 8px', lineHeight: 1.4 }}>
+                    {hub.title}
+                  </h3>
+                  <p style={{ fontSize: '13px', color: '#94A3B8', margin: '0 0 12px', lineHeight: 1.5 }}>
+                    {hub.description}
+                  </p>
+                </div>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 700, color: '#38BDF8' }}>
+                  <span>Compare Category Options</span>
+                  <ArrowRight size={14} />
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
 

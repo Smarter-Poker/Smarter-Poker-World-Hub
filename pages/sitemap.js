@@ -40,6 +40,10 @@ const CORE_HUB_LINKS = [
   { href: '/hub/home-games', label: 'Local Poker Home Games' },
   { href: '/hub/home-games/in', label: 'Poker Home Games By US State' },
   { href: '/hub/training', label: 'GTO Poker Training Platform' },
+  { href: '/hub/training/spot-lab', label: 'Pro Spot & Range Lab (52-Card Runout Shift Matrix)' },
+  { href: '/hub/training/diagnostic', label: '5-Minute GTO Diagnostic & BB/100 Leak Radar' },
+  { href: '/hub/training/pvp-lobby', label: 'GTO PvP Ranked Duels & Blitz Match Lobby' },
+  { href: '/hub/training/gto-vs-exploitative', label: 'GTO Versus Exploitative Strategy Trainer' },
   { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy (Free 100-Lesson Course)' },
   { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Interactive Practice Table' },
   { href: '/hub/preflop-charts', label: 'Interactive Preflop Charts' },
@@ -109,6 +113,18 @@ const FEATURED_TOOL_LINKS = [
   { href: '/tools/embeds', label: 'Free Webmaster Calculator Embeds' },
 ];
 
+const COMMERCIAL_COMPARE_HUB_LINKS = [
+  { href: '/compare/best-free-gto-wizard-alternatives', label: 'Best Free GTO Wizard Alternatives' },
+  { href: '/compare/best-free-plo-trainers-and-calculators', label: 'Best Free PLO Trainers & Calculators' },
+  { href: '/compare/best-free-pko-bounty-calculators', label: 'Best Free PKO Bounty & ICM Calculators' },
+  { href: '/compare/best-free-poker-preflop-charts-and-range-trainers', label: 'Best Free Poker Preflop Charts & Range Trainers' },
+  { href: '/compare/best-free-online-poker-clubs-with-friends', label: 'Best Free Online Poker Clubs With Friends' },
+  { href: '/compare/best-free-poker-odds-calculators', label: 'Best Free Poker Odds Calculators' },
+  { href: '/compare/best-free-poker-icm-calculators', label: 'Best Free Poker ICM Calculators' },
+  { href: '/compare/best-live-poker-room-finders', label: 'Best Live Poker Room Finders' },
+  { href: '/compare/best-free-poker-courses', label: 'Best Free Poker Courses' },
+];
+
 export async function getStaticProps() {
   const { ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
   const academyCourses = [
@@ -130,7 +146,10 @@ export async function getStaticProps() {
       reports: RESEARCH_REPORTS.map((r) => ({ href: researchPath(r.slug), label: r.shortTitle })),
       rules: POKER_RULES.map((r) => ({ href: rulePath(r.slug), label: r.shortTitle || r.title })),
       variants: POKER_VARIANTS.map((v) => ({ href: gameVariantPath(v.slug), label: v.name || v.title })),
-      comparisons: COMPARE_PAGES.map((c) => ({ href: comparePath(c.slug), label: c.title })),
+      comparisons: [
+        ...COMMERCIAL_COMPARE_HUB_LINKS,
+        ...COMPARE_PAGES.map((c) => ({ href: comparePath(c.slug), label: c.title })),
+      ],
     },
   };
 }

@@ -47,20 +47,9 @@ const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|
 // would collide with that work; each converts once its PR merges. The list
 // may only shrink: an entry that no longer has the fallback must be removed.
 const DEFERRED = {
-  'pages/api/auth/commander-sso.js': 'open PR #3959',
   'pages/api/auth/mfa/send-code.js': 'open PR #3962',
   'pages/api/email/send-verification.js': 'open PR #3962',
-  'pages/api/poker-brain/decide.js': 'open PR #3960',
-  'pages/api/poker/checkins.js': 'open PR #3960',
-  'pages/api/poker/checkins/streak.js': 'open PR #3958',
-  'pages/api/poker/engine/tournament.js': 'open PR #3960',
-  'pages/api/poker/venue-alerts.js': 'open PR #3960',
-  'pages/api/public/venue/[id].js': 'open PR #3960',
   'pages/api/sms/send-otp.js': 'open PR #3962',
-  'pages/api/social/pages/games.js': 'open PR #3960',
-  'pages/api/social/upload-url.js': 'open PR #3958',
-  'pages/api/venues/[...slug].js': 'open PR #3960',
-  'pages/hub/social-pages/[pageId].js': 'open PR #3960',
   // Dead in this app (every caller imports the fixed local override
   // src/lib/home-games/rpcBridge.js; scripts/check-vendor-drift.mjs CHECK B).
   // Fixed upstream in Smarter-Poker/commander-shared#135. The pre-commit auth

@@ -87,6 +87,7 @@ function fakeDb(checkins) {
 
 async function loadHandler(db, authUser) {
   return compiled('pages/api/poker/checkins.js', {
+    '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'isolated-test-server-key', sendServiceKeyMissing: () => false },
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => (authUser ? { user: authUser, error: null } : { user: null, error: 'none' }) },
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },

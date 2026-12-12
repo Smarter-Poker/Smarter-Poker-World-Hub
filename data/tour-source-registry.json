@@ -1753,7 +1753,7 @@
       "established": 2015,
       "notes": "Ultra high stakes. Usually 2-3 stops per year in exotic locations.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "VENETIAN": {
       "tour_code": "VENETIAN",
@@ -1813,7 +1813,7 @@
       ],
       "notes": "Year-round series. Partners with MSPT for Poker Bowl.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "WYNN": {
       "tour_code": "WYNN",
@@ -1850,7 +1850,7 @@
       ],
       "notes": "Premium venue. Hosts WPT Championship in December.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "BORGATA": {
       "tour_code": "BORGATA",
@@ -1892,7 +1892,7 @@
       ],
       "notes": "East coast premier destination. Multiple opens per year.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "SEMINOLE": {
       "tour_code": "SEMINOLE",
@@ -1979,7 +1979,7 @@
       ],
       "notes": "Florida powerhouse. Hollywood and Tampa locations.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "LODGE": {
       "tour_code": "LODGE",
@@ -2016,7 +2016,7 @@
       ],
       "notes": "Doug Polk owned. Growing Texas poker hub.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "COMMERCE": {
       "tour_code": "COMMERCE",
@@ -2053,7 +2053,7 @@
       ],
       "notes": "Largest card room in US. LAPC is premiere west coast event.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "BESTBET": {
       "tour_code": "BESTBET",
@@ -2089,7 +2089,7 @@
       ],
       "notes": "Florida regional. Annual Blizzard series.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "BAY_101": {
       "tour_code": "BAY_101",
@@ -2125,7 +2125,7 @@
       ],
       "notes": "Bay Area premier room. Former WPT Shooting Star host.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "ROUGHRIDER": {
       "tour_code": "ROUGHRIDER",
@@ -2472,8 +2472,8 @@
       ],
       "headquarters": "Isle of Man",
       "established": 2004,
-      "notes": "REMOVED \u2014 Non-US tour. PokerStars owned. Premier European tour.",
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "notes": "REMOVED — Non-US tour. PokerStars owned. Premier European tour.",
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "NAPT": {
       "tour_code": "NAPT",
@@ -2770,8 +2770,8 @@
       ],
       "headquarters": "Manila, Philippines",
       "established": 2008,
-      "notes": "REMOVED \u2014 Non-US tour. Asian circuit. Manila, Macau, Korea, Vietnam stops.",
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "notes": "REMOVED — Non-US tour. Asian circuit. Manila, Macau, Korea, Vietnam stops.",
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "HPT": {
       "tour_code": "HPT",
@@ -2799,7 +2799,7 @@
       "headquarters": "Minneapolis, MN",
       "established": 2005,
       "notes": "DEFUNCT 2019. Was a Midwest televised circuit tour.",
-      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
     },
     "AUPT": {
       "tour_code": "AUPT",
@@ -2809,7 +2809,8 @@
       "official_url": "https://anteupmagazine.com/ante-up-poker-tour/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://anteupmagazine.com/ante-up-poker-tour/"
     },
     "BPO": {
       "tour_code": "BPO",
@@ -2819,7 +2820,8 @@
       "official_url": "https://barpokeropen.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://barpokeropen.com/"
     },
     "CLUBWPTG": {
       "tour_code": "CLUBWPTG",
@@ -2829,7 +2831,8 @@
       "official_url": "https://clubwptgold.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://clubwptgold.com/"
     },
     "CPT": {
       "tour_code": "CPT",
@@ -2840,7 +2843,8 @@
       "regions": [
         "NV",
         "US"
-      ]
+      ],
+      "official_website": "https://celebritypokertour.com/"
     },
     "EASTERNPT": {
       "tour_code": "EASTERNPT",
@@ -2853,7 +2857,8 @@
         "NH",
         "RI",
         "CT"
-      ]
+      ],
+      "official_website": "https://easternpokertour.com/"
     },
     "MONEYMAKER": {
       "tour_code": "MONEYMAKER",
@@ -2865,7 +2870,8 @@
         "FL",
         "NV",
         "US"
-      ]
+      ],
+      "official_website": "https://moneymakertour.com/"
     },
     "PSOPEN": {
       "tour_code": "PSOPEN",
@@ -2875,7 +2881,8 @@
       "official_url": "https://www.pokerstarslive.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://www.pokerstarslive.com/"
     },
     "TCH": {
       "tour_code": "TCH",
@@ -2885,7 +2892,8 @@
       "official_url": "https://texascardhouse.com/",
       "regions": [
         "TX"
-      ]
+      ],
+      "official_website": "https://texascardhouse.com/"
     },
     "TPO": {
       "tour_code": "TPO",
@@ -2895,7 +2903,8 @@
       "official_url": "https://www.pokeratlas.com/poker-tournaments",
       "regions": [
         "TX"
-      ]
+      ],
+      "official_website": "https://www.pokeratlas.com/poker-tournaments"
     },
     "WPTPRIME": {
       "tour_code": "WPTPRIME",
@@ -2906,7 +2915,8 @@
       "regions": [
         "US",
         "Global"
-      ]
+      ],
+      "official_website": "https://www.worldpokertour.com/wpt-prime/"
     },
     "WTP": {
       "tour_code": "WTP",
@@ -2916,7 +2926,8 @@
       "official_url": "https://www.worldtavernpoker.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://www.worldtavernpoker.com/"
     },
     "LSPS": {
       "tour_code": "LSPS",
@@ -2926,7 +2937,8 @@
       "official_url": "https://www.lonestarpokerseries.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://www.lonestarpokerseries.com/"
     },
     "CCPS": {
       "tour_code": "CCPS",
@@ -2936,7 +2948,8 @@
       "official_url": "https://www.championsclubtexas.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://www.championsclubtexas.com/"
     },
     "PSPS": {
       "tour_code": "PSPS",
@@ -2946,7 +2959,8 @@
       "official_url": "https://www.primesocialtx.com/",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://www.primesocialtx.com/"
     },
     "DPT": {
       "tour_code": "DPT",
@@ -2956,7 +2970,8 @@
       "official_url": "https://www.pokeratlas.com/poker-tournaments",
       "regions": [
         "US"
-      ]
+      ],
+      "official_website": "https://www.pokeratlas.com/poker-tournaments"
     }
   },
   "aggregator_sources": {
