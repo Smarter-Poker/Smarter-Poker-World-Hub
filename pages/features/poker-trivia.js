@@ -11,8 +11,8 @@ function PokerTriviaPage() {
       description: 'Extensive Strategic Questions Covering Pot Odds, Combinatorics, GTO Baselines, WSOP History, And Legendary Player Profiles.',
     },
     {
-      title: 'Survival, Blitz & Endless Modes',
-      description: 'Test Endurance In 3-Life Survival Mode, Race The Clock In 60-Second Blitz Time Attacks, Or Practice Untimed.',
+      title: 'Survival, Time Attack & Endless Modes',
+      description: 'Climb 10 Accuracy-Gated Survival Levels, Race The 30-Second Time Attack Shot Clock, Or Go The Distance In 3-Miss Endless Mode.',
     },
     {
       title: 'Real-Time Multiplayer Duels',
@@ -27,8 +27,8 @@ function PokerTriviaPage() {
       description: 'Build Rapid Mental Muscle Memory For Outs Calculation, Pot Odds Percentages, And Preflop Ranges.',
     },
     {
-      title: '100% Free Forever',
-      description: 'Play Unlimited Games Without Daily Energy Limits, Forced Video Ad Interruptions, Or Paywalls.',
+      title: 'Free Daily & Knowledge Modes',
+      description: 'Play Free Daily Trivia, Rules, History, And Public Quizzes With Zero Forced Video Ads, Plus Optional VIP And Diamond Competitive Modes.',
     },
   ];
 
@@ -36,7 +36,7 @@ function PokerTriviaPage() {
     title: 'Smarter.Poker vs. Legacy Poker Trivia Apps',
     headers: ['Feature', 'Smarter.Poker', 'Poker Trainer', 'Mobile Quiz Apps'],
     rows: [
-      ['Pricing', '100% Free Forever', '$4.99 / Month', 'Pay For Lives / Energy'],
+      ['Pricing', 'Free Core Modes + Optional VIP / Diamonds', '$4.99 / Month', 'Pay For Lives / Energy'],
       ['Question Bank Size', '10,000+ Verified Questions', '< 500 Questions', 'Generic Surface Questions'],
       ['GTO Math & Odds Drills', 'Comprehensive Range & Math Drills', 'Basic Charts Only', 'Rules Only'],
       ['Live Multiplayer Duels', 'Instant Real-Time Showdowns', 'Turn-Based Only', 'Delayed Bot Matches'],
@@ -48,7 +48,7 @@ function PokerTriviaPage() {
   const howItWorks = [
     {
       title: 'Select Your Game Mode',
-      description: 'Choose Between Survival Mode, 60-Second Blitz Time Attack, Or Casual Training Categories.',
+      description: 'Choose Between 10-Level Survival Mode, 30-Second Time Attack, 3-Miss Endless Mode, Or Free Daily And Category Drills.',
     },
     {
       title: 'Answer Strategic Questions',
@@ -71,7 +71,7 @@ function PokerTriviaPage() {
     },
     {
       question: 'Is Smarter.Poker Trivia Free to Play?',
-      answer: 'Yes, 100% Free With Unlimited Replays, Zero Energy Meters, And Zero In-App Microtransactions.',
+      answer: 'Yes. Daily Trivia, Public Poker Quizzes, And Core Knowledge Drills Are Free With Zero Forced Video Ads, While Competitive Modes Offer Optional VIP Access Or Diamond Entries.',
     },
   ];
 
@@ -79,7 +79,7 @@ function PokerTriviaPage() {
     <FeatureLanderLayout
       title="Multiplayer Poker Trivia & Brain Training Games"
       metaTitle="Multiplayer Poker Trivia & Brain Training Games | Smarter.Poker"
-      description="Free Multiplayer Poker Trivia With 10,000+ Questions Across GTO Math, WSOP History, Hand Strategy, Survival Mode, Time Attack, And Leaderboards."
+      description="Play Multiplayer Poker Trivia With 10,000+ Questions Across GTO Math, WSOP History, Hand Strategy, 10-Level Survival, 30-Second Time Attack, 3-Miss Endless, And Leaderboards."
       canonical="/features/poker-trivia"
       badgeText="10,000+ Question Poker Knowledge Bank"
       primaryCtaText="Play Poker Trivia"

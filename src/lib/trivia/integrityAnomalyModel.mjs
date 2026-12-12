@@ -17,10 +17,14 @@ export const INTEGRITY_ANOMALY_THRESHOLDS = Object.freeze({
     highVelocitySessionCount: 4,
 });
 
-const PAID_MODES = new Set(['nightly', 'tournament', 'pvp', 'pvp_1v1', 'survival', 'endless']);
+const PAID_MODES = new Set(['nightly', 'tournament', 'tournaments', 'pvp', 'pvp_1v1', 'survival', 'endless', 'arcade']);
 
 /**
  * Score a single session row for fair-play anomaly risk.
+ * Compatible with both `trivia_integrity_review_queue_v1` RPC columns
+ * (`accuracy_pct`, `avg_answer_ms`, `min_answer_ms`, `fast_correct_count`,
+ * `copy_attempt_count`, `paste_attempt_count`, `tab_blur_count`) and generic
+ * telemetry fixtures.
  */
 export function scoreSessionIntegrityAnomaly(session) {
     if (!session || typeof session !== 'object') {
@@ -33,16 +37,32 @@ export function scoreSessionIntegrityAnomaly(session) {
     const isPaid = PAID_MODES.has(mode);
     const totalQuestions = Math.max(0, Number(session.total_questions ?? session.totalQuestions ?? 0) || 0);
     const correctCount = Math.max(0, Number(session.correct_count ?? session.correctCount ?? 0) || 0);
-    const accuracyPct = totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0;
-    const medianMs = Number(session.median_response_ms ?? session.medianResponseMs ?? session.avg_response_ms ?? NaN);
+    const rawAccuracyPct = Number(session.accuracy_pct ?? session.accuracyPct ?? NaN);
+    const accuracyPct = Number.isFinite(rawAccuracyPct)
+        ? Math.max(0, Math.min(100, rawAccuracyPct))
+        : (totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 0);
+    const medianMs = Number(
+        session.median_response_ms
+        ?? session.medianResponseMs
+        ?? session.avg_response_ms
+        ?? session.avg_answer_ms
+        ?? session.avgAnswerMs
+        ?? NaN,
+    );
+    const minAnswerMs = Number(session.min_answer_ms ?? session.minAnswerMs ?? NaN);
+    const fastCorrectCount = Math.max(0, Number(session.fast_correct_count ?? session.fastCorrectCount ?? 0) || 0);
     const blurCount = Math.max(0, Number(session.blur_count ?? session.tab_blur_count ?? 0) || 0);
-    const pasteCount = Math.max(0, Number(session.paste_count ?? session.copy_paste_count ?? 0) || 0);
+    const explicitPaste = Number(session.paste_count ?? session.copy_paste_count ?? NaN);
+    const rpcCopyPaste = (Number(session.paste_attempt_count ?? 0) || 0) + (Number(session.copy_attempt_count ?? 0) || 0);
+    const pasteCount = Math.max(0, Number.isFinite(explicitPaste) ? explicitPaste : rpcCopyPaste);
     const rawRisk = Math.max(0, Number(session.risk_score ?? session.riskScore ?? 0) || 0);
+    const hasEnoughSample = totalQuestions >= INTEGRITY_ANOMALY_THRESHOLDS.minQuestionsForSpeedFlag
+        || (totalQuestions === 0 && (Number.isFinite(rawAccuracyPct) || fastCorrectCount >= 3));
 
     if (
         Number.isFinite(medianMs)
         && medianMs > 0
-        && totalQuestions >= INTEGRITY_ANOMALY_THRESHOLDS.minQuestionsForSpeedFlag
+        && hasEnoughSample
         && accuracyPct >= INTEGRITY_ANOMALY_THRESHOLDS.highAccuracyPct
     ) {
         if (medianMs < INTEGRITY_ANOMALY_THRESHOLDS.impossibleMedianMs) {
@@ -52,6 +72,14 @@ export function scoreSessionIntegrityAnomaly(session) {
             riskScore += 25;
             reasons.push(`Rapid Median Solve (${Math.round(medianMs)}ms) At ${Math.round(accuracyPct)}% Accuracy`);
         }
+    } else if (
+        fastCorrectCount >= 3
+        && Number.isFinite(minAnswerMs)
+        && minAnswerMs > 0
+        && minAnswerMs < INTEGRITY_ANOMALY_THRESHOLDS.impossibleMedianMs
+    ) {
+        riskScore += 45;
+        reasons.push(`${fastCorrectCount} Ultra-Fast Correct Answers (Min ${Math.round(minAnswerMs)}ms)`);
     }
 
     if (pasteCount > 0) {

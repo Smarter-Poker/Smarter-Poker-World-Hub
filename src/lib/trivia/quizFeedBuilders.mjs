@@ -20,19 +20,25 @@ export function buildQuizFeedJson(topics = listPublicQuizTopics(), { nowMs = Dat
     const dayIndex = Math.floor(nowMs / 86_400_000) % Math.max(1, list.length);
     const featured = list[dayIndex] || list[0] || null;
 
-    const items = list.map((topic) => ({
-        slug: topic.slug,
-        title: topic.title,
-        heading: topic.heading,
-        eyebrow: topic.eyebrow,
-        description: topic.description,
-        educationalLevel: topic.educationalLevel || 'Intermediate',
-        questionCount: Array.isArray(topic.questions) ? topic.questions.length : 5,
-        url: `${SITE_ORIGIN}/hub/trivia/quiz/${topic.slug}`,
-        markdownUrl: `${SITE_ORIGIN}/hub/trivia/quiz/${topic.slug}?format=md`,
-        embedUrl: `${SITE_ORIGIN}/embed/trivia-quiz/${topic.slug}`,
-        trainingUrl: `${SITE_ORIGIN}${topic.relatedTrainingHref || '/hub/training'}`,
-    }));
+    const items = list.map((topic) => {
+        const canonicalUrl = `${SITE_ORIGIN}/hub/trivia/quiz/${topic.slug}`;
+        return {
+            id: canonicalUrl,
+            slug: topic.slug,
+            title: topic.title,
+            heading: topic.heading,
+            eyebrow: topic.eyebrow,
+            description: topic.description,
+            summary: topic.description,
+            content_text: topic.description,
+            educationalLevel: topic.educationalLevel || 'Intermediate',
+            questionCount: Array.isArray(topic.questions) ? topic.questions.length : 5,
+            url: canonicalUrl,
+            markdownUrl: `${canonicalUrl}?format=md`,
+            embedUrl: `${SITE_ORIGIN}/embed/trivia-quiz/${topic.slug}`,
+            trainingUrl: `${SITE_ORIGIN}${topic.relatedTrainingHref || '/hub/training'}`,
+        };
+    });
 
     return {
         version: 'https://jsonfeed.org/version/1.1',

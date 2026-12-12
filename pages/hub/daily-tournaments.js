@@ -34,6 +34,7 @@ import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates } from '
 import { describeLateRegWindow, gradeTournamentStructure } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
+import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
 
 function readDailyOfflineCache(key) {
     if (typeof window === 'undefined' || !key) return null;
@@ -247,9 +248,22 @@ export default function DailyTournaments() {
     const [urlHydrated, setUrlHydrated] = useState(false);
 
     useEffect(() => {
-        if (!calendarOpen || typeof document === 'undefined') return undefined;
+        if (typeof document === 'undefined') return undefined;
         const onKey = (e) => {
-            if (e.key === 'Escape') setCalendarOpen(false);
+            if (e.key === 'Escape' && calendarOpen) {
+                setCalendarOpen(false);
+                return;
+            }
+            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const tag = (e.target?.tagName || '').toLowerCase();
+                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.target?.isContentEditable) {
+                    const searchEl = document.querySelector('.dt-search-input, input[aria-label*="Search"], input[placeholder*="Search"]');
+                    if (searchEl && typeof searchEl.focus === 'function') {
+                        e.preventDefault();
+                        searchEl.focus();
+                    }
+                }
+            }
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
@@ -262,7 +276,7 @@ export default function DailyTournaments() {
         setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
     }, []);
 
-    const menuConfig = getMenuConfig('tournaments', null, {}, {});
+    const menuConfig = useMemo(() => getMenuConfig('tournaments', null, {}, {}), []);
 
     // Debounce search query — only fires API request after 500ms of no typing
     const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
@@ -295,13 +309,20 @@ export default function DailyTournaments() {
             setSearchQuery(q.q.trim());
             setDebouncedSearch(q.q.trim());
         }
+        if (q.lateReg === '1' || q.lateReg === 'true') {
+            setLateRegOpenOnly(true);
+        }
+        if (typeof q.buyin === 'string' && q.buyin) {
+            const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
+            if (matchedRange) setSelectedBuyin(matchedRange);
+        }
         setUrlHydrated(true);
     }, [urlHydrated, router?.isReady, router?.query]);
 
     // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q'];
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -314,24 +335,37 @@ export default function DailyTournaments() {
         if (minGuaranteed) nextQuery.minGtd = minGuaranteed;
         if (sortBy && sortBy !== 'start_time') nextQuery.sort = sortBy;
         if (debouncedSearch) nextQuery.q = debouncedSearch;
+        if (lateRegOpenOnly) nextQuery.lateReg = '1';
+        if (selectedBuyin && (selectedBuyin.min !== null || selectedBuyin.max !== null)) nextQuery.buyin = selectedBuyin.label;
         const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
         if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch]);
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin]);
+
+    // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
+    const smartSearchParsed = useMemo(
+        () => (debouncedSearch && typeof parseSmartDiscoveryQuery === 'function' ? parseSmartDiscoveryQuery(debouncedSearch) : null),
+        [debouncedSearch],
+    );
 
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
     const swrParams = useMemo(() => {
         const p = new URLSearchParams({ day: selectedDay, compact: '1' });
-        if (selectedState) p.set('state', selectedState.abbr);
+        const effState = selectedState?.abbr || smartSearchParsed?.stateCode || null;
+        if (effState) p.set('state', effState);
         if (selectedType) p.set('type', selectedType);
         if (selectedBuyin.min) p.set('minBuyin', selectedBuyin.min.toString());
-        if (selectedBuyin.max) p.set('maxBuyin', selectedBuyin.max.toString());
-        if (selectedGameType && selectedGameType !== 'all') p.set('gameType', selectedGameType);
-        if (minGuaranteed) p.set('minGuaranteed', minGuaranteed);
-        if (debouncedSearch) p.set('venue', debouncedSearch);
+        const effMaxBuyin = selectedBuyin.max || smartSearchParsed?.maxBuyin || null;
+        if (effMaxBuyin) p.set('maxBuyin', String(effMaxBuyin));
+        const effGame = (selectedGameType && selectedGameType !== 'all') ? selectedGameType : (smartSearchParsed?.gameFamily || null);
+        if (effGame) p.set('gameType', effGame);
+        const effMinGtd = minGuaranteed || (smartSearchParsed?.minGuaranteed ? String(smartSearchParsed.minGuaranteed) : null);
+        if (effMinGtd) p.set('minGuaranteed', effMinGtd);
+        const hasNlOnlyIntent = Boolean(smartSearchParsed && (smartSearchParsed.stateCode || smartSearchParsed.maxBuyin || smartSearchParsed.minGuaranteed || smartSearchParsed.gameFamily || smartSearchParsed.sortBy));
+        if (debouncedSearch && !hasNlOnlyIntent) p.set('venue', debouncedSearch);
         if (selectedDate) {
             p.set('day', DAYS[new Date(selectedDate + 'T12:00:00').getDay()]);
             p.set('exact_date', selectedDate);
@@ -342,7 +376,7 @@ export default function DailyTournaments() {
             if (tabDate) p.set('exact_date', tabDate);
         }
         return p;
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, debouncedSearch, selectedDate, viewerNow]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, debouncedSearch, selectedDate, viewerNow, smartSearchParsed]);
 
     const offlineCacheKey = selectedDay ? `daily_tournaments:${swrParams.toString()}` : null;
     const [offlineDailyFallback, setOfflineDailyFallback] = useState(null);
@@ -479,6 +513,7 @@ export default function DailyTournaments() {
         setDebouncedSearch('');
         setSelectedDate(null);
         setDistanceFilter('all');
+        setLateRegOpenOnly(false);
     };
 
     // Request GPS — triggered when user picks a distance
@@ -551,13 +586,14 @@ export default function DailyTournaments() {
                 return distanceMap.get(t) <= maxMiles;
             });
         }
-        if (sortBy === 'guaranteed_desc') {
+        const effectiveSortBy = sortBy !== 'start_time' ? sortBy : (smartSearchParsed?.sortBy || 'start_time');
+        if (effectiveSortBy === 'guaranteed_desc') {
             list.sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
-        } else if (sortBy === 'structure_desc') {
+        } else if (effectiveSortBy === 'structure_desc') {
             list.sort((a, b) => ((gradeTournamentStructure(b)?.score ?? 0) - (gradeTournamentStructure(a)?.score ?? 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
-        } else if (sortBy === 'buyin_asc') {
+        } else if (effectiveSortBy === 'buyin_asc') {
             list.sort((a, b) => (Number(a.buy_in || 999999) - Number(b.buy_in || 999999)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
-        } else if (sortBy === 'buyin_desc') {
+        } else if (effectiveSortBy === 'buyin_desc') {
             list.sort((a, b) => (Number(b.buy_in || 0) - Number(a.buy_in || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (distanceFilter !== 'all' && userLocation) {
             list.sort((a, b) => (distanceMap.get(a) ?? 99999) - (distanceMap.get(b) ?? 99999));
@@ -565,7 +601,7 @@ export default function DailyTournaments() {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly]);
+    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed]);
     const scheduleSchema = useMemo(
         () => buildDailyTournamentSchema(sortedTournaments, scheduleMeta?.generatedAt || scheduleFreshness),
         [scheduleFreshness, scheduleMeta?.generatedAt, sortedTournaments]
@@ -927,7 +963,7 @@ export default function DailyTournaments() {
 
                         <PrintScheduleButton label="Print Schedule" />
 
-                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all') ? (
+                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly) ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
                                 Clear
                             </button>

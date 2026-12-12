@@ -10,18 +10,20 @@
 // TRAIN-CSS-TOKENS-BATCH5-63 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-53 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTrainingLaunchContract.mjs';
 import { analyzeVerifiedTrainingWeaknesses } from '../../../src/lib/training/weaknessAnalysis.mjs';
+import { EXPLOIT_ARCHETYPES } from '../../../src/lib/training/wave16Core.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
@@ -52,6 +54,43 @@ function WeaknessBackArrowIcon({ size=18 }) {
 
 
 export const WEAKNESS_SCANNER_ICON_COMPONENT = WeaknessBackArrowIcon;
+
+function resolveLeakGameId(leak) {
+  const candidate = String(leak?.gameId || leak?._engineLeak?.drill?.gameId || '').trim();
+  if (/^[a-z0-9-]+$/i.test(candidate)) return candidate;
+  return 'cash-002';
+}
+
+function buildAdaptiveLeakFixHref(leak) {
+  const gameId = resolveLeakGameId(leak);
+  const params = new URLSearchParams({
+    level: '1',
+    mode: 'adaptive',
+    hands: '10',
+    street: String(leak?.street || 'flop'),
+    position: String(leak?.position || 'BB'),
+  });
+  return `/hub/training/arena/${encodeURIComponent(gameId)}?${params.toString()}`;
+}
+
+function matchExploitArchetypeForLeak(leak) {
+  const haystack = `${leak?.area || ''} ${leak?.cat || ''} ${leak?.street || ''} ${leak?.tip || ''}`.toLowerCase();
+  let targetId = 'live_1_2_station';
+  if (leak?.street === 'river' || /river|bluff.?catch|showdown/.test(haystack)) {
+    targetId = 'underbluffing_river_reg';
+  } else if (/3-?bet|4-?bet|blind|squeeze|preflop|lag/.test(haystack)) {
+    targetId = 'hyper_lag_3bettor';
+  } else if (/c-?bet|fold|flop|turn|check-?raise|probe/.test(haystack)) {
+    targetId = 'overfolding_nit';
+  }
+  const archetype = EXPLOIT_ARCHETYPES.find((a) => a.id === targetId) || EXPLOIT_ARCHETYPES[0];
+  const gameId = resolveLeakGameId(leak);
+  return {
+    archetype,
+    drillHref: `/hub/training/arena/${encodeURIComponent(gameId)}?level=1&exploit=${encodeURIComponent(archetype.id)}`,
+  };
+}
+
 export default function WeaknessScannerPage() {
   const router = useRouter();
   useTrainingBus('weakness-scanner');
@@ -60,6 +99,56 @@ export default function WeaknessScannerPage() {
   const [rawAnswers, setRawAnswers] = useState([]);
   const [fetchError, setFetchError] = useState(null);
   const [timeFilter, setTimeFilter] = useState('all');
+  const [homeworkStatusByLeak, setHomeworkStatusByLeak] = useState({});
+
+  const handleAssignHomework = useCallback(async (leak) => {
+    const leakKey = String(leak?.id || leak?.area || 'top-leak');
+    if (!getAccessToken()) {
+      setHomeworkStatusByLeak((prev) => ({
+        ...prev,
+        [leakKey]: { state: 'auth', message: 'Sign In To Assign Coach Homework.' },
+      }));
+      return;
+    }
+    setHomeworkStatusByLeak((prev) => ({
+      ...prev,
+      [leakKey]: { state: 'saving', message: 'Assigning Homework Quota...' },
+    }));
+    try {
+      const gameId = resolveLeakGameId(leak);
+      const res = await authedFetch('/api/training/coach-assignments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `Leak Fix: ${leak?.area || 'Priority GTO Spot'}`,
+          gameId,
+          targetHands: 20,
+          targetAccuracyPct: 85,
+          notes: `Weakness Scanner Target (${leak?.cat || 'General'} | ${leak?.acc ?? 0}% Across ${countLabel(leak?.sample || 0, 'Hand')})`,
+        }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setHomeworkStatusByLeak((prev) => ({
+          ...prev,
+          [leakKey]: { state: 'auth', message: 'Sign In To Assign Coach Homework.' },
+        }));
+        return;
+      }
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.error || 'Could Not Create Coach Assignment.');
+      }
+      setHomeworkStatusByLeak((prev) => ({
+        ...prev,
+        [leakKey]: { state: 'saved', message: 'Assigned: 20-Hand Quota At 85% Target Accuracy.' },
+      }));
+    } catch (err) {
+      setHomeworkStatusByLeak((prev) => ({
+        ...prev,
+        [leakKey]: { state: 'error', message: err?.message || 'Unable To Assign Homework Right Now.' },
+      }));
+    }
+  }, []);
 
   const fetchData = useCallback(async () => {
     const user = getAuthUser();
@@ -143,14 +232,71 @@ export default function WeaknessScannerPage() {
             ))}
           </div>
 
-          {!loading && !fetchError && topLeakHref && (
-            <section data-leak-brain-panel="true" data-leak-basis="verified-history" data-leak-sample-count={topLeak.sample}
-              aria-labelledby="top-weakness" className={`sd-panel ${s.panel}`}>
-              <h2 id="top-weakness" className={s.sectionTitle}>Top Weakness</h2>
-              <p className={s.copy}>{topLeak.area || topLeak.name} Across {countLabel(topLeak.sample, 'Decision')}</p>
-              <a href={topLeakHref} data-fix-top-leak-cta="true" className={`sd-button sd-primary ${s.button} ${s.primary}`}>Practice This Spot</a>
-            </section>
-          )}
+          {!loading && !fetchError && topLeakHref && (() => {
+            const topMatch = matchExploitArchetypeForLeak(topLeak);
+            const topAdaptiveHref = buildAdaptiveLeakFixHref(topLeak);
+            const topLeakKey = String(topLeak.id || topLeak.area || 'top-leak');
+            const topHw = homeworkStatusByLeak[topLeakKey];
+            return (
+              <section data-leak-brain-panel="true" data-leak-basis="verified-history" data-leak-sample-count={topLeak.sample}
+                aria-labelledby="top-weakness" className={`sd-panel ${s.panel}`}>
+                <h2 id="top-weakness" className={s.sectionTitle}>Top Weakness</h2>
+                <p className={s.copy}>{topLeak.area || topLeak.name} Across {countLabel(topLeak.sample, 'Decision')}</p>
+                <div
+                  data-weakness-exploit-match="true"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(0, 212, 255, 0.3)',
+                    background: 'rgba(0, 212, 255, 0.08)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    fontSize: 12,
+                  }}
+                >
+                  <span style={{ color: '#E4E6EB' }}>
+                    Exploit Match: <strong style={{ color: '#00D4FF' }}>{topMatch.archetype.label}</strong>
+                  </span>
+                  <Link href={topMatch.drillHref} style={{ color: '#38BDF8', fontWeight: 700, textDecoration: 'none' }}>
+                    Launch Exploit Drill
+                  </Link>
+                </div>
+                <div className={s.actions} style={{ flexWrap: 'wrap' }}>
+                  <a href={topLeakHref} data-fix-top-leak-cta="true" className={`sd-button sd-primary ${s.button} ${s.primary}`}>Practice This Spot</a>
+                  <Link href={topAdaptiveHref} className={`sd-button ${s.button}`} style={{ textDecoration: 'none', borderRadius: 6, fontSize: 12 }}>
+                    Build 10-Hand Adaptive Leak Fix
+                  </Link>
+                  <button
+                    type="button"
+                    data-weakness-assign-homework="true"
+                    disabled={topHw?.state === 'saving'}
+                    onClick={() => handleAssignHomework(topLeak)}
+                    className={`sd-button ${s.button}`}
+                    style={{
+                      borderRadius: 6,
+                      fontSize: 12,
+                      borderColor: topHw?.state === 'saved' ? '#22C55E' : 'rgba(56, 189, 248, 0.4)',
+                      color: topHw?.state === 'saved' ? '#22C55E' : '#38BDF8',
+                    }}
+                  >
+                    {topHw?.state === 'saving'
+                      ? 'Assigning...'
+                      : topHw?.state === 'saved'
+                        ? 'Homework Assigned'
+                        : 'Assign As Coach Homework'}
+                  </button>
+                </div>
+                {topHw?.message && (
+                  <p role="status" style={{ margin: '6px 0 0', fontSize: 12, color: topHw.state === 'saved' ? '#22C55E' : topHw.state === 'error' ? '#EF4444' : '#38BDF8' }}>
+                    {topHw.message}
+                  </p>
+                )}
+              </section>
+            );
+          })()}
 
           {/* Error State */}
           <ErrorBanner message={fetchError} onRetry={() => { setLoading(true); fetchData(); }} />
@@ -231,7 +377,12 @@ export default function WeaknessScannerPage() {
               {/* Leaks List */}
               {data.leaks.length > 0 && <h2 className={s.sectionTitle}>Identified Weaknesses</h2>}
               <AnimatePresence>
-                {data.leaks.map((leak, i) => (
+                {data.leaks.map((leak, i) => {
+                  const exploitMatch = matchExploitArchetypeForLeak(leak);
+                  const adaptiveHref = buildAdaptiveLeakFixHref(leak);
+                  const leakKey = String(leak.id || leak.area || i);
+                  const hwStatus = homeworkStatusByLeak[leakKey];
+                  return (
                   <motion.article
                     key={leak.id}
                     initial={{ opacity: 0, x: -10 }}
@@ -256,10 +407,74 @@ export default function WeaknessScannerPage() {
                       <p className={s.copy} style={{ color: '#f2f7ff' }}>{leak.tip}</p>
                     </div>
 
-                    <div className={s.actions}>
+                    {/* Exploit Archetype Match Badge */}
+                    <div
+                      data-weakness-exploit-match="true"
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(0, 212, 255, 0.28)',
+                        background: 'rgba(15, 23, 42, 0.65)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        fontSize: 12,
+                      }}
+                    >
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <span style={{ color: '#00D4FF', fontWeight: 700 }}>
+                          Exploit Archetype Match: {exploitMatch.archetype.label}
+                        </span>
+                        <span style={{ color: '#94A3B8' }}>{exploitMatch.archetype.exploitBias}</span>
+                      </div>
+                      <Link
+                        href={exploitMatch.drillHref}
+                        className="sd-button"
+                        style={{
+                          borderRadius: 6,
+                          fontSize: 12,
+                          textDecoration: 'none',
+                          color: '#38BDF8',
+                          borderColor: 'rgba(56, 189, 248, 0.35)',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Open Archetype Drill
+                      </Link>
+                    </div>
+
+                    <div className={s.actions} style={{ flexWrap: 'wrap' }}>
+                      <Link
+                        href={adaptiveHref}
+                        className={`sd-button sd-primary ${s.button}`}
+                        style={{ textDecoration: 'none', borderRadius: 6, fontSize: 12 }}
+                      >
+                        Build 10-Hand Adaptive Leak Fix
+                      </Link>
                       <button
                         type="button"
-                        className={`sd-button sd-primary ${s.button}`}
+                        data-weakness-assign-homework="true"
+                        className={`sd-button ${s.button}`}
+                        disabled={hwStatus?.state === 'saving'}
+                        onClick={() => handleAssignHomework(leak)}
+                        style={{
+                          borderRadius: 6,
+                          fontSize: 12,
+                          borderColor: hwStatus?.state === 'saved' ? '#22C55E' : 'rgba(56, 189, 248, 0.4)',
+                          color: hwStatus?.state === 'saved' ? '#22C55E' : '#38BDF8',
+                        }}
+                      >
+                        {hwStatus?.state === 'saving'
+                          ? 'Assigning...'
+                          : hwStatus?.state === 'saved'
+                            ? 'Assigned (20 Hands / 85%)'
+                            : 'Assign As Coach Homework'}
+                      </button>
+                      <button
+                        type="button"
+                        className={`sd-button ${s.button}`}
                         aria-label={`Practice ${leak.area} leak in spot trainer`}
                         onClick={() => {
                           router.push(buildCustomTrainingArenaHref({
@@ -289,8 +504,26 @@ export default function WeaknessScannerPage() {
                         Get Coaching
                       </button>
                     </div>
+                    {hwStatus?.message && (
+                      <p
+                        role="status"
+                        style={{
+                          margin: '6px 0 0',
+                          fontSize: 12,
+                          color:
+                            hwStatus.state === 'saved'
+                              ? '#22C55E'
+                              : hwStatus.state === 'error'
+                                ? '#EF4444'
+                                : '#38BDF8',
+                        }}
+                      >
+                        {hwStatus.message}
+                      </p>
+                    )}
                   </motion.article>
-                ))}
+                  );
+                })}
               </AnimatePresence>
               {data.totalHands > 0 && data.leaks.length === 0 && (
                 <TrainerEmptyState

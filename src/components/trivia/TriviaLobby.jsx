@@ -23,8 +23,10 @@ import {
 } from '../../config/triviaModeRegistry.mjs';
 import {
   TRIVIA_LOBBY_CARDS,
+  TRIVIA_LOBBY_EXTRA_MODES,
   filterTriviaLobbyCards,
 } from '../../config/triviaLobbyPresentation.mjs';
+import { sanitizePvpResume } from '../../lib/trivia/competitiveLobbyModel.mjs';
 
 function printTitle(text) {
   return String(text ?? '')
@@ -91,6 +93,63 @@ function formatRecoveryProgress(record) {
 
 const PVP_RATINGS_CACHE_TTL_MS = 15_000;
 const pvpRatingsFetchCache = new Map();
+const PVP_RESUME_CACHE_TTL_MS = 15_000;
+const pvpResumeFetchCache = new Map();
+
+function readDeduplicatedPvpResume(accountKey) {
+  const cacheKey = String(accountKey || '');
+  const now = Date.now();
+  const cached = pvpResumeFetchCache.get(cacheKey);
+  if (cached && cached.promise) return cached.promise;
+  if (cached && cached.receivedAt && (now - cached.receivedAt) < PVP_RESUME_CACHE_TTL_MS) {
+    return Promise.resolve(cached.resume);
+  }
+  const promise = authedFetch('/api/trivia/pvp/resume', {
+    method: 'GET',
+    cache: 'no-store',
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        pvpResumeFetchCache.delete(cacheKey);
+        return null;
+      }
+      const payload = await response.json().catch(() => null);
+      const resume = sanitizePvpResume(payload);
+      if (!resume) {
+        pvpResumeFetchCache.delete(cacheKey);
+        return null;
+      }
+      pvpResumeFetchCache.set(cacheKey, { resume, receivedAt: Date.now(), promise: null });
+      return resume;
+    })
+    .catch(() => {
+      pvpResumeFetchCache.delete(cacheKey);
+      return null;
+    });
+  pvpResumeFetchCache.set(cacheKey, { resume: null, receivedAt: 0, promise });
+  return promise;
+}
+
+function formatPvpRecoveryCopy(pvp) {
+  if (!pvp?.resumeAvailable) return { title: 'Resume Active Match', detail: '' };
+  let title = 'Resume Active Match';
+  if (pvp.state === 'searching') title = 'Match Search In Progress';
+  else if (pvp.state === 'settling') title = 'Match Settlement In Progress';
+  else if (pvp.state === 'result') title = 'Match Result Ready';
+  else if (pvp.match?.opponent?.displayName === 'House Player') title = 'Resume Against House Player';
+
+  const stake = pvp.match?.stake ?? pvp.ticket?.stake ?? pvp.result?.stake;
+  const opponent = pvp.match?.opponent?.displayName;
+  const details = [
+    opponent,
+    Number.isInteger(stake) ? `${stake.toLocaleString('en-US')} ${Math.abs(stake) === 1 ? 'Diamond' : 'Diamonds'} Stake` : null,
+  ].filter(Boolean);
+
+  return {
+    title,
+    detail: details.length > 0 ? details.join(' / ') : 'Your Active 1v1 Match Is Ready To Continue.',
+  };
+}
 
 function readDeduplicatedPvpRatings(accountKey) {
   const cacheKey = String(accountKey || '');
@@ -230,6 +289,7 @@ export default function TriviaLobby({
   const [routeError, setRouteError] = useState('');
   const [pvpEloBadge, setPvpEloBadge] = useState(null);
   const [activeSoloRecovery, setActiveSoloRecovery] = useState(null);
+  const [activePvpRecovery, setActivePvpRecovery] = useState(null);
 
   useEffect(() => {
     try {
@@ -291,6 +351,36 @@ export default function TriviaLobby({
       controller.abort();
     };
   }, [accountKey, authState]);
+
+  useEffect(() => {
+    setActivePvpRecovery(null);
+    if (authState !== 'authenticated' || !accountKey || modeAvailability?.pvp !== true) return undefined;
+    const controller = new AbortController();
+    let active = true;
+    const refreshPvpRecovery = () => {
+      void readDeduplicatedPvpResume(accountKey).then((resume) => {
+        if (active && !controller.signal.aborted) {
+          setActivePvpRecovery(resume?.resumeAvailable ? resume : null);
+        }
+      });
+    };
+    refreshPvpRecovery();
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshPvpRecovery();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      active = false;
+      controller.abort();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
+  }, [accountKey, authState, modeAvailability?.pvp]);
 
   const filteredModes = filterTriviaLobbyCards(searchQuery, activeFilter);
   const availabilityFor = (modeId) => resolveTriviaModeAvailability(modeId, modeAvailability);
@@ -422,6 +512,7 @@ export default function TriviaLobby({
 
   const quickStakesCostText = formatEntryCost(TRIVIA_QUICK_STAKES_MODE.id, !quickStakesAvailability.enabled);
   const recoveryModeDef = activeSoloRecovery ? TRIVIA_MODE_BY_ID[activeSoloRecovery.mode] : null;
+  const pvpRecoveryCopy = formatPvpRecoveryCopy(activePvpRecovery);
 
   const clearSearch = () => {
     setSearchQuery('');
@@ -494,7 +585,15 @@ export default function TriviaLobby({
                 {playerDataLoading
                   ? 'Checking'
                   : authState === 'signed-out'
-                    ? 'Sign In'
+                    ? (
+                      <Link
+                        href="/auth/login?redirect=/hub/trivia"
+                        prefetch={false}
+                        style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                      >
+                        Sign In
+                      </Link>
+                    )
                     : profileDataReady
                       ? Number(userDiamonds || 0).toLocaleString('en-US')
                       : 'Server Verified'}
@@ -523,6 +622,56 @@ export default function TriviaLobby({
           </dd>
         </div>
       </dl>
+
+      {activePvpRecovery?.resumeAvailable && availabilityFor('pvp').enabled ? (
+        <section
+          className={`lobby-pvp-recovery-card ${styles.notice} ${styles.continueCard}`}
+          aria-labelledby="lobby-pvp-recovery-title"
+          data-pvp-recovery-state={activePvpRecovery.state}
+        >
+          <div>
+            <span className={styles.eyebrow}>Active 1v1 Battle</span>
+            <h2 id="lobby-pvp-recovery-title" className={styles.continueTitle}>{pvpRecoveryCopy.title}</h2>
+            <p>{pvpRecoveryCopy.detail}</p>
+          </div>
+          <button
+            type="button"
+            className={`lobby-pvp-recovery-card__action ${styles.button} ${styles.primaryButton}`}
+            disabled={isRouting}
+            onClick={() => void routeToMode('pvp')}
+          >
+            <TriviaBodyIcon name="play" className={styles.playIcon} />
+            Resume 1v1 Battle
+          </button>
+        </section>
+      ) : null}
+
+      {arcadeTicketCount > 0 && quickStakesAvailability.enabled ? (
+        <section
+          className={`lobby-arcade-ticket-card ${styles.notice} ${styles.continueCard}`}
+          aria-labelledby="lobby-arcade-ticket-title"
+          data-arcade-ticket-banner="true"
+        >
+          <div>
+            <span className={styles.eyebrow}>Free Arcade Entry Ready</span>
+            <h2 id="lobby-arcade-ticket-title" className={styles.continueTitle}>{TRIVIA_QUICK_STAKES_MODE.name}</h2>
+            <p>
+              {arcadeTicketCount} Free {arcadeTicketCount === 1 ? 'Entry Ticket' : 'Entry Tickets'} Ready. 20 Questions In 3 Minutes, Cash Out After 6 Correct.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={`${styles.button} ${styles.primaryButton}`}
+            disabled={isRouting || playerDataLoading}
+            onClick={() => startMode(TRIVIA_QUICK_STAKES_MODE.id)}
+            onPointerDown={() => prefetchMode(TRIVIA_QUICK_STAKES_MODE.id)}
+            onFocus={() => prefetchMode(TRIVIA_QUICK_STAKES_MODE.id)}
+          >
+            <TriviaBodyIcon name="play" className={styles.playIcon} />
+            Play Quick Stakes
+          </button>
+        </section>
+      ) : null}
 
       {activeSoloRecovery && recoveryModeDef ? (
         <section
@@ -663,7 +812,7 @@ export default function TriviaLobby({
                 cardBadgeText = 'Resume';
                 cardBadgeHighlight = true;
               } else if (mode.id === 'tournaments') {
-                cardBadgeText = '8 PM CT';
+                cardBadgeText = '1 PM & 8 PM CT';
                 cardBadgeHighlight = true;
               } else if (mode.id === 'pvp' && pvpEloBadge) {
                 cardBadgeText = `${printTitle(pvpEloBadge.tier)} ${pvpEloBadge.elo.toLocaleString('en-US')}`;
@@ -732,6 +881,66 @@ export default function TriviaLobby({
             <p>Try A Game Name, Poker Topic, Or Category.</p>
           </div>
         ) : null}
+      </section>
+
+      <section
+        className={`lobby-extra-modes ${styles.modesSection}`}
+        aria-labelledby="trivia-extra-modes-title"
+        data-lobby-extra-modes="true"
+      >
+        <div className={styles.sectionBar}>
+          <div className={styles.sectionHeading}>
+            <TriviaBodyIcon name="play" className={styles.sectionIcon} />
+            <h2 id="trivia-extra-modes-title">More Modes</h2>
+          </div>
+          <span className={styles.gameCount}>
+            {TRIVIA_LOBBY_EXTRA_MODES.length} Modes
+          </span>
+        </div>
+        <div style={{ display: 'grid', gap: '10px' }}>
+          {TRIVIA_LOBBY_EXTRA_MODES.map((mode) => {
+            const availability = availabilityFor(mode.id);
+            const unavailable = !availability.enabled;
+            const costText = formatEntryCost(mode.id, unavailable);
+            const isRecoverable = Boolean(activeSoloRecovery?.mode === mode.id);
+            return (
+              <article
+                key={mode.id}
+                className={`${styles.notice} ${styles.continueCard}`}
+                data-extra-mode-id={mode.id}
+                data-mode-availability={availability.state}
+                aria-labelledby={`trivia-extra-${mode.id}`}
+              >
+                <div>
+                  <span className={styles.eyebrow}>
+                    {isRecoverable ? 'Resume Session' : costText}
+                  </span>
+                  <h3 id={`trivia-extra-${mode.id}`} className={styles.continueTitle}>
+                    {printTitle(mode.displayName)}
+                  </h3>
+                  <p>{mode.caption}</p>
+                </div>
+                <button
+                  type="button"
+                  className={`${styles.button}${unavailable ? '' : ` ${styles.primaryButton}`}`}
+                  disabled={isRouting || playerDataLoading || unavailable}
+                  aria-disabled={playerDataLoading || unavailable}
+                  onClick={() => startMode(mode.id)}
+                  onPointerDown={() => availability.enabled && prefetchMode(mode.id)}
+                  onFocus={() => availability.enabled && prefetchMode(mode.id)}
+                  aria-label={
+                    unavailable
+                      ? `${printTitle(mode.displayName)}. ${availability.message}`
+                      : `Play ${printTitle(mode.displayName)}. ${mode.caption}. Entry ${costText}.`
+                  }
+                >
+                  {!unavailable ? <TriviaBodyIcon name="play" className={styles.playIcon} /> : null}
+                  <span>{unavailable ? 'Maintenance' : isRecoverable ? `Resume ${printTitle(mode.displayName)}` : `Play ${printTitle(mode.displayName)}`}</span>
+                </button>
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       <TriviaConsoleDialog

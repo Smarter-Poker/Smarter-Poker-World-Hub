@@ -351,7 +351,7 @@ export function resolveSkillMatchedDrillGame(leak, resolvedStreet = null) {
             || playerAction === 'call'
             || playerAction === 'fold'
         ) {
-            return 'cash-005';
+            return 'bluff-catcher';
         }
         if (/thin[\s_-]?value|missed[\s_-]?value|missing[\s_-]?thin[\s_-]?value|river[\s_-]?value/i.test(combined)) {
             return 'cash-004';
@@ -585,6 +585,7 @@ const DEFAULT_CANONICAL_TRAINING_GAME_IDS = Object.freeze([
     ...Array.from({ length: 10 }, (_, i) => `spins-${String(i + 1).padStart(3, '0')}`),
     ...Array.from({ length: 5 }, (_, i) => `psy-${String(i + 1).padStart(3, '0')}`),
     ...Array.from({ length: 5 }, (_, i) => `adv-${String(i + 1).padStart(3, '0')}`),
+    'bluff-catcher',
 ]);
 
 /**

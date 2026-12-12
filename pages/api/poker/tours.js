@@ -422,7 +422,9 @@ export default async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      if (req.method !== 'GET') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -594,6 +596,8 @@ export default async function handler(req, res) {
               success: true,
               data: slicedTours,
               total: tours.length,
+              untruncatedTotal: tours.length,
+              hasMore: tours.length > slicedTours.length,
               summary: {
                   total_tours: tours.length,
                   by_type: countByField(tours, 'tour_type'),
@@ -645,7 +649,10 @@ export default async function handler(req, res) {
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
-    if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
+    if (!res.headersSent) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
   }
 }
 

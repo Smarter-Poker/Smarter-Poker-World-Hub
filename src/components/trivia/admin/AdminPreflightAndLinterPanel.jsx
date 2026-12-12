@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react';
 import { lintTriviaQuestion } from '../../../lib/trivia/questionQualityLinter.mjs';
 
+function formatLintIssue(code) {
+    const clean = String(code || '').trim();
+    if (!clean) return '';
+    return clean
+        .split(/[_\s-]+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
+}
+
 /**
  * Lazy-loaded 7:50 PM Go/No-Go Preflight Runner, Fair-Play Integrity Anomaly
  * Scorecard, and Pre-Publish Question Quality Linter for /admin/trivia-pool.
@@ -28,10 +38,17 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
             }
             setPreflight(payload);
         } catch {
-            setPreflightError('Could Not Reach /api/admin/trivia-preflight.');
+            setPreflightError('Could Not Reach The Nightly Preflight Service. Please Try Again.');
         } finally {
             setPreflightBusy(false);
         }
+    };
+
+    const clearDraft = () => {
+        setDraftQuestion('');
+        setDraftOptions(['', '', '', '']);
+        setDraftCorrect(0);
+        setDraftExplanation('');
     };
 
     const lintResult = useMemo(() => {
@@ -44,6 +61,13 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
         });
     }, [draftCorrect, draftExplanation, draftOptions, draftQuestion]);
 
+    const hasDraftInput = Boolean(
+        draftQuestion.trim() || draftExplanation.trim() || draftOptions.some((opt) => opt.trim()),
+    );
+    const passPct = preflight && preflight.totalCount > 0
+        ? Math.round((preflight.passedCount / preflight.totalCount) * 100)
+        : 0;
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '16px' }}>
             <section
@@ -55,7 +79,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                     <div>
                         <h3 style={{ margin: 0, fontSize: '1rem', color: '#f2f7ff' }}>
-                            7:50 PM CT Go/No-Go Preflight & Fair-Play Anomaly Scanner
+                            7:50 PM CT Go/No-Go Preflight And Fair-Play Anomaly Scanner
                         </h3>
                         <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#bdd0e2' }}>
                             Verifies Release Flags, Pool Depth, Open Reports, SEO Catalog, Active Nightly Instance, And Pre-Payout Fair-Play Anomalies In One Pass.
@@ -74,15 +98,43 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                 </div>
 
                 {preflightError ? (
-                    <p role="alert" style={{ margin: 0, color: '#fca5a5', fontSize: '0.86rem' }}>{preflightError}</p>
+                    <p role="alert" style={{ margin: 0, color: '#ff5b6e', fontSize: '0.86rem' }}>{preflightError}</p>
                 ) : null}
 
                 {preflight ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: preflight.ok ? '#86efac' : '#fca5a5' }}>
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            style={{ fontSize: '0.9rem', fontWeight: 700, color: preflight.ok ? '#4ade80' : '#ff5b6e' }}
+                        >
                             {preflight.ok
                                 ? `GO FOR 8 PM CT (${preflight.passedCount}/${preflight.totalCount} Checks Passed In ${preflight.durationMs}ms)`
                                 : `ATTENTION REQUIRED (${preflight.passedCount}/${preflight.totalCount} Checks Passed)`}
+                        </div>
+                        <div
+                            role="progressbar"
+                            aria-label="Nightly Preflight Pass Rate"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={passPct}
+                            style={{
+                                width: '100%',
+                                height: '8px',
+                                borderRadius: '999px',
+                                background: '#040d18',
+                                border: '1px solid #243951',
+                                overflow: 'hidden',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    width: `${passPct}%`,
+                                    height: '100%',
+                                    background: preflight.ok ? '#4ade80' : '#ff5b6e',
+                                    borderRadius: '999px',
+                                }}
+                            />
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
                             {(preflight.checks || []).map((chk) => (
@@ -91,11 +143,11 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                                     style={{
                                         padding: '10px 12px',
                                         borderRadius: '8px',
-                                        border: `1px solid ${chk.passed ? 'rgba(74, 222, 128, 0.55)' : 'rgba(248, 113, 113, 0.55)'}`,
-                                        background: '#050607',
+                                        border: `1px solid ${chk.passed ? 'rgba(74, 222, 128, 0.55)' : 'rgba(255, 91, 110, 0.55)'}`,
+                                        background: '#040d18',
                                     }}
                                 >
-                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: chk.passed ? '#86efac' : '#fca5a5' }}>
+                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: chk.passed ? '#4ade80' : '#ff5b6e' }}>
                                         {chk.passed ? 'PASS' : 'FAIL'} | {chk.label}
                                     </div>
                                     <div style={{ fontSize: '0.8rem', color: '#bdd0e2', marginTop: '3px' }}>{chk.detail}</div>
@@ -109,7 +161,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                                     padding: '10px 12px',
                                     borderRadius: '8px',
                                     border: '1px solid #445e77',
-                                    background: '#050607',
+                                    background: '#040d18',
                                     fontSize: '0.84rem',
                                     color: '#bdd0e2',
                                 }}
@@ -128,21 +180,33 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                 aria-label="Pre-Publish Question Quality Linter"
                 style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}
             >
-                <div>
-                    <h3 style={{ margin: 0, fontSize: '1rem', color: '#f2f7ff' }}>
-                        Pre-Publish Question Quality Linter
-                    </h3>
-                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#bdd0e2' }}>
-                        Check Mobile Compact Fit, Longest-Option-Is-Correct Bias, Duplicate Options, And Explanation Completeness Before Adding Questions To The Pool.
-                    </p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <div>
+                        <h3 style={{ margin: 0, fontSize: '1rem', color: '#f2f7ff' }}>
+                            Pre-Publish Question Quality Linter
+                        </h3>
+                        <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#bdd0e2' }}>
+                            Check Mobile Compact Fit, Longest-Option-Is-Correct Bias, Duplicate Options, And Explanation Completeness Before Adding Questions To The Pool.
+                        </p>
+                    </div>
+                    {hasDraftInput ? (
+                        <button
+                            type="button"
+                            className="sd-button"
+                            onClick={clearDraft}
+                            style={{ minHeight: '44px', padding: '8px 14px' }}
+                        >
+                            Clear Draft
+                        </button>
+                    ) : null}
                 </div>
                 <textarea
                     rows={2}
                     value={draftQuestion}
                     onChange={(e) => setDraftQuestion(e.target.value)}
-                    placeholder="Paste draft question prompt..."
+                    placeholder="Paste Draft Question Prompt..."
                     aria-label="Draft Question Prompt"
-                    style={{ padding: '10px', borderRadius: '8px', background: '#050607', color: '#f2f7ff', border: '1px solid #445e77' }}
+                    style={{ padding: '10px', borderRadius: '8px', background: '#040d18', color: '#f2f7ff', border: '1px solid #445e77' }}
                 />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px' }}>
                     {draftOptions.map((opt, idx) => (
@@ -157,7 +221,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                             }}
                             placeholder={`Option ${String.fromCharCode(65 + idx)}`}
                             aria-label={`Draft Option ${String.fromCharCode(65 + idx)}`}
-                            style={{ minHeight: '44px', padding: '8px 10px', borderRadius: '8px', background: '#050607', color: '#f2f7ff', border: '1px solid #445e77' }}
+                            style={{ minHeight: '44px', padding: '8px 10px', borderRadius: '8px', background: '#040d18', color: '#f2f7ff', border: '1px solid #445e77' }}
                         />
                     ))}
                 </div>
@@ -167,7 +231,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                         <select
                             value={draftCorrect}
                             onChange={(e) => setDraftCorrect(Number(e.target.value))}
-                            style={{ minHeight: '44px', padding: '6px 10px', borderRadius: '8px', background: '#050607', color: '#f2f7ff', border: '1px solid #445e77' }}
+                            style={{ minHeight: '44px', padding: '6px 10px', borderRadius: '8px', background: '#040d18', color: '#f2f7ff', border: '1px solid #445e77' }}
                         >
                             <option value={0}>A (0)</option>
                             <option value={1}>B (1)</option>
@@ -179,30 +243,66 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                         type="text"
                         value={draftExplanation}
                         onChange={(e) => setDraftExplanation(e.target.value)}
-                        placeholder="Explanation (min 25 chars)..."
+                        placeholder="Explanation (Min 25 Chars)..."
                         aria-label="Draft Explanation"
-                        style={{ flex: '1 1 260px', minHeight: '44px', padding: '8px 10px', borderRadius: '8px', background: '#050607', color: '#f2f7ff', border: '1px solid #445e77' }}
+                        style={{ flex: '1 1 260px', minHeight: '44px', padding: '8px 10px', borderRadius: '8px', background: '#040d18', color: '#f2f7ff', border: '1px solid #445e77' }}
                     />
                 </div>
                 {lintResult ? (
                     <div
                         role="status"
+                        aria-live="polite"
                         data-linter-result-score={lintResult.score}
                         style={{
                             padding: '10px 12px',
                             borderRadius: '8px',
-                            border: `1px solid ${lintResult.valid ? 'rgba(74, 222, 128, 0.55)' : 'rgba(248, 113, 113, 0.55)'}`,
-                            background: '#050607',
+                            border: `1px solid ${lintResult.valid ? 'rgba(74, 222, 128, 0.55)' : 'rgba(255, 91, 110, 0.55)'}`,
+                            background: '#040d18',
                             fontSize: '0.85rem',
                             color: '#f2f7ff',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
                         }}
                     >
                         <strong>Quality Score: {lintResult.score}/100 ({lintResult.valid ? 'Ready' : 'Blocked'})</strong>
                         {lintResult.errors.length > 0 ? (
-                            <div style={{ color: '#fca5a5', marginTop: '4px' }}>Errors: {lintResult.errors.join(', ')}</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                                <span style={{ color: '#ff5b6e', fontWeight: 700, fontSize: '12px' }}>Errors:</span>
+                                {lintResult.errors.map((errCode) => (
+                                    <span
+                                        key={errCode}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: '999px',
+                                            border: '1px solid #ff5b6e',
+                                            color: '#ff5b6e',
+                                            fontSize: '12px',
+                                        }}
+                                    >
+                                        {formatLintIssue(errCode)}
+                                    </span>
+                                ))}
+                            </div>
                         ) : null}
                         {lintResult.warnings.length > 0 ? (
-                            <div style={{ color: '#86daff', marginTop: '4px' }}>Warnings: {lintResult.warnings.join(', ')}</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                                <span style={{ color: '#86daff', fontWeight: 700, fontSize: '12px' }}>Warnings:</span>
+                                {lintResult.warnings.map((warnCode) => (
+                                    <span
+                                        key={warnCode}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: '999px',
+                                            border: '1px solid #86daff',
+                                            color: '#86daff',
+                                            fontSize: '12px',
+                                        }}
+                                    >
+                                        {formatLintIssue(warnCode)}
+                                    </span>
+                                ))}
+                            </div>
                         ) : null}
                     </div>
                 ) : null}

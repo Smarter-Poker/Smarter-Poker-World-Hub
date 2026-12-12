@@ -46,6 +46,7 @@ import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCar
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
+import { isTriviaAutoAdvanceEnabled } from '../../../src/hooks/useTriviaPreferenceRuntime';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -220,7 +221,6 @@ export default function SurvivalGamePage() {
     // 24-Second Shot Clock State
     const [screenShake, setScreenShake] = useState(false);
     const [isPaused, setIsPaused] = useState(false); // Visibility-based pause
-    const heartbeatIntervalRef = useRef(null);
     const lastHeartbeatTickRef = useRef(null);
 
     useEffect(() => {
@@ -278,6 +278,9 @@ export default function SurvivalGamePage() {
     const incorrectCountRef = useRef(0);
     const streakRef = useRef(0);
     const answerTimeoutRef = useRef(null); // Cleanup on unmount
+    const actionErrorTimerRef = useRef(null);
+    const shareStatusTimeoutRef = useRef(null);
+    const [shareStatus, setShareStatus] = useState('');
     const isStartingRef = useRef(false); // Prevent double-click race
     // FIX(audit #8): synchronous in-flight lock for paid lifelines. The "used"
     // state flags are only set AFTER the awaited charge RPC resolves, so a
@@ -312,6 +315,19 @@ export default function SurvivalGamePage() {
         accountIdentityRef.current = nextAccountId;
         const operationScope = accountOperationScopeRef.current.transition(nextAccountId);
         if (identityChanged) {
+            if (answerTimeoutRef.current) {
+                clearTimeout(answerTimeoutRef.current);
+                answerTimeoutRef.current = null;
+            }
+            if (actionErrorTimerRef.current) {
+                clearTimeout(actionErrorTimerRef.current);
+                actionErrorTimerRef.current = null;
+            }
+            if (shareStatusTimeoutRef.current) {
+                clearTimeout(shareStatusTimeoutRef.current);
+                shareStatusTimeoutRef.current = null;
+            }
+            setShareStatus('');
             startOperationRef.current = null;
             forceNewLevelRef.current = false;
             answerOperationRef.current = null;
@@ -411,10 +427,14 @@ export default function SurvivalGamePage() {
         try {
             let existing = {};
             try { existing = JSON.parse(localStorage.getItem('trivia_settings') || '{}') || {}; } catch (e) { existing = {}; }
-            const { showPanel: _drop, ...persistable } = settings;
-            localStorage.setItem('trivia_settings', JSON.stringify({ ...existing, ...persistable }));
+            const ownedPersistable = {
+                haptics: settings.haptics,
+                screenShake: settings.screenShake,
+                intensity: settings.intensity,
+            };
+            localStorage.setItem('trivia_settings', JSON.stringify({ ...existing, ...ownedPersistable }));
         } catch (e) { console.warn("[survival-game.js]", e); }
-    }, [settings]);
+    }, [settings.haptics, settings.screenShake, settings.intensity]);
 
     // Unmount-only cleanup for the question-advance timeout.
     //
@@ -426,6 +446,8 @@ export default function SurvivalGamePage() {
     useEffect(() => {
         return () => {
             if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
+            if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
+            if (shareStatusTimeoutRef.current) clearTimeout(shareStatusTimeoutRef.current);
         };
     }, []);
 
@@ -1092,7 +1114,9 @@ export default function SurvivalGamePage() {
                 trivia.setSelectedAnswer(null);
                 answerLockRef.current = false;
                 setActionError('Could Not Submit That Answer. Please Tap It Again.');
-                setTimeout(() => {
+                if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
+                actionErrorTimerRef.current = setTimeout(() => {
+                    actionErrorTimerRef.current = null;
                     if (accountOperationScopeRef.current.isCurrent(operationScope)) setActionError(null);
                 }, 3000);
                 timer.setIsTimerRunning(true);
@@ -1120,6 +1144,10 @@ export default function SurvivalGamePage() {
             setIncorrectCount(incorrectCountRef.current);
         }
 
+        const config = LEVEL_CONFIG[currentLevel - 1];
+        const levelLength = questions.length || QUESTIONS_PER_LEVEL;
+        const remainingQuestions = levelLength - currentQuestionIndex - 1;
+
         if (v?.wasCorrect === true) {
             correctCountRef.current += 1;
             streakRef.current += 1;
@@ -1133,7 +1161,13 @@ export default function SurvivalGamePage() {
                 triggerTriviaHaptic(streakRef.current >= 3 ? 'streak' : 'correct');
             }
             busEmit.decisionCorrect(correctCountRef.current);
-            scheduleAdvanceOrSettle(1200, operationScope, v?.runMissLimitReached === true);
+            const maxPossibleCorrect = correctCountRef.current + remainingQuestions;
+            const isTerminal = v?.runMissLimitReached === true
+                || currentQuestionIndex + 1 >= levelLength
+                || maxPossibleCorrect < config.minCorrect;
+            if (isTerminal || isTriviaAutoAdvanceEnabled()) {
+                scheduleAdvanceOrSettle(1200, operationScope, v?.runMissLimitReached === true);
+            }
         } else {
             if (!hasAuthoritativeFailureCount) incorrectCountRef.current += 1;
             streakRef.current = 0;
@@ -1143,7 +1177,32 @@ export default function SurvivalGamePage() {
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(correctCountRef.current);
             if (!reduceMotion) busEmit.screenShake('light');
-            scheduleAdvanceOrSettle(1500, operationScope, v?.runMissLimitReached === true);
+            const maxPossibleCorrect = correctCountRef.current + remainingQuestions;
+            const isTerminal = v?.runMissLimitReached === true
+                || currentQuestionIndex + 1 >= levelLength
+                || maxPossibleCorrect < config.minCorrect;
+            if (isTerminal) {
+                scheduleAdvanceOrSettle(1500, operationScope, v?.runMissLimitReached === true);
+            }
+        }
+    }
+
+    function advanceOrSettleNow(operationScope = accountOperationScopeRef.current.capture(), forceTerminal = false) {
+        if (answerTimeoutRef.current) {
+            clearTimeout(answerTimeoutRef.current);
+            answerTimeoutRef.current = null;
+        }
+        if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
+        const config = LEVEL_CONFIG[currentLevel - 1];
+        const levelLength = questions.length || QUESTIONS_PER_LEVEL;
+        const remainingQuestions = levelLength - currentQuestionIndex - 1;
+        const maxPossibleCorrect = correctCountRef.current + remainingQuestions;
+        if (forceTerminal || verdict?.runMissLimitReached === true || currentQuestionIndex + 1 >= levelLength
+            || maxPossibleCorrect < config.minCorrect) {
+            setGameState('saving_progress');
+            saveLevelResult(operationScope);
+        } else {
+            advanceToNextQuestion();
         }
     }
 
@@ -1159,18 +1218,42 @@ export default function SurvivalGamePage() {
         const levelLength = questions.length || QUESTIONS_PER_LEVEL;
         const remainingQuestions = levelLength - currentQuestionIndex - 1;
         const maxPossibleCorrect = correctCountRef.current + remainingQuestions;
+        const isTerminal = forceTerminal || currentQuestionIndex + 1 >= levelLength || maxPossibleCorrect < config.minCorrect;
 
         if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
         answerTimeoutRef.current = setTimeout(() => {
+            answerTimeoutRef.current = null;
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
-            if (forceTerminal || currentQuestionIndex + 1 >= levelLength
-                || maxPossibleCorrect < config.minCorrect) {
+            if (!isTerminal && typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+                return;
+            }
+            if (isTerminal) {
                 setGameState('saving_progress');
                 saveLevelResult(operationScope);
             } else {
                 advanceToNextQuestion();
             }
         }, delayMs);
+    }
+
+    async function handleShareSurvivalResult() {
+        const result = await shareResult({
+            mode: 'Survival',
+            score: correctCount,
+            total: QUESTIONS_PER_LEVEL,
+            diamonds: totalDiamondsEarned,
+        });
+        const statusText = result === 'copied'
+            ? 'Result Copied To Clipboard.'
+            : result === 'shared'
+                ? 'Result Shared.'
+                : 'Clipboard Access Was Unavailable.';
+        setShareStatus(statusText);
+        if (shareStatusTimeoutRef.current) clearTimeout(shareStatusTimeoutRef.current);
+        shareStatusTimeoutRef.current = setTimeout(() => {
+            shareStatusTimeoutRef.current = null;
+            setShareStatus('');
+        }, 3000);
     }
 
     function advanceToNextQuestion() {
@@ -1489,12 +1572,19 @@ export default function SurvivalGamePage() {
         showSettingsPanel,
         hasBlockingModal: showOutOfDiamonds,
     });
+    const survivalLevelLength = questions.length || QUESTIONS_PER_LEVEL;
+    const survivalTerminalAfterVerdict = Boolean(
+        verdict?.runMissLimitReached === true
+        || currentQuestionIndex + 1 >= survivalLevelLength
+        || (correctCount + (survivalLevelLength - currentQuestionIndex - 1)) < config.minCorrect,
+    );
     useTriviaKeyboardControls({
         enabled: sessionShell.keyboardActive && !isPaused && !showSettingsPanel,
         optionCount: currentQuestion?.options?.length || 0,
         canSelect: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
-        canAdvance: false,
+        canAdvance: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.showResult && !timeoutRetryRequired,
         onSelectOption: gradeAnswer,
+        onAdvance: () => advanceOrSettleNow(),
     });
 
     const accountBoundaryPending = shouldGateAccountOwnedRender({
@@ -1922,6 +2012,16 @@ export default function SurvivalGamePage() {
                                             </button>
                                         )}
 
+                                        {trivia.showResult && (
+                                            <button
+                                                type="button"
+                                                className="trivia-challenge-action"
+                                                onClick={() => advanceOrSettleNow()}
+                                            >
+                                                {survivalTerminalAfterVerdict ? 'See Level Results' : 'Next Question'}
+                                            </button>
+                                        )}
+
                                         {trivia.showResult && verdict?.explanation && (
                                             <section className="trivia-challenge-explanation" aria-labelledby="survival-explanation-title">
                                                 <h3 id="survival-explanation-title">Why This Is Correct</h3>
@@ -2052,18 +2152,15 @@ export default function SurvivalGamePage() {
                                         <button
                                             type="button"
                                             className="trivia-challenge-action"
-                                            onClick={async () => {
-                                                const result = await shareResult({
-                                                    mode: 'Survival',
-                                                    score: correctCount,
-                                                    total: QUESTIONS_PER_LEVEL,
-                                                    diamonds: totalDiamondsEarned,
-                                                });
-                                                if (result === 'copied') alert('Result Copied To Clipboard.');
-                                            }}
+                                            onClick={() => void handleShareSurvivalResult()}
                                         >
                                             Share Result
                                         </button>
+                                        {shareStatus && (
+                                            <p className="trivia-challenge-note tc-ink--green" role="status" aria-live="polite">
+                                                {shareStatus}
+                                            </p>
+                                        )}
                                     </section>
                                 )}
 
@@ -2081,6 +2178,18 @@ export default function SurvivalGamePage() {
                                                 <dd>100%</dd>
                                             </div>
                                         </dl>
+                                        <button
+                                            type="button"
+                                            className="trivia-challenge-action"
+                                            onClick={() => void handleShareSurvivalResult()}
+                                        >
+                                            Share Victory
+                                        </button>
+                                        {shareStatus && (
+                                            <p className="trivia-challenge-note tc-ink--green" role="status" aria-live="polite">
+                                                {shareStatus}
+                                            </p>
+                                        )}
                                     </section>
                                 )}
 

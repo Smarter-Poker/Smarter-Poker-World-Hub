@@ -24,8 +24,16 @@ const linkStyle = {
  * toggle, aimed at the next event's id from the schedule the page already
  * read), following the bracket, sharing the finish, and a 1v1 right now.
  */
-export default function NightlyKnockedOutNextSteps({ steps, signedIn, onSignIn, onFollowBracket, onShare }) {
+export default function NightlyKnockedOutNextSteps({ steps, signedIn, onSignIn, onFollowBracket, onShare, onEnterNext = null }) {
     if (!steps) return null;
+    const nextSlotTitle = steps.next?.slotName ? `Next ${steps.next.slotName}` : 'Next Tournament';
+    const nextReminderClock = steps.next?.reminderClockLabel || '7:57 PM CT';
+    const canEnterNext = Boolean(
+        steps.next
+        && steps.next.registrationOpen
+        && !steps.next.entered
+        && typeof onEnterNext === 'function',
+    );
     return (
         <section
             className="tt-section"
@@ -48,16 +56,26 @@ export default function NightlyKnockedOutNextSteps({ steps, signedIn, onSignIn, 
             {steps.next ? (
                 <div data-nightly-remind-next="true" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
-                        {`Next Nightly: ${steps.next.label}. One Tap Sets The 7:57 PM CT Push.`}
+                        {`${nextSlotTitle}: ${steps.next.label}. One Tap Sets The ${nextReminderClock} Push.`}
                     </p>
-                    <NightlyReminderButton
-                        tournamentId={steps.next.tournamentId}
-                        signedIn={signedIn}
-                        entered={steps.next.entered}
-                        onSignIn={onSignIn}
-                        offLabel={steps.remindLabel}
-                        onLabel={steps.remindOnLabel}
-                    />
+                    <div className="tt-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        {canEnterNext ? (
+                            <TriviaGlassAction
+                                label="Enter Next Slot"
+                                ink="green"
+                                data-nightly-enter-next="true"
+                                onClick={() => onEnterNext(steps.next.tournamentId)}
+                            />
+                        ) : null}
+                        <NightlyReminderButton
+                            tournamentId={steps.next.tournamentId}
+                            signedIn={signedIn}
+                            entered={steps.next.entered}
+                            onSignIn={onSignIn}
+                            offLabel={steps.remindLabel}
+                            onLabel={steps.remindOnLabel}
+                        />
+                    </div>
                 </div>
             ) : (
                 <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>

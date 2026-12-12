@@ -58,6 +58,13 @@ export default async function handler(req, res) {
       if (!venue_name || !game_type) {
         return res.status(400).json({ error: 'venue_name and game_type required' });
       }
+      // These three fields are stored as sent. They are short labels the page
+      // builds itself, so anything that is not short text is refused.
+      if (typeof venue_name !== 'string' || venue_name.length > 200
+        || typeof game_type !== 'string' || game_type.length > 80
+        || typeof alert_via !== 'string' || alert_via.length > 20) {
+        return res.status(400).json({ error: 'venue_name, game_type and alert_via must be short text' });
+      }
       
       // Check for duplicate
       const { data: existing, error: existingError } = await supabase
@@ -110,6 +117,7 @@ export default async function handler(req, res) {
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Venue alerts error:', err);
-    res.status(500).json({ error: err.message });
+    // The database's error text is logged above and never returned.
+    res.status(500).json({ error: 'Internal server error' });
   }
 }

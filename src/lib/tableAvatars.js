@@ -43,9 +43,9 @@ export const VILLAIN_AVATAR_POOL = (() => {
     return pool;
 })();
 
-// Hero's face when the account has not chosen one: the fox the design template
-// puts in the bottom seat.
-export const HERO_DEFAULT_AVATAR = '/avatars/table/free_fox.webp';
+// Hero's face when the account has not chosen a poker avatar: the Shadow Ninja
+// (owner direction, 2026-12-11).
+export const HERO_DEFAULT_AVATAR = '/avatars/table/free_ninja.webp';
 
 // FNV-1a. Any stable string in, the same 32-bit seed out. There is deliberately
 // no Math.random anywhere near a felt: a re-render that reshuffles the
