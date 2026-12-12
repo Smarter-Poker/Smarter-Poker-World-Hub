@@ -74,6 +74,7 @@ test('Bug #1 Law: every E2E spec and CI probe touching Academy sends x-academy-s
   const academyTouchRe =
     /\/hub\/(?:poker-academy|training\/academy)|\/api\/training\/academy\/(?:telemetry|tutor)/;
   const e2eFiles = fs.readdirSync(e2eDir).filter((f) => f.endsWith('.spec.ts'));
+  assert.ok(e2eFiles.length >= 6, `expected >= 6 e2e spec files, got ${e2eFiles.length}`);
   const checkedSpecs = [];
   for (const file of e2eFiles) {
     const src = read(path.join('e2e', file));
@@ -90,6 +91,8 @@ test('Bug #1 Law: every E2E spec and CI probe touching Academy sends x-academy-s
   // Every CI script that creates its own browser context or calls Academy telemetry/tutor directly
   const ciDir = path.join(ROOT, 'scripts/ci');
   const ciFiles = fs.readdirSync(ciDir).filter((f) => f.endsWith('.mjs'));
+  assert.ok(ciFiles.length >= 2, `expected >= 2 scripts/ci/*.mjs files, got ${ciFiles.length}`);
+  const checkedCiScripts = [];
   for (const file of ciFiles) {
     const src = read(path.join('scripts/ci', file));
     if (!academyTouchRe.test(src)) continue;
@@ -97,6 +100,7 @@ test('Bug #1 Law: every E2E spec and CI probe touching Academy sends x-academy-s
     const fetchesTelemetryOrTutor =
       /fetch\s*\([\s\S]{0,160}\/api\/training\/academy\/(?:telemetry|tutor)/.test(src);
     if (ownsBrowserContext || fetchesTelemetryOrTutor) {
+      checkedCiScripts.push(file);
       assert.match(
         src,
         /x-academy-synthetic-test/i,
@@ -104,6 +108,7 @@ test('Bug #1 Law: every E2E spec and CI probe touching Academy sends x-academy-s
       );
     }
   }
+  assert.ok(checkedCiScripts.length >= 2, `expected >= 2 Academy CI probe scripts checked, got ${checkedCiScripts.length}`);
 
   // Explicitly pin the previously leaking live probes
   assert.match(read('scripts/ci/academy-browser-live.mjs'), /'x-academy-synthetic-test':\s*'1'/);
