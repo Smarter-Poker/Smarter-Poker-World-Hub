@@ -94,6 +94,7 @@ import './pnm-phase7-forensic-hardening.law.test.mjs';
 import './pnm-phase8-complete-platform.law.test.mjs';
 import './pnm-phase9-complete-platform.law.test.mjs';
 import './pnm-phase10-complete-platform.law.test.mjs';
+import './pnm-phase11-complete-platform.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';

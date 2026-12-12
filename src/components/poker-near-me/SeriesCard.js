@@ -2,6 +2,7 @@
  * SeriesCard - Tournament series card for Poker Near Me page
  * Handles both poker_series objects and poker_venues entries with venue_type='series'
  */
+import React from 'react';
 import { TourBadge, PnmPlateLabel, formatDate, formatMoney, labelize } from './TourCard';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 
@@ -17,7 +18,7 @@ function safeHref(url) {
     return cleanUrl.startsWith('http') ? cleanUrl : 'https://' + cleanUrl;
 }
 
-export default function SeriesCard({ series: s, index, isFavorited, onFavorite, onNavigate }) {
+function SeriesCard({ series: s, index, isFavorited, onFavorite, onNavigate }) {
     const isVenueEntry = s.venue_type === 'series';
     // BUG FIX: `series_code` is not a column on poker_series and is never produced by
     // /api/poker/series, so the old ternary always fell through to /hub/venues/<series id>
@@ -94,3 +95,5 @@ export default function SeriesCard({ series: s, index, isFavorited, onFavorite, 
         </PokerNearMePanelShell>
     );
 }
+
+export default React.memo(SeriesCard);

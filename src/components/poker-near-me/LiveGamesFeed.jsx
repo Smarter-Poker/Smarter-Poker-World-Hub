@@ -1162,11 +1162,15 @@ function LiveGamesFeed({
                         {/* GAP FIX: venue-level waitlist size and the derived wait estimate were
                             computed for every live venue in mergedVenues and then never rendered —
                             players_waiting only surfaced inside the collapsed per-game breakdown. */}
-                        {v._isLive && v.totalWait > 0 && (
+                        {v._isLive && v.totalWait > 0 ? (
                             <span style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(255,255,255,0.1)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.3)' }}>
                                 {v.totalWait} Waiting{v.waitEstimate && v.waitEstimate.label ? ` - ${v.waitEstimate.label}` : ''}
                             </span>
-                        )}
+                        ) : v._isLive && v.totalTables > 0 ? (
+                            <span data-testid="live-walkin-pill" style={{ padding: '3px 9px', borderRadius: 5, fontSize: 12, fontWeight: 700, letterSpacing: '0.4px', background: 'rgba(56,189,248,0.14)', color: '#bae6fd', border: '1px solid rgba(56,189,248,0.35)' }}>
+                                Walk-In Friendly
+                            </span>
+                        ) : null}
 
                         {/* WIRING FIX: checkinCounts was passed by both call sites and never read,
                             so the Live tab showed no check-in signal at all. */}

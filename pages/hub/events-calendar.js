@@ -869,8 +869,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       }
       groups[dk].push(evt);
     }
-    return { groups, order };
+    return { groups, order, totalFiltered: filteredEvents.length };
   }, [events, dayOfWeek, visibleCount]);
+
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [dayOfWeek, eventType, gameType, searchQuery]);
 
   // Calendar grid data
   const calendarCells = useMemo(() => {
@@ -1343,9 +1347,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                     </div>
                   ))}
 
-                  {visibleCount < events.length && (
+                  {visibleCount < dateGroups.totalFiltered && (
                     <button type="button" className="ec-load-more" onClick={() => setVisibleCount(v => v + 100)}>
-                      Show More ({events.length - visibleCount} Remaining)
+                      Show More ({dateGroups.totalFiltered - visibleCount} Remaining)
                     </button>
                   )}
                 </>

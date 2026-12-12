@@ -250,6 +250,13 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                 e.preventDefault();
                 searchInputRef.current?.focus();
             }
+            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const tag = (e.target?.tagName || '').toLowerCase();
+                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.target?.isContentEditable) {
+                    e.preventDefault();
+                    searchInputRef.current?.focus();
+                }
+            }
             // Escape to clear search
             if (e.key === 'Escape' && searchQuery) {
                 setSearchQuery('');

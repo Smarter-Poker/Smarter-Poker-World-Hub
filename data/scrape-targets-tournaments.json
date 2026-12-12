@@ -21,16 +21,6 @@
       "match_score": 0.84
     },
     {
-      "venue_id": 2167,
-      "venue_name": "Club Fortune",
-      "city": "Henderson",
-      "state": "NV",
-      "pa_slug": "fortune-poker-club-houston",
-      "pa_name": "Fortune Poker Club",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/fortune-poker-club-houston/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2132,
       "venue_name": "Caesars Palace",
       "city": "Las Vegas",
@@ -231,16 +221,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2318,
-      "venue_name": "Horseshoe Indiana",
-      "city": "Elizabeth",
-      "state": "IN",
-      "pa_slug": "horseshoe-indy-shelbyville",
-      "pa_name": "Horseshoe Indianapolis",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/horseshoe-indy-shelbyville/tournaments",
-      "match_score": 0.87
-    },
-    {
       "venue_id": 1824,
       "venue_name": "Thunder Valley Casino",
       "city": "Lincoln",
@@ -269,16 +249,6 @@
       "pa_name": "Club 52 Melbourne Greyhound Park",
       "tournament_url": "https://www.pokeratlas.com/poker-room/melbourne/tournaments",
       "match_score": 0.94
-    },
-    {
-      "venue_id": 1878,
-      "venue_name": "Harrah's Cherokee",
-      "city": "Cherokee",
-      "state": "NC",
-      "pa_slug": "harrahs-cherokee",
-      "pa_name": "Harrah's Cherokee",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/harrahs-cherokee/tournaments",
-      "match_score": 1.0
     },
     {
       "venue_id": 2293,
@@ -391,16 +361,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 1879,
-      "venue_name": "Hard Rock Cincinnati",
-      "city": "Cincinnati",
-      "state": "OH",
-      "pa_slug": "hard-rock-cincinnati",
-      "pa_name": "Hard Rock Casino Cincinnati",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/hard-rock-cincinnati/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 1987,
       "venue_name": "South Point Casino",
       "city": "Las Vegas",
@@ -408,16 +368,6 @@
       "pa_slug": "south-point-las-vegas",
       "pa_name": "South Point Casino",
       "tournament_url": "https://www.pokeratlas.com/poker-room/south-point-las-vegas/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2328,
-      "venue_name": "Soaring Eagle",
-      "city": "Mt Pleasant",
-      "state": "MI",
-      "pa_slug": "soaring-eagle-mt-pleasant",
-      "pa_name": "Soaring Eagle Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/soaring-eagle-mt-pleasant/tournaments",
       "match_score": 1.0
     },
     {
@@ -551,16 +501,6 @@
       "match_score": 0.82
     },
     {
-      "venue_id": 1913,
-      "venue_name": "Palace Poker",
-      "city": "Grand Prairie",
-      "state": "TX",
-      "pa_slug": "palace-poker-casino-hayward",
-      "pa_name": "Palace Poker Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/palace-poker-casino-hayward/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 1889,
       "venue_name": "Rivers Casino Pittsburgh",
       "city": "Pittsburgh",
@@ -591,26 +531,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2421,
-      "venue_name": "Stars Poker Club",
-      "city": "Houston",
-      "state": "TX",
-      "pa_slug": "stars-casino-tracy",
-      "pa_name": "Stars Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/stars-casino-tracy/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2022,
-      "venue_name": "Texas Card House Houston",
-      "city": "Houston",
-      "state": "TX",
-      "pa_slug": "texas-card-house-houston",
-      "pa_name": "Texas Card House Houston",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/texas-card-house-houston/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 1939,
       "venue_name": "California Grand Casino",
       "city": "Pacheco",
@@ -628,16 +548,6 @@
       "pa_slug": "shuffle-214-dallas",
       "pa_name": "Shuffle 214",
       "tournament_url": "https://www.pokeratlas.com/poker-room/shuffle-214-dallas/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2052,
-      "venue_name": "Turning Stone Casino",
-      "city": "Verona",
-      "state": "NY",
-      "pa_slug": "turning-stone-verona",
-      "pa_name": "Turning Stone Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/turning-stone-verona/tournaments",
       "match_score": 1.0
     },
     {
@@ -668,16 +578,6 @@
       "pa_slug": "parx-casino-bensalem",
       "pa_name": "Parx Casino",
       "tournament_url": "https://www.pokeratlas.com/poker-room/parx-casino-bensalem/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2040,
-      "venue_name": "Champions Club",
-      "city": "Houston",
-      "state": "TX",
-      "pa_slug": "champions-club-houston",
-      "pa_name": "Champions Club",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/champions-club-houston/tournaments",
       "match_score": 1.0
     },
     {
@@ -751,16 +651,6 @@
       "match_score": 0.77
     },
     {
-      "venue_id": 2141,
-      "venue_name": "Treasure Island",
-      "city": "Las Vegas",
-      "state": "NV",
-      "pa_slug": "treasure-island-welch",
-      "pa_name": "Treasure Island Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/treasure-island-welch/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2027,
       "venue_name": "Harrah's Pompano Beach",
       "city": "Pompano Beach",
@@ -778,16 +668,6 @@
       "pa_slug": "hollywood-columbus",
       "pa_name": "Hollywood Casino Columbus",
       "tournament_url": "https://www.pokeratlas.com/poker-room/hollywood-columbus/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2154,
-      "venue_name": "Green Valley Ranch",
-      "city": "Henderson",
-      "state": "NV",
-      "pa_slug": "green-valley-ranch-henderson",
-      "pa_name": "Green Valley Ranch Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/green-valley-ranch-henderson/tournaments",
       "match_score": 1.0
     },
     {
@@ -911,26 +791,6 @@
       "match_score": 0.78
     },
     {
-      "venue_id": 2211,
-      "venue_name": "M8trix",
-      "city": "San Jose",
-      "state": "CA",
-      "pa_slug": "casino-m8trix-san-jose",
-      "pa_name": "Casino M8trix",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/casino-m8trix-san-jose/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2716,
-      "venue_name": "Texas Poker Champions",
-      "city": "Houston",
-      "state": "TX",
-      "pa_slug": "champions-club-houston",
-      "pa_name": "Champions Club",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/champions-club-houston/tournaments",
-      "match_score": 0.75
-    },
-    {
       "venue_id": 2298,
       "venue_name": "Caesars AC",
       "city": "Atlantic City",
@@ -1031,16 +891,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2206,
-      "venue_name": "Bay 101",
-      "city": "San Jose",
-      "state": "CA",
-      "pa_slug": "bay-101-san-jose",
-      "pa_name": "Bay 101 Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/bay-101-san-jose/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2263,
       "venue_name": "Legends Poker Room",
       "city": "Houston",
@@ -1048,16 +898,6 @@
       "pa_slug": "legends-poker-room-houston",
       "pa_name": "Legends Poker Room",
       "tournament_url": "https://www.pokeratlas.com/poker-room/legends-poker-room-houston/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2054,
-      "venue_name": "Horseshoe Las Vegas",
-      "city": "Las Vegas",
-      "state": "NV",
-      "pa_slug": "horseshoe-las-vegas",
-      "pa_name": "Horseshoe Las Vegas",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/horseshoe-las-vegas/tournaments",
       "match_score": 1.0
     },
     {
@@ -1099,26 +939,6 @@
       "pa_name": "Grand Falls Casino Resort",
       "tournament_url": "https://www.pokeratlas.com/poker-room/grand-falls-larchwood/tournaments",
       "match_score": 1.0
-    },
-    {
-      "venue_id": 2308,
-      "venue_name": "Mount Airy",
-      "city": "Mount Pocono",
-      "state": "PA",
-      "pa_slug": "mount-airy-casino-mt-pocono",
-      "pa_name": "Mount Airy Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/mount-airy-casino-mt-pocono/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 1892,
-      "venue_name": "Bally's Twin River Lincoln",
-      "city": "Lincoln",
-      "state": "RI",
-      "pa_slug": "ballys-twin-river-lincoln",
-      "pa_name": "Bally's Twin River Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/ballys-twin-river-lincoln/tournaments",
-      "match_score": 0.81
     },
     {
       "venue_id": 1873,
@@ -1171,16 +991,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2327,
-      "venue_name": "FireKeepers",
-      "city": "Battle Creek",
-      "state": "MI",
-      "pa_slug": "firekeepers-battle-creek",
-      "pa_name": "FireKeepers Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/firekeepers-battle-creek/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2187,
       "venue_name": "Larry Flynt Lucky Lady",
       "city": "Gardena",
@@ -1191,16 +1001,6 @@
       "match_score": 0.98
     },
     {
-      "venue_id": 2300,
-      "venue_name": "Rivers Pittsburgh",
-      "city": "Pittsburgh",
-      "state": "PA",
-      "pa_slug": "rivers-casino-pittsburgh",
-      "pa_name": "Rivers Casino-Pittsburgh",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/rivers-casino-pittsburgh/tournaments",
-      "match_score": 0.97
-    },
-    {
       "venue_id": 1906,
       "venue_name": "Empire Poker Club",
       "city": "Houston",
@@ -1208,16 +1008,6 @@
       "pa_slug": "empire-poker-club-houston",
       "pa_name": "Empire Poker Club",
       "tournament_url": "https://www.pokeratlas.com/poker-room/empire-poker-club-houston/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 1986,
-      "venue_name": "MGM Grand Poker Room",
-      "city": "Las Vegas",
-      "state": "NV",
-      "pa_slug": "mgm-grand-las-vegas",
-      "pa_name": "MGM Grand",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/mgm-grand-las-vegas/tournaments",
       "match_score": 1.0
     },
     {
@@ -1239,16 +1029,6 @@
       "pa_name": "bestbet Jacksonville",
       "tournament_url": "https://www.pokeratlas.com/poker-room/bestbet-jacksonville/tournaments",
       "match_score": 0.75
-    },
-    {
-      "venue_id": 2330,
-      "venue_name": "JACK Cleveland",
-      "city": "Cleveland",
-      "state": "OH",
-      "pa_slug": "jack-cleveland",
-      "pa_name": "JACK Cleveland Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/jack-cleveland/tournaments",
-      "match_score": 1.0
     },
     {
       "venue_id": 2347,
@@ -1311,36 +1091,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 1827,
-      "venue_name": "bestbet Jacksonville",
-      "city": "Jacksonville",
-      "state": "FL",
-      "pa_slug": "bestbet-jacksonville",
-      "pa_name": "bestbet Jacksonville",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/bestbet-jacksonville/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2465,
-      "venue_name": "Turning Stone",
-      "city": "Verona",
-      "state": "NY",
-      "pa_slug": "turning-stone-verona",
-      "pa_name": "Turning Stone Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/turning-stone-verona/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2056,
-      "venue_name": "Grand Victoria Casino",
-      "city": "Elgin",
-      "state": "IL",
-      "pa_slug": "grand-victoria-elgin",
-      "pa_name": "Grand Victoria Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/grand-victoria-elgin/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2053,
       "venue_name": "Riverside Casino",
       "city": "Riverside",
@@ -1361,16 +1111,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2808,
-      "venue_name": "Big Stack Poker Club",
-      "city": "Wickliffe",
-      "state": "OH",
-      "pa_slug": "big-slick-club",
-      "pa_name": "Big Slick Club",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/big-slick-club/tournaments",
-      "match_score": 0.78
-    },
-    {
       "venue_id": 2292,
       "venue_name": "Tropicana AC",
       "city": "Atlantic City",
@@ -1388,16 +1128,6 @@
       "pa_slug": "mandalay-bay-las-vegas",
       "pa_name": "Mandalay Bay",
       "tournament_url": "https://www.pokeratlas.com/poker-room/mandalay-bay-las-vegas/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2170,
-      "venue_name": "Peppermill",
-      "city": "Reno",
-      "state": "NV",
-      "pa_slug": "peppermill-reno",
-      "pa_name": "Peppermill Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/peppermill-reno/tournaments",
       "match_score": 1.0
     },
     {
@@ -1421,16 +1151,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2419,
-      "venue_name": "River Room Social Club",
-      "city": "Houston",
-      "state": "TX",
-      "pa_slug": "on-the-river-social-club-san-marcos",
-      "pa_name": "On The River Social Club",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/on-the-river-social-club-san-marcos/tournaments",
-      "match_score": 0.77
-    },
-    {
       "venue_id": 1965,
       "venue_name": "Burton Eagles Poker Room",
       "city": "Burton",
@@ -1439,16 +1159,6 @@
       "pa_name": "Burton Eagles Poker Room",
       "tournament_url": "https://www.pokeratlas.com/poker-room/burton-eagles/tournaments",
       "match_score": 1.0
-    },
-    {
-      "venue_id": 2276,
-      "venue_name": "Fort Worth Poker Club",
-      "city": "Fort Worth",
-      "state": "TX",
-      "pa_slug": "poker-house-fort-worth-burleson",
-      "pa_name": "Poker House Fort Worth",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/poker-house-fort-worth-burleson/tournaments",
-      "match_score": 0.77
     },
     {
       "venue_id": 2814,
@@ -1509,16 +1219,6 @@
       "pa_name": "TGT Poker &amp; Racebook",
       "tournament_url": "https://www.pokeratlas.com/poker-room/tgt-poker-tampa/tournaments",
       "match_score": 0.89
-    },
-    {
-      "venue_id": 1930,
-      "venue_name": "Lucky Chances Casino",
-      "city": "Colma",
-      "state": "CA",
-      "pa_slug": "lucky-chances-colma",
-      "pa_name": "Lucky Chances Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/lucky-chances-colma/tournaments",
-      "match_score": 1.0
     },
     {
       "venue_id": 2472,
@@ -1641,16 +1341,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 1850,
-      "venue_name": "Horseshoe Tunica",
-      "city": "Robinsonville",
-      "state": "MS",
-      "pa_slug": "horseshoe-tunica-robinsonville",
-      "pa_name": "Horseshoe Casino Tunica",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/horseshoe-tunica-robinsonville/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 1964,
       "venue_name": "The Brook Poker Room",
       "city": "Seabrook",
@@ -1661,16 +1351,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2208,
-      "venue_name": "Artichoke Joes",
-      "city": "San Bruno",
-      "state": "CA",
-      "pa_slug": "artichoke-joes-san-bruno",
-      "pa_name": "Artichoke Joe's Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/artichoke-joes-san-bruno/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 1928,
       "venue_name": "Stones Gambling Hall",
       "city": "Citrus Heights",
@@ -1678,16 +1358,6 @@
       "pa_slug": "stones-gambling-hall-citrus-heights",
       "pa_name": "Stones Gambling Hall",
       "tournament_url": "https://www.pokeratlas.com/poker-room/stones-gambling-hall-citrus-heights/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 1815,
-      "venue_name": "Bellagio",
-      "city": "Las Vegas",
-      "state": "NV",
-      "pa_slug": "bellagio-las-vegas",
-      "pa_name": "Bellagio Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/bellagio-las-vegas/tournaments",
       "match_score": 1.0
     },
     {
@@ -1708,16 +1378,6 @@
       "pa_slug": "hollywood-park-inglewood",
       "pa_name": "Hollywood Park Casino",
       "tournament_url": "https://www.pokeratlas.com/poker-room/hollywood-park-inglewood/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 1852,
-      "venue_name": "Bay 101 Casino",
-      "city": "San Jose",
-      "state": "CA",
-      "pa_slug": "bay-101-san-jose",
-      "pa_name": "Bay 101 Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/bay-101-san-jose/tournaments",
       "match_score": 1.0
     },
     {
@@ -1761,16 +1421,6 @@
       "match_score": 1.0
     },
     {
-      "venue_id": 2036,
-      "venue_name": "Aria Casino",
-      "city": "Las Vegas",
-      "state": "NV",
-      "pa_slug": "aria-las-vegas",
-      "pa_name": "Aria Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/aria-las-vegas/tournaments",
-      "match_score": 1.0
-    },
-    {
       "venue_id": 2144,
       "venue_name": "Golden Nugget",
       "city": "Las Vegas",
@@ -1788,16 +1438,6 @@
       "pa_slug": "jackson-rancheria",
       "pa_name": "Jackson Rancheria Casino Resort",
       "tournament_url": "https://www.pokeratlas.com/poker-room/jackson-rancheria/tournaments",
-      "match_score": 1.0
-    },
-    {
-      "venue_id": 2151,
-      "venue_name": "South Point",
-      "city": "Las Vegas",
-      "state": "NV",
-      "pa_slug": "south-point-las-vegas",
-      "pa_name": "South Point Casino",
-      "tournament_url": "https://www.pokeratlas.com/poker-room/south-point-las-vegas/tournaments",
       "match_score": 1.0
     },
     {
@@ -1998,6 +1638,226 @@
       "pa_slug": "rivers-casino-schenectady",
       "pa_name": "Rivers Casino & Resort Schenectady",
       "tournament_url": "https://www.pokeratlas.com/poker-room/rivers-casino-schenectady/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "The Venetian Resort Las Vegas",
+      "city": "Las Vegas",
+      "state": "NV",
+      "pa_slug": "venetian-las-vegas",
+      "pa_name": "Venetian",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/venetian-las-vegas/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Resorts World Las Vegas",
+      "city": "Las Vegas",
+      "state": "NV",
+      "pa_slug": "resorts-world-las-vegas",
+      "pa_name": "Resorts World Las Vegas",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/resorts-world-las-vegas/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "The Orleans Hotel & Casino",
+      "city": "Las Vegas",
+      "state": "NV",
+      "pa_slug": "orleans-las-vegas",
+      "pa_name": "The Orleans",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/orleans-las-vegas/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Texas Card House Austin",
+      "city": "Austin",
+      "state": "TX",
+      "pa_slug": "texas-card-house-austin",
+      "pa_name": "Texas Card House Austin",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/texas-card-house-austin/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "TCH Social Dallas",
+      "city": "Dallas",
+      "state": "TX",
+      "pa_slug": "texas-card-house-dallas",
+      "pa_name": "TCH Social Dallas",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/texas-card-house-dallas/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Prime Social Poker Club",
+      "city": "Houston",
+      "state": "TX",
+      "pa_slug": "prime-social-houston",
+      "pa_name": "Prime Social",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/prime-social-houston/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Poker House Dallas",
+      "city": "Dallas",
+      "state": "TX",
+      "pa_slug": "poker-house-dallas",
+      "pa_name": "Poker House Dallas",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/poker-house-dallas/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Palm Beach Kennel Club",
+      "city": "West Palm Beach",
+      "state": "FL",
+      "pa_slug": "palm-beach-kennel-club-west-palm-beach",
+      "pa_name": "Palm Beach Kennel Club",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/palm-beach-kennel-club-west-palm-beach/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Bonita Springs Poker Room",
+      "city": "Bonita Springs",
+      "state": "FL",
+      "pa_slug": "bonita-springs-poker-room",
+      "pa_name": "Bonita Springs Poker Room",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/bonita-springs-poker-room/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Derby Lane Poker Room",
+      "city": "St. Petersburg",
+      "state": "FL",
+      "pa_slug": "derby-lane-st-petersburg",
+      "pa_name": "Derby Lane",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/derby-lane-st-petersburg/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "bestbet Orange Park",
+      "city": "Orange Park",
+      "state": "FL",
+      "pa_slug": "bestbet-orange-park",
+      "pa_name": "bestbet Orange Park",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/bestbet-orange-park/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "bestbet St. Augustine",
+      "city": "St. Augustine",
+      "state": "FL",
+      "pa_slug": "bestbet-st-augustine",
+      "pa_name": "bestbet St. Augustine",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/bestbet-st-augustine/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Parkwest Bicycle Casino",
+      "city": "Bell Gardens",
+      "state": "CA",
+      "pa_slug": "bicycle-casino-bell-gardens",
+      "pa_name": "Parkwest Bicycle Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/bicycle-casino-bell-gardens/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Ocean's Eleven Casino",
+      "city": "Oceanside",
+      "state": "CA",
+      "pa_slug": "oceans-eleven-casino-oceanside",
+      "pa_name": "Ocean's Eleven Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/oceans-eleven-casino-oceanside/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Seven Mile Casino",
+      "city": "Chula Vista",
+      "state": "CA",
+      "pa_slug": "seven-mile-casino-chula-vista",
+      "pa_name": "Seven Mile Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/seven-mile-casino-chula-vista/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Jamul Casino",
+      "city": "Jamul",
+      "state": "CA",
+      "pa_slug": "jamul-casino-jamul",
+      "pa_name": "Jamul Casino",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/jamul-casino-jamul/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Live! Casino & Hotel Philadelphia",
+      "city": "Philadelphia",
+      "state": "PA",
+      "pa_slug": "live-casino-hotel-philadelphia",
+      "pa_name": "Live! Casino & Hotel Philadelphia",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/live-casino-hotel-philadelphia/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "MotorCity Casino Hotel",
+      "city": "Detroit",
+      "state": "MI",
+      "pa_slug": "motorcity-casino-detroit",
+      "pa_name": "MotorCity Casino Hotel",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/motorcity-casino-detroit/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Four Winds South Bend",
+      "city": "South Bend",
+      "state": "IN",
+      "pa_slug": "four-winds-south-bend",
+      "pa_name": "Four Winds South Bend",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/four-winds-south-bend/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Resorts World Catskills",
+      "city": "Monticello",
+      "state": "NY",
+      "pa_slug": "resorts-world-catskills-monticello",
+      "pa_name": "Resorts World Catskills",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/resorts-world-catskills-monticello/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Ameristar Casino Resort Spa Black Hawk",
+      "city": "Black Hawk",
+      "state": "CO",
+      "pa_slug": "ameristar-black-hawk",
+      "pa_name": "Ameristar Black Hawk",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/ameristar-black-hawk/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Shark Tank Poker Club",
+      "city": "Columbus",
+      "state": "OH",
+      "pa_slug": "shark-tank-poker-club-columbus",
+      "pa_name": "Shark Tank Poker Club",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/shark-tank-poker-club-columbus/tournaments",
       "match_score": 1.0
     }
   ],

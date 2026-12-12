@@ -586,7 +586,7 @@ export function seriesSchema(v) {
     if (wikidataLinks.length > 0) {
       event.sameAs = wikidataLinks;
     }
-    event.image = v.logoUrl || `${site}/images/og-default.png`;
+    event.image = v.logoUrl || seriesOgImage(v);
     if (v.mainEventBuyin) {
       event.offers = {
         '@type': 'Offer',
