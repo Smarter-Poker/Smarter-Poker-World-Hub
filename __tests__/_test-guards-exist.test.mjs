@@ -1543,6 +1543,7 @@ import './no-inline-event-handler-attributes.law.test.mjs';
 import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+import './a-stranger-cannot-open-another-clubs-table.test.mjs';
 // 2026-12-11: the 121 route files checked only by pattern were read in full; what that found is pinned here.
 import './route-readthrough-2026-12-11.test.mjs';
 // 2026-12-11: the one-off mover for the 13 old public Messenger attachments and bankroll receipts.

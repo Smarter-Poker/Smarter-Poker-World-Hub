@@ -18,6 +18,10 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 const { applyCors } = require('../../../../src/lib/cors');
 const { applyRateLimit } = require('../../../../src/lib/poker-engine/RateLimiter');
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { isActiveClubMembership } from '../../../../src/lib/club-arena/clubDataAuthorization.mjs';
+
+// A table in one of these states is not reopened by connecting to it.
+const CLOSED_TABLE_STATUSES = new Set(['closed', 'deleted']);
 
 let _supabase = null;
 function getSupabase() {
@@ -48,6 +52,33 @@ try {
       const { tableId } = req.body;
       const userId = auth.userId; // Guaranteed from JWT
       if (!tableId) return res.status(400).json({ error: 'tableId required' });
+
+      // Only an active member of the table's club may open it, and a closed
+      // table stays closed. Security attack-copy scan 2026-12-11: any signed-in
+      // account could load another club's table into the engine and flip it
+      // from 'closed' to 'running' with the service role.
+      const { data: clubTable, error: clubTableError } = await getSupabase()
+        .from('tables')
+        .select('id, club_id, status, is_deleted')
+        .eq('id', tableId)
+        .maybeSingle();
+      if (clubTableError) return res.status(503).json({ error: 'Table lookup unavailable' });
+      if (!clubTable) return res.status(404).json({ error: 'Table not found' });
+      if (CLOSED_TABLE_STATUSES.has(clubTable.status) || clubTable.is_deleted === true) {
+        return res.status(409).json({ error: 'Table is closed', code: 'TABLE_CLOSED' });
+      }
+      if (clubTable.club_id) {
+        const { data: membership, error: membershipError } = await getSupabase()
+          .from('club_members')
+          .select('status, is_active, role')
+          .eq('club_id', clubTable.club_id)
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (membershipError) return res.status(503).json({ error: 'Membership lookup unavailable' });
+        if (!isActiveClubMembership(membership)) {
+          return res.status(403).json({ error: 'Not a member of this club', code: 'NOT_CLUB_MEMBER' });
+        }
+      }
 
       const controller = await getController();
       const result = await controller.connectToClubTable(tableId);
