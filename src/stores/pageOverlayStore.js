@@ -44,8 +44,6 @@
 
 import { create } from 'zustand';
 import { broadcastSync } from '../lib/broadcastSync';
-import { getAccessToken } from '../lib/authUtils';
-import { persistMarkAllNotificationsRead } from '../lib/notificationReads.mjs';
 
 /**
  * ACKNOWLEDGE THE BADGE, WHICHEVER DOOR WAS USED.
@@ -67,6 +65,10 @@ import { persistMarkAllNotificationsRead } from '../lib/notificationReads.mjs';
  */
 async function acknowledgeNotifications(set) {
   try {
+    const [{ getAccessToken }, { persistMarkAllNotificationsRead }] = await Promise.all([
+      import('../lib/authUtils'),
+      import('../lib/notificationReads.mjs'),
+    ]);
     const accessToken = getAccessToken();
     if (!accessToken) return;
     await persistMarkAllNotificationsRead(accessToken);
