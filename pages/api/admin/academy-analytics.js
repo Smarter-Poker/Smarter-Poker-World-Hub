@@ -40,6 +40,9 @@
  *     took a Club Arena seat -> finished 20 hands (academy_first_seat_funnel).
  *   - course1Summary: started Lesson 1, completed the last lesson, and the
  *     lessons that lose the most learners, from learningReport.lessonFunnel.
+ * Wave 1-3 program health & 1x Diamond cap audit (src/lib/academy/academyProgramHealth.server.mjs):
+ *   - programHealth: Play Limits, First Week At The Tables, Study Groups,
+ *     Spaced Review Queue, Course 2 Progress, and live 590-Diamond 1x cap audit.
  * Counting runs in public.academy_learning_report (migration
  * 20261209220100_academy_learning_report.sql). When that function is not
  * installed the same math runs over bounded, paged reads and the response
@@ -59,6 +62,7 @@ import { getQuestionById } from '../../../src/content/academy/questionBank.serve
 import { loadAcademyFunnelReport } from '../../../src/lib/academy/academyFunnelReport.server.mjs';
 import { ENTRY_EVENTS, buildEntryExperimentReport } from '../../../src/lib/academy/entryExperiment.mjs';
 import { buildCourse1Summary, loadGraduateFunnel } from '../../../src/lib/academy/academyGraduateFunnel.server.mjs';
+import { loadAcademyProgramHealth } from '../../../src/lib/academy/academyProgramHealth.server.mjs';
 
 const ALLOWED_DAYS = new Set([7, 30, 90]);
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
@@ -750,6 +754,30 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       warnings.push('graduate funnel unavailable');
     }
 
+    // Wave 1-3 program health & live 1x Diamond cap audit, additive like the views above.
+    let programHealth = null;
+    try {
+      const loadProgramHealth = deps.loadProgramHealthFn || loadAcademyProgramHealth;
+      const healthResult = await loadProgramHealth(supabase, { cutoffIso });
+      if (healthResult && typeof healthResult === 'object' && 'programHealth' in healthResult) {
+        programHealth = healthResult.programHealth || null;
+        if (Array.isArray(healthResult.warnings) && healthResult.warnings.length > 0) {
+          warnings.push(...healthResult.warnings);
+        }
+      } else {
+        programHealth = healthResult || null;
+      }
+      if (programHealth?.sampled && !warnings.some((w) => /program health.*capped/i.test(w))) {
+        warnings.push('program health read a capped sample');
+      }
+    } catch (healthErr) {
+      try {
+        reportApiError(healthErr, req);
+      } catch (_) {}
+      console.warn('[admin/academy-analytics] Program health error:', healthErr?.message || healthErr);
+      warnings.push('program health unavailable');
+    }
+
     return res.status(200).json({
       success: true,
       generatedAt: new Date().toISOString(),
@@ -761,6 +789,7 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       confusingPages: funnelReport?.confusingPages || null,
       graduateFunnel,
       course1Summary: buildCourse1Summary(learning.learningReport?.lessonFunnel),
+      programHealth,
     });
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
@@ -772,6 +801,8 @@ export function createAcademyAnalyticsHandler(deps = {}) {
   }
   };
 }
+
+export const createAdminAcademyAnalyticsHandler = createAcademyAnalyticsHandler;
 
 // adminSession 'handler': this route authorises its own callers. requireAdminAccess: the owner role and the operator secrets are admitted beside platform admins.
 // Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
