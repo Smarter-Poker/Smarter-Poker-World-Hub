@@ -1,7 +1,22 @@
-import { getPushTypeInfo } from './push/push-prefs.js';
+import { PUSH_TYPES, getPushTypeInfo } from './push/push-prefs.js';
 
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_MOVE_PX = 10;
+
+/**
+ * Return ordered metadata for every currently muted notification category key.
+ */
+export function listMutedNotificationTargets(mutedKeys) {
+    if (!mutedKeys) return [];
+    const keySet = mutedKeys instanceof Set ? mutedKeys : new Set(mutedKeys);
+    if (keySet.size === 0) return [];
+    return PUSH_TYPES.filter((t) => keySet.has(t.key)).map((t) => ({
+        key: t.key,
+        label: t.label,
+        desc: t.desc,
+        group: t.group,
+    }));
+}
 
 /**
  * Resolve a notification row into the preference category that "Don't Receive

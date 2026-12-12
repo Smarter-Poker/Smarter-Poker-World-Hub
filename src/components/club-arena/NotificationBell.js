@@ -7,6 +7,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import { openPageOverlay } from '../../stores/pageOverlayStore';
+import {
+  LONG_PRESS_MS,
+  LONG_PRESS_MOVE_PX,
+  resolveNotificationMuteTarget,
+  fetchMutedNotificationTypes,
+  setNotificationTypeEnabled,
+} from '../../lib/notificationTypeMute.mjs';
 import Link from 'next/link';
 
 const FB = {
@@ -37,7 +44,54 @@ export default function NotificationBell({ userId }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [menuNotifId, setMenuNotifId] = useState(null);
+  const [mutedTypeKeys, setMutedTypeKeys] = useState(() => new Set());
+  const [mutingKey, setMutingKey] = useState(null);
+  const [muteNotice, setMuteNotice] = useState(null);
   const panelRef = useRef(null);
+  const longPressRef = useRef(null);
+  const touchOriginRef = useRef({ x: 0, y: 0 });
+
+  const clearLongPress = useCallback(() => {
+    if (longPressRef.current) {
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearLongPress(), [clearLongPress]);
+
+  const openItemMenu = useCallback(async (notifId) => {
+    clearLongPress();
+    setMenuNotifId(prev => (prev === notifId ? null : notifId));
+    try {
+      const token = getAccessToken();
+      if (!token) return;
+      const muted = await fetchMutedNotificationTypes(token);
+      setMutedTypeKeys(muted);
+    } catch (_) { /* best-effort pref sync */ }
+  }, [clearLongPress]);
+
+  const handleToggleTypeMute = useCallback(async (target, nextEnabled) => {
+    if (!target?.key || mutingKey) return;
+    setMutingKey(target.key);
+    try {
+      const token = getAccessToken();
+      await setNotificationTypeEnabled(target.key, nextEnabled, token);
+      setMutedTypeKeys(prev => {
+        const next = new Set(prev);
+        if (nextEnabled) next.delete(target.key);
+        else next.add(target.key);
+        return next;
+      });
+      setMenuNotifId(null);
+      setMuteNotice(nextEnabled ? null : target);
+    } catch (_) {
+      console.warn('[NotificationBell] type mute failed');
+    } finally {
+      setMutingKey(null);
+    }
+  }, [mutingKey]);
 
   const loadNotifications = useCallback(async () => {
     if (!userId) return;
@@ -90,19 +144,20 @@ export default function NotificationBell({ userId }) {
     try {
       const token = getAccessToken();
       if (!token) return;
-      await fetch('/api/notifications/mark-read', {
+      const res = await fetch('/api/notifications/mark-read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({}),
       });
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      if (!res.ok) return;
+      setNotifications(prev => prev.map(n => ({ ...n, read: true, is_read: true })));
       // Fire global broadcasts so UniversalHeader and other tabs sync the badge drop
       try {
         const { broadcastSync } = require('../../lib/broadcastSync');
         const { eventBus, EventType } = require('../../engine/EventBus');
-        broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: 'club-arena' });
-        eventBus.emit(EventType.NOTIFICATIONS_READ, { count: unreadCount }, 'NotificationBell');
-        // Clear local storage count assumption since we wiped social
+        broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: 'club-arena' });
+        eventBus.emit(EventType.NOTIFICATIONS_READ, { count: unreadCount, allRead: true }, 'NotificationBell');
+        // Clear local storage count assumption since we wiped unread rows
         localStorage.setItem('sp-notif-count', '0');
       } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
       setUnreadCount(0);
@@ -161,15 +216,73 @@ export default function NotificationBell({ userId }) {
             )}
           </div>
 
+          {/* Undo bar for per-type mute */}
+          {muteNotice && (
+            <div style={{
+              padding: '8px 14px',
+              background: '#18191A',
+              borderBottom: `1px solid ${FB.border}`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 12,
+              color: FB.text,
+            }}>
+              <span>{`Turned Off ${muteNotice.label} Notifications`}</span>
+              <button
+                type="button"
+                disabled={mutingKey === muteNotice.key}
+                onClick={() => void handleToggleTypeMute(muteNotice, true)}
+                style={{ background: 'none', border: 'none', color: '#4599FF', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
+              >
+                Undo
+              </button>
+            </div>
+          )}
+
           {/* Notification list */}
           {notifications.length === 0 ? (
             <div style={{ padding: '30px 16px', textAlign: 'center', color: FB.dim, fontSize: 13 }}>
               No Notifications Yet
             </div>
           ) : (
-            notifications.map(n => (
+            notifications.map(n => {
+              const muteTarget = resolveNotificationMuteTarget(n);
+              const isMuted = muteTarget ? mutedTypeKeys.has(muteTarget.key) : false;
+              const menuOpen = menuNotifId === n.id;
+              return (
               <div
                 key={n.id}
+                onContextMenu={(e) => {
+                  if (!muteTarget) return;
+                  e.preventDefault();
+                  void openItemMenu(n.id);
+                }}
+                onTouchStart={(e) => {
+                  if (!muteTarget) return;
+                  clearLongPress();
+                  const touch = e.touches?.[0];
+                  if (!touch) return;
+                  touchOriginRef.current = { x: touch.clientX, y: touch.clientY };
+                  longPressRef.current = setTimeout(() => {
+                    longPressRef.current = null;
+                    void openItemMenu(n.id);
+                  }, LONG_PRESS_MS);
+                }}
+                onTouchMove={(e) => {
+                  if (!longPressRef.current) return;
+                  const touch = e.touches?.[0];
+                  if (!touch) return;
+                  if (
+                    Math.abs(touch.clientX - touchOriginRef.current.x) > LONG_PRESS_MOVE_PX ||
+                    Math.abs(touch.clientY - touchOriginRef.current.y) > LONG_PRESS_MOVE_PX
+                  ) {
+                    clearLongPress();
+                  }
+                }}
+                onTouchEnd={clearLongPress}
+                onTouchCancel={clearLongPress}
                 style={{
                   padding: '10px 16px',
                   borderBottom: `1px solid ${FB.border}20`,
@@ -190,16 +303,81 @@ export default function NotificationBell({ userId }) {
                         {n.message}
                       </div>
                     )}
-                    <div style={{ color: FB.dim, fontSize: 10, marginTop: 3 }}>
-                      {timeAgo(n.created_at)}
+                    <div style={{ color: FB.dim, fontSize: 10, marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span>{timeAgo(n.created_at)}</span>
+                      {isMuted && (
+                        <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(176,179,184,0.18)', color: FB.dim, fontWeight: 600 }}>
+                          Muted
+                        </span>
+                      )}
                     </div>
                   </div>
-                  {!n.read && (
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: FB.primary, flexShrink: 0, marginTop: 6 }} />
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    {muteTarget && (
+                      <button
+                        type="button"
+                        aria-label="Notification Options"
+                        title="Notification Options"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openItemMenu(n.id);
+                        }}
+                        style={{
+                          background: 'none', border: 'none', color: FB.dim, cursor: 'pointer',
+                          padding: '2px 4px', fontSize: 14, lineHeight: 1,
+                        }}
+                      >
+                        ⋯
+                      </button>
+                    )}
+                    {!n.read && (
+                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: FB.primary, flexShrink: 0 }} />
+                    )}
+                  </div>
                 </div>
+                {menuOpen && muteTarget && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: `1px solid ${FB.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      disabled={mutingKey === muteTarget.key}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleToggleTypeMute(muteTarget, isMuted);
+                      }}
+                      style={{
+                        flex: 1,
+                        background: '#3A3B3C',
+                        border: 'none',
+                        borderRadius: 8,
+                        color: FB.text,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        padding: '7px 10px',
+                        textAlign: 'left',
+                        cursor: mutingKey === muteTarget.key ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {isMuted
+                        ? `Turn On ${muteTarget.label} Notifications`
+                        : `Don't Receive ${muteTarget.label} Notifications`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuNotifId(null);
+                      }}
+                      style={{
+                        background: 'none', border: 'none', color: FB.dim, fontSize: 12, cursor: 'pointer', padding: '4px 6px',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
-            ))
+              );
+            })
           )}
 
           {/* Footer */}
