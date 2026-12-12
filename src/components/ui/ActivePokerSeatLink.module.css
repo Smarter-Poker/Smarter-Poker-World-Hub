@@ -4,26 +4,131 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 1050;
+  display: grid;
+  gap: 5px;
+  width: min(560px, calc(100% - 20px));
+  max-height: min(34dvh, 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  box-sizing: border-box;
+  color: #fff;
+  font: 600 15px/1.25 var(--font-inter, Inter), system-ui, sans-serif;
+}
+
+.seat, .feedback {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: min(520px, calc(100% - 24px));
-  max-height: 24dvh;
-  overflow-y: auto;
-  padding: 8px 12px;
-  background: #050607;
-  color: #e4e7ec;
-  font: 600 13px/1.4 Inter, sans-serif;
-}
-.dock a, .dock button {
-  color: #45adff;
-  background: transparent;
-  border: 0;
-  padding: 6px;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 4px solid #8396a9;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 6px stretch;
+  background-color: #081321;
+  color: #fff;
+  text-align: left;
   font: inherit;
-  text-decoration: underline;
+  box-shadow: 0 2px 12px #000a;
+}
+
+.seat {
+  --scene: url('/images/smarterdesign/headers/poker_cash-scene.webp');
+  --art-width: clamp(66px, 19vw, 118px);
+  position: relative;
+  isolation: isolate;
+  min-height: 80px;
+  padding: 10px 12px 10px var(--art-width);
+  background-image: linear-gradient(110deg, #081321 52%, #102840);
+  cursor: pointer;
+}
+
+.seat::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: calc(var(--art-width) + 10px);
+  background: var(--scene) center / cover no-repeat;
+  mask-image: linear-gradient(90deg, #000 45%, transparent);
+}
+
+.seat[data-game='tournament'] {
+  --scene: url('/images/smarterdesign/headers/training-tournament-prep-scene.webp');
+}
+
+.copy { display: grid; min-width: 0; gap: 4px; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #cce8ff;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.status::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #75e5a9;
+  box-shadow: 0 0 5px #5ccb90;
+}
+
+.name {
+  color: #fff;
+  font-size: clamp(16px, 2.5vw, 19px);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #000;
+}
+
+.action, .retry {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 3px solid #75acda;
+  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 3px stretch;
+  background: linear-gradient(#225b95, #103658 60%, #194975);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.arrow {
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.seat:not(:disabled):hover .action, .retry:hover { background: #245f9d; }
+.seat:focus-visible, .retry:focus-visible { outline: 2px solid #acdfff; outline-offset: 1px; }
+.seat:disabled { cursor: progress; }
+.feedback { padding: 6px 10px; }
+.retry { min-height: 44px; cursor: pointer; }
+
+@media (max-width: 420px) {
+  .seat { flex-wrap: wrap; gap: 6px; padding-block: 8px; }
+  .copy { width: 100%; }
+  .action { padding: 3px 9px; font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status::before { animation: seatPulse 1.8s ease-out 2; }
+  @keyframes seatPulse {
+    from { box-shadow: 0 0 0 1px #75e5a988; }
+    to { box-shadow: 0 0 0 5px #75e5a900; }
+  }
 }
 
 /* Reserve the dock's actual height after the assessment so its final action

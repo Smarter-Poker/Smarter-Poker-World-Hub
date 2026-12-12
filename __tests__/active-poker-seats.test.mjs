@@ -57,13 +57,13 @@ async function setup(t) {
   });
   await renderer.act(async()=>{tree=renderer.create(React.createElement(module.exports.default));});
   t.after(()=>renderer.act(()=>tree.unmount()));
-  return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>status('SUBSCRIBED'),link:()=>tree.root.findAllByType('button').find(b=>/^Sit Down:|^Checking Seat/.test(b.children.join(''))),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
+  return {get tree(){return tree;},navigations,listeners,get reads(){return reads;},setRows(value){rows=value;},fail(){error=new Error('offline');},block(){const d=deferred();nextRead=d.promise;return d;},auth:id=>auth('SIGNED_IN',{user:{id}}),reconnect:()=>status('SUBSCRIBED'),link:()=>tree.root.findAllByType('button').find(b=>/^Sit Down:|^Checking Seat/.test((b.props['aria-label'] || ''))),unmount(){renderer.act(()=>tree.unmount());},async click(){await renderer.act(async()=>{await this.link().props.onClick();});}};
 }
 
 test('a cached link is revalidated at the press and never navigates to a departed seat',async t=>{
-  const app=await setup(t);assert.match(app.link().children.join(''),/Sit Down:/);
+  const app=await setup(t);assert.match(app.link().props['aria-label'],/Sit Down:/);
   app.setRows([]);await app.click();
-  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test(b.children.join(''))).length,0);
+  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test((b.props['aria-label'] || ''))).length,0);
   assert.match(JSON.stringify(app.tree.toJSON()),/Your Previous Seat Is No Longer Active/);
 });
 test('a moved tournament seat opens its current table through the same explicit press',async t=>{
@@ -82,7 +82,7 @@ test('a read failure is visible and a retry does not navigate on cached authorit
 });
 test('a reconnected subscription refreshes events missed while the page slept',async t=>{
   const app=await setup(t);app.setRows([]);await renderer.act(async()=>{app.reconnect();});
-  assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test(b.children.join(''))).length,0);
+  assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test((b.props['aria-label'] || ''))).length,0);
 });
 test('repeated presses share the original pending return instead of duplicating navigation',async t=>{
   const app=await setup(t);const blocked=app.block();const before=app.reads;let first;
@@ -97,7 +97,7 @@ test('an account change fences an earlier return response',async t=>{
   await renderer.act(async()=>{pending=app.link().props.onClick();});
   app.setRows([]);await renderer.act(async()=>{app.auth('another-viewer');});
   await renderer.act(async()=>{blocked.resolve({data:[chair()],error:null});await pending;});
-  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test(b.children.join(''))).length,0);
+  assert.deepEqual(app.navigations,[]);assert.equal(app.tree.root.findAllByType('button').filter(b=>/^Sit Down:/.test((b.props['aria-label'] || ''))).length,0);
 });
 
 test('a newer seat refresh prevents an earlier return snapshot from navigating',async t=>{
@@ -121,4 +121,17 @@ test('closed status is excluded even when an older table lacks lifecycle',()=>{
 test('a cluster keeps one return identity across its physical and Lightning rooms',()=>{
   const anchor={...seat,tables:{...seat.tables,cluster_id:'cluster'}};
   assert.equal(activePokerSeats([anchor],[])[0].gameId,activePokerSeats([], [{pool_session_id:'room',cluster_id:'cluster'}])[0].gameId);
+});
+
+test('each open game has its own named return action and matching artwork', async t => {
+  const app = await setup(t);
+  app.setRows([chair('table-2'), seat]);
+  await renderer.act(async () => { app.reconnect(); });
+  const buttons = app.tree.root.findAllByType('button');
+  assert.deepEqual(buttons.map(button => [button.props['aria-label'], button.props['data-game']]), [
+    ['Sit Down: Tournament', 'tournament'],
+    ['Sit Down: PLO 1/2', 'cash'],
+  ]);
+  await renderer.act(async () => { await buttons[1].props.onClick(); });
+  assert.deepEqual(app.navigations, ['/hub/club-arena/table/table']);
 });
