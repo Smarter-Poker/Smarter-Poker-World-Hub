@@ -7,6 +7,7 @@ import { getFreshAccessToken } from '../../lib/authUtils';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 // Friend check-ins older than this are history, not "at the venue right now".
 const CHECKIN_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -415,8 +416,14 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                                     const name = c.user_name || c.friend?.display_name || 'Player';
                                     return (
                                         <div key={ci} className="sl-friend-card">
-                                            <div className="sl-avatar" style={{ background: stringToColor(name) }}>
-                                                {getInitials(name)}
+                                            <div className="sl-avatar" style={{ overflow: 'hidden', background: '#1a1a2e' }}>
+                                                <img
+                                                    src={resolveAvatarDisplay(c.avatar_url || c.friend?.avatar_url, name)}
+                                                    alt={name}
+                                                    onError={handleAvatarImageError}
+                                                    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                                                    loading="lazy"
+                                                />
                                             </div>
                                             <div className="sl-friend-info">
                                                 <div className="sl-friend-name">{name}</div>

@@ -9,6 +9,24 @@
  */
 
 export const DEFAULT_POKER_AVATAR = '/avatars/table/free_ninja.webp';
+export const DEFAULT_POKER_AVATAR_PERSISTED = '/avatars/table/free_ninja@2x.webp';
+
+/**
+ * Loop-safe `onError` handler for player avatar `<img>` elements: swaps any
+ * broken image once to Shadow Ninja instead of leaving a broken icon or letter.
+ */
+export function handleAvatarImageError(event) {
+    const img = event?.currentTarget || event?.target;
+    if (!img || typeof img !== 'object') return;
+    if (img.dataset?.avatarFallbackApplied === '1') {
+        img.onerror = null;
+        return;
+    }
+    if (img.dataset) img.dataset.avatarFallbackApplied = '1';
+    if (img.getAttribute?.('src') !== DEFAULT_POKER_AVATAR) {
+        img.src = DEFAULT_POKER_AVATAR;
+    }
+}
 
 /**
  * Returns true for legacy generated letter/monogram data:image/svg+xml avatars

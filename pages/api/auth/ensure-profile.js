@@ -247,7 +247,7 @@ export default async function handler(req, res) {
                   // with `!emailMatch.avatar_url`, which was always true when
                   // the column wasn't selected — silently overwriting existing
                   // users' custom avatars with their Google picture.
-                  .select('id, username, full_name, email, avatar_url, created_at')
+                  .select('id, username, full_name, email, avatar_url, arena_avatar_url, created_at')
                   // [2026-08-04] Escape ILIKE wildcards. '_' is a legal and
                   // common email character but a single-char wildcard in
                   // ILIKE — 'john_doe@x.com' matched 'johnadoe@x.com' and
@@ -282,7 +282,10 @@ export default async function handler(req, res) {
                           last_active: new Date().toISOString(),
                           is_online: true,
                           ...(full_name && !emailMatch.full_name ? { full_name } : {}),
-                          ...(metadata?.avatar_url && !emailMatch.avatar_url ? { avatar_url: metadata.avatar_url } : {}),
+                          ...(!emailMatch.arena_avatar_url ? { arena_avatar_url: (metadata?.arena_avatar_url || '').trim() || '/avatars/table/free_ninja@2x.webp' } : {}),
+                          ...(metadata?.avatar_url && (!emailMatch.avatar_url || emailMatch.avatar_url === '/avatars/table/free_ninja@2x.webp')
+                              ? { avatar_url: metadata.avatar_url }
+                              : (!emailMatch.avatar_url ? { avatar_url: '/avatars/table/free_ninja@2x.webp' } : {})),
                       })
                       .eq('id', emailMatch.id);
                   if (err_profiles_vzk0i) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_vzk0i.message);
@@ -474,7 +477,8 @@ export default async function handler(req, res) {
                   email: email || null,
                   username: finalUsername,
                   full_name: full_name || metadata?.full_name || metadata?.poker_alias || null,
-                  avatar_url: avatar_url || metadata?.avatar_url || null,
+                  avatar_url: (avatar_url || metadata?.avatar_url || metadata?.picture || '').trim() || '/avatars/table/free_ninja@2x.webp',
+                  arena_avatar_url: (metadata?.arena_avatar_url || '').trim() || '/avatars/table/free_ninja@2x.webp',
                   phone: metadata?.phone || metadata?.phone_number || null,
                   // [Phase 6.1.27] Carry the signup SMS verification through.
                   // Without this the duplicate-phone guard in
@@ -550,6 +554,8 @@ export default async function handler(req, res) {
                       id: user_id,
                       email: null, // Always use null on fallback to bypass email unique constraints
                       username: `Player${Date.now()}_${uniqueSuffix}`,
+                      avatar_url: (avatar_url || metadata?.avatar_url || metadata?.picture || '').trim() || '/avatars/table/free_ninja@2x.webp',
+                      arena_avatar_url: (metadata?.arena_avatar_url || '').trim() || '/avatars/table/free_ninja@2x.webp',
                       player_number: nextPlayerNumber,
                       access_tier: 'Full_Access',
                       skill_tier: 'Newcomer',

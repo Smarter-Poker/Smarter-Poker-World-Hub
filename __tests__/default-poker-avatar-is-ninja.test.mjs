@@ -108,3 +108,43 @@ test('resolveAvatarDisplay preserves /avatars/table/* custom portraits, upgrades
   assert.equal(isLegacyLetterAvatarSvg(quickSpadeSvg), false);
   assert.equal(resolveAvatarDisplay(quickSpadeSvg, 'u1'), quickSpadeSvg);
 });
+
+test('ensure-profile persists Shadow Ninja at birth and audited World Hub player surfaces never render letter initials', () => {
+  const ensureProfile = read('pages/api/auth/ensure-profile.js');
+  assert.match(ensureProfile, /arena_avatar_url:\s*\(metadata\?\.arena_avatar_url \|\| ''\)\.trim\(\) \|\| '\/avatars\/table\/free_ninja@2x\.webp'/);
+  assert.match(ensureProfile, /avatar_url:\s*\(avatar_url \|\| metadata\?\.avatar_url \|\| metadata\?\.picture \|\| ''\)\.trim\(\) \|\| '\/avatars\/table\/free_ninja@2x\.webp'/);
+
+  const surfaces = [
+    'src/components/messenger/Avatar.js',
+    'pages/u/[username].js',
+    'pages/hub/leaderboards.js',
+    'src/components/club-arena/BBJDisplay.js',
+    'src/components/club-arena/game/HeroSection.jsx',
+    'src/components/club-arena/game/PlayerSeat.jsx',
+    'pages/hub/training/leaderboard.js',
+    'pages/hub/training/community-leaderboard.js',
+    'pages/hub/training/training-feed.js',
+    'src/components/training/TrainingLeaderboard.tsx',
+    'src/components/social/ReferralCrewCard.js',
+    'src/components/social/SharedPostCard.jsx',
+    'src/components/social/TournamentStoryCard.jsx',
+    'src/components/calls/CallScreen.jsx',
+    'src/components/calls/IncomingCallScreen.jsx',
+    'src/components/poker-near-me/SocialLayer.jsx',
+    'src/components/poker/VenueReviews.js',
+    'src/components/bankroll/PlayerNotes.jsx',
+    'pages/hub/venues/[id].js',
+  ];
+  for (const rel of surfaces) {
+    const src = read(rel);
+    assert.match(src, /resolveAvatarDisplay\(/, `${rel} must route player avatars through resolveAvatarDisplay`);
+  }
+
+  assert.doesNotMatch(read('src/components/messenger/Avatar.js'), /const initials =/);
+  assert.doesNotMatch(read('pages/u/[username].js'), /const initials =/);
+  assert.doesNotMatch(read('pages/hub/leaderboards.js'), /const initials =/);
+  assert.doesNotMatch(read('pages/hub/training/leaderboard.js'), /avatarFallback/);
+  assert.doesNotMatch(read('src/components/social/SharedPostCard.jsx'), /const initials\s*=/);
+  assert.doesNotMatch(read('src/components/calls/CallScreen.jsx'), /!peer\?\.avatar && initials/);
+  assert.doesNotMatch(read('src/components/calls/IncomingCallScreen.jsx'), /!call\.peer\?\.avatar && name\.slice/);
+});

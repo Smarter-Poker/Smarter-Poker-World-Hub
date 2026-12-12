@@ -9,6 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { PokerCardSnippet } from './PokerCardText';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 // FIX (2026-08-24): this used to createClient() its own browser client with
 // DEFAULT auth options - a second GoTrue instance on the default storageKey,
@@ -98,8 +99,7 @@ export default function SharedPostCard({ postId, mediaMetadata, isOwn }) {
 
     // ── Determine which data source to use ──────────────────────────────
     const authorName  = richAuthor  || post?.author?.display_name || post?.author?.username || 'Player';
-    const authorAvatar = richAvatar || post?.author?.avatar_url || null;
-    const initials    = authorName.charAt(0).toUpperCase();
+    const authorAvatar = resolveAvatarDisplay(richAvatar || post?.author?.avatar_url || null, authorName);
     const snippet     = richDesc    || post?.content || '';
     const thumb       = richImage   || (post?.media_urls || [])[0];
     const postUrl     = richUrl     || (post?.id ? `/hub/post/${post.id}` : null);
@@ -122,19 +122,12 @@ export default function SharedPostCard({ postId, mediaMetadata, isOwn }) {
             >
                 {/* Author row */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px 4px' }}>
-                    {authorAvatar ? (
-                        <img
-                            src={authorAvatar}
-                            alt={authorName}
-                            style={{ width: 24, height: 24, minWidth: 24, minHeight: 24, aspectRatio: '1 / 1', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                        />
-                    ) : (
-                        <div style={{
-                            width: 24, height: 24, borderRadius: '50%', background: '#1877F2',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 11, fontWeight: 700, color: '#fff', flexShrink: 0,
-                        }}>{initials}</div>
-                    )}
+                    <img
+                        src={authorAvatar}
+                        alt={authorName}
+                        onError={handleAvatarImageError}
+                        style={{ width: 24, height: 24, minWidth: 24, minHeight: 24, aspectRatio: '1 / 1', borderRadius: '50%', objectFit: 'cover', flexShrink: 0, background: '#1a1a2e' }}
+                    />
                     <span style={{ fontSize: 12, fontWeight: 700, color: textColor }}>{authorName}</span>
                     <span style={{ fontSize: 10, color: subColor, marginLeft: 'auto' }}>Smarter.Poker</span>
                 </div>

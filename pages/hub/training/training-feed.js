@@ -24,6 +24,7 @@ import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/session
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import { TrainingConsoleSkeleton } from '../../../src/components/training/console/TrainingConsoleStates';
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 // TRAIN-WIRE-EMPTY-2b — adoption: shared empty-state primitive
 
 
@@ -186,8 +187,13 @@ function FeedItem({ item }) {
     >
       {/* Avatar */}
       <span className={sd.avatar} aria-hidden>
-        {/* TRAIN-FEED-A11Y-1: SVG user */}
-        {item.isYou ? <UserSvg size={18} /> : item.user.charAt(0)}
+        <img
+          src={resolveAvatarDisplay(item.avatarUrl || item.avatar_url, item.user)}
+          alt=""
+          onError={handleAvatarImageError}
+          style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+          loading="lazy"
+        />
       </span>
 
       {/* Content */}

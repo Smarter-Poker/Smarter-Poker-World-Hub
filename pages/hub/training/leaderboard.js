@@ -18,6 +18,7 @@ import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
 import SkeletonLoader from '../../../src/components/ui/SkeletonLoader';
 import { usePersistedFilters } from '../../../src/hooks/usePersistedFilters';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
@@ -420,15 +421,16 @@ function LeaderboardEntry({
   // number in a labelled steel badge (podium ranks get the cobalt rim), and the
   // page title is the plain "Training Leaderboard" in the image header.
   const podium = !provisional && rank >= 1 && rank <= 3 ? String(rank) : undefined;
-  const initial = String(username || '?').trim().charAt(0).toUpperCase() || '?';
   return (
     <div className={`${sd.boardRow} ${isCurrentUser ? sd.boardRowYou : ''}`} data-provisional={provisional ? 'true' : undefined}>
       <span className={sd.rankBadge} data-podium={podium} aria-label={provisional ? `Provisional place ${rank}` : `Rank ${rank}`}>{rank}</span>
-      {avatarUrl ? (
-        <img src={avatarUrl} alt="" className={sd.avatar} loading="lazy" />
-      ) : (
-        <span className={sd.avatarFallback} aria-hidden="true">{initial}</span>
-      )}
+      <img
+        src={resolveAvatarDisplay(avatarUrl, username)}
+        alt=""
+        className={sd.avatar}
+        loading="lazy"
+        onError={handleAvatarImageError}
+      />
       <div className={sd.who}>
         <div className={`${sd.name} no-capitalize`}>
           {username}
