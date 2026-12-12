@@ -101,12 +101,12 @@ async function fetchProfileNamesBatched(client, userIds) {
         const chunk = validIds.slice(start, start + BATCH_CHUNK_SIZE);
         const { data, error } = await client
             .from('profiles')
-            .select('id, username, full_name')
+            .select('id, username')
             .in('id', chunk);
         if (!error && Array.isArray(data)) {
             for (const row of data) {
                 if (!row?.id) continue;
-                const displayName = String(row.username || row.full_name || '').trim() || `Player ${String(row.id).slice(0, 6)}`;
+                const displayName = String(row.username || '').trim() || `Player ${String(row.id).slice(0, 6)}`;
                 map.set(String(row.id).toLowerCase(), displayName);
             }
         }
