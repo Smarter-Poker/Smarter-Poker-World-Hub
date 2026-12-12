@@ -1631,3 +1631,5 @@ import './academy-w3-program-health-analytics.test.mjs';
 import './wave3-routes-proxy-webhooks-redaction.test.mjs';
 // Poker Near Me Phase 20: countsOnly projection, int4 clamping, shareable My Plan + conflict detection, calendar ARIA grid, Schedule TBA, and E2E/budget gates.
 import './pnm-phase20-perf-ux-hardening.law.test.mjs';
+// Poker Near Me Phase 21: 18 forensic root-cause fixes (webcal state abbr, ?plan= decode, time parser, ARIA grid hierarchy, tours reset, compare Null Island, API cache keys/clamping/route_id/total).
+import './pnm-phase21-forensic-hardening.law.test.mjs';

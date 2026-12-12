@@ -34,7 +34,9 @@ export default function handler(req) {
     const format = clean(searchParams.get('format') || '', 16).toLowerCase();
     const isMobileLock = format === 'mobile';
     const eventsParam = String(searchParams.get('events') || '')
+      .slice(0, 600)
       .split('|')
+      .slice(0, 12)
       .map((s) => clean(s, 54))
       .filter(Boolean)
       .slice(0, isMobileLock ? 6 : 4);

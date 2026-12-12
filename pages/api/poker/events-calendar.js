@@ -194,7 +194,7 @@ async function handler(req, res) {
       // Include platform CST business day in the cache key using ONLY known query keys
       // so arbitrary random query parameters cannot evict the 200-entry routeCache.
       const KNOWN_EC_KEYS = [
-        'date', 'calMonth', 'dateRange', 'type', 'game', 'state', 'city', 'search',
+        'date', 'calMonth', 'dateRange', 'day', 'eventType', 'gameType', 'state', 'city', 'search',
         'minBuyin', 'maxBuyin', 'minGuaranteed', 'lat', 'lng', 'radius', 'sort',
         'limit', 'offset', 'compact', 'tour', 'venue_id',
       ];
@@ -431,8 +431,8 @@ async function handler(req, res) {
         .order('id', { ascending: true });
       const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
       const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
-      if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
-      if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+      if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', Math.min(parsedMinBuyin, 10000000));
+      if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', Math.min(parsedMaxBuyin, 10000000));
       if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
       if (search) {
         const s = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
@@ -486,8 +486,8 @@ async function handler(req, res) {
       if (safeState) query = query.ilike('stop_state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
       const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
       const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
-      if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
-      if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+      if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', Math.min(parsedMinBuyin, 10000000));
+      if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', Math.min(parsedMaxBuyin, 10000000));
       if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
       if (search) {
         const ts = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
