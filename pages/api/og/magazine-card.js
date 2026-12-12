@@ -374,7 +374,8 @@ export default async function handler(req) {
             }
         );
     } catch (err) {
-        return new Response(`Failed to generate magazine card: ${cardText(err?.message, 'error')}`, {
+        console.warn('[og/magazine-card] render failed:', err?.message || err);
+        return new Response('Failed to generate magazine card', {
             status: 500,
         });
     }

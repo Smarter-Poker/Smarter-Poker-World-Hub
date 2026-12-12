@@ -29,6 +29,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 
 let _supabase = null;
 function getSupabase() {
@@ -299,10 +300,49 @@ const ACTION_MAP = {
   all_in: 'ALL_IN',
 };
 
+/**
+ * The table a HUD can describe is small: at most ten seats, six hole cards
+ * (PLO6) and five board cards. The request used to be trusted for all three,
+ * and `numPlayers` drives a loop that builds one opponent per seat, so a
+ * single signed-in request with a huge number could exhaust the function's
+ * memory. Every size the engine loops over is bounded here; ordinary
+ * requests pass through unchanged.
+ */
+export const DECIDE_MAX_PLAYERS = 10;
+export const DECIDE_MAX_HOLE_CARDS = 6;
+export const DECIDE_MAX_BOARD_CARDS = 5;
+
+export function boundDecisionInput(body) {
+  const out = { ...body };
+  const cards = (value, max) => (Array.isArray(value)
+    ? value.slice(0, max).map((card) => String(card).slice(0, 4))
+    : value);
+  out.holeCards = cards(body.holeCards, DECIDE_MAX_HOLE_CARDS);
+  if (body.boardCards !== undefined) {
+    out.boardCards = Array.isArray(body.boardCards) ? cards(body.boardCards, DECIDE_MAX_BOARD_CARDS) : [];
+  }
+  const players = Math.round(Number(body.numPlayers));
+  out.numPlayers = Number.isFinite(players)
+    ? Math.min(DECIDE_MAX_PLAYERS, Math.max(2, players))
+    : 6;
+  if (body.villainStacks !== undefined) {
+    const stacks = body.villainStacks && typeof body.villainStacks === 'object' && !Array.isArray(body.villainStacks)
+      ? Object.entries(body.villainStacks).slice(0, DECIDE_MAX_PLAYERS - 1)
+      : [];
+    out.villainStacks = Object.fromEntries(
+      stacks.map(([seat, stack]) => [String(seat).slice(0, 16), Number.isFinite(Number(stack)) ? Number(stack) : 0])
+    );
+  }
+  return out;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  // Each call runs the full decision engine on the server. Two a second is
+  // far above what one player acting at one table produces.
+  if (!applyRateLimit(req, res, { max: 120, windowMs: 60_000, scope: 'poker-brain-decide' })) return;
 
   try {
     // ── AUTH ──────────────────────────────────────────────────────────
@@ -318,10 +358,11 @@ export default async function handler(req, res) {
     }
 
     // ── INPUT VALIDATION ─────────────────────────────────────────────
-    const body = req.body;
-    if (!body || !body.holeCards || body.holeCards.length < 2) {
+    const rawBody = req.body;
+    if (!rawBody || typeof rawBody !== 'object' || !rawBody.holeCards || rawBody.holeCards.length < 2) {
       return res.status(400).json({ error: 'holeCards required (min 2)' });
     }
+    const body = boundDecisionInput(rawBody);
 
     // ── BUILD ENGINE STATE ───────────────────────────────────────────
     const engineState = buildEngineState(body, user.id);
@@ -393,7 +434,6 @@ export default async function handler(req, res) {
     console.warn('[poker-brain/decide] error:', isTimeout ? 'TIMEOUT' : err.message);
     return res.status(isTimeout ? 504 : 500).json({
       error: isTimeout ? 'Decision engine timeout' : 'Decision engine error',
-      detail: err.message,
     });
   }
 }

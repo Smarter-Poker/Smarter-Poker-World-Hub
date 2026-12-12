@@ -78,6 +78,11 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
             if (kind === 'in') return val.includes(row[col]);
             if (kind === 'gte') return row[col] >= val;
             if (kind === 'lt') return row[col] < val;
+            if (kind === 'jsoneq') {
+                const [base, key] = col.split('->>');
+                const value = key === undefined ? row[base] : row[base]?.[key];
+                return (value == null ? null : String(value)) === val;
+            }
             return true;
         });
         function run() {
@@ -117,6 +122,12 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
             in(c, v) { state.filters.push(['in', c, v]); return api; },
             gte(c, v) { state.filters.push(['gte', c, v]); return api; },
             lt(c, v) { state.filters.push(['lt', c, v]); return api; },
+            // PostgREST .filter(col, 'eq', v), with col either a column or a
+            // JSON text path such as data->>follower_id.
+            filter(c, op, v) {
+                if (op !== 'eq') throw new Error(`fakeSupabase.filter: unsupported operator ${op}`);
+                state.filters.push(['jsoneq', c, v]); return api;
+            },
             order(col, opts) { state.order = { col, ascending: opts?.ascending !== false }; return api; },
             limit(n) { state.limit = n; return api; },
             async maybeSingle() { const r = run(); return { ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data }; },

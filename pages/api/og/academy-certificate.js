@@ -915,7 +915,8 @@ export default async function handler(req) {
       }
     );
   } catch (err) {
-    return new Response(`OG generation failed: ${err?.message || 'unknown error'}`, {
+    console.warn('[og/academy-certificate] render failed:', err?.message || err);
+    return new Response('OG generation failed', {
       status: 500,
     });
   }
