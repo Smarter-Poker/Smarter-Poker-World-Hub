@@ -20,7 +20,8 @@ export default function NightlyHubCountdown({ active = false }) {
     // Pool and field come from the same shared schedule read: no extra request.
     const { poolLabel, enteredLabel } = nightlyEventFacts(event);
     const facts = [poolLabel, enteredLabel].filter(Boolean).join(' | ');
-    const spoken = `${countdown.label}${clock ? ` ${clock}` : ''}. 8 PM CT.${facts ? ` ${facts}.` : ''} Open The Tournament.`;
+    const slotTimeLabel = countdown.slotTimeLabel || '8 PM CT';
+    const spoken = `${countdown.label}${clock ? ` ${clock}` : ''}. ${slotTimeLabel}.${facts ? ` ${facts}.` : ''} Open The Tournament.`;
     return (
         <Link
             href={href}
@@ -34,7 +35,7 @@ export default function NightlyHubCountdown({ active = false }) {
                 {clock ? <span className={styles.clock} role="timer" aria-hidden="true">{clock}</span> : null}
             </span>
             <span className={styles.meta} data-hub-nightly-facts={facts ? 'true' : 'false'}>
-                <span className={styles.when}>8 PM CT</span>
+                <span className={styles.when}>{slotTimeLabel}</span>
                 {facts ? <span>{facts}</span> : null}
             </span>
         </Link>

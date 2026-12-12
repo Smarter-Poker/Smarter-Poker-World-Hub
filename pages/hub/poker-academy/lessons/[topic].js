@@ -18,7 +18,12 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
 import styles from '../../../../src/components/training/academy/AcademyPublicLesson.module.css';
-import { CardRows, ChipList, SeatStrip } from '../../../../src/components/training/academy/AcademyPublicLessonParts';
+import {
+  CardRows,
+  ChipList,
+  SeatStrip,
+  SeoQuickCheckCard,
+} from '../../../../src/components/training/academy/AcademyPublicLessonParts';
 
 export default function PublicLessonPage({ lesson }) {
   if (!lesson) return null;
@@ -33,6 +38,7 @@ export default function PublicLessonPage({ lesson }) {
       >
         <link rel="alternate" hrefLang="en" href={lesson.url} />
         <link rel="alternate" hrefLang="x-default" href={lesson.url} />
+        <link rel="alternate" type="text/markdown" href={`${lesson.url}.md`} />
       </SEOHead>
       <HubPageShell className="training" maxWidth={880} header={<UniversalHeader />}>
         <article id="main" className={styles.page} data-public-lesson={lesson.topic}>
@@ -107,17 +113,12 @@ export default function PublicLessonPage({ lesson }) {
           </section>
 
           {lesson.quickCheck ? (
-            <section className={styles.case} aria-labelledby="check-yourself">
-              <h2 id="check-yourself" className={styles.sectionTitle}>Check Yourself</h2>
-              <p>{lesson.quickCheck.prompt}</p>
-              <CardRows cards={lesson.quickCheck.cards} />
-              <ol type="A">{lesson.quickCheck.options.map((o, i) => <li key={i}>{o}</li>)}</ol>
-              <details className={styles.check}>
-                <summary>Show The Answer</summary>
-                <p><strong>{lesson.quickCheck.answer}</strong></p>
-                <p>{lesson.quickCheck.feedback}</p>
-              </details>
-            </section>
+            <SeoQuickCheckCard
+              key={lesson.topic}
+              quickCheck={lesson.quickCheck}
+              interactiveHref={lesson.interactiveHref}
+              lessonTitle={lesson.title}
+            />
           ) : null}
 
           <section className={styles.case} aria-labelledby="questions">

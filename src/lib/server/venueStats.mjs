@@ -19,6 +19,7 @@
  * Synchronous renderers (the AI markdown corpus, the .md and llms-*.txt
  * routes) state the same read through renderWithLiveVenueStats() below.
  */
+import { serviceRoleKeyOrNull } from './serviceRoleKey.js';
 import {
   GAME_COUNT_TAGS,
   SNAPSHOT_VENUE_STATS,
@@ -60,7 +61,7 @@ async function defaultClient() {
   if (clientOverride) return clientOverride;
   const { createClient } = await import('../supabaseServerClient.js');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/server/venueStats');
   if (!url || !key) throw new Error('venueStats: no Supabase URL or key in this environment');
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

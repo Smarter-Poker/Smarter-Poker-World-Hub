@@ -5,14 +5,21 @@ const SUITS = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 
 export function exactQuestionCards(value) {
     const normalize = card => {
-        const match = String(card || '').trim().match(CARD);
+        if (typeof card !== 'string') return null;
+        const match = card.trim().match(CARD);
         return match ? `${match[1].toUpperCase().replace('10', 'T')}${match[2].toLowerCase()}` : null;
     };
-    if (Array.isArray(value)) return value.map(normalize).filter(Boolean);
+    const uniqueOrEmpty = cards => (
+        new Set(cards.map(c => c.toLowerCase())).size === cards.length ? cards : []
+    );
+    if (Array.isArray(value)) {
+        const parsed = value.map(normalize);
+        return parsed.every(Boolean) ? uniqueOrEmpty(parsed) : [];
+    }
     if (typeof value !== 'string') return [];
     const compact = value.replace(/[\s,]+/g, '');
     const matches = compact.match(/(?:10|[2-9TJQKA])[shdc]/gi) || [];
-    return matches.join('') === compact ? matches.map(normalize) : [];
+    return matches.join('') === compact ? uniqueOrEmpty(matches.map(normalize)) : [];
 }
 
 export function trainingCardImage(card) {

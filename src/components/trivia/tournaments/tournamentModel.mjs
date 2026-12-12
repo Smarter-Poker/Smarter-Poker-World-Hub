@@ -1,4 +1,11 @@
-import { eventClockLabel } from './eventSlots.mjs';
+import {
+    eventClockLabel,
+    eventDayWord,
+    eventReminderClockLabel,
+    eventShortClockLabel,
+    eventSlotName,
+    isNightlySlot,
+} from './eventSlots.mjs';
 import { getRulesVersion, tournamentPrizes } from '../../../lib/trivia/rules/index.mjs';
 import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 
@@ -852,17 +859,58 @@ export function prizePoolRows(tournament) {
     return [{ key: 'actual', label, value: `${exactDiamonds(hasEstimate ? estimated : 0)} Diamonds`, ink: 'blue' }];
 }
 
-/** Daily results call to action for tonight's Nightly (null when nothing is open). */
-export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
+function chicagoHourMinute(ms) {
+    if (!Number.isFinite(ms)) return null;
+    try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Chicago',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        }).formatToParts(new Date(ms));
+        const rawHour = Number(parts.find(part => part.type === 'hour')?.value);
+        const minute = Number(parts.find(part => part.type === 'minute')?.value);
+        if (!Number.isFinite(rawHour) || !Number.isFinite(minute)) return null;
+        return { hour: rawHour % 24, minute };
+    } catch {
+        return null;
+    }
+}
+
+function instanceWithInferredLocalTime(instance) {
+    if (!instance || typeof instance !== 'object') return instance;
+    if (/^\d{1,2}:\d{2}/.test(String(instance.localStartTime || '').trim())) return instance;
+    const startMs = asTime(instance.startsAt);
+    const hm = chicagoHourMinute(startMs);
+    if (!hm) return instance;
+    return {
+        ...instance,
+        localStartTime: `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`,
+    };
+}
+
+/**
+ * Daily results call to action for the next open daily tournament (null when
+ * nothing is open). Pass `{ includeAllSlots: true }` to surface whichever
+ * daily slot starts next (1 PM CT Matinee or 8 PM CT Nightly).
+ */
+export function nightlyInviteFromSchedule(schedule, nowMs = Date.now(), { includeAllSlots = false } = {}) {
     const list = Array.isArray(schedule?.instances) ? schedule.instances : [];
-    const next = list
-        // This card is about the 8 PM CT Nightly; a second daily start has its own time.
+    const openSlots = list
         .filter(item => item && item.scheduleKind === 'public_nightly'
-            && String(item.localStartTime || '20:00') === '20:00'
             && ['scheduled', 'registration'].includes(item.state)
             && Date.parse(item.registrationClosesAt || '') > nowMs)
-        .sort((a, b) => Date.parse(a.startsAt || '') - Date.parse(b.startsAt || ''))[0];
+        .sort((a, b) => Date.parse(a.startsAt || '') - Date.parse(b.startsAt || ''));
+    const next = includeAllSlots
+        ? openSlots[0]
+        : (openSlots.find(item => String(item.localStartTime || '20:00') === '20:00') || openSlots[0]);
     if (!next) return null;
+    const enriched = instanceWithInferredLocalTime(next);
+    const isMatinee = !isNightlySlot(enriched);
+    const startTimeLabel = eventShortClockLabel(enriched);
+    const clockLabel = eventClockLabel(enriched);
+    const slotName = eventSlotName(enriched);
+    const dayWord = eventDayWord(enriched);
     const projected = Number(next.projectedPrizePool);
     return {
         tournamentId: next.tournamentId,
@@ -872,6 +920,64 @@ export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
         seatTicket: next.viewer?.seatTicket === true,
         projectedLine: Number.isFinite(projected) && projected > 0
             ? `Projected Prize Pool ${exactDiamonds(projected)} Diamonds` : null,
+        localStartTime: enriched.localStartTime || (isMatinee ? '13:00' : '20:00'),
+        startTimeLabel,
+        clockLabel,
+        slotName,
+        dayWord,
+        isMatinee,
+        headline: isMatinee ? 'Today’s Trivia Matinee' : 'Tonight’s Nightly Trivia',
+        ctaLabel: isMatinee ? 'Play Today’s Matinee' : 'Play Tonight’s Nightly',
+        openLabel: isMatinee ? 'Open Today’s Matinee' : 'Open Tonight’s Nightly',
+    };
+}
+
+/**
+ * Computes career summary metrics for the Tournament History header strip
+ * from the server's paged history response or array of history rows.
+ */
+export function buildTournamentHistoryStats(history) {
+    const items = Array.isArray(history)
+        ? history.filter(Boolean)
+        : Array.isArray(history?.items)
+            ? history.items.filter(Boolean)
+            : [];
+    if (items.length === 0) return null;
+
+    let bestFinish = null;
+    let totalDiamondsWon = 0;
+    let cashes = 0;
+    let roundsTotal = 0;
+    let roundsCount = 0;
+
+    for (const item of items) {
+        const rank = Number(item.rank ?? item.finalRank);
+        if (Number.isInteger(rank) && rank > 0) {
+            bestFinish = bestFinish === null ? rank : Math.min(bestFinish, rank);
+        }
+        const payout = Math.max(0, Math.trunc(Number(item.payout) || 0));
+        totalDiamondsWon += payout;
+        if (payout > 0) cashes += 1;
+
+        const rawRounds = item.roundsSurvived ?? item.roundsWon ?? item.roundsPlayed ?? item.roundReached;
+        const parsedRounds = Number(rawRounds);
+        if (rawRounds !== null && rawRounds !== undefined && rawRounds !== '' && Number.isFinite(parsedRounds) && parsedRounds >= 0) {
+            roundsTotal += parsedRounds;
+            roundsCount += 1;
+        }
+    }
+
+    const tournamentsPlayed = items.length;
+    const itmPct = tournamentsPlayed > 0 ? Math.round((cashes / tournamentsPlayed) * 100) : 0;
+    const avgRoundsSurvived = roundsCount > 0 ? Number((roundsTotal / roundsCount).toFixed(1)) : null;
+
+    return {
+        tournamentsPlayed,
+        bestFinish,
+        totalDiamondsWon,
+        cashes,
+        itmPct,
+        avgRoundsSurvived,
     };
 }
 
@@ -1348,11 +1454,12 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
 
     let cta = null;
     const action = registrationAction(tournament, myRun, nowMs);
+    const slotDayWord = eventDayWord(instanceWithInferredLocalTime(tournament));
     if (current?.phase === 'playing') {
         cta = { kind: 'play', label: `Play Round ${exactDiamonds(roundNumber || 1)} Now`, busyLabel: 'Opening Your Questions' };
     } else if (action?.kind === 'enter') {
         cta = signedIn
-            ? { kind: 'enter', label: action.free ? 'Enter Free Tonight' : `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds`, busyLabel: 'Entering' }
+            ? { kind: 'enter', label: action.free ? `Enter Free ${slotDayWord}` : `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds`, busyLabel: 'Entering' }
             : { kind: 'sign-in', label: 'Sign In To Enter' };
     }
 
@@ -1466,7 +1573,19 @@ export function nextNightlyAfter(instances, { tournamentId = null, startsAt = nu
     const date = new Intl.DateTimeFormat('en-US', {
         timeZone: 'America/Chicago', weekday: 'long', month: 'short', day: 'numeric',
     }).format(new Date(next.startsAt));
-    return { tournamentId: next.tournamentId, startsAt: next.startsAt, label: `${date} At 8:00 PM CT` };
+    const enriched = instanceWithInferredLocalTime(next);
+    const clock = eventClockLabel(enriched);
+    return {
+        tournamentId: next.tournamentId,
+        startsAt: next.startsAt,
+        localStartTime: enriched.localStartTime || '20:00',
+        slotName: eventSlotName(enriched),
+        clockLabel: clock,
+        reminderClockLabel: eventReminderClockLabel(enriched),
+        state: next.state,
+        registrationOpen: next.state === 'registration',
+        label: `${date} At ${clock}`,
+    };
 }
 
 /**
@@ -1579,7 +1698,10 @@ export function nextNightlyDayWord(startsAt, nowMs) {
     const today = chicagoDayIndex(nowMs);
     if (eventDay === null || today === null) return null;
     const diff = eventDay - today;
-    if (diff === 0) return 'Tonight';
+    if (diff === 0) {
+        const hm = chicagoHourMinute(startMs);
+        return hm && hm.hour < 17 ? 'Today' : 'Tonight';
+    }
     if (diff === 1) return 'Tomorrow';
     return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' }).format(new Date(startMs));
 }
@@ -1607,6 +1729,10 @@ export function knockedOutNextSteps({ viewState, myRun, tournament, instances, n
             startsAt: next.startsAt,
             label: next.label,
             dayWord,
+            slotName: next.slotName,
+            clockLabel: next.clockLabel,
+            reminderClockLabel: next.reminderClockLabel,
+            registrationOpen: nextInstance?.state === 'registration' || next.registrationOpen === true,
             entered: nextInstance?.viewer?.entered === true,
         } : null,
         remindLabel: remindLabel || 'Remind Me Next Nightly',

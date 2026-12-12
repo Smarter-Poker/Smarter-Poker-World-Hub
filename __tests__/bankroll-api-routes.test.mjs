@@ -12,6 +12,11 @@ import * as ledgerReport from '../src/lib/bankroll/ledgerReport.mjs';
 import * as taxMath from '../src/lib/bankroll/taxMath.mjs';
 import * as projectionMath from '../src/lib/bankroll/projectionMath.mjs';
 import { loadGeofenceVenues } from '../src/lib/bankroll/geofenceVenues.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const require = createRequire(import.meta.url);
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -171,7 +176,7 @@ function loadRoute(path, { db, access = true, user = USER, extra = {} }) {
   const exportsObj = {};
   runInNewContext(compiled, {
     exports: exportsObj,
-    require: (p) => (Object.hasOwn(imports, p) ? imports[p] : require(p)),
+    require: (p) => (isServiceRoleKeySpecifier(p) ? SERVICE_ROLE_KEY_DOUBLE : Object.hasOwn(imports, p) ? imports[p] : require(p)),
     process: { env: {} }, console: { warn() {}, log() {}, debug() {} }, Buffer, URL, Date, Math, Promise,
   });
   return exportsObj.default;
@@ -369,7 +374,7 @@ test('dealer reference bounds the history it forwards to the model', async (t) =
     '../../../src/lib/grokClient': { getGrokClient: () => ({ chat: { completions: { async create(p) { sent.push(p); return { choices: [{ message: { content: 'Answer.' } }] }; } } } }) },
   };
   const api = {};
-  runInNewContext(compiled, { exports: api, require: (p) => (Object.hasOwn(imports, p) ? imports[p] : require(p)), process: { env: {} }, console });
+  runInNewContext(compiled, { exports: api, require: (p) => (isServiceRoleKeySpecifier(p) ? SERVICE_ROLE_KEY_DOUBLE : Object.hasOwn(imports, p) ? imports[p] : require(p)), process: { env: {} }, console });
   const res = mockRes();
   await api.default({ method: 'POST', headers: { authorization: TOKEN }, body: { query: 'Button?', history: 'not-an-array' } }, res);
   assert.equal(res.statusCode, 200, 'a bad history is ignored, not a 500');

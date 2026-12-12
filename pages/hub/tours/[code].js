@@ -4,6 +4,7 @@
  * activity feed, tournament results, and notification opt-in
  */
 
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import useHasMounted from '../../../src/hooks/useHasMounted';
 import Link from 'next/link';
@@ -29,6 +30,8 @@ import {
 } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import FestivalBudgetEstimator from '../../../src/components/poker-near-me/FestivalBudgetEstimator';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
@@ -195,7 +198,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   // bundle does not know.
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = serviceRoleKeyOrNull('page:hub/tours/[code]');
     if (url && key) {
       const { createClient } = await import('@supabase/supabase-js');
       client = createClient(url, key);
@@ -332,7 +335,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   // page is showing that schedule, and only the ones still to come.
   const events = schedule.source !== 'database'
     ? upcomingRegistryEvents(Array.isArray(registryEntry?.series_2026) ? registryEntry.series_2026 : [], today)
-      .slice(0, 30).map((event) => ({
+      .slice(0, 120).map((event) => ({
         name: String(event?.name || '').trim(),
         dates: event.dates || null,
         buyin: Number.isFinite(event?.buyin) ? event.buyin : null,
@@ -512,7 +515,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
 
   // Smarter.Poker Standard: fetch full event schedule (only when tour identity is known)
   const scheduleKey = code && identity === 'known'
-    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true`
+    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true&pdf_detail=true`
     : null;
   const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
   const allStops = scheduleData?.stops || [];
@@ -719,7 +722,8 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="tour-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink targetId="main-content" />
+        <main id="main-content" className="tour-page" data-pnm-secondary-foundation="interaction-v1">
           <DeepRouteNotice
             eyebrow="Poker Tours"
             title={missing ? 'Tour Not Found' : 'Directory Unavailable'}
@@ -808,7 +812,20 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
         />
       )}
 
-      <main className="tour-page" data-pnm-secondary-foundation="interaction-v1">
+      <SkipToMainLink targetId="main-content" />
+      <main id="main-content" className="tour-page" data-pnm-secondary-foundation="interaction-v1">
+        {!loading && !error && typeof FestivalBudgetEstimator === 'function' && (
+          <FestivalBudgetEstimator
+            events={events}
+            metadata={{
+              mainEventBuyin: facts?.mainEvent,
+              buyinMin: facts?.buyinMin,
+              buyinMax: facts?.buyinMax,
+              stops: stops,
+            }}
+            title={tour?.tour_name || seo?.name || code || 'Poker Tour'}
+          />
+        )}
         {/* The spinner is for the reader who is waiting. On the server
             nothing is waiting, and the summary already carries the stops, so
             saying it is still loading contradicts the page it sits in
@@ -1107,14 +1124,14 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                     )}
 
                     {srcEvents.length > 0 && (
-                      <FestivalItineraryBuilder
-                        title={tour?.tour_name || code || 'Poker Tour'}
-                        events={srcEvents}
-                        selectedIds={tourItineraryIds}
-                        currency={inferCurrencyForEvent(tour || srcEvents[0] || {})}
-                        surface="tour_detail"
-                        onClear={clearTourPlan}
-                      />
+                        <FestivalItineraryBuilder
+                          title={tour?.tour_name || code || 'Poker Tour'}
+                          events={srcEvents}
+                          selectedIds={tourItineraryIds}
+                          currency={inferCurrencyForEvent(tour || srcEvents[0] || {})}
+                          surface="tour_detail"
+                          onClear={clearTourPlan}
+                        />
                     )}
                     {filtered.length > 0 && (
                       <>
@@ -1135,7 +1152,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           const tier = getBuyInTier(evt.buy_in);
                           const isMain = evt.is_main_event || (evt.event_name||'').toLowerCase().includes('main event');
                           const isHR = evt.is_high_roller || (evt.buy_in >= 25000);
-                          const stableTourEvtKey = getItineraryEventKey(evt, idx);
+                          const stableTourEvtKey = evt._itineraryKey || getItineraryEventKey(evt, idx);
                           return (
                             <div key={idx} className={`sp-event-row${isMain ? ' sp-event-main' : ''}${isHR ? ' sp-event-hr' : ''}`}>
                               <div className="sp-col-num">

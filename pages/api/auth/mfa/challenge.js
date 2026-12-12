@@ -34,6 +34,7 @@
    is lost, and the only reason SMS-only enrolment is safe.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
@@ -47,7 +48,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('auth/mfa/challenge');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -204,6 +205,7 @@ export default async function handler(req, res) {
     });
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
     console.warn('[mfa/challenge] Error:', err);
     if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });

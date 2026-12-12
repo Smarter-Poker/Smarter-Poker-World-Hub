@@ -2,6 +2,7 @@
 // Health check must work independently of the patched server client to
 // detect failures in the patched client itself. CI check allows this
 // because health/index.js is not in the scanned API route patterns.
+import { isServiceKeyMissing, requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '@supabase/supabase-js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isDedicatedTrainingGradingReceiptSecret } from '../../../src/lib/training/gradingReceiptSecret.mjs';
@@ -61,7 +62,7 @@ function hasDedicatedTrainingGradingReceiptSecret() {
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('health/index');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -154,7 +155,7 @@ export default async function handler(req, res) {
       // ── Database Connectivity Check ──
       try {
           const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-          const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+          const supabaseKey = requireServiceRoleKey('health/index');
 
           if (!supabaseUrl || !supabaseKey) {
               health.checks.db = { status: 'skip', reason: 'Missing env vars' };
@@ -170,6 +171,9 @@ export default async function handler(req, res) {
               }
           }
       } catch (e) {
+          // The server key itself is missing: say so by name. Every server
+          // route answers 503 in this state instead of reading as anon.
+          if (isServiceKeyMissing(e)) health.checks.serverKey = { status: 'missing', code: e.code };
           health.checks.db = {
               status: 'error',
               message: e?.code === 'HEALTH_DB_TIMEOUT'
@@ -194,6 +198,7 @@ export default async function handler(req, res) {
       res.status(statusCode).json(health);
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

@@ -42,44 +42,33 @@ import {
   getOfflineQuestions,
   setOfflineQuestions,
 } from '../lib/training/offlineQuestionCache';
+import {
+  outboxKeyForUser as getOutboxStorageKey,
+  loadTrainingOutbox,
+  saveTrainingOutbox,
+  enqueueOutboxAnswer,
+  removeOutboxEntry,
+} from '../lib/training/gtoTrainerOutbox.mjs';
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
 
-const RECORD_OUTBOX_STORAGE_PREFIX = 'sp_training_record_outbox';
+// User-scoped offline answer outbox (sp_training_record_outbox) delegated to gtoTrainerOutbox.mjs
 const RECORD_OUTBOX_MAX_ENTRIES = 25;
-const getOutboxStorageKey = (uid) => (typeof uid === 'string' && uid.trim() ? `${RECORD_OUTBOX_STORAGE_PREFIX}:${uid.trim()}` : null);
 
 function readFailedAnswerOutbox(userId = null) {
-  const key = getOutboxStorageKey(userId);
-  if (typeof sessionStorage === 'undefined' || !key) return [];
-  try {
-    const parsed = JSON.parse(sessionStorage.getItem(key) || '[]');
-    const list = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? Object.values(parsed) : []);
-    return list.filter((it) => it && typeof it === 'object' && it.submissionId && String(it.userId || '') === String(userId));
-  } catch (_) { return []; }
+  if (!getOutboxStorageKey(userId)) return [];
+  return loadTrainingOutbox(userId);
 }
 
 function writeFailedAnswerOutbox(entries, userId = null) {
-  const key = getOutboxStorageKey(userId);
-  if (typeof sessionStorage === 'undefined' || !key) return;
-  try {
-    const valid = (Array.isArray(entries) ? entries : [])
-      .filter((it) => it && typeof it === 'object' && it.submissionId && String(it.userId || '') === String(userId))
-      .slice(-RECORD_OUTBOX_MAX_ENTRIES);
-    if (valid.length === 0) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(valid));
-  } catch (_) { /* ignore storage quota errors */ }
+  if (!getOutboxStorageKey(userId)) return;
+  saveTrainingOutbox(userId, entries, RECORD_OUTBOX_MAX_ENTRIES);
 }
 
 export function enqueueFailedAnswerOutbox(submissionPayload, explicitUserId = null) {
   const ownerId = explicitUserId || submissionPayload?.userId || null;
   if (!ownerId || !submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) return [];
-  const next = [
-    ...readFailedAnswerOutbox(ownerId).filter((e) => String(e.submissionId) !== String(submissionPayload.submissionId)),
-    { ...submissionPayload, userId: ownerId, queuedAt: Date.now() },
-  ].slice(-RECORD_OUTBOX_MAX_ENTRIES);
-  writeFailedAnswerOutbox(next, ownerId);
-  return next;
+  return enqueueOutboxAnswer(ownerId, submissionPayload, RECORD_OUTBOX_MAX_ENTRIES);
 }
 
 export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, activeUserId = null) {
@@ -95,8 +84,12 @@ export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, a
       const response = await trainingFetchFn('/api/training/record-question', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item),
       });
-      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) flushed += 1;
-      else remaining.push(item);
+      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
+        flushed += 1;
+        removeOutboxEntry(activeUserId, item.idempotencyKey || item.submissionId);
+      } else {
+        remaining.push(item);
+      }
     } catch (_) { remaining.push(item); }
   }
   writeFailedAnswerOutbox(remaining, activeUserId);

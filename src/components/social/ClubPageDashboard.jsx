@@ -232,7 +232,8 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/public/venue/${page.id}`);
+        // The session goes along when there is one: a private Home Game answers only its host and approved players.
+        const res = await fetch(`/api/public/venue/${page.id}`, { headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
         if (!res.ok) throw new Error(`Request failed (${res.status})`);
         const data = await res.json();
         if (!cancelled && data.success) {
@@ -482,7 +483,7 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
       const fetchGames = async () => {
         setLoadingGames(true);
         try {
-          const res = await fetch(`/api/social/pages/games?page_id=${page.id}`);
+          const res = await fetch(`/api/social/pages/games?page_id=${page.id}`, { headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
           if (!res.ok) throw new Error(`Request failed (${res.status})`);
           const json = await res.json();
           if (json.success) {

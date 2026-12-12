@@ -29,6 +29,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -42,7 +43,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('store/merch-catalog');
         if (!process.env.SUPABASE_SERVICE_ROLE_KEY) console.warn('[merch-catalog] SUPABASE_SERVICE_ROLE_KEY missing - falling back to anon key; reads rely on the public RLS policy');
         _supabase = createClient(url, key);
     }
@@ -134,6 +135,7 @@ export default async function handler(req, res) {
                 };
             });
         } catch (itemErr) {
+            if (sendServiceKeyMissing(res, itemErr)) return;
             if (isMissingTable(itemErr)) {
                 console.warn('[merch-catalog] merchandise_items missing - migration 20260803120000 not applied yet');
                 res.setHeader('Cache-Control', 'no-store');
@@ -316,6 +318,7 @@ export default async function handler(req, res) {
         });
 
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[merch-catalog] Error:', err);
         if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

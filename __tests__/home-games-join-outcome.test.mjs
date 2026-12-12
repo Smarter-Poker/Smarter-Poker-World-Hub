@@ -4,6 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../src/lib/home-games/joinOutcome.mjs';
 import * as followPrivacy from '../src/lib/home-games/socialFollowPrivacy.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
@@ -179,6 +184,7 @@ test('actual follow route prevents cross-user preferences and private-parent fol
       if (name.endsWith('apiErrorHandler')) return { reportApiError: () => {} };
       if (name.endsWith('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
       if (name.endsWith('socialFollowPrivacy.mjs')) return followPrivacy;
+      if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE;
       throw new Error(`Unexpected follow dependency ${name}`);
     }, module, module.exports);
     const preference = responseRecorder();
@@ -213,6 +219,7 @@ test('native report API binds actual post/group/author/JWT and enforces canonica
     } };
     const module = { exports: {} };
     new Function('require', 'module', 'exports', compiled)(name => {
+      if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE;
       assert.ok(name.endsWith('rpcBridge'));
       return { LIMITS: { write: {} }, bridgeRequest: async () => auth ? { ok: true, user: { id: 'reporter' }, supabase: client } : { ok: false, status: 401, body: { success: false } } };
     }, module, module.exports);

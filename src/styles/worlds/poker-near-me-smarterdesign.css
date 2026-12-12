@@ -530,3 +530,40 @@ body.world-poker-near-me :is(.more-tools-stack, .pnm-console-tool, .pnm-console-
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Phase 13: Mobile paint optimization on high-cardinality tournament cards */
+.tournament-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 220px;
+}
+
+/* Phase 13: Ink-friendly @media print schedule sheet for PrintScheduleButton */
+@media print {
+  header,
+  nav,
+  .pnm-family-nav,
+  .pnm-filter-bar,
+  .filters-dropdown-group,
+  .tours-search-bar,
+  .pnm-cmp-picker-bar,
+  .pnm-cmp-top-actions,
+  .card-actions,
+  button,
+  [data-testid="daily-submit-schedule-cta"],
+  [data-testid="daily-load-more-btn"] {
+    display: none !important;
+  }
+  body,
+  main,
+  .tournament-card,
+  .daily-tournaments-matrix-table {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  .tournament-card,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

@@ -173,7 +173,7 @@ export default function MonthlyChampionshipPanel() {
 
             {!loading && !error && items.length === 0 ? (
                 <p className="trivia-console-copy tc-ink--muted">
-                    No Settled Public Nightly Tournaments Recorded For This Month Yet. Enter Tonight At 8 PM CT To Claim The Opening Lead.
+                    No Settled Public Trivia Tournaments Recorded For This Month Yet. Enter Daily At 1 PM &amp; 8 PM CT To Claim The Opening Lead.
                 </p>
             ) : null}
 

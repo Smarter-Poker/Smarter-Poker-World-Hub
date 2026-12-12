@@ -1546,7 +1546,7 @@ export const DETECTOR_QUALIFICATION_MATRIX = Object.freeze([
       preflopCashGameId: 'cash-001',
       flopCashGameId: 'cash-002',
       turnCashGameId: 'cash-004',
-      riverDefenseCashGameId: 'cash-005',
+      riverDefenseCashGameId: 'bluff-catcher',
       riverValueCashGameId: 'cash-012',
       mttShortGameId: 'mtt-001',
       mttPostflopGameId: 'mtt-024',

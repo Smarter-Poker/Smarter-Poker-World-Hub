@@ -16,6 +16,7 @@ import { localDay, parseLedgerDay } from '../../lib/bankroll/localDates.mjs';
 import { requestErrorMessage } from '../../lib/bankroll/apiGuard.mjs';
 import { formatUsd } from '../../lib/bankroll/ledgerReport.mjs';
 import LiveCameraScanner from './LiveCameraScanner';
+import { openBankrollFile } from './BankrollFile';
 
 const W2G_TYPES = [
     { value: 'poker', label: 'Poker' },
@@ -573,7 +574,7 @@ export default function TaxReportPanel({ userId }) {
                                     <div style={{ display: 'flex', gap: 6 }}>
                                         <button
                                             type="button"
-                                            onClick={() => window.open(form.file_url, '_blank', 'noopener,noreferrer')}
+                                            onClick={() => openBankrollFile(form.file_url)}
                                             className="sd-button"
                                             title="View W-2G Form"
                                             aria-label="View W-2G Form"

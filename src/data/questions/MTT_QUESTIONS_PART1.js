@@ -65,7 +65,7 @@ export const MTT_QUESTIONS_PART1 = {
         {
             id: 5,
             title: 'ITM Already',
-            situation: 'ITM with 3 left. 2nd place = $10K, 1st = $18K. You have 22BB in SB with 8♠8♦. BB has 35BB.',
+            situation: 'ITM with 2 left (heads-up). 2nd place = $10K, 1st = $18K. You have 22BB on BTN/SB with 8♠8♦. BB has 35BB.',
             heroCards: ['8s', '8d'],
             board: [],
             options: [
@@ -73,7 +73,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'raise', text: 'RAISE 2.2x', ev: 0.4 },
                 { id: 'shove', text: 'ALL-IN', ev: 0.9, isCorrect: true },
             ],
-            explanation: 'Already ITM so pure chip EV. 88 crushes BB calling range. Go for the win.',
+            explanation: 'Heads-up play is pure chip EV because only two payouts remain. 88 crushes BB calling range; jam for value and fold equity.',
         },
         {
             id: 6,
@@ -157,10 +157,10 @@ export const MTT_QUESTIONS_PART1 = {
             heroCards: ['Ad', 'Ac'],
             board: [],
             options: [
-                { id: 'raise', text: 'RAISE 2.5x', ev: 1.2 },
-                { id: 'shove', text: 'ALL-IN', ev: 2.4, isCorrect: true },
+                { id: 'raise', text: 'RAISE 2.5x', ev: 2.4, isCorrect: true },
+                { id: 'shove', text: 'ALL-IN', ev: 1.2 },
             ],
-            explanation: 'AA must get max value. Shoving ensures we get all chips in preflop.',
+            explanation: 'At 28BB effective, open-shoving AA folds out almost all worse hands. Raise 2.5x to keep BB in with dominated hands and induce 3-bet shoves.',
         },
         {
             id: 13,
@@ -191,15 +191,15 @@ export const MTT_QUESTIONS_PART1 = {
         {
             id: 15,
             title: 'River Spot FT',
-            situation: 'FT 5-handed. River: K♠Q♠7♣4♦2♥. You have Q♦Q♣. Pot 15BB. Villain bets 12BB.',
+            situation: 'FT 5-handed. River: K♠Q♠7♠4♦2♥. You have Q♦Q♣. Pot 15BB. Villain bets 12BB.',
             heroCards: ['Qd', 'Qc'],
-            board: ['Ks', 'Qs', '7c', '4d', '2h'],
+            board: ['Ks', 'Qs', '7s', '4d', '2h'],
             options: [
                 { id: 'fold', text: 'FOLD', ev: -0.8 },
                 { id: 'call', text: 'CALL', ev: 0.6, isCorrect: true },
                 { id: 'raise', text: 'RAISE', ev: 0.2 },
             ],
-            explanation: 'Second set is strong but K is scary. Just call - raising only gets called by better.',
+            explanation: 'Second set beats two pair and lower sets, but KK and flushes beat you. Just call - raising mostly gets action from better hands.',
         },
         {
             id: 16,
@@ -262,7 +262,7 @@ export const MTT_QUESTIONS_PART1 = {
             options: [
                 { id: 'hope', text: 'Need An Ace', ev: 0.0, isCorrect: true },
             ],
-            explanation: 'You need one of two remaining Aces (8.7%). Sometimes poker is cruel.',
+            explanation: 'You need one of two remaining Aces out of 44 unseen cards (4.5%). Sometimes poker is cruel.',
         },
     ],
 
@@ -317,7 +317,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'raise', text: 'RAISE 2.5x', ev: 1.1, isCorrect: true },
                 { id: 'shove', text: 'ALL-IN', ev: 0.7 },
             ],
-            explanation: 'QJc is strong 3-handed. Open to steal but leave room to fold to 3-bet.',
+            explanation: 'QJs is strong 3-handed. Open to steal but leave room to fold to 3-bet.',
         },
         {
             id: 5,
@@ -330,7 +330,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'call', text: 'CALL', ev: 0.5, isCorrect: true },
                 { id: '3bet', text: '3-BET', ev: 0.3 },
             ],
-            explanation: 'A8s plays well postflop with position. Calling is optimal.',
+            explanation: 'A8s gets strong pot odds closing the action in the BB and plays well postflop even out of position. Calling is optimal.',
         },
         {
             id: 6,
@@ -355,7 +355,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'bet-50', text: 'BET 50%', ev: 1.4 },
                 { id: 'bet-80', text: 'BET 80%', ev: 1.8, isCorrect: true },
             ],
-            explanation: 'Top two is very strong. Large bet gets called by Kx, Jx, straights.',
+            explanation: 'Top two pair is very strong on this disconnected board. A large bet gets called by Kx, Jx, and weaker two pair.',
         },
         {
             id: 8,
@@ -393,7 +393,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'call', text: 'CALL', ev: 0.6 },
                 { id: 'raise', text: 'CHECK-RAISE', ev: 1.2, isCorrect: true },
             ],
-            explanation: 'Monster draw (flush + straight). Build pot now with 15+ outs.',
+            explanation: 'Monster draw (flush + open-ended straight). Build pot now with 15 clean outs.',
         },
         {
             id: 11,
@@ -406,7 +406,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'bet-33', text: 'BET 33%', ev: 0.9, isCorrect: true },
                 { id: 'bet-75', text: 'BET 75%', ev: 0.5 },
             ],
-            explanation: 'Top pair weak kicker. Small bet for value vs worse Ax.',
+            explanation: 'Top pair with a weak kicker in a limped blind battle. Bet small for thin value against 7x, 3x, and middle pairs.',
         },
         {
             id: 12,
@@ -419,7 +419,7 @@ export const MTT_QUESTIONS_PART1 = {
                 { id: 'call', text: 'CALL', ev: 0.4, isCorrect: true },
                 { id: 'raise', text: 'RAISE', ev: 0.1 },
             ],
-            explanation: 'Two overs + BDSD. Float with position and take away on later streets.',
+            explanation: 'One overcard (K) plus backdoor straight draw. Float with position and take away on later streets.',
         },
         {
             id: 13,
@@ -515,9 +515,9 @@ export const MTT_QUESTIONS_PART1 = {
             heroCards: ['Kh', 'Kd'],
             board: ['Ks', 'Tc', '7h', 'Qd'],
             options: [
-                { id: 'sweat', text: 'Fade The J', ev: 0.0, isCorrect: true },
+                { id: 'sweat', text: 'Fade J Or 6', ev: 0.0, isCorrect: true },
             ],
-            explanation: 'Top set but villain has AJ for open-ender. You have to fade 8 outs (83%).',
+            explanation: 'Top set against villain\'s 98 open-ended straight draw (needs a J or 6). You have to fade 8 clean outs out of 44 unseen cards (81.8%).',
         },
     ],
 };

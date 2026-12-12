@@ -37,6 +37,7 @@ import {
   shiftIsoDate,
 } from './retentionReminders.mjs';
 import { recentStudyScopes } from './recentStudyFocus.mjs';
+import { pruneOldPageQuestions } from './pageQuestionLog.server.mjs';
 
 /** Enrollment rows read per page (keyset on user_id). */
 export const ENROLLMENT_PAGE_SIZE = 500;
@@ -260,6 +261,15 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
 
     if (pageRows.length < ENROLLMENT_PAGE_SIZE) break;
     if (page === MAX_ENROLLMENT_PAGES - 1) summary.scanTruncated = true;
+  }
+
+  if (!dryRun && !outOfTime()) {
+    try {
+      const prune = await pruneOldPageQuestions(supabase, { now });
+      summary.prunedPageQuestions = prune.deleted;
+    } catch (e) {
+      log(`[academy-reminders] page question prune skipped: ${e?.message || e}`);
+    }
   }
 
   log(`[academy-reminders] ${today} scanned=${summary.scanned} eligible=${summary.eligible} sent=${summary.sent} errors=${summary.errors}`);

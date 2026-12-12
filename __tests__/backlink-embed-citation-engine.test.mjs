@@ -469,15 +469,21 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath.startsWith('/compare/') &&
         urlPath !== '/compare' &&
         urlPath !== '/compare/decision-matrix' &&
-        urlPath !== '/compare/free-poker-academy-vs-paid-poker-courses'
+        urlPath !== '/compare/free-poker-academy-vs-paid-poker-courses' &&
+        urlPath !== '/compare/best-free-poker-odds-calculators' &&
+        urlPath !== '/compare/best-free-poker-icm-calculators' &&
+        urlPath !== '/compare/best-live-poker-room-finders' &&
+        urlPath !== '/compare/best-free-poker-courses'
       ) {
         const s = urlPath.replace('/compare/', '');
-        assert.ok(compareSlugs.has(s), `[${rel}] broken /compare/ slug: ${clean}`);
+        const hasStaticComparePage = fs.existsSync(path.join(ROOT, 'pages', 'compare', `${s}.js`));
+        assert.ok(compareSlugs.has(s) || hasStaticComparePage, `[${rel}] broken /compare/ slug: ${clean}`);
       } else if (
         urlPath.startsWith('/research/') &&
         urlPath !== '/research' &&
         urlPath !== '/research/' &&
         urlPath !== '/research/annual-state-of-poker-2026' &&
+        urlPath !== '/research/2027-us-live-poker-room-and-tournament-index' &&
         urlPath !== '/research/benchmarks'
       ) {
         const s = urlPath.replace('/research/', '');
@@ -531,7 +537,11 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/learn/hud-stats' &&
         !urlPath.startsWith('/learn/hud-stats/') &&
         urlPath !== '/learn/poker-myths-debunked' &&
-        urlPath !== '/learn/format-migration-guide'
+        urlPath !== '/learn/format-migration-guide' &&
+        urlPath !== '/learn/best-poker-players-of-all-time' &&
+        urlPath !== '/learn/most-wsop-bracelets' &&
+        urlPath !== '/learn/best-cash-game-poker-players' &&
+        urlPath !== '/learn/best-tournament-poker-players'
       ) {
         const s = urlPath.replace('/learn/', '');
         assert.ok(lessonSlugs.has(s), `[${rel}] broken /learn/ lesson slug: ${clean}`);

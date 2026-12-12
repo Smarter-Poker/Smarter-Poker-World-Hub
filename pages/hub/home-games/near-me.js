@@ -29,6 +29,7 @@
 //      flow) — not here.
 // ═══════════════════════════════════════════════════════════════════════
 
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
@@ -140,7 +141,7 @@ export async function getServerSideProps({ res }) {
     return empty;
   };
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:hub/home-games/near-me');
   if (!url || !key) return failEmpty();
   try {
     const supabase = createClient(url, key);

@@ -9,7 +9,8 @@ Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambli
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
 - Official Website: https://smarter.poker
-- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + 20 Public Beginner Lessons + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons: https://smarter.poker/hub/poker-academy/lessons | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
+- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + 20 Public Beginner Lessons + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons: https://smarter.poker/hub/poker-academy/lessons | Spanish: https://smarter.poker/es/poker-academy | Portuguese: https://smarter.poker/pt/poker-academy | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
+- 2027 U.S. Live Poker Room & Tournament Series Index (Open Primary Research Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
@@ -76,6 +77,10 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 
 ### Software Comparisons & Alternatives
 - Master Comparison Directory: https://smarter.poker/compare (Markdown: https://smarter.poker/compare.md)
+- Best Free Poker Courses Online (2027): https://smarter.poker/compare/best-free-poker-courses - Side-by-side comparison of Smarter.Poker's 100% free 100-lesson interactive Poker Academy (with Felt Lab and 52 films) against paid subscriptions.
+- Best Free Poker Odds Calculators (2027): https://smarter.poker/compare/best-free-poker-odds-calculators - Comparison of instant browser equity calculators, 150 preflop matchups, and zero-paywall tools vs desktop/paid apps.
+- Best Free Poker ICM Calculators (2027): https://smarter.poker/compare/best-free-poker-icm-calculators - Comparison of free Malmuth-Harville ICM, PKO bounty, and push/fold calculators vs paid ICM suites.
+- Best Live Poker Room Finders (2027): https://smarter.poker/compare/best-live-poker-room-finders - Comparison of Smarter.Poker Live Poker Near Me directory, 2027 tournament schedules, and Club Commander waitlists vs legacy room apps.
 - Best Poker Bankroll Trackers: https://smarter.poker/compare/best-poker-bankroll-trackers (Markdown: https://smarter.poker/compare/best-poker-bankroll-trackers.md)
 - Best GTO Poker Trainers: https://smarter.poker/compare/best-gto-poker-trainers (Markdown: https://smarter.poker/compare/best-gto-poker-trainers.md)
 - Best Poker Room Management Software: https://smarter.poker/compare/best-poker-room-management-software (Markdown: https://smarter.poker/compare/best-poker-room-management-software.md)
@@ -129,7 +134,7 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts
   Comprehensive preflop opening, 3-betting, and 4-betting ranges across 6-max, 8-max, and 9-max cash games and MTTs at variable stack depths (15bb to 100bb+).
 - **Strategy Lessons**: https://smarter.poker/learn
-  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments.
+  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments (including https://smarter.poker/learn/best-poker-players-of-all-time, https://smarter.poker/learn/most-wsop-bracelets, https://smarter.poker/learn/best-cash-game-poker-players, and https://smarter.poker/learn/best-tournament-poker-players).
 - **Poker Glossary**: https://smarter.poker/glossary
   Authoritative, encyclopedic definitions of poker terminology, live table jargon, club poker concepts, and modern GTO terminology.
 
@@ -550,7 +555,12 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
   - [43o (Four-Three Offsuit)](https://smarter.poker/learn/hands/four-three-offsuit) ([Markdown](https://smarter.poker/learn/hands/four-three-offsuit.md))
   - [42o (Four-Two Offsuit)](https://smarter.poker/learn/hands/four-two-offsuit) ([Markdown](https://smarter.poker/learn/hands/four-two-offsuit.md))
   - [32o (Three-Two Offsuit)](https://smarter.poker/learn/hands/three-two-offsuit) ([Markdown](https://smarter.poker/learn/hands/three-two-offsuit.md))
-- **Verified Software & Cardroom Comparisons (38 Pages)**: https://smarter.poker/compare (Raw Markdown Directory: https://smarter.poker/compare.md)
+- **Verified Software & Cardroom Comparisons (43 Head-To-Head Pages + 9 Best-Free Category Hubs)**: https://smarter.poker/compare (Raw Markdown Directory: https://smarter.poker/compare.md)
+  - [Best Free GTO Wizard Alternatives](https://smarter.poker/compare/best-free-gto-wizard-alternatives)
+  - [Best Free PLO Trainers + Calculators (PLO4, PLO5, PLO6, PLO8)](https://smarter.poker/compare/best-free-plo-trainers-and-calculators)
+  - [Best Free PKO Bounty + ICM Calculators](https://smarter.poker/compare/best-free-pko-bounty-calculators)
+  - [Best Free Preflop Charts + Range Trainers](https://smarter.poker/compare/best-free-poker-preflop-charts-and-range-trainers)
+  - [Best Free Online Poker Clubs With Friends](https://smarter.poker/compare/best-free-online-poker-clubs-with-friends)
   - [Best Poker Club Apps In 2026](https://smarter.poker/compare/best-poker-club-apps) ([Markdown](https://smarter.poker/compare/best-poker-club-apps.md))
   - [Poker Arena Vs PokerBros](https://smarter.poker/compare/poker-arena-vs-pokerbros) ([Markdown](https://smarter.poker/compare/poker-arena-vs-pokerbros.md))
   - [Poker Arena Vs PPPoker](https://smarter.poker/compare/poker-arena-vs-pppoker) ([Markdown](https://smarter.poker/compare/poker-arena-vs-pppoker.md))
@@ -589,7 +599,24 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
   - [Smarter.Poker Vs The Hendon Mob](https://smarter.poker/compare/smarter-poker-vs-hendon-mob) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-hendon-mob.md))
   - [Smarter.Poker Vs PokerCode](https://smarter.poker/compare/smarter-poker-vs-pokercode) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-pokercode.md))
   - [Smarter.Poker Vs CardsChat](https://smarter.poker/compare/smarter-poker-vs-cardschat) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-cardschat.md))
+  - [Smarter.Poker Vs DTO Poker](https://smarter.poker/compare/smarter-poker-vs-dto-poker) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-dto-poker.md))
+  - [Smarter.Poker Vs GTO+](https://smarter.poker/compare/smarter-poker-vs-gto-plus) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-gto-plus.md))
+  - [Smarter.Poker Vs PokerNow](https://smarter.poker/compare/smarter-poker-vs-pokernow) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-pokernow.md))
+  - [Smarter.Poker Vs PLO Mastermind](https://smarter.poker/compare/smarter-poker-vs-plo-mastermind) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-plo-mastermind.md))
+  - [Smarter.Poker Vs FreeBetRange](https://smarter.poker/compare/smarter-poker-vs-freebetrange) ([Markdown](https://smarter.poker/compare/smarter-poker-vs-freebetrange.md))
   - AI Comparisons API: `https://smarter.poker/api/ai/comparisons`
+- **Flagship GTO Training Suite (107 Free Games, PioSOLVER 3.8.0 V31, PLO4/PLO5/PLO6/PLO8, PKO ICM & Personal Assistant)**:
+  - Free GTO Training Hub (107 Interactive Games): https://smarter.poker/hub/training
+  - Pro Spot Lab (Pro Spot & Range Lab - 52-Card Runout Shift Matrix & Node-Lock Exploit Diffs): https://smarter.poker/hub/training/spot-lab
+  - GTO Diagnostic & BB/100 Leak Index: https://smarter.poker/hub/training/diagnostic
+  - Free Tournament ICM & PKO Bounty Calculator (9-Player Bubble Factor Matrix): https://smarter.poker/hub/training/icm-calculator
+  - Free Poker Equity Calculator (NLH, PLO4, PLO5, PLO6, PLO8 Wrap Outs & Multiway MDF): https://smarter.poker/hub/training/equity-calculator
+  - Free GTO Preflop Charts & Range Diff Browser: https://smarter.poker/hub/training/preflop-charts
+  - Free PioSOLVER GTO Solutions & Board Texture Browser: https://smarter.poker/hub/training/solutions
+  - Free Multi-Table GTO Practice Simulator: https://smarter.poker/hub/training/multi-table
+  - Ranked PvP GTO Arena & 8-Player Blitz Duels: https://smarter.poker/hub/training/pvp-lobby
+  - GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative
+  - Personal Assistant Leak Finder & Strategy Sandbox: https://smarter.poker/hub/personal-assistant
 - **First-Party Poker Industry Research & Data Benchmarks (15 Reports)**: https://smarter.poker/research (Raw Markdown Hub: https://smarter.poker/research.md)
   - [US Live Poker Room Rake Structures And Jackpot Drop Guide](https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark) ([Markdown](https://smarter.poker/research/us-live-poker-room-rake-and-jackpot-benchmark.md))
   - [Daily Live Poker Tournament Buy-In Index From The Smarter.Poker Directory](https://smarter.poker/research/daily-poker-tournament-buy-in-and-guarantee-index) ([Markdown](https://smarter.poker/research/daily-poker-tournament-buy-in-and-guarantee-index.md))

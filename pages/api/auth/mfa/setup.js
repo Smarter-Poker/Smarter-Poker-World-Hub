@@ -25,6 +25,7 @@
    told exactly what to do: verify a mobile number in account settings first.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -35,7 +36,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('auth/mfa/setup');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -63,11 +64,16 @@ export default async function handler(req, res) {
     // ── Already enrolled? Disabling first requires a current code. ──────
     const { data: factor } = await supabase
         .from('user_mfa_factors')
-        .select('enabled')
+        .select('enabled, secret')
         .eq('user_id', user.id)
         .maybeSingle();
 
-    if (factor?.enabled === true) {
+    // [2026-12-11, wave 2] An account whose only factor is the authenticator
+    // app may add the text code beside it: the row stays ON while the code is
+    // confirmed (verify.js binds the phone to it).
+    const addingTextCode = factor?.enabled === true && factor?.secret === 'totp';
+
+    if (factor?.enabled === true && !addingTextCode) {
         return res.status(409).json({
             error: 'Two-factor authentication is already enabled. Disable it first (requires a current code) before re-enrolling.',
         });
@@ -102,12 +108,14 @@ export default async function handler(req, res) {
     // ── Stage the (not yet enabled) factor row. ─────────────────────────
     // `secret` is NOT NULL in the schema and is a legacy TOTP column; the SMS
     // factor has no shared secret, so it carries the literal method marker.
-    const { error: upsertError } = await supabase
-        .from('user_mfa_factors')
-        .upsert(
-            { user_id: user.id, secret: 'sms', enabled: false, created_at: new Date().toISOString() },
-            { onConflict: 'user_id' },
-        );
+    const { error: upsertError } = addingTextCode
+        ? { error: null }
+        : await supabase
+            .from('user_mfa_factors')
+            .upsert(
+                { user_id: user.id, secret: 'sms', enabled: false, created_at: new Date().toISOString() },
+                { onConflict: 'user_id' },
+            );
 
     if (upsertError) {
         console.warn('[mfa/setup] Error staging MFA factor:', upsertError.message);
@@ -132,6 +140,7 @@ export default async function handler(req, res) {
     });
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }
     console.warn('[mfa/setup] Error:', err);
     if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });

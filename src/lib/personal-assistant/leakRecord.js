@@ -445,7 +445,7 @@ export const LEAK_PATTERNS = {
     evidenceBasis: EVIDENCE_BASIS.DETERMINISTIC_RULE,
     opportunityKey: 'riverFaced',
     minSamples: 31,
-    recommendedDrill: 'cash-005',
+    recommendedDrill: 'bluff-catcher',
     check: (stats) => stats.riverFoldFreq > 55 && stats.riverFaced > 30,
     optimalRange: [40, 50],
     evImpact: 0.12,

@@ -69,6 +69,7 @@ import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
 import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
+import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
@@ -1223,6 +1224,8 @@ export default function SignUpPage() {
       };
       // The six-digit code never visits /auth/callback, which is the only
       // place a pending promo or referral code used to be redeemed (2026-10-17).
+      // New-device record (2026-12-11): the code signs this browser in.
+      if (typeof reportSignInDevice === 'function') reportSignInDevice(data?.session?.access_token);
       const redeemCodes = data?.session?.access_token && data?.user?.id
         ? Promise.all([
             redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id }),

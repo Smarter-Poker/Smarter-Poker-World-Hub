@@ -489,10 +489,22 @@ export const useBBJ = (clubId) => {
     };
 
     read();
-    const timer = setInterval(read, BBJ_POLL_MS);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      read();
+    }, BBJ_POLL_MS);
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) read();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
     return () => {
       cancelled = true;
       clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
   }, [clubId]);
 

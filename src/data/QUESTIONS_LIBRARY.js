@@ -9,11 +9,11 @@ const generateQuestions = (gameId, category, count = 20) => {
     return Array.from({ length: count }).map((_, i) => ({
         id: `${gameId}-q${i + 1}`,
         scenario: `Level ${i + 1} Scenario for ${gameId}`,
-        potSize: 12 + i,
-        board: ['As', 'Kd', '7h'], // Placeholder board
+        potSize: 4,
+        board: [], // Preflop decision: no community cards dealt yet
         heroHand: ['Ah', 'Kh'],    // Placeholder hand
-        heroStack: 20,   // Default 20BB
-        villainStack: 20, // Default 20BB
+        heroStack: 100,   // Default 100BB
+        villainStack: 100, // Default 100BB
         action: 'Hero is BTN. CO opens 2.5BB. Hero?',
         options: [
             { id: 'fold', text: 'Fold', isCorrect: false, frequency: 0 },
@@ -74,12 +74,12 @@ for (let i = 1; i <= 20; i++) {
         scenario: `Mental Game Situation #${q + 1}`,
         board: [], // No board often for psych
         heroHand: [],
-        action: 'After losing a 80/20 pot for your tournament life, you feel heat rising. What is the best immediate response?',
+        action: 'After losing an 80/20 pot for your tournament life, you feel heat rising. What is the best immediate response?',
         options: [
             { id: 'A', text: 'Scream Into A Pillow', isCorrect: false },
             { id: 'B', text: 'Take A Deep Breath And Reset', isCorrect: true },
             { id: 'C', text: 'Check The Lobby For The Next Tourney Instantly', isCorrect: false },
-            { id: 'D', text: 'Complaint In Chat', isCorrect: false }
+            { id: 'D', text: 'Complain In Chat', isCorrect: false }
         ],
         explanation: 'Resetting your physiological state is the first priority to prevent tilt carryover.',
         difficulty: Math.min(5, Math.floor(q / 4) + 1)

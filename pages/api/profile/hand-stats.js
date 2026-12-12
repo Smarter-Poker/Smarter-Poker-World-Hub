@@ -24,6 +24,7 @@
  *                                          the card hides itself on this
  * ═══════════════════════════════════════════════════════════════════════════
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -39,7 +40,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('profile/hand-stats');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -116,6 +117,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', HAND_STATS_CACHE_CONTROL);
     return res.status(200).json({ success: true, stats: normalizeHandStats(data) });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_reportError) {}
     res.setHeader('Cache-Control', 'no-store');
     return res.status(503).json({ success: false, error: HAND_STATS_UNAVAILABLE });

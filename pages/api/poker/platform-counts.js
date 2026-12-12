@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -20,7 +21,7 @@ let supabaseClient = null;
 function getSupabase() {
   if (!supabaseClient) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker/platform-counts');
     supabaseClient = createClient(url, key);
   }
   return supabaseClient;
@@ -157,6 +158,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', degraded ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=300');
     return res.status(200).json({ ...payload, degraded_sources: degradedSources });
   } catch (error) {
+    if (sendServiceKeyMissing(res, error)) return;
     try { reportApiError(error, req); } catch (_reportError) { /* best effort */ }
     console.warn('[platform-counts] Contract failure:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Count contract unavailable' });

@@ -20,6 +20,7 @@
  * be New York's clock for every viewer and venue, so after 9 PM Pacific a
  * West Coast "today" was tomorrow, and on Saturday "Friday" meant next week.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import crypto from 'node:crypto';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -57,7 +58,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/daily-tournaments');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -96,7 +97,7 @@ function parseTime(timeStr) {
 async function handler(req, res) {
   try {
     // CDN cache: Dynamic response cache conditionally overriding for websocket refreshes
-    if (req.method === 'GET') {
+    if (req.method === 'GET' || req.method === 'HEAD') {
       if (req.query._rt) {
         // Break 120s Edge Cache bounds when `useVenueRealtime` is asserting live mutations
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
@@ -112,7 +113,9 @@ async function handler(req, res) {
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      if (req.method !== 'GET') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -134,7 +137,7 @@ async function handler(req, res) {
               starts_before_min: _starts_before_min,
               include_groups: _include_groups,
               compact: _compact,
-              limit: _limit = 999
+              limit: _limit
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?day[]=A&day[]=B as an array.
@@ -156,7 +159,7 @@ async function handler(req, res) {
           const sort = safeStr(_sort) || 'time';
           const venue_id = safeStr(_venue_id);
           const venue_ids = safeStr(_venue_ids);
-          const limit = safeStr(_limit) || 999;
+          const rawLimitParam = safeStr(_limit);
           const sourceWarnings = [];
           const safeStateParam = state ? state.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50) : null;
           const now = new Date();
@@ -167,6 +170,7 @@ async function handler(req, res) {
           const cleanExactDate = exact_date ? String(exact_date).trim() : null;
           const startWindow = parseStartWindow(safeStr(_starts_after_min), safeStr(_starts_before_min));
           if (startWindow.error) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: startWindow.error });
           }
           const anchor = resolveDailyTournamentAnchor({
@@ -175,6 +179,7 @@ async function handler(req, res) {
               window: startWindow.window,
           });
           if (anchor.error) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: anchor.error });
           }
           const isSpecificDay = anchor.kind !== 'all';
@@ -190,6 +195,7 @@ async function handler(req, res) {
           if (venue_ids != null && String(venue_ids).trim() !== '') {
               const parts = String(venue_ids).split(',').map(part => part.trim()).filter(Boolean);
               if (parts.length === 0 || parts.length > 300 || parts.some(part => !/^\d{1,9}$/.test(part))) {
+                  res.setHeader('Cache-Control', 'private, no-store');
                   return res.status(400).json({ success: false, error: 'venue_ids must be 1 to 300 numeric venue ids' });
               }
               requestedVenueIds = [...new Set(parts.map(part => Number.parseInt(part, 10)))].filter(id => id > 0);
@@ -235,8 +241,10 @@ async function handler(req, res) {
                   .filter(Number.isFinite);
           }
 
-          const rawLimit = parseInt(limit, 10);
-          const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 999, 1), 5000);
+          const defaultLimit = anchor.kind === 'all' ? 3500 : 999;
+          const effectiveCompactMode = compactMode || (anchor.kind === 'all' && compactRaw !== '0' && compactRaw !== 'false');
+          const rawLimit = rawLimitParam !== undefined && rawLimitParam !== '' ? parseInt(rawLimitParam, 10) : defaultLimit;
+          const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : defaultLimit, 1), 5000);
           const requestedVenueId = venue_id ? String(venue_id).trim() : null;
           const parsedVenueId = requestedVenueId && /^\d+$/.test(requestedVenueId)
               ? Number.parseInt(requestedVenueId, 10)
@@ -248,6 +256,7 @@ async function handler(req, res) {
           if (requestedVenueId
               && !(Number.isInteger(parsedVenueId) && parsedVenueId > 0)
               && !requestedHomeVenueId) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: 'venue_id is invalid' });
           }
           const safeVenue = venue ? venue.replace(/[,().%_\\'";]/g, '').trim().slice(0, 100) : null;
@@ -431,6 +440,7 @@ async function handler(req, res) {
                   (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), redactPublicVenue(v)));
               }
           } catch (pvErr) {
+              if (sendServiceKeyMissing(res, pvErr)) return;
               console.warn('[daily-tournaments] listed venue lookup failed:', pvErr?.message || pvErr);
               res.setHeader('Cache-Control', 'private, no-store');
               return res.status(503).json({
@@ -935,7 +945,14 @@ async function handler(req, res) {
                   const mins = parseTime(t.start_time);
                   return mins < 0 ? Number.MAX_SAFE_INTEGER : mins;
               };
-              tournaments.sort((a, b) => timeKey(a) - timeKey(b));
+              if (anchor.kind === 'all') {
+                  // On day=all, sort by date first then time-of-day so today/tomorrow's
+                  // evening & nightly tournaments are never sliced off behind later days' morning events.
+                  const dateKey = (t) => String(t.event_date || '9999-99-99');
+                  tournaments.sort((a, b) => dateKey(a).localeCompare(dateKey(b)) || (timeKey(a) - timeKey(b)));
+              } else {
+                  tournaments.sort((a, b) => timeKey(a) - timeKey(b));
+              }
           }
 
           // Apply `limit` ONCE, before the groupings are derived. Previously the
@@ -943,6 +960,8 @@ async function handler(req, res) {
           // stats were built over the full untruncated set — the same objects
           // appeared up to three times in one (CDN-cached) body and stats.total
           // reported a number the paginating client could never reach.
+          const untruncatedTotal = tournaments.length;
+          const hasMore = untruncatedTotal > parsedLimit;
           tournaments = tournaments.slice(0, parsedLimit);
 
           // Coverage stats derived from the data actually being served, rather
@@ -960,8 +979,15 @@ async function handler(req, res) {
           // Strip internal scraper columns and attach decision-intelligence fields
           // (fee_pct, entries_to_cover, structure_speed) before serializing.
           const sanitizedTournaments = tournaments.map(sanitizePublicTournamentRow);
-          const publicTournaments = compactMode
-              ? sanitizedTournaments.map((t) => ({
+          const stripEmptyCompactFields = (obj) => {
+              const out = {};
+              for (const [k, v] of Object.entries(obj)) {
+                  if (v !== null && v !== undefined && v !== false && v !== '') out[k] = v;
+              }
+              return out;
+          };
+          const publicTournaments = effectiveCompactMode
+              ? sanitizedTournaments.map((t) => stripEmptyCompactFields({
                   id: t.id,
                   venue_id: t.venue_id,
                   venue_name: t.venue_name,
@@ -975,7 +1001,7 @@ async function handler(req, res) {
                   format: t.format,
                   guaranteed: t.guaranteed,
                   tournament_name: t.tournament_name,
-                  starting_stack: t.starting_stack ?? null,
+                  starting_stack: t.starting_stack ?? t.starting_chips ?? null,
                   level_duration_minutes: t.level_duration_minutes ?? null,
                   late_registration: t.late_registration ?? null,
                   rebuy_addon: t.rebuy_addon ?? null,
@@ -984,13 +1010,13 @@ async function handler(req, res) {
                   entries_to_cover: t.entries_to_cover ?? null,
                   fee_pct: t.fee_pct ?? null,
                   venueType: t.venueType,
-                  timezone: t.timezone ?? null,
+                  timezone: t.venue_timezone ?? t.timezone ?? null,
                   latitude: t.latitude ?? null,
                   longitude: t.longitude ?? null,
                   logo_url: t.logo_url ?? null,
                   is_home_game: Boolean(t.is_home_game),
-                  club_code: t.club_code ?? null,
-                  slug: t.slug ?? null,
+                  club_code: t.home_group_club_code ?? t.club_code ?? null,
+                  slug: t.home_group_slug ?? t.slug ?? null,
                   venue_slug: t.venue_slug ?? null,
                   pokerAtlasUrl: t.pokerAtlasUrl ?? null,
               }))
@@ -1014,7 +1040,7 @@ async function handler(req, res) {
               meta: {
                   generatedAt: new Date().toISOString(),
                   degraded: hasDegradedWarning,
-                  compact: compactMode,
+                  compact: effectiveCompactMode,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,
@@ -1032,9 +1058,11 @@ async function handler(req, res) {
               stateCounts,
               // Compact state-key map by default (eliminates 3x payload triplication;
               // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
-              byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
+              byState: includeGroups && !effectiveCompactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
                   total: publicTournaments.length,
+                  untruncatedTotal,
+                  hasMore,
                   venueCount: new Set(publicTournaments.map(t => t.venue_name)).size,
                   avgBuyin: publicTournaments.length > 0
                       ? Math.round(publicTournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / publicTournaments.length)
@@ -1066,7 +1094,7 @@ async function handler(req, res) {
                       date: payload.date,
                       totalVenues: payload.totalVenues,
                       lastUpdated: payload.lastUpdated,
-                      compact: compactMode,
+                      compact: effectiveCompactMode,
                       includeGroups,
                       tournaments: publicTournaments,
                   }))
@@ -1082,6 +1110,7 @@ async function handler(req, res) {
           return res.status(200).json(payload);
 
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('Daily tournaments API error:', error);
           // [DT-2 FIX] Return 500 so CDN does NOT cache this error as a valid 200 response.
           // The outer catch prevents crashing — this inner catch handles query-level failures.
@@ -1099,6 +1128,7 @@ async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) {
@@ -1155,6 +1185,7 @@ export default async function routeHandler(req, res) {
     try {
         return await handler(req, res);
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         reportApiError(error, req);
         if (!res.headersSent) {
             res.status(500).json({

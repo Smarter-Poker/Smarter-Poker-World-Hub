@@ -868,20 +868,29 @@ export class SocialService {
                 if (partErr) throw partErr;
             }
 
-            const { data, error } = await this.supabase
-                .from('social_messages')
-                .insert({
-                    conversation_id: conversationDbId,
-                    sender_id: user.id,
-                    content: text
-                })
-                .select('id, content, created_at')
-                .maybeSingle();
-
-            if (error) throw error;
+            // Route through /api/messenger/send-message so every direct message
+            // commits atomic notification intent + immediate push delivery.
+            const token = (await getFreshAccessToken()) || getAccessToken();
+            if (!token) throw new Error('Missing auth token');
+            const res = await fetch('/api/messenger/send-message', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    conversationId: conversationDbId,
+                    content: text,
+                    message_type: 'text',
+                }),
+            });
+            const payload = await res.json().catch(() => null);
+            if (!res.ok || !payload?.success) {
+                throw new Error(payload?.error || 'Failed to send message');
+            }
 
             return {
-                id: data?.id || Date.now(),
+                id: payload.msgId || Date.now(),
                 text,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 senderId: user.id

@@ -16,6 +16,7 @@
  * threats; at most 3 notes per account per hour (durable limiter). Staff hide
  * a note by setting status 'hidden_by_staff'.
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -146,6 +147,7 @@ export default async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST, DELETE');
         return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_e) { console.warn('[venue-notes] report failed:', _e?.message || _e); }
         console.warn('[venue-notes] failed:', err?.message || err);
         return res.status(500).json({ success: false, error: 'Notes Are Unavailable Right Now' });

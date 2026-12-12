@@ -40,7 +40,7 @@ import PrintScheduleButton from '../../src/components/poker-near-me/PrintSchedul
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
-import { formatDistance } from '../../src/lib/poker-near-me/constants.mjs';
+import { formatDistance, formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -568,6 +568,7 @@ export async function getServerSideProps(context) {
 
 /* ───── Main Page Component ───── */
 export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
+  const distanceUnit = useDistanceUnit();
   const router = useRouter();
   const initialDate = useMemo(() => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(initialDateKey || '');
@@ -868,8 +869,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       }
       groups[dk].push(evt);
     }
-    return { groups, order };
+    return { groups, order, totalFiltered: filteredEvents.length };
   }, [events, dayOfWeek, visibleCount]);
+
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [dayOfWeek, eventType, gameType, searchQuery]);
 
   // Calendar grid data
   const calendarCells = useMemo(() => {
@@ -965,6 +970,31 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     searchTimeoutRef.current = setTimeout(() => setSearchQuery(val), 400);
   };
 
+  const ssrEventsJsonLd = useMemo(() => {
+    const ssrList = Array.isArray(fallbackData?.events) ? fallbackData.events.slice(0, 25) : [];
+    if (ssrList.length === 0) return EVENTS_SCHEMA;
+    const itemListNode = {
+      '@type': 'ItemList',
+      name: 'Upcoming Live Poker Events',
+      numberOfItems: ssrList.length,
+      itemListElement: ssrList
+        .filter((ev) => ev?.event_name || ev?.tournament_name || ev?.series_name)
+        .map((ev, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          item: {
+            '@type': 'SportsEvent',
+            name: ev.event_name || ev.tournament_name || ev.series_name,
+            ...(ev.event_date || ev.start_date ? { startDate: ev.event_date || ev.start_date } : {}),
+            ...(ev.venue_name ? { location: { '@type': 'Place', name: ev.venue_name } } : {}),
+            ...(Number(ev.buy_in) > 0 ? { offers: { '@type': 'Offer', price: Number(ev.buy_in), priceCurrency: 'USD' } } : {}),
+          },
+        })),
+    };
+    const baseGraph = Array.isArray(EVENTS_SCHEMA?.['@graph']) ? EVENTS_SCHEMA['@graph'] : [EVENTS_SCHEMA];
+    return { '@context': 'https://schema.org', '@graph': [...baseGraph, itemListNode] };
+  }, [fallbackData?.events]);
+
   return (
     <>
       <SEOHead
@@ -973,7 +1003,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         canonical="/hub/events-calendar"
         markdownUrl="https://smarter.poker/hub/events-calendar.md"
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Live%20Poker%20Events%20Calendar&statLabel=EVENTS&statValue=DAILY%20%2B%20SERIES"
-        jsonLd={EVENTS_SCHEMA}
+        jsonLd={ssrEventsJsonLd}
       />
       <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} onBackClick={() => {
@@ -1193,7 +1223,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 onChange={e => setDistance(e.target.value)}
                 id="ec-distance"
               >
-                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.key === 'any' ? d.label : (formatRadiusOption(Number(d.key), distanceUnit) || d.label)}</option>)}
               </select>
             </div>
           )}
@@ -1317,9 +1347,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                     </div>
                   ))}
 
-                  {visibleCount < events.length && (
+                  {visibleCount < dateGroups.totalFiltered && (
                     <button type="button" className="ec-load-more" onClick={() => setVisibleCount(v => v + 100)}>
-                      Show More ({events.length - visibleCount} Remaining)
+                      Show More ({dateGroups.totalFiltered - visibleCount} Remaining)
                     </button>
                   )}
                 </>

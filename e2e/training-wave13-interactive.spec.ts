@@ -21,16 +21,18 @@ test.describe('Training Wave 13 Interactive Surfaces & Public APIs', () => {
 
   test('/hub/training renders Consolidated 7-Workspace Navigation Dock, Auto-Pilot Curriculum, 60s Skill Placement, and JSON-LD', async ({ page }) => {
     await page.goto(`${BASE_URL}/hub/training`, { waitUntil: 'domcontentloaded' });
+    const jsonLdCount = await page.locator('script[type="application/ld+json"]').count();
+    expect(jsonLdCount).toBeGreaterThan(0);
+
+    await page.goto(`${BASE_URL}/hub/training?tab=tools`, { waitUntil: 'domcontentloaded' });
     const dock = page.locator('[data-training-workspace-dock="true"]');
     await expect(dock).toBeVisible();
     await expect(dock.locator('[data-workspace-link]')).toHaveCount(7);
 
+    await page.goto(`${BASE_URL}/hub/training?tab=plan`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-autopilot-curriculum="true"]')).toBeVisible();
     await expect(page.locator('[data-open-placement-modal="true"]')).toBeVisible();
     await expect(page.getByRole('button', { name: '60s Skill Placement', exact: true })).toBeVisible();
-
-    const jsonLdCount = await page.locator('script[type="application/ld+json"]').count();
-    expect(jsonLdCount).toBeGreaterThan(0);
   });
 
   test('/hub/training/spot-lab renders Population Exploit Nodelock Presets, Equity-CDF Curve, Range String IO, and Play Full Hand Vs. Pio', async ({ page }) => {

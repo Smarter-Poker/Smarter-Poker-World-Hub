@@ -20,9 +20,17 @@
  *                                       at most one day per Chicago date)
  *
  * Amounts here are for display; award_diamonds_v2 resolves the paid amount
- * from diamond_reward_catalog on the server.
+ * from diamond_reward_catalog on the server. All Academy action keys
+ * (`academy_*`) are pinned to flat 1x in public.award_diamonds_v2 and are
+ * never multiplied by an account's Diamond multiplier (max lifetime total:
+ * 590 Diamonds / $5.90 USD across Course 1, Course 2, and First Week).
  * ===========================================================================
  */
+
+/** Academy rewards always pay flat 1x (exempt from account Diamond multipliers). */
+export const ACADEMY_REWARD_MULTIPLIER = 1;
+/** Maximum lifetime Academy Diamonds per learner (485 Course 1 + 70 Course 2 + 35 First Week). */
+export const ACADEMY_MAX_LIFETIME_DIAMONDS = 590;
 
 import {
   ACADEMY_BONUS_REWARDS,

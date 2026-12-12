@@ -10,6 +10,14 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  await context.route(/\/api\/training\/academy\/(?:telemetry|tutor)(?:[/?#]|$)/, async (route) => {
+    await route.continue({
+      headers: {
+        ...route.request().headers(),
+        'x-academy-synthetic-test': '1',
+      },
+    });
+  });
   // The first screen is an A/B test; these specs read the Lesson screen.
   await pinAcademyEntryVariant(context, 'a');
 });

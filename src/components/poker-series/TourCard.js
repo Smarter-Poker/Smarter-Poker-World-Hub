@@ -56,7 +56,7 @@ function safeHref(url) {
     return s;
 }
 
-export default function TourCard({ 
+function TourCard({ 
     tour, 
     tourCurrentStops, 
     favorites, 
@@ -331,3 +331,5 @@ export default function TourCard({
         </>
     );
 }
+
+export default React.memo(TourCard);

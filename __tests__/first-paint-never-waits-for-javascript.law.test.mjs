@@ -104,6 +104,13 @@ test('the mobile budget observes LCP from navigation and never passes an unpaint
   assert.doesNotMatch(spec, /if \(metrics\.lcp > 0\)/, 'the LCP budget is never conditional on something having painted');
 });
 
+test('the mobile budget measures one page load at a time', () => {
+  // 2026-12-11: two workers on a 2-vCPU runner charged each route for the
+  // other worker's page (video-library 629ms and 3408ms on one commit).
+  const wf = read('.github/workflows/global-footer-e2e.yml');
+  assert.match(wf, /npx playwright test e2e\/mobile-budget\.spec\.ts --project=mobile-budget --workers=1\b/);
+});
+
 test('the budgets this law protects are unchanged', () => {
   const routes = JSON.parse(read('scripts/ci/mobile-budget.json')).routes;
   assert.deepEqual(routes['/hub/personal-assistant'], { jsKb: 850, lcpMs: 2500, converted: true });

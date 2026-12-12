@@ -76,7 +76,7 @@ import AccountingConversationIntroduction from '../../src/components/messenger/A
 import { getTheme } from '../../src/components/messenger/MessengerTheme';
 import { encodeMessageMedia, extractSharedThreadMedia, formatReplyQuote, isStructuredMessageContent, mediaThumbnailUrl, resolveUploadMedia, resolveVoiceUploadMeta, stripForwardPrefix, videoPreviewUrl } from '../../src/lib/messenger/messageMedia.mjs';
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../src/lib/messenger/mediaUpload';
-import MediaViewer from '../../src/components/messenger/MediaViewer';
+import { SignedAttachmentImage, SignedAttachmentVideo, SignedMediaViewer } from '../../src/components/messenger/SignedAttachment';
 import { messengerPreviewText } from '../../src/lib/messengerPreview.mjs';
 import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../src/lib/messengerDisplayName.mjs';
 
@@ -2595,11 +2595,15 @@ function MessengerPage() {
             const token = getAccessToken();
             const response = await authedFetch('/api/social/upload-url', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ fileName, fileSize: file.size, mimeType, folder: 'messages', prefix: actorId }),
+                // 2026-12-11 (security lane X3): a Messenger attachment is private.
+                // It goes to messenger_media under this conversation (participant
+                // policy) and the message stores its authenticated address, which
+                // every reader signs; it used to be a public social-media URL.
+                body: JSON.stringify({ fileName, fileSize: file.size, mimeType, bucket: 'messenger_media', conversationId }),
                 signal,
             });
             const upload = await response.json();
-            if (!response.ok || !upload.success || !upload.signedUrl || !upload.publicUrl) throw new Error('Upload Could Not Be Started');
+            if (!response.ok || !upload.success || !upload.signedUrl || !upload.storedUrl) throw new Error('Upload Could Not Be Started');
             if (!sameAccount()) return { ok: false, aborted: true };
             await uploadFileWithProgress(file, upload, {
                 kind,
@@ -2610,7 +2614,7 @@ function MessengerPage() {
                 timeoutMs,
             });
             if (!sameAccount()) return { ok: false, aborted: true };
-            const sendContent = contentForUrl(upload.publicUrl);
+            const sendContent = contentForUrl(upload.storedUrl);
             if (!sendContent) throw new Error('Upload Produced An Unusable Address');
             let recorded = false;
             await queueMessengerSend(sendContent, {
@@ -4287,8 +4291,9 @@ function MessengerPage() {
                                                                         display: 'block',
                                                                     }}
                                                                 >
-                                                                    <video
-                                                                        src={videoPreviewUrl(item.url) || item.url}
+                                                                    <SignedAttachmentVideo
+                                                                        url={item.url}
+                                                                        transform={src => videoPreviewUrl(src) || src}
                                                                         muted
                                                                         playsInline
                                                                         preload="metadata"
@@ -4323,8 +4328,9 @@ function MessengerPage() {
                                                                         display: 'block',
                                                                     }}
                                                                 >
-                                                                    <img
-                                                                        src={mediaThumbnailUrl(item.url, { kind: item.kind, width: 320, quality: 72 }) || item.url}
+                                                                    <SignedAttachmentImage
+                                                                        url={item.url}
+                                                                        transform={src => mediaThumbnailUrl(src, { kind: item.kind, width: 320, quality: 72 }) || src}
                                                                         alt={item.caption || (item.kind === 'gif' ? 'Shared GIF' : 'Shared Photo')}
                                                                         loading="lazy"
                                                                         decoding="async"
@@ -4340,7 +4346,7 @@ function MessengerPage() {
                                     );
                                 })()}
                                 {galleryViewerItem && (
-                                    <MediaViewer
+                                    <SignedMediaViewer
                                         url={galleryViewerItem.url}
                                         kind={galleryViewerItem.kind}
                                         label={galleryViewerItem.label}

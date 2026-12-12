@@ -47,6 +47,11 @@ import {
   summarizeAcademyMilestones,
 } from '../src/lib/academy/certificateStats.mjs';
 import { loadCertificateDetails } from '../src/lib/academy/certificateDetails.server.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -77,6 +82,7 @@ function loadAdminApi(overrides = {}) {
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
     if (spec.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {} } };
     if (spec.includes('apiErrorHandler')) return { reportApiError: () => {} };
+    if (isServiceRoleKeySpecifier(spec)) return SERVICE_ROLE_KEY_DOUBLE;
     throw new Error(`unexpected import ${spec}`);
   };
   new vm.Script(`(function(exports, require, module){\n${out}\n})`, { filename: absPath })
@@ -567,7 +573,7 @@ test('OpenGraph diploma prints only server-verified counts, and none when the re
   const og = read('pages/api/og/academy-certificate.js');
   assert.match(og, /fetchVerifiedCertificateStats\(url\.origin, code, \{ fetchFn: globalThis\.fetch \}\)/);
   assert.match(og, /verified\?\.recipientName \|\| url\.searchParams\.get\('name'\)/);
-  for (const label of ['COURSES PASSED', 'PERFECT EXAMS', 'ACADEMY DIAMONDS']) assert.ok(og.includes(label), label);
+  for (const label of ['Courses Passed', 'Perfect Exams', 'Academy Diamonds']) assert.ok(og.includes(label), label);
   assert.doesNotMatch(og, /[–—]/);
 });
 

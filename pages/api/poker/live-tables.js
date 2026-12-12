@@ -22,6 +22,7 @@
  *   ?search=term      — Search venue names (fuzzy ilike)
  *   ?list=true        — Return venue name list only (for search dropdown)
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import {
   matchesCanonicalGameFilter,
@@ -66,7 +67,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/live-tables');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -167,9 +168,9 @@ function parseBoundingBox(raw) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET') {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('Allow', 'GET');
+    res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -233,6 +234,7 @@ export default async function handler(req, res) {
 
       if (error) {
         console.warn('Live tables list error:', error);
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(500).json({ error: 'Database query failed' });
       }
       if (truncated) {
@@ -325,7 +327,7 @@ export default async function handler(req, res) {
     const buildQuery = () => {
       let q = supabase
         .from('venue_live_tables')
-        .select('*')
+        .select('id, bravo_slug, venue_name, game_name, tables_running, players_waiting, scrape_timestamp, scrape_batch_id, source, data_quality, observation_kind, buyin_range, runs_schedule')
         .gte('scrape_timestamp', cutoffIso)
         .lte('scrape_timestamp', responseNowIso)
         .order('scrape_timestamp', { ascending: false })
@@ -345,7 +347,8 @@ export default async function handler(req, res) {
 
     if (error) {
       console.warn('Live tables query error:', error);
-      return res.status(500).json({ error: 'Database query failed' });
+      res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(500).json({ error: 'Database query failed' });
     }
     if (truncated) {
       res.setHeader('Cache-Control', 'no-store');
@@ -1029,8 +1032,10 @@ export default async function handler(req, res) {
       }
       return res.status(200).json(livePayload);
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Live tables API error:', err);
+    if (!res.headersSent) res.setHeader('Cache-Control', 'private, no-store');
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

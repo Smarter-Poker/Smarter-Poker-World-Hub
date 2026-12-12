@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import SEOHead from '../../../src/components/seo/SEOHead';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
@@ -11,6 +12,46 @@ import TrainingPageHead from '../../../src/components/training/TrainingPageHead'
 import s from '../../../src/styles/training/training-play.module.css';
 import { supabase } from '../../../src/lib/supabase';
 const PRACTICE_ROUTE = '/hub/training/arena/mtt-015?level=1&source=pvp-lobby';
+
+const PVP_LOBBY_FAQS = Object.freeze([
+  {
+    question: 'How Do Ranked PvP GTO Duels Work On Smarter.Poker?',
+    answer:
+      'Both Players Receive The Exact Same Locked Sequence Of Solver-Verified Poker Spots Across NLHE, PLO4, PLO5, PLO6, Or PLO8. Every Action Is Graded By The Server Against Audited Frequencies, And The Player With Lower Cumulative EV Loss Wins The Match.',
+  },
+  {
+    question: 'How Are Elo Ratings And Season Divisions Calculated?',
+    answer:
+      'Live Blitz Matches Update Each Player Using Standard K=32 Elo Rating Math Against Real Human Opponents. Players Climb Six Divisions From Bronze (Under 1,100 Elo) Through Silver, Gold, Platinum, Diamond, And Apex At 1,800+ Elo.',
+  },
+  {
+    question: 'What Prevents Stalling In 8-Player Blitz Brackets And Live Duels?',
+    answer:
+      'Every Active Blitz Match Runs A Server-Enforced 10-Minute Anti-Stall Match Clock And Per-Hand Shot Clock With Auto-Pair Matchmaking And Instant Rematch Support. Matches Are 100% Free With Zero Real-Money Gambling.',
+  },
+]);
+
+const PVP_LOBBY_SCHEMA = hubProductSchema({
+  path: '/hub/training/pvp-lobby',
+  name: 'Smarter.Poker PvP GTO Poker Arena And Ranked Blitz Duels',
+  description:
+    'Compete In Free Ranked Heads-Up GTO Duels And 8-Player Blitz Brackets With Real Elo Ratings, Anti-Stall Clocks, And Verified Solver Grading On Smarter.Poker.',
+  applicationCategory: 'GameApplication',
+  applicationSubCategory: 'Poker',
+  trail: [
+    ['Hub', '/hub'],
+    ['GTO Training', '/hub/training'],
+    ['PvP GTO Arena', '/hub/training/pvp-lobby'],
+  ],
+  featureList: [
+    'Free Ranked Heads-Up GTO Duels With Locked Identical Hand Cohorts',
+    '8-Player Blitz Elimination Brackets And Auto-Pair Matchmaking Queue',
+    'Live Elo K=32 Rating Divisions From Bronze To Apex',
+    'Anti-Stall Match Clocks And Per-Hand Shot Clocks',
+    'Cryptographically Signed Async Duels And Side-By-Side EV-Loss Spot Replays',
+  ],
+  faqs: PVP_LOBBY_FAQS,
+});
 
 const SEASON_DIVISIONS = Object.freeze([
   { id: 'bronze', label: 'Bronze', minElo: 0, rangeLabel: 'Under 1,100 Elo', accent: '#94a3b8' },
@@ -38,6 +79,7 @@ const capabilityRows = [
   ['Realtime Match Progress Sync', 'Live'],
   ['Signed Async Duels', 'Live'],
   ['Auto-Queue Matchmaking', 'Room Code / Invite'],
+  ['Auto-Pair Matchmaking Queue', 'Live'],
 ];
 
 const duelArenas = [
@@ -67,13 +109,6 @@ const duelArenas = [
   },
 ];
 
-/**
- * Until a server-authoritative realtime match service exists, this page must
- * not manufacture a queue, scores, opponents, ratings, prizes, or match
- * history. Signed asynchronous duels bind two players to the exact same
- * server-selected question cohort and grade both attempts from server-owned
- * training_answers receipts.
- */
 export default function PvPLobbyPage() {
   const router = useRouter();
   const [selectedGameId, setSelectedGameId] = useState('mtt-015');
@@ -88,10 +123,99 @@ export default function PvPLobbyPage() {
   const [blitzLoading, setBlitzLoading] = useState(true);
   const [blitzBusy, setBlitzBusy] = useState(false);
   const [blitzMsg, setBlitzMsg] = useState('');
+  const [autoQueueing, setAutoQueueing] = useState(false);
+  const [replayMatch, setReplayMatch] = useState(null);
+  const [replayScoreboard, setReplayScoreboard] = useState(null);
+  const [replayLoading, setReplayLoading] = useState(false);
+  const [replayError, setReplayError] = useState('');
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const hostedRoomCodeRef = useRef('');
   const viewerUserIdRef = useRef('');
   const launchedRoomsRef = useRef(new Set());
   const scoreboardAbortRef = useRef(null);
+  const replayAbortRef = useRef(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNowMs(Date.now()), 1000);
+    return () => {
+      window.clearInterval(timer);
+      if (replayAbortRef.current) replayAbortRef.current.abort();
+    };
+  }, []);
+
+  const formatMatchClockRemaining = (createdAtIso) => {
+    const createdMs = createdAtIso ? Date.parse(createdAtIso) : NaN;
+    if (!Number.isFinite(createdMs)) return '10:00';
+    const remainingMs = Math.max(0, 10 * 60 * 1000 - (clockNowMs - createdMs));
+    const mins = Math.floor(remainingMs / 60000);
+    const secs = Math.floor((remainingMs % 60000) / 1000);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const handleAutoPairQueue = async () => {
+    if (!getAccessToken()) {
+      setBlitzMsg('Sign In Required To Enter The Auto-Pair Matchmaking Queue.');
+      return;
+    }
+    setAutoQueueing(true);
+    setBlitzBusy(true);
+    setBlitzMsg('Scanning Open Blitz Rooms For An Immediate Match...');
+    try {
+      const viewerId = blitzState.viewerRating?.user_id || viewerUserIdRef.current || '';
+      const joinableRooms = (blitzState.openRooms || []).filter(
+        (rm) => rm?.match_code && (!viewerId || rm.challenger_id !== viewerId),
+      );
+      const exactFormatRoom = joinableRooms.find((rm) => rm.game_id === selectedGameId);
+      const targetRoom = exactFormatRoom || joinableRooms[0] || null;
+      if (targetRoom) {
+        await handleJoinBlitzRoom(targetRoom.match_code);
+      } else {
+        await handleCreateBlitzRoom(selectedGameId || 'mtt-015', 10, 15);
+      }
+    } finally {
+      setAutoQueueing(false);
+      setBlitzBusy(false);
+    }
+  };
+
+  const handleOpenPostMatchReplay = async (match) => {
+    if (!match) return;
+    setReplayMatch(match);
+    setReplayScoreboard(null);
+    setReplayError('');
+    if (!match.duel_token) {
+      setReplayError('Detailed Spot Receipts Are Not Attached To This Legacy Match.');
+      return;
+    }
+    if (!getAccessToken()) {
+      setReplayError('Sign In Required To Inspect Side-By-Side EV-Loss Spot Replays.');
+      return;
+    }
+    if (replayAbortRef.current) replayAbortRef.current.abort();
+    const ctrl = new AbortController();
+    replayAbortRef.current = ctrl;
+    setReplayLoading(true);
+    try {
+      const res = await authedFetch(
+        `/api/training/tool-records?toolId=async-duel&duelToken=${encodeURIComponent(match.duel_token)}`,
+        { signal: ctrl.signal },
+      );
+      if (ctrl.signal.aborted) return;
+      const json = await res.json().catch(() => null);
+      if (ctrl.signal.aborted) return;
+      if (res.ok && json?.success && json.duelScoreboard) {
+        setReplayScoreboard(json.duelScoreboard);
+      } else {
+        setReplayError(json?.error || 'Could Not Load Verified Side-By-Side EV-Loss Spots For This Match.');
+      }
+    } catch (err) {
+      if (!ctrl.signal.aborted && err?.name !== 'AbortError') {
+        setReplayError('Unable To Reach The Match Replay Service Right Now.');
+      }
+    } finally {
+      if (!ctrl.signal.aborted) setReplayLoading(false);
+    }
+  };
 
   const launchActiveBlitzRoom = (room) => {
     if (!room?.match_code || !room?.game_id) return;
@@ -361,11 +485,12 @@ export default function PvPLobbyPage() {
 
   return (
     <>
-      <Head>
-        <title>PvP Lobby | Smarter.Poker Training</title>
-        <meta name="description" content="Competitive training status and verified heads-up practice." />
-        <meta name="robots" content="noindex, nofollow" />
-      </Head>
+      <SEOHead
+        title="Free PvP GTO Arena And Ranked Blitz Duels"
+        description="Compete In Free Ranked Heads-Up GTO Duels And 8-Player Blitz Brackets With Real Elo Ratings, Anti-Stall Clocks, And Verified Solver Grading On Smarter.Poker."
+        canonical="/hub/training/pvp-lobby"
+        jsonLd={PVP_LOBBY_SCHEMA}
+      />
       <UniversalHeader pageDepth={2} />
       <div className={s.shell}>
         <main className={s.page}>
@@ -374,7 +499,7 @@ export default function PvPLobbyPage() {
           <section className={`sd-panel ${s.panel}`} aria-labelledby="pvp-status-title">
             <p className={s.tag}><span className={s.dot} aria-hidden />Competitive Service Status</p>
             <h2 id="pvp-status-title" className={s.sectionTitle}>Live Matchmaking Status</h2>
-            <p className={s.copy}>Ranked Elo Ratings, Blitz Match Rooms, Signed Async Duels, And Realtime Room Sync Are Backed By Verified Production Tables. Auto-Queue Random Matchmaking Is Room-Code / Invite Only With Zero Simulated Opponents Or Invented Scores.</p>
+            <p className={s.copy}>Ranked Elo Ratings, Blitz Match Rooms, Auto-Pair Matchmaking Queue, Signed Async Duels, And Realtime Room Sync Are Backed By Verified Production Tables With Zero Simulated Opponents Or Invented Scores.</p>
             <div className={s.metrics2}>
               {capabilityRows.map(([label, value]) => (
                 <div key={label} className={`sd-metric ${s.metric} ${s.metricLeft}`}>
@@ -763,14 +888,39 @@ export default function PvPLobbyPage() {
                     : 'Host Or Join A 10-Hand 15-Second Shot-Clock Match Room Backed By Ranked Elo.'}
                 </p>
               </div>
-              <button
-                type="button"
-                className="sd-button sd-primary"
-                disabled={blitzBusy}
-                onClick={handleCreateBlitzRoom}
-              >
-                {blitzBusy ? 'Opening...' : 'Host Ranked Blitz Room'}
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span
+                  data-pvp-anti-stall-clock="true"
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(15, 23, 42, 0.82)',
+                    border: '1px solid rgba(0, 212, 255, 0.35)',
+                    color: '#38BDF8',
+                  }}
+                >
+                  10 Min Match Clock · Anti-Stall Forfeit
+                </span>
+                <button
+                  type="button"
+                  className="sd-button sd-primary"
+                  data-pvp-auto-match="true"
+                  disabled={blitzBusy || autoQueueing}
+                  onClick={handleAutoPairQueue}
+                >
+                  {autoQueueing ? 'Pairing Opponent...' : 'Auto-Pair Matchmaking Queue'}
+                </button>
+                <button
+                  type="button"
+                  className="sd-button"
+                  disabled={blitzBusy}
+                  onClick={() => handleCreateBlitzRoom()}
+                >
+                  {blitzBusy ? 'Opening...' : 'Host Ranked Blitz Room'}
+                </button>
+              </div>
             </div>
             {blitzMsg && <p className={s.copy}>{blitzMsg}</p>}
             {blitzLoading ? (
@@ -794,7 +944,7 @@ export default function PvPLobbyPage() {
                   return (
                     <div key={rm.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(134,218,255,0.22)' }}>
                       <span>
-                        <strong>{rm.match_code}</strong> · {rm.game_id} · {countLabel(rm.hand_count, 'Hand')} · {rm.shot_clock_sec}s Clock
+                        <strong>{rm.match_code}</strong> · {rm.game_id} · {countLabel(rm.hand_count, 'Hand')} · {rm.shot_clock_sec}s Clock · Match Clock {formatMatchClockRemaining(rm.created_at)}
                       </span>
                       {isOwnRoom ? (
                         <button type="button" className="sd-button" disabled={blitzBusy} onClick={() => handleCancelBlitzRoom(rm.match_code)}>
@@ -846,21 +996,115 @@ export default function PvPLobbyPage() {
                               {won ? 'Victory' : drew ? 'Draw' : 'Defeat'}
                             </span>
                           </span>
-                          <button
-                            type="button"
-                            className="sd-button sd-primary"
-                            data-blitz-instant-rematch="true"
-                            disabled={blitzBusy}
-                            onClick={() => handleCreateBlitzRoom(match.game_id, match.hand_count, match.shot_clock_sec)}
-                          >
-                            Instant Rematch
-                          </button>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              className="sd-button"
+                              data-open-pvp-replay={match.match_code}
+                              onClick={() => handleOpenPostMatchReplay(match)}
+                            >
+                              EV-Loss Spot Replay
+                            </button>
+                            <button
+                              type="button"
+                              className="sd-button sd-primary"
+                              data-blitz-instant-rematch="true"
+                              disabled={blitzBusy}
+                              onClick={() => handleCreateBlitzRoom(match.game_id, match.hand_count, match.shot_clock_sec)}
+                            >
+                              Instant Rematch
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
                 </div>
               </div>
             )}
+
+            {/* Post-Match Side-By-Side EV-Loss Spot Replay Drawer */}
+            <div
+              data-pvp-postmatch-replay="true"
+              style={{
+                marginTop: 14,
+                padding: '12px 14px',
+                borderRadius: 8,
+                background: 'rgba(15, 23, 42, 0.84)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div>
+                  <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                    Post-Match Side-By-Side EV-Loss Spot Replay
+                  </strong>
+                  <p className={s.small} style={{ margin: '2px 0 0' }}>
+                    {replayMatch
+                      ? `Match ${replayMatch.match_code} · ${replayMatch.game_id} · Score ${replayMatch.challenger_score ?? '-'} Vs ${replayMatch.opponent_score ?? '-'}`
+                      : 'Select Any Completed Blitz Match Above To Inspect Hand-By-Hand EV Loss Against Your Opponent.'}
+                  </p>
+                </div>
+                {replayMatch && (
+                  <button
+                    type="button"
+                    className="sd-button"
+                    onClick={() => {
+                      setReplayMatch(null);
+                      setReplayScoreboard(null);
+                      setReplayError('');
+                    }}
+                  >
+                    Close Drawer
+                  </button>
+                )}
+              </div>
+
+              {replayLoading && (
+                <p className={s.small} role="status">Loading Verified EV-Loss Spot Receipts...</p>
+              )}
+              {replayError && (
+                <p className={s.small} style={{ color: '#EF4444' }} role="alert">{replayError}</p>
+              )}
+              {replayScoreboard && (
+                <div className={s.tableWrap}>
+                  <table className={s.table}>
+                    <thead>
+                      <tr>
+                        <th>Spot</th>
+                        <th>{replayScoreboard.challenger?.name || 'Challenger'} EV Loss</th>
+                        <th>{replayScoreboard.opponent?.name || 'Opponent'} EV Loss</th>
+                        <th>Edge</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Array.from({ length: Number(replayScoreboard.handsCount || replayScoreboard.targetHands || 10) }, (_, idx) => {
+                        const cGrade = replayScoreboard.challenger?.grades?.[idx] || null;
+                        const oGrade = replayScoreboard.opponent?.grades?.[idx] || null;
+                        const cEv = Number.isFinite(Number(cGrade?.evLoss)) ? Number(cGrade.evLoss) : null;
+                        const oEv = Number.isFinite(Number(oGrade?.evLoss)) ? Number(oGrade.evLoss) : null;
+                        const edge = cEv !== null && oEv !== null
+                          ? (cEv < oEv ? 'Challenger' : oEv < cEv ? 'Opponent' : 'Even')
+                          : (cGrade?.isCorrect && !oGrade?.isCorrect ? 'Challenger' : oGrade?.isCorrect && !cGrade?.isCorrect ? 'Opponent' : 'Even');
+                        return (
+                          <tr key={`replay-spot-${idx + 1}`}>
+                            <td className={s.ice}>#{idx + 1}</td>
+                            <td style={{ color: cGrade?.isCorrect ? '#22C55E' : '#EF4444' }}>
+                              {cEv !== null ? `-${cEv.toFixed(2)} BB` : (cGrade?.isCorrect ? '0.00 BB' : 'N/A')}
+                            </td>
+                            <td style={{ color: oGrade?.isCorrect ? '#22C55E' : '#EF4444' }}>
+                              {oEv !== null ? `-${oEv.toFixed(2)} BB` : (oGrade?.isCorrect ? '0.00 BB' : 'N/A')}
+                            </td>
+                            <td className={s.ice}>{edge}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
 
             {blitzState.leaderboard.length > 0 && (
               <div style={{ marginTop: 12 }}>
@@ -875,6 +1119,76 @@ export default function PvPLobbyPage() {
                 </div>
               </div>
             )}
+          </section>
+
+          <section
+            data-pvp-seo-guide="true"
+            className={`sd-panel ${s.panel}`}
+            aria-labelledby="pvp-guide-title"
+          >
+            <p className={s.eyebrow}>Competitive GTO Methodology</p>
+            <h2 id="pvp-guide-title" className={s.sectionTitle}>
+              Ranked PvP GTO Duels, 8-Player Blitz Brackets, And Elo Divisions
+            </h2>
+            <p className={s.copy}>
+              The Smarter.Poker PvP GTO Arena Turns Solitary Solver Study Into Head-To-Head Competitive Skill Testing With Zero Real-Money Gambling. Both Players Play The Exact Same Locked Sequence Of Verified Spots Across Heads-Up Tournaments, 6-Max 3-Bet Pots, Final Table ICM Nodes, And Hyper-Turbo Openers In NLHE, PLO4, PLO5, PLO6, Or PLO8.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 13, color: '#38BDF8', fontWeight: 700 }}>Ranked PvP GTO Duels</h3>
+                <p className={s.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                  Mint Cryptographically Signed Async Challenge Tokens Or Enter Live Auto-Pair Matchmaking. Every Spot Is Graded On The Server With Side-By-Side EV-Loss Receipts And One-Tap Instant Rematches.
+                </p>
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 13, color: '#38BDF8', fontWeight: 700 }}>8-Player Blitz Brackets &amp; Clocks</h3>
+                <p className={s.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                  Compete In Fast Elimination Brackets Governed By A Server-Enforced 10-Minute Anti-Stall Match Clock And Per-Hand Shot Clocks So Every Decision Simulates Real Table Pressure.
+                </p>
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 13, color: '#38BDF8', fontWeight: 700 }}>Elo K=32 Rating Divisions</h3>
+                <p className={s.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                  Verified Match Results Update Your Seasonal Elo Rating Using K=32 Adjustments Across Six Divisions: Bronze (Under 1,100), Silver (1,100), Gold (1,250), Platinum (1,400), Diamond (1,600), And Apex (1,800+).
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 14, color: '#E4E6EB', fontWeight: 700 }}>
+                Frequently Asked Questions
+              </h3>
+              {PVP_LOBBY_FAQS.map((faq) => (
+                <details
+                  key={faq.question}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.65)',
+                    border: '1px solid rgba(56, 189, 248, 0.2)',
+                  }}
+                >
+                  <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#E4E6EB' }}>
+                    {faq.question}
+                  </summary>
+                  <p className={s.small} style={{ margin: '8px 0 0', color: '#94a3b8', lineHeight: 1.55 }}>
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+              <Link href="/hub/training" className={`sd-button ${s.button}`}>
+                Explore All 107 GTO Training Games
+              </Link>
+              <Link href="/hub/training/daily-challenge" className={`sd-button ${s.button}`}>
+                Play Daily GTO Hand Challenge
+              </Link>
+              <Link href="/compare/best-free-gto-wizard-alternatives" className={`sd-button ${s.button}`}>
+                Compare Free GTO Wizard Alternatives
+              </Link>
+            </div>
           </section>
         </main>
       </div>

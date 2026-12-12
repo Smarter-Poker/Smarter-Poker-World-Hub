@@ -70,8 +70,22 @@ export default function LiveActivityFeed({ currentUser }) {
 
     // Refresh every 60s
     useEffect(() => {
-        const id = setInterval(fetchSessions, 60000);
-        return () => clearInterval(id);
+        const id = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            fetchSessions();
+        }, 60000);
+        const handleVisibilityChange = () => {
+            if (typeof document !== 'undefined' && !document.hidden) fetchSessions();
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+        return () => {
+            clearInterval(id);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            }
+        };
     }, [fetchSessions]);
 
     // Elapsed time ticker

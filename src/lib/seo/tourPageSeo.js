@@ -112,7 +112,7 @@ export function tourStopSchema(stops, { tourName = 'Smarter.Poker', tourUrl = 'h
       name,
       description: `${name} Poker Tour Stop Hosted At ${venueName} (${place}). View Dates And Series Details On Smarter.Poker.`,
       url: tourUrl,
-      image: DEFAULT_EVENT_IMAGE,
+      image: `https://smarter.poker/api/og/tool-card?tool=tours&title=${encodeURIComponent(name)}&statLabel=TOUR%20STOP`,
       startDate: start,
       ...(end ? { endDate: end } : {}),
       eventStatus: 'https://schema.org/EventScheduled',
@@ -202,7 +202,7 @@ export function tourSchema({ code, name, type, website, stops }) {
       alternateName: safeCode,
       description: tourDescription({ code, name, type }),
       sport: 'Poker',
-      image: `${site}/images/og-default.png`,
+      image: `${site}/api/og/tool-card?tool=tours&title=${encodeURIComponent(label)}&statLabel=POKER%20TOUR`,
       ...(website ? { url: website } : {}),
     },
     {

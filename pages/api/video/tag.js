@@ -9,6 +9,7 @@
  * Body: { videoId, title, source, type, duration }
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
@@ -17,7 +18,7 @@ let _supabaseAdmin = null;
 function getSupabase() {
     if (!_supabaseAdmin) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('video/tag');
         _supabaseAdmin = createClient(url, key);
     }
     return _supabaseAdmin;
@@ -177,6 +178,7 @@ export default async function handler(req, res) {
 
             return res.status(200).json({ videoId, tags, count: tags.length });
         } catch (err) {
+            if (sendServiceKeyMissing(res, err)) return;
             console.error('[video/tag] Single tag error:', err.message);
             return res.status(500).json({ error: err.message });
         }
@@ -240,6 +242,7 @@ export default async function handler(req, res) {
                 remaining: Math.max(0, untagged.length - succeeded),
             });
         } catch (err) {
+            if (sendServiceKeyMissing(res, err)) return;
             console.error('[video/tag] Batch backfill error:', err.message);
             return res.status(500).json({ error: err.message });
         }

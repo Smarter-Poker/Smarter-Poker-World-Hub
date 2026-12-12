@@ -7,22 +7,77 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  QUESTION_MAX_CHARS, buildTopQuestionsByPage, logPageQuestion, pageQuestionRow, queuePageQuestionLog, scrubQuestionText,
+  PAGE_QUESTION_RETENTION_DAYS, QUESTION_MAX_CHARS, buildTopQuestionsByPage, logPageQuestion,
+  pageQuestionRow, pruneOldPageQuestions, queuePageQuestionLog, scrubQuestionText,
 } from '../src/lib/academy/pageQuestionLog.server.mjs';
 import { answerKindFor, buildBeginnerAnswer } from '../src/lib/academy/academyEngine.server.js';
 import { describeReaderPage } from '../src/lib/academy/academyFunnelReport.server.mjs';
 
-test('question text loses emails, phone numbers and links, and keeps poker numbers', () => {
+test('question text loses emails, @handles, phone numbers and links, and keeps poker numbers', () => {
   assert.equal(scrubQuestionText('email me at jo.smith+poker@example.co.uk please'), 'email me at [email] please');
+  assert.equal(scrubQuestionText('ask @phil_ivey or @john.doe about river bets.'), 'ask [handle] or [handle] about river bets.');
+  assert.equal(scrubQuestionText('dm (@alex-99) or mail foo@bar.com and see https://x.com/@coach'), 'dm ([handle]) or mail [email] and see [link]');
   assert.equal(scrubQuestionText('call 555-123-4567 or (555) 123 4567'), 'call [number] or [number]');
   assert.equal(scrubQuestionText('my number is +44 20 7946 0958'), 'my number is [number]');
   assert.equal(scrubQuestionText('text 5551234567'), 'text [number]');
   assert.equal(scrubQuestionText('see https://example.com/x and www.example.org'), 'see [link] and [link]');
   assert.equal(scrubQuestionText('Is 3,000 / 200 = 15 buy-ins at 1/2 or 2/5?'), 'Is 3,000 / 200 = 15 buy-ins at 1/2 or 2/5?');
+  assert.equal(scrubQuestionText('play $1/$2 @ 100bb with AKs'), 'play $1/$2 @ 100bb with AKs');
   assert.equal(scrubQuestionText('why 2000 100 and 60 chips'), 'why 2000 100 and 60 chips');
   assert.equal(scrubQuestionText('  two\n\tlines  '), 'two lines');
   const long = scrubQuestionText('why '.repeat(100));
   assert.ok(long.length <= QUESTION_MAX_CHARS && long.endsWith('…'));
+});
+
+test('pruneOldPageQuestions deletes only rows older than the retention window in bounded chunks', async () => {
+  assert.equal(PAGE_QUESTION_RETENTION_DAYS, 90);
+  const now = Date.parse('2026-12-12T00:00:00Z');
+  const rows = [
+    { id: 1, created_at: '2026-08-01T00:00:00Z' },
+    { id: 2, created_at: '2026-09-12T23:59:59Z' },
+    { id: 3, created_at: '2026-09-13T00:00:00Z' },
+    { id: 4, created_at: '2026-12-11T00:00:00Z' },
+  ];
+  const deletedIds = [];
+  const fakeSb = {
+    from(table) {
+      assert.equal(table, 'academy_page_questions');
+      let op = 'select';
+      let cutoff = null;
+      let limitN = null;
+      let inIds = null;
+      const run = async () => {
+        if (op === 'select') {
+          const matched = rows.filter((r) => r.created_at < cutoff).slice(0, limitN);
+          return { data: matched.map((r) => ({ id: r.id })), error: null };
+        }
+        const removed = [];
+        for (let i = rows.length - 1; i >= 0; i -= 1) {
+          if (inIds.includes(rows[i].id)) {
+            removed.push({ id: rows[i].id });
+            deletedIds.push(rows[i].id);
+            rows.splice(i, 1);
+          }
+        }
+        return { data: removed, error: null };
+      };
+      const api = {
+        select: () => api,
+        delete: () => { op = 'delete'; return api; },
+        lt: (_col, val) => { cutoff = val; return api; },
+        order: () => api,
+        limit: (n) => { limitN = n; return api; },
+        in: (_col, list) => { inIds = list; return api; },
+        then: (res, rej) => run().then(res, rej),
+      };
+      return api;
+    },
+  };
+  const result = await pruneOldPageQuestions(fakeSb, { now });
+  assert.equal(result.ok, true);
+  assert.equal(result.deleted, 2);
+  assert.deepEqual(deletedIds.sort(), [1, 2]);
+  assert.deepEqual(rows.map((r) => r.id), [3, 4]);
 });
 
 test('a stored row has only the page, the scrubbed question and the answer kind', () => {

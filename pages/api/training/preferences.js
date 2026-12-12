@@ -1,0 +1,146 @@
+/**
+ * GET / PUT /api/training/preferences
+ * -----------------------------------------------------------------------------
+ * Server-persisted Training Arena user preferences stored in
+ * `public.training_tool_records` (`tool_id = 'arena-preferences'`,
+ * `record_type = 'preferences'`, `record_key = 'default'`).
+ */
+
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { normalizeUserPreferences } from '../../../src/lib/training/wave16Core.mjs';
+
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '8kb',
+    },
+  },
+};
+
+const TOOL_ID = 'arena-preferences';
+const RECORD_TYPE = 'preferences';
+const RECORD_KEY = 'default';
+const MAX_PAYLOAD_BYTES = 8192;
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error('Supabase server credentials are not configured');
+    _supabase = createClient(url, key);
+  }
+  return _supabase;
+}
+
+export default async function handler(req, res) {
+  withTiming(res);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Vary', 'Authorization');
+
+  if (req.method !== 'GET' && req.method !== 'PUT') {
+    res.setHeader('Allow', 'GET, PUT');
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+
+  const limitGroup = req.method === 'GET' ? LIMITS.read : LIMITS.write;
+  if (!applyRateLimit(req, res, limitGroup)) return;
+
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Auth required' });
+  }
+
+  try {
+    const supabase = getSupabase();
+    const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, supabase);
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+    }
+    if (authError || !user?.id) {
+      return res.status(401).json({ success: false, error: 'Invalid token' });
+    }
+
+    if (req.method === 'GET') {
+      const { data: row, error } = await supabase
+        .from('training_tool_records')
+        .select('id, data, updated_at')
+        .eq('user_id', user.id)
+        .eq('tool_id', TOOL_ID)
+        .eq('record_type', RECORD_TYPE)
+        .eq('record_key', RECORD_KEY)
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[TrainingPreferences] Read failed:', error.message);
+        return res.status(503).json({ success: false, error: 'Unable to load training preferences' });
+      }
+
+      const preferences = normalizeUserPreferences(row?.data || {});
+      return res.status(200).json({
+        success: true,
+        preferences,
+        updatedAt: row?.updated_at || null,
+      });
+    }
+
+    // PUT
+    const rawBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? (req.body.preferences && typeof req.body.preferences === 'object' && !Array.isArray(req.body.preferences)
+        ? req.body.preferences
+        : req.body)
+      : null;
+
+    if (!rawBody) {
+      return res.status(400).json({ success: false, error: 'Preferences payload must be a JSON object' });
+    }
+
+    const serializedSize = Buffer.byteLength(JSON.stringify(rawBody), 'utf8');
+    if (serializedSize > MAX_PAYLOAD_BYTES) {
+      return res.status(413).json({ success: false, error: 'Preferences payload exceeds 8KB limit' });
+    }
+
+    const preferences = normalizeUserPreferences(rawBody);
+    const now = new Date().toISOString();
+
+    const { data: saved, error: upsertError } = await supabase
+      .from('training_tool_records')
+      .upsert(
+        {
+          user_id: user.id,
+          tool_id: TOOL_ID,
+          record_type: RECORD_TYPE,
+          record_key: RECORD_KEY,
+          data: preferences,
+          updated_at: now,
+        },
+        { onConflict: 'user_id,tool_id,record_key' },
+      )
+      .select('id, data, updated_at')
+      .maybeSingle();
+
+    if (upsertError) {
+      console.warn('[TrainingPreferences] Write failed:', upsertError.message);
+      return res.status(503).json({ success: false, error: 'Unable to save training preferences' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      preferences: normalizeUserPreferences(saved?.data || preferences),
+      updatedAt: saved?.updated_at || now,
+    });
+  } catch (err) {
+    try { reportApiError(err, req); } catch (_reportErr) {
+      console.warn('[TrainingPreferences] Error reporting failed:', _reportErr?.message || _reportErr);
+    }
+    console.warn('[TrainingPreferences] Unhandled error:', err?.message || err);
+    if (!res.headersSent) {
+      return res.status(500).json({ success: false, error: 'Training preferences request failed' });
+    }
+    return undefined;
+  }
+}

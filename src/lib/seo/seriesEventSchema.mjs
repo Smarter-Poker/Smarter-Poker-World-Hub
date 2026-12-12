@@ -180,7 +180,8 @@ export function buildSeriesSubEventSchema(
     const buyIn = parsePositiveNumber(item.buy_in ?? item.buyin);
     const seriesName = typeof series.name === 'string' ? series.name.trim() : '';
     const placeLabel = composePlaceLabel(series);
-    const rawImage = series.logoUrl || series.logo_url || `${cleanSite}/images/og-default.png`;
+    const dynamicSeriesOg = `${cleanSite}/api/og/series-card?name=${encodeURIComponent(seriesName || name || 'Poker Series')}`;
+    const rawImage = series.logoUrl || series.logo_url || dynamicSeriesOg;
     const eventImage = /^https?:\/\//i.test(String(rawImage))
       ? String(rawImage)
       : (String(rawImage).startsWith('/') ? `${cleanSite}${rawImage}` : DEFAULT_EVENT_IMAGE);

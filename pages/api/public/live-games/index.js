@@ -226,6 +226,22 @@ async function handlePost(req, res) {
             });
         }
 
+        // stakes, notes and game_quality are published with the game. They
+        // must be text; anything else is refused before it reaches the report
+        // function, and text is cut to a fixed length (never refused for it).
+        const isBlank = (value) => value === undefined || value === null || value === '';
+        if (typeof stakes !== 'string'
+            || (!isBlank(notes) && typeof notes !== 'string')
+            || (!isBlank(game_quality) && typeof game_quality !== 'string')) {
+            return res.status(400).json({
+                success: false,
+                error: 'stakes, notes and game_quality must be text',
+            });
+        }
+        const safeStakes = stakes.slice(0, 40);
+        const safeNotes = isBlank(notes) ? null : notes.slice(0, 1000);
+        const safeGameQuality = isBlank(game_quality) ? null : game_quality.slice(0, 40);
+
         // Validate game type
         const validGameTypes = ['nlh', 'plo', 'plo8', 'mixed', 'stud', 'razz', 'omaha', 'other'];
         if (!validGameTypes.includes(game_type)) {
@@ -272,12 +288,12 @@ async function handlePost(req, res) {
             p_venue_id: parseInt(venue_id),
             p_user_id: user.id,
             p_game_type: game_type,
-            p_stakes: stakes,
+            p_stakes: safeStakes,
             p_seats_open: parseInt(seats_open),
             p_waitlist_size: parseInt(waitlist_size),
             p_table_count: parseInt(table_count),
-            p_notes: notes || null,
-            p_game_quality: game_quality || null
+            p_notes: safeNotes,
+            p_game_quality: safeGameQuality
         });
 
         if (reportError) {

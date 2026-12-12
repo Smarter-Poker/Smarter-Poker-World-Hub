@@ -1321,6 +1321,30 @@
       "sha256": "f1dcb0e41e1db74bc4cc35c5e6953e11f7ca01048100addd60c8116d02ed2553",
       "installedVersion": "20261211180642",
       "installedName": "academy_recent_holdem_hands"
+    },
+    {
+      "path": "supabase/migrations/20261211145536_academy_study_groups.sql",
+      "sha256": "9450f4056dab51c56af31365a4f634869f55b9399b7fb48403ca1becdacb9f85",
+      "installedVersion": "20261211214323",
+      "installedName": "academy_study_groups"
+    },
+    {
+      "path": "supabase/migrations/20261211145537_academy_study_group_functions.sql",
+      "sha256": "c85fa1d0e973ad240ccfc2d34775d7e2d912cde1c8ed257b8262526565ae9913",
+      "installedVersion": "20261211214416",
+      "installedName": "academy_study_group_functions"
+    },
+    {
+      "path": "supabase/migrations/20261211232629_trivia_nightly_matinee_hardening_and_noshow_round_scope.sql",
+      "sha256": "f9fb872a514dc04b6b1adb3c135bd5d14c149baa9ee6b11d281f6003d40b0816",
+      "installedVersion": "20261211232629",
+      "installedName": "trivia_nightly_matinee_hardening_and_noshow_round_scope"
+    },
+    {
+      "path": "supabase/migrations/20261212030623_academy_no_diamond_multiplier.sql",
+      "sha256": "a649325eab0533ec5189e06f41b814dd08e4650822d95f2fc6a0d435c6e58fc5",
+      "installedVersion": "20261212030623",
+      "installedName": "academy_no_diamond_multiplier"
     }
   ]
 }

@@ -142,8 +142,23 @@ export default function PlayerWaitlistPage() {
       pendingAction.current = null; setActionBusy(false);
       const controller = new AbortController();
       fetchData(controller.signal);
-      const interval = setInterval(() => fetchData(controller.signal), 30000); // fallback - real-time sync handles instant updates
-      return () => { controller.abort(); clearInterval(interval); };
+      const interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        fetchData(controller.signal);
+      }, 30000); // fallback - real-time sync handles instant updates
+      const handleVisibilityChange = () => {
+        if (typeof document !== 'undefined' && !document.hidden) fetchData(controller.signal);
+      };
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+      }
+      return () => {
+        controller.abort();
+        clearInterval(interval);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+        }
+      };
     }
   }, [router.isReady, venueId, fetchData]);
   // Realtime listener - live updates for waitlist/[venueId].js

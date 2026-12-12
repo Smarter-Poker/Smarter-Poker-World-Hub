@@ -9,6 +9,13 @@
  * so the Markdown mirror never drifts from the server-rendered HTML copy.
  */
 import { getHubPageSummaries } from '../../src/lib/seo/hubPageSummariesData.js';
+import {
+  LESSON_SEO,
+  PUBLIC_LESSONS_PATH,
+  PUBLIC_LESSON_TOPICS,
+  isPublicLessonTopic,
+  publicLessonPath,
+} from '../../src/content/academy/lessonSeo.mjs';
 import { SCHEMA_ROUTES } from '../../src/lib/seo/summarySchema.js';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { computeValidatedSolvedSpot } from '../../src/lib/seo/solvedSpotEngine.js';
@@ -915,6 +922,46 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
 
   if (cleanPath === '/hub/poker-academy' || cleanPath === '/hub/training/academy') {
     return renderPokerAcademyMarkdown();
+  }
+  if (cleanPath === PUBLIC_LESSONS_PATH) {
+    const lines = [
+      '# How To Play Poker: 20 Free Beginner Lessons',
+      '',
+      '> Canonical URL: https://smarter.poker/hub/poker-academy/lessons',
+      '> Parent Hub: https://smarter.poker/hub/poker-academy',
+      '> Cost: 100% Free Forever (Play Credits Only, Zero Real-Money Gambling)',
+      '',
+      'Twenty short, plain-English beginner lessons taking you from card ranks and Texas Hold\'em rules through hand rankings, chip counting, raises, all-ins, side pots, and table position.',
+      '',
+      '## All 20 Free Beginner Lessons',
+      ...PUBLIC_LESSON_TOPICS.map((topic, idx) => {
+        const meta = LESSON_SEO[topic];
+        return `${idx + 1}. [${meta.title}](https://smarter.poker${publicLessonPath(topic)}): ${meta.description}`;
+      }),
+      '',
+    ];
+    return lines.join('\n');
+  }
+  const publicLessonMatch = /^\/hub\/poker-academy\/lessons\/([a-z0-9-]+)$/.exec(cleanPath);
+  if (publicLessonMatch && isPublicLessonTopic(publicLessonMatch[1])) {
+    const topic = publicLessonMatch[1];
+    const meta = LESSON_SEO[topic];
+    const url = `https://smarter.poker${publicLessonPath(topic)}`;
+    const lines = [
+      `# ${meta.title}`,
+      '',
+      `> Canonical URL: ${url}`,
+      '> Directory: https://smarter.poker/hub/poker-academy/lessons',
+      '> Interactive Course: https://smarter.poker/hub/poker-academy',
+      '> Cost: 100% Free Forever (Play Credits Only)',
+      '',
+      `## Quick Answer: ${meta.question}`,
+      meta.description,
+      '',
+      '## Key Questions Answered In This Lesson',
+      ...(meta.faqs || []).flatMap((faq) => [`### ${faq.q}`, faq.a, '']),
+    ];
+    return lines.join('\n');
   }
   if (cleanPath === POKER_ACADEMY_LINGO_PATH || cleanPath === '/hub/training/academy/lingo') {
     return renderPokerAcademyLingoMarkdown();

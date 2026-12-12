@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { serviceRoleKeyDoubleFor } from './service-role-key-double.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SOURCE_ROOT = process.env.H2_SOURCE_ROOT ? resolve(process.env.H2_SOURCE_ROOT) : ROOT;
@@ -171,6 +172,10 @@ export async function loadRoute(relativePath, { doubles = {}, real = [] } = {}) 
   });
   await module.link(async (specifier) => {
     if (Object.hasOwn(doubles, specifier)) return synthetic(doubles[specifier]);
+    if (/\/src\/lib\/server\/serviceRoleKey(\.js)?$/.test(specifier)) {
+      // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
+      return synthetic(serviceRoleKeyDoubleFor(() => process.env));
+    }
     if (specifier.endsWith('/src/lib/adminSecondFactor.js')) {
       // Always the wrapper from THIS checkout: it is what is under test.
       return synthetic(await nativeNamespace(pathToFileURL(join(ROOT, 'src/lib/adminSecondFactor.js')).href));

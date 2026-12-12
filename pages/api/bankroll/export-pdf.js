@@ -1,3 +1,4 @@
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * PDF EXPORT API
@@ -190,11 +191,13 @@ export default async function handler(req, res) {
           res.send(Buffer.from(pdfBuffer));
 
       } catch (err) {
+          if (sendServiceKeyMissing(res, err)) return;
           console.warn('[PDF Export] Error:', err);
           if (!res.headersSent) res.status(500).json({ success: false, error: 'PDF export failed' });
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

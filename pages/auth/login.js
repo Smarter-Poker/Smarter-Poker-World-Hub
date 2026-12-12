@@ -38,6 +38,7 @@ import {
 } from '../../src/lib/authErrors';
 import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
+import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 
 // The first screen after signing in offers the welcome package (Verify or
 // Skip) to a player who has not verified a phone and has not skipped it
@@ -304,6 +305,9 @@ export default function LoginPage() {
       }
 
       if (authError) throw authError;
+
+      // New-device sign-in notice (2026-12-11): fire-and-forget, never awaited.
+      if (typeof reportSignInDevice === 'function') reportSignInDevice(data?.session?.access_token);
 
       console.log('✅ Login successful:', data.user?.email);
 

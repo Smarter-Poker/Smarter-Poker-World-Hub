@@ -716,3 +716,23 @@ export function calculateHourlyRakeCost({
     summary: `~$${hourly.toFixed(2)}/Hr Est. ($${rake} Rake + $${promo} Drop)`,
   };
 }
+
+/**
+ * Classify live room seat-availability / waitlist pressure from running tables vs. players waiting.
+ */
+export function classifyWaitlistPressure(tablesRunning, playersWaiting) {
+  const tables = Number(tablesRunning) || 0;
+  const wait = Math.max(0, Number(playersWaiting) || 0);
+  if (tables <= 0) return null;
+  if (wait === 0) {
+    return { tier: 'walk_in', label: 'Walk-In Friendly', ratio: 0 };
+  }
+  const ratio = Number((wait / tables).toFixed(2));
+  if (ratio <= 0.75) {
+    return { tier: 'short_wait', label: 'Short Wait', ratio };
+  }
+  if (ratio <= 1.75) {
+    return { tier: 'moderate_wait', label: 'Moderate Wait', ratio };
+  }
+  return { tier: 'heavy_wait', label: 'Heavy Wait', ratio };
+}

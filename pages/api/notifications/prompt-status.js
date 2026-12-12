@@ -10,6 +10,7 @@
  * 
  * Security: Rate limited, input validated, error details never leaked.
  */
+import { isServiceKeyMissing, requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -18,7 +19,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('notifications/prompt-status');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -108,6 +109,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({ dismissed: data && data.length > 0 });
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('[prompt-status] GET exception:', err);
               return res.status(200).json({ dismissed: false });
           }
@@ -160,12 +162,14 @@ export default async function handler(req, res) {
 
               return res.status(200).json({ ok: true });
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('[prompt-status] POST exception:', err);
               return res.status(200).json({ ok: false });
           }
       }
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
@@ -204,6 +208,8 @@ async function ensureTable() {
         tableExists = true;
         return true;
     } catch (err) {
+        // A missing server key is not a missing table: let the handler answer 503.
+        if (isServiceKeyMissing(err)) throw err;
         try { reportApiError(err, null); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         tableChecked = true;
         return false;

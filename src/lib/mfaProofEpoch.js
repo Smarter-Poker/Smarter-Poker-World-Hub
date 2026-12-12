@@ -16,6 +16,9 @@
  *   - pages/api/sms/verify-otp.js        the factor is moved to a new number
  *   - pages/api/auth/password-changed-notice.js   the password was changed
  *
+ * Raising also stamps updated_at, the moment an authenticator-app (aal2)
+ * sign-in must postdate to count as a proof (src/lib/adminSecondFactor.js).
+ *
  * PostgREST cannot write `proof_epoch = proof_epoch + 1`, so the raise is a
  * compare-and-set on the value read: of two raises at once, each moves the
  * counter past the value it read, and the counter only ever goes up. A proof
@@ -75,7 +78,10 @@ export async function raiseMfaProofEpoch(db, userId) {
             const next = proofEpochOf(row) + 1;
             let write = db
                 .from('user_mfa_factors')
-                .update({ proof_epoch: next })
+                // updated_at moves with the epoch (2026-12-11, wave 2): an
+                // authenticator (aal2) sign-in verified before this moment is
+                // void in src/lib/adminSecondFactor.js, as an older cookie is.
+                .update({ proof_epoch: next, updated_at: new Date().toISOString() })
                 .eq('user_id', userId);
             // Only the value read is replaced; NULL is matched as NULL.
             write = raw === null || raw === undefined ? write.is('proof_epoch', null) : write.eq('proof_epoch', raw);

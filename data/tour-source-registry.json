@@ -4,9 +4,9 @@
     "created": "2026-01-26",
     "description": "Authoritative registry of all traveling poker tour sources with refresh scheduling",
     "refresh_interval_days": 3,
-    "total_tours": 25,
+    "total_tours": 37,
     "active_tours": 13,
-    "last_updated": "2026-04-07",
+    "last_updated": "2026-12-11",
     "total_events_2026": 215,
     "schedule_source": "Web search aggregation (wsop.com, wpt.com, msptpoker.com, pokergo.com, barpokeropen.com, freepokernetwork.com, lipstour.com, roughriderpokertour.com, pokeratlastour.com)",
     "active_tour_list": [
@@ -2800,6 +2800,178 @@
       "established": 2005,
       "notes": "DEFUNCT 2019. Was a Midwest televised circuit tour.",
       "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+    },
+    "AUPT": {
+      "tour_code": "AUPT",
+      "tour_name": "Ante Up Poker Tour",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://anteupmagazine.com/ante-up-poker-tour/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://anteupmagazine.com/ante-up-poker-tour/"
+    },
+    "BPO": {
+      "tour_code": "BPO",
+      "tour_name": "Bar Poker Open",
+      "tour_type": "national",
+      "is_active": true,
+      "official_url": "https://barpokeropen.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://barpokeropen.com/"
+    },
+    "CLUBWPTG": {
+      "tour_code": "CLUBWPTG",
+      "tour_name": "ClubWPT Gold",
+      "tour_type": "national",
+      "is_active": true,
+      "official_url": "https://clubwptgold.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://clubwptgold.com/"
+    },
+    "CPT": {
+      "tour_code": "CPT",
+      "tour_name": "Celebrity Poker Tour",
+      "tour_type": "national",
+      "is_active": true,
+      "official_url": "https://celebritypokertour.com/",
+      "regions": [
+        "NV",
+        "US"
+      ],
+      "official_website": "https://celebritypokertour.com/"
+    },
+    "EASTERNPT": {
+      "tour_code": "EASTERNPT",
+      "tour_name": "Eastern Poker Tour",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://easternpokertour.com/",
+      "regions": [
+        "MA",
+        "NH",
+        "RI",
+        "CT"
+      ],
+      "official_website": "https://easternpokertour.com/"
+    },
+    "MONEYMAKER": {
+      "tour_code": "MONEYMAKER",
+      "tour_name": "Moneymaker Tour",
+      "tour_type": "national",
+      "is_active": true,
+      "official_url": "https://moneymakertour.com/",
+      "regions": [
+        "FL",
+        "NV",
+        "US"
+      ],
+      "official_website": "https://moneymakertour.com/"
+    },
+    "PSOPEN": {
+      "tour_code": "PSOPEN",
+      "tour_name": "PokerStars Open",
+      "tour_type": "national",
+      "is_active": true,
+      "official_url": "https://www.pokerstarslive.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://www.pokerstarslive.com/"
+    },
+    "TCH": {
+      "tour_code": "TCH",
+      "tour_name": "Texas Card House Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://texascardhouse.com/",
+      "regions": [
+        "TX"
+      ],
+      "official_website": "https://texascardhouse.com/"
+    },
+    "TPO": {
+      "tour_code": "TPO",
+      "tour_name": "Texas Poker Open",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.pokeratlas.com/poker-tournaments",
+      "regions": [
+        "TX"
+      ],
+      "official_website": "https://www.pokeratlas.com/poker-tournaments"
+    },
+    "WPTPRIME": {
+      "tour_code": "WPTPRIME",
+      "tour_name": "WPT Prime",
+      "tour_type": "major",
+      "is_active": true,
+      "official_url": "https://www.worldpokertour.com/wpt-prime/",
+      "regions": [
+        "US",
+        "Global"
+      ],
+      "official_website": "https://www.worldpokertour.com/wpt-prime/"
+    },
+    "WTP": {
+      "tour_code": "WTP",
+      "tour_name": "World Tavern Poker",
+      "tour_type": "national",
+      "is_active": true,
+      "official_url": "https://www.worldtavernpoker.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://www.worldtavernpoker.com/"
+    },
+    "LSPS": {
+      "tour_code": "LSPS",
+      "tour_name": "Lone Star Poker Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.lonestarpokerseries.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://www.lonestarpokerseries.com/"
+    },
+    "CCPS": {
+      "tour_code": "CCPS",
+      "tour_name": "Champions Club Poker Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.championsclubtexas.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://www.championsclubtexas.com/"
+    },
+    "PSPS": {
+      "tour_code": "PSPS",
+      "tour_name": "Prime Social Poker Series",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.primesocialtx.com/",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://www.primesocialtx.com/"
+    },
+    "DPT": {
+      "tour_code": "DPT",
+      "tour_name": "Dakota Poker Tour",
+      "tour_type": "regional",
+      "is_active": true,
+      "official_url": "https://www.pokeratlas.com/poker-tournaments",
+      "regions": [
+        "US"
+      ],
+      "official_website": "https://www.pokeratlas.com/poker-tournaments"
     }
   },
   "aggregator_sources": {

@@ -86,7 +86,8 @@ export default function ClubWaitlistModal({
       const url = pageId
         ? `/api/social/pages/games?page_id=${encodeURIComponent(pageId)}`
         : `/api/public/venue/${encodeURIComponent(venueId)}`;
-      const res = await fetch(url, { cache: 'no-store' });
+      // The session goes along when there is one: a private Home Game answers only its host and approved players.
+      const res = await fetch(url, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (!res.ok) return;
       const json = await res.json();
       if (!json.success) return;

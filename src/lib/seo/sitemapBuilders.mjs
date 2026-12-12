@@ -13,6 +13,7 @@
  *   - Omits <lastmod> when source change evidence is absent
  */
 
+import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.js';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
@@ -374,6 +375,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/custom-rake', priority: '0.75', changefreq: 'monthly' },
   { path: '/hub/training/custom-solve', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/daily-challenge', priority: '0.75', changefreq: 'daily' },
+  { path: '/hub/training/diagnostic', priority: '0.8', changefreq: 'weekly' },
   { path: '/hub/training/drill-builder', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/famous-finals', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/final-table-sim', priority: '0.75', changefreq: 'weekly' },
@@ -381,6 +383,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/focus-timer', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/gto-news', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/training/gto-preloader', priority: '0.65', changefreq: 'monthly' },
+  { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/training/hand-comparison', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/hand-lab', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/icm-simulator', priority: '0.75', changefreq: 'weekly' },
@@ -388,6 +391,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/multiway-preflop', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/position-mastery', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/preflop-charts', priority: '0.75', changefreq: 'weekly' },
+  { path: '/hub/training/pvp-lobby', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/training/qre-explorer', priority: '0.7', changefreq: 'monthly' },
   { path: '/hub/training/quick-warmup', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/quiz-builder', priority: '0.7', changefreq: 'weekly' },
@@ -398,6 +402,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/session-warmup', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/training/short-deck-trainer', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/skill-tree', priority: '0.75', changefreq: 'weekly' },
+  { path: '/hub/training/spot-lab', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/training/spot-trainer', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/study-group-finder', priority: '0.65', changefreq: 'daily' },
   { path: '/hub/training/tilt-guard', priority: '0.7', changefreq: 'weekly' },
@@ -434,6 +439,15 @@ export const COMPARE_PAGES = [
   })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/compare/best-free-poker-odds-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-icm-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-live-poker-room-finders', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-courses', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-gto-wizard-alternatives', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-plo-trainers-and-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-pko-bounty-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-poker-preflop-charts-and-range-trainers', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/best-free-online-poker-clubs-with-friends', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
 ];
 
 export const AUTHORITY_PAGES = [
@@ -538,7 +552,7 @@ export async function buildWireEditionUrls(wireCampaignRows) {
       if (!error && Array.isArray(data)) rows = data;
     } else {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
       if (url && key) {
         try {
           const { createClient } = await import('@supabase/supabase-js');
@@ -777,7 +791,7 @@ export async function fetchAllSitemapRows({ supabase, table, select, orderBy, ap
 
 export async function buildHomeGameUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   if (!url || !key) return [];
 
   try {
@@ -864,7 +878,7 @@ export async function buildHomeGameUrls() {
 
 export async function buildPokerVenueUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   try {
     const [
       { createClient },
@@ -944,7 +958,7 @@ export async function buildPokerEventDetailUrls() {
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   if (!url || !key) return Array.from(urls.values());
 
   try {
@@ -1086,7 +1100,7 @@ export async function buildNewsArticleUrls(supabaseOrRows = null, { limit = 1000
       let client = sb;
       if (!client) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
         if (!url || !key) return [];
         const { createClient } = await import('@supabase/supabase-js');
         client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });

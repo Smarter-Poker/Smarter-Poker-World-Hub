@@ -9,6 +9,7 @@
 //   - Sitemap (see pages/sitemap.xml.js)
 //   - Breadcrumb link from /hub/home-games/in/[state] pages
 
+import { serviceRoleKeyOrNull } from '../../../../src/lib/server/serviceRoleKey';
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
@@ -34,7 +35,7 @@ export async function getServerSideProps({ req, res, query }) {
   res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300');
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:hub/home-games/in/index');
   const unavailableProps = { states: [], totalGames: 0 };
   if (!url || !key) {
     console.warn('[home-games/in] Supabase configuration unavailable');

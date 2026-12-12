@@ -228,7 +228,7 @@ test('Case (a): supported recurring mistakes fire across ca_hand_facts, solverDe
   assert.equal(riverSolverLeak._sample_count, 8);
   assert.equal(riverSolverLeak._mistake_count, 6);
   assert.equal(riverSolverLeak.ev_loss_measured, true);
-  assert.equal(riverSolverLeak.recommended_drill, 'cash-005', 'River facing bet must map to Bluff Catcher (cash-005)');
+  assert.equal(riverSolverLeak.recommended_drill, 'bluff-catcher', 'River facing bet must map to Bluff Catcher (bluff-catcher)');
   assert.equal(riverSolverLeak.representative_decision?.handExternalId, 'club-arena:riv-hand-1');
 
   // Verify coachingIntelligence qualification & snapshot enrichment for this finding
@@ -246,14 +246,14 @@ test('Case (a): supported recurring mistakes fire across ca_hand_facts, solverDe
   assert.equal(qualified.sampleCounts.mistakes, 6);
   assert.equal(qualified.sampleCounts.opportunities, 8);
   assert.equal(qualified.sampleCounts.sufficientSample, true);
-  assert.equal(qualified.practiceTarget.trainingGameId, 'cash-005');
+  assert.equal(qualified.practiceTarget.trainingGameId, 'bluff-catcher');
   assert.equal(qualified.practiceTarget.street, 'River');
   assert.ok(qualified.takeaway.whatYouAreDoing && qualified.takeaway.where && qualified.takeaway.whatToDoNextTime);
 
   // Verify DB persistence row strips non-schema enrichment keys cleanly
   const dbRow = toUserLeakPersistenceRow(riverSolverLeak, { userId: '00000000-0000-4000-8000-000000000001' });
   assert.equal(dbRow.leak_type, riverSolverLeak.leak_type);
-  assert.equal(dbRow.recommended_drill, 'cash-005');
+  assert.equal(dbRow.recommended_drill, 'bluff-catcher');
   assert.equal('takeaway' in dbRow, false);
   assert.equal('representative_decision' in dbRow, false);
   assert.equal('rule_version' in dbRow, false);
@@ -645,7 +645,7 @@ test('Case (f): rerunning same inputs and rule version after interruption is rep
 
 // ─── 8. Skill-Matched "Practice This" Drill Mapping Verification ─────────────
 
-test('Skill-Matched Practice This: river call facing a large bet maps to river defense/bluff-catching practice (cash-005 / mtt-024) at street River — NEVER a generic preflop drill', () => {
+test('Skill-Matched Practice This: river call facing a large bet maps to river defense/bluff-catching practice (bluff-catcher / mtt-024) at street River - NEVER a generic preflop drill', () => {
   const riverLargeBetCallFindings = [
     {
       id: 'leak-river-call-large-bet-1',
@@ -671,7 +671,7 @@ test('Skill-Matched Practice This: river call facing a large bet maps to river d
       title: 'BB vs River Bet in 3-Bet Pots',
       leakCategory: 'postflop',
       situationClass: 'BB facing river large bet in 3-bet pot',
-      recommendedDrill: 'cash-007', // cash-007 is preflop 3-bet pots; river spot in 3-bet pot must map to cash-005!
+      recommendedDrill: 'cash-007', // cash-007 is preflop 3-bet pots; river spot in 3-bet pot must map to bluff-catcher!
     },
     {
       id: 'leak-river-mtt-call',
@@ -694,7 +694,7 @@ test('Skill-Matched Practice This: river call facing a large bet maps to river d
     if (finding.format === 'tournament' || finding.leakType.includes('_mtt_')) {
       assert.equal(gameId, 'mtt-024', `${finding.id} must map to mtt-024 (Postflop ICM Play)`);
     } else {
-      assert.equal(gameId, 'cash-005', `${finding.id} must map to cash-005 (Bluff Catcher river defense)`);
+      assert.equal(gameId, 'bluff-catcher', `${finding.id} must map to bluff-catcher (Bluff Catcher river defense)`);
     }
   }
 });
@@ -780,7 +780,7 @@ test('Skill-Matched Practice This: audit EVERY leak slug in LEAK_PATTERNS (16), 
     { street: 'flop', spotType: 'check_raise_defense', heroPosition: 'BB', gameId: 'cash-hand-audit', expectedStreet: 'Flop', expectedGame: 'cash-014' },
     { street: 'turn', spotType: 'double_barrel', gameId: 'cash-hand-audit', expectedStreet: 'Turn', expectedGame: 'cash-004' },
     { street: 'turn', spotType: 'facing_turn_barrel', gameId: 'mtt-hand-audit', expectedStreet: 'Turn', expectedGame: 'mtt-021' },
-    { street: 'river', spotType: 'facing_large_bet', heroPosition: 'BB', dominantPlayerAction: 'call', gameId: 'cash-hand-audit', expectedStreet: 'River', expectedGame: 'cash-005' },
+    { street: 'river', spotType: 'facing_large_bet', heroPosition: 'BB', dominantPlayerAction: 'call', gameId: 'cash-hand-audit', expectedStreet: 'River', expectedGame: 'bluff-catcher' },
     { street: 'river', spotType: 'thin_value_bet', heroPosition: 'BTN', dominantPlayerAction: 'check', gameId: 'cash-hand-audit', expectedStreet: 'River', expectedGame: 'cash-004' },
     { street: 'river', spotType: 'river_bluff_barrel', heroPosition: 'BTN', dominantPlayerAction: 'check', gameId: 'cash-hand-audit', expectedStreet: 'River', expectedGame: 'cash-012' },
     { street: 'river', spotType: 'river_facing_bet', heroPosition: 'BB', dominantPlayerAction: 'fold', gameId: 'mtt-hand-audit', expectedStreet: 'River', expectedGame: 'mtt-024' },

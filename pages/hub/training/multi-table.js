@@ -9,9 +9,10 @@
 // TRAIN-CSS-TOKENS-BATCH5-32 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-24 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import HubPageSummary from '../../../src/components/seo/HubPageSummary';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -23,6 +24,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import PokerSoundManager from '../../../src/components/poker/PokerSoundManager';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import tp from '../../../src/styles/training/training-play.module.css';
 function computePaneSpatialPan(paneIndex, totalTables) {
   const count = Math.max(1, Number(totalTables) || 1);
@@ -65,6 +67,46 @@ const MULTI_TABLE_GAMES = [
   { id: 'mtt-003', name: 'Bubble Play' },
   { id: 'cash-006', name: 'River Decisions' },
 ];
+
+const MULTI_TABLE_FAQS = Object.freeze([
+  {
+    question: 'How Many Simultaneous Tables And Poker Variants Does The Multi-Table GTO Simulator Support?',
+    answer:
+      'You Can Practice Across 2, 3, Or 4 Simultaneous Poker Tables In Five Supported Variants: No-Limit Texas Holdem (NLH), 4-Card PLO4, 5-Card PLO5, 6-Card PLO6, And PLO8 Omaha Hi-Lo. Each Table Runs An Independent Action Clock And Session Receipt.',
+  },
+  {
+    question: 'How Do Keyboard Focus Shortcuts And Spatial Audio Work While Multi-Tabling?',
+    answer:
+      'Press Tab Or Shift+Tab, Number Keys 1 Through 4, Or Bracket Keys To Switch Active Focus Between Tables Instantly. Stereo Spatial Audio Pans Deal And Turn Alerts Left-To-Right By Table Slot, While Auto-Advance Automatically Moves Focus To The Next Pending Decision.',
+  },
+  {
+    question: 'Is The Multi-Table GTO Practice Simulator Free And Mobile-Friendly?',
+    answer:
+      'Yes. Multi-Table GTO Practice Is Free With Zero Real-Money Gambling. On Desktop And Tablet Screens, Tables Tile Into A Crisp Container-Responsive Grid; On Phones Below 700 Pixels, A Zero-Reload Tab Switcher Keeps Every Mounted Table Clock And Session Alive.',
+  },
+]);
+
+const MULTI_TABLE_SCHEMA = hubProductSchema({
+  path: '/hub/training/multi-table',
+  name: 'Smarter.Poker Free Multi-Table GTO Practice Simulator (NLH And PLO)',
+  description:
+    'Practice Free Multi-Table GTO Poker Across 2 To 4 Simultaneous NLH, PLO4, PLO5, PLO6, And PLO8 Tables With Live EV Ticker And Spatial Audio On Smarter.Poker.',
+  applicationCategory: 'GameApplication',
+  applicationSubCategory: 'Poker',
+  trail: [
+    ['Hub', '/hub'],
+    ['GTO Training', '/hub/training'],
+    ['Multi-Table GTO Simulator', '/hub/training/multi-table'],
+  ],
+  featureList: [
+    '2, 3, Or 4 Simultaneous Server-Graded GTO Poker Tables',
+    'Five Poker Variants: NLH, PLO4, PLO5, PLO6, And PLO8 Hi-Lo',
+    'Live Hands-Per-Hour, Accuracy, And Cumulative EV-Loss Ticker',
+    'Keyboard Focus Hotkeys (Tab, 1-4, Brackets) And Stereo Spatial Audio Panning',
+    'Independent Per-Table Session Receipts With Zero Real-Money Gambling',
+  ],
+  faqs: MULTI_TABLE_FAQS,
+});
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MAIN PAGE
@@ -111,6 +153,9 @@ export default function MultiTablePage() {
   // rest. Clicking a table makes it the owner; the first table owns it on load
   // so the keyboard works before the player has clicked anything.
   const [focusedGameId, setFocusedGameId] = useState(null);
+  const [autoAdvancePane, setAutoAdvancePane] = useState(true);
+  const [sessionStartedAt, setSessionStartedAt] = useState(null);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
   const [tableStates, setTableStates] = useState({});
   const tableStatesRef = React.useRef({});
   const liveTableTallyRef = React.useRef({});
@@ -279,6 +324,29 @@ export default function MultiTablePage() {
   const activeGameId =
     focusedGameId && visibleGames.includes(focusedGameId) ? focusedGameId : visibleGames[0];
 
+  const activeTableIndex = useMemo(() => {
+    const idx = visibleGames.indexOf(activeGameId);
+    return idx >= 0 ? idx + 1 : 1;
+  }, [visibleGames, activeGameId]);
+
+  const liveTickerStats = useMemo(() => {
+    const answered = Math.max(0, Number(combinedStats.totalHands) || 0);
+    const correct = Math.max(0, Number(combinedStats.totalCorrect) || 0);
+    const accuracyPct = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+    const elapsedMs = sessionStartedAt ? Math.max(60000, Math.max(nowTickMs, sessionStartedAt) - sessionStartedAt) : 60000;
+    const handsPerHour = answered > 0 ? Math.round(answered / (elapsedMs / 3600000)) : 0;
+    return { answered, accuracyPct, handsPerHour };
+  }, [combinedStats.totalHands, combinedStats.totalCorrect, sessionStartedAt, nowTickMs]);
+
+  useEffect(() => {
+    if (!isStarted || showSummary) return undefined;
+    setNowTickMs(Date.now());
+    const intervalId = setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 5000);
+    return () => clearInterval(intervalId);
+  }, [isStarted, showSummary]);
+
 
 
   // Automatic focus progression to the next unanswered table when a table's
@@ -393,7 +461,7 @@ export default function MultiTablePage() {
           }
       }
 
-      if (justAnswered && visibleGames.length > 1) {
+      if (autoAdvancePane && justAnswered && visibleGames.length > 1) {
         const startIdx = Math.max(0, visibleGames.indexOf(id));
         soundMgrRef.current?.playSpatial('deal', startIdx, tableCount);
         for (let offset = 1; offset < visibleGames.length; offset += 1) {
@@ -407,7 +475,7 @@ export default function MultiTablePage() {
             return;
           }
         }
-      } else if (justBecameReady && visibleGames.length > 1) {
+      } else if (autoAdvancePane && justBecameReady && visibleGames.length > 1) {
         const currentFocused =
           focusedGameId && visibleGames.includes(focusedGameId) ? focusedGameId : visibleGames[0];
         const focusedState = updatedMap[currentFocused];
@@ -423,34 +491,64 @@ export default function MultiTablePage() {
         }
       }
     },
-    [visibleGames, completedTables, focusedGameId, tableCount],
+    [autoAdvancePane, visibleGames, completedTables, focusedGameId, tableCount],
   );
 
-  // Keyboard table-focus switching: '[' / ']' or Alt+1..Alt+4 moves active focus between visible tables
+  // Keyboard table-focus switching: Tab / Shift+Tab, 1-4 direct pane jump, '[' / ']', or Alt+1..Alt+4
   useEffect(() => {
     if (!isStarted || showSummary || visibleGames.length <= 1) return undefined;
     const onKeyDown = (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-      if (e.altKey && e.key >= '1' && e.key <= '4') {
+      const target = e.target;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        const curIdx = Math.max(0, visibleGames.indexOf(activeGameId));
+        const nextIdx = e.shiftKey
+          ? (curIdx - 1 + visibleGames.length) % visibleGames.length
+          : (curIdx + 1) % visibleGames.length;
+        setFocusedGameId(visibleGames[nextIdx]);
+        soundMgrRef.current?.playSpatial('yourTurn', nextIdx, tableCount);
+        return;
+      }
+      if (e.key >= '1' && e.key <= '4' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const idx = Number(e.key) - 1;
         if (visibleGames[idx]) {
           e.preventDefault();
           setFocusedGameId(visibleGames[idx]);
+          soundMgrRef.current?.playSpatial('yourTurn', idx, tableCount);
         }
         return;
       }
-      if (e.key === '[' || e.key === ']') {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.key >= '1' && e.key <= '4') {
+        const idx = Number(e.key) - 1;
+        if (visibleGames[idx]) {
+          e.preventDefault();
+          setFocusedGameId(visibleGames[idx]);
+          soundMgrRef.current?.playSpatial('yourTurn', idx, tableCount);
+        }
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === '[' || e.key === ']')) {
         e.preventDefault();
         const curIdx = Math.max(0, visibleGames.indexOf(activeGameId));
         const nextIdx = e.key === ']'
           ? (curIdx + 1) % visibleGames.length
           : (curIdx - 1 + visibleGames.length) % visibleGames.length;
         setFocusedGameId(visibleGames[nextIdx]);
+        soundMgrRef.current?.playSpatial('yourTurn', nextIdx, tableCount);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isStarted, showSummary, visibleGames, activeGameId]);
+  }, [isStarted, showSummary, visibleGames, activeGameId, tableCount]);
 
   // Listen for session-complete events from each table (NOT from ourselves)
   useEffect(() => {
@@ -665,9 +763,10 @@ export default function MultiTablePage() {
   return (
     <>
       <SEOHead
-        title="Multi-Table GTO Practice Simulator"
-        description="Practice GTO Poker Decisions Across 2 To 4 Simultaneous Tables With Independent Action Clocks To Build Speed And Accuracy Under Pressure On Smarter.Poker."
+        title="Free Multi-Table GTO Simulator (NLH + PLO)"
+        description="Practice Free Multi-Table GTO Poker Across 2 To 4 Simultaneous NLH, PLO4, PLO5, PLO6, And PLO8 Tables With Live EV Ticker And Spatial Audio On Smarter.Poker."
         canonical="/hub/training/multi-table"
+        jsonLd={MULTI_TABLE_SCHEMA}
       />
 
       <div className={tp.shell}>
@@ -760,6 +859,8 @@ export default function MultiTablePage() {
                           // all treated as already-counted and contribute
                           // nothing to the combined stats.
                           setRunId(`mt-${Date.now()}`);
+                          setSessionStartedAt(Date.now());
+                          setNowTickMs(Date.now());
                           reportedTablesRef.current = new Set();
                           liveTableTallyRef.current = {};
                           tableStatesRef.current = {};
@@ -784,6 +885,7 @@ export default function MultiTablePage() {
                         onClick={() => {
                           setShowSummary(false);
                           setIsStarted(false);
+                          setSessionStartedAt(null);
                           reportedTablesRef.current = new Set();
                           liveTableTallyRef.current = {};
                           tableStatesRef.current = {};
@@ -917,6 +1019,8 @@ export default function MultiTablePage() {
                 // distinct rows instead of colliding on one, and a PLAY AGAIN
                 // starts a genuinely new run rather than appending to the last.
                 setRunId(`mt-${Date.now()}`);
+                setSessionStartedAt(Date.now());
+                setNowTickMs(Date.now());
                 reportedTablesRef.current = new Set();
                 liveTableTallyRef.current = {};
                 tableStatesRef.current = {};
@@ -937,6 +1041,97 @@ export default function MultiTablePage() {
             >
               Start {tableCount} Tables
             </motion.button>
+
+            <section
+              data-multitable-seo-guide="true"
+              className={`sd-panel ${tp.panel}`}
+              aria-labelledby="multitable-methodology-title"
+              style={{ marginTop: 18 }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                Multi-Table GTO Training Methodology
+              </div>
+              <h2 id="multitable-methodology-title" className={tp.sectionTitle}>
+                Build Real Online Grinding Speed Across 2 To 4 Simultaneous NLH And PLO Tables
+              </h2>
+              <p className={tp.copy}>
+                Single-Table Study Teaches Theoretical Concepts, But Live Online Cash And Tournament Sessions Demand Fast Pattern Recognition When Multiple Action Clocks Tick Simultaneously. The Smarter.Poker Multi-Table GTO Practice Simulator Mounts Up To Four Independent Server-Graded Training Arenas Side By Side With Live Accuracy, Hands-Per-Hour Velocity, And Cumulative EV-Loss Tracking. Every Hand Runs With Play Credits And Solver Receipts Only, With Zero Real-Money Gambling.
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Five Supported Variants (NLH &amp; PLO)
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Configure Your Entire Multi-Table Session For No-Limit Texas Holdem (2 Cards), Pot-Limit Omaha PLO4 (4 Cards), PLO5 (5 Cards), PLO6 (6 Cards), Or PLO8 Hi-Lo. Mix 3-Bet Pots, Continuation Betting, Check-Raise Defense, Blind Defense, ICM Preflop, Short Stack, Bubble, And River Spots Across Separate Panes.
+                  </p>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Keyboard Focus &amp; Spatial Audio Panning
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Exactly One Table Owns Keyboard Focus At A Time So Hotkeys Never Leak Across Panes. Jump Instantly With Tab, Keys 1 Through 4, Or Bracket Keys, Or Enable Auto-Advance Focus To Rotate Automatically To The Next Unanswered Table As Directional Stereo Cues Pan Left To Right.
+                  </p>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Live EV-Loss Ledger &amp; Verified Receipts
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Monitor Per-Table Hands Played, Solver Accuracy Percentage, And Measured Big-Blind EV Loss In Real Time Inside The Top Ledger Strip. Completed Multi-Table Runs Combine Into One Verified Session Grade And Save Directly To Your Smarter.Poker Training Profile Without Double-Counting.
+                  </p>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700, color: '#38BDF8' }}>
+                    Desktop Tiling &amp; Mobile Zero-Reload Switcher
+                  </h3>
+                  <p className={tp.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.55 }}>
+                    Desktop And Tablet Viewports Render Two-To-Four Container-Responsive Felt Tiles Without Scaled Blurring Or Clipped Action Controls. On Phones Below 700 Pixels, Every Active Arena Stays Mounted Behind An Instant Tab Bar So Switching Tables Preserves Your Exact Hand State, Shot Clock, And EV Ledger.
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#E4E6EB' }}>
+                  Frequently Asked Questions About Multi-Table GTO Practice
+                </h3>
+                {MULTI_TABLE_FAQS.map((faq) => (
+                  <details
+                    key={faq.question}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: '#0a1a2b',
+                      border: '1px solid rgba(56, 189, 248, 0.2)',
+                    }}
+                  >
+                    <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#E4E6EB' }}>
+                      {faq.question}
+                    </summary>
+                    <p className={tp.small} style={{ margin: '8px 0 0', color: '#94a3b8', lineHeight: 1.55 }}>
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                <Link href="/hub/training/spot-lab" className={`sd-button ${tp.button}`}>
+                  Open Pro Spot &amp; Range Lab
+                </Link>
+                <Link href="/hub/training/icm-calculator" className={`sd-button ${tp.button}`}>
+                  Free ICM &amp; PKO Bounty Calculator
+                </Link>
+                <Link href="/compare/best-free-gto-wizard-alternatives" className={`sd-button ${tp.button}`}>
+                  Compare Free GTO Wizard Alternatives
+                </Link>
+                <Link href="/compare/best-free-plo-trainers-and-calculators" className={`sd-button ${tp.button}`}>
+                  Compare Free PLO Trainers &amp; Calculators
+                </Link>
+              </div>
+            </section>
           </main>
         ) : (
           /* Playing Screen — Multi Table Grid */
@@ -947,6 +1142,7 @@ export default function MultiTablePage() {
                 type="button"
                 onClick={() => {
                   setIsStarted(false);
+                  setSessionStartedAt(null);
                   reportedTablesRef.current = new Set();
                   liveTableTallyRef.current = {};
                   tableStatesRef.current = {};
@@ -991,6 +1187,8 @@ export default function MultiTablePage() {
                         if (selectedVariant === v.id) return;
                         setSelectedVariant(v.id);
                         setRunId(`mt-${Date.now()}`);
+                        setSessionStartedAt(Date.now());
+                        setNowTickMs(Date.now());
                         reportedTablesRef.current = new Set();
                         liveTableTallyRef.current = {};
                         tableStatesRef.current = {};
@@ -1014,7 +1212,7 @@ export default function MultiTablePage() {
               </div>
               {!isPhone && (
                 <span data-multi-table-hotkey-hint="true" className={tp.barHint}>
-                  Keys: [ / ] Switch Table
+                  Keys: Tab Or 1-4 Switch Table
                 </span>
               )}
               <div className={tp.barStats}>
@@ -1032,6 +1230,63 @@ export default function MultiTablePage() {
                   Done: <strong>{completedTables.size}/{tableCount}</strong>
                 </span>
               </div>
+            </div>
+
+            {/* Unified Live Session Ticker */}
+            <div
+              data-multitable-live-ticker="true"
+              className={tp.playBar}
+              style={{
+                borderTop: '1px solid rgba(56, 189, 248, 0.22)',
+                background: 'rgba(6, 18, 34, 0.92)',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, fontSize: 12, color: '#E4E6EB' }}>
+                <span style={{ color: '#00D4FF', fontWeight: 700 }}>Live Session Ticker</span>
+                <span>
+                  Answered: <strong style={{ color: '#E4E6EB' }}>{countLabel(liveTickerStats.answered, 'Hand')}</strong>
+                </span>
+                <span>
+                  Combined Accuracy:{' '}
+                  <strong style={{ color: liveTickerStats.accuracyPct >= 75 ? '#22C55E' : '#38BDF8' }}>
+                    {liveTickerStats.accuracyPct}%
+                  </strong>
+                </span>
+                <span>
+                  Pace: <strong style={{ color: '#38BDF8' }}>{countLabel(liveTickerStats.handsPerHour, 'Hand')}/Hr</strong>
+                </span>
+                <span
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(0, 212, 255, 0.35)',
+                    background: 'rgba(0, 212, 255, 0.12)',
+                    color: '#00D4FF',
+                    fontWeight: 700,
+                    fontSize: 12,
+                  }}
+                >
+                  Table {activeTableIndex} Of {visibleGames.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-multitable-auto-advance="true"
+                aria-pressed={autoAdvancePane}
+                onClick={() => setAutoAdvancePane((prev) => !prev)}
+                className={`sd-button ${tp.barButton}`}
+                style={{
+                  borderRadius: 6,
+                  fontSize: 12,
+                  borderColor: autoAdvancePane ? '#00D4FF' : 'rgba(148, 163, 184, 0.35)',
+                  color: autoAdvancePane ? '#00D4FF' : '#94A3B8',
+                }}
+              >
+                Auto-Advance Pane: {autoAdvancePane ? 'On' : 'Off'}
+              </button>
             </div>
 
             {/* Live Multi-Table Decision Queue & Per-Table EV Ledger Bar */}
@@ -1252,7 +1507,6 @@ export default function MultiTablePage() {
         )}
       </div>
       <ConnectionToast />
-      <HubPageSummary page="training-multi-table" />
     </>
   );
 }

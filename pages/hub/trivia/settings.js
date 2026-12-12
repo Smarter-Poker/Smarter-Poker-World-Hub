@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -7,6 +8,7 @@ import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBound
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
+import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import { TRIVIA_INTRO_ART } from '../../../src/config/triviaIntroArt.mjs';
 import { getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
@@ -470,7 +472,21 @@ export default function TriviaSettings() {
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-notifications" title="Notifications">
-                                            <SettingRow title="Nightly 8 PM CT Reminder" description="Manage The 7:57 PM CT Tournament Lock Push Reminder Directly From The Nightly Lobby On /hub/trivia/tournaments."><span className="tc-ink--blue">Managed In Nightly Lobby</span></SettingRow>
+                                            <SettingRow
+                                                title="Tournament Lock Reminders"
+                                                description="Manage Your 7:57 PM CT Nightly Push Reminder Here Or Open The Tournament Lobby For The 1:00 PM CT Matinee & 8:00 PM CT Nightly Events."
+                                                stacked
+                                            >
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+                                                    <NightlyReminderButton
+                                                        signedIn={Boolean(userId)}
+                                                        onSignIn={() => router.push('/auth/login?redirect=/hub/trivia/settings')}
+                                                    />
+                                                    <Link href="/hub/trivia/tournaments" className="tc-word tc-ink--blue" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
+                                                        1:00 PM CT Matinee & 8:00 PM CT Nightly Lobby
+                                                    </Link>
+                                                </div>
+                                            </SettingRow>
                                         </SettingsSection>
 
                                         <SettingsSection id="trivia-settings-privacy" title="Privacy">

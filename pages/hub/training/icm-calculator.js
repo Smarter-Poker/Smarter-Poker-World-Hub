@@ -28,6 +28,10 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import VerifiedToolGateway from '../../../src/components/training/VerifiedToolGateway';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import {
+  computePkoBountyAdjustment,
+  computePkoBubbleFactorMatrix,
+} from '../../../src/lib/training/pkoBountyIcmEngine.mjs';
 
 // FAQ reference: What is ICM in tournament poker?
 const ICM_CALCULATOR_FAQS = [
@@ -81,13 +85,22 @@ const ICM_CALCULATOR_HOW_TO = {
   ],
 };
 
+const ICM_CALCULATOR_FEATURES = Object.freeze([
+  'Exact 9-Player Malmuth-Harville Tournament ICM Equity Model',
+  'PKO Bounty-Adjusted ICM Calling Odds And Covering Bounty Chip Values',
+  '9-Player Bubble Factor Matrix And Risk Premium Calculations',
+  'Final Table Deal Chop Equity And ICM Push-Fold Ranges',
+  '100% Free Offline Browser Calculation With Zero Sign-In Required',
+]);
+
 const ICM_CALCULATOR_SCHEMA = hubProductSchema({
   path: '/hub/training/icm-calculator',
-  name: 'Smarter.Poker Tournament ICM Calculator',
-  description: 'Free Tournament ICM Equity Calculator. Convert Chip Stacks To Real Dollar Values Using The Malmuth-Harville Model For Final Table And Bubble Decisions.',
+  name: 'Smarter.Poker Tournament ICM And PKO Bounty Calculator',
+  description: 'Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker.',
   applicationCategory: 'GameApplication',
   applicationSubCategory: 'Poker',
   trail: [['Hub', '/hub'], ['GTO Training', '/hub/training'], ['ICM Calculator', '/hub/training/icm-calculator']],
+  featureList: ICM_CALCULATOR_FEATURES,
   faqs: ICM_CALCULATOR_FAQS,
   howTo: {
     name: 'How To Calculate Tournament Independent Chip Model (ICM) Payouts',
@@ -198,6 +211,13 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [icmView, setIcmView] = useState('calculator');
+  const [pkoMode, setPkoMode] = useState(true);
+  const [pkoHeroStackBb, setPkoHeroStackBb] = useState(45);
+  const [pkoVillainStackBb, setPkoVillainStackBb] = useState(22);
+  const [pkoStartingStackBb, setPkoStartingStackBb] = useState(100);
+  const [pkoPotBb, setPkoPotBb] = useState(18);
+  const [pkoCallSizeBb, setPkoCallSizeBb] = useState(16);
+  const [pkoVillainBountyRatio, setPkoVillainBountyRatio] = useState(1.0);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -310,6 +330,39 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
 
   const totalChips = stacks.reduce((s, v) => s + v, 0);
 
+  const pkoAdjustment = useMemo(() => {
+    const avgStack = Math.max(10, Math.round((pkoHeroStackBb + pkoVillainStackBb) / 2));
+    return computePkoBountyAdjustment({
+      heroStackBb: pkoHeroStackBb,
+      villainStackBb: pkoVillainStackBb,
+      potBb: pkoPotBb,
+      callAmountBb: pkoCallSizeBb,
+      startingStackBb: pkoStartingStackBb,
+      villainBountyRatio: pkoVillainBountyRatio,
+      totalRemainingBounties: Math.max(2, stacks.length),
+      avgStackBb: avgStack,
+    });
+  }, [
+    pkoHeroStackBb,
+    pkoVillainStackBb,
+    pkoPotBb,
+    pkoCallSizeBb,
+    pkoStartingStackBb,
+    pkoVillainBountyRatio,
+    stacks.length,
+  ]);
+
+  const pkoBubbleMatrix = useMemo(() => {
+    const seatBounties = stacks.map((_, idx) => (idx === 1 ? pkoVillainBountyRatio : 1));
+    const seatPayouts = prizes.map((pct) => (Number(pct) / 100) * Math.max(100, Number(prizePool) || 1000));
+    return computePkoBubbleFactorMatrix(stacks, seatBounties, seatPayouts);
+  }, [stacks, prizes, prizePool, pkoVillainBountyRatio]);
+
+  const heroSeatPkoPairs = useMemo(
+    () => (Array.isArray(pkoBubbleMatrix?.pairs) ? pkoBubbleMatrix.pairs.filter((p) => p.heroIndex === 0) : []),
+    [pkoBubbleMatrix],
+  );
+
 
 
 
@@ -319,11 +372,12 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     const canonicalPath = router.pathname === '/tools/icm-calculator' ? '/tools/icm-calculator' : '/hub/training/icm-calculator';
     return hubProductSchema({
       path: canonicalPath,
-      name: 'Smarter.Poker Tournament ICM Calculator',
-      description: 'Free Tournament ICM Equity Calculator. Convert Chip Stacks To Real Dollar Values Using The Malmuth-Harville Model For Final Table And Bubble Decisions.',
+      name: 'Smarter.Poker Tournament ICM And PKO Bounty Calculator',
+      description: 'Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker.',
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'Poker',
       trail: [['Hub', '/hub'], ['GTO Training', '/hub/training'], ['ICM Calculator', canonicalPath]],
+      featureList: ICM_CALCULATOR_FEATURES,
       faqs: ICM_CALCULATOR_FAQS,
       howTo: ICM_CALCULATOR_HOW_TO,
     });
@@ -332,8 +386,8 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   return (
     <>
       <SEOHead
-        title="Tournament ICM Calculator"
-        description="Free Tournament ICM Calculator. Convert Chip Stacks To Real Dollar Values Using The Malmuth-Harville Model For Final Table And Bubble Decisions."
+        title="Free Tournament ICM + PKO Bounty Calculator"
+        description="Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker."
         canonical={effectiveCanonical}
         jsonLd={schema}
         ogImage="/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=Malmuth-Harville+Final+Table+Chop+And+Bubble+Equity&statLabel=PRECISION&statValue=EXACT+MODEL"
@@ -428,6 +482,235 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
 
             {icmView === 'calculator' && (
               <>
+                {/* PKO Bounty-Adjusted ICM Mode */}
+                <section
+                  data-icm-pko-mode="true"
+                  className={`sd-panel ${sd.panel}`}
+                  aria-labelledby="icm-pko-title"
+                  style={{ borderColor: pkoMode ? 'rgba(0, 212, 255, 0.35)' : undefined }}
+                >
+                  <div className={sd.panelHead} style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <div>
+                      <h2 id="icm-pko-title" className={sd.sectionTitle}>PKO Bounty-Adjusted ICM Mode</h2>
+                      <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94A3B8' }}>
+                        Convert Progressive Knockout Bounties Into Effective Chips And Bounty-Adjusted Calling Odds.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="sd-button"
+                      aria-pressed={pkoMode}
+                      onClick={() => setPkoMode((prev) => !prev)}
+                      style={{
+                        borderRadius: 6,
+                        fontSize: 12,
+                        borderColor: pkoMode ? '#00D4FF' : 'rgba(148, 163, 184, 0.35)',
+                        color: pkoMode ? '#00D4FF' : '#94A3B8',
+                      }}
+                    >
+                      {pkoMode ? 'PKO Mode: Active' : 'Enable PKO Mode'}
+                    </button>
+                  </div>
+
+                  {pkoMode && (
+                    <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                        <span
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: pkoAdjustment.coversVillain ? '#22C55E' : '#EF4444',
+                            background: pkoAdjustment.coversVillain
+                              ? 'rgba(34, 197, 94, 0.14)'
+                              : 'rgba(239, 68, 68, 0.14)',
+                            border: pkoAdjustment.coversVillain
+                              ? '1px solid rgba(34, 197, 94, 0.4)'
+                              : '1px solid rgba(239, 68, 68, 0.4)',
+                          }}
+                        >
+                          {pkoAdjustment.coversVillain ? 'Covering Villain' : 'Covered By Villain'}
+                        </span>
+                        <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                          Effective Pot: <strong style={{ color: '#00D4FF' }}>{pkoAdjustment.effectivePotBb.toFixed(1)} BB</strong>
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
+                        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                          <span>Hero Stack (BB)</span>
+                          <input
+                            className={sd.input}
+                            aria-label="PKO Hero Stack In BB"
+                            type="number"
+                            min="1"
+                            max="500"
+                            value={pkoHeroStackBb}
+                            onChange={(e) => setPkoHeroStackBb(Math.max(1, Number(e.target.value) || 0))}
+                          />
+                        </label>
+                        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                          <span>Villain Stack (BB)</span>
+                          <input
+                            className={sd.input}
+                            aria-label="PKO Villain Stack In BB"
+                            type="number"
+                            min="1"
+                            max="500"
+                            value={pkoVillainStackBb}
+                            onChange={(e) => setPkoVillainStackBb(Math.max(1, Number(e.target.value) || 0))}
+                          />
+                        </label>
+                        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                          <span>Starting Stack (BB)</span>
+                          <input
+                            className={sd.input}
+                            aria-label="PKO Starting Stack In BB"
+                            type="number"
+                            min="10"
+                            max="500"
+                            value={pkoStartingStackBb}
+                            onChange={(e) => setPkoStartingStackBb(Math.max(10, Number(e.target.value) || 100))}
+                          />
+                        </label>
+                        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                          <span>Pot (BB)</span>
+                          <input
+                            className={sd.input}
+                            aria-label="PKO Pot In BB"
+                            type="number"
+                            min="1"
+                            max="1000"
+                            value={pkoPotBb}
+                            onChange={(e) => setPkoPotBb(Math.max(0, Number(e.target.value) || 0))}
+                          />
+                        </label>
+                        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                          <span>Call Size (BB)</span>
+                          <input
+                            className={sd.input}
+                            aria-label="PKO Call Size In BB"
+                            type="number"
+                            min="1"
+                            max="500"
+                            value={pkoCallSizeBb}
+                            onChange={(e) => setPkoCallSizeBb(Math.max(0, Number(e.target.value) || 0))}
+                          />
+                        </label>
+                      </div>
+
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: '#E4E6EB' }}>
+                          <label htmlFor="icm-pko-bounty-ratio">Villain Bounty Ratio (Starting Bounties)</label>
+                          <strong style={{ color: '#00D4FF' }}>{pkoVillainBountyRatio.toFixed(2)}x</strong>
+                        </div>
+                        <input
+                          id="icm-pko-bounty-ratio"
+                          type="range"
+                          min="0.25"
+                          max="2.0"
+                          step="0.05"
+                          value={pkoVillainBountyRatio}
+                          onChange={(e) => setPkoVillainBountyRatio(Number(e.target.value))}
+                          style={{ width: '100%', accentColor: '#00D4FF' }}
+                        />
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {[0.25, 0.5, 1.0, 1.5, 2.0].map((ratio) => (
+                            <button
+                              key={ratio}
+                              type="button"
+                              className="sd-button"
+                              aria-pressed={Math.abs(pkoVillainBountyRatio - ratio) < 0.01}
+                              onClick={() => setPkoVillainBountyRatio(ratio)}
+                              style={{ borderRadius: 6, fontSize: 12, padding: '4px 10px' }}
+                            >
+                              {ratio.toFixed(2)}x
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+                        <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
+                          <span className={sd.metricLabel}>Raw Pot Odds</span>
+                          <strong className={sd.metricValue} style={{ color: '#E4E6EB' }}>
+                            {pkoAdjustment.rawPotOddsPct.toFixed(1)}%
+                          </strong>
+                        </div>
+                        <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
+                          <span className={sd.metricLabel}>Bounty Chip Value</span>
+                          <strong className={sd.metricValue} style={{ color: '#00D4FF' }}>
+                            {pkoAdjustment.bountyChipValueBb.toFixed(1)} BB
+                          </strong>
+                        </div>
+                        <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
+                          <span className={sd.metricLabel}>Bounty-Adjusted Odds</span>
+                          <strong className={sd.metricValue} style={{ color: '#22C55E' }}>
+                            {pkoAdjustment.bountyAdjustedOddsPct.toFixed(1)}%
+                          </strong>
+                        </div>
+                        <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
+                          <span className={sd.metricLabel}>Odds Discount</span>
+                          <strong className={sd.metricValue} style={{ color: '#38BDF8' }}>
+                            -{pkoAdjustment.oddsDiscountPct.toFixed(1)}%
+                          </strong>
+                        </div>
+                        <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
+                          <span className={sd.metricLabel}>Calling Range Widening</span>
+                          <strong className={sd.metricValue} style={{ color: '#22C55E' }}>
+                            +{pkoAdjustment.callingRangeWideningPct.toFixed(1)}%
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          padding: 10,
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          background: 'rgba(15, 23, 42, 0.72)',
+                          fontSize: 12,
+                          color: '#E4E6EB',
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        <strong style={{ color: '#00D4FF' }}>Coaching Summary: </strong>
+                        {pkoAdjustment.coachingSummary}
+                      </div>
+
+                      {heroSeatPkoPairs.length > 0 && (
+                        <div style={{ display: 'grid', gap: 6 }}>
+                          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                            Seat 1 PKO Bubble Factor Matrix ({countLabel(pkoBubbleMatrix.playerCount, 'Seat')})
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {heroSeatPkoPairs.map((pair) => (
+                              <span
+                                key={pair.villainIndex}
+                                style={{
+                                  padding: '4px 8px',
+                                  borderRadius: 6,
+                                  fontSize: 12,
+                                  background: 'rgba(255, 255, 255, 0.04)',
+                                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                                  color: '#E4E6EB',
+                                }}
+                              >
+                                Vs Seat {pair.villainIndex + 1}:{' '}
+                                <strong style={{ color: pair.covers ? '#22C55E' : '#EF4444' }}>
+                                  BF {pair.bubbleFactor.toFixed(2)}
+                                </strong>{' '}
+                                ({pair.riskPremiumPct >= 0 ? '+' : ''}{pair.riskPremiumPct.toFixed(1)}% RP)
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+
                 {/* Quick Presets */}
                 <section className={`sd-panel ${sd.panel}`} aria-labelledby="icm-presets-title">
                   <h2 id="icm-presets-title" className={sd.sectionTitle}>Quick Presets</h2>

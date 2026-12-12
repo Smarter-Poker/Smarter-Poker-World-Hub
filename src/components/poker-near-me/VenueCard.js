@@ -8,7 +8,7 @@
  * - Enhanced visual hierarchy
  */
 
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
@@ -196,7 +196,7 @@ function buildCharityEventBlock(venue) {
 }
 
 
-export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, onOpenWaitlistModal, checkinCount, reviewStats, index = 0 }) {
+function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, onOpenWaitlistModal, checkinCount, reviewStats, index = 0 }) {
     // === ALL HOOKS MUST BE UNCONDITIONAL — before any early return ===
     // Animated trust bar + staggered card entrance
     const [mounted, setMounted] = useState(false);
@@ -1360,3 +1360,5 @@ export default function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, on
         </PokerNearMePanelShell>
     );
 }
+
+export default memo(VenueCard);

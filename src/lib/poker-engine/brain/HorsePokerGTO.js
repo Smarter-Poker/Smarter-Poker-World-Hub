@@ -15,16 +15,26 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { serviceRoleKeyOrNull } from '../../server/serviceRoleKey.js';
 import { SolverPolicyService } from '../../../services/SolverPolicyService.js';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+// The browser reads the public charts with the publishable key, by design. The
+// server uses its own key or nothing: it never falls back to the anon key
+// (2026-12-11, security wave 2), so a missing server key is logged, not hidden.
+function brainKey() {
+    return typeof window !== 'undefined'
+        ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        : serviceRoleKeyOrNull('brain/HorsePokerGTO');
+}
 
 let supabase = null;
 let solverPolicyService = null;
 function getSupabase() {
-    if (!supabase && SUPABASE_URL && SUPABASE_KEY) {
-        supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const key = supabase ? null : brainKey();
+    if (!supabase && SUPABASE_URL && key) {
+        supabase = createClient(SUPABASE_URL, key);
     }
     return supabase;
 }

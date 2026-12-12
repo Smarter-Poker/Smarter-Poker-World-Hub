@@ -14,6 +14,7 @@
  *     (`poker_cash` or `poker_mtt`) and validates non-negative finite USD amounts.
  *   - Never cached in shared CDN storage (`Cache-Control: private, no-store, max-age=0`).
  */
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -220,6 +221,7 @@ export default async function handler(req, res) {
       net_result: Math.round((grossOut - grossIn) * 100) / 100,
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { /* non-fatal */ }
     console.warn('[bankroll/import-commander-session] Error:', err?.message || err);
     if (!res.headersSent) {

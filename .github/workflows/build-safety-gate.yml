@@ -49,6 +49,8 @@ permissions:
   contents: read
   issues: write
   packages: read
+  # sensitive-paths-reviewed re-reads the pull request body (2026-12-11).
+  pull-requests: read
 
 jobs:
   # PR merge-ref caches cannot be restored by a different PR. Seed the same
@@ -73,8 +75,8 @@ jobs:
             node-major: '20'
             cache-prefix: nm-wh-typecheck
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -83,7 +85,7 @@ jobs:
           always-auth: true
       - name: Restore shared dependencies
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: ${{ matrix.cache-prefix }}-${{ runner.os }}-node${{ matrix.node-major }}-${{ hashFiles('package-lock.json') }}
@@ -108,7 +110,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # CHECK 17 diffs this branch against its base to find the migrations
           # it ADDS. A shallow clone cannot do that, and that script exits 2
@@ -127,13 +129,37 @@ jobs:
       # source through Babel, so a clean checkout must restore the lockfile-
       # exact dependency tree before this check runs.
       - name: Setup Node.js For Training Authority
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: 'npm'
           registry-url: 'https://npm.pkg.github.com'
           scope: '@smarter-poker'
           always-auth: true
+
+      # SUPPLY CHAIN AND SENSITIVE-PATH GUARDRAILS (2026-12-11). Dependency-free,
+      # so they sit before any install. Every `uses:` must be a full commit SHA
+      # with its release in a trailing comment (a moved tag cannot run here);
+      # every lockfile entry must come from https://registry.npmjs.org with a
+      # sha512 hash or from inside this repository; and a pull request that
+      # touches a path in .github/CODEOWNERS must carry a filled
+      # "Security review:" section in its body. Exit 2 means "could not tell"
+      # and fails the step like a violation (CLAUDE.md 10.86).
+      - name: Every action is pinned to a commit SHA and every lockfile entry is sound
+        run: |
+          node scripts/ci/check-actions-pinned.mjs
+          node scripts/ci/check-lockfile-integrity.mjs
+          node --test __tests__/supply-chain-and-sensitive-paths.test.mjs
+          node --test __tests__/emergency-money-freeze-route.test.mjs
+
+      - name: sensitive-paths-reviewed
+        if: github.event_name == 'pull_request'
+        # The script reads base, head, number and body from GITHUB_EVENT_PATH.
+        # No github.event.pull_request.* expression here: a required job may
+        # not depend on one (required-checks-run-in-the-merge-queue law).
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/check-sensitive-paths-reviewed.mjs
 
       - name: Agent policy integrity and delivery scenarios
         run: |
@@ -144,6 +170,9 @@ jobs:
 
       - name: Club agent private data boundaries
         run: node --test __tests__/club-agent-data-authorization.test.mjs
+
+      - name: Club integrity review queue is staff-only and names the verified actor
+        run: node --test __tests__/anti-cheat-integrity-review-queue.test.mjs
 
       - name: Atomic horse publication profile-lock contention
         run: node scripts/ci/test-horse-publication-profile-lock.mjs
@@ -179,7 +208,7 @@ jobs:
 
       - name: Restore node_modules For Training Authority
         id: training-authority-nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -231,7 +260,7 @@ jobs:
         run: python3 -m unittest scripts/test_local_scraper_runtime.py -v
 
       - name: Setup Python For PokerAtlas Session Contracts
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
 
@@ -309,6 +338,8 @@ jobs:
         run: >-
           node --experimental-vm-modules --test
           __tests__/messenger-dock.test.mjs
+          __tests__/join-notice-push-actions.test.mjs
+          __tests__/join-notice-view.test.mjs
           __tests__/messenger-club-welcome.test.mjs
           __tests__/messenger-workspace.test.mjs
           __tests__/messenger-large-inbox-batches.test.mjs
@@ -347,6 +378,8 @@ jobs:
           __tests__/join-notice-actions.test.mjs
           __tests__/notifications-completion.test.mjs
           __tests__/realtime-notifications-and-unread-badge.test.mjs
+          __tests__/round2-notifications-mark-read-and-realtime.test.mjs
+          __tests__/notification-long-press-mute.test.mjs
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
           __tests__/messenger-statements.test.mjs
@@ -411,7 +444,9 @@ jobs:
           __tests__/push-subscription-ownership.test.mjs
           __tests__/push-rotation-ownership.test.mjs
           __tests__/notice-sms-backup.test.mjs
+          __tests__/push-reenable-prompt.test.mjs
           __tests__/push-health-snapshot.test.mjs
+          __tests__/notification-health-view.test.mjs
           __tests__/push-health-alert-cooldown.test.mjs
           __tests__/push-health-alert-evidence.test.mjs
           __tests__/push-health-alert-positive-evidence.test.mjs
@@ -738,7 +773,7 @@ jobs:
 
       - name: Retain Owner Notification PostgreSQL Evidence
         if: always() && steps.owner_notification_postgres.outcome != 'skipped'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: owner-notification-postgres-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/owner-operational-notification/
@@ -1595,7 +1630,7 @@ jobs:
       # The ad hoc parser install took 55s a run when first measured on
       # 2026-09-04, which is why the focused TypeScript cache remains.
       - name: Restore the TypeScript parser CHECK 20 needs
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/typescript
           key: ts5-parser-${{ runner.os }}-v1
@@ -1629,14 +1664,14 @@ jobs:
       # before the check, and the check itself fails loudly in CI if it is still
       # missing rather than reporting a skip as a pass.
       - name: Restore the image codec CHECK 8 needs
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/sharp
           key: sharp-avatar-guard-${{ runner.os }}-v1
 
       - name: Setup pinned Python for V31 scalar export contracts
         id: v31-numeric-python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.14.2'
           update-environment: false
@@ -1757,6 +1792,7 @@ jobs:
             __tests__/phase6-content-dispatch.test.mjs \
             __tests__/native-push-fcm.test.mjs \
             __tests__/login-bridge-probe-relay.test.mjs \
+            __tests__/commander-floor-call-alerts-relay.test.mjs \
             scripts/ci/test-world-hub-schema-contract.mjs \
             scripts/ci/test-migration-column-safety.mjs \
             __tests__/revenuecat-webhook.test.mjs \
@@ -2113,7 +2149,7 @@ jobs:
 
     steps:
       - name: Create GitHub Issue on Failure
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -2159,10 +2195,10 @@ jobs:
     timeout-minutes: 10
     
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         env:
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         with:
@@ -2180,7 +2216,7 @@ jobs:
           echo "arch=$(node -p 'process.arch')" >> "$GITHUB_OUTPUT"
 
       - name: Restore optional npm cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         timeout-minutes: 2
         continue-on-error: true
         env:
@@ -2207,7 +2243,7 @@ jobs:
       # restores in about fifteen seconds.
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         timeout-minutes: 2
         continue-on-error: true
         env:
@@ -2267,10 +2303,10 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: 'npm'
@@ -2280,7 +2316,7 @@ jobs:
 
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -2293,7 +2329,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Restore .next/cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .next/cache
           key: next-wh-parity-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}

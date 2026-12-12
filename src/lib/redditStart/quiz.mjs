@@ -22,11 +22,11 @@ export const START_QUIZ = Object.freeze([
     kicker: 'Hand 2',
     prompt: 'The Big Stack Has You Covered And Moves All In Near The Bubble. What Matters Most Before You Call?',
     options: Object.freeze([
-      'The Tournament Life You Lose If You Call And Lose.',
       'Only The Chips You Would Add.',
+      'The Tournament Life You Lose If You Call And Lose.',
       'Only How Many Players Are Left.',
     ]),
-    answerIndex: 0,
+    answerIndex: 1,
     explanation: 'If You Call And Lose, You Are Out. Weigh That Risk Against The Chips You Could Win.',
   }),
   Object.freeze({
@@ -34,11 +34,11 @@ export const START_QUIZ = Object.freeze([
     kicker: 'Hand 3',
     prompt: 'You Are The Large Stack Near The Bubble. A Medium Stack Is In The Big Blind. What Is The Useful Pressure?',
     options: Object.freeze([
-      'They Are Protecting Tournament Life, So A Wide Open Can Fold Out Hands.',
       'Stack Sizes Do Not Change The Hand.',
       'You Should Wait For A Monster Hand Only.',
+      'They Are Protecting Tournament Life, So A Wide Open Can Fold Out Hands.',
     ]),
-    answerIndex: 0,
+    answerIndex: 2,
     explanation: 'A Medium Stack Near The Bubble Is Protecting Tournament Life. A Wide Open Uses That Pressure. Waiting For A Monster Hand Gives The Pressure Away.',
   }),
 ]);

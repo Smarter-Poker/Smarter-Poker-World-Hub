@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import yaml from 'js-yaml';
+import { pinned, pinnedSource } from './pinned-actions.mjs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('native Reels publishes only the incumbent consumer through its owning manual route',()=>{
  const source=read('.github/workflows/deploy-openclaw.yml'),workflow=yaml.load(source),job=workflow.jobs['native-reels'];
@@ -19,7 +20,7 @@ test('private fixture qualification uses a dedicated credential and retained exa
  const setup=workflow.jobs['reels-qa-setup'],proof=workflow.jobs['reels-enhancements-live'];assert.ok(setup&&proof);
  assert.match(setup.if,/refs\/heads\/main/);assert.match(proof.if,/refs\/heads\/main/);
  const created=setup.steps.find(step=>step.run==='node scripts/ci/reels-qa-fixture-setup.mjs');assert.equal(created.env.REELS_QA_PASSWORD,'${{ secrets.REELS_QA_PASSWORD }}');
- const recovery=setup.steps.find(step=>step.uses==='actions/download-artifact@v4');assert.equal(recovery.if,"inputs.reels_qa_setup_run != ''");assert.equal(recovery.with['run-id'],'${{ inputs.reels_qa_setup_run }}');assert.equal(recovery.with.name,'reels-qa-setup-receipt');assert.equal(recovery.with.path,'test-results/reels-qa-prior');assert.equal(setup.permissions.actions,'read');assert.match(created.env.REELS_QA_PRIOR_SETUP_RECEIPT,/test-results\/reels-qa-prior\/setup.json/);
+ const recovery=setup.steps.find(step=>step.uses===pinned('actions/download-artifact@v4'));assert.equal(recovery.if,"inputs.reels_qa_setup_run != ''");assert.equal(recovery.with['run-id'],'${{ inputs.reels_qa_setup_run }}');assert.equal(recovery.with.name,'reels-qa-setup-receipt');assert.equal(recovery.with.path,'test-results/reels-qa-prior');assert.equal(setup.permissions.actions,'read');assert.match(created.env.REELS_QA_PRIOR_SETUP_RECEIPT,/test-results\/reels-qa-prior\/setup.json/);
  const api=proof.steps.find(step=>step.run==='node scripts/ci/reels-interaction-live-check.mjs --execute');assert.equal(api.env.TEST_USER_EMAIL,'reels-qa@smarter.poker');assert.equal(api.env.TEST_USER_PASSWORD,'${{ secrets.REELS_QA_PASSWORD }}');
  const browser=proof.steps.find(step=>step.run==='node scripts/ci/reels-enhancements-live-check.mjs');assert.equal(browser.env.REELS_QA_SETUP_RECEIPT,'test-results/reels-qa/setup.json');assert.equal(browser.env.REELS_EXPECTED_SHA,'${{ inputs.expected_sha }}');assert.equal(browser.env.SUPABASE_SERVICE_ROLE_KEY,undefined);
  assert.ok(proof.steps.some(step=>step.if==='always()'&&step.with?.name==='reels-enhancements-live-receipt'));

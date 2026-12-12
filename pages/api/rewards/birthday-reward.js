@@ -12,6 +12,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -22,7 +23,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('rewards/birthday-reward');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -213,11 +214,13 @@ export default async function handler(req, res) {
         return sendAwardResult(res, award, 'Happy Birthday! 🎂');
 
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         console.warn('[BirthdayReward] Error:', error.message || error);
         return res.status(500).json({ success: false, error: 'Failed to claim birthday reward' });
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
       console.warn('[API Error]', err);
       if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

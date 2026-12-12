@@ -34,6 +34,10 @@ on:
       - 'public/academy/voice/**'
       - 'scripts/academy-video/course2*.mjs'
       - 'scripts/academy-video/renderCourse2Demos.mjs'
+      - 'scripts/academy-video/course2DemoRenders.json'
+      - 'scripts/academy-video/cardArt.mjs'
+      - 'scripts/academy-video/clipPalette.mjs'
+      - '.github/workflows/academy-course2-demos.yml'
       - 'scripts/academy-video/course1*.mjs'
       - 'scripts/academy-video/course1ClipNarration.json'
       - 'scripts/academy-video/renderCourse1Clips.mjs'
@@ -100,17 +104,17 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: npm
 
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -173,6 +177,7 @@ jobs:
           __tests__/academy-study-plans-spanish.test.mjs
           __tests__/academy-inline-practice-spanish.test.mjs
           __tests__/academy-course2.test.mjs
+          __tests__/academy-course2-demo-look.law.test.mjs
           __tests__/academy-phase-practice-sessions.test.mjs
           __tests__/academy-lesson-video-player.test.mjs
           __tests__/academy-lesson-voice.test.mjs
@@ -184,6 +189,8 @@ jobs:
           __tests__/academy-authored-activities.test.mjs
           __tests__/academy-teaching-page-activity-coverage.law.test.mjs
           __tests__/academy-private-assessments.test.mjs
+          __tests__/academy-study-groups.test.mjs
+          __tests__/academy-study-groups-feature.test.mjs
           __tests__/academy-public-lesson-pages.test.mjs
           __tests__/academy-reward-ledger.test.mjs
           __tests__/academy-verification-uses-an-isolated-learner.law.test.mjs
@@ -198,6 +205,7 @@ jobs:
           __tests__/academy-paid-entry-and-ab.test.mjs
           __tests__/academy-certificate-share.test.mjs
           __tests__/academy-first-seat-funnel.test.mjs
+          __tests__/academy-tier1-integrity.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs
@@ -218,12 +226,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
 
@@ -257,17 +265,17 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: npm
 
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -279,7 +287,7 @@ jobs:
           HUSKY: '0'
 
       - name: Restore Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -289,7 +297,7 @@ jobs:
       - name: Restore browser system packages
         id: pw-apt
         if: ${{ runner.environment != 'self-hosted' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -310,7 +318,7 @@ jobs:
 
       - name: Save browser system packages
         if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -405,7 +413,7 @@ jobs:
 
       - name: Upload Poker Academy E2E results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: academy-browser-e2e-results
           path: |

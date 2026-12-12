@@ -70,11 +70,26 @@ export function useTranscodeStatus(postId, enabled = false) {
 
         // Initial poll
         poll();
-        // Start interval
-        intervalRef.current = setInterval(poll, POLL_INTERVAL);
+        // Start interval (skip background-tab ticks; resume immediately on foreground)
+        intervalRef.current = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            poll();
+        }, POLL_INTERVAL);
+
+        const handleVisibilityChange = () => {
+            if (typeof document !== 'undefined' && !document.hidden && intervalRef.current) {
+                poll();
+            }
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
 
         return () => {
             mountedRef.current = false;
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            }
             if (intervalRef.current) {
                 clearInterval(intervalRef.current);
                 intervalRef.current = null;

@@ -15,8 +15,8 @@
  * which commits the finished files to the pull request.
  *
  * This file pins:
- *   1. every script is ready to record: caption-sized cues, Title Case (or the
- *      sentence case of the card clips), no dashes, at most 60 seconds, only
+ *   1. every script is ready to record: caption-sized cues, Title Case (the
+ *      card clips too, since 2026-12-11), no dashes, at most 60 seconds, only
  *      words its first lesson has taught, and a header naming its lessons;
  *   2. the re-made clips are English-only: no Spanish track or transcript is
  *      served for them, and each has a new cache revision;
@@ -100,15 +100,12 @@ test('every script is ready to record: caption-sized cues, house casing, no dash
       assert.ok(lines.length <= 2 && lines.every((line) => line.length <= 48), `${slug}: two caption lines at most: ${cue}`);
       assert.doesNotMatch(cue, /[–—]/, `${slug} has no en or em dash`);
       assert.doesNotMatch(cue, /\p{Extended_Pictographic}/u, `${slug} has no emoji`);
-      if (script.kind === 'foundation') {
-        assert.match(cue, /^[A-Z]/, `${slug}: card clip captions are sentence case: ${cue}`);
-      } else {
-        for (const word of cue.split(/[\s-]+/).filter(Boolean)) {
-          // A hand's suffix is the one lowercase word: AKs is suited, AKo is offsuit (academy-hand-accuracy.test.mjs).
-          if (/^“[so]”[.,]?$/.test(word)) continue;
-          const first = word.replace(/^[^A-Za-z0-9]+/, '').charAt(0);
-          assert.doesNotMatch(first, /[a-z]/, `${slug} captions capitalize every word: ${word}`);
-        }
+      // Every clip, the card clips included, capitalizes every word (owner, 2026-12-11).
+      for (const word of cue.split(/[\s-]+/).filter(Boolean)) {
+        // A hand's suffix is the one lowercase word: AKs is suited, AKo is offsuit (academy-hand-accuracy.test.mjs).
+        if (/^“[so]”[.,]?$/.test(word)) continue;
+        const first = word.replace(/^[^A-Za-z0-9]+/, '').charAt(0);
+        assert.doesNotMatch(first, /[a-z]/, `${slug} captions capitalize every word: ${word}`);
       }
     }
     for (const frame of script.frames) {
