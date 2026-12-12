@@ -2,6 +2,7 @@
 import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
+import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 
 export { SMS_ERROR_LABELS };
 
@@ -666,6 +667,127 @@ export async function loadAcademyReminder(sb, nowMs = Date.now()) {
     }
 }
 
+export const ACADEMY_SCORECARD_WINDOW_DAYS = 7;
+export const ACADEMY_SCORECARD_TIMEOUT_MS = 5000;
+export const ACADEMY_SCORECARD_FIRST_LESSON_ID = FIRST_LESSON_ID;
+export const ACADEMY_SCORECARD_FIRST_SEAT_EVENT = 'first_seat_pressed';
+
+function wholeCount(value) {
+    const n = Math.floor(Number(value));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * Rolling 7-day Poker Academy funnel scorecard for the existing Morning Digest.
+ * Strictly read-only, head-only exact counts (zero PII, zero row payloads) from
+ * academy_enrollments and academy_funnel_events, bounded by a short timeout and
+ * fail-soft error handling so a slow or missing Academy table never fails the
+ * digest.
+ */
+export async function loadAcademyScorecard(sb, day, { timeoutMs = ACADEMY_SCORECARD_TIMEOUT_MS } = {}) {
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+        return { day: day || null, window_days: ACADEMY_SCORECARD_WINDOW_DAYS, error: 'Invalid digest day' };
+    }
+    const toTs = Date.parse(`${day}T00:00:00.000Z`);
+    if (Number.isNaN(toTs) || new Date(toTs).toISOString().slice(0, 10) !== day) {
+        return { day, window_days: ACADEMY_SCORECARD_WINDOW_DAYS, error: 'Invalid digest day' };
+    }
+    const from = new Date(toTs - (ACADEMY_SCORECARD_WINDOW_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
+    const fromIso = `${from}T00:00:00.000Z`;
+    const toIso = new Date(toTs + DAY_MS).toISOString();
+
+    if (!sb || typeof sb.from !== 'function') {
+        return { day, from, to: day, window_days: ACADEMY_SCORECARD_WINDOW_DAYS, error: 'Database client unavailable' };
+    }
+
+    const boundedTimeout = Math.max(50, Math.floor(Number(timeoutMs) || ACADEMY_SCORECARD_TIMEOUT_MS));
+    let timer = null;
+    try {
+        const queries = Promise.all([
+            sb.from('academy_enrollments')
+                .select('user_id', { count: 'exact', head: true })
+                .gte('started_at', fromIso)
+                .lt('started_at', toIso),
+            sb.from('academy_funnel_events')
+                .select('id', { count: 'exact', head: true })
+                .eq('event_type', 'lesson_view')
+                .eq('lesson_id', ACADEMY_SCORECARD_FIRST_LESSON_ID)
+                .gte('created_at', fromIso)
+                .lt('created_at', toIso),
+            sb.from('academy_enrollments')
+                .select('user_id', { count: 'exact', head: true })
+                .gte('graduated_at', fromIso)
+                .lt('graduated_at', toIso),
+            sb.from('academy_funnel_events')
+                .select('id', { count: 'exact', head: true })
+                .eq('event_type', ACADEMY_SCORECARD_FIRST_SEAT_EVENT)
+                .gte('created_at', fromIso)
+                .lt('created_at', toIso),
+        ]);
+        // Prevent unhandled rejection if the timeout fires before a late query rejects.
+        queries.catch(() => null);
+
+        const timeout = new Promise((resolve) => {
+            timer = setTimeout(() => resolve({ __timedOut: true }), boundedTimeout);
+            if (typeof timer?.unref === 'function') timer.unref();
+        });
+
+        const settled = await Promise.race([queries, timeout]);
+        if (settled && settled.__timedOut) {
+            return {
+                day,
+                from,
+                to: day,
+                window_days: ACADEMY_SCORECARD_WINDOW_DAYS,
+                error: `Timed out after ${boundedTimeout}ms`,
+            };
+        }
+
+        const [enrolledRes, startedRes, graduatedRes, firstTableRes] = Array.isArray(settled) ? settled : [];
+        const results = [enrolledRes, startedRes, graduatedRes, firstTableRes];
+        if (results.some((r) => !r || typeof r !== 'object')) {
+            return {
+                day,
+                from,
+                to: day,
+                window_days: ACADEMY_SCORECARD_WINDOW_DAYS,
+                error: 'Incomplete scorecard response',
+            };
+        }
+        const failed = results.find((r) => r.error);
+        if (failed) {
+            return {
+                day,
+                from,
+                to: day,
+                window_days: ACADEMY_SCORECARD_WINDOW_DAYS,
+                error: String(failed.error?.message || failed.error).slice(0, 200),
+            };
+        }
+
+        return {
+            day,
+            from,
+            to: day,
+            window_days: ACADEMY_SCORECARD_WINDOW_DAYS,
+            enrolled: wholeCount(enrolledRes.count),
+            started_lesson_1: wholeCount(startedRes.count),
+            graduated: wholeCount(graduatedRes.count),
+            first_table: wholeCount(firstTableRes.count),
+        };
+    } catch (err) {
+        return {
+            day,
+            from,
+            to: day,
+            window_days: ACADEMY_SCORECARD_WINDOW_DAYS,
+            error: String(err?.message || err).slice(0, 200),
+        };
+    } finally {
+        if (timer !== null) clearTimeout(timer);
+    }
+}
+
 /** Time the report loads may keep retrying, out of the route's 300 s. */
 const REPORT_BUDGET_MS = 150000;
 
@@ -780,6 +902,9 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest && !digest.academyReminder) {
         const academyReminder = await loadAcademyReminder(sb);
         if (academyReminder) digest.academyReminder = academyReminder;
+    }
+    if (digest && !digest.academy_scorecard) {
+        digest.academy_scorecard = await loadAcademyScorecard(sb, day);
     }
     const costs = withCosts ? await providerSpend(day).catch(() => null) : null;
     return { digest, costs };

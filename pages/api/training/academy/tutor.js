@@ -17,6 +17,7 @@ import { answerKindFor, buildBeginnerAnswer } from '../../../../src/lib/academy/
 import { getServiceSupabase } from '../../../../src/lib/apiSupabase';
 import { waitUntil } from '@vercel/functions';
 import { pageQuestionRow, queuePageQuestionLog } from '../../../../src/lib/academy/pageQuestionLog.server.mjs';
+import { isSyntheticAnalyticsRequest } from '../../../../src/lib/academy/isSyntheticAnalyticsRequest.mjs';
 
 export default async function handler(req, res, deps = {}) {
   try {
@@ -49,9 +50,16 @@ export default async function handler(req, res, deps = {}) {
     // Top Questions By Page report. No user id, email or IP is stored, and the
     // question text is scrubbed of emails, phone numbers and links first.
     const row = pageQuestionRow({ question, lessonId, pageIndex, answerKind: answerKindFor(answer) });
+    const syntheticEnv =
+      deps.env !== undefined ? deps.env : deps.supabase === undefined ? process.env : {};
+    const checkSynthetic =
+      typeof deps.isSyntheticAnalyticsRequest === 'function'
+        ? deps.isSyntheticAnalyticsRequest
+        : isSyntheticAnalyticsRequest;
+    const isSynthetic = Boolean(checkSynthetic(req, syntheticEnv));
     // Fire and forget: the reply never waits on the log, and a failure is
     // caught and ignored inside queuePageQuestionLog.
-    if (row) {
+    if (row && !isSynthetic) {
       queuePageQuestionLog(
         deps.supabase !== undefined ? deps.supabase : getServiceSupabase,
         row,

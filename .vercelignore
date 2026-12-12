@@ -264,11 +264,22 @@ _legacy_sql/
 # Offline Python tooling that measured the trainer table against its design
 # template. Nothing at build or run time reads it.
 /scripts/table-reference/
+# Post-deploy Poker Near Me ops/canary/smoke scripts & Python daemon tests.
+# Run in GitHub Actions or post-deploy verification only; nothing in the app or build:vercel reads them.
+/scripts/pnm_live_canary.py
+/scripts/pnm_playwright_smoke.mjs
+/scripts/pnm_post_deploy_verify.mjs
+/scripts/test_pnm_ops_tools.py
+/scripts/test_tournament_schedule_daemon.py
 # One-off scratch queries and scraper probes at the repo root. Nothing at
 # build or run time reads them (no-credential-literals reads the one kept).
 /scratch-*.js
 !/scratch-create-support.js
 /test-cardplayer-*.py
+# Standalone video transcode workers deployed separately (systemd/launchd);
+# nothing in build:vercel or the Next.js runtime reads them.
+/scripts/yt-transcode-worker/
+/scripts/transcode-worker/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
