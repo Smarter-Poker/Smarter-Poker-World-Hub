@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
 import { serviceRoleKeyDoubleFor } from './service-role-key-double.mjs';
+import * as realWebhookReplay from '../../src/lib/security/webhookReplay.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -70,11 +71,16 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
     presentsDecoy: async () => null,
     requestAddress: () => '',
   };
+  const webhookReplayDouble = imports.webhookReplay ? null : {
+    ...realWebhookReplay,
+    claimWebhookEventId: async () => ({ claimed: true, duplicate: false }),
+  };
   await module.link((specifier) => {
     const name = baseName(specifier);
     const exports = imports[name]
       || (name === 'serviceRoleKey' ? keyDouble : undefined)
-      || (name === 'decoyCredentials' ? decoyDouble : undefined);
+      || (name === 'decoyCredentials' ? decoyDouble : undefined)
+      || (name === 'webhookReplay' ? webhookReplayDouble : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
