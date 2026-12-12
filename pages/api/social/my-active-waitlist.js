@@ -7,6 +7,7 @@
  *
  * Strictly JWT-authenticated and never cached in shared storage.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -25,7 +26,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('social/my-active-waitlist');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -190,6 +191,7 @@ export default async function handler(req, res) {
       max_active: MAX_ACTIVE_WEB_WAITLISTS,
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { /* non-fatal */ }
     console.warn('[my-active-waitlist] Error:', err?.message || err);
     if (!res.headersSent) {

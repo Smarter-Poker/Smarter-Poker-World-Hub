@@ -9,6 +9,7 @@
  * GET ?venue_id=1234           — all tournaments for venue
  * GET ?venue_id=1234&days=60  — dated events up to 60 days out (default: all)
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
@@ -23,7 +24,7 @@ function getSupabase() {
     if (!_sb) {
         _sb = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
-            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            requireServiceRoleKey('poker/venue-tournament-calendar')
         );
     }
     return _sb;
@@ -246,6 +247,7 @@ async function handler(req, res) {
         }, { prefix: 'vtc' });
 
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         console.warn('[venue-tournament-calendar] Unhandled error:', err);
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(500).json({ success: false, error: 'Internal server error' });

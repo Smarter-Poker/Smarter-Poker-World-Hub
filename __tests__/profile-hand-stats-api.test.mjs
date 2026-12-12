@@ -15,6 +15,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, loadSurface } from './social-poker-card-harness.mjs';
 import { stripComments } from '../scripts/ci/lib/rpc-calls.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const ROUTE = 'pages/api/profile/hand-stats.js';
 const SOURCE = readFileSync(join(ROOT, ROUTE), 'utf8');
@@ -56,6 +61,7 @@ function load({ profile = { id: USER }, profileError = null, rpc = { data: RAW_S
   };
   const { module } = loadSurface(ROUTE, {
     mocks: {
+      'src/lib/server/serviceRoleKey.js': SERVICE_ROLE_KEY_DOUBLE,
       'src/lib/supabaseServerClient.js': { createClient: () => supabase },
       'src/lib/apiRateLimit.js': {
         LIMITS,

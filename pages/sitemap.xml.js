@@ -6,6 +6,7 @@
  * Serves at https://smarter.poker/sitemap.xml
  */
 
+import { serviceRoleKeyOrNull } from '../src/lib/server/serviceRoleKey';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../src/lib/poker-near-me/sitemapRoutes';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../src/content/glossary/terms';
 import { isTriviaPvpReleased } from '../src/lib/trivia/pvpReleaseControl.mjs';
@@ -506,7 +507,7 @@ const comparePages = compareRoutes().map((path) => ({
 // five-minute freshness window declared below, with a 30-minute SWR cushion.
 async function buildHomeGameUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:sitemap.xml');
   if (!url || !key) return [];
 
   try {
@@ -609,7 +610,7 @@ async function buildHomeGameUrls() {
 // routes cannot drift from integrity filtering or the checked fallback data.
 async function buildPokerVenueUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:sitemap.xml');
   try {
     const [
       { createClient },
@@ -719,7 +720,7 @@ async function buildPokerEventDetailUrls() {
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:sitemap.xml');
   if (!url || !key) return Array.from(urls.values());
 
   try {

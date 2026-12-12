@@ -4,6 +4,7 @@
  *  Shared thin layer for the seat-reservation API routes.
  * ══════════════════════════════════════════════════════════════════════════
  */
+import { requireServiceRoleKey } from '../server/serviceRoleKey';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../apiRateLimit';
 import { getServerUserWithFallback } from '../serverAuth';
@@ -12,7 +13,7 @@ let _serviceClient = null;
 function getServiceClient() {
   if (!_serviceClient) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('src/lib/home-games/rpcBridge');
     _serviceClient = createClient(url, key, { auth: { persistSession: false } });
   }
   return _serviceClient;

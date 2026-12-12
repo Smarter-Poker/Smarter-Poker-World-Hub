@@ -181,12 +181,23 @@ function getRecommendedStake(bankroll, gameType = 'Cash') {
     };
 }
 
+// Horse stats are server writes (the horse_* stats tables have no browser
+// policy). The server key only: never the anon key, which silently failed
+// every write (2026-12-11, security wave 2). In a browser bundle there is no
+// server key and the save is skipped, as it always failed there.
+function horseStatsKey() {
+    if (typeof window !== 'undefined') return null;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!key) console.error('[SERVICE_ROLE_KEY_MISSING] brain/session-analytics: horse stats not saved, the server key is not set');
+    return key || null;
+}
+
 async function saveSessionAnalytics(profileId, tableId) {
     try {
         const stats = getPerformanceStats(profileId);
         if (stats.handsPlayed === 0) return false;
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const supabaseKey = horseStatsKey();
         if (!supabaseUrl || !supabaseKey) return false;
         const { createClient } = await import('@supabase/supabase-js');
         const supabase = createClient(supabaseUrl, supabaseKey);
@@ -255,7 +266,7 @@ function getDynamicRebuyStrategy(profileId, currentStack, bb, buyInsUsed, tableA
 async function saveOpponentRead(horseId, opponentId, read) {
     try {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const supabaseKey = horseStatsKey();
         if (!supabaseUrl || !supabaseKey) return false;
         const { createClient } = await import('@supabase/supabase-js');
         const supabase = createClient(supabaseUrl, supabaseKey);
@@ -285,7 +296,7 @@ async function saveKeyHand(handData, bb = 2) {
         const potBB = (handData.result.pot || 0) / bb;
         if (potBB < 10) return false;
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const supabaseKey = horseStatsKey();
         if (!supabaseUrl || !supabaseKey) return false;
         const { createClient } = await import('@supabase/supabase-js');
         const supabase = createClient(supabaseUrl, supabaseKey);

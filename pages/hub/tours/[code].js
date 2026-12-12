@@ -4,6 +4,7 @@
  * activity feed, tournament results, and notification opt-in
  */
 
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import useHasMounted from '../../../src/hooks/useHasMounted';
 import Link from 'next/link';
@@ -196,7 +197,7 @@ export async function getServerSideProps({ params, req, res, query }) {
   // bundle does not know.
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = serviceRoleKeyOrNull('page:hub/tours/[code]');
     if (url && key) {
       const { createClient } = await import('@supabase/supabase-js');
       client = createClient(url, key);

@@ -1,3 +1,4 @@
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * Linked Venues API
@@ -108,11 +109,13 @@ export default async function handler(req, res) {
 
           return res.status(200).json({ success: true, venues, total: venues.length });
       } catch (err) {
+          if (sendServiceKeyMissing(res, err)) return;
           console.warn('Linked venues error:', err);
           return res.status(500).json({ success: false, error: 'Venues could not be read. Try again.' });
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

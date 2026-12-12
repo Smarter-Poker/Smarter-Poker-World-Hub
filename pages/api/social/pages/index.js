@@ -8,6 +8,7 @@
  * PUT  /api/social/pages              - Update page
  * DELETE /api/social/pages?id=<id>    - Delete page
  */
+import { sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { requireAuth, optionalAuth } from '../../../../src/lib/auth-middleware';
 import { formatSlug, validateSlug } from './check-slug';
@@ -957,6 +958,7 @@ export default async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

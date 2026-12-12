@@ -5,6 +5,7 @@
  * Fetches venue data from /api/poker/venues?id=X
  */
 
+import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
@@ -621,7 +622,7 @@ export async function getServerSideProps({ params, query, req, res }) {
   if (numericId && numericId >= 1) {
     try {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      const key = requireServiceRoleKey('page:hub/venues/[id]');
       const supabaseServer = createClient(url, key);
 
       const { data, error } = await supabaseServer

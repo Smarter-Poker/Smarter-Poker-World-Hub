@@ -23,6 +23,7 @@
  *   ?calMonth=2026-08                   Load all events for a specific calendar month (YYYY-MM)
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -59,7 +60,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker/events-calendar');
     // [EC1 FIX] Warn if falling back to anon key — anon key means RLS applies and rows may be silently filtered.
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       console.warn('[events-calendar] WARNING: SUPABASE_SERVICE_ROLE_KEY missing - using anon key; RLS will apply and some rows may be silently filtered.');
@@ -1113,6 +1114,7 @@ async function handler(req, res) {
 
     return res.status(200).json(responsePayload);
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[events-calendar] Fatal error:', err);
     // [EC7 FIX] Was res.status(200) — returning 200 for fatal errors lets Vercel CDN
@@ -1135,6 +1137,7 @@ export default async function routeHandler(req, res) {
     try {
         return await handler(req, res);
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         reportApiError(error, req);
         if (!res.headersSent) {
             res.status(500).json({

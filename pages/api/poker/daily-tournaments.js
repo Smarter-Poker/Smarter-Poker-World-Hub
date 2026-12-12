@@ -20,6 +20,7 @@
  * be New York's clock for every viewer and venue, so after 9 PM Pacific a
  * West Coast "today" was tomorrow, and on Saturday "Friday" meant next week.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import crypto from 'node:crypto';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -57,7 +58,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/daily-tournaments');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -432,6 +433,7 @@ async function handler(req, res) {
                   (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), redactPublicVenue(v)));
               }
           } catch (pvErr) {
+              if (sendServiceKeyMissing(res, pvErr)) return;
               console.warn('[daily-tournaments] listed venue lookup failed:', pvErr?.message || pvErr);
               res.setHeader('Cache-Control', 'private, no-store');
               return res.status(503).json({
@@ -1087,6 +1089,7 @@ async function handler(req, res) {
           return res.status(200).json(payload);
 
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('Daily tournaments API error:', error);
           // [DT-2 FIX] Return 500 so CDN does NOT cache this error as a valid 200 response.
           // The outer catch prevents crashing — this inner catch handles query-level failures.
@@ -1104,6 +1107,7 @@ async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) {
@@ -1160,6 +1164,7 @@ export default async function routeHandler(req, res) {
     try {
         return await handler(req, res);
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         reportApiError(error, req);
         if (!res.headersSent) {
             res.status(500).json({

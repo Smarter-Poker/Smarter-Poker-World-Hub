@@ -10,6 +10,7 @@
  * 5. Manual entry (~27 venues)
  */
 
+import { requireServiceRoleKey } from '../server/serviceRoleKey.js';
 import { createClient } from '@supabase/supabase-js';
 
 export const SOURCE_PRIORITY = {
@@ -42,7 +43,7 @@ export class BaseScraper {
         // Initialize Supabase client
         this.supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL,
-            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            requireServiceRoleKey('src/lib/scrapers/BaseScraper')
         );
 
         this.lastRequestTime = 0;

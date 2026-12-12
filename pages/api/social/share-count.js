@@ -10,13 +10,13 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * SECURITY: JWT auth required + rate limiting.
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 // Validated set of allowed destinations (mirrors CHECK constraint in share_events)
 const VALID_DESTINATIONS = new Set([
@@ -26,7 +26,7 @@ const VALID_DESTINATIONS = new Set([
 let _supabase = null;
 function getSupabase() {
     if (_supabase) return _supabase;
-    _supabase = createClient(supabaseUrl, supabaseKey);
+    _supabase = createClient(supabaseUrl, requireServiceRoleKey('social/share-count'));
     return _supabase;
 }
 
@@ -148,6 +148,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({ success: true, streak: streakData });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('Share count API error:', err);
         // ITEM 32: this used to return 200 with { success: false }. Callers
@@ -159,6 +160,7 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
       return res.status(500).json({ error: 'Internal server error', message: err?.message || 'Unknown error' });

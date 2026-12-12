@@ -1,3 +1,4 @@
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { bridgeRequest, LIMITS } from '../../../src/lib/home-games/rpcBridge';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +46,7 @@ export default async function handler(req, res) {
     if (error) throw error;
     return res.status(201).json({ success: true, report_id, status: 'pending' });
   } catch (error) {
+    if (sendServiceKeyMissing(res, error)) return;
     console.warn('[home-games report] unavailable:', error?.code || error?.name || 'Error');
     return res.status(503).json({ success: false, error: 'Report submission could not be confirmed. Keep this request and review before retrying.' });
   }

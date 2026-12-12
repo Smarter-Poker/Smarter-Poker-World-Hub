@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const ROOT = new URL('../', import.meta.url);
@@ -49,7 +54,7 @@ function fixture({ user = OWNER, role = 'admin', mfa = true, error = null, throw
   function compile(path, dependencies) {
     const module = { exports: {} };
     const code = ts.transpileModule(fs.readFileSync(new URL(path, ROOT), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-    new Function('require', 'module', 'exports', code)(name => { if (dependencies[name]) return dependencies[name]; throw new Error(`Unexpected dependency ${name}`); }, module, module.exports);
+    new Function('require', 'module', 'exports', code)(name => { if (dependencies[name]) return dependencies[name]; if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE; throw new Error(`Unexpected dependency ${name}`); }, module, module.exports);
     return module.exports;
   }
   const previous = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

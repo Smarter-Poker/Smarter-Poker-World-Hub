@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 // Admin CRUD for promo codes - GET (list), POST (create), DELETE (deactivate)
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -48,7 +49,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('promo/admin-promo-codes');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -184,6 +185,7 @@ export default async function handler(req, res) {
                   maxRewardValue: MAX_REWARD_VALUE,
               });
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('List promo codes error:', err);
               return res.status(500).json({ success: false, error: 'Failed to fetch promo codes' });
           }
@@ -251,6 +253,7 @@ export default async function handler(req, res) {
 
               return res.status(201).json({ code: data });
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('Create promo code error:', err);
               return res.status(500).json({ success: false, error: 'Failed to create promo code' });
           }
@@ -284,6 +287,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({ success: true });
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('Deactivate promo code error:', err);
               return res.status(500).json({ success: false, error: 'Failed to deactivate promo code' });
           }
@@ -388,6 +392,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({ success: true, code: data });
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('Update promo code error:', err);
               return res.status(500).json({ success: false, error: 'Failed to update promo code' });
           }
@@ -396,6 +401,7 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

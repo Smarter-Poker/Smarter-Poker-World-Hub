@@ -13,6 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import vm from 'node:vm';
+import { serviceRoleKeyDoubleFor } from './service-role-key-double.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -60,8 +61,12 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
     identifier: routePath,
     importModuleDynamically: (specifier) => { throw new Error(`Unexpected dynamic import: ${specifier}`); },
   });
+  // 2026-12-11 (security wave 2): the server-key resolver answers as a
+  // configured server, unless the suite supplies its own double.
+  const keyDouble = imports.serviceRoleKey ? null
+    : serviceRoleKeyDoubleFor(() => context.process && context.process.env);
   await module.link((specifier) => {
-    const exports = imports[baseName(specifier)];
+    const exports = imports[baseName(specifier)] || (baseName(specifier) === 'serviceRoleKey' ? keyDouble : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);

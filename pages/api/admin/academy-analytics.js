@@ -47,6 +47,7 @@
  * ===========================================================================
  */
 
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey.js';
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import crypto from 'crypto';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
@@ -762,6 +763,7 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       course1Summary: buildCourse1Summary(learning.learningReport?.lessonFunnel),
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try {
       reportApiError(err, req);
     } catch (_) {}

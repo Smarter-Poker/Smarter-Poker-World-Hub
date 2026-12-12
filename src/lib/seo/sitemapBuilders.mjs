@@ -13,6 +13,7 @@
  *   - Omits <lastmod> when source change evidence is absent
  */
 
+import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
 import { POKER_DISCOVERY_SITEMAP_ROUTES } from '../poker-near-me/sitemapRoutes.js';
 import { GLOSSARY_TERMS, glossaryTermPath } from '../../content/glossary/terms.js';
 import { isTriviaPvpReleased } from '../trivia/pvpReleaseControl.mjs';
@@ -538,7 +539,7 @@ export async function buildWireEditionUrls(wireCampaignRows) {
       if (!error && Array.isArray(data)) rows = data;
     } else {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
       if (url && key) {
         try {
           const { createClient } = await import('@supabase/supabase-js');
@@ -777,7 +778,7 @@ export async function fetchAllSitemapRows({ supabase, table, select, orderBy, ap
 
 export async function buildHomeGameUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   if (!url || !key) return [];
 
   try {
@@ -864,7 +865,7 @@ export async function buildHomeGameUrls() {
 
 export async function buildPokerVenueUrls() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   try {
     const [
       { createClient },
@@ -944,7 +945,7 @@ export async function buildPokerEventDetailUrls() {
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
   if (!url || !key) return Array.from(urls.values());
 
   try {
@@ -1086,7 +1087,7 @@ export async function buildNewsArticleUrls(supabaseOrRows = null, { limit = 1000
       let client = sb;
       if (!client) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = serviceRoleKeyOrNull('src/lib/seo/sitemapBuilders');
         if (!url || !key) return [];
         const { createClient } = await import('@supabase/supabase-js');
         client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });

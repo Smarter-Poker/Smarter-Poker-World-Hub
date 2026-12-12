@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { withAdminSecondFactor, verifyAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import crypto from 'crypto';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -14,7 +15,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('admin/execute-sql');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -249,6 +250,7 @@ async function handler(req, res) {
                   sessionRole = profile.role;
               }
           } catch (err) {
+              if (sendServiceKeyMissing(res, err)) return;
               console.warn('[execute-sql] Auth validation crashed:', err?.message || err);
               return res.status(500).json({ success: false, error: 'Auth validation crashed.' });
           }
@@ -518,6 +520,7 @@ async function handler(req, res) {
                       : null
               });
           } catch (e) {
+              if (sendServiceKeyMissing(res, e)) return;
               console.warn('[execute-sql] Query error:', e?.message || e);
               return res.status(500).json({
                   success: false,
@@ -537,6 +540,7 @@ async function handler(req, res) {
       return res.status(500).json({ success: false, error: 'Could not establish connection to the master Supabase pooler.' });
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       // This catch sits OUTSIDE the auth check - a malformed body, for
       // instance, lands here before anyone has proved who they are. Returning
       // err.message to an unauthenticated caller leaks internals. Log it

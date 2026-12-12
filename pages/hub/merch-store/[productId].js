@@ -1,3 +1,4 @@
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import Link from 'next/link';
 
 import MarketplaceDetailExperience from '../../../src/components/store/MarketplaceDetailExperience';
@@ -61,7 +62,7 @@ function staticProduct(product) {
 
 async function catalogProduct(productId, signal) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = serviceRoleKeyOrNull('page:hub/merch-store/[productId]');
   if (!url || !key) return null;
 
   const supabase = createServerClient(url, key);

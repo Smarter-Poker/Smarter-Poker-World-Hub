@@ -22,6 +22,11 @@ import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
 import * as httpCache from '../src/lib/poker-near-me/httpCache.mjs';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -42,6 +47,7 @@ async function compiled(path, dependencies, sourceText) {
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', code)((name) => {
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
+    if (isServiceRoleKeySpecifier(name)) return SERVICE_ROLE_KEY_DOUBLE;
     throw new Error(`Unexpected import ${name} in ${path}`);
   }, mod, mod.exports);
   return mod.exports;

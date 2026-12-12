@@ -4,6 +4,7 @@
  * Authenticated creator collection. Identity always comes from the verified
  * bearer token; no caller-supplied user id is accepted.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -18,7 +19,7 @@ let authClient = null;
 function getAuthClient() {
     if (authClient) return authClient;
     const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('reels/mine');
     if (!url || !key) throw new Error('Reels authentication configuration is unavailable');
     authClient = createClient(url, key, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -66,6 +67,7 @@ export default async function handler(req, res) {
             },
         });
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         if (error instanceof ReelsFeedInputError) {
             return res.status(400).json({ success: false, error: error.message });
         }

@@ -16,6 +16,7 @@
  * Auth: Bearer <access_token>
  * Response: { ok, session_id, started_at, already_open }
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from "../../../../src/lib/supabaseServerClient";
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 
@@ -29,8 +30,7 @@ function getSupabase() {
             process.env.NEXT_PUBLIC_SUPABASE_URL ||
             "https://kuklfnapbkmacvwxktbh.supabase.co";
         const key =
-            process.env.SUPABASE_SERVICE_ROLE_KEY ||
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+            requireServiceRoleKey('rg/session/start');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -76,6 +76,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json(data);
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn("[rg/session/start] unhandled:", err);
         return res
