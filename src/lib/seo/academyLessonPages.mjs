@@ -22,6 +22,7 @@ import {
   isPublicLessonTopic,
   publicLessonPath,
 } from '../../content/academy/lessonSeo.mjs';
+import { deriveSeoQuickCheckFromLesson } from '../academy/seoQuickCheck.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const PUBLIC_LESSONS_URL = `${SITE_URL}${PUBLIC_LESSONS_PATH}`;
@@ -147,15 +148,7 @@ export async function buildPublicLessonPage(topic) {
   const prev = index > 0 ? summaryOf(PUBLIC_LESSON_TOPICS[index - 1]) : null;
   const next = index < PUBLIC_LESSON_TOPICS.length - 1 ? summaryOf(PUBLIC_LESSON_TOPICS[index + 1]) : null;
   const title = meta?.title || lesson.headline;
-  const quick = lesson.quickCheck && Array.isArray(lesson.quickCheck.options)
-    ? {
-        prompt: String(lesson.quickCheck.prompt || ''),
-        options: lesson.quickCheck.options.map(String),
-        answer: String(lesson.quickCheck.options[lesson.quickCheck.answerIndex] ?? ''),
-        feedback: String(lesson.quickCheck.feedback || ''),
-        cards: cardList(lesson.quickCheck.cards),
-      }
-    : null;
+  const quick = deriveSeoQuickCheckFromLesson(lesson, { topic });
 
   const jsonLd = [
     {
