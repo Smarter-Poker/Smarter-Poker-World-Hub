@@ -127,10 +127,10 @@ test('Law 5: Automated Daily IndexNow Cron, Edge Cache Headers, Sitemap Wiring &
   assert.match(cronSrc, /validateCronAuth/, 'seo-indexnow.js must enforce CRON_SECRET auth');
   assert.match(cronSrc, /pingIndexNow/, 'seo-indexnow.js must call pingIndexNow');
 
-  const vercelJson = JSON.parse(readText('vercel.json'));
+  const openclawSrc = readText('scripts/openclaw-cron-dispatcher.py');
   assert.ok(
-    (vercelJson.crons || []).some((c) => c.path === '/api/cron/seo-indexnow'),
-    'vercel.json must schedule /api/cron/seo-indexnow',
+    openclawSrc.includes("'/api/cron/seo-indexnow'"),
+    'scripts/openclaw-cron-dispatcher.py must schedule /api/cron/seo-indexnow',
   );
 
   const sitemapBuilders = readText('src/lib/seo/sitemapBuilders.mjs');
