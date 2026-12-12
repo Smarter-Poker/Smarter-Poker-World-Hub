@@ -357,6 +357,41 @@ export async function getMergedToursData(excludeStationary = false) {
         scheduleDegraded = true;
         console.warn('[Tours] Schedule unavailable; retaining recorded registry:', error?.message);
     }
+    // Deduplicate alias rows (e.g. RRPT vs ROUGHRIDER) into their single canonical
+    // registry code while preserving the richest combined schedule and event totals.
+    const canonicalByCode = new Map();
+    for (const tour of tours) {
+        const rawCode = String(tour?.tour_code || '').trim();
+        if (!rawCode) continue;
+        const canonicalCode = registryCodeForTour(
+            { code: rawCode, name: tour?.tour_name, website: tour?.official_website },
+            tourRegistry.tours || {},
+        ) || rawCode;
+        const existing = canonicalByCode.get(canonicalCode);
+        if (!existing) {
+            canonicalByCode.set(canonicalCode, {
+                ...tour,
+                tour_code: canonicalCode,
+            });
+        } else {
+            const existingStops = Array.isArray(existing.stops_2026) ? existing.stops_2026 : [];
+            const incomingStops = Array.isArray(tour.stops_2026) ? tour.stops_2026 : [];
+            const existingSeries = Array.isArray(existing.series_2026) ? existing.series_2026 : [];
+            const incomingSeries = Array.isArray(tour.series_2026) ? tour.series_2026 : [];
+            canonicalByCode.set(canonicalCode, {
+                ...tour,
+                ...existing,
+                tour_code: canonicalCode,
+                official_website: existing.official_website || tour.official_website || null,
+                logo_url: existing.logo_url || tour.logo_url || TOUR_LOGOS[canonicalCode] || null,
+                events_count: Math.max(Number(existing.events_count) || 0, Number(tour.events_count) || 0),
+                series_count: Math.max(Number(existing.series_count) || 0, Number(tour.series_count) || 0),
+                stops_2026: existingStops.length >= incomingStops.length ? existingStops : incomingStops,
+                series_2026: existingSeries.length >= incomingSeries.length ? existingSeries : incomingSeries,
+            });
+        }
+    }
+    tours = Array.from(canonicalByCode.values());
     // One URL per tour, decided here so every caller agrees with the sitemap.
     tours = tours.map((tour) => ({ ...tour, detail_path: tourDetailPath(tour) }));
     return { tours, registryTours, source, scheduleDegraded };
