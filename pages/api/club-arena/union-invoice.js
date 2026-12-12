@@ -108,11 +108,15 @@ export default async function handler(req, res) {
         }
 
         const cron = isCronCall(req);
+        // The verified person behind an interactive issue (null for the
+        // scheduled run, which has no person behind it).
+        let actorId = null;
         if (!cron) {
             if (!applyRateLimit(req, res, { scope: 'club-arena/union-invoice', max: 30 })) return;
             const token = (req.headers.authorization || '').replace('Bearer ', '') || null;
             const auth = await verifyUnionLead(supabase, token, unionId);
             if (!auth.ok) return res.status(auth.status).json({ success: false, error: auth.error });
+            actorId = auth.user.id;
             // Issuing or sending another union's invoices on platform
             // authority needs the second factor (2026-12-10, lane W3-B).
             if (auth.viaPlatformAdmin && action !== 'preview' && !dryRun
@@ -165,12 +169,26 @@ export default async function handler(req, res) {
         }
 
         // ---- ISSUE + DELIVER --------------------------------------------------
-        const { data: issued, error: issueErr } = await supabase.rpc('fn_union_issue_weekly_invoices', {
-            p_union_id: unionId,
-            p_start: periodStart,
-            p_end: periodEnd,
-            p_notify: true,
-        });
+        // 2026-12-11 (security lane X3): a person issuing invoices is recorded.
+        // The service role leaves auth.uid() NULL, so the database could not
+        // tell who issued them; fn_union_issue_weekly_invoices_as issues and
+        // writes the audit_trail row naming the verified caller in one
+        // transaction (Club Arena 20261211141644). The scheduled run keeps the
+        // original function.
+        const { data: issued, error: issueErr } = actorId
+            ? await supabase.rpc('fn_union_issue_weekly_invoices_as', {
+                p_actor: actorId,
+                p_union_id: unionId,
+                p_start: periodStart,
+                p_end: periodEnd,
+                p_notify: true,
+            })
+            : await supabase.rpc('fn_union_issue_weekly_invoices', {
+                p_union_id: unionId,
+                p_start: periodStart,
+                p_end: periodEnd,
+                p_notify: true,
+            });
         if (issueErr) {
             console.warn('[union-invoice] issue failed:', issueErr.message);
             return res.status(500).json({ success: false, error: issueErr.message });

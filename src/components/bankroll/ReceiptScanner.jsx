@@ -36,6 +36,7 @@ import {
     normaliseScan, routeScan, DOC_TYPE_LABELS, DOC_TYPES,
 } from '../../lib/bankroll/receiptRouting.mjs';
 import { METAL, GRADIENTS, GLOWS, ANIMATIONS } from './metalStyles';
+import { BankrollFileImage } from './BankrollFile';
 
 // The scanner pulls in the whole image-processing pipeline and its worker, so
 // it is fetched when the user opens it rather than with the page. It is
@@ -742,7 +743,7 @@ export default function ReceiptScanner({
 
                     <div style={styles.previewContainer}>
                         {/* The saved scan, not the source photograph. */}
-                        <img src={uploadedUrl} alt="Receipt" style={styles.previewImage} />
+                        <BankrollFileImage url={uploadedUrl} alt="Receipt" style={styles.previewImage} />
                     </div>
 
                     {/* What it was read as. Shown before the fields, because

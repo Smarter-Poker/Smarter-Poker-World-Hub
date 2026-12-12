@@ -9,6 +9,7 @@ import { HubErrorBoundary } from '../../ui/HubErrorBoundary';
 import BankrollProGate from '../BankrollProGate';
 import { styles } from './bankrollPageStyles';
 import { lazySection } from './lazySection';
+import { BankrollFileImage } from '../BankrollFile';
 
 const AdvancedTaxReport = lazySection(() => import('../AdvancedTaxReport'));
 const TaxPacketDownload = lazySection(() => import('../TaxPacketDownload'));
@@ -30,7 +31,7 @@ export default function TaxSection({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {pendingReceipts.filter(r => r.destination === 'tax').map((receipt) => (
               <button key={receipt.id} type="button" onClick={() => resumeReceipt(receipt)} style={styles.receiptsWaitingRow}>
-                <img src={receipt.image_url} alt="" loading="lazy" style={styles.receiptsWaitingThumb} />
+                <BankrollFileImage url={receipt.image_url} alt="" loading="lazy" style={styles.receiptsWaitingThumb} />
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ color: '#fff', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {receipt.summary || 'W-2G'}

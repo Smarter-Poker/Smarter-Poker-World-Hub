@@ -42,7 +42,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('Fifty-Two Cards', [
         { type: 'tiles', items: [
           { label: 'Ranks', value: '13', tone: 'cyan' },
-          { label: 'Suits', value: '4', tone: 'green' },
+          { label: 'Suits', value: '4', tone: 'ice' },
         ] },
         { type: 'formula', lines: ['Two Up To Ace, In Every Suit', '13 x 4 = 52 Cards'] },
       ], [
@@ -134,7 +134,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('Showdown', [
         { type: 'hands', board: ['Ah', '7c', '2d', '4s', '9h'], rows: [
           { label: 'The Board', cards: ['Ah', '7c', '2d', '4s', '9h'], isBoard: true },
-          { label: 'You', note: 'Pair Of Aces: Wins 6 Chips', tone: 'green', cards: ['As', 'Kd'], makes: 'One Pair', wins: true },
+          { label: 'You', note: 'Pair Of Aces: Wins 6 Chips', tone: 'ice', cards: ['As', 'Kd'], makes: 'One Pair', wins: true },
           { label: 'Small Blind', note: 'Pair Of Fives', cards: ['5s', '5c'], makes: 'One Pair', wins: false },
           { label: 'Big Blind', note: 'Pair Of Sevens', cards: ['7d', '6d'], makes: 'One Pair', wins: false },
         ] },
@@ -143,7 +143,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Win Without A Showdown', [
         { type: 'table', pot: 'Pot: 10 Chips', board: ['Ah', '7c', '2d'], dealer: 'BTN', seats: [
-          seat('BTN', 'You', { hero: true, avatar: 'shark', action: 'Bet 4', tone: 'green', chips: 194, bet: 4, inPot: 2, heroCards: ['As', 'Kd'] }),
+          seat('BTN', 'You', { hero: true, avatar: 'shark', action: 'Bet 4', tone: 'ice', chips: 194, bet: 4, inPot: 2, heroCards: ['As', 'Kd'] }),
           seat('SB', 'Small Blind', { avatar: 'cowboy', action: 'Fold', tone: 'gray', folded: true, chips: 198, inPot: 2 }),
           seat('BB', 'Big Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true, chips: 198, inPot: 2 }),
         ] },
@@ -173,7 +173,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('The Next Card Breaks The Tie', [
         { type: 'hands', board: ['Kh', 'Kc', '7d', '5s', '2c'], rows: [
           { label: 'The Board', cards: ['Kh', 'Kc', '7d', '5s', '2c'], isBoard: true },
-          { label: 'You: Ace-Queen', note: 'Kings, Ace, Then A Queen', tone: 'green', cards: ['Ad', 'Qs'], hi: [1], makes: 'One Pair', wins: true },
+          { label: 'You: Ace-Queen', note: 'Kings, Ace, Then A Queen', tone: 'ice', cards: ['Ad', 'Qs'], hi: [1], makes: 'One Pair', wins: true },
           { label: 'Opponent: Ace-Jack', note: 'Kings, Ace, Then A Jack', cards: ['Ac', 'Js'], hi: [1], makes: 'One Pair', wins: false },
         ] },
       ], [
@@ -183,12 +183,12 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('Playing The Board', [
         { type: 'hands', board: ['Td', 'Jc', 'Qh', 'Ks', 'Ad'], rows: [
           { label: 'The Board', cards: ['Td', 'Jc', 'Qh', 'Ks', 'Ad'], isBoard: true },
-          { label: 'Nine-Eight', note: 'Plays The Board', tone: 'green', cards: ['9s', '8s'], dim: [0, 1], makes: 'Straight', wins: true },
-          { label: 'Six-Four', note: 'Plays The Board', tone: 'green', cards: ['6h', '4c'], dim: [0, 1], makes: 'Straight', wins: true },
+          { label: 'Nine-Eight', note: 'Plays The Board', tone: 'ice', cards: ['9s', '8s'], dim: [0, 1], makes: 'Straight', wins: true },
+          { label: 'Six-Four', note: 'Plays The Board', tone: 'ice', cards: ['6h', '4c'], dim: [0, 1], makes: 'Straight', wins: true },
         ] },
         { type: 'tiles', items: [
           { label: 'Pot To Split', value: '20 Chips', tone: 'white' },
-          { label: 'Each Player Gets', value: '20 / 2 = 10', tone: 'green' },
+          { label: 'Each Player Gets', value: '20 / 2 = 10', tone: 'ice' },
         ] },
       ], [
         'On Ten, Jack, Queen, King, Ace In Mixed Suits, Neither Nine-Eight Nor Six-Four Wins.',
@@ -197,7 +197,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('One Heart Makes A Flush', [
         { type: 'hands', board: ['Kh', '9h', '6h', '2h', 'Qc'], rows: [
           { label: 'The Board', cards: ['Kh', '9h', '6h', '2h', 'Qc'], isBoard: true, hi: [0, 1, 2, 3] },
-          { label: 'Ace Of Hearts', note: 'The Highest Flush', tone: 'green', cards: ['Ah', '8s'], hi: [0], makes: 'Flush', wins: true },
+          { label: 'Ace Of Hearts', note: 'The Highest Flush', tone: 'ice', cards: ['Ah', '8s'], hi: [0], makes: 'Flush', wins: true },
           { label: 'Seven Of Hearts', note: 'A Lower Flush', cards: ['7h', 'Jd'], hi: [0], makes: 'Flush', wins: false },
         ] },
       ], [
@@ -224,7 +224,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
         { type: 'tiles', items: [
           { label: 'White Chip', value: '1', tone: 'white' },
           { label: 'Red Chip', value: '5', tone: 'red' },
-          { label: 'Green Chip', value: '25', tone: 'green' },
+          { label: 'Green Chip', value: '25', tone: 'ice' },
           { label: 'Other Rooms', value: 'Colors Differ', tone: 'cyan' },
         ] },
       ], [
@@ -251,7 +251,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
         { type: 'formula', lines: ['Main Pot: 10 + 10 + 10 = 30', 'Side Pot: 20 + 20 = 40', 'Back To You: 50 - 30 = 20'] },
         { type: 'tiles', items: [
           { label: 'Main Pot Of 30', value: 'All Three Can Win', tone: 'cyan' },
-          { label: 'Side Pot Of 40', value: 'You Or Seat Three', tone: 'green' },
+          { label: 'Side Pot Of 40', value: 'You Or Seat Three', tone: 'ice' },
         ] },
       ], [
         'Ten From Each Player Builds A Thirty-Chip Main Pot That All Three Can Win.',
@@ -286,7 +286,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
           { label: '7. Full House', cards: ['Qs', 'Qh', 'Qd', '5c', '5h'], makes: 'Full House' },
           { label: '8. Four Of A Kind', cards: ['8s', '8h', '8d', '8c', 'Kd'], hi: [0, 1, 2, 3], makes: 'Four Of A Kind' },
           { label: '9. Straight Flush', cards: ['5s', '6s', '7s', '8s', '9s'], makes: 'Straight Flush' },
-          { label: '10. Royal Flush', note: 'Ten Through Ace In One Suit', tone: 'green', cards: ['Th', 'Jh', 'Qh', 'Kh', 'Ah'], makes: 'Royal Flush' },
+          { label: '10. Royal Flush', note: 'Ten Through Ace In One Suit', tone: 'ice', cards: ['Th', 'Jh', 'Qh', 'Kh', 'Ah'], makes: 'Royal Flush' },
         ] },
       ], [
         'Full House, Four Of A Kind, Straight Flush, And The Royal Flush At The Top.',
@@ -294,7 +294,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('A Flush Beats A Straight', [
         { type: 'hands', rows: [
-          { label: 'Flush', note: 'Five Cards Of One Suit: Wins', tone: 'green', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush', wins: true },
+          { label: 'Flush', note: 'Five Cards Of One Suit: Wins', tone: 'ice', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush', wins: true },
           { label: 'Straight', note: 'Five Ranks In A Row', cards: ['5d', '6c', '7d', '8s', '9c'], makes: 'Straight', wins: false },
         ] },
       ], [
@@ -302,8 +302,8 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Where An Ace Fits', [
         { type: 'hands', rows: [
-          { label: 'Ace Plays Low', note: 'The Wheel: A Straight', tone: 'green', cards: ['Ad', '2c', '3h', '4s', '5d'], makes: 'Straight' },
-          { label: 'Ace Plays High', note: 'Ten To Ace: A Straight', tone: 'green', cards: ['Ts', 'Jd', 'Qh', 'Kc', 'As'], makes: 'Straight' },
+          { label: 'Ace Plays Low', note: 'The Wheel: A Straight', tone: 'ice', cards: ['Ad', '2c', '3h', '4s', '5d'], makes: 'Straight' },
+          { label: 'Ace Plays High', note: 'Ten To Ace: A Straight', tone: 'ice', cards: ['Ts', 'Jd', 'Qh', 'Kc', 'As'], makes: 'Straight' },
           { label: 'No Wrap-Around', note: 'Just Ace-High', tone: 'red', cards: ['Qd', 'Kc', 'Ah', '2s', '3d'], makes: 'High Card' },
         ] },
       ], [
@@ -343,7 +343,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
         'Jack-Ten-Eight With Two Hearts Is Wet, With Many Draws.',
       ]),
       frame('After The Flop', [
-        { type: 'tiles', items: [{ label: 'A Flop Bet By The Preflop Raiser', value: 'Continuation Bet', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'A Flop Bet By The Preflop Raiser', value: 'Continuation Bet', tone: 'ice' }] },
       ], [
         'Betting As The Preflop Raiser Is A Continuation Bet.',
       ]),
@@ -376,7 +376,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('One Oversized Chip', [
         { type: 'table', pot: 'Facing A Bet Of 5', note: 'In Most Rooms: A Call', seats: [
           seat('', 'You', { hero: true, avatar: 'shark', action: 'One Silent 25 Chip', tone: 'blue', chips: 175, bet: 25 }),
-          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 5', tone: 'green', chips: 195, bet: 5 }),
+          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 5', tone: 'ice', chips: 195, bet: 5 }),
         ] },
       ], [
         'Facing A Bet, One Oversized Chip Put Out Silently Is A Call.',
@@ -384,7 +384,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('What One Silent Chip Means', [
         { type: 'tiles', items: [
           { label: 'Facing A Bet Of 5', value: 'A Call Of 5', tone: 'cyan' },
-          { label: 'Nobody Has Bet', value: 'A Bet Of 25', tone: 'green' },
+          { label: 'Nobody Has Bet', value: 'A Bet Of 25', tone: 'ice' },
         ] },
         { type: 'formula', lines: ['After A Call, Your Change Is', '25 - 5 = 20'] },
       ], [
@@ -420,7 +420,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
           { label: 'Your Hand', cards: ['Ah', '5h'], hi: [0, 1] },
           { label: 'The Board On The Turn', cards: ['Ks', '9h', '3h', '2c'], hi: [1, 2] },
         ] },
-        { type: 'tiles', items: [{ label: 'Hearts Left + Fours That Are Not Hearts', value: '9 + 3 = 12 Outs', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Hearts Left + Fours That Are Not Hearts', value: '9 + 3 = 12 Outs', tone: 'ice' }] },
       ], [
         'You Hold Ace-Five Of Hearts On King-Nine-Three-Two With Two Hearts.',
         'Nine Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.',
@@ -433,7 +433,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('The Bet You Face', [
         { type: 'table', pot: 'Pot: 40 Chips', note: 'Facing A Bet Of 20', board: ['Ks', '9h', '3h', '2c'], seats: [
           seat('', 'You', { hero: true, avatar: 'shark', chips: 190, inPot: 10, heroCards: ['Ah', '5h'] }),
-          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 20', tone: 'green', chips: 170, bet: 20, inPot: 10 }),
+          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 20', tone: 'ice', chips: 170, bet: 20, inPot: 10 }),
         ] },
       ], [
         'Facing A Twenty-Chip Bet Into Twenty, Calling Twenty Builds A Sixty-Chip Final Pot.',
@@ -474,7 +474,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
         { type: 'hands', board: ['Ah', '9s', '4c', 'Jd', '2s'], rows: [
           { label: 'The Board', cards: ['Ah', '9s', '4c', 'Jd', '2s'], isBoard: true, hi: [0] },
           { label: 'You: Ace-Seven Offsuit', note: 'Pair Of Aces, Seven Kicker', cards: ['As', '7d'], hi: [1], makes: 'One Pair', wins: false },
-          { label: 'Opponent: Ace-Queen', note: 'Pair Of Aces, Queen Kicker: Wins', tone: 'green', cards: ['Ac', 'Qh'], hi: [1], makes: 'One Pair', wins: true },
+          { label: 'Opponent: Ace-Queen', note: 'Pair Of Aces, Queen Kicker: Wins', tone: 'ice', cards: ['Ac', 'Qh'], hi: [1], makes: 'One Pair', wins: true },
         ] },
       ], [
         'Ace-Seven Offsuit Looks Tempting, But Against Ace-Queen It Is Dominated.',
@@ -505,7 +505,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('Raise First In', [
         { type: 'tiles', items: [
-          { label: 'Everyone Folded To You', value: 'Open-Raise', tone: 'green' },
+          { label: 'Everyone Folded To You', value: 'Open-Raise', tone: 'ice' },
           { label: 'Just Calling The Blind', value: 'Skip The Limp', tone: 'red' },
         ] },
       ], [
@@ -530,7 +530,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('Choose A Size', [
         { type: 'tiles', items: [
           { label: 'Online', value: '2.5 Big Blinds', tone: 'cyan' },
-          { label: 'Live', value: '3 Big Blinds', tone: 'green' },
+          { label: 'Live', value: '3 Big Blinds', tone: 'ice' },
         ] },
         { type: 'formula', lines: ['Add 1 Big Blind For Each Limper', 'Live, 2 Limpers: 3 + 2 = 5'] },
       ], [
@@ -573,7 +573,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Size The Three-Bet', [
         { type: 'tiles', items: [
-          { label: 'In Position', value: '3 Times The Open', tone: 'green' },
+          { label: 'In Position', value: '3 Times The Open', tone: 'ice' },
           { label: 'Out Of Position', value: '4 Times The Open', tone: 'cyan' },
         ] },
       ], [
@@ -589,7 +589,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('In The Small Blind', [
         { type: 'tiles', items: [
           { label: 'Small Blind', value: 'Three-Bet Or Fold', tone: 'red' },
-          { label: 'Save Most Calls For', value: 'Button And Big Blind', tone: 'green' },
+          { label: 'Save Most Calls For', value: 'Button And Big Blind', tone: 'ice' },
         ] },
       ], [
         'In The Small Blind, Three-Bet Or Fold. Save Most Calls For The Button And Big Blind.',
@@ -646,7 +646,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
           { label: 'Calling Station', value: 'Calls Too Much', tone: 'cyan' },
           { label: 'Nit', value: 'Folds Too Much', tone: 'white' },
           { label: 'Maniac', value: 'Raises Anything', tone: 'red' },
-          { label: 'TAG', value: 'Few Hands, Aggressive', tone: 'green' },
+          { label: 'TAG', value: 'Few Hands, Aggressive', tone: 'ice' },
         ] },
       ], [
         'A Calling Station Calls Too Much. A Nit Folds Too Much.',
@@ -661,7 +661,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Pick Your Seat', [
         { type: 'table', pot: 'Sit To Their Left', seats: [
-          seat('', 'You', { hero: true, avatar: 'shark', action: 'You Act After Them', tone: 'green' }),
+          seat('', 'You', { hero: true, avatar: 'shark', action: 'You Act After Them', tone: 'ice' }),
           seat('', 'Player', { avatar: 'cowboy' }),
           seat('', 'Player', { avatar: 'detective' }),
           seat('', 'Player', { avatar: 'knight' }),
@@ -691,7 +691,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Twelve Big Blinds', [
         { type: 'formula', lines: ['Raise To 3, Then Fold', '3 / 12 = 25% Of Your Stack'] },
-        { type: 'tiles', items: [{ label: 'With A Short Stack', value: 'All-In Or Fold', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'With A Short Stack', value: 'All-In Or Fold', tone: 'ice' }] },
       ], [
         'With Twelve Big Blinds, Raising To Three And Folding Wastes A Quarter Of Your Stack.',
         'Moving All-In Makes Opponents Fold More Often And Can Win The Blinds Right Away.',
@@ -708,7 +708,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('The Money Bubble', [
         { type: 'tiles', items: [
           { label: 'Players Left', value: '6', tone: 'white' },
-          { label: 'Places Paid', value: '5', tone: 'green' },
+          { label: 'Places Paid', value: '5', tone: 'ice' },
         ] },
         { type: 'list', done: 1, items: ['The Next Player Out Wins Nothing'] },
       ], [
@@ -751,7 +751,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('Common Budget Guidelines', [
         { type: 'tiles', items: [
           { label: 'Cash Games', value: '20 To 30 Buy-Ins', tone: 'cyan' },
-          { label: 'Tournaments', value: '50 To 100 Buy-Ins', tone: 'green' },
+          { label: 'Tournaments', value: '50 To 100 Buy-Ins', tone: 'ice' },
         ] },
         { type: 'list', done: 1, items: ['No Guideline Is A Guarantee'] },
       ], [
@@ -761,7 +761,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Ups And Downs', [
         { type: 'hands', rows: [
-          { label: 'Pocket Aces', note: 'Win About 82 Times In 100', tone: 'green', cards: ['As', 'Ah'] },
+          { label: 'Pocket Aces', note: 'Win About 82 Times In 100', tone: 'ice', cards: ['As', 'Ah'] },
           { label: 'Pocket Kings', note: 'Win About 18 Times In 100', cards: ['Kd', 'Kc'] },
         ] },
         { type: 'formula', lines: ['All The Chips In Before The Flop', '82 + 18 = 100'] },
@@ -771,7 +771,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Judge The Decision', [
         { type: 'tiles', items: [
-          { label: 'Judge', value: 'The Decision', tone: 'green' },
+          { label: 'Judge', value: 'The Decision', tone: 'ice' },
           { label: 'Not', value: 'The Result', tone: 'red' },
         ] },
       ], [

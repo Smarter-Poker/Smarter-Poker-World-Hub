@@ -69,6 +69,8 @@ import './public-venue-privacy.test.mjs';
 // 2026-12-10 (WH-D1 route audit): the routes the first security review did not reach.
 // Erasing your own account needs fresh proof on both erase routes, not a bearer token alone.
 import './account-erasure-needs-fresh-proof.test.mjs';
+// 2026-12-11 player protection: new-device sign-in notice, Sign Out Everywhere (verified caller only, rate-limited, audited), Where You're Signed In.
+import './player-protection-sign-in-devices.test.mjs';
 // The AI venue routes withhold an unverified home listing's address and phone; search text cannot extend a filter.
 import './ai-venue-routes-withhold-unverified-listing-details.test.mjs';
 // Support mail carries no caller markup; "account ids" placed in a filter are account ids.
@@ -180,6 +182,7 @@ import './shared-game-links.test.mjs';
 import './vercel-build-hardening.law.test.mjs';
 import './pg17-parallel-and-build-parity.law.test.mjs';
 import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
+import './phase7-polling-and-cdn-egress.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -1382,6 +1385,8 @@ import './forensic-seo-cls-heading-ui-20261205.law.test.mjs';
 import './international-phone-verification.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
+// 2026-12-05: Post-Wave-G 4-agent forensic hardening & UI craft laws (hooks crash, MFA bypass, leak profile/offline study/integrity/ghost schemas, 4-color propagation, Nightly OG DTO & XFO /embed scoping).
+import './trivia-forensic-hardening-laws-20261205.test.mjs';
 // 2026-12-06: Scraper fleet runtime markers, pagination, API contract & UI hardening laws.
 import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
 // 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
@@ -1448,6 +1453,7 @@ import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
 import './messenger-media-is-signed-not-public.test.mjs';
 import './caller-owned-routes-act-as-the-caller.test.mjs';
 import './browser-uploads-stay-in-the-uploaders-folder.test.mjs';
+import './security-backlog-x3.test.mjs';
 // 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
 import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
@@ -1529,11 +1535,12 @@ import './no-inline-event-handler-attributes.law.test.mjs';
 import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+// 2026-12-11: the one-off mover for the 13 old public Messenger attachments and bankroll receipts.
+import './move-old-public-files-private.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
-// 2026-12-05: Post-Wave-G 4-agent forensic hardening & UI craft laws (hooks crash, MFA bypass, leak profile/offline study/integrity/ghost schemas, 4-color propagation, Nightly OG DTO & XFO /embed scoping).
-import './trivia-forensic-hardening-laws-20261205.test.mjs';
+import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -68,6 +68,7 @@ const Bubble = compile('../src/components/messenger/MessageBubble.js', name => {
     if (name === './CashoutRequestActions') return { default: () => null, formatChips: String, __esModule: true };
     if (name === '../../lib/authUtils') return { getAccessToken: () => null, authedFetch: () => { throw new Error('unexpected fetch'); } };
     if (name === '../../lib/messenger/messageMedia.mjs') return messageMedia;
+    if (name === '../../lib/messenger/useMessageAttachmentSrc') return { useMessageAttachmentSrc: u => ({ src: u || null, status: u ? 'ready' : 'unavailable' }) };
     if (name === '../../lib/messenger/liveInvite.mjs') return liveInvite;
     if (name === '../../lib/messenger/callReceipt.mjs') return callReceipt;
     if (name === '../../lib/messenger/reliabilityIncident.mjs') return reliabilityIncident;
