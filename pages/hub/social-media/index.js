@@ -51,7 +51,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../../src/lib/supabase';
 import { subscribeSocialAuthority } from '../../../src/lib/socialAuthorityBroadcast.mjs';
 import { eventBus, EventType, busEmit } from '../../../src/engine/EventBus';
-import { getAuthUser, getAccessToken, ensureAuthReady } from '../../../src/lib/authUtils';
+import { getAuthUser, ensureAuthReady } from '../../../src/lib/authUtils';
 import { useUnreadCount, MESSENGER_ACTIVITY_EVENT } from '../../../src/hooks/useUnreadCount';
 import { StoriesBar } from '../../../src/components/social/Stories';
 import { ReelsFeedCarousel } from '../../../src/components/social/ReelsFeedCarousel';
