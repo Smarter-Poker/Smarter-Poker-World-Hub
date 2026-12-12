@@ -500,8 +500,22 @@ export default function IntegrityPanel({
   });
 
   useEffect(() => {
-    const timer = setInterval(health.refresh, HEALTH_REFRESH_MS);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      health.refresh();
+    }, HEALTH_REFRESH_MS);
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) health.refresh();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [health.refresh]);
 
   const [queueTier, setQueueTier] = useState('');

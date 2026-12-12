@@ -514,6 +514,8 @@ function loadApi(relPath) {
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier === './progress' || specifier === './progress.js') return { loadAcademyProgressSnapshot: async () => ({}) };
     if (specifier.includes('es/assessmentLanguage')) throw new Error('the Spanish kit must be injected in tests');
+    // Tests pass deps.supabase; the caller-token client is never built here.
+    if (specifier.includes('server/callerSupabase')) return { callerSupabase: () => { throw new Error('unmocked caller client'); } };
     if (specifier.includes('supabaseServerClient')) return { createClient: () => null };
     if (specifier.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null, error: new Error('unmocked') }) };
     if (specifier.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };

@@ -10,7 +10,8 @@
 // TRAIN-CSS-MOBILE-ADOPT-16 — mobile data-attr long-tail adoption from TRAIN-CSS-MOBILE-1
 // TRAIN-CSS-TOKENS-BATCH5-6 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-6 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -19,6 +20,8 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { useTrainingFeedback } from '../../../src/hooks/useTrainingFeedback';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import { encodeCoopStudyRoom } from '../../../src/lib/training/trainingPresets.mjs';
+import { getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -385,6 +388,51 @@ export default function CoachModePage() {
   // Arena attempts may persist mastery, completion, or rewards.
   const [reviewedThisVisit, setReviewedThisVisit] = useState(new Set());
   const [coopCopyStatus, setCoopCopyStatus] = useState(null);
+  const [homeworkAssignments, setHomeworkAssignments] = useState([]);
+  const [homeworkLoading, setHomeworkLoading] = useState(false);
+  const [homeworkSignedIn, setHomeworkSignedIn] = useState(false);
+  const [homeworkError, setHomeworkError] = useState('');
+
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token) {
+      setHomeworkSignedIn(false);
+      setHomeworkAssignments([]);
+      setHomeworkLoading(false);
+      setHomeworkError('');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setHomeworkSignedIn(true);
+    setHomeworkLoading(true);
+    setHomeworkError('');
+
+    authedFetch('/api/training/coach-assignments?limit=10', { signal: controller.signal })
+      .then(async (res) => {
+        if (controller.signal.aborted) return;
+        if (res.status === 401) {
+          setHomeworkSignedIn(false);
+          setHomeworkAssignments([]);
+          return;
+        }
+        const payload = await res.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (!res.ok || !payload?.success || !Array.isArray(payload.assignments)) {
+          throw new Error(payload?.error || 'Unable To Load Coach Homework Quotas.');
+        }
+        setHomeworkAssignments(payload.assignments.filter((item) => item?.status !== 'archived'));
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
+        setHomeworkError('Homework Quotas Are Temporarily Unavailable.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHomeworkLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
   const coopStudyRoomHref = useMemo(() => {
     const token = encodeCoopStudyRoom({
       roomId: 'coach-nlh-btn-flop',
@@ -693,6 +741,112 @@ export default function CoachModePage() {
             {coopCopyStatus === 'copied' && <p role="status" className={s.note}>Link Copied.</p>}
             {coopCopyStatus === 'failed' && (
               <label className={s.label}>Copy This Link <input className={s.input} readOnly value={`${window.location.origin}${coopStudyRoomHref}`} onFocus={(event) => event.target.select()} /></label>
+            )}
+          </section>
+
+          <section
+            data-coach-mode-homework="true"
+            className={`sd-panel ${s.panel}`}
+            aria-labelledby="coach-homework-title"
+          >
+            <div className={s.panelHead}>
+              <div>
+                <p className={s.eyebrow}>Server-Verified Training Quotas</p>
+                <h2 id="coach-homework-title" className={s.sectionTitle}>Active Coach Homework Quotas</h2>
+              </div>
+              {homeworkSignedIn && (
+                <span className={s.tag}>
+                  {countLabel(homeworkAssignments.length, 'Quota')}
+                </span>
+              )}
+            </div>
+
+            {!homeworkSignedIn ? (
+              <div className={s.panel}>
+                <p className={s.copy}>
+                  Sign In To Track Assigned Coach Homework Quotas With Server-Verified Arena Hand Counts And Accuracy Targets.
+                </p>
+                <div className={s.actions}>
+                  <Link href="/hub/training/weakness-scanner" className={`sd-button ${s.button}`}>
+                    Scan Leaks To Assign Homework
+                  </Link>
+                </div>
+              </div>
+            ) : homeworkLoading ? (
+              <p role="status" className={s.copy}>Loading Server-Verified Homework Quotas...</p>
+            ) : homeworkError ? (
+              <p role="status" className={s.error}>{homeworkError}</p>
+            ) : homeworkAssignments.length === 0 ? (
+              <div className={s.panel}>
+                <p className={s.copy}>
+                  No Active Coach Homework Quotas Yet. Assign A 20-Hand Quota From Weakness Scanner To Track Verified Progress Here.
+                </p>
+                <div className={s.actions}>
+                  <Link href="/hub/training/weakness-scanner" className={`sd-button sd-primary ${s.button}`}>
+                    Open Weakness Scanner
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className={s.panel}>
+                {homeworkAssignments.map((hw) => {
+                  const prog = hw.progress || {};
+                  const handsCompleted = Number(prog.handsCompleted) || 0;
+                  const targetHands = Math.max(1, Number(hw.targetHands) || 20);
+                  const accuracyPct = Number(prog.accuracyPct) || 0;
+                  const targetAccuracyPct = Number(hw.targetAccuracyPct) || 85;
+                  const progressPct = Math.min(100, Math.max(0, Number(prog.progressPct) || Math.round((handsCompleted / targetHands) * 100)));
+                  const isVerifiedComplete = Boolean(prog.verifiedComplete);
+                  const drillHref = `/hub/training/arena/${encodeURIComponent(hw.gameId || 'cash-002')}?level=1&homeworkKey=${encodeURIComponent(hw.recordKey || hw.id || '')}&source=coach-mode-homework`;
+
+                  return (
+                    <article key={hw.recordKey || hw.id} className={`sd-metric ${s.card}`}>
+                      <div className={s.panelHead}>
+                        <strong className={s.subTitle}>{hw.title}</strong>
+                        <span className={isVerifiedComplete ? `${s.tag} ${s.up}` : s.tag}>
+                          {isVerifiedComplete ? 'Verified Complete' : 'In Progress'}
+                        </span>
+                      </div>
+
+                      <div className={s.facts}>
+                        <span>
+                          Progress:{' '}
+                          <strong>
+                            {countLabel(handsCompleted, 'Hand')} / {countLabel(targetHands, 'Hand')}
+                          </strong>
+                        </span>
+                        <span>
+                          Accuracy:{' '}
+                          <strong className={accuracyPct >= targetAccuracyPct ? s.up : s.ice}>
+                            {accuracyPct}%
+                          </strong>{' '}
+                          (Target {targetAccuracyPct}%)
+                        </span>
+                      </div>
+
+                      <div
+                        className={s.track}
+                        role="progressbar"
+                        aria-label={`${hw.title} Progress`}
+                        aria-valuenow={progressPct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <motion.div
+                          className={isVerifiedComplete ? `${s.fill} ${s.fillUp}` : s.fill}
+                          animate={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+
+                      <div className={s.actions}>
+                        <Link href={drillHref} className={`sd-button sd-primary ${s.button}`}>
+                          Launch Homework Drill
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
           </section>
 

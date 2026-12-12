@@ -26,6 +26,11 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
+// 2026-12-11 (security lane X3): this table holds the caller's own rows and its
+// row policy allows the command below (pg_policies read 2026-12-11), so it is
+// queried with the caller's token, not the service role.
+
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -51,7 +56,8 @@ export default async function handler(req, res) {
     // Update preview_updated_at ONLY for streams this user owns AND that are
     // still live. The WHERE broadcaster_id check prevents one user from
     // keeping another user's stale stream alive.
-    const { error } = await supabase
+    // "Users can update own streams": auth.uid() = broadcaster_id.
+    const { error } = await callerSupabase(req)
       .from('live_streams')
       .update({ preview_updated_at: new Date().toISOString() })
       .eq('id', stream_id)

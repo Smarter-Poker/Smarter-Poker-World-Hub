@@ -120,7 +120,7 @@ async function getSnapshot(req, res, client, operator) {
         client.rpc('trivia_operator_recent_events_v1', { p_operator_id: operator.user.id, p_limit: 50 }),
         client.from('trivia_tournament_metrics_v1').select(TOURNAMENT_METRIC_COLUMNS)
             .eq('schedule_kind', 'public_nightly').in('lifecycle_state', upcomingStates)
-            .gte('start_time', generatedAt).order('start_time', { ascending: true }).limit(7),
+            .gte('start_time', generatedAt).order('start_time', { ascending: true }).limit(14),
         client.from('trivia_tournament_metrics_v1').select(TOURNAMENT_METRIC_COLUMNS)
             .in('lifecycle_state', activeStates).order('start_time', { ascending: true }).limit(16),
         client.from('trivia_tournament_metrics_v1').select(TOURNAMENT_METRIC_COLUMNS)

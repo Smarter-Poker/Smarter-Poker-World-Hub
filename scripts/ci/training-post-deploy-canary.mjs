@@ -120,13 +120,16 @@ export async function runTrainingPostDeployCanary({
     if (body?.status !== 'ok') {
       throw new Error(`Expected status "ok", received "${String(body?.status)}"`);
     }
-    if (!Array.isArray(body?.gamesBelowFloor) || body.gamesBelowFloor.length !== 0) {
-      throw new Error(`Expected gamesBelowFloor to be [], received ${JSON.stringify(body?.gamesBelowFloor)}`);
+    const gamesBelowFloor = Array.isArray(body?.gamesBelowFloor)
+      ? body.gamesBelowFloor
+      : body?.slo?.gamesBelowFloor;
+    if (!Array.isArray(gamesBelowFloor) || gamesBelowFloor.length !== 0) {
+      throw new Error(`Expected gamesBelowFloor to be [], received ${JSON.stringify(gamesBelowFloor)}`);
     }
     return {
       status: res.status,
       serverTiming,
-      gamesBelowFloorCount: body.gamesBelowFloor.length,
+      gamesBelowFloorCount: gamesBelowFloor.length,
     };
   });
 
@@ -161,6 +164,7 @@ export async function runTrainingPostDeployCanary({
     '/api/training/coach-assignments',
     '/api/training/ops-funnel',
     '/api/training/roi-correlation',
+    '/api/training/replay-hand-drill',
   ]) {
     await runCheck(`GET ${authPath} (401 fail-closed)`, async () => {
       const res = await timedFetch(authPath);

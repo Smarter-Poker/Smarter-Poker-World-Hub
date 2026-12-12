@@ -44,7 +44,9 @@ export default async function handler(req, res) {
 
       controller = await getController();
     } catch (err) {
-      return res.status(500).json({ success: false, error: 'Engine unavailable', details: err.message });
+      // Internal error text is logged, never returned to the caller.
+      console.warn('[Tournament API] Engine unavailable:', err?.message || err);
+      return res.status(500).json({ success: false, error: 'Engine unavailable' });
     }
 
     const { action, ...params } = req.body;
@@ -218,7 +220,7 @@ export default async function handler(req, res) {
       }
     } catch (err) {
       console.warn('[Tournament API] Error:', err);
-      return res.status(500).json({ success: false, error: 'Internal error', details: err.message });
+      return res.status(500).json({ success: false, error: 'Internal error' });
     }
 
   } catch (err) {

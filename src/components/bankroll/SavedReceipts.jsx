@@ -16,6 +16,7 @@ import { receiptCards, mediaWithout, RECEIPT_UNASSIGN } from '../../lib/bankroll
 import { METAL } from './metalStyles';
 import { formatCurrencyWithSign } from '../../lib/bankroll/currencyUtils';
 import { Z_INDEX } from '../../lib/zIndexAuthority';
+import { BankrollFileImage, BankrollFileLink } from './BankrollFile';
 
 export default function SavedReceipts({ userId, displayEUR = false }) {
     const [receipts, setReceipts] = useState([]);
@@ -155,9 +156,9 @@ export default function SavedReceipts({ userId, displayEUR = false }) {
                 {receipts.map((r) => (
                     <div key={r.key} style={styles.card}>
                         {r.isPdf ? (
-                            <a href={r.imageUrl} target="_blank" rel="noopener noreferrer" style={styles.thumbnailWrap} aria-label={`Open ${r.label} Document`}>
+                            <BankrollFileLink url={r.imageUrl} target="_blank" rel="noopener noreferrer" style={styles.thumbnailWrap} aria-label={`Open ${r.label} Document`}>
                                 <span style={styles.pdfTile}><FileText size={28} /> PDF</span>
-                            </a>
+                            </BankrollFileLink>
                         ) : (
                             <button
                                 type="button"
@@ -165,7 +166,7 @@ export default function SavedReceipts({ userId, displayEUR = false }) {
                                 onClick={() => setLightboxUrl(r.imageUrl)}
                                 aria-label={`View ${r.label} Receipt`}
                             >
-                                <img src={r.imageUrl} alt="" style={styles.thumbnail} loading="lazy" />
+                                <BankrollFileImage url={r.imageUrl} alt="" style={styles.thumbnail} loading="lazy" />
                             </button>
                         )}
                         <div style={styles.cardInfo}>
@@ -210,7 +211,7 @@ export default function SavedReceipts({ userId, displayEUR = false }) {
                     <button type="button" style={styles.lightboxClose} onClick={() => setLightboxUrl(null)} aria-label="Close">
                         <X size={24} />
                     </button>
-                    <img src={lightboxUrl} alt="Receipt" style={styles.lightboxImage} />
+                    <BankrollFileImage url={lightboxUrl} alt="Receipt" style={styles.lightboxImage} />
                 </div>
             )}
         </div>

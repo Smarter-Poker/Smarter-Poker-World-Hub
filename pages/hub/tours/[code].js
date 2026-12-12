@@ -30,6 +30,7 @@ import {
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
 import FestivalBudgetEstimator from '../../../src/components/poker-near-me/FestivalBudgetEstimator';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
@@ -720,7 +721,8 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="tour-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink targetId="main-content" />
+        <main id="main-content" className="tour-page" data-pnm-secondary-foundation="interaction-v1">
           <DeepRouteNotice
             eyebrow="Poker Tours"
             title={missing ? 'Tour Not Found' : 'Directory Unavailable'}
@@ -809,7 +811,20 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
         />
       )}
 
-      <main className="tour-page" data-pnm-secondary-foundation="interaction-v1">
+      <SkipToMainLink targetId="main-content" />
+      <main id="main-content" className="tour-page" data-pnm-secondary-foundation="interaction-v1">
+        {!loading && !error && typeof FestivalBudgetEstimator === 'function' && (
+          <FestivalBudgetEstimator
+            events={events}
+            metadata={{
+              mainEventBuyin: facts?.mainEvent,
+              buyinMin: facts?.buyinMin,
+              buyinMax: facts?.buyinMax,
+              stops: stops,
+            }}
+            title={tour?.tour_name || seo?.name || code || 'Poker Tour'}
+          />
+        )}
         {/* The spinner is for the reader who is waiting. On the server
             nothing is waiting, and the summary already carries the stops, so
             saying it is still loading contradicts the page it sits in
@@ -1108,7 +1123,6 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                     )}
 
                     {srcEvents.length > 0 && (
-                      <>
                         <FestivalItineraryBuilder
                           title={tour?.tour_name || code || 'Poker Tour'}
                           events={srcEvents}
@@ -1117,11 +1131,6 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           surface="tour_detail"
                           onClear={clearTourPlan}
                         />
-                        <FestivalBudgetEstimator
-                          events={srcEvents}
-                          title={tour?.tour_name || code || 'Poker Tour'}
-                        />
-                      </>
                     )}
                     {filtered.length > 0 && (
                       <>
@@ -1142,7 +1151,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           const tier = getBuyInTier(evt.buy_in);
                           const isMain = evt.is_main_event || (evt.event_name||'').toLowerCase().includes('main event');
                           const isHR = evt.is_high_roller || (evt.buy_in >= 25000);
-                          const stableTourEvtKey = getItineraryEventKey(evt, idx);
+                          const stableTourEvtKey = evt._itineraryKey || getItineraryEventKey(evt, idx);
                           return (
                             <div key={idx} className={`sp-event-row${isMain ? ' sp-event-main' : ''}${isHR ? ' sp-event-hr' : ''}`}>
                               <div className="sp-col-num">

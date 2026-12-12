@@ -207,53 +207,65 @@ export function extractHeroHand(text) {
         }
     }
 
-    // 1. Two explicit cards right after hero-context verbs ("hold", "holds", "held", "holding", "with", "dealt", "have", "has")
+    // 1. Two explicit cards right after hero-context verbs / explicit hero-card anchor clauses
+    // Prioritize explicit hero anchors ("holding", "you hold", "hero holds", "dealt", "with hand",
+    // "picked up") over weak prepositions ("with") and unanchored board sequences so
+    // "On a 9♥ 8♦ 7♣ 2♠ 2♥ board, holding J♦ T♦..." ALWAYS extracts J♦ T♦ instead of 2♠ 2♥.
     const twoExactVerbRe = new RegExp(
-        `(?:\\b(?:hold|holds|held|holding|dealt|with|have|has|picked\\s+up)\\s+)(${EXACT_CARD_SRC})(?:\\s*[,\\-\\/]?\\s*)(${EXACT_CARD_SRC})(?![a-zA-Z0-9♠♣♥♦])`,
+        `(?:\\b((?:(?:[Yy]ou(?:'re|\\s+are)?|[Hh]ero(?:'s|\\s+is)?)\\s+)?(?:[Hh]old(?:s|ing)?|[Hh]eld|[Dd]ealt|[Pp]icked\\s+up|[Ww]ith\\s+(?:(?:the|your|hero'?s)\\s+)?hand(?:\\s+of|\\s*:)?|[Yy]our\\s+hand(?:\\s+is|\\s*:)?|[Hh]ero'?s\\s+hand(?:\\s+is|\\s*:)?|[Ww]ith|[Hh]ave|[Hh]as))\\s+)(${EXACT_CARD_SRC})(?:\\s*[,\\-\\/]?\\s*)(${EXACT_CARD_SRC})(?![a-zA-Z0-9♠♣♥♦])`,
         'g'
     );
+    const explicitAnchorRe = /^(?:(?:you(?:'re|\s+are)?|hero(?:'s|\s+is)?)\s+)?(?:hold(?:s|ing)?|held|dealt|picked\s+up|with\s+(?:(?:the|your|hero'?s)\s+)?hand|your\s+hand|hero'?s\s+hand|you\s+have|hero\s+has)\b/i;
     const exactCandidates = [];
     let m;
     while ((m = twoExactVerbRe.exec(raw)) !== null) {
+        const anchorPhrase = m[1] || '';
+        const isExplicitAnchor = explicitAnchorRe.test(anchorPhrase.trim());
         const before = raw.slice(0, m.index);
         if (isVillainPrefix(before)) continue;
         // Skip 4-card Omaha hands (2 more exact cards immediately following)
         const after = raw.slice(m.index + m[0].length);
         if (new RegExp(`^\\s*[,\\-]?\\s*${EXACT_CARD_SRC}`).test(after)) continue;
-        if (/\b(?:flop|board|turn|river)\b[^.?!]{0,25}$/i.test(before)) continue;
-        const c1 = parseCardToken(m[1]);
-        const c2 = parseCardToken(m[2]);
+        // Only apply board-proximity exclusion to weak generic verbs ("with", "have", "has")
+        // within the same clause (no comma/sentence break), NEVER to explicit hero-card anchor
+        // clauses ("holding", "you hold", "hero holds", "dealt", "with hand").
+        if (!isExplicitAnchor && /\b(?:flop|board|turn|river)\b[^.,;?!]{0,25}$/i.test(before)) continue;
+        const c1 = parseCardToken(m[2]);
+        const c2 = parseCardToken(m[3]);
         if (c1 && c2) {
             exactCandidates.push({
                 cards: [c1, c2],
                 isPocketPair: c1.value === c2.value,
                 isSuited: c1.suit === c2.suit,
                 hasExactSuits: true,
-                raw: `${m[1]} ${m[2]}`,
+                raw: `${m[2]} ${m[3]}`,
+                isExplicitAnchor,
                 index: m.index,
                 context: raw.slice(Math.max(0, m.index - 60), m.index + m[0].length),
             });
         }
     }
     if (exactCandidates.length === 1) {
-        const { index: _i, context: _c, ...hand } = exactCandidates[0];
+        const { index: _i, context: _c, isExplicitAnchor: _e, ...hand } = exactCandidates[0];
         return hand;
     }
     if (exactCandidates.length > 1) {
+        const explicitOnly = exactCandidates.filter((cand) => cand.isExplicitAnchor);
+        const pool = explicitOnly.length > 0 ? explicitOnly : exactCandidates;
         // Prefer the candidate explicitly belonging to "you" / "hero", or to the seat named in the final question
         const finalQ = raw.slice(Math.max(0, raw.lastIndexOf('.') + 1));
         const askedSeatMatch = finalQ.match(/\b(?:for\s+the\s+|should\s+the\s+|is\s+the\s+)?(UTG|MP|LJ|HJ|CO|BTN|SB|BB|Button|Cutoff|Hijack|Small\s+Blind|Big\s+Blind)\b/i);
         if (askedSeatMatch) {
             const seatRe = new RegExp(`\\b${escapeRegex(askedSeatMatch[1])}\\b`, 'i');
-            const matching = exactCandidates.find((cand) => seatRe.test(cand.context));
+            const matching = pool.find((cand) => seatRe.test(cand.context));
             if (matching) {
-                const { index: _i, context: _c, ...hand } = matching;
+                const { index: _i, context: _c, isExplicitAnchor: _e, ...hand } = matching;
                 return hand;
             }
         }
-        const heroCand = exactCandidates.find((cand) => /\b(?:you(?:'re|\s+are)?|hero)\b/i.test(cand.context));
-        const chosen = heroCand || exactCandidates[0];
-        const { index: _i, context: _c, ...hand } = chosen;
+        const heroCand = pool.find((cand) => /\b(?:you(?:'re|\s+are)?|hero)\b/i.test(cand.context));
+        const chosen = heroCand || pool[0];
+        const { index: _i, context: _c, isExplicitAnchor: _e, ...hand } = chosen;
         return hand;
     }
 
@@ -262,12 +274,16 @@ export function extractHeroHand(text) {
         `(${EXACT_CARD_UNICODE_SRC})\\s*(${EXACT_CARD_UNICODE_SRC})(?!\\s*${EXACT_CARD_UNICODE_SRC})`,
         'g'
     );
+    const precededByCardRe = new RegExp(`${EXACT_CARD_SRC}\\s*[,\\-\\/]?\\s*$`);
     while ((m = twoUnicodeHeroRe.exec(raw)) !== null) {
         const before = raw.slice(0, m.index);
         if (isVillainPrefix(before)) continue;
-        if (/\b(?:flop|board|runout|ran\s+out|comes|falls|turn|river)\b[^.?!]{0,30}$/i.test(before)) continue;
+        // Never slice the trailing two cards off a 3-to-5 card board sequence
+        if (precededByCardRe.test(before)) continue;
+        if (/\b(?:flop|board|runout|ran\s+out|comes|falls|turn|river)\b[^.,;?!]{0,30}$/i.test(before)) continue;
         const after = raw.slice(m.index + m[0].length);
         if (new RegExp(`^\\s*[,\\-]?\\s*${EXACT_CARD_SRC}`).test(after)) continue;
+        if (/^\s*(?:board|flop|runout|texture)\b/i.test(after)) continue;
         const c1 = parseCardToken(m[1]);
         const c2 = parseCardToken(m[2]);
         if (c1 && c2) {
@@ -284,7 +300,7 @@ export function extractHeroHand(text) {
     const stripped = stripNumericPokerUnits(raw);
 
     // 3. Suited/offsuit shorthand after hero verb ("holds KJs", "with Q5s", "holding AJo", "with A10s")
-    const shorthandRe = /\b(?:hold|holds|held|holding|dealt|with|have|has)\s+(10|[AKQJT2-9])(10|[AKQJT2-9])([so])\b/g;
+    const shorthandRe = /\b(?:[Hh]old|[Hh]olds|[Hh]eld|[Hh]olding|[Dd]ealt|[Ww]ith(?:\s+hand)?|[Hh]ave|[Hh]as)\s+(10|[AKQJT2-9])(10|[AKQJT2-9])([so])\b/g;
     while ((m = shorthandRe.exec(stripped)) !== null) {
         const before = stripped.slice(0, m.index);
         if (isVillainPrefix(before)) continue;
@@ -302,7 +318,7 @@ export function extractHeroHand(text) {
     }
 
     // 4. Pocket pair shorthand after hero verb ("with TT", "holding JJ", "holds 99")
-    const pairRe = /\b(?:hold|holds|held|holding|dealt|with|have|has)\s+(AA|KK|QQ|JJ|TT|99|88|77|66|55|44|33|22)\b/g;
+    const pairRe = /\b(?:[Hh]old|[Hh]olds|[Hh]eld|[Hh]olding|[Dd]ealt|[Ww]ith(?:\s+hand)?|[Hh]ave|[Hh]as)\s+(AA|KK|QQ|JJ|TT|99|88|77|66|55|44|33|22)\b/g;
     while ((m = pairRe.exec(stripped)) !== null) {
         const before = stripped.slice(0, m.index);
         if (isVillainPrefix(before)) continue;
@@ -320,7 +336,7 @@ export function extractHeroHand(text) {
     }
 
     // 5. Spelled-out pocket pair ("with pocket tens", "holding pocket kings", "dealt pocket 9s")
-    const spelledPairRe = /\b(?:hold|holds|held|holding|dealt|with|have|has)\s+pocket\s+(aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|fives|fours|threes|treys|twos|deuces|10s|[2-9]s)\b/gi;
+    const spelledPairRe = /\b(?:hold|holds|held|holding|dealt|with(?:\s+hand)?|have|has)\s+pocket\s+(aces|kings|queens|jacks|tens|nines|eights|sevens|sixes|fives|fours|threes|treys|twos|deuces|10s|[2-9]s)\b/gi;
     while ((m = spelledPairRe.exec(stripped)) !== null) {
         const before = stripped.slice(0, m.index);
         if (isVillainPrefix(before)) continue;
@@ -337,7 +353,7 @@ export function extractHeroHand(text) {
     }
 
     // 6. Unsuited non-pair broadway shorthand ("with AK", "holds KQ")
-    const bareBroadwaysRe = /\b(?:hold|holds|held|holding|dealt|with|have|has)\s+(AK|AQ|AJ|AT|KQ|KJ|KT|QJ|QT|JT)\b/g;
+    const bareBroadwaysRe = /\b(?:[Hh]old|[Hh]olds|[Hh]eld|[Hh]olding|[Dd]ealt|[Ww]ith(?:\s+hand)?|[Hh]ave|[Hh]as)\s+(AK|AQ|AJ|AT|KQ|KJ|KT|QJ|QT|JT)\b/g;
     while ((m = bareBroadwaysRe.exec(stripped)) !== null) {
         const before = stripped.slice(0, m.index);
         if (isVillainPrefix(before)) continue;
@@ -877,10 +893,54 @@ export function evaluateHandTruth(heroHand, boardInfo) {
     const hasTwoPairOrFullHouse = pairOrBetterRanks.length >= 2 && heroContributesToPair;
 
     const hasTwoOvercards = heroCards[0].value > maxBoard && heroCards[1].value > maxBoard;
-    const hasMadeStraight = hasFiveCardStraight([...heroCards, ...boardCards]);
+    const heroStraightHigh = highestFiveCardStraight([...heroCards, ...boardCards]);
+    const boardStraightHigh = highestFiveCardStraight(boardCards);
+    const hasMadeStraight = heroStraightHigh > 0;
+    const heroContributesToStraight = heroStraightHigh > boardStraightHigh;
     const flushState = computeFlushDrawState(heroHand, boardInfo);
     const straightDraw = computeStraightOuts(heroCards, boardCards);
     const drawOuts = computeCombinedDrawOuts(heroHand, boardInfo);
+
+    // Exact quads & full house detection (also checking whether Hero contributes)
+    const quadRanks = [];
+    const tripRanks = [];
+    const pairRanks = [];
+    for (const [val, cnt] of allRankCounts.entries()) {
+        if (cnt >= 4) quadRanks.push(val);
+        else if (cnt === 3) tripRanks.push(val);
+        else if (cnt === 2) pairRanks.push(val);
+    }
+    const boardTripRanks = [];
+    const boardPairRanks = [];
+    for (const [val, cnt] of boardRankCounts.entries()) {
+        if (cnt === 3) boardTripRanks.push(val);
+        else if (cnt === 2) boardPairRanks.push(val);
+    }
+    const hasMadeQuads = quadRanks.length > 0;
+    const heroContributesToQuads = quadRanks.some((r) => (boardRankCounts.get(r) || 0) < 4);
+    const hasMadeFullHouse = !hasMadeQuads && (tripRanks.length >= 2 || (tripRanks.length >= 1 && pairRanks.length >= 1));
+    const boardAloneHasFullHouse = boardTripRanks.length >= 1 && boardPairRanks.length >= 1;
+    let heroContributesToFullHouse = false;
+    if (hasMadeFullHouse) {
+        if (!boardAloneHasFullHouse) {
+            heroContributesToFullHouse = true;
+        } else {
+            const bestHeroTrips = Math.max(...tripRanks);
+            const bestBoardTrips = Math.max(...boardTripRanks);
+            const heroPairPool = [...tripRanks.filter((r) => r !== bestHeroTrips), ...pairRanks];
+            const bestHeroBoatPair = heroPairPool.length > 0 ? Math.max(...heroPairPool) : 0;
+            const bestBoardBoatPair = Math.max(...boardPairRanks);
+            heroContributesToFullHouse =
+                bestHeroTrips > bestBoardTrips ||
+                (bestHeroTrips === bestBoardTrips && bestHeroBoatPair > bestBoardBoatPair);
+        }
+    }
+
+    let madeMonsterHand = null;
+    if (hasMadeQuads && heroContributesToQuads) madeMonsterHand = 'quads';
+    else if (hasMadeFullHouse && heroContributesToFullHouse) madeMonsterHand = 'full house';
+    else if (flushState.hasMadeFlush) madeMonsterHand = 'flush';
+    else if (hasMadeStraight && heroContributesToStraight) madeMonsterHand = 'straight';
 
     return {
         isPocketPair,
@@ -894,6 +954,9 @@ export function evaluateHandTruth(heroHand, boardInfo) {
         hasTwoOvercards,
         hasMadeStraight,
         hasMadeFlush: flushState.hasMadeFlush,
+        hasMadeFullHouse,
+        hasMadeQuads,
+        madeMonsterHand,
         flushState,
         straightDraw,
         drawOuts,
@@ -1032,12 +1095,70 @@ function findOutsMismatch(text, handTruth, boardInfo) {
 }
 
 /**
+ * Detect when a question/explanation mislabels Hero's strong made hand
+ * (made straight, flush, full house, or quads) as a bluff candidate,
+ * river bluff-catcher or bluff, missed draw, or air.
+ */
+function findHeroMadeHandCalledBluff(text, heroHand) {
+    if (!text) return null;
+    const bluffTermRe =
+        /\b(?:(?:river\s+|turn\s+|flop\s+)?(?:good\s+|strong\s+|prime\s+|ideal\s+|natural\s+)?bluff\s+candidates?|(?:river\s+)?bluff[- ]?catcher\s+or\s+(?:a\s+)?bluff(?:\s+candidate)?|(?:pure\s+|total\s+|complete\s+)?missed\s+(?:straight\s+|flush\s+|combo\s+)?draws?|(?:pure\s+|total\s+|complete\s+)?air)\b/gi;
+    const nonHeroBluffPrefixRe =
+        /\b(?:not|never|no\s+longer|far\s+from|isn't|is\s+not|aren't|instead\s+of|rather\s+than|vs\.?|against|from|beats?|beating|crush(?:es|ing)?|dominates?|ahead\s+of|induce(?:s|d|ing)?|fold(?:s|ing)?\s+out|charge(?:s|ing)?|unblock(?:s|ing)?|block(?:s|ing)?|villain'?s?|opponent'?s?|their|his|her|ranges?|all\s+of)\b[^.!?;:|]{0,45}$/i;
+    const heroBluffSubjectRe =
+        /(?:\b(?:you(?:'ve|'re|\s+have|\s+hold|\s+are)?|your(?:\s+hand)?|hero(?:'s|\s+has|\s+holds?)?|this\s+hand|our\s+hand|holding|it|plays?\s+as|serves?\s+as|works?\s+as|acts?\s+as|is\s+(?:a|an|now|just|only|merely)|as\s+(?:a|an))\b[^.!?;:|]{0,55}$)/i;
+
+    let m;
+    while ((m = bluffTermRe.exec(text)) !== null) {
+        const matched = m[0];
+        const before = text.slice(Math.max(0, m.index - 80), m.index);
+        const after = text.slice(m.index + matched.length, m.index + matched.length + 45);
+        if (before.endsWith('-') || after.startsWith('-')) continue;
+        if (VILLAIN_OR_HYPOTHETICAL_PREFIX_RE.test(before)) continue;
+        if (nonHeroBluffPrefixRe.test(before)) continue;
+        if (POSSESSIVE_PROPER_NAME_RE.test(before)) continue;
+
+        // Skip generic plural range references ("missed draws", "bluff candidates") unless explicitly owned by Hero
+        if (/s$/i.test(matched) && !/\b(?:your|hero'?s)\s*$/i.test(before)) continue;
+
+        // Allow truthful contrast clauses like "even though you missed your flush draw, you still have a made straight"
+        const sentenceStart = Math.max(0, Math.max(text.lastIndexOf('.', m.index), text.lastIndexOf('|', m.index), text.lastIndexOf('?', m.index)) + 1);
+        const sentenceEndCandidates = [text.indexOf('.', m.index), text.indexOf('|', m.index), text.indexOf('?', m.index)].filter((idx) => idx !== -1);
+        const sentenceEnd = sentenceEndCandidates.length > 0 ? Math.min(...sentenceEndCandidates) : text.length;
+        const sentence = text.slice(sentenceStart, sentenceEnd);
+        if (
+            /\bmissed\s+(?:flush|straight)\s+draw\b/i.test(matched) &&
+            /\b(?:even\s+though|despite|although|still\s+(?:have|hold|made))\b/i.test(sentence) &&
+            /\b(?:straight|flush|full\s+house|boat|quads)\b/i.test(sentence)
+        ) {
+            continue;
+        }
+
+        const hasHeroCardInBefore = Boolean(heroHand?.raw) && before.includes(heroHand.raw);
+        if (HERO_OWNERSHIP_PREFIX_RE.test(before) || heroBluffSubjectRe.test(before) || hasHeroCardInBefore) {
+            return matched;
+        }
+    }
+    return null;
+}
+
+/**
  * Evaluate made-hand and draw claims in a specific text slice against a specific
  * street's boardInfo + handTruth.
  */
 function evaluateClaimsForStreet(claimText, heroHand, boardInfo, handTruth, defects) {
     if (!claimText || !handTruth || !boardInfo) return;
     const boardLabel = boardInfo.cards.map((c) => c.code).join(' ');
+
+    // Made monster hand (straight, flush, full house, quads) mislabeled as bluff / missed draw / air
+    if (handTruth.madeMonsterHand) {
+        const bluffLabel = findHeroMadeHandCalledBluff(claimText, heroHand);
+        if (bluffLabel) {
+            defects.push(
+                `MADE_HAND_CALLED_BLUFF: Calls Hero's made ${handTruth.madeMonsterHand} (${heroHand.raw} on ${boardLabel}) "${bluffLabel}"`
+            );
+        }
+    }
 
     // Overpair
     if (hasHeroClaim(claimText, /\boverpairs?\b/i) && !handTruth.isOverpair) {
@@ -1398,8 +1519,8 @@ export function checkArbitraryMixedFreqOptions(q, heroHand, boardInfo, handTruth
             /\b(?:flop|turn|river|c-?bet|check-?call|check-?raise|mixed\s+strategy|mixed\s+defense|mixed\s+betting)\b/i.test(qText);
 
         const asksPureMathFormula =
-            /\b(?:MDF|minimum\s+defense\s+frequency|pot\s+odds|required\s+equity|minimum\s+equity|breakeven|break-?even|alpha)\b/i.test(qText) &&
-            !/\b(?:mixed\s+defense|mixed\s+strategy|mixed\s+betting|exploitative|exploit|overfolds?|under-?folds?|under-?bluffs?|indifferent)\b/i.test(qText);
+            /\b(?:MDF|minimum\s+defen[cs]e\s+frequency|pot\s+odds|required\s+equity|minimum\s+equity|break[\s-]?even|alpha)\b/i.test(qText) &&
+            !/\b(?:mixed\s+defen[cs]e|mixed\s+strategy|mixed\s+betting|exploitative|exploit|overfolds?|under-?folds?|under-?bluffs?|indifferent)\b/i.test(qText);
 
         if (hasContext && !asksPureMathFormula) {
             const actionFreqRe =

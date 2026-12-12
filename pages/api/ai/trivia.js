@@ -25,27 +25,28 @@ export default function handler(req, res) {
     product: 'Smarter.Poker Multiplayer Trivia & Brain Training',
     category: String(category),
     difficulty: String(difficulty),
-    pricing: '100% Free (Zero Energy Limits or Paywalls)',
+    pricing: 'Free Daily & Knowledge Modes; Optional VIP Or Diamond Entry For Competitive Modes',
     repository_size: '10,000+ Verified Strategic Questions',
     game_modes: [
       {
         mode: 'Survival Mode',
-        description: 'Test Poker Endurance With 3 Lives While Answering Progressively Harder GTO And Strategic Hand Scenarios.',
-        lives: 3,
+        description: 'Climb 10 Accuracy-Gated Levels Answering Progressively Harder GTO, ICM, And Strategic Hand Scenarios.',
+        levels: 10,
         timer_seconds_per_question: 15
       },
       {
-        mode: 'Blitz Time Attack',
-        description: 'Rapid-Fire 60-Second Sprint To Answer As Many Pot Odds And Math Problems As Possible.',
-        duration_seconds: 60
+        mode: 'Time Attack',
+        description: 'Rapid-Fire 30-Second Shot-Clock Sprint To Answer As Many Poker Math And Strategy Questions As Possible.',
+        duration_seconds: 30
       },
       {
         mode: 'Multiplayer Duels',
         description: 'Real-Time Head-to-Head Showdowns With Friends Or Global Opponents In Private Or Public Match Rooms.'
       },
       {
-        mode: 'Endless Practice',
-        description: 'Untimed Category Drill Mode Focusing On Specific Areas (Pot Odds, Combinatorics, Rules, History).'
+        mode: 'Endless Mode',
+        description: '3-Miss Survival Marathon Across Pot Odds, Combinatorics, GTO Strategy, Rules, And Poker History.',
+        max_misses: 3
       }
     ],
     categories: [
@@ -57,7 +58,7 @@ export default function handler(req, res) {
       'High Stakes Poker & Iconic Televised Hands'
     ],
     sample_drill: {
-      question: 'Hero Holds AdKd On A Board Of QhJh2c 7s. Villain Bets Pot On The Turn. Hero Has 12 Outs To The Nuts (9 Spades + 3 Non-Flush Tens). What Are Hero\'s Pot Odds And River Equity?',
+      question: 'Hero Holds A♠ K♠ On A Board Of Q♠ J♠ 2♣ 7♦. Villain Bets Pot On The Turn. Hero Has 12 Outs To The Nuts (9 Remaining Spades + 3 Non-Spade Tens). What Are Hero\'s Pot Odds And River Equity?',
       correct_answer: 'Pot Odds: 33.3% Required Equity | River Equity: 26.1% (12/46) | Decision: Fold Without Implied Odds Or Semi-Bluff Jam With Fold Equity',
       difficulty: 'Intermediate'
     },

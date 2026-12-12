@@ -234,6 +234,8 @@ function checkinModules({ user = null, rows = [], reads = [], friends = [] } = {
   return {
     '../../../../src/lib/serverAuth': { getServerUserWithFallback: async () => (user ? { user: { id: user } } : { user: null, error: 'No token' }) },
     '../../../../src/lib/supabaseServerClient': { createClient: () => db },
+    // The streak reads the caller's own check-ins with the caller's token (2026-12-11).
+    '../../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
     '../../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
   };

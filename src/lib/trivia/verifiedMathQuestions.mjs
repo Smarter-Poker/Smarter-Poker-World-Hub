@@ -464,11 +464,12 @@ const PAYOUT_SETS = [
 const isHalfDollar = (x) => Math.abs((x - Math.floor(x)) - 0.5) < 1e-6;
 
 /**
- * `refuseHalfDollar` is off only so the shipped 2026-11-29 bank rebuilds byte for byte: four of
- * its 450 ICM questions have an equity of exactly $x.50 (see the shipped-bank test). Every new
- * build (the daily refill) turns it on.
+ * `refuseHalfDollar` defaults to `true` so new ICM spots never ask an exact `$x.50` equity
+ * with no unique nearest dollar. Only the bare legacy snapshot call `buildVerifiedMathBank()`
+ * (seed 20261129 with default targets) disables it to reproduce the shipped 2026-11-29 bank
+ * byte for byte.
  */
-export function buildIcm(rng, slot, { refuseHalfDollar = false } = {}) {
+export function buildIcm(rng, slot, { refuseHalfDollar = true } = {}) {
     for (let tries = 0; tries < 200; tries += 1) {
         const payouts = pick(rng, PAYOUT_SETS);
         const n = Math.max(payouts.length, pick(rng, [3, 3, 4]));
@@ -834,7 +835,11 @@ export function buildShoveBreakEvenCallRate(rng, slot) {
  *   includeBetTheory  the fixed 56 bet-size questions (identical in every build)
  */
 export function buildVerifiedMathBank({
-    seed = 20261129, targets, allowShort = false, refuseHalfDollar = false, includeBetTheory = true,
+    seed = 20261129,
+    targets,
+    allowShort = false,
+    refuseHalfDollar = (seed !== 20261129 || targets !== undefined),
+    includeBetTheory = true,
 } = {}) {
     const t = {
         best_hand: 450, showdown: 300, river_outs: 300, turn_equity: 150, combos: 220,

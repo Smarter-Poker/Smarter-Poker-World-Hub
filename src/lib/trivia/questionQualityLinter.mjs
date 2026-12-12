@@ -1,24 +1,72 @@
 /**
  * Pre-Publish Trivia Question Quality Linter.
  *
- * Catches structural, editorial, and psychometric defects BEFORE questions
- * enter the live Trivia pool:
+ * Catches structural, editorial, poker-truth, and psychometric defects BEFORE
+ * questions enter the live Trivia pool:
  *   1. Mobile compact fit (question <= 220 chars, options <= 95 chars)
  *   2. "Longest-option-is-correct" length tell (>= 1.45x median distractor)
- *   3. Near-duplicate token overlap (Jaccard >= 0.72 against existing prompts)
- *   4. Missing/duplicate options, invalid correctIndex, thin explanation (<25 chars)
- *   5. Batch-level Option-A / slot skew and longest-answer frequency checks
+ *      & correct-option-only parenthetical leak detection
+ *   3. Exact & near-duplicate token overlap (Jaccard >= 0.72 against existing
+ *      prompts AND intra-batch by default)
+ *   4. Option count (2–6 matching DB contract), empty/duplicate options,
+ *      invalid correctIndex, thin explanation (<25 chars)
+ *   5. Batch-level slot skew (including small-batch all-same-slot check) and
+ *      longest-answer frequency checks
+ *   6. Optional deterministic poker hand-truth verification (warnings when
+ *      card notation is present; hard errors in strict mode)
  */
 
+import { evaluatePokerQuestionTruth } from './pokerHandTruthEvaluator.mjs';
+
 export const LINTER_LIMITS = Object.freeze({
+    minOptions: 2,
+    maxOptions: 6,
     maxQuestionChars: 220,
     maxOptionChars: 95,
     minExplanationChars: 25,
     longestCorrectRatioThreshold: 1.45,
+    parentheticalLeakMinInnerChars: 8,
     nearDuplicateJaccardThreshold: 0.72,
     maxBatchLongestCorrectRate: 0.45,
     maxBatchSlotShare: 0.35,
+    minSmallBatchAllSameSlotSize: 3,
 });
+
+const STRUCTURAL_SYNC_DEFECT_RE = /^SYNC_ERROR:\s*(?:Question object|Expected \d|Invalid correct_index|One or more options|Duplicate answer options)/;
+const CARD_NOTATION_RE = /(?:10|[AKQJT2-9])[♠♣♥♦]|\b(?:10|[AKQJT2-9])[shdc]\s*(?:10|[AKQJT2-9])[shdc]\b|\b(?:flop|board|turn|river)\b[^.?!]{0,40}\b(?:10|[AKQJT2-9])[shdc♠♣♥♦]/;
+
+function normalizePromptText(text) {
+    return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function hasLongParenthetical(text, minInnerChars = LINTER_LIMITS.parentheticalLeakMinInnerChars) {
+    const str = String(text || '');
+    let depth = 0;
+    let start = -1;
+    for (let i = 0; i < str.length; i += 1) {
+        const ch = str[i];
+        if (ch === '(') {
+            if (depth === 0) start = i;
+            depth += 1;
+        } else if (ch === ')' && depth > 0) {
+            depth -= 1;
+            if (depth === 0 && start !== -1) {
+                const inner = str.slice(start + 1, i).trim();
+                if (inner.length >= minInnerChars) return true;
+                start = -1;
+            }
+        }
+    }
+    return false;
+}
+
+function hasAnyParentheses(text) {
+    return /\([^)]+\)/.test(String(text || ''));
+}
+
+function hasPokerCardNotation(text) {
+    return CARD_NOTATION_RE.test(String(text || ''));
+}
 
 function tokenizePrompt(text) {
     return new Set(
@@ -50,10 +98,17 @@ function median(values) {
 }
 
 /**
- * Lint a single Trivia question against structural, mobile, length-bias, and
- * duplicate rules.
+ * Lint a single Trivia question against structural, mobile, length-bias,
+ * parenthetical-leak, duplicate, and optional poker-truth rules.
+ *
+ * @param {object} item
+ * @param {Array<string|object>} [existingPrompts]
+ * @param {object} [opts]
+ * @param {boolean} [opts.checkPokerTruth] - true: enforce poker truth as hard errors;
+ *   false: disable poker truth; undefined: surface poker truth issues as warnings when
+ *   card notation is present.
  */
-export function lintTriviaQuestion(item, existingPrompts = []) {
+export function lintTriviaQuestion(item, existingPrompts = [], opts = {}) {
     const errors = [];
     const warnings = [];
     const question = String(item?.question || '').trim();
@@ -67,7 +122,9 @@ export function lintTriviaQuestion(item, existingPrompts = []) {
 
     if (question.length < 12) errors.push('question_too_short');
     if (question.length > LINTER_LIMITS.maxQuestionChars) warnings.push('mobile_question_overflow');
-    if (options.length !== 4) errors.push('requires_four_options');
+    if (options.length < LINTER_LIMITS.minOptions || options.length > LINTER_LIMITS.maxOptions) {
+        errors.push('invalid_options_count');
+    }
     if (options.some((o) => o.length === 0)) errors.push('empty_option');
     if (new Set(options.map((o) => o.toLowerCase())).size < options.length) {
         errors.push('duplicate_options');
@@ -86,7 +143,12 @@ export function lintTriviaQuestion(item, existingPrompts = []) {
     }
 
     let isLongestCorrect = false;
-    if (options.length === 4 && correctIndex >= 0 && correctIndex < 4) {
+    if (
+        options.length >= 3 &&
+        options.length <= LINTER_LIMITS.maxOptions &&
+        correctIndex >= 0 &&
+        correctIndex < options.length
+    ) {
         const lengths = options.map((o) => o.length);
         const correctLen = lengths[correctIndex];
         const distractorLens = lengths.filter((_, idx) => idx !== correctIndex);
@@ -98,22 +160,68 @@ export function lintTriviaQuestion(item, existingPrompts = []) {
         }
     }
 
+    // Correct-option-only parenthetical leak detection: ONLY options[correctIndex]
+    // carries a long explanatory/formula parenthetical (...) while zero distractors have parentheses.
+    if (
+        options.length >= LINTER_LIMITS.minOptions &&
+        correctIndex >= 0 &&
+        correctIndex < options.length
+    ) {
+        const correctOption = options[correctIndex];
+        const distractors = options.filter((_, idx) => idx !== correctIndex);
+        if (hasLongParenthetical(correctOption) && distractors.every((d) => !hasAnyParentheses(d))) {
+            warnings.push('correct_option_parenthetical_leak');
+        }
+    }
+
     let maxJaccard = 0;
     let duplicateOf = null;
+    let isExactDuplicate = false;
     if (question.length >= 12 && Array.isArray(existingPrompts) && existingPrompts.length > 0) {
+        const qNorm = normalizePromptText(question);
         const qTokens = tokenizePrompt(question);
         for (const existing of existingPrompts) {
             const promptText = typeof existing === 'string' ? existing : String(existing?.question || '');
             const existingId = typeof existing === 'string' ? null : (existing?.id || null);
-            if (existingId && item?.id && existingId === item.id) continue;
-            const score = computePromptJaccard(qTokens, promptText);
+            const skipSameId = typeof existing === 'object' && existing !== null && existing.__allowSameId !== true;
+            if (skipSameId && existingId && item?.id && existingId === item.id) continue;
+            const existingNorm = normalizePromptText(promptText);
+            const exact = Boolean(qNorm && existingNorm && qNorm === existingNorm);
+            const score = exact ? 1 : computePromptJaccard(qTokens, promptText);
             if (score > maxJaccard) {
                 maxJaccard = score;
                 duplicateOf = existingId || promptText.slice(0, 60);
             }
+            if (exact) isExactDuplicate = true;
         }
         if (maxJaccard >= LINTER_LIMITS.nearDuplicateJaccardThreshold) {
             warnings.push('near_duplicate_prompt');
+        }
+        if (isExactDuplicate) {
+            warnings.push('exact_duplicate_prompt');
+        }
+    }
+
+    // Optional deterministic poker hand-truth check
+    const pokerTruthDefects = [];
+    const checkMode = opts?.checkPokerTruth;
+    const shouldCheckTruth = checkMode === true || (checkMode !== false && hasPokerCardNotation(question));
+    if (shouldCheckTruth && options.length >= LINTER_LIMITS.minOptions && correctIndex >= 0 && correctIndex < options.length) {
+        const truth = evaluatePokerQuestionTruth({
+            question,
+            options,
+            correct_index: correctIndex,
+            explanation,
+            category: item?.category || '',
+        });
+        for (const defect of truth.defects) {
+            if (STRUCTURAL_SYNC_DEFECT_RE.test(defect)) continue;
+            pokerTruthDefects.push(defect);
+            if (checkMode === true) {
+                errors.push(`poker_truth:${defect}`);
+            } else {
+                warnings.push(`poker_truth:${defect}`);
+            }
         }
     }
 
@@ -124,6 +232,7 @@ export function lintTriviaQuestion(item, existingPrompts = []) {
         score,
         errors,
         warnings,
+        pokerTruthDefects,
         isLongestCorrect,
         maxJaccard: Math.round(maxJaccard * 100) / 100,
         duplicateOf: maxJaccard >= LINTER_LIMITS.nearDuplicateJaccardThreshold ? duplicateOf : null,
@@ -131,22 +240,82 @@ export function lintTriviaQuestion(item, existingPrompts = []) {
 }
 
 /**
- * Lint a batch of Trivia questions and also check batch-wide slot distribution
- * and longest-answer bias rate.
+ * Strict linter wrapper that promotes deterministic poker-truth defects to hard errors.
  */
-export function lintTriviaQuestionBatch(questions = [], existingPrompts = []) {
+export function lintTriviaQuestionStrict(item, existingPrompts = []) {
+    return lintTriviaQuestion(item, existingPrompts, { checkPokerTruth: true });
+}
+
+/**
+ * Lint a batch of Trivia questions with intra-batch duplicate/near-duplicate
+ * detection enabled by default, batch-wide slot distribution (including small
+ * batch all-same-slot skew), and longest-answer bias rate.
+ */
+export function lintTriviaQuestionBatch(questions = [], existingPrompts = [], opts = {}) {
     const list = Array.isArray(questions) ? questions : [];
-    const results = list.map((q) => lintTriviaQuestion(q, existingPrompts));
+    const baseExisting = Array.isArray(existingPrompts) ? existingPrompts : [];
+    const seenInBatch = [];
+    const results = [];
+    let intraBatchDuplicateCount = 0;
+
+    for (let idx = 0; idx < list.length; idx += 1) {
+        const q = list[idx];
+        const combinedExisting = seenInBatch.length > 0 ? [...baseExisting, ...seenInBatch] : baseExisting;
+        const result = lintTriviaQuestion(q, combinedExisting, opts);
+        // Check specifically if this item duplicated an earlier item in the same batch
+        if (seenInBatch.length > 0 && result.warnings.includes('near_duplicate_prompt')) {
+            const qText = String(q?.question || '').trim();
+            const qNorm = normalizePromptText(qText);
+            const qTokens = tokenizePrompt(qText);
+            const dupInBatch = seenInBatch.some((prev) => {
+                const prevNorm = normalizePromptText(prev.question);
+                return (qNorm && prevNorm && qNorm === prevNorm)
+                    || computePromptJaccard(qTokens, prev.question) >= LINTER_LIMITS.nearDuplicateJaccardThreshold;
+            });
+            if (dupInBatch) {
+                intraBatchDuplicateCount += 1;
+                if (!result.warnings.includes('duplicate_in_batch')) {
+                    result.warnings.push('duplicate_in_batch');
+                }
+            }
+        }
+        results.push(result);
+        const promptText = String(q?.question || '').trim();
+        if (promptText.length >= 12) {
+            seenInBatch.push({
+                id: q?.id || `batch[${idx}]`,
+                question: promptText,
+                __allowSameId: true,
+            });
+        }
+    }
+
     const slotCounts = [0, 0, 0, 0];
+    let validSlotCount = 0;
     let longestCorrectCount = 0;
 
     list.forEach((q, idx) => {
         const ci = Number.isInteger(q?.correct_index) ? q.correct_index : q?.correctIndex;
-        if (ci >= 0 && ci <= 3) slotCounts[ci] += 1;
+        const optLen = Array.isArray(q?.options) ? q.options.length : 0;
+        if (Number.isInteger(ci) && ci >= 0 && ci < optLen) {
+            while (slotCounts.length <= ci) slotCounts.push(0);
+            slotCounts[ci] += 1;
+            validSlotCount += 1;
+        }
         if (results[idx]?.isLongestCorrect) longestCorrectCount += 1;
     });
 
     const batchWarnings = [];
+    if (intraBatchDuplicateCount > 0) {
+        batchWarnings.push(`batch_intra_duplicates_${intraBatchDuplicateCount}`);
+    }
+    if (
+        list.length >= LINTER_LIMITS.minSmallBatchAllSameSlotSize &&
+        validSlotCount >= LINTER_LIMITS.minSmallBatchAllSameSlotSize &&
+        Math.max(...slotCounts) === validSlotCount
+    ) {
+        batchWarnings.push('batch_all_same_slot');
+    }
     if (list.length >= 8) {
         const longestRate = longestCorrectCount / list.length;
         if (longestRate > LINTER_LIMITS.maxBatchLongestCorrectRate) {
@@ -163,6 +332,8 @@ export function lintTriviaQuestionBatch(questions = [], existingPrompts = []) {
         validCount: results.filter((r) => r.valid).length,
         errorCount: results.filter((r) => !r.valid).length,
         warningCount: results.filter((r) => r.warnings.length > 0).length,
+        pokerTruthIssueCount: results.filter((r) => r.pokerTruthDefects.length > 0).length,
+        intraBatchDuplicateCount,
         slotCounts,
         longestCorrectRate: list.length > 0 ? Math.round((longestCorrectCount / list.length) * 100) / 100 : 0,
         batchWarnings,

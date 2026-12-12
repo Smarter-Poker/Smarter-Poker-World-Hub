@@ -622,21 +622,15 @@ function buildQuestionFromChart(chart, questionIndex) {
     const fsum = gtoFrequencies.push + gtoFrequencies.fold;
     if (fsum !== 100) gtoFrequencies[correctAction] += (100 - fsum);
 
-    // 4 options for trivia consistency: Push, Fold, + 2 plausible-but-wrong.
-    //
-    // The distractor labels used to be self-contradictory: id 'minraise' read
-    // "Min-raise (limp)" and id 'limp' read "Limp (call BB)". A min-raise is
-    // not a limp, so one distractor was nonsense — exactly the distractor-parity
-    // failure the Grok audit's CHECK 3 rejects elsewhere in this pipeline.
+    // Binary push/fold solver contract: emit the exact two legal actions from
+    // memory_charts_gold ('Jam all-in' vs 'Fold') rather than inventing unmodeled
+    // min-raise or limp decoys with frequency 0.
     const options = [
-        { id: 'push', text: 'Push All-In', frequency: gtoFrequencies.push },
+        { id: 'push', text: 'Jam all-in', frequency: gtoFrequencies.push },
         { id: 'fold', text: 'Fold', frequency: gtoFrequencies.fold },
-        { id: 'minraise', text: 'Min-raise to 2BB', frequency: 0 },
-        { id: 'limp', text: 'Limp (call 1BB)', frequency: 0 },
     ];
 
-    // Stable option permutation. The old chart path always placed Push at A
-    // and Fold at B, leaking that the answer could never be C or D.
+    // Stable option permutation so Jam all-in / Fold split evenly across A and B.
     const optionRandom = deterministicRandom(hashSeed(`${chart.chart_id}:${heroHand}:${questionIndex}:options`));
     for (let i = options.length - 1; i > 0; i--) {
         const j = Math.floor(optionRandom() * (i + 1));
@@ -746,8 +740,12 @@ const { validateQuestion } = require('./trivia-qa-validator');
 
 function validateTriviaRow(row, errors) {
     if (!row.question || row.question.length < 10) errors.push('Short question');
-    if (!Array.isArray(row.options) || row.options.length !== 4) errors.push('Need 4 options');
-    if (!Number.isInteger(row.correct_index) || row.correct_index < 0 || row.correct_index > 3) {
+    const isBinaryChartRow = Boolean(row.engine_metadata?.chart_id);
+    const expectedOptionCount = isBinaryChartRow ? 2 : 4;
+    if (!Array.isArray(row.options) || row.options.length !== expectedOptionCount) {
+        errors.push(`Need ${expectedOptionCount} options`);
+    }
+    if (!Number.isInteger(row.correct_index) || row.correct_index < 0 || row.correct_index >= (row.options?.length || 0)) {
         errors.push('correct_index out of range');
     }
     const optTexts = row.options || [];
@@ -1166,7 +1164,20 @@ async function seedCategory(category, target) {
         return counts;
     }, [0, 0, 0, 0]);
     console.log(`   answer positions: A=${answerPositions[0]} B=${answerPositions[1]} C=${answerPositions[2]} D=${answerPositions[3]}`);
-    if (total >= 40 && Math.max(...answerPositions) / total > 0.45) {
+    const fourOptionRows = rows.filter(row => row.options.length === 4);
+    const twoOptionRows = rows.filter(row => row.options.length === 2);
+    const fourOptionPositions = fourOptionRows.reduce((counts, row) => {
+        counts[row.correct_index] = (counts[row.correct_index] || 0) + 1;
+        return counts;
+    }, [0, 0, 0, 0]);
+    const twoOptionPositions = twoOptionRows.reduce((counts, row) => {
+        counts[row.correct_index] = (counts[row.correct_index] || 0) + 1;
+        return counts;
+    }, [0, 0]);
+    if (
+        (fourOptionRows.length >= 40 && Math.max(...fourOptionPositions) / fourOptionRows.length > 0.45)
+        || (twoOptionRows.length >= 40 && Math.max(...twoOptionPositions) / twoOptionRows.length > 0.65)
+    ) {
         const error = `answer-position bias gate failed: ${answerPositions.join('/')}`;
         console.error(`   ❌ ${error}`);
         return { category, generated: 0, error, before, need };

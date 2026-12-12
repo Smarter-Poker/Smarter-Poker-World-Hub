@@ -333,7 +333,9 @@ async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'GET, HEAD');
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
@@ -374,6 +376,7 @@ async function handler(req, res) {
       // which would answer with the national list.
       const venueFilterId = venue_id === undefined || venue_id === '' ? null : parseSeriesVenueId(venue_id);
       if (venue_id !== undefined && venue_id !== '' && venueFilterId === null) {
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(400).json({ success: false, error: 'Invalid venue_id parameter' });
       }
 
@@ -406,6 +409,7 @@ async function handler(req, res) {
         // The namespace boundary itself is not a valid route because source
         // primary keys begin at one.
         if (numericId === POKER_SERIES_ROUTE_ID_OFFSET) {
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(404).json({ success: false, error: 'Series not found' });
         }
         const pokerSeriesId = isNamespacedPokerSeries ? decodedPokerSeriesId : numericId;
@@ -437,7 +441,8 @@ async function handler(req, res) {
                 res.setHeader('Cache-Control', 'public, s-maxage=300');
                 return res.status(410).json({ success: false, error: 'Series removed' });
               }
-              return res.status(404).json({ success: false, error: 'Series not found' });
+              res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(404).json({ success: false, error: 'Series not found' });
             }
             singleSeries = {
               ...ts,
@@ -498,7 +503,8 @@ async function handler(req, res) {
                   res.setHeader('Cache-Control', 'public, s-maxage=300');
                   return res.status(410).json({ success: false, error: 'Series removed' });
                 }
-                return res.status(404).json({ success: false, error: 'Series not found' });
+                res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(404).json({ success: false, error: 'Series not found' });
               }
               // Normalize poker_series fields to match tournament_series shape.
               // Echo back the id exactly as the caller sent it so the detail
@@ -551,6 +557,7 @@ async function handler(req, res) {
         }
 
         if (!singleSeries) {
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(404).json({ success: false, error: 'Series not found' });
         }
 
@@ -615,6 +622,7 @@ async function handler(req, res) {
 
         singleSeries = decodeSeriesPayload(singleSeries);
         if (!singleSeries) {
+          res.setHeader('Cache-Control', 'private, no-store');
           res.setHeader('Cache-Control', 'private, no-store');
           return res.status(404).json({ success: false, error: 'Series not found' });
         }
@@ -1028,6 +1036,8 @@ async function handler(req, res) {
         success: true,
         data: limited,
         total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? limited.length : total,
+        untruncatedTotal: total,
+        hasMore: total > limited.length,
         meta: {
           generatedAt: new Date().toISOString(),
           lastUpdated: sourceLastUpdated,
@@ -1065,7 +1075,10 @@ async function handler(req, res) {
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
-    if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
+    if (!res.headersSent) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
   }
 }
 

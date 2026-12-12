@@ -747,6 +747,7 @@ export default function UniversalHeader({
                 }));
                 if (typeof result.notificationCount === 'number') {
                   setNotificationCount(result.notificationCount);
+                  setLiveNotificationCount(result.notificationCount);
                 }
                 // 🛡️ INSTANT UI: Cache user data for next page load (with TTL timestamp)
                 // Lowercase username before caching - prevents stale mixed-case
@@ -1016,11 +1017,22 @@ export default function UniversalHeader({
   // The actual count lives at event.payload.count
   useEffect(() => {
     const unsub = eventBus.on(EventType.NOTIFICATIONS_READ, (event) => {
+      if (event?.payload?.allRead === true) {
+        setNotificationCount(0);
+        setLiveNotificationCount(0);
+        try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
+        return;
+      }
       const count = event?.payload?.count || 1;
       setNotificationCount((prev) => Math.max(0, prev - count));
+      setLiveNotificationCount((prev) => {
+        const next = Math.max(0, (typeof prev === 'number' ? prev : 0) - count);
+        try { localStorage.setItem('sp-notif-count', String(next)); } catch (_) {}
+        return next;
+      });
     });
     return () => unsub();
-  }, []);
+  }, [setLiveNotificationCount]);
 
   // ── Diamond balance: All refresh/realtime/cross-tab logic handled by useDiamondBalance hook ──
 

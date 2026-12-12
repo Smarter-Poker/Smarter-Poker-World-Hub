@@ -197,7 +197,9 @@ try {
 
         if (checkError) {
           console.warn('Error checking recent checkins:', checkError);
-          return res.status(500).json({ success: false, error: checkError.message });
+          // The database's own error text stays in the log; the caller gets
+          // the same generic answer every other failure here returns.
+          return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
         if (recentCheckin && recentCheckin.length > 0) {

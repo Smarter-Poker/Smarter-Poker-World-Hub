@@ -26,6 +26,7 @@ import EntryCurrencyFields from './EntryCurrencyFields';
 import { useFxRates } from './useFxRates';
 import LedgerEntryHistory from './LedgerEntryHistory';
 import { Z_INDEX } from '../../lib/zIndexAuthority';
+import { BankrollFileImage } from './BankrollFile';
 
 // Clean SmarterPoker-style categories (no emojis)
 const CATEGORIES = [
@@ -1642,7 +1643,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 10, justifyContent: 'center' }}>
             {mediaFiles.map((url, index) => (
               <div key={index} style={{ position: 'relative', width: 80, height: 80, borderRadius: 8, overflow: 'hidden', border: '2px solid rgba(255,255,255,0.2)' }}>
-                <img src={url} alt="Session" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <BankrollFileImage url={url} alt="Session" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <button
                   type="button"
                   aria-label="Remove Photo"

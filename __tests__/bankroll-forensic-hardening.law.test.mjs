@@ -112,7 +112,7 @@ test('uploadBankrollFile infers PDF/PNG/WEBP MIME from file.name when browser le
   let uploadedPath = null;
   const mockSupabase = {
     storage: {
-      from() {
+      from(bucket) {
         return {
           async upload(objPath, _blob, opts) {
             uploadedPath = objPath;
@@ -120,7 +120,7 @@ test('uploadBankrollFile infers PDF/PNG/WEBP MIME from file.name when browser le
             return { error: null };
           },
           getPublicUrl(objPath) {
-            return { data: { publicUrl: `https://example.supabase.co/storage/v1/object/public/user-media/${objPath}` } };
+            return { data: { publicUrl: `https://example.supabase.co/storage/v1/object/public/${bucket}/${objPath}` } };
           },
         };
       },

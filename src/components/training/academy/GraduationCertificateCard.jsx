@@ -172,7 +172,7 @@ export default function GraduationCertificateCard({
           <Trophy size={16} aria-hidden="true" />
           <span>Smarter.Poker Training Academy · Official Certificate</span>
         </div>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#74dfff', fontWeight: 700 }}>
           <ShieldCheck size={15} aria-hidden="true" />
           <span>Verified ID: <span data-preserve-case="true">{certificate.code}</span></span>
         </div>
@@ -194,7 +194,7 @@ export default function GraduationCertificateCard({
         {stats.capstoneScorePct != null && (
           <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
             <div style={{ fontSize: 12, color: '#CBD5E1' }}>CAPSTONE SCORE</div>
-            <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{stats.capstoneScorePct}%</strong>
+            <strong style={{ fontSize: 13.5, color: '#74dfff' }}>{stats.capstoneScorePct}%</strong>
           </div>
         )}
         <div data-certificate-stat="courses" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
@@ -203,7 +203,7 @@ export default function GraduationCertificateCard({
         </div>
         <div data-certificate-stat="perfect" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#CBD5E1' }}>PERFECT EXAMS</div>
-          <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{countLabel(stats.perfectExamCount, 'Perfect Exam')}</strong>
+          <strong style={{ fontSize: 13.5, color: '#74dfff' }}>{countLabel(stats.perfectExamCount, 'Perfect Exam')}</strong>
         </div>
         <div data-certificate-stat="diamonds" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#CBD5E1' }}>ACADEMY DIAMONDS</div>
@@ -413,9 +413,9 @@ export default function GraduationCertificateCard({
               minHeight: 44,
               padding: '0 16px',
               borderRadius: 8,
-              border: '1px solid rgba(74, 222, 128, 0.45)',
-              background: 'rgba(74, 222, 128, 0.14)',
-              color: '#86EFAC',
+              border: '1px solid rgba(116, 223, 255, 0.45)',
+              background: 'rgba(116, 223, 255, 0.14)',
+              color: '#86daff',
               fontWeight: 800,
               fontSize: 13,
               textDecoration: 'none',
@@ -443,9 +443,9 @@ export default function GraduationCertificateCard({
               minHeight: 44,
               padding: '0 16px',
               borderRadius: 8,
-              border: '1px solid rgba(74, 222, 128, 0.45)',
-              background: 'rgba(74, 222, 128, 0.14)',
-              color: '#86EFAC',
+              border: '1px solid rgba(116, 223, 255, 0.45)',
+              background: 'rgba(116, 223, 255, 0.14)',
+              color: '#86daff',
               fontWeight: 800,
               fontSize: 13,
               textDecoration: 'none',
