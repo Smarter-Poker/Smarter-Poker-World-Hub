@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { authedFetch } from '../../../lib/authUtils';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { authedFetch, getAuthUser } from '../../../lib/authUtils';
 import { resolveLessonReaderPage } from './lessonReaderPages.mjs';
+import {
+  OFFLINE_SAVED_STATUS,
+  OFFLINE_SYNCED_STATUS,
+  enqueueOfflineCompletion,
+  flushOfflineCompletions,
+  isOfflineOrTransientFailure,
+  readOfflineCompletions,
+  removeOfflineCompletion,
+} from '../../../lib/academy/offlineCompletionQueue.mjs';
 
 import { readGuestReceipt, saveGuestReceipt, latestGuestCompletion } from '../../../lib/academy/guestReaderReceipts.mjs';
 
@@ -11,8 +20,9 @@ const DEFAULT_ENDPOINT = '/api/training/academy/lesson-complete';
 export default function useLessonReaderProgress({
   lessonId, lessonNumber, count, requestedPage, readerUserId, readerAccountPending,
   readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
-  endpoint = DEFAULT_ENDPOINT,
+  onOfflineSynced, endpoint = DEFAULT_ENDPOINT,
 }) {
+  const courseType = String(endpoint || '').includes('course2') ? 'course-2' : 'course-1';
   const scope = (readerUserId || 'guest') + '/' + (lessonId || '');
   const currentScope = useRef(scope);
   currentScope.current = scope;
@@ -20,15 +30,76 @@ export default function useLessonReaderProgress({
   const [serverState, setServerState] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [offlineStatus, setOfflineStatus] = useState('');
   const inFlight = useRef(null);
+  const onOfflineSyncedRef = useRef(onOfflineSynced);
+  onOfflineSyncedRef.current = onOfflineSynced;
   useEffect(() => {
     setError('');
     setSending(false);
+    if (readerUserId && lessonId) {
+      const queued = readOfflineCompletions(readerUserId);
+      setOfflineStatus(queued.some((item) => item.lessonId === lessonId) ? OFFLINE_SAVED_STATUS : '');
+    } else {
+      setOfflineStatus('');
+    }
     return () => {
       inFlight.current?.abort();
       inFlight.current = null;
     };
-  }, [scope]);
+  }, [scope, readerUserId, lessonId]);
+
+  const flushQueued = useCallback(async () => {
+    if (!readerUserId) return null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    const result = await flushOfflineCompletions({
+      userId: readerUserId,
+      courseType,
+      currentUserId: () => getAuthUser()?.id,
+      sendFn: (item) => authedFetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'complete',
+          expectedUserId: readerUserId,
+          lessonId: item.lessonId,
+          page: item.payload?.page,
+          answerIndex: item.payload?.answerIndex,
+          ...(courseType === 'course-1' ? { labCompleted: Boolean(item.payload?.labCompleted) } : {}),
+        }),
+      }),
+    });
+    if (result.flushedCount > 0) {
+      setOfflineStatus(OFFLINE_SYNCED_STATUS);
+      onOfflineSyncedRef.current?.(result);
+    }
+    return result;
+  }, [readerUserId, courseType, endpoint]);
+
+  useEffect(() => {
+    if (!readerUserId || typeof window === 'undefined') return undefined;
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      void flushQueued();
+    }
+    const onOnline = () => { void flushQueued(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [readerUserId, flushQueued]);
+
+  const queueOfflineLesson = useCallback(({ page, answerIndex, payload = {} } = {}) => {
+    if (!readerUserId || !lessonId) return false;
+    const queued = enqueueOfflineCompletion({
+      userId: readerUserId,
+      lessonId,
+      courseType,
+      payload: { page, answerIndex, ...payload },
+    });
+    if (queued.some((item) => item.lessonId === lessonId)) {
+      setOfflineStatus(OFFLINE_SAVED_STATUS);
+      return true;
+    }
+    return false;
+  }, [readerUserId, lessonId, courseType]);
 
   useEffect(() => {
     if (readerUserId || readerAccountPending || !lessonId) return undefined;
@@ -61,7 +132,10 @@ export default function useLessonReaderProgress({
     if (!ready || inFlight.current || page > frontier || page !== pageNumber) return null;
     if (page < frontier && !final) return { readerPage: frontier };
     if (offlineStudy) {
-      if (final) return null;
+      if (final) {
+        if (readerUserId && queueOfflineLesson({ page, answerIndex })) return { offlineQueued: true };
+        return null;
+      }
       try {
         window.localStorage.setItem(studyKey, String(Math.max(frontier, page + 1)));
         return { offlineReview: true };
@@ -69,6 +143,10 @@ export default function useLessonReaderProgress({
         setError('This Device Could Not Save Your Offline Reading Place.');
         return null;
       }
+    }
+    if (final && readerUserId && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (queueOfflineLesson({ page, answerIndex })) return { offlineQueued: true };
+      return null;
     }
     if (final && completed && guest?.guestProof) return guest;
     const controller = new AbortController();
@@ -85,6 +163,9 @@ export default function useLessonReaderProgress({
       };
       const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal };
       const response = readerUserId ? await authedFetch(endpoint, options) : await fetch(endpoint, options);
+      if (final && readerUserId && isOfflineOrTransientFailure(response)) {
+        if (queueOfflineLesson({ page, answerIndex })) return { offlineQueued: true };
+      }
       const result = await response.json();
       if (controller.signal.aborted || currentScope.current !== scope) return null;
       if (!readerUserId && response.status === 409 && result.code === 'ACADEMY_PREVIEW_PROOF_INVALID') {
@@ -102,6 +183,7 @@ export default function useLessonReaderProgress({
         return null;
       }
       if (readerUserId) {
+        if (final) removeOfflineCompletion(readerUserId, lessonId);
         setServerState({ scope, readerPage: result.readerPage });
         onReaderPageEarned?.(result.readerPage);
       } else {
@@ -109,8 +191,11 @@ export default function useLessonReaderProgress({
         setGuestState({ scope, receipt });
       }
       return result;
-    } catch {
+    } catch (err) {
       if (!controller.signal.aborted && currentScope.current === scope) {
+        if (final && readerUserId && isOfflineOrTransientFailure(null, err) && queueOfflineLesson({ page, answerIndex })) {
+          return { offlineQueued: true };
+        }
         setError('Your place could not be saved. Check your connection and select Next to try again.');
       }
       return null;
@@ -122,5 +207,5 @@ export default function useLessonReaderProgress({
     }
   }
 
-  return { pageNumber, ready, frontier, completed, sending, error, earnPage };
+  return { pageNumber, ready, frontier, completed, sending, error, offlineStatus, earnPage, queueOfflineLesson };
 }
