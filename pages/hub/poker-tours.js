@@ -149,6 +149,8 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedType, setSelectedType] = useState('all');
     const [selectedRegion, setSelectedRegion] = useState('all');
+    const [selectedState, setSelectedState] = useState('all');
+    const [minGuaranteed, setMinGuaranteed] = useState('');
     const [sortBy, setSortBy] = useState('distance');
     const [dateRange, setDateRange] = useState('all');
     const [buyinFilter, setBuyinFilter] = useState('all');
@@ -556,6 +558,32 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
             }
         }
 
+        if (selectedState !== 'all') {
+            const stUpper = selectedState.toUpperCase();
+            result = result.filter(t => {
+                const stops = [...(t.stops_2026 || []), ...(t.series_2026 || []), ...(t.upcoming_series || [])];
+                if (String(t.state || '').toUpperCase() === stUpper) return true;
+                return stops.some(s => {
+                    if (String(s.state || '').toUpperCase() === stUpper) return true;
+                    const loc = String(s.location || s.city || '');
+                    return new RegExp(`\\b${stUpper}\\b`, 'i').test(loc);
+                });
+            });
+        }
+        if (minGuaranteed) {
+            const minG = Number(minGuaranteed);
+            if (Number.isFinite(minG) && minG > 0) {
+                result = result.filter(t => {
+                    const stops = [...(t.stops_2026 || []), ...(t.series_2026 || []), ...(t.upcoming_series || [])];
+                    const topGtd = Math.max(
+                        Number(t.main_event_guaranteed || t.total_guaranteed || 0),
+                        ...stops.map(s => Number(s.guaranteed || s.main_event_guaranteed || s.total_guaranteed || 0)),
+                    );
+                    return topGtd >= minG;
+                });
+            }
+        }
+
         // Distance filter — keep tours with at least one stop within radius
         if (distanceFilter !== 'all' && userLocation) {
             const maxMiles = parseInt(distanceFilter, 10);
@@ -689,7 +717,7 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
         }
 
         return result;
-    }, [tours, liveOnly, tourCurrentStops, selectedType, selectedRegion, searchQuery, sortBy, parseStopDates, dateRangeCutoff, buyinFilter, distanceFilter, userLocation, findVenueCoords, haversineDistance]);
+    }, [tours, liveOnly, tourCurrentStops, selectedType, selectedRegion, selectedState, minGuaranteed, searchQuery, sortBy, parseStopDates, dateRangeCutoff, buyinFilter, distanceFilter, userLocation, findVenueCoords, haversineDistance]);
 
     // ─── Compute total matching stops across filtered tours (deduplicated) ───
     const totalMatchingStops = useMemo(() => {
@@ -1091,6 +1119,24 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                                         {availableRegions.map(r => (
                                             <option key={r} value={r}>{r}</option>
                                         ))}
+                                    </select>
+                                </div>
+                                <div className="tours-results-sort">
+                                    <label htmlFor="tour-state-filter">State:</label>
+                                    <select id="tour-state-filter" data-testid="tour-state-filter" aria-label="Filter tours by state" value={selectedState} onChange={e => setSelectedState(e.target.value)}>
+                                        <option value="all">All States</option>
+                                        {['AZ', 'CA', 'CO', 'CT', 'FL', 'IA', 'IL', 'IN', 'LA', 'MA', 'MD', 'MI', 'MN', 'MS', 'NC', 'ND', 'NJ', 'NV', 'NY', 'OH', 'OK', 'OR', 'PA', 'SD', 'TX', 'WA', 'WI'].map(st => (
+                                            <option key={st} value={st}>{st}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="tours-results-sort">
+                                    <label htmlFor="tour-gtd-filter">GTD:</label>
+                                    <select id="tour-gtd-filter" data-testid="tour-gtd-filter" aria-label="Filter tours by guarantee" value={minGuaranteed} onChange={e => setMinGuaranteed(e.target.value)}>
+                                        <option value="">Any GTD</option>
+                                        <option value="100000">$100K+ GTD</option>
+                                        <option value="500000">$500K+ GTD</option>
+                                        <option value="1000000">$1M+ GTD</option>
                                     </select>
                                 </div>
                                 <div className="tours-results-sort">

@@ -943,7 +943,14 @@ async function handler(req, res) {
                   const mins = parseTime(t.start_time);
                   return mins < 0 ? Number.MAX_SAFE_INTEGER : mins;
               };
-              tournaments.sort((a, b) => timeKey(a) - timeKey(b));
+              if (anchor.kind === 'all') {
+                  // On day=all, sort by date first then time-of-day so today/tomorrow's
+                  // evening & nightly tournaments are never sliced off behind later days' morning events.
+                  const dateKey = (t) => String(t.event_date || '9999-99-99');
+                  tournaments.sort((a, b) => dateKey(a).localeCompare(dateKey(b)) || (timeKey(a) - timeKey(b)));
+              } else {
+                  tournaments.sort((a, b) => timeKey(a) - timeKey(b));
+              }
           }
 
           // Apply `limit` ONCE, before the groupings are derived. Previously the
@@ -992,7 +999,7 @@ async function handler(req, res) {
                   format: t.format,
                   guaranteed: t.guaranteed,
                   tournament_name: t.tournament_name,
-                  starting_stack: t.starting_stack ?? null,
+                  starting_stack: t.starting_stack ?? t.starting_chips ?? null,
                   level_duration_minutes: t.level_duration_minutes ?? null,
                   late_registration: t.late_registration ?? null,
                   rebuy_addon: t.rebuy_addon ?? null,
@@ -1001,13 +1008,13 @@ async function handler(req, res) {
                   entries_to_cover: t.entries_to_cover ?? null,
                   fee_pct: t.fee_pct ?? null,
                   venueType: t.venueType,
-                  timezone: t.timezone ?? null,
+                  timezone: t.venue_timezone ?? t.timezone ?? null,
                   latitude: t.latitude ?? null,
                   longitude: t.longitude ?? null,
                   logo_url: t.logo_url ?? null,
                   is_home_game: Boolean(t.is_home_game),
-                  club_code: t.club_code ?? null,
-                  slug: t.slug ?? null,
+                  club_code: t.home_group_club_code ?? t.club_code ?? null,
+                  slug: t.home_group_slug ?? t.slug ?? null,
                   venue_slug: t.venue_slug ?? null,
                   pokerAtlasUrl: t.pokerAtlasUrl ?? null,
               }))

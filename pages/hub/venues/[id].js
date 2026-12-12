@@ -72,7 +72,7 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
-import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
@@ -1006,6 +1006,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Global Favorite Status (Poker Near Me)
   const [menuOpen, setMenuOpen] = useState(false);
+  const [nightlyOnly, setNightlyOnly] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   // The FAQ accordion: at most one answer open, all closed on arrival.
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
@@ -3621,7 +3622,28 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
-                  <PrintScheduleButton label="Print Schedule" />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      data-testid="venue-nightly-filter-btn"
+                      aria-pressed={nightlyOnly ? 'true' : 'false'}
+                      onClick={() => setNightlyOnly((prev) => !prev)}
+                      style={{
+                        minHeight: '44px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: nightlyOnly ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                        background: nightlyOnly ? '#0369a1' : 'rgba(15, 23, 42, 0.82)',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {nightlyOnly ? 'Nightly (5 PM+) Only' : 'Filter: Nightly (5 PM+)'}
+                    </button>
+                    <PrintScheduleButton label="Print Schedule" />
+                  </div>
                 </div>
                 <NextStartingEventBanner
                   tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
@@ -3645,8 +3667,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <tbody>
                       {Object.entries(groupedSchedules || {}).map(function ([day, schedules]) {
                         var isToday = scheduleGroupIsToday(day, schedules, scheduleToday);
+                        if (nightlyOnly) {
+                          schedules = schedules.filter(function (row) {
+                            var st = String(row.start_time || '').toLowerCase();
+                            var m = st.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+                            if (!m) return false;
+                            var h = parseInt(m[1], 10);
+                            if (m[3] === 'pm' && h !== 12) h += 12;
+                            if (m[3] === 'am' && h === 12) h = 0;
+                            return h >= 17;
+                          });
+                        }
                         return schedules.map(function (s, idx) {
                           var scheduleDate = formatScheduleOccurrenceDate(s.event_date);
+                          var structGrade = gradeTournamentStructure(s);
                           return (
                             <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
@@ -3669,6 +3703,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   Number(s.starting_stack) > 0 ? `${Number(s.starting_stack).toLocaleString('en-US')} Chips` : null,
                                   Number(s.level_duration_minutes) > 0 ? `${s.level_duration_minutes}m Levels` : null,
                                   s.late_registration ? `Late Reg: ${s.late_registration}` : null,
+                                  s.rebuy_addon ? `Rebuy/Addon: ${s.rebuy_addon}` : null,
+                                  structGrade ? structGrade.label : null,
                                   s.notes,
                                 ].filter(Boolean).join(' • ') || '--'}
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
@@ -3708,7 +3744,28 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
-                  <PrintScheduleButton label="Print Schedule" />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      data-testid="venue-nightly-filter-btn"
+                      aria-pressed={nightlyOnly ? 'true' : 'false'}
+                      onClick={() => setNightlyOnly((prev) => !prev)}
+                      style={{
+                        minHeight: '44px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: nightlyOnly ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                        background: nightlyOnly ? '#0369a1' : 'rgba(15, 23, 42, 0.82)',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {nightlyOnly ? 'Nightly (5 PM+) Only' : 'Filter: Nightly (5 PM+)'}
+                    </button>
+                    <PrintScheduleButton label="Print Schedule" />
+                  </div>
                 </div>
                 <div className="empty-tournaments">
                   <p>{venueScheduleFreshnessCopy(venue.schedule_freshness, { readError: Boolean(venue.schedule_read_error) }).emptyMessage}</p>
