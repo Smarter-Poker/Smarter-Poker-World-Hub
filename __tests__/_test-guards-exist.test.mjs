@@ -1593,3 +1593,5 @@ test('every guard in __tests__ is reachable by CI', () => {
         orphans.join('\n  '),
     );
 });
+// Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
+import './provider-account-watch.test.mjs';
