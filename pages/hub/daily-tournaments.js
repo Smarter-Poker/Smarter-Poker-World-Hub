@@ -292,7 +292,7 @@ export default function DailyTournaments() {
             const urlParams = new URLSearchParams(window.location.search || '');
             const sharedPlanRaw = urlParams.get('plan');
             if (sharedPlanRaw) {
-                const decoded = JSON.parse(decodeURIComponent(sharedPlanRaw));
+                const decoded = JSON.parse(sharedPlanRaw);
                 if (Array.isArray(decoded) && decoded.length > 0) {
                     const sanitized = decoded.slice(0, 12).map((p) => ({
                         _planKey: String(p._planKey || `${p.venue_id || p.venue_name || ''}|${p.start_time || ''}|${p.tournament_name || ''}|${p.buy_in || ''}`),
@@ -350,13 +350,14 @@ export default function DailyTournaments() {
     const plannedConflicts = useMemo(() => {
         if (plannedEvents.length < 2) return [];
         const toMins = (timeStr) => {
-            const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-            if (!m) return null;
+            const m = String(timeStr || '').trim().match(/^(\d{1,2})(?::(\d{2})(?::\d{2})?)?\s*(am|pm)?$/i);
+            if (!m || (!m[2] && !m[3])) return null;
             let h = parseInt(m[1], 10);
-            const mins = parseInt(m[2], 10);
+            const mins = m[2] ? parseInt(m[2], 10) : 0;
             const ap = (m[3] || '').toLowerCase();
             if (ap === 'pm' && h < 12) h += 12;
             if (ap === 'am' && h === 12) h = 0;
+            if (h < 0 || h > 23 || mins < 0 || mins > 59) return null;
             return h * 60 + mins;
         };
         const out = [];
@@ -1360,7 +1361,7 @@ export default function DailyTournaments() {
                                             Export Plan ICS
                                         </button>
                                         <a
-                                            href={`webcal://smarter.poker/api/poker/calendar-feed?${plannedEvents.some((p) => p.venue_id) ? `venue_ids=${encodeURIComponent([...new Set(plannedEvents.map((p) => p.venue_id).filter(Boolean))].slice(0, 12).join(','))}` : `state=${encodeURIComponent(selectedState || 'NV')}&day=today`}`}
+                                            href={`webcal://smarter.poker/api/poker/calendar-feed?${plannedEvents.some((p) => p.venue_id) ? `venue_ids=${encodeURIComponent([...new Set(plannedEvents.map((p) => p.venue_id).filter(Boolean))].slice(0, 12).join(','))}` : `state=${encodeURIComponent(selectedState?.abbr || 'NV')}&day=today`}`}
                                             data-testid="daily-subscribe-feed-link"
                                             style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#bae6fd', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
                                         >

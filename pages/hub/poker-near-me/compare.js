@@ -378,7 +378,9 @@ export default function PokerRoomComparePage({
   // Compute distance & comparison winners across displayed venues
   const enrichedVenues = useMemo(() => {
     const list = selectedVenues.map((v) => {
-      const distMi = (userCoords && Number.isFinite(Number(v.latitude)) && Number.isFinite(Number(v.longitude)))
+      const hasCoords = v.latitude != null && v.latitude !== '' && v.longitude != null && v.longitude !== ''
+        && Number.isFinite(Number(v.latitude)) && Number.isFinite(Number(v.longitude));
+      const distMi = (userCoords && hasCoords)
         ? Math.round(haversineMiles(userCoords.lat, userCoords.lng, Number(v.latitude), Number(v.longitude)) * 10) / 10
         : null;
       const live = liveByVenueId[v.id] || null;

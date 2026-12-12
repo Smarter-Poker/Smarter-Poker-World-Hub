@@ -677,6 +677,10 @@ async function handler(req, res) {
       let degraded = false;
       const sourceWarnings = [];
       try {
+        const rawStateForLimit = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
+        const hasStateFilterForLimit = Boolean(rawStateForLimit && /^[A-Z]{2}$/.test(rawStateForLimit));
+        const rawMinGtdForLimit = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
+        const hasMinGtdFilterForLimit = Number.isFinite(rawMinGtdForLimit) && rawMinGtdForLimit > 0;
         // Query both tournament_series AND poker_series tables for maximum coverage
         let query = getSupabase()
           .from('tournament_series')
@@ -686,9 +690,9 @@ async function handler(req, res) {
           .or('is_suppressed.is.null,is_suppressed.eq.false')
           .in('data_quality', SERVABLE_SERIES_QUALITIES)
           .order('start_date', { ascending: true })
-          // A venue scope filters after the merge, so it reads the whole
-          // window rather than the first page of the national list.
-          .limit(venueFilterId ? 999 : Math.min(parsedLimit, 999));
+          // Post-merge filters (venue/state/minGuaranteed) read the full window
+          // rather than truncating the first page of the national list.
+          .limit((venueFilterId || hasStateFilterForLimit || hasMinGtdFilterForLimit) ? 999 : Math.min(parsedLimit, 999));
 
         if (upcoming === 'true') {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
@@ -1042,7 +1046,7 @@ async function handler(req, res) {
           state: s.state ?? null,
           start_date: s.start_date ?? null,
           end_date: s.end_date ?? null,
-          events_count: s.events_count ?? s.event_count ?? s.total_events ?? 0,
+          events_count: s.events_count ?? s.event_count ?? s.total_events ?? null,
           main_event_buyin: s.main_event_buyin ?? null,
           main_event_guaranteed: s.main_event_guaranteed ?? null,
           total_guaranteed: s.total_guaranteed ?? null,
@@ -1056,7 +1060,7 @@ async function handler(req, res) {
       const listPayload = {
         success: true,
         data: limited,
-        total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? limited.length : total,
+        total,
         untruncatedTotal: total,
         hasMore: total > limited.length,
         meta: {
