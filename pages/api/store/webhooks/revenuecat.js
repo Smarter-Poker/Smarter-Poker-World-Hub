@@ -5,6 +5,7 @@
  * The logic lives in src/lib/store/revenuecatWebhook.js; the money lives in
  * public.fn_iap_settle_event (service role only). See both headers.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
@@ -14,8 +15,8 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) throw new Error('RevenueCat webhook database is not configured');
+    const key = requireServiceRoleKey('store/webhooks/revenuecat');
+    if (!url) throw new Error('RevenueCat webhook database is not configured');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -32,12 +33,14 @@ export default async function handler(req, res) {
     const out = await handleRevenueCatWebhook({
       method: req.method,
       authorization: req.headers.authorization,
+      timestamp: req.headers['x-webhook-timestamp'],
       body: req.body,
       configuredAuth: process.env.REVENUECAT_WEBHOOK_AUTH,
       settle,
     });
     return res.status(out.status).json(out.body);
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try { reportApiError(err, req); } catch (_e) { /* reporting must not mask the retry */ }
     console.error('[revenuecat-webhook] failed:', err?.message || err);
     // 500 so RevenueCat retries; the database is idempotent on the event id.

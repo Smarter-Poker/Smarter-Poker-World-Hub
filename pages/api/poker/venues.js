@@ -2039,8 +2039,8 @@ export default async function handler(req, res) {
                       charityIds.length > 0
                           ? getSupabase()
                               .from('venue_daily_tournaments')
-                              // Include all display fields: name, buy_in, starting_stack, start_time
-                              .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack')
+                              // Include all display and structure fields for today_tournaments and next_tournaments
+                              .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
                               .in('venue_id', charityIds)
                               .eq('is_active', true)
                               .in('data_quality', ['scraped_verified', 'scraped_inferred'])
@@ -2049,7 +2049,7 @@ export default async function handler(req, res) {
                       charityNames.length > 0
                           ? getSupabase()
                               .from('venue_daily_tournaments')
-                              .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack')
+                              .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
                               .is('venue_id', null)
                               .in('venue_name', charityNames)
                               .eq('is_active', true)
@@ -2167,12 +2167,22 @@ export default async function handler(req, res) {
                                           state: v.next_event?.state || v.state || null,
                                           starting_stack: nextTour.starting_stack || null,
                                       };
-                                      // Expose ALL tournaments for that day (up to 3)
-                                      v.next_tournaments = nextDayTours.slice(0, 3).map(t => ({
+                                      // Expose next-day tournaments (up to 10) with full structure details
+                                      v.next_tournaments_count = nextDayTours.length;
+                                      v.next_tournaments = nextDayTours.slice(0, 10).map(t => ({
                                           start_time: t.start_time || null,
                                           tournament_name: t.tournament_name || t.name || null,
                                           buy_in: resolveBuyIn(t),
+                                          guaranteed: t.guaranteed > 0 ? t.guaranteed : null,
+                                          game_type: t.game_type || null,
+                                          format: t.format || null,
                                           starting_stack: t.starting_stack || null,
+                                          level_duration_minutes: t.level_duration_minutes || null,
+                                          late_registration: t.late_registration || null,
+                                          rebuy_addon: t.rebuy_addon || null,
+                                          bounty_amount: t.bounty_amount > 0 ? t.bounty_amount : null,
+                                          structure_sheet_url: t.structure_sheet_url || null,
+                                          source_url: t.source_url || null,
                                       }));
                                       break;
                                   }

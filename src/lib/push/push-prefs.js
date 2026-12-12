@@ -338,6 +338,24 @@ const EVENT_ALIASES = {
     page_update: 'venue_alert',
     waitlist_ready: 'seat_open',
     seat_available: 'seat_open',
+
+    // Additional live production notification types audited from public.notifications
+    // (30-day production query, 2026-12-12) so every real row can be muted/unmuted.
+    rakeback_received: 'cashier',
+    settlement: 'cashier',
+    financial_attestation: 'cashier',
+    accounting_invoice_detail: 'cashier',
+    financial_digest: 'cashier',
+    club_monthly_pnl: 'cashier',
+    financial_incident: 'cashier',
+    weekly_payout_report: 'cashier',
+    union_statements_issued: 'cashier',
+    weekly_horse_promo_report: 'cashier',
+    weekly_settlement_summary: 'cashier',
+    club_invite_signup: 'club_announcement',
+    club_invite_verified: 'club_announcement',
+    weekly_wire_published: 'system',
+    monthly_magazine_published: 'system',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks

@@ -981,9 +981,15 @@ export default function UniversalHeader({
           if (!mounted) return;
           cleanupNotifSync = listenBroadcast('smarter_poker_notif_sync', (msg) => {
             // Support both legacy string and new object payloads
-            const isRefresh =
-              msg === 'refresh_notifications' || msg?.action === 'refresh_notifications';
-            if (isRefresh) {
+            const action = typeof msg === 'string' ? msg : msg?.action;
+            if (action === 'mark_all_read') {
+              setNotificationCount(0);
+              setLiveNotificationCount(0);
+              try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
+              fetchUnreadCount();
+              return;
+            }
+            if (action === 'refresh_notifications' || action === 'mark_read') {
               console.debug('[UniversalHeader] received refresh_notifications broadcast');
               fetchUnreadCount();
             }

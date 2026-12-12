@@ -17,6 +17,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { MESSENGER_MEDIA_BUCKET, messengerMediaObjectPath, messengerMediaStoredUrl } from '../../../src/lib/messenger/privateMessengerMedia.mjs';
+import { validateUploadMetadata } from '../../../src/lib/security/uploadValidation.mjs';
 
 // The folders a browser may file an upload under (2026-12-11, security lane
 // X3). The folder used to be any client string, so a value with a "/" shifted
@@ -163,12 +164,7 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Missing required fields: fileName, fileSize, mimeType' });
           }
 
-          // Validate file type
-          if (!ALLOWED_TYPES.includes(mimeType)) {
-              return res.status(400).json({ success: false, error: `File type not allowed: ${mimeType}` });
-          }
-
-          // Validate file size based on type and bucket
+          // Validate file type, dangerous extensions (SVG/HTML/JS), and size cap
           const isVideo = mimeType.startsWith('video/');
           const isAudio = mimeType.startsWith('audio/');
           // Stories bucket has a 50MB hard cap (Supabase bucket config)
@@ -177,10 +173,19 @@ export default async function handler(req, res) {
               : isAudio
               ? 25 * 1024 * 1024  // 25MB for audio files
               : MAX_IMAGE_SIZE;
-          if (fileSize > maxSize) {
-              const maxMB = Math.round(maxSize / 1024 / 1024);
-              return res.status(400).json({
-                  success: false, error: `File too large (max ${maxMB}MB for ${isVideo ? 'video' : isAudio ? 'audio' : 'image'} in ${BUCKET})`
+
+          const metaCheck = validateUploadMetadata({
+              fileName,
+              fileSize,
+              mimeType,
+              allowedMimes: ALLOWED_TYPES,
+              maxBytes: maxSize,
+          });
+          if (!metaCheck.ok) {
+              return res.status(metaCheck.status || 400).json({
+                  success: false,
+                  code: metaCheck.code,
+                  error: metaCheck.error,
               });
           }
 

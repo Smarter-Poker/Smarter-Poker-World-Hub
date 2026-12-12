@@ -10,6 +10,7 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { verifySvixSignature } from '../../../src/lib/email/svixSignature.mjs';
+import { claimWebhookEventId } from '../../../src/lib/security/webhookReplay.mjs';
 import {
     applyCampaignTelemetryEvent,
     parseCampaignTelemetrySummary,
@@ -50,15 +51,38 @@ export {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_RESEND_WEBHOOK_BYTES = 512 * 1024;
 
 async function readRawBody(req) {
-    if (typeof req.body === 'string') return req.body;
-    if (Buffer.isBuffer(req.body)) return req.body.toString('utf8');
-    const chunks = [];
-    for await (const chunk of req) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    if (typeof req.body === 'string') {
+        if (Buffer.byteLength(req.body, 'utf8') > MAX_RESEND_WEBHOOK_BYTES) {
+            const err = new Error('Webhook payload too large');
+            err.code = 'PAYLOAD_TOO_LARGE';
+            throw err;
+        }
+        return req.body;
     }
-    return Buffer.concat(chunks).toString('utf8');
+    if (Buffer.isBuffer(req.body)) {
+        if (req.body.length > MAX_RESEND_WEBHOOK_BYTES) {
+            const err = new Error('Webhook payload too large');
+            err.code = 'PAYLOAD_TOO_LARGE';
+            throw err;
+        }
+        return req.body.toString('utf8');
+    }
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of req) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+        bytes += buf.length;
+        if (bytes > MAX_RESEND_WEBHOOK_BYTES) {
+            const err = new Error('Webhook payload too large');
+            err.code = 'PAYLOAD_TOO_LARGE';
+            throw err;
+        }
+        chunks.push(buf);
+    }
+    return Buffer.concat(chunks, bytes).toString('utf8');
 }
 
 export const config = {
@@ -118,7 +142,10 @@ export default async function handler(req, res) {
     let rawBody = '';
     try {
         rawBody = await readRawBody(req);
-    } catch {
+    } catch (err) {
+        if (err?.code === 'PAYLOAD_TOO_LARGE') {
+            return res.status(413).json({ error: 'Webhook payload too large' });
+        }
         return res.status(400).json({ error: 'Unable to read request body' });
     }
 
@@ -131,6 +158,23 @@ export default async function handler(req, res) {
         event = JSON.parse(rawBody);
     } catch {
         return res.status(400).json({ error: 'Invalid JSON payload' });
+    }
+
+    // Durable svix-id replay deduplication (covers the full 5-minute Svix skew window and beyond)
+    const svixId = String(req.headers?.['svix-id'] || '').trim();
+    if (svixId) {
+        try {
+            const claim = await claimWebhookEventId(createClient(), {
+                provider: 'resend',
+                eventId: svixId,
+                ttlSeconds: 900,
+            });
+            if (claim.duplicate) {
+                return res.status(200).json({ ok: true, duplicate: true });
+            }
+        } catch {
+            /* best-effort if database client is unavailable in isolated tests */
+        }
     }
 
     const type = String(event?.type || '');

@@ -264,10 +264,15 @@ export default function PokerNearMeLocationPage({
       if (typeof document !== 'undefined' && document.hidden) return;
       load();
     }, 15 * 60 * 1000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) load();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
     return () => {
       active = false;
       controller.abort();
       clearInterval(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [venues, stateCode]);
 

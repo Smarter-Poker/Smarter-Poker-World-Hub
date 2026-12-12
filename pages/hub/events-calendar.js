@@ -249,11 +249,58 @@ async function fetchCalendarData(url) {
   return data;
 }
 
+function formatChipStack(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/,/g, '');
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? num.toLocaleString() : null;
+  }
+  return trimmed;
+}
+
+function formatBountyAmount(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/^\$/, '').replace(/,/g, '').trim();
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? `$${num.toLocaleString()}` : null;
+  }
+  return trimmed.startsWith('$') ? trimmed : `$${trimmed}`;
+}
+
+function formatLateRegistration(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  return /^\d+$/.test(trimmed) ? `Lvl ${trimmed}` : trimmed;
+}
+
 /* ───── Event Card Component ───── */
 const EventCard = memo(function EventCard({ event, todayKey }) {
   const distanceUnit = useDistanceUnit();
   const sourceLabel = SOURCE_LABELS[event.source] || SOURCE_LABELS.daily;
   const dateIsToday = event.event_date === todayKey;
+  const stackDisplay = formatChipStack(event.starting_stack || event.starting_chips);
+  const bountyDisplay = formatBountyAmount(event.bounty_amount);
+  const lateRegDisplay = formatLateRegistration(event.late_registration);
+  const structurePdfUrl = event.structure_sheet_url || event.structure_pdf_url || '';
+  const hasStructurePdf = /^https?:\/\//i.test(structurePdfUrl);
+  const hasSchedulePdf = /^https?:\/\//i.test(event.schedule_pdf_url || '');
+  const hasStructureMeta = Boolean(
+    stackDisplay
+    || event.level_duration_minutes
+    || event.blind_levels
+    || lateRegDisplay
+    || event.rebuy_addon
+    || bountyDisplay
+    || hasStructurePdf
+    || hasSchedulePdf
+  );
 
   const href = useMemo(() => {
     if (event.venue_id && event.source === 'daily') return `/hub/venues/${event.venue_slug || event.venue_id}`;
@@ -356,11 +403,11 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
         </div>
 
         {/* Structure & PDF Details Row */}
-        {(event.starting_stack || event.starting_chips || event.level_duration_minutes || event.blind_levels || event.late_registration || event.rebuy_addon || event.bounty_amount > 0 || event.structure_sheet_url || event.structure_pdf_url || event.schedule_pdf_url) && (
+        {hasStructureMeta && (
           <div className="ev-meta" style={{ marginTop: 4, gap: 10 }}>
-            {(event.starting_stack || event.starting_chips) && (
+            {stackDisplay && (
               <span className="ev-meta-item">
-                Stack: {Number(event.starting_stack || event.starting_chips).toLocaleString()}
+                Stack: {stackDisplay}
               </span>
             )}
             {(event.level_duration_minutes || event.blind_levels) && (
@@ -368,9 +415,9 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Blinds: {event.level_duration_minutes ? `${event.level_duration_minutes}m` : event.blind_levels}
               </span>
             )}
-            {event.late_registration && (
+            {lateRegDisplay && (
               <span className="ev-meta-item">
-                Late Reg: {event.late_registration}
+                Late Reg: {lateRegDisplay}
               </span>
             )}
             {event.rebuy_addon && (
@@ -378,14 +425,14 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Rules: {event.rebuy_addon}
               </span>
             )}
-            {event.bounty_amount > 0 && (
+            {bountyDisplay && (
               <span className="ev-meta-item">
-                Bounty: ${Number(event.bounty_amount).toLocaleString()}
+                Bounty: {bountyDisplay}
               </span>
             )}
-            {/^https?:\/\//i.test(event.structure_sheet_url || event.structure_pdf_url || '') && (
+            {hasStructurePdf && (
               <a
-                href={event.structure_sheet_url || event.structure_pdf_url}
+                href={structurePdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ev-venue-link"
@@ -393,7 +440,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Structure PDF
               </a>
             )}
-            {/^https?:\/\//i.test(event.schedule_pdf_url || '') && (
+            {hasSchedulePdf && (
               <a
                 href={event.schedule_pdf_url}
                 target="_blank"

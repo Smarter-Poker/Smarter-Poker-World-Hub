@@ -69,6 +69,8 @@ async function post(routePath, state, userId, body, { kb = null, dbErrors } = {}
       geevesKnowledgeBase: { lookupKnowledgeBase: () => kb },
       rolePersonalization: { getRoleBoosts: () => ({}) },
       apiErrorHandler: { reportApiError() {} },
+      fetchableUrl: { assertFetchableUrl: async () => true },
+      uploadValidation: await import('../src/lib/security/uploadValidation.mjs'),
     },
     globals: { process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'test-only' } } },
   });
@@ -249,8 +251,9 @@ test('legitimate: a cached answer does not spend the model budget', async () => 
 
 test('restricted: the screenshot route takes one bounded image and has a durable ceiling', async () => {
   const VISION = 'pages/api/geeves/analyze-screenshot.js';
-  const png = `data:image/png;base64,${'A'.repeat(64)}`;
-  for (const image of [{ url: 'x' }, 'javascript:alert(1)', 'data:text/html;base64,AAAA', `data:image/png;base64,${'A'.repeat(8 * 1024 * 1024)}`, 'http://insecure.example/a.png']) {
+  // Real 1x1 PNG header/body (magic bytes 89 50 4E 47 0D 0A 1A 0A)
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNgYGD4DwABBAEAW926VwAAAABJRU5ErkJggg==';
+  for (const image of [{ url: 'x' }, 'javascript:alert(1)', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', `data:image/png;base64,${'A'.repeat(64)}`, `data:image/png;base64,${'A'.repeat(8 * 1024 * 1024)}`, 'http://insecure.example/a.png']) {
     const state = world();
     const res = await post(VISION, state, ALICE, { image });
     assert.equal(res.statusCode, 400);

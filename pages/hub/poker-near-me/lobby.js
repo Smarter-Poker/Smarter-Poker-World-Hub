@@ -925,7 +925,14 @@ export default function PokerNearMeLobby() {
       if (typeof document !== 'undefined' && document.hidden) return;
       buildLobbyLiveDataMap();
     }, 15 * 60 * 1000); // 15-min refresh
-    return () => clearInterval(refreshTimer);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) buildLobbyLiveDataMap();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(refreshTimer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [buildLobbyLiveDataMap]);
 
   // Merge live_data into venue objects whenever venues or liveDataMap changes
@@ -989,7 +996,14 @@ export default function PokerNearMeLobby() {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchPlatformCounts();
     }, 5 * 60 * 1000);
-    return () => clearInterval(refreshTimer);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) fetchPlatformCounts();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(refreshTimer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [fetchPlatformCounts]);
 
   // ─── Refresh all data callback ───

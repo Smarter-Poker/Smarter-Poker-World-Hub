@@ -12,10 +12,12 @@
  */
 import { sendWebPush } from './web-push';
 import { sendFcm } from './fcm';
+import { sanitizePushPayload } from './redactPushPayload.mjs';
 
 export const SUBSCRIPTION_COLUMNS = 'id, endpoint, p256dh, auth, transport';
 
-export async function sendPush(subscription, payload = {}, opts = {}) {
+export async function sendPush(subscription, rawPayload = {}, opts = {}) {
+    const payload = sanitizePushPayload(rawPayload);
     const transport = subscription?.transport || 'webpush';
     if (transport === 'webpush') return sendWebPush(subscription, payload, opts);
     if (transport === 'fcm') return sendFcm(subscription, payload, opts);

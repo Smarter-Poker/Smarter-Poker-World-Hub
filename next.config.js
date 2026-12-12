@@ -4410,6 +4410,14 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/hub/training/gto-vs-exploitative',
         },
         {
+          source: '/es/herramientas-poker.md',
+          destination: '/api/hub-tool-markdown?path=/es/herramientas-poker',
+        },
+        {
+          source: '/pt/ferramentas-poker.md',
+          destination: '/api/hub-tool-markdown?path=/pt/ferramentas-poker',
+        },
+        {
           source: '/hub/training/drills/:gameId.md',
           destination: '/api/hub-tool-markdown?path=/hub/training/drills/:gameId',
         },

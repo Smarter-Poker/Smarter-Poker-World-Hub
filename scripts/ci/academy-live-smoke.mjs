@@ -91,7 +91,10 @@ for (const [label, question, pattern] of [
   await check(`POST /api/training/academy/tutor (${label})`, async () => {
     const res = await fetch(`${BASE}/api/training/academy/tutor`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-academy-synthetic-test': '1',
+      },
       body: JSON.stringify({ question, currentPhase: 4 }),
     });
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
