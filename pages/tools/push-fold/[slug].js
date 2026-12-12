@@ -18,7 +18,7 @@ import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs
 import {
   PUSH_FOLD_SPOTS,
   getPushFoldSpot,
-} from '../../../src/content/tools/ploAndPushFoldSpots.mjs';
+} from '../../../src/content/tools/pushFoldSpots.mjs';
 
 const PUBLISHED_DATE = '2026-12-12';
 

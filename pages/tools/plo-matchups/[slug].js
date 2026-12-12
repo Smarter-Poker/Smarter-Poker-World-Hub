@@ -19,7 +19,7 @@ import { classifyPloHand } from '../../../src/lib/training/ploHandTaxonomy.mjs';
 import {
   PLO_MATCHUP_SPOTS,
   getPloMatchupSpot,
-} from '../../../src/content/tools/ploAndPushFoldSpots.mjs';
+} from '../../../src/content/tools/ploMatchupSpots.mjs';
 
 const PUBLISHED_DATE = '2026-12-12';
 
