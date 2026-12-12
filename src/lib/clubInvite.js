@@ -21,6 +21,7 @@
  * the code to it.
  */
 import { resolveAnonKey, SUPABASE_URL_FALLBACK } from './supabaseKeys.js';
+import { isSafeRedirectPath, safeRedirectPath } from './security/safeRedirect.mjs';
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || SUPABASE_URL_FALLBACK).trim();
 const SUPABASE_ANON_KEY = resolveAnonKey(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY).key;
@@ -73,13 +74,7 @@ export function normalizeInviteCode(value) {
  * is refused, and the result must resolve on this origin.
  */
 export function isSafeRelativePath(path) {
-    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return false;
-    if (/[\u0000-\u0020\u007f\\]/.test(path)) return false;
-    try {
-        return new URL(path, 'https://same.origin.invalid').origin === 'https://same.origin.invalid';
-    } catch {
-        return false;
-    }
+    return isSafeRedirectPath(path);
 }
 
 /** Only ever a Club Arena path on this origin: never an open redirect. */
@@ -293,9 +288,10 @@ export async function lookupPendingJoinPath(accessToken) {
 export function authSwitchHref(path, query) {
     const first = (v) => (Array.isArray(v) ? v[0] : v);
     const params = new URLSearchParams();
-    const redirect = first(query?.redirect) || first(query?.next);
+    const rawRedirect = first(query?.redirect) || first(query?.next) || first(query?.returnTo) || first(query?.callbackUrl);
+    const redirect = safeRedirectPath(rawRedirect, null);
     const invite = first(query?.invite);
-    if (typeof redirect === 'string' && redirect) params.set('redirect', redirect);
+    if (redirect) params.set('redirect', redirect);
     if (typeof invite === 'string' && invite) params.set('invite', invite);
     for (const key of ['ref', 'promo', 'pt']) {
         const value = first(query?.[key]);
