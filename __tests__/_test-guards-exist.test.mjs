@@ -1490,6 +1490,8 @@ import './sms-codes-belong-to-the-account-that-asked.test.mjs';
 import './reddit-start-unproven-email-backfill-selection.test.mjs';
 // 2026-12-10 (WH-D2 route audit, n to z): the central reward door pays only the action it verifies itself.
 import './rewards-claim-pays-only-what-it-verifies.test.mjs';
+// 2026-12-11: Poker Academy Tier 2 exact read-along timestamps, Commute Mode, Course 2 parity, offline completion queue, and bundle lightening.
+import './academy-tier2-reader-sync-and-offline.test.mjs';
 // 2026-12-10 (WH-D2): no signed-in account can create or close a table, or place one in a club, through the legacy engine routes.
 import './engine-table-writes-are-retired.test.mjs';
 // 2026-12-10 (WH-D2): the article proxy sandboxes every content type that can run script.
@@ -1561,8 +1563,7 @@ import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs'
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
-// 2026-12-11: Poker Academy Tier 2 exact read-along timestamps, Commute Mode, Course 2 parity, offline completion queue, and bundle lightening.
-import './academy-tier2-reader-sync-and-offline.test.mjs';
+import './academy-seo-quick-check-and-digest.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
