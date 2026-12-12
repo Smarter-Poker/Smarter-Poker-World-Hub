@@ -429,7 +429,7 @@ async function handler(req, res) {
               for (let i = 0; i < scheduleVenueIds.length; i += CHUNK) {
                   const { data: pvRows, error: pvError } = await applyListedRoomFilter(getSupabase()
                       .from('poker_venues')
-                      .select('id, state, city, timezone, address, zip, source, data_quality, logo_url, profile_photo_url'))
+                      .select('id, state, city, timezone, venue_type, address, zip, source, data_quality, logo_url, profile_photo_url'))
                       .in('id', scheduleVenueIds.slice(i, i + CHUNK));
                   if (pvError) throw pvError;
                   // The room's street address and ZIP travel with its rows so
@@ -594,7 +594,7 @@ async function handler(req, res) {
                       venue_timezone: dbInfo.timezone || null,
                       venue_address: dbInfo.address || null,
                       venue_zip: dbInfo.zip || null,
-                      venueType: venueInfo.type || 'Unknown',
+                      venueType: dbInfo.venue_type || venueInfo.type || 'Unknown',
                       pokerAtlasUrl: venueInfo.pokerAtlasUrl || t.source_url
                   };
               }).filter(Boolean);
@@ -1002,10 +1002,12 @@ async function handler(req, res) {
                   guaranteed: t.guaranteed,
                   tournament_name: t.tournament_name,
                   starting_stack: t.starting_stack ?? t.starting_chips ?? null,
+                  blind_levels: t.blind_levels ?? null,
                   level_duration_minutes: t.level_duration_minutes ?? null,
                   late_registration: t.late_registration ?? null,
                   rebuy_addon: t.rebuy_addon ?? null,
                   structure_sheet_url: t.structure_sheet_url ?? null,
+                  source_url: t.source_url ?? null,
                   structure_speed: t.structure_speed ?? null,
                   entries_to_cover: t.entries_to_cover ?? null,
                   fee_pct: t.fee_pct ?? null,

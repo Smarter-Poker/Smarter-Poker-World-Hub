@@ -14,9 +14,19 @@ import {
   generateSitemapXml,
   sendSitemapXmlResponse,
 } from '../src/lib/seo/sitemapBuilders.mjs';
+import {
+  getActiveDailyTournamentStates,
+  dailyTournamentsStatePath,
+} from '../src/lib/seo/usDailyTournamentStates.mjs';
 
 const TOURNAMENT_HUB_PAGES = [
   { path: '/freerolls', priority: '0.9', changefreq: 'daily' },
+  { path: '/daily-tournaments', priority: '0.9', changefreq: 'daily' },
+  ...getActiveDailyTournamentStates().map((s) => ({
+    path: dailyTournamentsStatePath(s),
+    priority: '0.85',
+    changefreq: 'daily',
+  })),
   { path: '/hub/daily-tournaments', priority: '0.85', changefreq: 'daily' },
   { path: '/hub/tournaments/this-weekend', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/events-calendar', priority: '0.85', changefreq: 'daily' },
