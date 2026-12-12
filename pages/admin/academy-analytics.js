@@ -254,7 +254,7 @@ export default function AdminAcademyAnalyticsPage() {
 
                 <div className={consoleStyles.metric} style={S.statCard}>
                   <div style={S.statLabel}>Lesson Completions</div>
-                  <div style={{ ...S.statValue, color: '#4ADE80' }}>
+                  <div style={{ ...S.statValue, color: '#00D4FF' }}>
                     {Number(kpis.lessonCompletions).toLocaleString('en-US')}
                   </div>
                   <div style={S.statSub}>
@@ -291,7 +291,7 @@ export default function AdminAcademyAnalyticsPage() {
 
                 <div className={consoleStyles.metric} style={S.statCard}>
                   <div style={S.statLabel}>Rematch Conversion</div>
-                  <div style={{ ...S.statValue, color: '#4ADE80' }}>{kpis.duelConversionPct}%</div>
+                  <div style={{ ...S.statValue, color: '#38BDF8' }}>{kpis.duelConversionPct}%</div>
                   <div style={S.statSub}>
                     {countLabel(kpis.duelRematchCount, 'Rematch', 'Rematches')} Played
                   </div>
@@ -1160,7 +1160,7 @@ const S = {
   },
   barFill: {
     height: '100%',
-    background: 'linear-gradient(90deg, #0284C7 0%, #00D4FF 60%, #4ADE80 100%)',
+    background: 'linear-gradient(90deg, #0284C7 0%, #38BDF8 55%, #00D4FF 100%)',
     transition: 'width 200ms ease',
   },
   twoColGrid: {

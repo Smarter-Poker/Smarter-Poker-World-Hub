@@ -322,7 +322,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
               {t('Spaced Repetition Surfaces Earlier Missed Spots Right Before You Forget Them.')}
             </span>
             {recentIds.size > 0 && (
-              <span data-recent-lessons="true" style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#86EFAC' }}>
+              <span data-recent-lessons="true" style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#BAE6FD' }}>
                 {lang === 'es' ? `${recentIds.size} De Tus Últimas Lecciones Para Repasar Primero` : `${countLabel(recentIds.size, 'Card')} ${RECENT_LESSONS_LABEL}, Shown First`}
               </span>
             )}
@@ -367,7 +367,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', flex: '1 1 240px' }}>
                     {recentIds.has(q.id) && (
-                      <span data-recent-lessons="true" style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
+                      <span data-recent-lessons="true" style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
                         {t(RECENT_LESSONS_LABEL)}
                       </span>
                     )}
@@ -452,7 +452,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
 
       {active && graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-          <div role="status" aria-live="polite" style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
+          <div role="status" aria-live="polite" style={{ fontWeight: 800, color: '#38BDF8', fontSize: 14 }}>
             {t('Warm-Up Complete:')} {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)
           </div>
           {graded.results.map((r) => {
@@ -471,14 +471,14 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                   padding: 12,
                   borderRadius: 8,
                   background: '#0B1220',
-                  border: r.isCorrect ? '1px solid rgba(74, 222, 128, 0.28)' : '1px solid rgba(248, 113, 113, 0.32)',
+                  border: r.isCorrect ? '1px solid rgba(56, 189, 248, 0.36)' : '1px solid rgba(248, 113, 113, 0.32)',
                   fontSize: 13,
                   display: 'flex',
                   gap: 8,
                 }}
               >
                 {r.isCorrect ? (
-                  <CheckCircle2 size={16} color="#4ADE80" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                  <CheckCircle2 size={16} color="#38BDF8" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 ) : (
                   <XCircle size={16} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 )}
@@ -491,9 +491,9 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                         borderRadius: 6,
                         fontSize: 12,
                         fontWeight: 800,
-                        background: r.isCorrect ? 'rgba(74, 222, 128, 0.14)' : 'rgba(248, 113, 113, 0.14)',
-                        border: r.isCorrect ? '1px solid rgba(74, 222, 128, 0.38)' : '1px solid rgba(248, 113, 113, 0.38)',
-                        color: r.isCorrect ? '#86EFAC' : '#FCA5A5',
+                        background: r.isCorrect ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 113, 113, 0.14)',
+                        border: r.isCorrect ? '1px solid rgba(56, 189, 248, 0.38)' : '1px solid rgba(248, 113, 113, 0.38)',
+                        color: r.isCorrect ? '#BAE6FD' : '#FCA5A5',
                         whiteSpace: 'nowrap',
                       }}
                     >
