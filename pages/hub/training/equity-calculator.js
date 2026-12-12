@@ -712,14 +712,21 @@ export default function EquityCalculatorPage() {
   const pageUrl = 'https://smarter.poker/hub/training/equity-calculator';
   const equityJsonLd = hubProductSchema({
     path: '/hub/training/equity-calculator',
-    name: 'Smarter.Poker Monte Carlo Poker Equity Calculator',
-    description: 'Free Texas Hold\'em And Omaha Monte Carlo Equity Calculator. Compare Pre-Flop And Post-Flop Hand Equities Across Multi-Way Pots.',
+    name: 'Smarter.Poker Free Poker Equity Calculator (NLH, PLO4, PLO5, PLO6, PLO8)',
+    description: 'Free Poker Equity Calculator For Texas Holdem, PLO4, PLO5, PLO6, And Multiway 2 To 6 Player Pots With Burden-Of-Defense MDF And Wrap Outs On Smarter.Poker.',
     applicationCategory: 'GameApplication',
     applicationSubCategory: 'Poker',
     trail: [
       ['Hub', '/hub'],
       ['GTO Training', '/hub/training'],
       ['Equity Calculator', '/hub/training/equity-calculator'],
+    ],
+    featureList: [
+      'Texas Holdem (NLH), PLO4, PLO5, PLO6, And PLO8 Hi-Lo Hand Equity',
+      'Multiway 2 To 6 Player Pot Equity And Monte Carlo Runout Simulation',
+      'Multiway Minimum Defense Frequency (MDF) Burden-Of-Defense Calculator',
+      'Omaha Double-Suited, Rundown, Nut Flush Blocker, And Wrap Outs Taxonomy',
+      '100% Free Browser-Native Poker Equity Analysis With Zero Sign-In',
     ],
     faqs: [
       {
@@ -762,8 +769,8 @@ export default function EquityCalculatorPage() {
   return (
     <>
       <SEOHead
-        title="Poker Equity Calculator"
-        description="Calculate hand vs hand equity with Monte Carlo simulation. Compare up to 4 hands pre-flop or on specific boards."
+        title="Free Poker Equity Calculator: NLH, PLO, MDF"
+        description="Free Poker Equity Calculator For Texas Holdem, PLO4, PLO5, PLO6, And Multiway 2 To 6 Player Pots With Burden-Of-Defense MDF And Wrap Outs On Smarter.Poker."
         canonical={pageUrl}
         jsonLd={equityJsonLd}
       />

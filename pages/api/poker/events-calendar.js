@@ -424,7 +424,7 @@ async function handler(req, res) {
       let query = sb.from('venue_daily_tournaments')
         // Keep `is_recurring`: expanded child rows have concrete dates but
         // still depend on the freshness of their weekly source template.
-        .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
+        .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, level_duration_minutes, blind_levels, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, parent_tournament_id, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
         .eq('is_active', true)
         .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
         .or('is_suppressed.is.null,is_suppressed.eq.false')
@@ -442,7 +442,7 @@ async function handler(req, res) {
     };
     const buildSeriesQuery = () => {
       let query = sb.from('poker_series')
-        .select('id, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, series_type, events_count, is_featured, short_name, logo_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
+        .select('id, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
@@ -458,7 +458,7 @@ async function handler(req, res) {
     };
     const buildTourQuery = () => {
       let query = sb.from('tour_stop_events')
-        .select('id, tour_code, stop_name, stop_venue, stop_city, stop_state, event_name, start_date, start_time, buy_in, game_type, guarantee, is_main_event, is_high_roller, scrape_timestamp')
+        .select('id, tour_code, stop_name, stop_venue, stop_city, stop_state, event_number, event_name, start_date, start_time, buy_in, entry_fee, game_type, guarantee, starting_chips, blind_levels_min, late_reg_levels, re_entry, is_main_event, is_multi_day, is_high_roller, day_1_flights, notes, source_url, scrape_timestamp')
         .in('data_quality', SERVABLE_TOUR_EVENT_QUALITIES)
         // A calendar row must be bound to a source-owned event date.
         // Undated stop summaries belong on the tour detail surface; if
@@ -644,6 +644,13 @@ async function handler(req, res) {
                 guaranteed_display: t.guaranteed > 0 ? formatMoney(t.guaranteed) : null,
                 start_time: t.start_time || null,
                 starting_stack: t.starting_stack || null,
+                level_duration_minutes: t.level_duration_minutes || null,
+                blind_levels: t.blind_levels || null,
+                late_registration: t.late_registration || null,
+                rebuy_addon: t.rebuy_addon || null,
+                bounty_amount: t.bounty_amount > 0 ? t.bounty_amount : null,
+                structure_sheet_url: t.structure_sheet_url || null,
+                source_url: t.source_url || null,
                 format: t.format || null,
                 distance_mi: distanceMi,
                 latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
@@ -748,9 +755,13 @@ async function handler(req, res) {
                 guaranteed: s.total_guaranteed || s.main_event_guaranteed || null,
                 guaranteed_display: formatMoney(s.total_guaranteed || s.main_event_guaranteed),
                 start_time: null,
-                events_count: s.events_count || null,
-                tour_code: s.tour_code || null,
+                events_count: s.total_events || s.events_count || s.event_count || null,
+                tour_code: s.tour_code || s.tour || null,
                 is_featured: s.is_featured || false,
+                source_url: s.source_url || s.scrape_url || s.website || null,
+                website: s.website || null,
+                schedule_pdf_url: s.schedule_pdf_url || null,
+                structure_pdf_url: s.structure_pdf_url || null,
                 distance_mi: distanceMi,
                 latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
                 longitude: venueInfo?.longitude ? parseFloat(venueInfo.longitude) : null,
@@ -797,9 +808,9 @@ async function handler(req, res) {
 
             if (safeCity && !t.stop_city?.toLowerCase().includes(safeCity.toLowerCase())) continue;
 
+            const venueInfo = getVenueInfo(null, t.stop_venue);
             let distanceMi = null;
             if (hasGps) {
-              const venueInfo = getVenueInfo(null, t.stop_venue);
               if (venueInfo?.latitude && venueInfo?.longitude) {
                 distanceMi = Math.round(haversineMi(userLat, userLng, parseFloat(venueInfo.latitude), parseFloat(venueInfo.longitude)) * 10) / 10;
                 if (distanceMi > maxRadius) continue;
@@ -812,23 +823,39 @@ async function handler(req, res) {
               source: 'tour',
               source_event_id: t.id,
               event_date: t.start_date || null,
+              event_number: t.event_number || null,
               event_name: tourEventName,
               venue_name: tourVenueName || null,
-              venue_id: null,
+              venue_id: venueInfo?.id || null,
               tour_event_id: t.id,
-              city: t.stop_city || null,
-              state: t.stop_state || null,
+              city: t.stop_city || venueInfo?.city || null,
+              state: t.stop_state || venueInfo?.state || null,
               buy_in: t.buy_in || null,
+              entry_fee: t.entry_fee || null,
               buy_in_display: formatMoney(t.buy_in),
               game_type: normalizeGameType(t.game_type),
               guaranteed: t.guarantee || null,
               guaranteed_display: formatMoney(t.guarantee),
               start_time: t.start_time || null,
+              starting_stack: t.starting_chips || null,
+              starting_chips: t.starting_chips || null,
+              level_duration_minutes: t.blind_levels_min || null,
+              blind_levels_min: t.blind_levels_min || null,
+              late_registration: t.late_reg_levels || null,
+              late_reg_levels: t.late_reg_levels || null,
+              re_entry: t.re_entry ?? null,
+              is_multi_day: Boolean(t.is_multi_day),
+              day_1_flights: t.day_1_flights || null,
+              notes: t.notes || null,
+              source_url: t.source_url || null,
               tour_code: t.tour_code,
               stop_name: tourStopName,
               is_main_event: t.is_main_event || false,
               is_high_roller: t.is_high_roller || false,
               distance_mi: distanceMi,
+              latitude: venueInfo?.latitude ? parseFloat(venueInfo.latitude) : null,
+              longitude: venueInfo?.longitude ? parseFloat(venueInfo.longitude) : null,
+              logo_url: venueInfo?.logo_url || null,
               last_verified: t.scrape_timestamp || null,
               is_stale: t.scrape_timestamp
                 ? (Date.now() - new Date(t.scrape_timestamp).getTime()) > 14 * 24 * 60 * 60 * 1000

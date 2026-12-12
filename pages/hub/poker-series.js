@@ -2672,8 +2672,8 @@ export async function getStaticProps() {
         // tournament_series uses 'name' (not 'series_name'), and lacks venue_id/logo_url/latitude/longitude/country
         // Each table gets its own column list to avoid "column does not exist" ISR errors.
         const evidenceColumns = 'data_quality, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id';
-        const psColumns = `id, series_name, start_date, end_date, city, state, logo_url, series_uid, is_suppressed, venue_id, created_at, updated_at, last_scraped, tour_code, main_event_buyin, total_guaranteed, events_count, is_featured, short_name, ${evidenceColumns}`;
-        const tsColumns = `id, name, start_date, end_date, venue, venue_name, city, state, series_uid, is_suppressed, tour_code, main_event_buyin, main_event_guaranteed, events_count, is_featured, short_name, last_scraped, ${evidenceColumns}`;
+        const psColumns = `id, series_name, start_date, end_date, venue_name, city, state, logo_url, series_uid, is_suppressed, venue_id, created_at, updated_at, last_scraped, tour_code, tour, series_type, buy_in_min, buy_in_max, main_event_buyin, main_event_guaranteed, total_guaranteed, total_events, events_count, event_count, website, schedule_pdf_url, structure_pdf_url, is_featured, short_name, ${evidenceColumns}`;
+        const tsColumns = `id, name, start_date, end_date, venue, venue_name, city, state, series_uid, is_suppressed, tour_code, series_type, main_event_buyin, main_event_guaranteed, total_events, events_count, website, is_featured, short_name, last_scraped, ${evidenceColumns}`;
         const servableQualities = ['scraped_verified', 'scraped_inferred', 'manual_research'];
 
         const raced = await withBuildTimeout(Promise.all([
