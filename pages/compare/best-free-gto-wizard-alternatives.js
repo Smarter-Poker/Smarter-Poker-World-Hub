@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-gto-wizard-alternatives';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -25,7 +26,7 @@ const OPTIONS = [
     price: '100% Free Forever (Browser + Mobile, Zero Subscription)',
     focus: '107 Interactive GTO Games, PioSOLVER 3.8.0 V31 Solutions, Pro Spot Lab 52-Card Runout Shift Matrix, Personal Assistant Leak Finder',
     highlight: 'Train Across 107 Interactive GTO Games Backed By PioSOLVER 3.8.0 V31 Solutions, Explore Every Turn And River Texture In The Pro Spot Lab 52-Card Runout Shift Matrix, And Diagnose Recurring Mistakes With The Personal Assistant Leak Finder At $0 Forever.',
-    ctaHref: '/hub/training',
+    ctaHref: '/hub/training?src=compare-gto-wizard',
     ctaLabel: 'Launch Free GTO Training Hub',
   },
   {
@@ -154,6 +155,8 @@ export default function BestFreeGtoWizardAlternativesPage() {
           </p>
         </header>
 
+        <CompareMiniTryout mode="gto" />
+
         <section aria-labelledby="gto-list" style={{ marginBottom: 28 }}>
           <h2 id="gto-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top GTO Wizard Alternatives Compared</h2>
           <div style={{ display: 'grid', gap: 12 }}>
@@ -182,9 +185,10 @@ export default function BestFreeGtoWizardAlternativesPage() {
         <section aria-label="More GTO Tools And Comparisons" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Related Free GTO Tools &amp; Comparisons</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/hub/training" style={{ color: '#38bdf8' }}>Launch 107 Free Interactive GTO Training Games</Link></li>
-            <li><Link href="/hub/training/spot-lab" style={{ color: '#38bdf8' }}>Explore Pro Spot Lab 52-Card Runout Shift Matrix</Link></li>
-            <li><Link href="/hub/training/solutions" style={{ color: '#38bdf8' }}>Browse PioSOLVER 3.8.0 V31 GTO Solutions</Link></li>
+            <li><Link href="/hub/training?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Launch 107 Free Interactive GTO Training Games</Link></li>
+            <li><Link href="/hub/training/spot-lab?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Explore Pro Spot Lab 52-Card Runout Shift Matrix</Link></li>
+            <li><Link href="/hub/training/solutions?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Browse PioSOLVER 3.8.0 V31 GTO Solutions</Link></li>
+            <li><Link href="/compare/finder?src=compare-gto-wizard" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
             <li><Link href="/compare/smarter-poker-vs-gto-wizard" style={{ color: '#38bdf8' }}>Head-To-Head: Smarter.Poker Vs. GTO Wizard</Link></li>
             <li><Link href="/compare/best-gto-poker-trainers" style={{ color: '#38bdf8' }}>Best GTO Poker Trainers Full Benchmark</Link></li>
           </ul>

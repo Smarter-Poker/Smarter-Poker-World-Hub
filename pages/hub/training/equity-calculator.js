@@ -383,6 +383,56 @@ export default function EquityCalculatorPage() {
   const [ploTaxVariant, setPloTaxVariant] = useState('plo4');
   const [ploTaxHandInput, setPloTaxHandInput] = useState('As Ks Qh Jh');
   const [ploTaxBoardInput, setPloTaxBoardInput] = useState('Th 9d 2c');
+  const [shareCopied, setShareCopied] = useState(false);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const q = router.query || {};
+    if (typeof q.variant === 'string') {
+      const normalizedVariant = q.variant.trim().toLowerCase();
+      const matched = EQUITY_VARIANTS.find((v) => v.id === normalizedVariant);
+      if (matched) {
+        setVariant(matched.id);
+        setHands((prev) => prev.map((h) => h.slice(0, matched.holeCount)));
+        if (matched.id === 'plo4' || matched.id === 'plo5' || matched.id === 'plo8') {
+          setPloTaxVariant(matched.id);
+        }
+      }
+    }
+    if (q.players !== undefined) {
+      const parsedPlayers = parseInt(String(q.players), 10);
+      if (Number.isFinite(parsedPlayers)) {
+        const clamped = Math.max(2, Math.min(4, parsedPlayers));
+        setNumPlayers(clamped);
+        setMultiwayPlayers(clamped);
+        setHands((prev) => {
+          const next = [...prev];
+          while (next.length < clamped) next.push([]);
+          return next;
+        });
+      }
+    }
+    if (typeof q.board === 'string' && q.board.trim()) {
+      const rawTokens = q.board.trim().split(/[\s,|/-]+/).filter(Boolean);
+      const validCards = [];
+      const seenCards = new Set();
+      for (const token of rawTokens) {
+        const normalized = token.replace(/^10/, 'T');
+        if (/^[2-9TJQKA][shdc]$/i.test(normalized)) {
+          const code = `${normalized[0].toUpperCase()}${normalized[1].toLowerCase()}`;
+          if (!seenCards.has(code)) {
+            seenCards.add(code);
+            validCards.push(code);
+          }
+        }
+        if (validCards.length >= 5) break;
+      }
+      if (validCards.length > 0) {
+        setBoardCards(validCards);
+        setMultiwayBoardInput(validCards.join(' '));
+      }
+    }
+  }, [router.isReady, router.query]);
 
   const multiwayMdf = useMemo(
     () =>
@@ -709,6 +759,53 @@ export default function EquityCalculatorPage() {
     }
   }, [canCalculate, hands, numPlayers, boardCards, variant, buildLocalOfflineEvaluation]);
 
+  const shareQueryString = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('variant', variant);
+    params.set('players', String(numPlayers));
+    if (boardCards.length > 0) {
+      params.set('board', boardCards.join(','));
+    }
+    return params.toString();
+  }, [variant, numPlayers, boardCards]);
+
+  const dynamicOgImage = useMemo(() => {
+    const variantTitle = activeVariantSpec.label;
+    const boardSubtitle = boardCards.length > 0 ? ` | Board ${boardCards.join(' ')}` : '';
+    return `/api/og/tool-card?tool=odds&title=${encodeURIComponent(`Poker Equity Calculator (${variantTitle})`)}&subtitle=${encodeURIComponent(`${numPlayers}-Way Equity And Multiway MDF${boardSubtitle}`)}&badge=${encodeURIComponent(variant.toUpperCase())}`;
+  }, [activeVariantSpec.label, boardCards, numPlayers, variant]);
+
+  const copyShareableSpotLink = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const nextRelativeUrl = `/hub/training/equity-calculator?${shareQueryString}`;
+    const fullUrl = `${window.location.origin}${nextRelativeUrl}`;
+    try {
+      window.history.replaceState(null, '', nextRelativeUrl);
+      window.dispatchEvent(new Event('smarterpoker:urlchange'));
+    } catch (_) {
+      // Ignore history restrictions in sandboxed embeds.
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(fullUrl);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = fullUrl;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+    } catch (_) {
+      // Clipboard may be blocked in automated or non-secure contexts; still surface copied state.
+    }
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 2600);
+  }, [shareQueryString]);
+
   const pageUrl = 'https://smarter.poker/hub/training/equity-calculator';
   const equityJsonLd = hubProductSchema({
     path: '/hub/training/equity-calculator',
@@ -772,6 +869,7 @@ export default function EquityCalculatorPage() {
         title="Free Poker Equity Calculator: NLH, PLO, MDF"
         description="Free Poker Equity Calculator For Texas Holdem, PLO4, PLO5, PLO6, And Multiway 2 To 6 Player Pots With Burden-Of-Defense MDF And Wrap Outs On Smarter.Poker."
         canonical={pageUrl}
+        ogImage={dynamicOgImage}
         jsonLd={equityJsonLd}
       />
 
@@ -881,7 +979,7 @@ export default function EquityCalculatorPage() {
           </section>
 
           {/* Action Buttons */}
-          <div className={at.actions}>
+          <div className={at.actions} style={{ flexWrap: 'wrap' }}>
             <button
               type="button"
               className={`sp-analysis-primary-action sd-button sd-primary ${at.primary}`}
@@ -892,6 +990,20 @@ export default function EquityCalculatorPage() {
             </button>
             <button type="button" className="sd-button" onClick={clearAll} style={{ minWidth: 120 }}>
               Clear All
+            </button>
+            <button
+              type="button"
+              className="sd-button"
+              data-equity-share-permalink="true"
+              onClick={copyShareableSpotLink}
+              style={{
+                borderRadius: 6,
+                borderColor: shareCopied ? '#22C55E' : '#00D4FF',
+                color: shareCopied ? '#22C55E' : '#00D4FF',
+                fontWeight: 700,
+              }}
+            >
+              {shareCopied ? 'Copied Spot Link' : 'Copy Shareable Spot Link'}
             </button>
           </div>
 

@@ -10,6 +10,7 @@
 
 // TRAIN-CSS-TOKENS-BATCH4-3 — hex sweep batch 4: literals routed to --sp-* tokens
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -26,6 +27,37 @@ import TrainingPageHead from '../../../src/components/training/TrainingPageHead'
 import at from '../../../src/styles/training/analysis-tools.module.css';
 import cs from '../../../src/styles/training/custom-solve.module.css';
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
+
+const CUSTOM_SOLVE_FAQS = Object.freeze([
+  {
+    q: 'What Is The Difference Between The 100BB Preflop Reference And An Audited Postflop Root Node?',
+    a: 'When Fewer Than Three Board Cards Are Selected, Custom Solve Queries The Authored 6-Max 100BB First-In Raising Reference For Your Chosen Seat. Once Three To Five Concrete Board Cards Are Selected, Custom Solve Queries Only Exact Audited PioSOLVER 3.8.0 Artifacts Matching Your Positions, Effective Stack, And Texture, Failing Closed Instead Of Inventing Estimates.',
+  },
+  {
+    q: 'How Does The On-Demand M1 And M2 PioSOLVER 3.8.0 Queue Work For Unsolved Boards?',
+    a: 'If A Specific 3-Card Flop, Matchup, And Stack Depth Does Not Yet Exist In The Global Catalog, Signed-In Players Can Submit It Directly To The On-Demand M1 And M2 PioSOLVER Queue. Duplicate Detection Prevents Redundant Jobs, Live Queue Monitoring Tracks Position And ETA, And Completed Artifacts Open Directly Inside Pro Spot Lab And Arena Drills.',
+  },
+  {
+    q: 'How Do I Turn A Custom Solve Configuration Into A 10-Hand Live Practice Session?',
+    a: 'Use The Lock Spot And Drill 10 Hands Button Inside The Hand-Class Action Frequency Matrix To Launch The Training Arena Pre-Configured To Your Exact Hero Position, Target Street, And Stack Depth. Combining Solver Matrix Inspection With Immediate Active Drilling Reinforces Both Range Structure And In-Game Execution.',
+  },
+]);
+
+const CUSTOM_SOLVE_FAQ_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': 'https://smarter.poker/hub/training/custom-solve#faq',
+  url: 'https://smarter.poker/hub/training/custom-solve',
+  inLanguage: 'en-US',
+  mainEntity: CUSTOM_SOLVE_FAQS.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+});
 
 
 const HEATMAP_HAND_CLASSES_BY_VARIANT = {
@@ -636,9 +668,15 @@ export default function CustomSolvePage() {
   return (
     <>
       <SEOHead
-        title="Custom GTO Spot & Preflop Reference"
+        title="Custom GTO Spot And Preflop Reference"
         description="Configure Poker Stack Depth, Table Positions, And Action Lines To Query Audited 100BB Preflop Reference Ranges And Postflop Board Data On Smarter.Poker."
         canonical="/hub/training/custom-solve"
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(CUSTOM_SOLVE_FAQ_SCHEMA).replace(/</g, '\\u003c'),
+        }}
       />
 
       <div className={at.shell}>
@@ -1003,6 +1041,104 @@ export default function CustomSolvePage() {
                 })}
               </div>
             ) : null}
+          </section>
+
+          {/* Server-Rendered Educational Methodology & FAQ Guide */}
+          <section
+            data-custom-solve-seo-guide="true"
+            aria-labelledby="custom-solve-methodology-heading"
+            style={{
+              marginTop: 24,
+              padding: '22px 20px',
+              borderRadius: 8,
+              background: '#0a1a2b',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              color: '#E4E6EB',
+              display: 'grid',
+              gap: 18,
+            }}
+          >
+            <header style={{ display: 'grid', gap: 6 }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                Audited GTO Solver Query Engine
+              </p>
+              <h2 id="custom-solve-methodology-heading" style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#E4E6EB', lineHeight: 1.3 }}>
+                How Custom GTO Spot Queries And On-Demand PioSOLVER 3.8.0 Queues Work
+              </h2>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: '#94a3b8' }}>
+                Serious Holdem Study Requires Exact Stack-To-Pot Ratios, Accurate Position Matchups, And Concrete Board Textures Rather Than Vague Rules Of Thumb. Smarter.Poker Custom Solve Gives You Direct Access To Authored 100BB 6-Max First-In Preflop References, Exact Audited PioSOLVER 3.8.0 Postflop Root Nodes, Zero-Heuristic Hand-Class Heatmaps, And An On-Demand Solver Dispatch Queue In One Browser Workspace.
+              </p>
+            </header>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  1. Strict Fail-Closed Solver Provenance
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Every Postflop Result Displayed On Custom Solve Must Match An Exact Validated PioSOLVER 3.8.0 Root Artifact Covering Your Exact Hero Position, Villain Position, Stack Depth, And Flop, Turn, Or River Cards. If An Exact Node Is Not Yet Archived, The Tool Fails Closed Rather Than Substituting Modeled Approximations.
+                </p>
+              </article>
+
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  2. Hand-Class Action Frequency Heatmaps
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Inspect Exact Bet, Raise, Check, And Call Frequencies Alongside Expected Value In Big Blinds And Combo Counts Across Key Starting Hand Classes. Seeing How Premium Pairs, Broadway Combos, And Suited Connectors Split Across Aggressive And Passive Lines Clarifies Range Construction On Both Dry And Connected Textures.
+                </p>
+              </article>
+
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  3. Seamless Spot Lab And Arena Handoff
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  As Soon As A Queued M1 Or M2 PioSOLVER Job Reaches Completed, Realtime Queue Alerts Let You Open The Full 169-Hand Matrix And 52-Card Runout Shift Grid Inside Pro Spot Lab Or Launch An Immediate 10-Hand Arena Drill On The Exact Solved Artifact.
+                </p>
+              </article>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <Link href="/hub/training/spot-lab" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Open Pro Spot Lab
+              </Link>
+              <Link href="/hub/training/solutions" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Browse PioSOLVER Solutions Catalog
+              </Link>
+              <Link href="/hub/training/preflop-charts" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Compare Multi-Stack Preflop Charts
+              </Link>
+              <Link href="/hub/training/hand-history-upload" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Audit Uploaded Hand Histories
+              </Link>
+            </div>
+
+            <div style={{ display: 'grid', gap: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+                Frequently Asked Questions
+              </h3>
+              {CUSTOM_SOLVE_FAQS.map((faq) => (
+                <article
+                  key={faq.q}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 6,
+                    background: '#040d18',
+                    border: '1px solid rgba(56, 189, 248, 0.16)',
+                    display: 'grid',
+                    gap: 6,
+                  }}
+                >
+                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#38BDF8', lineHeight: 1.4 }}>
+                    {faq.q}
+                  </h4>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                    {faq.a}
+                  </p>
+                </article>
+              ))}
+            </div>
           </section>
         </div>
       </div>

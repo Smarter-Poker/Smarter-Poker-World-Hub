@@ -47,12 +47,23 @@ const ACADEMY_INDEXNOW_PATHS = Object.freeze([
 ]);
 
 export const WAVE18_DISCOVERY_PATHS = Object.freeze([
-  // Wave 18 Commercial "Best Free [Category]" Hubs
+  // Wave 18 & Wave 19 Commercial "Best Free [Category]" Hubs & Tool Finder
+  '/compare/finder',
   '/compare/best-free-gto-wizard-alternatives',
   '/compare/best-free-plo-trainers-and-calculators',
   '/compare/best-free-pko-bounty-calculators',
   '/compare/best-free-poker-preflop-charts-and-range-trainers',
   '/compare/best-free-online-poker-clubs-with-friends',
+  // Wave 19 Multilingual Hubs, Programmatic PLO/Push-Fold & Flagship Drill Landers
+  '/es/herramientas-poker',
+  '/pt/ferramentas-poker',
+  '/tools/plo-matchups/aakk-ds-vs-jt98-ds',
+  '/tools/plo-matchups/top-plo4-starting-hands',
+  '/tools/push-fold/10bb-btn-push-fold',
+  '/tools/push-fold/15bb-sb-vs-bb-push-fold',
+  '/hub/training/drills/bluff-catcher',
+  '/hub/training/drills/cash-002',
+  '/hub/training/drills/mtt-024',
   // Phase 17 Commercial "Best Free [Category]" Hubs
   '/compare/best-free-poker-odds-calculators',
   '/compare/best-free-poker-icm-calculators',
