@@ -736,3 +736,72 @@ export function classifyWaitlistPressure(tablesRunning, playersWaiting) {
   }
   return { tier: 'heavy_wait', label: 'Heavy Wait', ratio };
 }
+
+/**
+ * Auto-compute a concise 4-stat Room Playbook from a venue's tournament schedule.
+ */
+export function computeRoomPlaybook(tournaments = []) {
+  const list = Array.isArray(tournaments) ? tournaments : [];
+  if (list.length === 0) return null;
+  let highestGtd = 0;
+  let deepestStack = 0;
+  let nightlyCount = 0;
+  const dayScores = new Map();
+
+  for (const t of list) {
+    if (!t || typeof t !== 'object') continue;
+    const gtd = Number(t.guaranteed || t.guarantee || 0);
+    if (gtd > highestGtd) highestGtd = gtd;
+    const stack = Number(t.starting_stack || t.starting_chips || 0);
+    if (stack > deepestStack) deepestStack = stack;
+    const mins = parseTimeToMinutes(t.start_time);
+    if (mins != null && mins >= 17 * 60) nightlyCount += 1;
+    const day = String(t.day_of_week || '').trim();
+    if (day && day.toLowerCase() !== 'daily') {
+      const score = (gtd > 0 ? gtd / 1000 : 1) + (stack > 0 ? 1 : 0);
+      dayScores.set(day, (dayScores.get(day) || 0) + score);
+    }
+  }
+  let bestValueDay = null;
+  let bestScore = -1;
+  for (const [day, sc] of dayScores.entries()) {
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestValueDay = day;
+    }
+  }
+  return {
+    totalEvents: list.length,
+    highestGtd,
+    deepestStack,
+    nightlyCount,
+    bestValueDay,
+  };
+}
+
+/**
+ * Suggest up to 3 realistic "Plan B / Bust-Out Backup" tournaments in the same
+ * state starting 60-240 minutes after a planned event (excluding already planned IDs).
+ */
+export function findBustOutBackups(plannedEvents = [], allTournaments = [], maxResults = 3) {
+  const planned = Array.isArray(plannedEvents) ? plannedEvents : [];
+  const all = Array.isArray(allTournaments) ? allTournaments : [];
+  if (planned.length === 0 || all.length === 0) return [];
+  const plannedIds = new Set(planned.map((p) => String(p?.id || '')).filter(Boolean));
+  const anchor = planned[0];
+  const anchorMin = parseTimeToMinutes(anchor?.start_time);
+  if (anchorMin == null) return [];
+  const anchorState = String(anchor?.state || '').toUpperCase();
+
+  return all
+    .filter((t) => {
+      if (!t || plannedIds.has(String(t.id || ''))) return false;
+      if (anchorState && String(t.state || '').toUpperCase() !== anchorState) return false;
+      const m = parseTimeToMinutes(t.start_time);
+      if (m == null) return false;
+      const delta = m - anchorMin;
+      return delta >= 60 && delta <= 240;
+    })
+    .sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || ((parseTimeToMinutes(a.start_time) || 0) - (parseTimeToMinutes(b.start_time) || 0)))
+    .slice(0, maxResults);
+}
