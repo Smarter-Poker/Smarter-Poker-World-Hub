@@ -6,7 +6,7 @@
 // per hour; proved natively in Club Arena tests/sql/security-decoys-2026-12-11).
 // Only synthetic values appear here: which real values are decoys lives in the
 // database, never in this public repository.
-import { test, beforeEach } from 'node:test';
+import { describe, test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -49,9 +49,10 @@ function fakeRes() {
   return r;
 }
 
-beforeEach(() => decoy.__resetDecoyCacheForTests());
+describe('decoy credentials', () => {
+  beforeEach(() => decoy.__resetDecoyCacheForTests());
 
-test('the fingerprint is the SHA-256 of the value (Web Crypto, edge-safe)', async () => {
+  test('the fingerprint is the SHA-256 of the value (Web Crypto, edge-safe)', async () => {
   assert.equal(await decoy.credentialFingerprint(DECOY), fp(DECOY));
 });
 
@@ -168,4 +169,5 @@ test('wiring: the middleware admin gate and every x-admin-key route refuse a dec
   }
   const ch = readFileSync(join(ROOT, 'src/lib/cronHealth.js'), 'utf8');
   assert.match(ch, /cronHealthWrapped\(req, res\) \{[\s\S]{0,400}refuseIfDecoy\(req, res,/);
+});
 });
