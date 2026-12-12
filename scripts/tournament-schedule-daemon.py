@@ -6087,6 +6087,12 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         # Flush remaining (tail chunk, or the finished venues before a stop)
         flush_buffer()
 
+        # Disconnect the cycle's browser session BEFORE launching post-cycle
+        # enrichment so two StealthySession/Playwright browsers never run
+        # concurrently (prevents OOM and browser profile lock contention).
+        try: session_mgr.disconnect()
+        except Exception: pass
+
         # Run a bounded post-cycle PokerAtlas detail-page enrichment pass so
         # starting_stack, level_duration_minutes, late_registration, and
         # structure_sheet_url populate automatically without manual --enrich runs.
@@ -6096,9 +6102,6 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
                 run_enrichment_pass(dry_run=False)
             except Exception as enrich_err:
                 log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
-
-        try: session_mgr.disconnect()
-        except Exception: pass
 
         if stopped_by_signal:
             write_heartbeat(cycle,cycle_venues,cycle_records,batch_id,
