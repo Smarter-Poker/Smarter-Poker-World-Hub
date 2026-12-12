@@ -161,7 +161,13 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
                 <p style={{ margin: '0 0 4px', fontSize: 14, color: '#38bdf8' }}><strong>Price:</strong> {o.price}</p>
                 <p style={{ margin: '0 0 8px', fontSize: 14, color: '#94a3b8' }}><strong>Core Features:</strong> {o.focus}</p>
                 <p style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.55, color: '#cbd5e1' }}>{o.highlight}</p>
-                {o.ctaHref ? <Link href={o.ctaHref} style={{ fontSize: 14, fontWeight: 700, color: '#00d4ff' }}>{o.ctaLabel}</Link> : null}
+                {o.ctaHref ? (
+                  o.ctaHref.startsWith('/hub/club-arena') ? (
+                    <a href={o.ctaHref} style={{ fontSize: 14, fontWeight: 700, color: '#00d4ff' }}>{o.ctaLabel}</a>
+                  ) : (
+                    <Link href={o.ctaHref} style={{ fontSize: 14, fontWeight: 700, color: '#00d4ff' }}>{o.ctaLabel}</Link>
+                  )
+                ) : null}
               </article>
             ))}
           </div>
@@ -180,7 +186,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
         <section aria-label="More Private Club Links And Comparisons" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Explore Free Private Clubs &amp; Comparisons</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/hub/club-arena" style={{ color: '#38bdf8' }}>Launch Smarter.Poker Poker Arena Private Clubs</Link></li>
+            <li><a href="/hub/club-arena" style={{ color: '#38bdf8' }}>Launch Smarter.Poker Poker Arena Private Clubs</a></li>
             <li><Link href="/features/private-poker-clubs" style={{ color: '#38bdf8' }}>Private Poker Clubs Features &amp; Club Commander Tools</Link></li>
             <li><Link href="/freerolls" style={{ color: '#38bdf8' }}>Join Five Free Daily Tournaments (Play Credits, 18+)</Link></li>
             <li><Link href="/compare/best-poker-club-apps" style={{ color: '#38bdf8' }}>Best Poker Club Apps Sourced Comparison</Link></li>
