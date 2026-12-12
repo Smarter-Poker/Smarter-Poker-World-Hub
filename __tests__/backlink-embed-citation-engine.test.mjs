@@ -476,7 +476,8 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/compare/best-free-poker-courses'
       ) {
         const s = urlPath.replace('/compare/', '');
-        assert.ok(compareSlugs.has(s), `[${rel}] broken /compare/ slug: ${clean}`);
+        const hasStaticComparePage = fs.existsSync(path.join(ROOT, 'pages', 'compare', `${s}.js`));
+        assert.ok(compareSlugs.has(s) || hasStaticComparePage, `[${rel}] broken /compare/ slug: ${clean}`);
       } else if (
         urlPath.startsWith('/research/') &&
         urlPath !== '/research' &&

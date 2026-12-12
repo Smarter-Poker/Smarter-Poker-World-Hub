@@ -32,17 +32,42 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import { analyzeBoard } from '../../../src/engines/BoardTextureEngine';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { hubCollectionSchema } from '../../../src/lib/seo/hubPageSchema';
+import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 
+const SOLUTIONS_FAQS = Object.freeze([
+  {
+    question: 'What Solver Engine Generates The Solutions In The Smarter.Poker Browser?',
+    answer:
+      'Every Strategy Row In The Solutions Browser Is Exported From Provenance-Complete PioSOLVER 3.8.0 V2 Artifacts With A Verified Solver Version, Machine ID, Manifest Version, And 40-Character Pipeline Commit Hash. Legacy Or Partial Rows Are Never Displayed.',
+  },
+  {
+    question: 'Which Game Formats, Streets, And Board Textures Can I Filter?',
+    answer:
+      'Players Can Filter Audited Solutions Across Heads-Up Cash (40BB, 100BB, 200BB), 6-Max Postflop Cash (100BB), And 6-Max MTT ChipEV (10BB, 20BB, 40BB, 100BB) On Flop, Turn, And River Streets Using Monotone, Paired, Broadway, Low-Connected, And Ace-High Texture Chips.',
+  },
+  {
+    question: 'How Does The Solutions Browser Connect To Pro Spot Lab And Study Groups?',
+    answer:
+      'Every Verified Solution Card Provides One-Click Deep Links To Open The Exact Scenario Hash Inside Pro Spot And Range Lab For 52-Card Runout Shift Analysis Or Pin The Spot Directly To Your Collaborative Study Group Board.',
+  },
+]);
 
-
-// AEO phase 3 (2026-09-17): a title and a description, and no canonical.
-const SOLUTIONS_SCHEMA = hubCollectionSchema({
+const SOLUTIONS_SCHEMA = hubProductSchema({
   path: '/hub/training/solutions',
-  name: 'GTO Solutions Browser | Smarter.Poker',
+  name: 'Smarter.Poker PioSOLVER GTO Solutions And Board Texture Browser',
   description:
-    'Provenance-Complete PioSOLVER Flop Solutions With Audited Action Frequencies And Hand-Class Expected Values. The Baseline Every Training Drill Is Scored Against.',
-  trail: [['Hub', '/hub'], ['Training', '/hub/training'], ['Solutions', '/hub/training/solutions']],
+    'Browse Free Provenance-Complete PioSOLVER 3.8.0 GTO Solutions By Flop, Turn, River, And Board Texture With 13x13 Action Grids And Hand EV On Smarter.Poker.',
+  applicationCategory: 'GameApplication',
+  applicationSubCategory: 'Poker',
+  trail: [['Hub', '/hub'], ['GTO Training', '/hub/training'], ['Solutions', '/hub/training/solutions']],
+  featureList: [
+    'Provenance-Complete PioSOLVER 3.8.0 V2 Strategy Artifacts',
+    'Flop, Turn, And River Street Filtering Across Cash HU, 6-Max Cash, And MTT ChipEV',
+    'Board Texture Filters: Monotone, Paired, Broadway, Low-Connected, And Ace-High',
+    'Interactive 13x13 GTO Action Frequency Matrix And Audited Hand-Class EV Overlay',
+    'One-Click Pro Spot Lab Deep Links And Study Group Pinning',
+  ],
+  faqs: SOLUTIONS_FAQS,
 });
 
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
@@ -985,8 +1010,8 @@ function SolutionsBrowserInner() {
           title and a description and no canonical at all, so a crawler had
           to guess which URL it was reading (AEO phase 3, 2026-09-17). */}
       <SEOHead
-        title="GTO Solutions Browser"
-        description="Browse Provenance-Complete PioSOLVER Flop Solutions On Smarter.Poker, With Audited Action Frequencies And Hand-Class Expected Values. The Baseline Every Training Drill Is Scored Against. Free To Read."
+        title="Free PioSOLVER GTO Solutions + Board Browser"
+        description="Browse Free Provenance-Complete PioSOLVER 3.8.0 GTO Solutions By Flop, Turn, River, And Board Texture With 13x13 Action Grids And Hand EV On Smarter.Poker."
         canonical="/hub/training/solutions"
         jsonLd={SOLUTIONS_SCHEMA}
       />
@@ -1080,7 +1105,7 @@ function SolutionsBrowserInner() {
               </button>
             ))}
             <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.08)' }} />
-            <div role="group" aria-label="Filter by Street" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div role="group" aria-label="Filter By Street" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ fontSize: 12, color: 'var(--sp-fg-dim)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>
                 Street:
               </span>
@@ -1181,7 +1206,7 @@ function SolutionsBrowserInner() {
               </span>
               <button
                 type="button"
-                aria-label="Filter by All positions"
+                aria-label="Filter By All Positions"
                 aria-pressed={!position}
                 onClick={() => {
                   setPosition('');
@@ -1334,7 +1359,7 @@ function SolutionsBrowserInner() {
                   }}
                 >
                   <button
-                    aria-label="Show all spots"
+                    aria-label="Show All Spots"
                     aria-pressed={!showBookmarksOnly}
                     onClick={() => setShowBookmarksOnly(false)}
                     style={{
@@ -1356,7 +1381,7 @@ function SolutionsBrowserInner() {
                     ALL SPOTS
                   </button>
                   <button
-                    aria-label="Show bookmarked spots only"
+                    aria-label="Show Bookmarked Spots Only"
                     aria-pressed={showBookmarksOnly}
                     onClick={() => {
                       if (!viewerSignedIn) {
@@ -1870,6 +1895,110 @@ function SolutionsBrowserInner() {
       {fetchError && <ErrorBanner message={fetchError} onRetry={() => { setFetchError(null); fetchSpots(); }} />}
       {bookmarkError && <ErrorBanner message={bookmarkError} onRetry={() => setBookmarkError(null)} />}
       <ConnectionToast />
+
+      <section
+        data-solutions-seo-guide="true"
+        aria-labelledby="solutions-methodology-title"
+        style={{
+          maxWidth: 1120,
+          margin: '24px auto 0',
+          padding: '24px 20px',
+          background: '#071321',
+          border: '1px solid rgba(56, 189, 248, 0.22)',
+          borderRadius: 8,
+          color: '#E4E6EB',
+          fontFamily: "'Inter', -apple-system, sans-serif",
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF', marginBottom: 6 }}>
+          Provenance-Complete Solver Methodology
+        </div>
+        <h2 id="solutions-methodology-title" style={{ margin: '0 0 12px', fontSize: 20, fontWeight: 800, color: '#e2e8f0' }}>
+          How Audited PioSOLVER 3.8.0 GTO Solutions And Board Texture Filters Work
+        </h2>
+        <p style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.65, color: '#94a3b8' }}>
+          The Smarter.Poker Solutions Library Opens Real PioSOLVER 3.8.0 Game-Tree Outputs To Every Poker Player For Free Without Subscription Walls Or Real-Money Gambling. Unlike Static Chart Packs That Hide Solve Assumptions Or Mix Unverified Approximations Into Study Feeds, Every Spot In This Browser Must Pass Strict V2 Provenance Validation Before Rendering. Each Artifact Carries A Verified Solver Version, Compute Node ID, Manifest Version, Audit Timestamp, Complete 13x13 Hand-Class Frequency Grid, And Finite Hand-Class Expected Value Map Measured In Big Blinds.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 18 }}>
+          <div style={{ padding: '14px 16px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.18)' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: '#38BDF8' }}>
+              Multi-Street Format &amp; Stack Coverage
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#94a3b8' }}>
+              Inspect Equilibrium Policies Across Heads-Up Cash At 40BB, 100BB, And 200BB Effective Stacks, 6-Max Cash At 100BB, And 6-Max MTT ChipEV At 10BB, 20BB, 40BB, And 100BB. Switch Effortlessly Across Flop, Turn, And River Decision Nodes By Hero Seat Position From UTG Through BTN, SB, And BB.
+            </p>
+          </div>
+          <div style={{ padding: '14px 16px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.18)' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: '#38BDF8' }}>
+              Board Texture &amp; Hand-Class Filtering
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#94a3b8' }}>
+              Isolate Specific Macro-Textures Including Monotone, Paired, Broadway, Low-Connected, And Ace-High Boards To Compare Continuation-Betting Frequencies And Check-Raise Thresholds. Lock Individual Hand Categories Such As Sets, Top Pair, Flush Draws, Or Air Inside The Classification Sidebar To See Exactly How Each Hand Bucket Splits Between Betting, Checking, Calling, And Folding.
+            </p>
+          </div>
+          <div style={{ padding: '14px 16px', borderRadius: 8, background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.18)' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: '#38BDF8' }}>
+              Hand-Class EV &amp; Spot Lab Workflow
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#94a3b8' }}>
+              Toggle Between The 13x13 Action Matrix, Audited Hand-Class Expected Value Overlay, And Summary Strategy Report. When You Find A High-Leverage Node, Launch It Directly Inside Pro Spot And Range Lab To Inspect Full 52-Card Runout Shifts, Or Bookmark And Pin The Scenario Hash To Your Study Group For Collaborative Review.
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 8, marginBottom: 18 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#E4E6EB' }}>
+            Frequently Asked Questions About GTO Solutions
+          </h3>
+          {SOLUTIONS_FAQS.map((faq) => (
+            <details
+              key={faq.question}
+              style={{
+                padding: '10px 14px',
+                borderRadius: 8,
+                background: '#0a1a2b',
+                border: '1px solid rgba(56, 189, 248, 0.18)',
+              }}
+            >
+              <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#E4E6EB' }}>
+                {faq.question}
+              </summary>
+              <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.6, color: '#94a3b8' }}>
+                {faq.answer}
+              </p>
+            </details>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Link
+            href="/hub/training/spot-lab"
+            style={{ padding: '8px 12px', borderRadius: 6, fontSize: 13, fontWeight: 700, textDecoration: 'none', background: 'rgba(0, 212, 255, 0.12)', border: '1px solid rgba(0, 212, 255, 0.35)', color: '#00D4FF' }}
+          >
+            Open Pro Spot &amp; Range Lab
+          </Link>
+          <Link
+            href="/hub/training/icm-calculator"
+            style={{ padding: '8px 12px', borderRadius: 6, fontSize: 13, fontWeight: 700, textDecoration: 'none', background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)', color: '#38BDF8' }}
+          >
+            Free ICM &amp; PKO Bounty Calculator
+          </Link>
+          <Link
+            href="/compare/best-free-gto-wizard-alternatives"
+            style={{ padding: '8px 12px', borderRadius: 6, fontSize: 13, fontWeight: 700, textDecoration: 'none', background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)', color: '#38BDF8' }}
+          >
+            Compare Free GTO Wizard Alternatives
+          </Link>
+          <Link
+            href="/compare/best-free-plo-trainers-and-calculators"
+            style={{ padding: '8px 12px', borderRadius: 6, fontSize: 13, fontWeight: 700, textDecoration: 'none', background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)', color: '#38BDF8' }}
+          >
+            Compare Free PLO Trainers &amp; Calculators
+          </Link>
+        </div>
+      </section>
+
       {/* Server rendered: measured on production this page returned
           only chrome to a crawler (AEO phase 3, 2026-09-17). */}
       <HubPageSummary page="training-solutions" />
