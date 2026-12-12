@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Volume2 } from 'lucide-react';
+import { Headphones, Pause, Volume2 } from 'lucide-react';
 import styles from './LessonVoice.module.css';
 import {
   cachedVoiceManifest,
@@ -573,8 +573,9 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
         <button type="button" data-training-raw-control="true" className={styles.option} aria-label={ui.speed + ' ' + rate + 'x'} onClick={cycleRate}>
           {rate + 'x'}
         </button>
-        <button type="button" data-training-raw-control="true" className={styles.option} aria-pressed={commuteMode} onClick={toggleCommuteMode}>
-          {ui.commute}
+        <button type="button" data-training-raw-control="true" className={styles.option + ' ' + styles.commute} aria-pressed={commuteMode} title={ui.commute} onClick={toggleCommuteMode}>
+          <Headphones size={17} aria-hidden="true" />
+          <span className={styles.commuteLabel}>{ui.commute}</span>
         </button>
       </div>
       <div className={styles.track} aria-hidden="true">

@@ -239,7 +239,7 @@ const flush = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.
 
 function loadBar() {
   return compile('src/components/training/academy/LessonVoiceBar.jsx', (name) => {
-    if (name === 'lucide-react') return { Pause: () => null, Volume2: () => null };
+    if (name === 'lucide-react') return { Headphones: () => null, Pause: () => null, Volume2: () => null };
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, k) => (k === '__esModule' ? false : String(k)) });
     if (name.endsWith('/lessonVoice.mjs')) return voice;
     if (name.endsWith('/academyMediaCoordinator.mjs')) return coordinatorModule;

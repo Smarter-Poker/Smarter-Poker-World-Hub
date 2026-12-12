@@ -382,7 +382,7 @@ test('LessonVoiceBar wires exact timings, Wake Lock, Commute Mode, and Media Ses
 
   const localCoordinator = coordinatorModule.createMediaCoordinator({ win, nav });
   const { default: LessonVoiceBar } = compile('src/components/training/academy/LessonVoiceBar.jsx', (name) => {
-    if (name === 'lucide-react') return { Pause: () => null, Volume2: () => null };
+    if (name === 'lucide-react') return { Headphones: () => null, Pause: () => null, Volume2: () => null };
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, k) => (k === '__esModule' ? false : String(k)) });
     if (name.endsWith('/lessonVoice.mjs')) return voice;
     if (name.endsWith('/academyMediaCoordinator.mjs')) return { ...coordinatorModule, academyMediaCoordinator: () => localCoordinator };
@@ -646,6 +646,10 @@ test('LessonCanvas and [courseId].js defer non-initial modules without loosening
   assert.doesNotMatch(canvas, /^import [^;]*studyNotesSync/m);
   assert.match(canvas, /const AcademyLessonVideoPlayer = dynamic\(\(\) => import\('\.\/AcademyLessonVideoPlayer'\), \{ ssr: false \}\)/);
   assert.match(canvas, /import\('\.\.\/\.\.\/\.\.\/lib\/academy\/studyNotesSync'\)/);
+  // LessonVoiceBar stays compact single-row on narrow phones (320px-479px) so it never pushes visuals below the fold
+  const voiceCss = read('src/components/training/academy/LessonVoice.module.css');
+  assert.match(voiceCss, /@media \(max-width: 479px\)/);
+  assert.match(voiceCss, /\.commuteLabel\s*\{/);
   // LessonVoiceBar receives exact prev/next page navigation props from LessonCanvas
   assert.match(canvas, /onPrevPage=\{prevDisabled \? null : goPrev\}/);
   assert.match(canvas, /onNextPage=\{nextDisabled \? null : goNext\}/);

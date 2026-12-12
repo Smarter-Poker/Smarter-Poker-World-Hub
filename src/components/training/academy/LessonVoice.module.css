@@ -30,16 +30,49 @@
   cursor: pointer;
 }
 .controls .listen {
-  flex: 1 1 128px;
+  flex: 1 1 112px;
   max-width: 220px;
   border-color: #70cfff;
   color: #f4f8ff;
   background: linear-gradient(#1981ec, #0c55c0 26%, #07377e 76%, #125bba);
 }
+.controls .commute {
+  gap: 6px;
+}
 .controls button[aria-pressed='true'].option {
   border-color: #86daff;
   color: #f4f8ff;
   background: #0b3a66;
+}
+/* Keep all four resting voice controls on a single 44px row on narrow phones
+   (320px-479px) so the voice bar never wraps and pushes lesson visuals below
+   the mobile fold, while preserving the Commute button's accessible name. */
+@media (max-width: 479px) {
+  .controls {
+    gap: 4px;
+  }
+  .controls button {
+    gap: 5px;
+    padding: 0 8px;
+    font-size: .82rem;
+  }
+  .controls .listen {
+    flex: 1 1 84px;
+  }
+  .controls .commute {
+    padding: 0 10px;
+  }
+  .commuteLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 }
 .controls button:focus-visible { outline: 3px solid #97e1ff; outline-offset: 2px; }
 .track {
