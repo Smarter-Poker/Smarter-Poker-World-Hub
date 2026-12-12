@@ -98,6 +98,7 @@ import AcademyDiamondRewardsCard from '../../../../src/components/training/acade
 import AcademySeoGeoAeoSection from '../../../../src/components/training/academy/AcademySeoGeoAeoSection';
 import { cardAccessibleName } from '../../../../src/components/training/academy/cardAccessibleName.mjs';
 import { academyScrollBehavior } from '../../../../src/components/training/academy/reducedMotion.mjs';
+import { getTrainingBridgeForPhase } from '../../../../src/lib/academy/trainingBridge.mjs';
 
 const AcademyHeroInstantHook = dynamic(
   () => import('../../../../src/components/training/academy/AcademyHeroInstantHook'),
@@ -1430,7 +1431,10 @@ function AcademyForReader({
               <AcademyFirstSeatCard graduated={Boolean(progress?.enrollment?.graduatedAt)} limits={progress?.playLimits || null} goalTrack={goalTrackId} certificate={certificate} />
               <AcademyCourseDesk lang={courseLang} signupWelcome={router.query.welcome === 'signup'} continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
-                highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
+                highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder}
+                userId={authUser?.id || null} completedLessonIds={progress?.completedLessonIds || []} quizScores={bestScores}
+                graduated={Boolean(progress?.enrollment?.graduatedAt)} placementCompleted={Boolean(progress?.enrollment?.placementCompleted || progress?.placementTest?.taken)}
+                onGuestCarryoverClaimed={() => { if (authUser?.id) loadProgress(authUser); }} />
               {authUser?.id && progress?.placementTest?.eligible && <AcademyPlacementOffer />}
               {authUser?.id && progress?.enrollment?.graduatedAt && progress?.playLimits && (
                 <AcademyWidgetErrorBoundary label="First Week At The Tables">
@@ -1527,6 +1531,9 @@ function AcademyForReader({
                 <ChapterEntry href={courseOrder.canTakeAssessment(selectedPhase.examId) ? `/hub/training/academy/exam/${selectedPhase.examId}` : null} className="sd-button">
                   {bestScores[selectedPhase.examId]?.passed ? 'Review' : 'Take'} Chapter {selectedPhase.number} Quiz
                 </ChapterEntry>
+                <Link href={getTrainingBridgeForPhase(selectedPhase.id).drillHref} prefetch={false} className="sd-button">
+                  {getTrainingBridgeForPhase(selectedPhase.id).drillLabel}
+                </Link>
                 <button type="button" className="sd-button" disabled={Boolean(savingOfflinePhaseId)}
                   onClick={() => handleSavePhaseOffline(selectedPhase.id, selectedPhase.number)}>
                   <Download size={16} aria-hidden="true" />

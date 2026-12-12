@@ -216,3 +216,60 @@
 }
 
 .courseLessons [aria-disabled='true'] { color: var(--sd-silver); }
+
+.carryoverBanner, .fastTrack, .chapterBridge {
+  box-sizing: border-box;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(16, 37, 54, 0.94), rgba(6, 16, 31, 0.96));
+  border: 1px solid rgba(92, 188, 255, 0.45);
+}
+.carryoverCopy { display: grid; gap: 4px; min-width: 0; }
+.carryoverTitle { margin: 0; color: var(--sd-text); font-size: 15px; font-weight: 800; line-height: 1.35; }
+.carryoverDetail { margin: 0; color: var(--sd-silver); font-size: 13px; line-height: 1.45; }
+.carryoverSaved {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(12, 85, 192, 0.24);
+  border: 1px solid rgba(158, 227, 255, 0.55);
+  color: #e6f4ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.carryoverActions, .fastTrackActions, .chapterBridgeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.carryoverActions > :is(a, button),
+.fastTrackActions > :is(a, button),
+.chapterBridgeActions > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+.fastTrackTitle {
+  margin: 0;
+  color: var(--sd-text);
+  font: 750 clamp(1.15rem, 4.2vw, 1.45rem)/1.2 var(--font-inter, Inter), system-ui, sans-serif;
+}
+.chapterBridge {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.chapterBridgeText { display: grid; gap: 2px; min-width: 0; }
+.chapterBridgeText strong { color: var(--sd-text); font-size: 15px; }
+.chapterBridgeKicker { color: var(--sd-ice); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
