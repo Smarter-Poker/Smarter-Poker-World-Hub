@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import TriviaCardText from '../TriviaCardText';
+import DeterministicPotOddsBar from '../DeterministicPotOddsBar';
+import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
+import { toTitleCase } from '../../../lib/trivia/titleCase';
 import RoundQuestionRecap from './RoundQuestionRecap';
 import {
     buildLiveDeckModel,
@@ -237,6 +241,61 @@ export function ShotClockRing({ secondsLeft, totalSeconds = 20 }) {
             <span key={known ? secondsLeft : 'sync'} className="tt-shot__value" aria-hidden="true">
                 {known ? secondsLeft : '--'}
             </span>
+        </div>
+    );
+}
+
+/**
+ * Reusable live tournament question deck surface with crisp vector playing
+ * cards (<TriviaCardText cardStyle="mini" />), automatic <DeterministicPotOddsBar />
+ * when pot-odds/equity spots appear, and unified 1-4 + M mute keyboard shortcuts.
+ */
+export function TournamentQuestionStage({
+    question = null,
+    selectedIndex = null,
+    disabled = false,
+    feedback = null,
+    onSelect = null,
+    keyboardEnabled = true,
+}) {
+    const options = Array.isArray(question?.options) ? question.options : [];
+    const questionText = typeof question?.question === 'string'
+        ? question.question
+        : typeof question?.questionText === 'string'
+            ? question.questionText
+            : '';
+
+    useTriviaKeyboardControls({
+        enabled: Boolean(keyboardEnabled && question && options.length > 0),
+        optionCount: options.length,
+        canSelect: Boolean(keyboardEnabled && !disabled && selectedIndex === null && typeof onSelect === 'function'),
+        canAdvance: false,
+        onSelectOption: onSelect,
+    });
+
+    if (!question) return null;
+
+    return (
+        <div className="tt-live-question-deck" data-tournament-live-question="true">
+            <h2 className="tt-question" data-copy-protected="true" style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
+                <TriviaCardText text={questionText} formatText={toTitleCase} cardStyle="mini" />
+            </h2>
+            <DeterministicPotOddsBar questionText={questionText} explanation={question?.explanation || ''} />
+            <div className="tt-options" role="group" aria-label="Tournament Answer Options">
+                {options.map((optionText, index) => (
+                    <button
+                        key={`${question.id || 'q'}-${index}`}
+                        type="button"
+                        className={`tt-option${feedback && feedback.index === index ? ` tt-option--${feedback.state}` : ''}`}
+                        data-selected={selectedIndex === index ? 'true' : 'false'}
+                        disabled={disabled || selectedIndex !== null}
+                        onClick={() => onSelect?.(index)}
+                    >
+                        <span>{String.fromCharCode(65 + index)}.</span>{' '}
+                        <span><TriviaCardText text={String(optionText || '')} formatText={toTitleCase} cardStyle="mini" /></span>
+                    </button>
+                ))}
+            </div>
         </div>
     );
 }

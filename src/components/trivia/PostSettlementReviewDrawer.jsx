@@ -20,6 +20,138 @@ import { toTitleCase } from '../../lib/trivia/titleCase';
 import { buildPvpCategoryBreakdown } from './pvp/pvpModel.mjs';
 import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
 
+function wrapCanvasLines(ctx, text, maxWidth, maxLines = 10) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    const lines = [];
+    let current = words[0];
+    for (let i = 1; i < words.length; i += 1) {
+        const next = `${current} ${words[i]}`;
+        if (ctx.measureText(next).width <= maxWidth) {
+            current = next;
+        } else {
+            lines.push(current);
+            current = words[i];
+            if (lines.length >= maxLines - 1) break;
+        }
+    }
+    if (current && lines.length < maxLines) {
+        lines.push(current);
+    }
+    return lines;
+}
+
+/**
+ * Render and download a crisp 1080x1920 spoiler-free 9:16 Poker Spot PNG card.
+ * Never reveals correctIndex, user's selectedIndex, or explanation.
+ */
+async function downloadSpoilerFreeSpotCardPng(item, categoryLabel = 'Poker Trivia') {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    const width = 1080;
+    const height = 1920;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+
+    // #SMARTERDESIGN deep ink-navy background
+    ctx.fillStyle = '#040d18';
+    ctx.fillRect(0, 0, width, height);
+
+    // Outer steel-blue frame
+    ctx.strokeStyle = '#86daff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(48, 48, width - 96, height - 96);
+
+    // Inner panel card
+    ctx.fillStyle = '#0a1829';
+    ctx.fillRect(80, 120, width - 160, height - 240);
+    ctx.strokeStyle = '#445e77';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(80, 120, width - 160, height - 240);
+
+    // Brand header
+    ctx.fillStyle = '#86daff';
+    ctx.font = '700 34px system-ui, -apple-system, sans-serif';
+    ctx.fillText('SMARTER.POKER  |  POKER TRIVIA SPOT', 130, 210);
+
+    // Category pill
+    ctx.fillStyle = '#0c4ea9';
+    ctx.fillRect(130, 250, 440, 62);
+    ctx.strokeStyle = '#86daff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(130, 250, 440, 62);
+    ctx.fillStyle = '#f2f7ff';
+    ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+    ctx.fillText(String(categoryLabel || 'Poker Trivia').slice(0, 26), 156, 291);
+
+    // Question copy (spoiler-free)
+    ctx.fillStyle = '#f2f7ff';
+    ctx.font = '700 44px system-ui, -apple-system, sans-serif';
+    const qLines = wrapCanvasLines(ctx, item?.question || '', width - 260, 10);
+    let cursorY = 400;
+    for (const line of qLines) {
+        ctx.fillText(line, 130, cursorY);
+        cursorY += 58;
+    }
+
+    // Divider
+    cursorY = Math.max(cursorY + 30, 860);
+    ctx.strokeStyle = '#243951';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(130, cursorY);
+    ctx.lineTo(width - 130, cursorY);
+    ctx.stroke();
+
+    // Options A-D (strictly spoiler-free)
+    cursorY += 56;
+    const options = Array.isArray(item?.options) ? item.options.slice(0, 4) : [];
+    options.forEach((optText, idx) => {
+        const boxTop = cursorY;
+        const optLines = wrapCanvasLines(ctx, `${String.fromCharCode(65 + idx)}.  ${optText}`, width - 300, 3);
+        const boxHeight = Math.max(106, optLines.length * 46 + 44);
+        ctx.fillStyle = '#040d18';
+        ctx.fillRect(130, boxTop, width - 260, boxHeight);
+        ctx.strokeStyle = '#445e77';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(130, boxTop, width - 260, boxHeight);
+
+        ctx.fillStyle = '#bdd0e2';
+        ctx.font = '600 32px system-ui, -apple-system, sans-serif';
+        let lineY = boxTop + 56;
+        for (const line of optLines) {
+            ctx.fillText(line, 162, lineY);
+            lineY += 44;
+        }
+        cursorY += boxHeight + 24;
+    });
+
+    // Footer CTA
+    ctx.fillStyle = '#4ade80';
+    ctx.font = '700 34px system-ui, -apple-system, sans-serif';
+    ctx.fillText("What's Your Play?  smarter.poker/hub/trivia", 130, height - 175);
+
+    const blob = await new Promise((resolve) => {
+        if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob((out) => resolve(out || null), 'image/png');
+        } else {
+            resolve(null);
+        }
+    });
+    if (!blob) return false;
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `smarter-poker-spot-card-q${item?.position || 1}.png`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1500);
+    return true;
+}
+
 export default function PostSettlementReviewDrawer({
     open,
     onClose,
@@ -33,10 +165,13 @@ export default function PostSettlementReviewDrawer({
     const [review, setReview] = useState(null);
     const [bookmarks, setBookmarks] = useState([]);
     const [copiedSpotId, setCopiedSpotId] = useState('');
+    const [savedSpotCardId, setSavedSpotCardId] = useState('');
+    const [communitySplits, setCommunitySplits] = useState({});
     const [filterMode, setFilterMode] = useState('all');
     const requestIdRef = useRef(0);
     const activeControllerRef = useRef(null);
     const copiedSpotTimerRef = useRef(null);
+    const savedSpotCardTimerRef = useRef(null);
 
     useEffect(() => {
         if (!user?.id || !open) {
@@ -71,6 +206,8 @@ export default function PostSettlementReviewDrawer({
         activeControllerRef.current?.abort();
         activeControllerRef.current = null;
         requestIdRef.current += 1;
+        setCommunitySplits({});
+        setSavedSpotCardId('');
         setReview(null);
         setError('');
         setLockedMessage('');
@@ -84,6 +221,10 @@ export default function PostSettlementReviewDrawer({
         if (copiedSpotTimerRef.current) {
             window.clearTimeout(copiedSpotTimerRef.current);
             copiedSpotTimerRef.current = null;
+        }
+        if (savedSpotCardTimerRef.current) {
+            window.clearTimeout(savedSpotCardTimerRef.current);
+            savedSpotCardTimerRef.current = null;
         }
     }, []);
 
@@ -146,6 +287,50 @@ export default function PostSettlementReviewDrawer({
     }, [open, sessionId, triggerLoadReview]);
 
     const items = Array.isArray(review?.items) ? review.items : [];
+
+    // Batch-fetch live community answer splits for reviewed questions (chunked <=25), fail-open silent.
+    useEffect(() => {
+        if (!open || items.length === 0) {
+            setCommunitySplits({});
+            return undefined;
+        }
+        const validIds = Array.from(new Set(
+            items
+                .map((it) => (typeof it?.questionId === 'string' ? it.questionId.trim().toLowerCase() : ''))
+                .filter((id) => isValidTriviaUuid(id)),
+        ));
+        if (validIds.length === 0) {
+            setCommunitySplits({});
+            return undefined;
+        }
+        const controller = new AbortController();
+        const chunks = [];
+        for (let i = 0; i < validIds.length; i += 25) {
+            chunks.push(validIds.slice(i, i + 25));
+        }
+        Promise.all(
+            chunks.map((chunk) =>
+                fetch(`/api/trivia/community-split?ids=${encodeURIComponent(chunk.join(','))}`, {
+                    method: 'GET',
+                    signal: controller.signal,
+                })
+                    .then((resp) => (resp.ok ? resp.json() : null))
+                    .catch(() => null),
+            ),
+        ).then((payloads) => {
+            if (controller.signal.aborted) return;
+            const merged = {};
+            for (const payload of payloads) {
+                if (payload?.ok === true && payload.splits && typeof payload.splits === 'object') {
+                    Object.assign(merged, payload.splits);
+                }
+            }
+            setCommunitySplits(merged);
+        }).catch(() => {
+            // Fail-open silent.
+        });
+        return () => controller.abort();
+    }, [items, open]);
     const categoryBreakdown = useMemo(() => buildPvpCategoryBreakdown(items), [items]);
     const weakestCategory = categoryBreakdown[0] || null;
     const missedCount = useMemo(
@@ -306,6 +491,11 @@ export default function PostSettlementReviewDrawer({
                                     Spoiler-Free Poker Spot Copied To Clipboard.
                                 </p>
                             ) : null}
+                            {savedSpotCardId ? (
+                                <p role="status" aria-live="polite" className="tc-ink--cyan" style={{ margin: 0, fontSize: '12px', fontWeight: 700 }}>
+                                    Spoiler-Free 9:16 Spot Card Saved As PNG.
+                                </p>
+                            ) : null}
                             {visibleItems.map((item) => {
                                 const spot = item.trainingSpot || resolveTrainingSpotForCategory(item.category);
                                 const gtoSpot = getTrainingSpotForCategory(item.category) || spot;
@@ -314,6 +504,9 @@ export default function PostSettlementReviewDrawer({
                                     : spot.href;
                                 const statusInk = item.wasSkipped ? 'muted' : item.wasCorrect ? 'green' : 'red';
                                 const statusLabel = item.wasSkipped ? 'Skipped' : item.wasCorrect ? 'Correct' : 'Missed';
+                                const splitKey = typeof item.questionId === 'string' ? item.questionId.trim().toLowerCase() : '';
+                                const communitySplit = splitKey ? communitySplits[splitKey] : null;
+                                const showCommunitySplit = Boolean(communitySplit && Number(communitySplit.totalAnswers) >= 25);
                                 return (
                                     <article
                                         key={item.questionId || item.position}
@@ -327,11 +520,29 @@ export default function PostSettlementReviewDrawer({
                                             gap: '8px',
                                         }}
                                     >
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                                             <span className="tc-label">
                                                 Question {item.position} {item.category ? `| ${toTitleCase(String(item.category).replace(/_/g, ' '))}` : ''}
                                             </span>
-                                            <strong className={`tc-ink--${statusInk}`}>{statusLabel}</strong>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                {showCommunitySplit ? (
+                                                    <span
+                                                        data-community-split-pill="true"
+                                                        className="tc-ink--cyan"
+                                                        style={{
+                                                            fontSize: '12px',
+                                                            fontWeight: 700,
+                                                            padding: '2px 8px',
+                                                            borderRadius: '999px',
+                                                            border: '1px solid #445e77',
+                                                            background: '#040d18',
+                                                        }}
+                                                    >
+                                                        {`Field: ${Math.round(Number(communitySplit.correctPct) || 0)}% Correct`}
+                                                    </span>
+                                                ) : null}
+                                                <strong className={`tc-ink--${statusInk}`}>{statusLabel}</strong>
+                                            </div>
                                         </div>
                                         <p style={{ margin: 0, color: '#f4f7fb', fontWeight: 600 }}>
                                             <TriviaCardText text={item.question || ''} cardStyle="mini" />
@@ -399,42 +610,71 @@ export default function PostSettlementReviewDrawer({
                                                     </button>
                                                 ) : null}
                                                 {Array.isArray(item.options) && item.options.length >= 2 ? (
-                                                    <button
-                                                        type="button"
-                                                        className="tc-word tc-ink--blue"
-                                                        data-share-poker-spot="true"
-                                                        onClick={async () => {
-                                                            const text = buildSpoilerFreeSpotShareText({
-                                                                question: item.question,
-                                                                options: item.options,
-                                                                categoryLabel: spot.categoryLabel || 'Poker Trivia',
-                                                            });
-                                                            if (!text) return;
-                                                            try {
-                                                                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                                                                    await navigator.clipboard.writeText(text);
-                                                                    setCopiedSpotId(item.questionId || String(item.position ?? ''));
-                                                                    if (copiedSpotTimerRef.current) window.clearTimeout(copiedSpotTimerRef.current);
-                                                                    copiedSpotTimerRef.current = window.setTimeout(() => {
-                                                                        copiedSpotTimerRef.current = null;
-                                                                        setCopiedSpotId('');
-                                                                    }, 2200);
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            className="tc-word tc-ink--blue"
+                                                            data-share-poker-spot="true"
+                                                            onClick={async () => {
+                                                                const text = buildSpoilerFreeSpotShareText({
+                                                                    question: item.question,
+                                                                    options: item.options,
+                                                                    categoryLabel: spot.categoryLabel || 'Poker Trivia',
+                                                                });
+                                                                if (!text) return;
+                                                                try {
+                                                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                                        await navigator.clipboard.writeText(text);
+                                                                        setCopiedSpotId(item.questionId || String(item.position ?? ''));
+                                                                        if (copiedSpotTimerRef.current) window.clearTimeout(copiedSpotTimerRef.current);
+                                                                        copiedSpotTimerRef.current = window.setTimeout(() => {
+                                                                            copiedSpotTimerRef.current = null;
+                                                                            setCopiedSpotId('');
+                                                                        }, 2200);
+                                                                    }
+                                                                } catch (_err) {
+                                                                    setCopiedSpotId('');
                                                                 }
-                                                            } catch (_err) {
-                                                                setCopiedSpotId('');
-                                                            }
-                                                        }}
-                                                        style={{
-                                                            minHeight: '44px',
-                                                            padding: '0 10px',
-                                                            border: '1px solid #445e77',
-                                                            borderRadius: '6px',
-                                                            background: '#040d18',
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
-                                                    </button>
+                                                            }}
+                                                            style={{
+                                                                minHeight: '44px',
+                                                                padding: '0 10px',
+                                                                border: '1px solid #445e77',
+                                                                borderRadius: '6px',
+                                                                background: '#040d18',
+                                                                cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="tc-word tc-ink--cyan"
+                                                            data-save-spot-card="true"
+                                                            onClick={async () => {
+                                                                const saved = await downloadSpoilerFreeSpotCardPng(item, spot.categoryLabel || 'Poker Trivia');
+                                                                if (saved) {
+                                                                    const keyId = item.questionId || String(item.position ?? '');
+                                                                    setSavedSpotCardId(keyId);
+                                                                    if (savedSpotCardTimerRef.current) window.clearTimeout(savedSpotCardTimerRef.current);
+                                                                    savedSpotCardTimerRef.current = window.setTimeout(() => {
+                                                                        savedSpotCardTimerRef.current = null;
+                                                                        setSavedSpotCardId('');
+                                                                    }, 2400);
+                                                                }
+                                                            }}
+                                                            style={{
+                                                                minHeight: '44px',
+                                                                padding: '0 10px',
+                                                                border: '1px solid #445e77',
+                                                                borderRadius: '6px',
+                                                                background: '#040d18',
+                                                                cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            {savedSpotCardId === (item.questionId || String(item.position ?? '')) ? 'Spot Card Saved' : 'Save 9:16 Spot Card'}
+                                                        </button>
+                                                    </>
                                                 ) : null}
                                                 {user?.id && isValidTriviaUuid(item.questionId) ? (
                                                     <ReportQuestionButton

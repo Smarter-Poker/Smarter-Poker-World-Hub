@@ -76,21 +76,21 @@ test('WAVE G LAW 1: Edge-caching SSR headers + polling jitter + shared solo sess
     assert.match(read('pages/hub/trivia/mixed.js'), /useTriviaSessionShell/);
 });
 
-test('WAVE G LAW 2: 30 SEO quizzes (150 balanced questions), embed widget, and RSS/JSON syndication feeds', async () => {
+test('WAVE G LAW 2: 32 SEO quizzes (160 balanced questions), embed widget, and RSS/JSON syndication feeds', async () => {
     const topics = listPublicQuizTopics();
-    assert.equal(topics.length, 30);
+    assert.equal(topics.length, 32);
     const allQuestions = topics.flatMap((t) => t.questions);
-    assert.equal(allQuestions.length, 150);
+    assert.equal(allQuestions.length, 160);
     const batchLint = lintTriviaQuestionBatch(allQuestions);
-    assert.equal(batchLint.errorCount, 0, 'all 150 public SEO quiz questions must have zero hard linter errors');
-    assert.deepEqual(batchLint.slotCounts, [38, 38, 37, 37]);
+    assert.equal(batchLint.errorCount, 0, 'all 160 public SEO quiz questions must have zero hard linter errors');
+    assert.deepEqual(batchLint.slotCounts, [40, 40, 40, 40]);
     assert.equal(getPublicQuizTopic('icm-bubble-basics').questions[0].correctIndex, 0);
 
     // JSON & RSS feed builders produce valid payloads and routes enforce rate-limit & edge cache headers
     const jsonFeed = buildQuizFeedJson(topics);
-    assert.equal(jsonFeed.totalTopics, 30);
+    assert.equal(jsonFeed.totalTopics, 32);
     assert.ok(jsonFeed.featuredToday?.slug);
-    assert.equal(jsonFeed.items.length, 30);
+    assert.equal(jsonFeed.items.length, 32);
     assert.match(jsonFeed.items[0].embedUrl, /^https:\/\/smarter\.poker\/embed\/trivia-quiz\//);
 
     const rssXml = buildQuizFeedRssXml(topics);

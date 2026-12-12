@@ -14,7 +14,61 @@ import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 
 const MAX_PLAYER_OPTIONS = [16, 32, 64, 128, 256];
 const QUESTION_COUNT_OPTIONS = [10, 20];
+const SCHEDULE_RECURRENCE_OPTIONS = [
+    { id: 'one_time', label: 'One-Time' },
+    { id: 'weekly', label: 'Weekly' },
+];
 const CLUB_NIGHTS_POLL_BASE_MS = 12_000;
+
+function isWeeklyClubNight(item) {
+    if (!item) return false;
+    if (item.recurrence === 'weekly') return true;
+    return /\bweekly\b/i.test(String(item.title || ''));
+}
+
+function aggregateSeasonStandings(enrichedItems) {
+    const byPlayer = new Map();
+    for (const item of enrichedItems || []) {
+        if (!item || item.status !== 'settled') continue;
+        const rows = Array.isArray(item.standings) && item.standings.length > 0
+            ? item.standings
+            : (item.champion ? [{ ...item.champion, rank: 1, isChampion: true }] : []);
+        for (const row of rows) {
+            const pid = String(row?.userId || row?.playerId || row?.displayName || '').trim();
+            if (!pid) continue;
+            const prev = byPlayer.get(pid) || {
+                playerId: pid,
+                displayName: row.displayName || 'Club Member',
+                totalPoints: 0,
+                totalCorrect: 0,
+                eventsPlayed: 0,
+                wins: 0,
+                bestScore: 0,
+            };
+            const pts = Math.max(0, Math.round(Number(row?.score) || 0));
+            const correct = Math.max(0, Math.round(Number(row?.correctCount) || 0));
+            const isWin = row?.isChampion === true || Number(row?.rank) === 1;
+            prev.totalPoints += pts;
+            prev.totalCorrect += correct;
+            prev.eventsPlayed += 1;
+            if (isWin) prev.wins += 1;
+            if (pts > prev.bestScore) prev.bestScore = pts;
+            if (row?.displayName) prev.displayName = row.displayName;
+            byPlayer.set(pid, prev);
+        }
+    }
+    return Array.from(byPlayer.values())
+        .map((entry) => ({
+            ...entry,
+            avgPoints: entry.eventsPlayed > 0 ? Math.round(entry.totalPoints / entry.eventsPlayed) : 0,
+        }))
+        .sort((a, b) => (
+            b.totalPoints - a.totalPoints
+            || b.wins - a.wins
+            || b.bestScore - a.bestScore
+            || a.displayName.localeCompare(b.displayName)
+        ));
+}
 
 function dateToLocalInputValue(date) {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
@@ -146,6 +200,7 @@ export default function ClubTriviaNightsPanel({
     const [scheduledStartLocal, setScheduledStartLocal] = useState(() => defaultStartLocalValue());
     const [maxPlayers, setMaxPlayers] = useState(64);
     const [questionCount, setQuestionCount] = useState(10);
+    const [scheduleRecurrence, setScheduleRecurrence] = useState('one_time');
 
     // Active in-panel server-graded question runner state
     const [activeRun, setActiveRun] = useState(null);
@@ -203,8 +258,8 @@ export default function ClubTriviaNightsPanel({
         [clubs, invitedClubCode],
     );
 
-    const allTimeStandings = useMemo(() => {
-        const enriched = items.map((item) => {
+    const enrichedItemsForStandings = useMemo(
+        () => items.map((item) => {
             const cached = settledResultsById[item.id];
             if (!cached) return item;
             return {
@@ -212,9 +267,59 @@ export default function ClubTriviaNightsPanel({
                 standings: Array.isArray(cached.standings) ? cached.standings : item.standings,
                 champion: cached.champion || item.champion,
             };
+        }),
+        [items, settledResultsById],
+    );
+
+    const allTimeStandings = useMemo(
+        () => aggregateClubAllTimeStandings(enrichedItemsForStandings),
+        [enrichedItemsForStandings],
+    );
+
+    const seasonStandings = useMemo(
+        () => aggregateSeasonStandings(enrichedItemsForStandings),
+        [enrichedItemsForStandings],
+    );
+
+    // Hydrate settled standings in background when Season Standings tab is opened.
+    useEffect(() => {
+        if (!signedIn || subTab !== 'season') return undefined;
+        const missingIds = items
+            .filter((item) => item?.status === 'settled' && !settledResultsById[item.id] && (!Array.isArray(item.standings) || item.standings.length === 0))
+            .map((item) => item.id)
+            .slice(0, 6);
+        if (missingIds.length === 0) return undefined;
+        const controller = new AbortController();
+        Promise.all(
+            missingIds.map((tid) =>
+                authedFetch(`/api/trivia/club-nights?tournamentId=${encodeURIComponent(tid)}&view=results`, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    signal: controller.signal,
+                })
+                    .then((resp) => (resp.ok ? resp.json() : null))
+                    .then((payload) => (payload?.success === true && Array.isArray(payload.standings) ? { tid, payload } : null))
+                    .catch(() => null),
+            ),
+        ).then((results) => {
+            if (controller.signal.aborted) return;
+            const updates = {};
+            for (const entry of results) {
+                if (entry?.tid && entry?.payload) {
+                    updates[entry.tid] = {
+                        standings: entry.payload.standings,
+                        champion: entry.payload.champion || null,
+                    };
+                }
+            }
+            if (Object.keys(updates).length > 0) {
+                setSettledResultsById((prev) => ({ ...prev, ...updates }));
+            }
+        }).catch(() => {
+            // Non-blocking background hydration.
         });
-        return aggregateClubAllTimeStandings(enriched);
-    }, [items, settledResultsById]);
+        return () => controller.abort();
+    }, [items, settledResultsById, signedIn, subTab]);
 
     const handleScheduleNextWeek = useCallback((night) => {
         if (!night) return;
@@ -231,6 +336,7 @@ export default function ClubTriviaNightsPanel({
         if (MAX_PLAYER_OPTIONS.includes(Number(night.maxPlayers))) {
             setMaxPlayers(Number(night.maxPlayers));
         }
+        setScheduleRecurrence('weekly');
         setSubTab('events');
         setShowCreateForm(true);
         setError('');
@@ -582,6 +688,9 @@ export default function ClubTriviaNightsPanel({
             setError('Choose A Valid Start Date And Time.');
             return;
         }
+        const finalTitle = scheduleRecurrence === 'weekly' && !/\bweekly\b/i.test(trimmedTitle)
+            ? `${trimmedTitle} (Weekly)`.slice(0, 80)
+            : trimmedTitle;
         setBusyKey('create');
         setError('');
         setNotice('');
@@ -591,11 +700,12 @@ export default function ClubTriviaNightsPanel({
                 body: JSON.stringify({
                     action: 'create',
                     clubId,
-                    title: trimmedTitle,
+                    title: finalTitle,
                     scheduledStartAt: new Date(parsedMs).toISOString(),
                     entryFee: 0,
                     maxPlayers: Number(maxPlayers),
                     questionCount: Number(questionCount),
+                    recurrence: scheduleRecurrence,
                 }),
             });
             const payload = await response.json().catch(() => ({}));
@@ -605,6 +715,7 @@ export default function ClubTriviaNightsPanel({
             const createdCode = payload?.tournament?.inviteCode || '';
             setTitle('');
             setScheduledStartLocal(defaultStartLocalValue());
+            setScheduleRecurrence('one_time');
             setShowCreateForm(false);
             setNotice(
                 createdCode
@@ -1071,6 +1182,89 @@ export default function ClubTriviaNightsPanel({
                     >
                         Club Standings
                     </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={subTab === 'season'}
+                        data-club-season-standings-tab="true"
+                        className={`sd-button${subTab === 'season' ? ' sd-primary' : ''}`}
+                        onClick={() => setSubTab('season')}
+                        style={{
+                            minHeight: '44px',
+                            minWidth: '44px',
+                            padding: '8px 14px',
+                            borderRadius: '8px',
+                            fontSize: '13px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: subTab === 'season'
+                                ? '1px solid #86daff'
+                                : '1px solid rgba(148, 163, 184, 0.35)',
+                            background: subTab === 'season'
+                                ? 'rgba(12, 85, 192, 0.32)'
+                                : 'rgba(10, 18, 32, 0.72)',
+                            color: subTab === 'season' ? '#86daff' : '#e2e8f0',
+                        }}
+                    >
+                        Season Standings
+                    </button>
+                </div>
+            ) : null}
+
+            {signedIn && !loading && subTab === 'season' ? (
+                <div
+                    role="tabpanel"
+                    aria-label="Club Season Standings"
+                    data-club-season-standings-board="true"
+                    style={PANEL_BOX_STYLE}
+                >
+                    <div className="tt-section-head">
+                        <strong className="tc-ink--blue">Season Standings</strong>
+                        <span className="tc-ink--silver" style={{ fontSize: '13px' }}>
+                            Cumulative Points Across Completed Club Nights
+                        </span>
+                    </div>
+
+                    {seasonStandings.length === 0 ? (
+                        <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>
+                            No Completed Club Nights Scored Yet. Finalize A Club Trivia Night To Populate Season Points.
+                        </p>
+                    ) : (
+                        <ol
+                            className="tc-rows"
+                            aria-label="Season Standings Leaderboard"
+                            style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: 0, padding: 0, listStyle: 'none' }}
+                        >
+                            {seasonStandings.map((entry, idx) => (
+                                <li
+                                    key={entry.playerId}
+                                    className="tc-row"
+                                    style={{
+                                        padding: '10px 12px',
+                                        borderRadius: '8px',
+                                        border: idx === 0
+                                            ? '1px solid rgba(134, 218, 255, 0.6)'
+                                            : '1px solid rgba(148, 163, 184, 0.22)',
+                                        background: idx === 0
+                                            ? 'rgba(12, 85, 192, 0.16)'
+                                            : 'rgba(10, 18, 32, 0.55)',
+                                        display: 'flex',
+                                        flexWrap: 'wrap',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                    }}
+                                >
+                                    <span className={idx === 0 ? 'tc-ink--blue' : 'tc-ink--silver'} style={{ fontWeight: 700, fontSize: '14px' }}>
+                                        #{idx + 1} {entry.displayName}
+                                    </span>
+                                    <span className="tc-ink--green" style={{ fontSize: '13px', fontWeight: 700 }}>
+                                        {entry.totalPoints} Season Pts | Avg {entry.avgPoints} | {entry.wins} {entry.wins === 1 ? 'Win' : 'Wins'} | {entry.eventsPlayed} {entry.eventsPlayed === 1 ? 'Night' : 'Nights'}
+                                    </span>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
                 </div>
             ) : null}
 
@@ -1271,6 +1465,22 @@ export default function ClubTriviaNightsPanel({
                                         ))}
                                     </select>
                                 </label>
+
+                                <label style={LABEL_STYLE}>
+                                    Schedule
+                                    <select
+                                        value={scheduleRecurrence}
+                                        onChange={(e) => setScheduleRecurrence(e.target.value)}
+                                        data-club-recurrence-select="true"
+                                        style={INPUT_STYLE}
+                                    >
+                                        {SCHEDULE_RECURRENCE_OPTIONS.map((opt) => (
+                                            <option key={opt.id} value={opt.id}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
                             </div>
 
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1327,7 +1537,7 @@ export default function ClubTriviaNightsPanel({
                                     >
                                         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
                                             <strong className="tc-ink--blue" style={{ fontSize: '16px' }}>
-                                                {item.title}{isInvitedMatch ? ' | Invited Night' : ''}
+                                                {item.title}{isWeeklyClubNight(item) ? ' | Weekly Series' : ''}{isInvitedMatch ? ' | Invited Night' : ''}
                                             </strong>
                                             <span className={`tc-ink--${statusInk(item.status)}`} style={{ fontSize: '13px', fontWeight: 700 }}>
                                                 {statusLabel(item.status)}

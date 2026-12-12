@@ -13,8 +13,11 @@ import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import TriviaFormulaPill from '../../../../src/components/trivia/TriviaFormulaPill';
 import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
 import useTriviaPreferenceRuntime from '../../../../src/hooks/useTriviaPreferenceRuntime';
+import { useAvatar } from '../../../../src/contexts/AvatarContext';
 import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
 import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
+import { saveGuestQuizHandoff } from '../../../../src/lib/trivia/guestQuizHandoff.mjs';
+import { cacheOfflineQuizTopic } from '../../../../src/lib/trivia/offlineQuizCache.mjs';
 import {
     formatQuizTopicMarkdown,
     getPublicQuizTopic,
@@ -34,7 +37,7 @@ export async function getServerSideProps({ params, query, req, res }) {
         String(req?.url || '').includes('format=md');
     if (isMarkdown) {
         res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
         res.setHeader('Vary', 'Accept');
         res.write(formatQuizTopicMarkdown(topic));
         res.end();
@@ -42,6 +45,7 @@ export async function getServerSideProps({ params, query, req, res }) {
     }
 
     setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     const allTopics = listPublicQuizTopics();
     const currentIdx = allTopics.findIndex((entry) => entry.slug === topic.slug);
     const orderedOthers = [
@@ -80,6 +84,7 @@ function escapeHtmlAttr(value) {
 
 export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], otherTopics = [], targetScore = null }) {
     useTriviaPreferenceRuntime();
+    const { user, loading: authLoading } = useAvatar();
     const [answers, setAnswers] = useState({});
     const [shareMessage, setShareMessage] = useState('');
     const [embedCopyState, setEmbedCopyState] = useState('idle');
@@ -90,6 +95,31 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
         setShareMessage('');
         setEmbedCopyState('idle');
     }, [topic?.slug]);
+
+    useEffect(() => {
+        if (topic?.slug) {
+            cacheOfflineQuizTopic(topic);
+        }
+    }, [topic]);
+
+    const questionList = Array.isArray(topic?.questions) ? topic.questions : [];
+    const answeredCountForHandoff = questionList.filter((q) => answers[q.id] !== undefined).length;
+    const correctCountForHandoff = questionList.reduce(
+        (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
+        0,
+    );
+    const quizCompletedForHandoff = questionList.length > 0 && answeredCountForHandoff === questionList.length;
+
+    useEffect(() => {
+        if (!quizCompletedForHandoff || !topic?.slug) return;
+        saveGuestQuizHandoff({
+            topicSlug: topic.slug,
+            topicTitle: topic.title,
+            score: correctCountForHandoff,
+            total: questionList.length,
+            source: 'seo_quiz',
+        });
+    }, [quizCompletedForHandoff, topic?.slug, topic?.title, correctCountForHandoff, questionList.length]);
 
     useEffect(() => () => {
         if (embedTimerRef.current) clearTimeout(embedTimerRef.current);
@@ -388,6 +418,28 @@ export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], other
                             Play The Free Daily Poker Trivia Challenge Every Day, Or Enter The 8 PM CT Nightly Trivia Tournament (First Nightly Free For New Accounts, Then 100 Diamonds Per Entry).
                         </p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                            {allAnswered && !authLoading && !user?.id ? (
+                                <Link
+                                    href="/auth/login?redirect=/hub/trivia/daily"
+                                    prefetch={false}
+                                    data-guest-quiz-handoff-cta="true"
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '10px 16px',
+                                        borderRadius: 8,
+                                        background: '#0c4ea9',
+                                        border: '1px solid #4ade80',
+                                        color: '#f2f7ff',
+                                        fontWeight: 700,
+                                        fontSize: 14,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    {`Save Your ${correctCount}/${topic.questions.length} Score & Start Your Daily Streak`}
+                                </Link>
+                            ) : null}
                             <Link
                                 href="/hub/trivia/tournaments?ref=trivia_seo_quiz"
                                 data-seo-quiz-cta="nightly"
