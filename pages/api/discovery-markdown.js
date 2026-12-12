@@ -13,7 +13,6 @@ import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import {
   SERIES_2027_BASE_PATH,
   SERIES_2027_SCHEDULES,
-  getSeries2027Schedule,
 } from '../../src/content/guides/series2027Schedules.js';
 import {
   findUsStateByParam,
@@ -172,7 +171,7 @@ function renderSeries2027IndexMd() {
     `## All ${SERIES_2027_SCHEDULES.length} Dedicated 2027 Tournament Series Planning Hubs`,
     ...SERIES_2027_SCHEDULES.map(
       (s) =>
-        `- **${s.shortName} (${s.typicalWindow})**: https://smarter.poker${SERIES_2027_BASE_PATH}/${s.slug} (Markdown: https://smarter.poker${SERIES_2027_BASE_PATH}/${s.slug}.md | Buy-Ins: ${s.buyInRange})`
+        `- **${s.shortName} (${s.seasonWindow})**: https://smarter.poker${SERIES_2027_BASE_PATH}/${s.slug} (Markdown: https://smarter.poker${SERIES_2027_BASE_PATH}/${s.slug}.md | Main Event: ${s.typicalMainEvent})`
     ),
     '',
     '## Related Links',
@@ -183,11 +182,12 @@ function renderSeries2027IndexMd() {
 }
 
 function renderSeries2027DetailMd(seriesSlug) {
-  const s = getSeries2027Schedule(seriesSlug);
+  const normalized = String(seriesSlug || '').trim().toLowerCase();
+  const s = SERIES_2027_SCHEDULES.find((item) => item.slug === normalized);
   if (!s) return null;
   const canonicalUrl = `https://smarter.poker${SERIES_2027_BASE_PATH}/${s.slug}`;
   const lines = [
-    `# ${s.h1}`,
+    `# ${s.title}`,
     '',
     `Canonical URL: ${canonicalUrl}`,
     `iCalendar (.ics): https://smarter.poker/api/calendar/series-2027.ics?slug=${s.slug}`,
@@ -195,22 +195,22 @@ function renderSeries2027DetailMd(seriesSlug) {
     `JSON API: https://smarter.poker/api/ai/series/us-calendar`,
     '',
     '## Quick Facts',
-    `- **Series / Brand:** ${s.brand}`,
-    `- **2027 Window:** ${s.typicalWindow}`,
-    `- **Primary Venues / Region:** ${s.primaryRegion}`,
-    `- **Typical Buy-In Range:** ${s.buyInRange}`,
-    `- **Status:** ${s.statusLabel}`,
+    `- **Series / Tour:** ${s.tourName}`,
+    `- **2027 Window:** ${s.seasonWindow}`,
+    `- **Signature Regions / Venues:** ${s.signatureRegions}`,
+    `- **Typical Main Event:** ${s.typicalMainEvent}`,
+    `- **Side & Ring Events:** ${s.typicalSideEvents}`,
     '',
     '## Overview',
-    s.summary,
+    s.keyTakeaway,
     '',
     '## 2027 Expected Quarterly Calendar',
-    '| Quarter | Window | Focus |',
+    '| Window | Focus | Typical Main / Buy-In |',
     '| --- | --- | --- |',
-    ...(s.expectedQuarters || []).map((q) => `| ${q.quarter} | ${q.window} | ${q.focus} |`),
+    ...(s.expectedQuarters || []).map((q) => `| ${q.quarter} | ${q.focus} | ${q.typicalMain} |`),
     '',
     '## Frequently Asked Questions',
-    ...(s.faqs || []).flatMap((f) => [`### ${f.question}`, f.answer, '']),
+    ...(s.faqs || []).flatMap((f) => [`### ${f.q}`, f.a, '']),
   ];
   return { md: lines.join('\n'), canonicalUrl };
 }

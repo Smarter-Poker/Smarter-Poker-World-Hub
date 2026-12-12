@@ -5,7 +5,6 @@
 import {
   SERIES_2027_BASE_PATH,
   SERIES_2027_SCHEDULES,
-  getSeries2027Schedule,
 } from '../../../src/content/guides/series2027Schedules.js';
 
 const QUARTER_START = {
@@ -25,7 +24,9 @@ function escapeIcs(value) {
 
 export default function handler(req, res) {
   const slugParam = req.query?.slug ? String(req.query.slug).trim().toLowerCase() : '';
-  const targets = slugParam ? [getSeries2027Schedule(slugParam)].filter(Boolean) : SERIES_2027_SCHEDULES;
+  const targets = slugParam
+    ? SERIES_2027_SCHEDULES.filter((item) => item.slug === slugParam)
+    : SERIES_2027_SCHEDULES;
 
   if (targets.length === 0) {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -35,7 +36,7 @@ export default function handler(req, res) {
   const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const calTitle =
     targets.length === 1
-      ? `${targets[0].shortName} 2027 Schedule - Smarter.Poker`
+      ? `${targets[0].shortName} Schedule - Smarter.Poker`
       : '2027 Major U.S. Poker Series Calendar - Smarter.Poker';
 
   const lines = [
@@ -49,21 +50,21 @@ export default function handler(req, res) {
 
   for (const s of targets) {
     const canonicalUrl = `https://smarter.poker${SERIES_2027_BASE_PATH}/${s.slug}`;
-    for (const q of s.expectedQuarters || []) {
+    (s.expectedQuarters || []).forEach((q, idx) => {
       const qCode = String(q.quarter || '').slice(0, 2).toUpperCase();
-      const dtStart = QUARTER_START[qCode] || '20270515';
+      const dtStart = QUARTER_START[qCode] || ['20270215', '20270515', '20270815', '20271115'][idx % 4];
       lines.push(
         'BEGIN:VEVENT',
-        `UID:sp-2027-${s.slug}-${qCode.toLowerCase()}@smarter.poker`,
+        `UID:sp-2027-${s.slug}-q${idx + 1}@smarter.poker`,
         `DTSTAMP:${nowStamp}`,
         `DTSTART;VALUE=DATE:${dtStart}`,
-        `SUMMARY:${escapeIcs(`${s.shortName} (${q.quarter}): ${q.window}`)}`,
-        `LOCATION:${escapeIcs(s.primaryRegion)}`,
-        `DESCRIPTION:${escapeIcs(`${q.focus} | Buy-Ins: ${s.buyInRange} | Live updates: ${canonicalUrl}`)}`,
+        `SUMMARY:${escapeIcs(`${s.shortName} (${q.quarter}): ${q.typicalMain}`)}`,
+        `LOCATION:${escapeIcs(s.signatureRegions)}`,
+        `DESCRIPTION:${escapeIcs(`${q.focus} | Main Event: ${s.typicalMainEvent} | Live updates: ${canonicalUrl}`)}`,
         `URL:${canonicalUrl}`,
         'END:VEVENT'
       );
-    }
+    });
   }
 
   lines.push('END:VCALENDAR', '');
