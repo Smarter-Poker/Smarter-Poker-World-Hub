@@ -24,6 +24,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import { authedFetch } from '../../../src/lib/authUtils';
+import {
+  computeMultiwayMdfAndDefense,
+  estimateMultiwayHandEquity,
+} from '../../../src/lib/training/multiwayEquityEngine.mjs';
+import { classifyPloHand } from '../../../src/lib/training/ploHandTaxonomy.mjs';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 // THE HORSE BRAIN LOADS ON DEMAND (2026-11-28). The adapter pulls in the
 // src/lib/poker-engine brains (one 121 KB chunk) and is only used for the
@@ -369,6 +375,46 @@ export default function EquityCalculatorPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [isOffline, setIsOffline] = useState(false);
   const [offlineFallbackUsed, setOfflineFallbackUsed] = useState(false);
+  const [multiwayPlayers, setMultiwayPlayers] = useState(3);
+  const [multiwayPotBb, setMultiwayPotBb] = useState(12);
+  const [multiwayBetBb, setMultiwayBetBb] = useState(6);
+  const [multiwayHeroInput, setMultiwayHeroInput] = useState('As Ks');
+  const [multiwayBoardInput, setMultiwayBoardInput] = useState('Qh Jh 4d');
+  const [ploTaxVariant, setPloTaxVariant] = useState('plo4');
+  const [ploTaxHandInput, setPloTaxHandInput] = useState('As Ks Qh Jh');
+  const [ploTaxBoardInput, setPloTaxBoardInput] = useState('Th 9d 2c');
+
+  const multiwayMdf = useMemo(
+    () =>
+      computeMultiwayMdfAndDefense({
+        potBb: multiwayPotBb,
+        betBb: multiwayBetBb,
+        activeDefenders: Math.max(1, multiwayPlayers - 1),
+      }),
+    [multiwayPotBb, multiwayBetBb, multiwayPlayers],
+  );
+
+  const multiwayEquity = useMemo(
+    () =>
+      estimateMultiwayHandEquity({
+        heroCards: multiwayHeroInput,
+        villainRangesCount: Math.max(1, multiwayPlayers - 1),
+        boardCards: multiwayBoardInput,
+        iterations: 1200,
+        seed: 1701,
+      }),
+    [multiwayHeroInput, multiwayBoardInput, multiwayPlayers],
+  );
+
+  const ploTaxonomy = useMemo(
+    () =>
+      classifyPloHand({
+        holeCards: ploTaxHandInput,
+        boardCards: ploTaxBoardInput,
+        variant: ploTaxVariant,
+      }),
+    [ploTaxHandInput, ploTaxBoardInput, ploTaxVariant],
+  );
 
   useEffect(() => {
     preloadArenaDeckCards();
@@ -931,6 +977,317 @@ export default function EquityCalculatorPage() {
               </motion.section>
             )}
           </AnimatePresence>
+
+          {/* Multiway Equity & Burden-Of-Defense Mode */}
+          <section
+            data-equity-multiway-panel="true"
+            className={`sd-panel ${at.panel}`}
+            aria-labelledby="equity-multiway-title"
+          >
+            <div className={at.panelHead} style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <h2 id="equity-multiway-title" className={at.sectionTitle}>
+                  Multiway Equity &amp; Burden-Of-Defense Mode
+                </h2>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94A3B8' }}>
+                  Split Minimum Defense Frequency Across Multiple Defenders And Estimate Deterministic Multiway Equity.
+                </p>
+              </div>
+              <div className={at.segmented} role="group" aria-label="Multiway Player Count">
+                {[2, 3, 4].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    className="sd-button"
+                    aria-pressed={multiwayPlayers === count}
+                    onClick={() => setMultiwayPlayers(count)}
+                    style={{ borderRadius: 6, fontSize: 12 }}
+                  >
+                    {count}-Way
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginTop: 10 }}>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                <span>Pot Size (BB)</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={multiwayPotBb}
+                  onChange={(e) => setMultiwayPotBb(Math.max(1, Number(e.target.value) || 1))}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                <span>Bet Size (BB)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="1000"
+                  value={multiwayBetBb}
+                  onChange={(e) => setMultiwayBetBb(Math.max(0, Number(e.target.value) || 0))}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                <span>Hero Hand (2 Cards)</span>
+                <input
+                  type="text"
+                  value={multiwayHeroInput}
+                  onChange={(e) => setMultiwayHeroInput(e.target.value)}
+                  placeholder="As Ks"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                <span>Board (Optional Flop/Turn)</span>
+                <input
+                  type="text"
+                  value={multiwayBoardInput}
+                  onChange={(e) => setMultiwayBoardInput(e.target.value)}
+                  placeholder="Qh Jh 4d"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginTop: 12 }}>
+              <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                <span className={at.metricLabel}>Aggregate MDF</span>
+                <strong className={at.metricValue} style={{ color: '#00D4FF' }}>
+                  {multiwayMdf.aggregateMdfPct.toFixed(1)}%
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                <span className={at.metricLabel}>Per-Player MDF</span>
+                <strong className={at.metricValue} style={{ color: '#22C55E' }}>
+                  {multiwayMdf.perPlayerMdfPct.toFixed(1)}%
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                <span className={at.metricLabel}>C-Bet Adjustment</span>
+                <strong
+                  className={at.metricValue}
+                  style={{ color: multiwayMdf.recommendedCbetFreqAdjustmentPct < 0 ? '#EF4444' : '#38BDF8' }}
+                >
+                  {multiwayMdf.recommendedCbetFreqAdjustmentPct > 0 ? '+' : ''}
+                  {multiwayMdf.recommendedCbetFreqAdjustmentPct}%
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                <span className={at.metricLabel}>Multiway Hero Equity</span>
+                <strong className={at.metricValue} style={{ color: '#38BDF8' }}>
+                  {multiwayEquity.ok ? `${multiwayEquity.heroEquityPct.toFixed(1)}%` : 'Check Cards'}
+                </strong>
+              </div>
+            </div>
+
+            {multiwayEquity.ok ? (
+              <p style={{ margin: '10px 0 0', fontSize: 12, color: '#E4E6EB', lineHeight: 1.5 }}>
+                <strong style={{ color: '#00D4FF' }}>Deterministic Readout ({multiwayEquity.activePlayers}-Way, {countLabel(multiwayEquity.sampleCount, 'Runout')}): </strong>
+                Tie Share {multiwayEquity.tiePct.toFixed(1)}% | Per-Opponent Average {multiwayEquity.perOpponentAvgEquityPct.toFixed(1)}% | {multiwayMdf.coachingSummary}
+              </p>
+            ) : (
+              <p role="alert" style={{ margin: '10px 0 0', fontSize: 12, color: '#EF4444' }}>
+                {multiwayEquity.error}
+              </p>
+            )}
+          </section>
+
+          {/* PLO4 / PLO5 Hand-Class Taxonomy Inspector */}
+          <section
+            data-equity-plo-taxonomy="true"
+            className={`sd-panel ${at.panel}`}
+            aria-labelledby="equity-plo-taxonomy-title"
+          >
+            <div className={at.panelHead} style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <h2 id="equity-plo-taxonomy-title" className={at.sectionTitle}>
+                  PLO4 / PLO5 Hand-Class Taxonomy Inspector
+                </h2>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94A3B8' }}>
+                  Inspect Omaha Suit Structure, Connectivity, Exact 2-Hole Wrap Outs, Nut Flush Blocker, And PLO8 Low Eligibility.
+                </p>
+              </div>
+              <div className={at.segmented} role="group" aria-label="PLO Taxonomy Variant">
+                {[
+                  { id: 'plo4', label: 'PLO4' },
+                  { id: 'plo5', label: 'PLO5' },
+                  { id: 'plo8', label: 'PLO8' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="sd-button"
+                    aria-pressed={ploTaxVariant === opt.id}
+                    onClick={() => {
+                      setPloTaxVariant(opt.id);
+                      if (opt.id === 'plo5' && ploTaxHandInput.trim().split(/\s+/).length < 5) {
+                        setPloTaxHandInput('As Ks Qh Jh 8d');
+                      } else if (opt.id === 'plo8') {
+                        setPloTaxHandInput('As 2s 3d Kh');
+                        setPloTaxBoardInput('4c 7d 8h');
+                      } else if (opt.id === 'plo4') {
+                        setPloTaxHandInput('As Ks Qh Jh');
+                        setPloTaxBoardInput('Th 9d 2c');
+                      }
+                    }}
+                    style={{ borderRadius: 6, fontSize: 12 }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginTop: 10 }}>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                <span>Omaha Hole Cards (4 Or 5 Cards)</span>
+                <input
+                  type="text"
+                  aria-label="PLO Hole Cards"
+                  value={ploTaxHandInput}
+                  onChange={(e) => setPloTaxHandInput(e.target.value)}
+                  placeholder="As Ks Qh Jh"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                <span>Flop Or Turn Board (Optional)</span>
+                <input
+                  type="text"
+                  aria-label="PLO Board Cards"
+                  value={ploTaxBoardInput}
+                  onChange={(e) => setPloTaxBoardInput(e.target.value)}
+                  placeholder="Th 9d 2c"
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#E4E6EB',
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+            </div>
+
+            {ploTaxonomy.ok ? (
+              <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <strong style={{ fontSize: 14, color: '#00D4FF' }}>{ploTaxonomy.bucketLabel}</strong>
+                  <span
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: 6,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color:
+                        ploTaxonomy.tier === 'Premium' || ploTaxonomy.tier === 'Strong'
+                          ? '#22C55E'
+                          : ploTaxonomy.tier === 'Trash'
+                            ? '#EF4444'
+                            : '#38BDF8',
+                      background: 'rgba(255, 255, 255, 0.06)',
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                    }}
+                  >
+                    Tier: {ploTaxonomy.tier}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 8 }}>
+                  <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                    <span className={at.metricLabel}>Structure</span>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB', textTransform: 'capitalize' }}>
+                      {ploTaxonomy.structure}
+                    </strong>
+                  </div>
+                  <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                    <span className={at.metricLabel}>Connectivity</span>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB', textTransform: 'capitalize' }}>
+                      {ploTaxonomy.connectivity}
+                    </strong>
+                  </div>
+                  <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                    <span className={at.metricLabel}>Exact Wrap Outs</span>
+                    <strong style={{ fontSize: 14, color: ploTaxonomy.wrapOuts >= 8 ? '#22C55E' : '#38BDF8' }}>
+                      {countLabel(ploTaxonomy.wrapOuts, 'Out')}
+                    </strong>
+                  </div>
+                  <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                    <span className={at.metricLabel}>Nut Flush Blocker</span>
+                    <strong style={{ fontSize: 13, color: ploTaxonomy.hasNutFlushBlocker ? '#22C55E' : '#94A3B8' }}>
+                      {ploTaxonomy.hasNutFlushBlocker ? 'Yes' : 'No'}
+                    </strong>
+                  </div>
+                  <div className={`sd-metric ${at.metric}`} style={{ borderRadius: 6 }}>
+                    <span className={at.metricLabel}>PLO8 Low Eligibility</span>
+                    <strong style={{ fontSize: 13, color: ploTaxonomy.lowEligible ? '#22C55E' : '#94A3B8' }}>
+                      {ploTaxonomy.lowEligible ? 'Eligible' : 'Not Eligible'}
+                    </strong>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 6,
+                    border: '1px solid rgba(0, 212, 255, 0.28)',
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    fontSize: 12,
+                    color: '#E4E6EB',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong style={{ color: '#00D4FF' }}>Coaching Note: </strong>
+                  {ploTaxonomy.coachingNote}
+                </div>
+              </div>
+            ) : (
+              <p role="alert" style={{ margin: '10px 0 0', fontSize: 12, color: '#EF4444' }}>
+                {ploTaxonomy.error}
+              </p>
+            )}
+          </section>
 
           {/* Presets */}
           <section className={`sd-panel ${at.panel}`} aria-labelledby="equity-presets-title">
