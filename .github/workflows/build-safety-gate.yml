@@ -380,6 +380,7 @@ jobs:
           __tests__/realtime-notifications-and-unread-badge.test.mjs
           __tests__/round2-notifications-mark-read-and-realtime.test.mjs
           __tests__/notification-long-press-mute.test.mjs
+          __tests__/us-poker-tours-and-coverage-audit.test.mjs
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
           __tests__/messenger-statements.test.mjs

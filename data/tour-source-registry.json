@@ -1753,7 +1753,7 @@
       "established": 2015,
       "notes": "Ultra high stakes. Usually 2-3 stops per year in exotic locations.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "VENETIAN": {
       "tour_code": "VENETIAN",
@@ -1813,7 +1813,7 @@
       ],
       "notes": "Year-round series. Partners with MSPT for Poker Bowl.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "WYNN": {
       "tour_code": "WYNN",
@@ -1850,7 +1850,7 @@
       ],
       "notes": "Premium venue. Hosts WPT Championship in December.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "BORGATA": {
       "tour_code": "BORGATA",
@@ -1892,7 +1892,7 @@
       ],
       "notes": "East coast premier destination. Multiple opens per year.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "SEMINOLE": {
       "tour_code": "SEMINOLE",
@@ -1979,7 +1979,7 @@
       ],
       "notes": "Florida powerhouse. Hollywood and Tampa locations.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "LODGE": {
       "tour_code": "LODGE",
@@ -2016,7 +2016,7 @@
       ],
       "notes": "Doug Polk owned. Growing Texas poker hub.",
       "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "COMMERCE": {
       "tour_code": "COMMERCE",
@@ -2052,8 +2052,8 @@
         }
       ],
       "notes": "Largest card room in US. LAPC is premiere west coast event.",
-      "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "is_active": true,
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "BESTBET": {
       "tour_code": "BESTBET",
@@ -2088,8 +2088,8 @@
         }
       ],
       "notes": "Florida regional. Annual Blizzard series.",
-      "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "is_active": true,
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "BAY_101": {
       "tour_code": "BAY_101",
@@ -2124,8 +2124,8 @@
         }
       ],
       "notes": "Bay Area premier room. Former WPT Shooting Star host.",
-      "is_active": false,
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "is_active": true,
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "ROUGHRIDER": {
       "tour_code": "ROUGHRIDER",
@@ -2472,8 +2472,8 @@
       ],
       "headquarters": "Isle of Man",
       "established": 2004,
-      "notes": "REMOVED — Non-US tour. PokerStars owned. Premier European tour.",
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "notes": "REMOVED \u2014 Non-US tour. PokerStars owned. Premier European tour.",
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "NAPT": {
       "tour_code": "NAPT",
@@ -2770,8 +2770,8 @@
       ],
       "headquarters": "Manila, Philippines",
       "established": 2008,
-      "notes": "REMOVED — Non-US tour. Asian circuit. Manila, Macau, Korea, Vietnam stops.",
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "notes": "REMOVED \u2014 Non-US tour. Asian circuit. Manila, Macau, Korea, Vietnam stops.",
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "HPT": {
       "tour_code": "HPT",
@@ -2799,7 +2799,7 @@
       "headquarters": "Minneapolis, MN",
       "established": 2005,
       "notes": "DEFUNCT 2019. Was a Midwest televised circuit tour.",
-      "removed_reason": "Removed per user instruction 2026-04-07 — not a traveling poker tour"
+      "removed_reason": "Removed per user instruction 2026-04-07 \u2014 not a traveling poker tour"
     },
     "AUPT": {
       "tour_code": "AUPT",
@@ -2972,6 +2972,248 @@
         "US"
       ],
       "official_website": "https://www.pokeratlas.com/poker-tournaments"
+    },
+    "SPT": {
+      "tour_code": "SPT",
+      "tour_name": "Senior Poker Tour",
+      "tour_type": "circuit",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://seniorpokertour.com",
+      "source_urls": {
+        "primary": "https://seniorpokertour.com/schedule/",
+        "pokeratlas": "https://www.pokeratlas.com/poker-tournament-series"
+      },
+      "headquarters": "Las Vegas, NV",
+      "established": 2022,
+      "typical_buyins": "$250 - $1,100",
+      "regions": [
+        "US National",
+        "West",
+        "Midwest",
+        "South"
+      ],
+      "notes": "National US traveling tournament tour for players aged 50 and older with stops across Nevada, Florida, Texas, and the Midwest."
+    },
+    "PARX": {
+      "tour_code": "PARX",
+      "tour_name": "Parx Big Stax",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://www.parxcasino.com/poker",
+      "source_urls": {
+        "primary": "https://www.parxcasino.com/poker",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/parx-casino-bensalem/tournaments"
+      },
+      "headquarters": "Bensalem, PA",
+      "established": 2013,
+      "typical_buyins": "$300 - $2,500",
+      "regions": [
+        "Northeast",
+        "Mid-Atlantic"
+      ],
+      "notes": "Premier East Coast quarterly deepstack series featuring Big Stax 300, 500, and 1100 flagship events."
+    },
+    "FOXWOODS": {
+      "tour_code": "FOXWOODS",
+      "tour_name": "Foxwoods Poker Classic & Mega Stack",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://www.foxwoods.com/casino/poker/",
+      "source_urls": {
+        "primary": "https://www.foxwoods.com/casino/poker/",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/foxwoods-resort-casino-mashantucket/tournaments"
+      },
+      "headquarters": "Mashantucket, CT",
+      "established": 1995,
+      "typical_buyins": "$250 - $2,500",
+      "regions": [
+        "Northeast",
+        "New England"
+      ],
+      "notes": "Iconic New England tournament series hosting Foxwoods Poker Classic, World Poker Finals, and Mega Stack Challenge."
+    },
+    "BIKE": {
+      "tour_code": "BIKE",
+      "tour_name": "Parkwest Bicycle Casino Legends of Poker",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://www.thebike.com/poker",
+      "source_urls": {
+        "primary": "https://www.thebike.com/poker",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/the-bicycle-casino-bell-gardens/tournaments"
+      },
+      "headquarters": "Bell Gardens, CA",
+      "established": 1995,
+      "typical_buyins": "$200 - $5,250",
+      "regions": [
+        "West",
+        "California"
+      ],
+      "notes": "Historic Southern California series including Legends of Poker, Winnin' O' The Green, and Big Poker Oktober."
+    },
+    "GARDENS": {
+      "tour_code": "GARDENS",
+      "tour_name": "Gardens Poker Championship",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://thegardenscasino.com/poker",
+      "source_urls": {
+        "primary": "https://thegardenscasino.com/poker",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/the-gardens-casino-hawaiian-gardens/tournaments"
+      },
+      "headquarters": "Hawaiian Gardens, CA",
+      "established": 2017,
+      "typical_buyins": "$250 - $5,250",
+      "regions": [
+        "West",
+        "California"
+      ],
+      "notes": "Major Southern California tournament destination hosting the Gardens Poker Festival and Summer/Winter Championships."
+    },
+    "MARYLAND_LIVE": {
+      "tour_code": "MARYLAND_LIVE",
+      "tour_name": "Maryland Live! Potomac Poker Open",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://maryland.livecasinohotel.com/gaming/poker",
+      "source_urls": {
+        "primary": "https://maryland.livecasinohotel.com/gaming/poker",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/live-casino-hotel-hanover/tournaments"
+      },
+      "headquarters": "Hanover, MD",
+      "established": 2014,
+      "typical_buyins": "$300 - $3,000",
+      "regions": [
+        "Mid-Atlantic",
+        "Northeast"
+      ],
+      "notes": "Flagship Mid-Atlantic tournament room hosting Potomac Poker Open and seasonal Live! Poker Series."
+    },
+    "BEAU_RIVAGE": {
+      "tour_code": "BEAU_RIVAGE",
+      "tour_name": "Beau Rivage Million Dollar Heater",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://beaurivage.mgmresorts.com/en/casino/poker.html",
+      "source_urls": {
+        "primary": "https://beaurivage.mgmresorts.com/en/casino/poker.html",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/beau-rivage-biloxi/tournaments"
+      },
+      "headquarters": "Biloxi, MS",
+      "established": 2006,
+      "typical_buyins": "$250 - $2,500",
+      "regions": [
+        "South",
+        "Gulf Coast"
+      ],
+      "notes": "Premier Gulf Coast poker series featuring the annual January Million Dollar Heater and Gulf Coast Poker Championship."
+    },
+    "GOLDEN_NUGGET": {
+      "tour_code": "GOLDEN_NUGGET",
+      "tour_name": "Golden Nugget Grand Poker Series",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://www.goldennugget.com/las-vegas/casino/poker/",
+      "source_urls": {
+        "primary": "https://www.goldennugget.com/las-vegas/casino/poker/",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/golden-nugget-las-vegas/tournaments"
+      },
+      "headquarters": "Las Vegas, NV",
+      "established": 2008,
+      "typical_buyins": "$150 - $1,100",
+      "regions": [
+        "West",
+        "Las Vegas"
+      ],
+      "notes": "Downtown Las Vegas flagship summer and winter Grand Poker Series with 80+ value events each summer."
+    },
+    "ARIA": {
+      "tour_code": "ARIA",
+      "tour_name": "ARIA Poker Classic",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://aria.mgmresorts.com/en/casino/poker.html",
+      "source_urls": {
+        "primary": "https://aria.mgmresorts.com/en/casino/poker.html",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/aria-las-vegas/tournaments"
+      },
+      "headquarters": "Las Vegas, NV",
+      "established": 2015,
+      "typical_buyins": "$400 - $3,000",
+      "regions": [
+        "West",
+        "Las Vegas"
+      ],
+      "notes": "Las Vegas Strip premier summer series featuring daily high-guarantee NLH, PLO, and BetMGM Poker Championship."
+    },
+    "THUNDER_VALLEY": {
+      "tour_code": "THUNDER_VALLEY",
+      "tour_name": "Thunder Valley Poker Series",
+      "tour_type": "regional",
+      "priority": 2,
+      "is_active": true,
+      "official_website": "https://thundervalleyresort.com/casino/poker",
+      "source_urls": {
+        "primary": "https://thundervalleyresort.com/casino/poker",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/thunder-valley-lincoln/tournaments"
+      },
+      "headquarters": "Lincoln, CA",
+      "established": 2012,
+      "typical_buyins": "$200 - $3,500",
+      "regions": [
+        "West",
+        "California"
+      ],
+      "notes": "Northern California flagship tournament room hosting WPT Rolling Thunder, WSOP Circuit, and seasonal Thunder Valley series."
+    },
+    "ORLEANS": {
+      "tour_code": "ORLEANS",
+      "tour_name": "Orleans Open & Summer Poker Series",
+      "tour_type": "regional",
+      "priority": 3,
+      "is_active": true,
+      "official_website": "https://www.orleanscasino.com/play/poker",
+      "source_urls": {
+        "primary": "https://www.orleanscasino.com/play/poker",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/the-orleans-las-vegas/tournaments"
+      },
+      "headquarters": "Las Vegas, NV",
+      "established": 2005,
+      "typical_buyins": "$150 - $600",
+      "regions": [
+        "West",
+        "Las Vegas"
+      ],
+      "notes": "Las Vegas value and mixed-game tournament staple hosting the Orleans Summer Open and Fall Classic."
+    },
+    "SOUTH_POINT": {
+      "tour_code": "SOUTH_POINT",
+      "tour_name": "South Point Poker Series",
+      "tour_type": "regional",
+      "priority": 3,
+      "is_active": true,
+      "official_website": "https://southpointcasino.com/casino/poker-room",
+      "source_urls": {
+        "primary": "https://southpointcasino.com/casino/poker-room",
+        "pokeratlas": "https://www.pokeratlas.com/poker-room/south-point-las-vegas/tournaments"
+      },
+      "headquarters": "Las Vegas, NV",
+      "established": 2006,
+      "typical_buyins": "$100 - $500",
+      "regions": [
+        "West",
+        "Las Vegas"
+      ],
+      "notes": "High-volume Las Vegas locals and value tournament room hosting seasonal guarantee series and daily schedules."
     }
   },
   "aggregator_sources": {

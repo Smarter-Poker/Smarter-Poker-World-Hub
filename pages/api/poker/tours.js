@@ -30,7 +30,10 @@ function getSupabase() {
 // Stationary casino series — NOT traveling tours
 const STATIONARY_CODES = new Set([
     'VENETIAN', 'WYNN', 'BORGATA', 'SEMINOLE', 'LODGE',
-    'COMMERCE', 'BESTBET', 'BAY_101', 'TCH'
+    'COMMERCE', 'BESTBET', 'BAY_101', 'TCH',
+    'PARX', 'FOXWOODS', 'BIKE', 'GARDENS', 'MARYLAND_LIVE',
+    'BEAU_RIVAGE', 'GOLDEN_NUGGET', 'ARIA', 'THUNDER_VALLEY',
+    'ORLEANS', 'SOUTH_POINT',
 ]);
 
 // Known tour logo paths (files in /public/images/tours/)
