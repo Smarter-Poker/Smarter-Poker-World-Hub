@@ -1773,7 +1773,9 @@ const nextConfig = {
         '/hub/training/custom-solve',
         '/hub/training/daily-challenge',
         '/hub/training/gto-preloader',
+        '/hub/training/gto-vs-exploitative',
         '/hub/training/drills/:gameId',
+        '/hub/personal-assistant/leaks',
       ].map((source) => ({
         source,
         headers: [
@@ -2573,6 +2575,46 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/hub/training/gto-vs-exploitative',
         },
         {
+          source: '/hub/training/drills/:gameId',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/drills/:gameId',
+        },
+        {
+          source: '/hub/personal-assistant/review',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/personal-assistant/review',
+        },
+        {
+          source: '/es/herramientas-poker',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/es/herramientas-poker',
+        },
+        {
+          source: '/pt/ferramentas-poker',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/pt/ferramentas-poker',
+        },
+        {
+          source: '/es/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/es/poker-academy',
+        },
+        {
+          source: '/pt/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/pt/poker-academy',
+        },
+        {
+          source: '/tools/plo-matchups/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/plo-matchups/:slug',
+        },
+        {
+          source: '/tools/push-fold/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/push-fold/:slug',
+        },
+        {
           source: '/compare',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/compare-markdown?slug=index',
@@ -3121,6 +3163,11 @@ const nextConfig = {
           source: '/research/benchmarks',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/research/benchmarks',
+        },
+        {
+          source: '/research/2027-us-live-poker-room-and-tournament-index',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/research/2027-us-live-poker-room-and-tournament-index',
         },
         {
           source: '/facts',
@@ -4002,6 +4049,10 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/research/benchmarks',
         },
         {
+          source: '/research/2027-us-live-poker-room-and-tournament-index.md',
+          destination: '/api/hub-tool-markdown?path=/research/2027-us-live-poker-room-and-tournament-index',
+        },
+        {
           source: '/facts.md',
           destination: '/api/hub-tool-markdown?path=/facts',
         },
@@ -4468,6 +4519,22 @@ const nextConfig = {
         {
           source: '/pt/ferramentas-poker.md',
           destination: '/api/hub-tool-markdown?path=/pt/ferramentas-poker',
+        },
+        {
+          source: '/es/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/es/poker-academy',
+        },
+        {
+          source: '/pt/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/pt/poker-academy',
+        },
+        {
+          source: '/tools/plo-matchups/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/tools/plo-matchups/:slug',
+        },
+        {
+          source: '/tools/push-fold/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/tools/push-fold/:slug',
         },
         {
           source: '/hub/training/drills/:gameId.md',

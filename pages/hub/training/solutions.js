@@ -12,7 +12,6 @@
 // TRAIN-CSS-GRADIENT-ADOPT-47 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { motion } from 'framer-motion';
@@ -22,7 +21,7 @@ import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 const RangeGrid = dynamic(() => import('../../../src/components/training/RangeGrid'), { ssr: false });
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { eventBus } from '../../../src/engine/EventBus';
-import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { createBoundedTrainingFetch } from '../../../src/lib/training/boundedTrainingFetch';
 import usePersistedFilters from '../../../src/hooks/usePersistedFilters';
 import Card from '../../../src/components/training/Card';
@@ -137,8 +136,13 @@ const ACTION_COLORS = {
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 function SpotCard({ spot, isSelected, onClick, isBookmarked, onToggleBookmark, canBookmark }) {
-  const scenarioKey = spot.scenarioHash || spot.scenario_hash || spot.id || '';
-  const spotLabHref = `/hub/training/spot-lab?scenarioHash=${encodeURIComponent(scenarioKey)}`;
+  const scenarioHash = spot.scenarioHash || spot.scenario_hash || '';
+  const scenarioKey = scenarioHash || spot.id || '';
+  const spotLabHref = spot.id && scenarioHash
+    ? `/hub/training/spot-lab?artifactId=${encodeURIComponent(spot.id)}&scenarioHash=${encodeURIComponent(scenarioHash)}`
+    : spot.id
+      ? `/hub/training/spot-lab?artifactId=${encodeURIComponent(spot.id)}`
+      : `/hub/training/spot-lab?scenarioHash=${encodeURIComponent(scenarioKey)}`;
   const studyGroupHref = `/hub/training/study-group?pinSpot=${encodeURIComponent(scenarioKey)}`;
 
   return (
@@ -800,7 +804,8 @@ function SolutionsBrowserInner() {
   // Fetch bookmarks on mount
   useEffect(() => {
     async function loadBookmarks() {
-      const signedIn = Boolean(getAccessToken());
+      const token = await getFreshAccessToken();
+      const signedIn = Boolean(token);
       setViewerSignedIn(signedIn);
       if (!signedIn) {
         setBookmarkedHashes(new Set());
@@ -839,7 +844,8 @@ function SolutionsBrowserInner() {
     async (spot) => {
       const hash = spot.scenarioHash || spot.scenario_hash;
       if (!hash) return;
-      if (!getAccessToken()) {
+      const token = await getFreshAccessToken();
+      if (!token) {
         await router.push({ ...BOOKMARK_SIGN_IN });
         return;
       }
@@ -1662,7 +1668,7 @@ function SolutionsBrowserInner() {
                 {spotDetail?.id && (
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
                     <Link
-                      href={`/hub/training/spot-lab?artifactId=${encodeURIComponent(spotDetail.id)}`}
+                      href={`/hub/training/spot-lab?artifactId=${encodeURIComponent(spotDetail.id)}${spotDetail.scenarioHash ? `&scenarioHash=${encodeURIComponent(spotDetail.scenarioHash)}` : ''}`}
                       data-solutions-open-spot-lab="true"
                       style={{
                         padding: '8px 14px',

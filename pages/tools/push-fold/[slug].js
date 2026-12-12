@@ -16,8 +16,10 @@ import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
+  PUSH_FOLD_MATRIX_RANKS,
   PUSH_FOLD_SPOTS,
   getPushFoldSpot,
+  parsePushFoldRangeSet,
 } from '../../../src/content/tools/pushFoldSpots.mjs';
 
 const PUBLISHED_DATE = '2026-12-12';
@@ -65,6 +67,10 @@ export default function PushFoldSpotPage({
   const pagePath = `/tools/push-fold/${spot.slug}`;
   const pageUrl = `https://smarter.poker${pagePath}`;
   const srcParam = `push-fold-${spot.slug}`;
+  const posParam = String(spot.position || 'BTN').split(/\s+/)[0].toUpperCase();
+  const defenseLabel = spot.defenseModel || 'Chip EV Defense';
+  const shoveSet = parsePushFoldRangeSet(spot.shoveRange);
+  const bbCallSet = parsePushFoldRangeSet(spot.bbCallRange);
   const ogSubtitle = `${spot.stackBb}BB ${spot.position} Shove ${spot.shovePct} | BB Call ${spot.bbCallPct}`;
   const ogImage = `/api/og/tool-card?tool=push-fold&title=${encodeURIComponent(spot.title)}&subtitle=${encodeURIComponent(ogSubtitle)}&badge=${encodeURIComponent(`${spot.stackBb}BB Nash`)}`;
 
@@ -149,12 +155,12 @@ export default function PushFoldSpotPage({
             <div style={{ background: '#040d18', border: '1px solid rgba(56,189,248,0.3)', padding: 14 }}>
               <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 4 }}>BB Call Threshold</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: '#38BDF8' }}>{spot.bbCallPct}</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>Chip EV Defense</div>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{defenseLabel}</div>
             </div>
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href={`/tools/push-fold-calculator?src=${srcParam}`} style={{ background: '#1d4ed8', color: '#f8fafc', padding: '10px 16px', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>
+            <Link href={`/tools/push-fold-calculator?stack=${spot.stackBb}&pos=${encodeURIComponent(posParam)}&src=${srcParam}`} style={{ background: '#1d4ed8', color: '#f8fafc', padding: '10px 16px', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>
               Open Interactive Push/Fold Chart
             </Link>
             <Link href={`/hub/training/icm-calculator?src=${srcParam}`} style={{ border: '1px solid rgba(0,212,255,0.45)', color: '#00D4FF', padding: '10px 16px', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>
@@ -163,11 +169,93 @@ export default function PushFoldSpotPage({
             <Link href={`/hub/training/equity-calculator?src=${srcParam}`} style={{ border: '1px solid rgba(148,163,184,0.35)', color: '#38BDF8', padding: '10px 16px', fontWeight: 600, textDecoration: 'none', fontSize: 14 }}>
               Run Hand Equity Calculator
             </Link>
-            <Link href={`/compare/best-free-plo-trainers-and-calculators?src=${srcParam}`} style={{ border: '1px solid rgba(34,197,94,0.45)', color: '#22C55E', padding: '10px 16px', fontWeight: 600, textDecoration: 'none', fontSize: 14 }}>
-              Compare Free Poker Trainers
+            <Link href={`/compare/best-free-pko-bounty-calculators?src=${srcParam}`} style={{ border: '1px solid rgba(34,197,94,0.45)', color: '#22C55E', padding: '10px 16px', fontWeight: 600, textDecoration: 'none', fontSize: 14 }}>
+              Compare Free PKO &amp; ICM Calculators
             </Link>
           </div>
         </header>
+
+        <section aria-labelledby="push-fold-grid" style={{ background: '#0a1a2b', border: '1px solid rgba(0,212,255,0.32)', padding: 20, marginBottom: 24 }}>
+          <h2 id="push-fold-grid" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 8px' }}>
+            13x13 Nash Hand Grid Heatmap ({spot.stackBb}BB {spot.position})
+          </h2>
+          <p style={{ fontSize: 13, color: '#94a3b8', margin: '0 0 12px' }}>
+            Suited Hands Sit Above The Diagonal; Offsuit Hands Sit Below. Every Cell Matches The Exact 1,326-Combo Ranges Below.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: '#e2e8f0', marginBottom: 12 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 12, height: 12, display: 'inline-block', background: '#00D4FF', border: '1px solid #86daff' }} />
+              Shove &amp; BB Call ({spot.bbCallPct})
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 12, height: 12, display: 'inline-block', background: 'rgba(34,197,94,0.32)', border: '1px solid #22C55E' }} />
+              Shove Only - BB Folds (Total Shove {spot.shovePct})
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 12, height: 12, display: 'inline-block', background: '#040d18', border: '1px solid rgba(148,163,184,0.22)' }} />
+              Fold
+            </span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <div
+              data-push-fold-grid="true"
+              role="grid"
+              aria-label={`13x13 Nash Push/Fold Heatmap For ${spot.stackBb}BB ${spot.position}`}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(13, minmax(24px, 1fr))',
+                gap: 2,
+                minWidth: 340,
+                maxWidth: 540,
+              }}
+            >
+              {PUSH_FOLD_MATRIX_RANKS.map((r1, row) =>
+                PUSH_FOLD_MATRIX_RANKS.map((r2, col) => {
+                  const hand = row === col ? `${r1}${r2}` : row < col ? `${r1}${r2}s` : `${r2}${r1}o`;
+                  const isShove = shoveSet.has(hand);
+                  const isCall = bbCallSet.has(hand);
+                  const bg = isShove && isCall
+                    ? 'rgba(0,212,255,0.28)'
+                    : isShove
+                      ? 'rgba(34,197,94,0.24)'
+                      : isCall
+                        ? 'rgba(56,189,248,0.2)'
+                        : '#040d18';
+                  const fg = isShove && isCall
+                    ? '#86daff'
+                    : isShove
+                      ? '#86efac'
+                      : isCall
+                        ? '#38BDF8'
+                        : '#64748b';
+                  const borderColor = isShove && isCall
+                    ? 'rgba(0,212,255,0.65)'
+                    : isShove
+                      ? 'rgba(34,197,94,0.55)'
+                      : 'rgba(148,163,184,0.14)';
+                  return (
+                    <div
+                      key={hand}
+                      role="gridcell"
+                      title={`${hand}: ${isShove && isCall ? 'Shove And BB Call' : isShove ? 'Nash Shove' : 'Fold'}`}
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: isShove ? 800 : 500,
+                        textAlign: 'center',
+                        padding: '5px 1px',
+                        background: bg,
+                        color: fg,
+                        border: `1px solid ${borderColor}`,
+                      }}
+                    >
+                      {hand}
+                    </div>
+                  );
+                }),
+              )}
+            </div>
+          </div>
+        </section>
 
         <section aria-labelledby="push-fold-table" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 id="push-fold-table" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 12px' }}>

@@ -184,7 +184,20 @@ if (isCli) {
       const key = getIndexNowKey();
       console.log(`IndexNow key=${key} keyLocation=${payload.keyLocation} urls=${payload.urlList.length} endpoints=${INDEXNOW_ENDPOINTS.length} dryRun=${dryRun}`);
       const res = await pingIndexNow(payload.urlList, { dryRun });
-      console.log(JSON.stringify({ ok: res.ok, dryRun: Boolean(res.dryRun), count: res.count, results: res.results || [] }, null, 2));
+      console.log(
+        JSON.stringify(
+          {
+            ok: res.ok,
+            dryRun: Boolean(res.dryRun),
+            count: res.count,
+            submittedCount: res.submittedCount ?? (res.dryRun ? 0 : (res.ok ? res.count : 0)),
+            status: res.status,
+            results: res.results || [],
+          },
+          null,
+          2,
+        ),
+      );
       if (!res.ok) process.exit(1);
     })
     .catch((err) => {

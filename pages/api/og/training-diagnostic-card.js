@@ -18,7 +18,7 @@ function escapeXml(raw) {
     .replace(/'/g, '&#39;');
 }
 
-function clampScore(raw, fallback = 75) {
+function clampScore(raw, fallback = 0) {
   if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
@@ -45,20 +45,23 @@ export default function handler(req, res) {
   if (!applyRateLimit(req, res, LIMITS.read)) return;
 
   const axes = [
-    { label: 'Preflop', score: clampScore(req.query?.preflop, 82), angle: 0 },
-    { label: 'Flop', score: clampScore(req.query?.flop, 78), angle: 72 },
-    { label: 'Turn', score: clampScore(req.query?.turn, 71), angle: 144 },
-    { label: 'River', score: clampScore(req.query?.river, 68), angle: 216 },
-    { label: 'ICM', score: clampScore(req.query?.icm, 74), angle: 288 },
+    { label: 'Preflop', score: clampScore(req.query?.preflop, 0), angle: 0 },
+    { label: 'Flop', score: clampScore(req.query?.flop, 0), angle: 72 },
+    { label: 'Turn', score: clampScore(req.query?.turn, 0), angle: 144 },
+    { label: 'River', score: clampScore(req.query?.river, 0), angle: 216 },
+    { label: 'ICM', score: clampScore(req.query?.icm, 0), angle: 288 },
   ];
 
   const rawBb100 = req.query?.bb100;
   const bb100Num = rawBb100 !== undefined && rawBb100 !== null && String(rawBb100).trim() !== ''
     ? Number(rawBb100)
     : null;
-  const bb100Label = bb100Num !== null && Number.isFinite(bb100Num)
-    ? `${bb100Num >= 0 ? '+' : ''}${Math.max(-200, Math.min(200, bb100Num)).toFixed(1)} BB/100`
-    : 'Calibrating';
+  let bb100Label = 'Calibrating';
+  if (bb100Num !== null && Number.isFinite(bb100Num)) {
+    const clampedBb100 = Math.max(-200, Math.min(200, bb100Num));
+    const normalizedBb100 = Math.abs(clampedBb100) < 0.05 ? 0 : clampedBb100;
+    bb100Label = `${normalizedBb100 >= 0 ? '+' : ''}${normalizedBb100.toFixed(1)} BB/100`;
+  }
 
   const rawHands = Number.parseInt(String(req.query?.hands ?? '0'), 10);
   const handsCount = Number.isFinite(rawHands) ? Math.min(1000000, Math.max(0, rawHands)) : 0;
@@ -148,6 +151,7 @@ export default function handler(req, res) {
 
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.status(200).end(svg);
 }

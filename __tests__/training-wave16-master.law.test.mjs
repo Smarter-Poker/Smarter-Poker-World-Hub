@@ -469,9 +469,11 @@ test('Law 4: Wave 16 Arena Perf, Glossary, EQR, Exploit & Forensic Report Laws',
   assert.match(udt, /ArenaRangeAdvantageBar/, 'UniversalDynamicTable must wire ArenaRangeAdvantageBar');
   assert.match(udt, /ArenaPvpLiveHud/, 'UniversalDynamicTable must wire ArenaPvpLiveHud');
 
-  // Wave 16 Arena accessibility, voice & exploit markers
-  assert.match(udt, /data-arena-text-scale-toggle/, 'UniversalDynamicTable must render data-arena-text-scale-toggle');
-  assert.match(udt, /data-arena-voice-toggle/, 'UniversalDynamicTable must render data-arena-voice-toggle');
+  // Wave 16 Arena accessibility, voice & exploit markers (toggles extracted to ArenaUtilityToolbar)
+  const toolbar = readText('src/components/training/games/ArenaUtilityToolbar.jsx');
+  assert.match(udt, /ArenaUtilityToolbar/, 'UniversalDynamicTable must wire ArenaUtilityToolbar');
+  assert.match(toolbar, /data-arena-text-scale-toggle/, 'ArenaUtilityToolbar must render data-arena-text-scale-toggle');
+  assert.match(toolbar, /data-arena-voice-toggle/, 'ArenaUtilityToolbar must render data-arena-voice-toggle');
   assert.match(udt, /data-arena-exploit-banner/, 'UniversalDynamicTable must render data-arena-exploit-banner');
 
   // Forensic report bundle wiring

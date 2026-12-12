@@ -1734,6 +1734,19 @@
       ]
     },
     {
+      "source": "/hub/training/gto-vs-exploitative",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
       "source": "/hub/vip-membership",
       "headers": [
         {
@@ -1761,6 +1774,19 @@
     },
     {
       "source": "/hub/personal-assistant",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/personal-assistant/leaks",
       "headers": [
         {
           "key": "Cache-Control",

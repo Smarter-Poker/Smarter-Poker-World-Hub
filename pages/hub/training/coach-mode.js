@@ -20,7 +20,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { useTrainingFeedback } from '../../../src/hooks/useTrainingFeedback';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import { encodeCoopStudyRoom } from '../../../src/lib/training/trainingPresets.mjs';
-import { getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { getFreshAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 
 
@@ -425,44 +425,50 @@ export default function CoachModePage() {
   const [homeworkError, setHomeworkError] = useState('');
 
   useEffect(() => {
-    const token = getAccessToken();
-    if (!token) {
-      setHomeworkSignedIn(false);
-      setHomeworkAssignments([]);
-      setHomeworkLoading(false);
-      setHomeworkError('');
-      return undefined;
-    }
-
     const controller = new AbortController();
-    setHomeworkSignedIn(true);
-    setHomeworkLoading(true);
-    setHomeworkError('');
+    let active = true;
 
-    authedFetch('/api/training/coach-assignments?limit=10', { signal: controller.signal })
-      .then(async (res) => {
-        if (controller.signal.aborted) return;
+    (async () => {
+      const token = await getFreshAccessToken();
+      if (!active || controller.signal.aborted) return;
+      if (!token) {
+        setHomeworkSignedIn(false);
+        setHomeworkAssignments([]);
+        setHomeworkLoading(false);
+        setHomeworkError('');
+        return;
+      }
+
+      setHomeworkSignedIn(true);
+      setHomeworkLoading(true);
+      setHomeworkError('');
+
+      try {
+        const res = await authedFetch('/api/training/coach-assignments?limit=10', { signal: controller.signal });
+        if (!active || controller.signal.aborted) return;
         if (res.status === 401) {
           setHomeworkSignedIn(false);
           setHomeworkAssignments([]);
           return;
         }
         const payload = await res.json().catch(() => null);
-        if (controller.signal.aborted) return;
+        if (!active || controller.signal.aborted) return;
         if (!res.ok || !payload?.success || !Array.isArray(payload.assignments)) {
           throw new Error(payload?.error || 'Unable To Load Coach Homework Quotas.');
         }
         setHomeworkAssignments(payload.assignments.filter((item) => item?.status !== 'archived'));
-      })
-      .catch((err) => {
-        if (controller.signal.aborted || err?.name === 'AbortError') return;
+      } catch (err) {
+        if (!active || controller.signal.aborted || err?.name === 'AbortError') return;
         setHomeworkError('Homework Quotas Are Temporarily Unavailable.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setHomeworkLoading(false);
-      });
+      } finally {
+        if (active && !controller.signal.aborted) setHomeworkLoading(false);
+      }
+    })();
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
   const coopStudyRoomHref = useMemo(() => {
     const token = encodeCoopStudyRoom({

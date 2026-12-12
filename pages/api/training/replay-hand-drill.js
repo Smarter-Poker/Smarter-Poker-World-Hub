@@ -25,17 +25,21 @@ import {
   withTiming,
 } from '../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
+import { getGameById } from '../../../src/data/TRAINING_LIBRARY.js';
+import { validateSolverRowIdentity } from '../../../src/lib/training/solverRowIdentity.mjs';
+import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VALID_STREET_SET = new Set(VALID_STREETS);
 const VALID_POSITION_SET = new Set([...VALID_POSITIONS, 'LJ', 'UTG+2', 'IP', 'OOP']);
 const MAX_SISTER_SPOTS = 9;
+const CANDIDATE_POOL_LIMIT = 60;
 
 const HAND_AUDIT_SELECT_COLUMNS =
   'id, hand_external_id, decision_key, game_id, street, hero_position, villain_position, spot_type, hero_hand, board_cards, stack_depth_bb, player_action, solver_action, ev_loss, ev_loss_measured, classification, solver_verified, audited_at';
 
 const SOLVED_SPOT_SELECT_COLUMNS =
-  'id, scenario_hash, game_type, stack_depth, street, board_cards, strategy_matrix_v2, audited_at';
+  'id, scenario_hash, game_type, stack_depth, street, board_cards, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at';
 
 let _supabase = null;
 function getSupabase() {
@@ -101,6 +105,72 @@ function extractBoardFromSolvedRow(row) {
   return parseBoardCards(ctxBoard);
 }
 
+const RANK_ORDER = '23456789TJQKA';
+
+function classifyBoardTextureProfile(board) {
+  const cards = Array.isArray(board) ? board : [];
+  const ranks = [];
+  const suits = new Map();
+  const rankCounts = new Map();
+  for (const card of cards) {
+    if (typeof card !== 'string' || card.length < 2) continue;
+    const r = card[0].toUpperCase();
+    const s = card[card.length - 1].toLowerCase();
+    const rIdx = RANK_ORDER.indexOf(r);
+    if (rIdx < 0) continue;
+    ranks.push(rIdx);
+    rankCounts.set(r, (rankCounts.get(r) || 0) + 1);
+    suits.set(s, (suits.get(s) || 0) + 1);
+  }
+  const maxSuitCount = suits.size > 0 ? Math.max(...suits.values()) : 0;
+  const suitTexture = maxSuitCount >= 3 ? 'monotone' : maxSuitCount === 2 ? 'two_tone' : 'rainbow';
+  const paired = Array.from(rankCounts.values()).some((c) => c >= 2);
+  const highRank = ranks.length > 0 ? Math.max(...ranks) : -1;
+  return {
+    suitTexture,
+    paired,
+    highRank,
+    rankSet: new Set(rankCounts.keys()),
+  };
+}
+
+function isValidatedSisterRow(row) {
+  if (!row || !row.id || !row.scenario_hash) return false;
+  if (String(row.scenario_hash).startsWith('v31:')) {
+    const read = readPioV31Spot(row);
+    return Boolean(
+      read.ok
+      && Array.isArray(read.spot?.servingBlockers)
+      && read.spot.servingBlockers.length === 0,
+    );
+  }
+  const validation = validateSolverRowIdentity(row);
+  return Boolean(validation.ok);
+}
+
+function scoreSisterSpotSimilarity(spot, anchorSpot, anchorTexture) {
+  let score = 0;
+  if (spot.heroPosition && anchorSpot.heroPosition && spot.heroPosition === anchorSpot.heroPosition) {
+    score += 40;
+  }
+  if (spot.villainPosition && anchorSpot.villainPosition && spot.villainPosition === anchorSpot.villainPosition) {
+    score += 20;
+  }
+  if (anchorSpot.board.length >= 3 && spot.board.length >= 3) {
+    const spotTexture = classifyBoardTextureProfile(spot.board);
+    if (spotTexture.suitTexture === anchorTexture.suitTexture) score += 14;
+    if (spotTexture.paired === anchorTexture.paired) score += 10;
+    if (spotTexture.highRank === anchorTexture.highRank) score += 10;
+    else if (Math.abs(spotTexture.highRank - anchorTexture.highRank) <= 1) score += 4;
+    for (const r of anchorTexture.rankSet) {
+      if (spotTexture.rankSet.has(r)) score += 3;
+    }
+  }
+  const stackDiff = Math.abs((spot.stackDepth || 100) - (anchorSpot.stackDepth || 100));
+  score += Math.max(0, 15 - stackDiff / 5);
+  return score;
+}
+
 function formatSisterSpot(row, targetGameId) {
   const node = row?.strategy_matrix_v2?.nodes?.[0];
   const ctx = node?.node_context || {};
@@ -117,6 +187,7 @@ function formatSisterSpot(row, targetGameId) {
 
   const params = new URLSearchParams({
     source: 'replay_hand_sister',
+    artifactId: String(row.id),
     street,
     stackDepth: String(stackDepth),
   });
@@ -152,7 +223,13 @@ function buildDrillLaunchHref(anchorSpot, targetGameId) {
     position: anchorSpot.heroPosition,
     stackDepth: String(anchorSpot.stackDepth),
   });
-  if (anchorSpot.handId) params.set('syncedHandId', String(anchorSpot.handId));
+  if (
+    anchorSpot.source === 'hand_audit_decisions'
+    && anchorSpot.syncedHandVerified === true
+    && anchorSpot.handId
+  ) {
+    params.set('syncedHandId', String(anchorSpot.handId));
+  }
   if (anchorSpot.villainPosition) params.set('villainPosition', anchorSpot.villainPosition);
   return `/hub/training/arena/${encodeURIComponent(targetGameId)}?${params.toString()}`;
 }
@@ -210,6 +287,8 @@ export default async function handler(req, res) {
       : (req.query || {});
 
     const handId = rawInput.handId ? sanitizeIdentifier(String(rawInput.handId), 160) : '';
+    const requestedGameIdRaw = rawInput.gameId ? sanitizeParam(String(rawInput.gameId), 64) : '';
+    const requestedGameId = requestedGameIdRaw && getGameById(requestedGameIdRaw) ? requestedGameIdRaw : null;
     const manualHeroPos = rawInput.heroPosition ? normalizePosition(rawInput.heroPosition, '') : '';
     const manualVillainPos = rawInput.villainPosition ? normalizePosition(rawInput.villainPosition, '') : '';
     const manualStreet = rawInput.street ? normalizeStreet(rawInput.street) : '';
@@ -308,6 +387,7 @@ export default async function handler(req, res) {
           solverAction: decisionRow.solver_action || null,
           classification: decisionRow.classification || null,
           source: 'hand_audit_decisions',
+          syncedHandVerified: true,
         };
       }
     }
@@ -316,7 +396,7 @@ export default async function handler(req, res) {
       anchorSpot = {
         handId: handId || null,
         handExternalId: null,
-        gameId: null,
+        gameId: requestedGameId,
         heroPosition: manualHeroPos || 'BTN',
         villainPosition: manualVillainPos || 'BB',
         stackDepth: manualStackDepth ?? 100,
@@ -328,12 +408,12 @@ export default async function handler(req, res) {
         solverAction: null,
         classification: null,
         source: 'manual_spot',
+        syncedHandVerified: false,
       };
     }
 
-    const targetGameId = anchorSpot.gameId && /^[a-z0-9_-]{3,64}$/i.test(anchorSpot.gameId)
-      ? anchorSpot.gameId
-      : 'cash-002';
+    const validAnchorGameId = anchorSpot.gameId && getGameById(anchorSpot.gameId) ? anchorSpot.gameId : null;
+    const targetGameId = validAnchorGameId || requestedGameId || 'cash-002';
     const stackBounds = resolveStackBucketBounds(anchorSpot.stackDepth);
 
     let sisterQuery = supabase
@@ -344,7 +424,7 @@ export default async function handler(req, res) {
       .gte('stack_depth', stackBounds.min)
       .lte('stack_depth', stackBounds.max)
       .order('scenario_hash', { ascending: true })
-      .limit(MAX_SISTER_SPOTS);
+      .limit(CANDIDATE_POOL_LIMIT);
 
     if (requestedGameType) {
       sisterQuery = sisterQuery.eq('game_type', requestedGameType);
@@ -363,10 +443,19 @@ export default async function handler(req, res) {
       });
     }
 
+    const anchorTexture = classifyBoardTextureProfile(anchorSpot.board);
     const sisterSpots = (Array.isArray(solvedRows) ? solvedRows : [])
-      .filter((row) => row && row.id && row.scenario_hash)
+      .filter((row) => isValidatedSisterRow(row))
+      .map((row) => {
+        const formatted = formatSisterSpot(row, targetGameId);
+        return {
+          formatted,
+          similarity: scoreSisterSpotSimilarity(formatted, anchorSpot, anchorTexture),
+        };
+      })
+      .sort((a, b) => (b.similarity - a.similarity) || a.formatted.scenarioHash.localeCompare(b.formatted.scenarioHash))
       .slice(0, MAX_SISTER_SPOTS)
-      .map((row) => formatSisterSpot(row, targetGameId));
+      .map((entry) => entry.formatted);
 
     return res.status(200).json({
       success: true,

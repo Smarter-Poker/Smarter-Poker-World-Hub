@@ -293,7 +293,9 @@ export default function TrainingArenaPage() {
             const exploitPreset = typeof router.query.preset === 'string' ? router.query.preset.trim() : '';
             const rawExploitArchetype = typeof router.query.exploitArchetype === 'string' && router.query.exploitArchetype.trim()
                 ? router.query.exploitArchetype.trim()
-                : (typeof router.query.archetype === 'string' ? router.query.archetype.trim() : '');
+                : (typeof router.query.archetype === 'string' && router.query.archetype.trim()
+                    ? router.query.archetype.trim()
+                    : (typeof router.query.exploit === 'string' ? router.query.exploit.trim() : ''));
             const exploitArchetype = rawExploitArchetype || null;
             const rawRitual = typeof router.query.ritual === 'string' ? router.query.ritual.trim().toLowerCase() : '';
             const ritualMode = rawRitual === 'warmup' || rawRitual === 'cooldown' ? rawRitual : null;
@@ -640,7 +642,9 @@ export default function TrainingArenaPage() {
         ? router.query.exploitArchetype.trim()
         : (typeof router.query.archetype === 'string' && router.query.archetype.trim()
             ? router.query.archetype.trim()
-            : null);
+            : (typeof router.query.exploit === 'string' && router.query.exploit.trim()
+                ? router.query.exploit.trim()
+                : null));
     const queryMatchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
         ? router.query.matchCode.trim().toUpperCase()
         : null;

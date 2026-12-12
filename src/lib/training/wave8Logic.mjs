@@ -106,10 +106,18 @@ export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass
   };
 }
 
+function isIcmTaggedAnswer(row, gid, st) {
+  if (st === 'icm') return true;
+  if (/^mtt-|icm|pko|push[-_]?fold|short[-_]?stack|bubble/i.test(gid)) return true;
+  const meta = `${row?.spot_type || ''} ${row?.game_type || ''} ${row?.category || ''}`;
+  return /\b(?:icm|mtt|pko|bubble)\b/i.test(meta);
+}
+
 export function computeLeakIndexFromAnswers(rows) {
   const byPosition = {};
   const byStreet = {};
   const byGame = {};
+  const icmStats = { hands: 0, correct: 0, measuredEvHands: 0, totalEvLossBb: 0 };
   let totalHands = 0;
   let totalCorrect = 0;
   let measuredEvHands = 0;
@@ -142,6 +150,15 @@ export function computeLeakIndexFromAnswers(rows) {
     bump(byPosition, pos);
     bump(byStreet, st);
     bump(byGame, gid);
+
+    if (isIcmTaggedAnswer(r, gid, st)) {
+      icmStats.hands += 1;
+      if (r.is_correct) icmStats.correct += 1;
+      if (hasEv) {
+        icmStats.measuredEvHands += 1;
+        icmStats.totalEvLossBb += ev;
+      }
+    }
   }
 
   const finalizeMap = (map) => Object.entries(map)
@@ -156,6 +173,35 @@ export function computeLeakIndexFromAnswers(rows) {
 
   const overallBbPer100 = measuredEvHands > 0 ? +((totalEvLossBb / measuredEvHands) * 100).toFixed(2) : null;
   const accuracyPct = totalHands > 0 ? +((totalCorrect / totalHands) * 100).toFixed(1) : null;
+
+  const icmPillar = {
+    key: 'icm',
+    hands: icmStats.hands,
+    accuracyPct: icmStats.hands > 0 ? +((icmStats.correct / icmStats.hands) * 100).toFixed(1) : null,
+    evLossBbPer100: icmStats.measuredEvHands > 0 ? +((icmStats.totalEvLossBb / icmStats.measuredEvHands) * 100).toFixed(2) : null,
+    measuredEvHands: icmStats.measuredEvHands,
+  };
+
+  const finalizedStreets = finalizeMap(byStreet);
+  if (icmStats.hands > 0 && !finalizedStreets.some((row) => row.key === 'icm')) {
+    finalizedStreets.push(icmPillar);
+  }
+
+  const streetLookup = new Map(finalizedStreets.map((row) => [row.key, row]));
+  const emptyPillar = (key) => ({
+    key,
+    hands: 0,
+    accuracyPct: null,
+    evLossBbPer100: null,
+    measuredEvHands: 0,
+  });
+  const byPillar = {
+    preflop: streetLookup.get('preflop') || emptyPillar('preflop'),
+    flop: streetLookup.get('flop') || emptyPillar('flop'),
+    turn: streetLookup.get('turn') || emptyPillar('turn'),
+    river: streetLookup.get('river') || emptyPillar('river'),
+    icm: icmPillar,
+  };
 
   const weakGames = finalizeMap(byGame)
     .filter((g) => g.hands >= 2 && g.key && g.key !== 'unknown')
@@ -182,7 +228,9 @@ export function computeLeakIndexFromAnswers(rows) {
     measuredEvHands,
     evLossBbPer100: overallBbPer100,
     byPosition: finalizeMap(byPosition),
-    byStreet: finalizeMap(byStreet),
+    byStreet: finalizedStreets,
+    byPillar,
+    icmPillar,
     studyPlan,
   };
 }

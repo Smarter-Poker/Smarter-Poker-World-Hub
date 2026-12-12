@@ -172,10 +172,23 @@ export default function BestCashGamePlayersPage() {
           <SmarterAccountUnlockGate variant="video-drill" context="learn-best-cash-players" redirectPath={PAGE_PATH} />
         </div>
         <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher topic="Best Cash Game Poker Players" url={PAGE_URL} prompt={`Summarize the best cash game poker players of all time from ${PAGE_URL}.`} />
+          <AiPromptLauncher
+            title="Best Cash Game Poker Players Of All Time"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
         </div>
         <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox title="Best Cash Game Poker Players Of All Time" url={PAGE_URL} />
+          <CitationBacklinkBox
+            title="Best Cash Game Poker Players Of All Time"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="Cash Game Legends"
+            badgeValue="Top 8 Legends"
+            summary="Ranked guide to the greatest high-stakes live and online cash game poker players of all time from Phil Ivey, Chip Reese, and Doyle Brunson to Linus Loeliger and Tom Dwan."
+            publishedYear="2026"
+            slug="best-cash-game-poker-players"
+          />
         </div>
       </main>
     </div>

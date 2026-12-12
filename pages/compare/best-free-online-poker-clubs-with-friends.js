@@ -126,7 +126,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
         title="Best Free Online Poker Clubs With Friends"
         description="Compare The Best Free Online Poker Clubs To Play With Friends In 2027. Play 100% Free With Play Credits, Zero Real-Money Gambling, And 5 Daily Tournaments."
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=clubs&title=Best+Free+Online+Poker+Clubs+With+Friends&subtitle=Zero+Real-Money+Gambling+%7C+Play+Credits+Only+%7C+18%2B+Free&badge=2027+Comparison"
+        ogImage="/api/og/tool-card?tool=compare&title=Best+Free+Online+Poker+Clubs+With+Friends&subtitle=Zero+Real-Money+Gambling+%7C+Play+Credits+Only+%7C+18%2B+Free&badge=2027+Comparison"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
@@ -189,6 +189,7 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
             <li><a href="/hub/club-arena" style={{ color: '#38bdf8' }}>Launch Smarter.Poker Poker Arena Private Clubs</a></li>
             <li><Link href="/features/private-poker-clubs" style={{ color: '#38bdf8' }}>Private Poker Clubs Features &amp; Club Commander Tools</Link></li>
             <li><Link href="/freerolls" style={{ color: '#38bdf8' }}>Join Five Free Daily Tournaments (Play Credits, 18+)</Link></li>
+            <li><Link href="/compare/finder?src=compare-online-clubs" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
             <li><Link href="/compare/best-poker-club-apps" style={{ color: '#38bdf8' }}>Best Poker Club Apps Sourced Comparison</Link></li>
             <li><Link href="/compare/smarter-poker-vs-pokernow" style={{ color: '#38bdf8' }}>Head-To-Head: Smarter.Poker Vs. PokerNow</Link></li>
             <li><Link href="/compare/poker-arena-vs-clubgg" style={{ color: '#38bdf8' }}>Head-To-Head: Poker Arena Vs. ClubGG</Link></li>

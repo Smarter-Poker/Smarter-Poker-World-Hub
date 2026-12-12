@@ -111,7 +111,7 @@ export default function BestFreePkoBountyCalculatorsPage() {
         title="Best Free PKO Bounty + ICM Calculators"
         description="Compare The Best Free PKO Bounty And ICM Calculators In 2027. Run Bounty-Adjusted ICM, 9-Player Bubble Factors, And Mystery Bounty Math Free On Smarter.Poker."
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=bounty&title=Best+Free+PKO+Bounty+Calculators&subtitle=Bounty-Adjusted+ICM%2C+9-Player+Bubble+Factors+%26+Mystery+Bounty+EV&badge=2027+Comparison"
+        ogImage="/api/og/tool-card?tool=compare&title=Best+Free+PKO+Bounty+Calculators&subtitle=Bounty-Adjusted+ICM%2C+9-Player+Bubble+Factors+%26+Mystery+Bounty+EV&badge=2027+Comparison"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />

@@ -370,7 +370,7 @@ export default function PersonalAssistantPage() {
 
   return (
     <PageTransition disableInitialAnimation>
-      <Head><link rel="preload" as="image" href={APPROVED_LANDING_SPRITE} fetchpriority="high" /></Head>
+      <Head><link rel="preload" as="image" href={APPROVED_LANDING_SPRITE} fetchPriority="high" /></Head>
       <SEOHead
         title="Personal Assistant - Smarter.Poker"
         description="Review Your Saved Hands, Explore Scenarios In Virtual Sandbox, And Fix Leaks Inside Personal Assistant On Smarter.Poker."

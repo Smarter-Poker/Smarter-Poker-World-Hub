@@ -172,10 +172,23 @@ export default function BestTournamentPlayersPage() {
           <SmarterAccountUnlockGate variant="video-drill" context="learn-best-tournament-players" redirectPath={PAGE_PATH} />
         </div>
         <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher topic="Best Tournament Poker Players" url={PAGE_URL} prompt={`Summarize the best tournament poker players of all time from ${PAGE_URL}.`} />
+          <AiPromptLauncher
+            title="Best Tournament Poker Players Of All Time"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
         </div>
         <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox title="Best Tournament Poker Players Of All Time" url={PAGE_URL} />
+          <CitationBacklinkBox
+            title="Best Tournament Poker Players Of All Time"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="MTT Champions Guide"
+            badgeValue="Top 8 Legends"
+            summary="Ranked guide to the greatest live tournament and Super High Roller poker players of all time including Jason Koon, Bryn Kenney, Stephen Chidwick, Justin Bonomo, and Phil Hellmuth."
+            publishedYear="2026"
+            slug="best-tournament-poker-players"
+          />
         </div>
       </main>
     </div>

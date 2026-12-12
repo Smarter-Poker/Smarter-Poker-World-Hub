@@ -17,7 +17,7 @@ import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
-import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import { normalizeTrainingSessionConfig } from '../../../src/lib/training/sessionConfigContract.mjs';
 import { savePracticeSession } from '../../../src/lib/training/practiceSession';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
@@ -658,6 +658,11 @@ export default function MultiTablePage() {
       setSaveStatus('saving');
       const saveMultiSession = async () => {
         try {
+          const authToken = await getFreshAccessToken();
+          if (!authToken) {
+            setSaveStatus(null);
+            return;
+          }
           const accuracy =
             combinedStats.totalHands > 0
               ? Math.round((combinedStats.totalCorrect / combinedStats.totalHands) * 100)
@@ -690,9 +695,9 @@ export default function MultiTablePage() {
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
-                tool_id: 'multi-table',
-                record_type: 'multi_table_session',
-                payload: {
+                toolId: 'multi-table',
+                recordType: 'multi_table_session',
+                data: {
                   runId,
                   tableCount,
                   variant: selectedVariant,
@@ -940,7 +945,18 @@ export default function MultiTablePage() {
                     type="button"
                     aria-label={`Select ${n} tables`}
                     aria-pressed={tableCount === n}
-                    onClick={() => setTableCount(n)}
+                    onClick={() => {
+                      setTableCount(n);
+                      setSelectedGames((prev) => {
+                        if (prev.length >= n) return prev;
+                        const next = [...prev];
+                        for (const candidate of MULTI_TABLE_GAMES) {
+                          if (!next.includes(candidate.id)) next.push(candidate.id);
+                          if (next.length >= n) break;
+                        }
+                        return next;
+                      });
+                    }}
                     whileTap={{ scale: 0.95 }}
                     className={`sd-button ${tp.button} ${tp.countButton}`}
                   >
@@ -988,8 +1004,7 @@ export default function MultiTablePage() {
               <h3 id="multi-table-drills-title" className={tp.subTitle}>Drills (Select {tableCount})</h3>
               <div className={tp.drillGrid}>
                 {MULTI_TABLE_GAMES.map((g) => {
-                  const isSelected =
-                    selectedGames.indexOf(g.id) < tableCount && selectedGames.includes(g.id);
+                  const isSelected = visibleGames.includes(g.id);
                   return (
                     <button
                       key={g.id}
@@ -997,9 +1012,13 @@ export default function MultiTablePage() {
                       aria-pressed={isSelected}
                       onClick={() => {
                         setSelectedGames((prev) => {
-                          if (prev.includes(g.id)) return prev.filter((x) => x !== g.id);
-                          if (prev.length >= tableCount) return [...prev.slice(1), g.id];
-                          return [...prev, g.id];
+                          const visible = prev.slice(0, tableCount);
+                          if (visible.includes(g.id)) {
+                            if (visible.length <= 1) return visible;
+                            return visible.filter((x) => x !== g.id);
+                          }
+                          if (visible.length >= tableCount) return [...visible.slice(1), g.id];
+                          return [...visible, g.id];
                         });
                       }}
                       className={`sd-button ${tp.button} ${tp.drillButton}`}
@@ -1013,7 +1032,9 @@ export default function MultiTablePage() {
 
             <motion.button
               type="button"
+              disabled={visibleGames.length === 0}
               onClick={() => {
+                if (visibleGames.length === 0) return;
                 // #10: one run id per START press. Each arena derives its own
                 // sessionId from it, so the four tables in a run write four
                 // distinct rows instead of colliding on one, and a PLAY AGAIN

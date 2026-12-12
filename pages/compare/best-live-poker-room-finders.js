@@ -156,8 +156,25 @@ export default function BestLivePokerRoomFindersPage() {
         </section>
 
         <SmarterAccountUnlockGate variant="video-drill" context="compare-best-live-poker-finders" redirectPath={PAGE_PATH} />
-        <div style={{ marginTop: 20 }}><AiPromptLauncher topic="Best Live Poker Room Finders" url={PAGE_URL} prompt={`Compare the best live poker room finder apps from ${PAGE_URL}.`} /></div>
-        <div style={{ marginTop: 20 }}><CitationBacklinkBox title="Best Live Poker Room Finders" url={PAGE_URL} /></div>
+        <div style={{ marginTop: 20 }}>
+          <AiPromptLauncher
+            title="Best Live Poker Room Finders"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
+        </div>
+        <div style={{ marginTop: 20 }}>
+          <CitationBacklinkBox
+            title="Best Live Poker Room Finders"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="2027 Live Directory Comparison"
+            badgeValue={`${VENUE_COUNT_LABEL} Listed Poker Rooms`}
+            summary={`Comparison of Smarter.Poker (${VENUE_COUNT_LABEL} listed U.S. poker rooms), PokerAtlas, and Bravo Poker Live for live cash games, daily tournaments, and 2027 series schedules.`}
+            publishedYear="2026"
+            slug="best-live-poker-room-finders"
+          />
+        </div>
       </main>
     </div>
   );

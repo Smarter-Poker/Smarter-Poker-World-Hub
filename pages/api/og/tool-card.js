@@ -370,13 +370,13 @@ export function buildToolCardModel(searchParams) {
               ? 'LIVE & UPCOMING'
               : '100% FREE';
 
-  const rawTitle = preset ? preset.title : (stripUnsafeText(getParam('title')) || defaultTitle);
+  const customTitle = stripUnsafeText(getParam('title'));
+  const rawTitle = customTitle || defaultTitle;
   const title = rawTitle.slice(0, 96);
+  const customSubtitle = stripUnsafeText(getParam('subtitle'));
   const rawSubtitle = validatedSpot.hasValidatedSpot
     ? validatedSpot.summaryText
-    : preset
-      ? preset.subtitle
-      : (stripUnsafeText(getParam('subtitle')) || defaultSubtitle);
+    : (customSubtitle || defaultSubtitle);
   const subtitle = rawSubtitle.slice(0, 180);
 
   // Preview results come strictly from validated inputs and maintained calculation logic, never caller-supplied answers.
@@ -412,7 +412,8 @@ export function buildToolCardModel(searchParams) {
                           ? 'WEBMASTER EMBEDS'
                           : 'POKER STRATEGY TOOL';
 
-  const badge = (preset ? preset.badge : (stripUnsafeText(getParam('badge')) || defaultBadge))
+  const customBadge = stripUnsafeText(getParam('badge'));
+  const badge = (customBadge || defaultBadge)
     .slice(0, 40)
     .toUpperCase();
 

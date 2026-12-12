@@ -543,8 +543,10 @@ test('Phase 17 full suite: PLO8/Fixed-Limit specialized curriculum, Shared Drill
   assert.ok(godModeSrc.includes('data-drill-missed-spots-now="true"'), 'GodModeArena review screen must render 1-tap Drill My Missed Spots Now CTA');
 
   const udtSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.ok(udtSrc.includes('data-voice-coach-toggle="true"'), 'UniversalDynamicTable must include Voice Coach toggle');
-  assert.ok(udtSrc.includes('data-offline-outbox-status="true"'), 'UniversalDynamicTable must include Offline Queue status badge');
+  const toolbarSrc = read('src/components/training/games/ArenaUtilityToolbar.jsx');
+  assert.ok(udtSrc.includes('ArenaUtilityToolbar'), 'UniversalDynamicTable must wire ArenaUtilityToolbar');
+  assert.ok(toolbarSrc.includes('data-voice-coach-toggle="true"'), 'ArenaUtilityToolbar must include Voice Coach toggle');
+  assert.ok(toolbarSrc.includes('data-offline-outbox-status="true"'), 'ArenaUtilityToolbar must include Offline Queue status badge');
   assert.ok(udtSrc.includes('data-next-hand-prefetched='), 'UniversalDynamicTable Next button must expose data-next-hand-prefetched');
   assert.ok(udtSrc.includes('data-mobile-quick-action-bar="true"'), 'UniversalDynamicTable action bar must expose data-mobile-quick-action-bar');
   assert.ok(udtSrc.includes('data-drill-similar-spot-cta="true"'), 'UniversalDynamicTable must expose 1-tap Drill Similar Spot CTA');
