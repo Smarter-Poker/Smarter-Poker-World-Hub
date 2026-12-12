@@ -1093,6 +1093,10 @@ ALL_CRONS = [
     # admins in-app through notifyAdmins(). 13:00 UTC = 8am Chicago.
     ('/api/cron/push-health',                     dict(hour=13, minute=0)), # daily 13:00 UTC — push watchdog
 
+    # ══ SEO / INDEXNOW — Organic Discovery Wave 19 (2026-12-12) ═══════════════
+    # Submits flagship & programmatic sitemap URLs to IndexNow (Bing/Yandex/Naver/Seznam/Yep).
+    ('/api/cron/seo-indexnow',                    dict(hour=6, minute=17)), # daily 06:17 UTC — multi-engine IndexNow ping
+
     # ══ INTERNAL — Phase 2A monitoring/alerting (closes plan line 285 gate) ═══
     # No HTTP egress; runs in-process. SMS-alerts via Twilio on workers outage.
     ('_internal/workers-healthcheck',             dict(minute='*/5')),      # every 5 min

@@ -114,6 +114,7 @@ const FEATURED_TOOL_LINKS = [
 ];
 
 const COMMERCIAL_COMPARE_HUB_LINKS = [
+  { href: '/compare/finder', label: 'Interactive Free Poker Tool Finder' },
   { href: '/compare/best-free-gto-wizard-alternatives', label: 'Best Free GTO Wizard Alternatives' },
   { href: '/compare/best-free-plo-trainers-and-calculators', label: 'Best Free PLO Trainers & Calculators' },
   { href: '/compare/best-free-pko-bounty-calculators', label: 'Best Free PKO Bounty & ICM Calculators' },
@@ -123,6 +124,11 @@ const COMMERCIAL_COMPARE_HUB_LINKS = [
   { href: '/compare/best-free-poker-icm-calculators', label: 'Best Free Poker ICM Calculators' },
   { href: '/compare/best-live-poker-room-finders', label: 'Best Live Poker Room Finders' },
   { href: '/compare/best-free-poker-courses', label: 'Best Free Poker Courses' },
+  { href: '/es/herramientas-poker', label: 'Calculadoras De Poker Gratis (Espanol)' },
+  { href: '/pt/ferramentas-poker', label: 'Calculadoras De Poker Gratis (Portugues)' },
+  { href: '/tools/plo-matchups/aakk-ds-vs-jt98-ds', label: 'PLO4 Matchup Guide: AAKK DS Vs JT98 DS' },
+  { href: '/tools/push-fold/10bb-btn-push-fold', label: '10BB BTN Short-Stack Push/Fold Chart' },
+  { href: '/hub/training/drills/bluff-catcher', label: 'River Bluff Catcher GTO Drill Briefing' },
 ];
 
 export async function getStaticProps() {

@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-pko-bounty-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -25,7 +26,7 @@ const OPTIONS = [
     price: '100% Free Forever (Unlimited Browser Runs, Zero Login Required)',
     focus: 'PKO Bounty-Adjusted ICM Engine, 9-Player Malmuth-Harville Bubble Factor Matrix, Mystery Bounty Pool Tracker, Tournament Prep Bounty Ratio Slider',
     highlight: 'Run Exact Progressive Knockout Bounty-Adjusted ICM Equity, Inspect Full 9-Player Malmuth-Harville Bubble Factor Matrices, Track Mystery Bounty Envelope EV, And Model Dynamic Bounty Ratios Inside Tournament Prep At $0 Forever.',
-    ctaHref: '/tools/bounty-calculator',
+    ctaHref: '/tools/bounty-calculator?src=compare-pko-bounty',
     ctaLabel: 'Open Free PKO Bounty Calculator',
   },
   {
@@ -133,6 +134,8 @@ export default function BestFreePkoBountyCalculatorsPage() {
           </p>
         </header>
 
+        <CompareMiniTryout mode="pko" />
+
         <section aria-labelledby="pko-list" style={{ marginBottom: 28 }}>
           <h2 id="pko-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top PKO Bounty Calculators Compared</h2>
           <div style={{ display: 'grid', gap: 12 }}>
@@ -161,9 +164,10 @@ export default function BestFreePkoBountyCalculatorsPage() {
         <section aria-label="More PKO And ICM Tools" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Related Free Tournament &amp; ICM Tools</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/tools/bounty-calculator" style={{ color: '#38bdf8' }}>Launch Free PKO Bounty Calculator</Link></li>
-            <li><Link href="/hub/training/icm-calculator" style={{ color: '#38bdf8' }}>Open 9-Player Malmuth-Harville ICM &amp; Bubble Factor Engine</Link></li>
-            <li><Link href="/hub/training/tournament-prep" style={{ color: '#38bdf8' }}>Model Bounty Ratios In Tournament Prep</Link></li>
+            <li><Link href="/tools/bounty-calculator?src=compare-pko-bounty" style={{ color: '#38bdf8' }}>Launch Free PKO Bounty Calculator</Link></li>
+            <li><Link href="/hub/training/icm-calculator?src=compare-pko-bounty" style={{ color: '#38bdf8' }}>Open 9-Player Malmuth-Harville ICM &amp; Bubble Factor Engine</Link></li>
+            <li><Link href="/hub/training/tournament-prep?src=compare-pko-bounty" style={{ color: '#38bdf8' }}>Model Bounty Ratios In Tournament Prep</Link></li>
+            <li><Link href="/compare/finder?src=compare-pko-bounty" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
             <li><Link href="/compare/best-free-poker-icm-calculators" style={{ color: '#38bdf8' }}>Best Free Poker ICM Calculators</Link></li>
             <li><Link href="/compare/smarter-poker-vs-icmizer" style={{ color: '#38bdf8' }}>Head-To-Head: Smarter.Poker Vs. ICMIZER</Link></li>
           </ul>

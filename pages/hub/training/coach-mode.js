@@ -33,6 +33,37 @@ const COACH_VARIANTS = ['nlh', 'plo4', 'plo5', 'plo6', 'plo8'];
 const COACH_POSITIONS = ['BTN', 'CO', 'SB', 'BB'];
 const COACH_STREETS = ['preflop', 'flop', 'turn', 'river'];
 
+const COACH_MODE_FAQS = Object.freeze([
+  {
+    q: 'How Do Guided GTO Coach Mode Chambers Differ From The Ranked Training Arena?',
+    a: 'Coach Mode Provides Six Structured Strategy Chambers Covering Preflop Ranges, 3-Bet Sizing, Continuation Betting, Pot Odds And MDF, Turn Barreling, And Polarized River Play With Immediate Written Explanations. Local Coach Reviews Build Conceptual Foundations, While The Verified Training Arena Records Server-Graded Mastery And Homework Quota Completion.',
+  },
+  {
+    q: 'How Do Server-Verified Coach Homework Quotas Work Across Weakness Scanner And Coach Mode?',
+    a: 'When Weakness Scanner Detects A Recurring Position Or Street Leak, You Can Assign A 20-Hand Homework Quota Targeted At 85 Percent Accuracy With One Click. Those Active Quotas Appear Inside Coach Mode With Live Progress Bars And Direct Arena Launch Buttons Until Server-Verified Hands Complete The Target.',
+  },
+  {
+    q: 'Can Two Players Review The Same GTO Spots Together Using A Partner Study Room Link?',
+    a: 'Yes. Click Start A Study Room Or Copy Study Room Link To Launch A Synchronized Holdem Flop Study Room Sharing The Exact Same Spot Parameters. Study Partners Can Walk Through Bet Sizes, Range Advantage, And Continuation Frequencies Side By Side Directly Inside Any Browser.',
+  },
+]);
+
+const COACH_MODE_FAQ_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': 'https://smarter.poker/hub/training/coach-mode#faq',
+  url: 'https://smarter.poker/hub/training/coach-mode',
+  inLanguage: 'en-US',
+  mainEntity: COACH_MODE_FAQS.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+});
+
 
 // BUG FIX (TRAIN-COACH-A11Y-1): SVG icon components replacing the
 // coach-mode emoji set across LESSONS data (positions / three-bet /
@@ -509,8 +540,14 @@ export default function CoachModePage() {
       <>
         <SEOHead
           title="Guided GTO Coach Mode Lessons"
-          description="Master Poker Strategy Through Guided GTO Coach Mode Lessons And Interactive Check-For-Understanding Quizzes On C-Betting, 3-Bet Pots, And ICM On Smarter.Poker."
+          description="Master Poker Strategy Through Guided GTO Coach Mode Lessons And Interactive Quizzes On Preflop Ranges, 3-Bet Pots, C-Betting, And River Play Free."
           canonical="/hub/training/coach-mode"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(COACH_MODE_FAQ_SCHEMA).replace(/</g, '\\u003c'),
+          }}
         />
         <div className={`sp-coach-casino sp-coach-casino--lesson ${s.shell}`}>
           <div className={`${s.page} ${s.pageTop}`}>
@@ -696,8 +733,14 @@ export default function CoachModePage() {
     <>
       <SEOHead
         title="Guided GTO Coach Mode Lessons"
-        description="Master Poker Strategy Through Guided GTO Coach Mode Lessons And Interactive Check-For-Understanding Quizzes On C-Betting, 3-Bet Pots, And ICM On Smarter.Poker."
+        description="Master Poker Strategy Through Guided GTO Coach Mode Lessons And Interactive Quizzes On Preflop Ranges, 3-Bet Pots, C-Betting, And River Play Free."
         canonical="/hub/training/coach-mode"
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(COACH_MODE_FAQ_SCHEMA).replace(/</g, '\\u003c'),
+        }}
       />
       <div className={`sp-coach-casino ${s.shell}`}>
         <TrainingPageHead
@@ -883,6 +926,88 @@ export default function CoachModePage() {
                   </span>
                   <span className={s.moduleFoot}>Enter Module <b aria-hidden>›</b></span>
                 </motion.button>
+              ))}
+            </div>
+          </section>
+
+          {/* Server-Rendered Educational Methodology & FAQ Guide */}
+          <section
+            data-coach-seo-guide="true"
+            aria-labelledby="coach-methodology-heading"
+            className={s.coachSeoGuide}
+          >
+            <header className={s.coachSeoHeader}>
+              <p className={s.coachSeoEyebrow}>
+                Structured Poker Coaching Curriculum
+              </p>
+              <h2 id="coach-methodology-heading" className={s.coachSeoHeading}>
+                How Guided GTO Coach Mode Builds Street-By-Street Poker Mastery
+              </h2>
+              <p className={s.coachSeoLead}>
+                Jumping Straight Into High-Speed Solver Drills Without Understanding Underlying Range Mechanics Often Leads To Rote Memorization That Breaks Down On Unfamiliar Runouts. Smarter.Poker Coach Mode Bridges Theory And Execution Through Six Calibrated Strategy Chambers, Synchronized Partner Study Rooms, And Server-Verified Homework Quotas Linked Directly To Your Real Weaknesses.
+              </p>
+            </header>
+
+            <div className={s.coachSeoGrid}>
+              <article className={s.coachSeoCard}>
+                <h3 className={s.coachSeoCardTitle}>
+                  1. Concept Calibration Before Decision Testing
+                </h3>
+                <p className={s.coachSeoCardBody}>
+                  Every Chamber Opens With Three Focused Concept Calibrations Explaining Exact Quantitative Baselines Such As 100BB 6-Max Opening Frequencies, Polarized Versus Linear 3-Bet Ranges, Flop Texture Range Advantage, Minimum Defense Frequency Math, Turn Range Evolution, And River Bluff-To-Value Ratios Before Testing Your Retention Across Five Audited Decisions.
+                </p>
+              </article>
+
+              <article className={s.coachSeoCard}>
+                <h3 className={s.coachSeoCardTitle}>
+                  2. Collaborative Partner Study Rooms
+                </h3>
+                <p className={s.coachSeoCardBody}>
+                  Talking Through Poker Spots Aloud With A Study Partner Exposes Blind Spots Faster Than Solo Browsing. Generate A Shared Study Room Link Directly From Coach Mode To Load Identical Holdem Positions, Stack Depths, And Street Contexts On Both Screens For Structured Group Hand Reviews And Coaching Calls.
+                </p>
+              </article>
+
+              <article className={s.coachSeoCard}>
+                <h3 className={s.coachSeoCardTitle}>
+                  3. Server-Verified Homework Accountability
+                </h3>
+                <p className={s.coachSeoCardBody}>
+                  Once Conceptual Calibration Is Complete, Transition Straight Into Your Active Coach Homework Quotas. Each Assignment Tracks Verified Arena Hand Volume Against An 85 Percent Accuracy Goal So Every Study Week Produces Auditable Skill Gains Across Preflop, Flop, Turn, And River Trees.
+                </p>
+              </article>
+            </div>
+
+            <div className={s.coachSeoLinks}>
+              <Link href="/hub/training/weakness-scanner" className={s.coachSeoLink}>
+                Assign Quotas From Weakness Scanner
+              </Link>
+              <Link href="/hub/training/preflop-charts" className={s.coachSeoLink}>
+                Browse Multi-Stack Preflop Charts
+              </Link>
+              <Link href="/hub/training/spot-lab" className={s.coachSeoLink}>
+                Explore 52-Card Runouts In Spot Lab
+              </Link>
+              <Link href="/hub/poker-academy" className={s.coachSeoLink}>
+                Start Free 100-Lesson Poker Academy
+              </Link>
+            </div>
+
+            <div className={s.coachSeoFaqList}>
+              <h3 className={s.coachSeoFaqHeading}>
+                Frequently Asked Questions
+              </h3>
+              {COACH_MODE_FAQS.map((faq) => (
+                <article
+                  key={faq.q}
+                  className={s.coachSeoFaqItem}
+                >
+                  <h4 className={s.coachSeoFaqQuestion}>
+                    {faq.q}
+                  </h4>
+                  <p className={s.coachSeoCardBody}>
+                    {faq.a}
+                  </p>
+                </article>
               ))}
             </div>
           </section>
