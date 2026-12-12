@@ -416,6 +416,14 @@ test('Law 5: All 8 Upgraded Flagship Pages Wiring & Zero Signed-Out 401s', () =>
       assert.match(src, pattern, `${rel} must contain Wave 17 marker ${pattern}`);
     }
   }
+
+  // Zero signed-out 401 law: ChartStudyProgress must verify getAccessToken() before POST /api/training/chart-study
+  const chartStudySrc = readText('src/components/training/ChartStudyProgress.jsx');
+  assert.match(
+    chartStudySrc,
+    /if\s*\(\s*!getAccessToken\(\)\s*\)\s*return\s*\{\s*signedOut:\s*true\s*\}/,
+    'ChartStudyProgress.jsx must guard /api/training/chart-study with getAccessToken() so signed-out visitors never receive 401s',
+  );
 });
 
 test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Colors', async () => {

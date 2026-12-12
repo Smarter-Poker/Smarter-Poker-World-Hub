@@ -128,15 +128,25 @@ test.describe('Wave 17 Interactive Surfaces & Mobile Hygiene', () => {
     expect(monitors.unauthorized, 'unexpected signed-out 401 requests on /hub/training/tournament-prep').toEqual([]);
   });
 
-  test('/hub/training/multi-table: live performance ticker visible with zero pageerror or 401s', async ({ page }) => {
+  test('/hub/training/multi-table: start session shows live performance ticker & auto-advance toggle with zero pageerror', async ({ page }) => {
     const monitors = attachPageMonitors(page);
 
     await page.goto(`${BASE_URL}/hub/training/multi-table`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-multitable-preset-summary="true"]').first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(300);
+    expect(monitors.unauthorized, 'unexpected signed-out 401 requests on /hub/training/multi-table setup screen').toEqual([]);
+
+    await page.getByRole('button', { name: /Start 2 Tables/i }).click();
     await expect(page.locator('[data-multitable-live-ticker="true"]').first()).toBeVisible({ timeout: 30_000 });
+    const autoBtn = page.locator('[data-multitable-auto-advance="true"]').first();
+    await expect(autoBtn).toBeVisible({ timeout: 15_000 });
+    const beforePressed = await autoBtn.getAttribute('aria-pressed');
+    await autoBtn.click();
+    const afterPressed = await autoBtn.getAttribute('aria-pressed');
+    expect(afterPressed, 'Auto-Advance toggle must flip aria-pressed on click').not.toBe(beforePressed);
     await page.waitForTimeout(400);
 
     expect(monitors.pageErrors, 'uncaught page errors on /hub/training/multi-table').toEqual([]);
-    expect(monitors.unauthorized, 'unexpected signed-out 401 requests on /hub/training/multi-table').toEqual([]);
   });
 
   test('/api/training/replay-hand-drill returns 401 fail-closed with Server-Timing header when signed out', async ({ request }) => {
