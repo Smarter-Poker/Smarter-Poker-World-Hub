@@ -9,7 +9,7 @@
     "start": "node index.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.50.0"
+    "@supabase/supabase-js": "2.50.5"
   },
   "engines": {
     "node": ">=18"
