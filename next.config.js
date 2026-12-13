@@ -1051,8 +1051,8 @@ const nextConfig = {
     const mediaSrcDirective = (() => {
       const cdnOrigin = getStorageCdnOrigin();
       return cdnOrigin
-        ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
-        : "media-src 'self' blob: data: https://*.supabase.co";
+        ? `media-src 'self' blob: data: https://*.supabase.co https://commander.smarter.poker ${cdnOrigin}`
+        : "media-src 'self' blob: data: https://*.supabase.co https://commander.smarter.poker";
     })();
     const workerSrcDirective = "worker-src 'self' blob:";
     // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe
