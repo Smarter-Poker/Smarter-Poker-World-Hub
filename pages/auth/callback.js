@@ -683,9 +683,9 @@ export default function AuthCallback() {
                 const safeDest = typeof safeRedirectPath === 'function'
                     ? safeRedirectPath(dest, '/hub')
                     : (isSafeRelativePath(dest) ? dest : '/hub');
-                if (commanderInviteResult?.requiresMfa === true) {
+                if (typeof commanderInviteResult !== 'undefined' && commanderInviteResult?.requiresMfa === true) {
                     const mfaTarget = safeDest && safeDest !== '/auth/mfa' ? safeDest : '/hub';
-                    setStatus('Redirecting to verification…');
+                    if (typeof setStatus === 'function') setStatus('Redirecting to verification…');
                     await router.replace(`/auth/mfa?redirect=${encodeURIComponent(mfaTarget)}`);
                     return;
                 }
