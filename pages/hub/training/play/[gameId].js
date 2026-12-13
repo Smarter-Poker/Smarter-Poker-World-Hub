@@ -5,6 +5,7 @@
  * User selects which level to play, then navigates to the Game Arena.
  */
 
+import { reviewedGameId } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
@@ -49,6 +50,10 @@ export default function TrainingPlayPage() {
     // them straight back here afterwards (login.js honors ?redirect=).
     useEffect(() => {
         if (!router.isReady) return;
+        if (!reviewedGameId(safeGameId)) {
+            void router.replace('/hub/training');
+            return;
+        }
         const fetchUser = async () => {
             try {
                 const { getAuthUser } = await import('../../../../src/lib/authUtils');
@@ -64,8 +69,9 @@ export default function TrainingPlayPage() {
             router.replace(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`);
         };
         fetchUser();
-    }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [router.isReady, safeGameId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    if (router.isReady && !reviewedGameId(safeGameId)) return null;
     if (loading || !gameId) {
         return (
             <>
@@ -125,7 +131,7 @@ export default function TrainingPlayPage() {
                             lineHeight: 1.6,
                             color: '#bdd0e2',
                         }}>
-                            Loading Level Selector. Sign In Or Create A Free Account To Play 107 Solver-Graded GTO Poker Training Games And Save Your Progress.
+                            Loading Level Selector. Sign In Or Create A Free Account To Play Reviewed Poker Training Games And Save Your Progress.
                         </p>
                         <div style={{
                             display: 'flex',

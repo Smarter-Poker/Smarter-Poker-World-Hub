@@ -10,6 +10,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { reviewedGameId } from '../../../src/lib/training/trainingReviewCoverage.mjs';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY';
 import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/sessionEvidence.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
@@ -28,7 +29,7 @@ function getSupabase() {
 
 // Build the catalog from the canonical 100+ game TRAINING_LIBRARY.
 const difficultyLabel = (d) => (d <= 2 ? 'beginner' : d === 3 ? 'intermediate' : 'advanced');
-const TRAINING_GAMES = (TRAINING_LIBRARY || []).map((g) => ({
+const TRAINING_GAMES = (TRAINING_LIBRARY || []).filter(g => reviewedGameId(g.id)).map((g) => ({
     id: g.id,
     name: g.name,
     category: (g.category || 'CASH').toLowerCase(),

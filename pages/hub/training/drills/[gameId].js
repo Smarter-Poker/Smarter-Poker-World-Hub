@@ -7,6 +7,7 @@
  * #SMARTERDESIGN layout, strict Title Case, zero em/en dashes.
  */
 
+import { reviewedGameId } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -149,7 +150,7 @@ function buildMasteryBullets(game, config) {
 
   const categoryDetail = {
     MTT: 'Calibrate Chip-EV Versus ICM Payout Pressure, Stack Coverage, And Ante Thresholds Across Every Tournament Stage.',
-    CASH: 'Balance Value Combos, Semi-Bluffs, And Bet Sizing Across Flop, Turn, And River Board Textures.',
+    CASH: 'Balance Value Combos, Semi-Bluffs, And Bet Sizing On Six-Handed Cash Flops With No Rake.',
     SPINS: 'Adapt Aggression, Button Limps, And Short-Stack All-In Thresholds Across Fast Three-Handed And Heads-Up Endgames.',
     PSYCHOLOGY: 'Interrupt Tilt Triggers, Enforce Consistent Decision Timing, And Separate EV Process From Short-Term Variance.',
     ADVANCED: 'Apply Blocker Removal, Minimum Defense Frequency, And Mixed-Strategy Weighting Against Balanced Opponent Ranges.',
@@ -175,7 +176,7 @@ function buildFaqs(game, config) {
     },
     {
       q: `Is The ${name} Poker Training Drill Free To Play Online?`,
-      a: `Yes. You Can Launch ${name} Directly In Any Desktop Or Mobile Browser With Zero Monthly Subscription Required, Alongside 107 Interactive GTO Training Games And Pro Spot Lab.`,
+      a: `Yes. You Can Launch ${name} Directly In Any Desktop Or Mobile Browser With Zero Monthly Subscription Required.`,
     },
     {
       q: `How Should I Review Mistakes After Completing ${name}?`,
@@ -192,11 +193,20 @@ export async function getServerSideProps({ params, res }) {
     return { notFound: true };
   }
 
+  if (!reviewedGameId(game.id)) {
+    return { redirect: { destination: '/hub/training', permanent: false } };
+  }
+
+  // Concept and arithmetic exercises have no solver strategy or effective stack.
+  if (game.id !== 'cash-002') {
+    return { redirect: { destination: `/hub/training/play/${game.id}`, permanent: false } };
+  }
+
   setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
 
   const config = getGameConfig(game.id);
   const related = getGamesByCategory(game.category)
-    .filter((item) => item.id !== game.id)
+    .filter((item) => item.id !== game.id && reviewedGameId(item.id))
     .slice(0, 6)
     .map((item) => ({
       id: item.id,
@@ -220,7 +230,7 @@ export async function getServerSideProps({ params, res }) {
       config: {
         players: config.players || 6,
         format: config.format || '6-Max Cash',
-        stackDepth: config.stackDepth || '100BB',
+        stackDepth: '80BB',
         gameType: config.gameType || 'cash',
         engine: config.engine || 'PIO',
       },
@@ -544,7 +554,7 @@ export default function DrillBriefingPage({ game, config, related }) {
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
             <li>
               <Link href={`/hub/training?src=drills-${game.id}`} style={{ color: '#38BDF8' }}>
-                Browse All 107 Free GTO Training Games
+                Browse Reviewed Training Games
               </Link>
             </li>
             <li>

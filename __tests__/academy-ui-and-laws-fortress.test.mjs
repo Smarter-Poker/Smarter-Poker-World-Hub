@@ -160,7 +160,7 @@ test('course tools are reached through the reader menu and labs keep the Academy
   assert.match(header, /onClose=[\s\S]*?trigger\.current\?\.focus/);
   const menuContents = course.match(/<AcademyReaderHeader\b[^>]*>([\s\S]*?)<\/AcademyReaderHeader>/)?.[1];
   assert.ok(menuContents, 'course-specific links need to be available inside the menu');
-  for (const resource of ['Course Outline', 'courseQuizId', 'phase.examId', 'gtoBridgeGames', 'phase5Coaching', 'JarvisBeginnerTutor', '?tab=lab']) {
+  for (const resource of ['Course Outline', 'courseQuizId', 'phase.examId', 'bridgeGameNames', 'phase5Coaching', 'JarvisBeginnerTutor', '?tab=lab']) {
     assert.ok(menuContents.includes(resource), `Missing reader menu resource ${resource}`);
   }
   assert.match(menuContents, /!phaseLocked && !requiresLogin &&[\s\S]*?<JarvisBeginnerTutor/);
@@ -524,4 +524,18 @@ test('a failed certificate detail read never becomes a verified empty graduate, 
     } };
     await assert.rejects(loadCertificateDetails(db, enrollment), { message: 'Read failed for ' + failed });
   }
+});
+
+test('Academy only offers reviewed games across course, graduation and progress links', () => {
+  const page = readRel('pages/hub/training/academy/index.js');
+  assert.match(page, /recommendedGames\.filter\(reviewedGameId\)\.slice/);
+  assert.match(page, /!drill\.gameId \|\| reviewedGameId\(drill\.gameId\)/);
+  const course = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.ok(course.includes('Object.keys(bridgeGameNames).map(gid'));
+  assert.ok(course.includes("getGamesByCategory('MTT').some(game => reviewedGameId(game.id))"));
+  assert.match(course, /gtoBridgeGames \|\| \[\]\)\.filter\(reviewedGameId\)/);
+  const academy = 'src/components/training/academy/';
+  assert.match(readRel(academy + 'GraduationCertificateCard.jsx'), /recommendedGames\.find\(reviewedGameId\)/);
+  assert.match(readRel(academy + 'PostGraduationRoadmapCard.jsx'), /reviewedGameId\(w\.gameId\) && <Link/);
+  assert.match(readRel(academy + 'AcademyCourseDeskExtras.jsx'), /reviewedGameId\(bridge\.gameId\)/);
 });

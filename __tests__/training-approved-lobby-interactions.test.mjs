@@ -384,7 +384,7 @@ const Home = component('TrainingFinderHome.js', {
   '../../lib/training/trainingLobbyFilter.mjs': lobbyFilters,
 });
 const Nav = component('TrainingFinderNav.js');
-const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
+const finderCategories = ['CASH', 'PSYCHOLOGY', 'ADVANCED'];
 
 function renderFinder(t, games = TRAINING_LIBRARY) {
   const handlers = Object.fromEntries(['onBrowse', 'onWarmup', 'onGame', 'onTab'].map(key => [key, t.mock.fn()]));
@@ -427,18 +427,19 @@ test('Finder exposes every reviewed bank once, and launches its own preview', t 
   assert.equal(TRAINING_LIBRARY.find(game => game.id === 'adv-020').vipOnly, true);
 });
 
-test('Finder opens complete categories rather than a featured game, preserving catalog, warmup and Leak Finder', t => {
+test('Finder opens only populated categories, preserving catalog, warmup and Leak Finder', t => {
   const { root, handlers } = renderFinder(t);
   assert.deepEqual(categoryTiles(root).map(tile => tile.props['data-finder-category']), finderCategories);
   assert.deepEqual(tiles(root), []);
   for (const tile of categoryTiles(root)) {
     const id = tile.props['data-finder-category'];
     const label = lobbyFilters.LOBBY_CATEGORY_META[id].label;
-    const count = TRAINING_LIBRARY.filter(game => game.category === id).length;
-    assert.equal(tile.props['aria-label'], `Browse ${label}: ${count} Games`);
+    const count = TRAINING_LIBRARY.filter(game => game.category === id && lobbyFilters.canStartTrainingGame(game)).length;
+    const labelCount = countLabelModule.countLabel(count, 'Game');
+    assert.equal(tile.props['aria-label'], `Browse ${label}: ${labelCount}`);
     assert.equal(tile.props.href, `/hub/training/category/${id.toLowerCase()}`);
     assert.equal(tile.findByType('strong').props.children, label);
-    assert.match(text(tile), new RegExp(`View All ${count} Games`));
+    assert.match(text(tile), new RegExp(`View All ${labelCount}`));
     assert.equal(tile.findByType('img').props.src, `/images/smarterdesign/headers/training-category-${id.toLowerCase()}-scene.webp`);
     assert.equal(tile.props.onClick, undefined, 'the whole native category link navigates, without opening a game preview');
   }
@@ -464,16 +465,20 @@ test('Finder opens complete categories rather than a featured game, preserving c
   assert.ok(leaks.props.children.includes('Fix My Leaks'));
 });
 
-test('every catalog game is searchable and opens its own preview; clearing search restores categories', t => {
+test('only playable games are searchable and open their own preview; clearing search restores categories', t => {
   const { root, handlers } = renderFinder(t);
   const input = root.findByType('input');
   assert.equal(input.props.type, 'search');
-  assert.equal(input.props.placeholder, 'Search All ' + TRAINING_LIBRARY.length + ' Games');
+  assert.equal(input.props.placeholder, 'Search All ' + TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame).length + ' Games');
   function search(query) { act(() => input.props.onChange({ target: { value: query } })); }
   for (const game of TRAINING_LIBRARY) {
     search(game.name);
     assert.deepEqual(categoryTiles(root), []);
     const tile = tiles(root).find(tile => tile.props['data-finder-game'] === game.id);
+    if (!lobbyFilters.canStartTrainingGame(game)) {
+      assert.equal(tile, undefined, game.name);
+      continue;
+    }
     assert.ok(tile, game.name);
     act(() => tile.props.onClick());
     assert.equal(handlers.onGame.mock.calls.at(-1).arguments[0], game);
@@ -501,7 +506,7 @@ test('the accessible help trigger opens and dismisses the named native dialog', 
 });
 
 test('the Finder labels a single available game and a single search match in the singular', t => {
-  const game = TRAINING_LIBRARY.find(item => item.id === 'cash-001');
+  const game = TRAINING_LIBRARY.find(item => item.id === 'cash-002');
   const { root } = renderFinder(t, [game]);
   const input = root.findByType('input');
   assert.equal(input.props.placeholder, 'Search All 1 Game');
@@ -531,7 +536,7 @@ test('catalog returns and historical recommendation links still reach their cont
   assert.equal(resolveTrainingFinderTab({}, '#stats-h'), 'progress');
 });
 
-test('arena deep links disclose under-review titles before login or session creation', t => {
+test('arena deep links redirect hidden titles before login or session creation', t => {
   const filename = fileURLToPath(new URL('../pages/hub/training/arena/[gameId].js', import.meta.url));
   const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
     fileName: filename,
@@ -571,9 +576,9 @@ test('arena deep links disclose under-review titles before login or session crea
         assert.ok(navigate.mock.calls.some(({ arguments: [url] }) => url === '/auth/login?redirect=' + encodeURIComponent(router.asPath)));
       } else {
         assert.equal(getAuthUser.mock.callCount(), 0, gameId);
-        assert.equal(navigate.mock.callCount(), 0, gameId);
-        assert.equal(text(tree.root.findByType('h1')), game.name + ' Is Under Review');
-        act(() => button(tree, 'Return To Training').props.onClick());
+        assert.equal(navigate.mock.callCount(), 1, gameId);
+        assert.equal(tree.root.findByType('a').props.href, '/hub/training');
+        assert.ok(!text(tree.root).includes(game.name), gameId);
         assert.deepEqual(navigate.mock.calls[0].arguments, ['/hub/training']);
       }
     } finally {

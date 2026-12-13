@@ -156,19 +156,12 @@ export default function TrainingArenaPage() {
 
     // A saved link can outlive a question bank. Keep session allocation,
     // sign-in redirects and resume writes behind the same gate as the lobby.
-    if (router.isReady && game && !canStartTrainingGame(game)) {
-        return (
-            <main className="sp-training-state">
-                <section className="sd-panel" aria-labelledby="training-review-heading">
-                    <h1 id="training-review-heading" className="sd-section-title">{game.name} Is Under Review</h1>
-                    <p>This Game Will Open When Enough Questions Pass Review. You Can Play Other Reviewed Games Now.</p>
-                    <button type="button" className="sd-button sd-primary" onClick={() => router.replace('/hub/training')}>
-                        Return To Training
-                    </button>
-                </section>
-            </main>
-        );
-    }
+    const hidden = router.isReady && game && !canStartTrainingGame(game);
+    useEffect(() => {
+        if (hidden) void router.replace('/hub/training');
+    }, [hidden, router]);
+
+    if (hidden) return <a href="/hub/training">Return To Training</a>;
 
     return <TrainingArenaSession router={router} game={game} />;
 }

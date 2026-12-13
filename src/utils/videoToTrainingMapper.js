@@ -2,12 +2,14 @@
  * VIDEO → TRAINING MAPPER
  * ═══════════════════════════════════════════════════════════════════════════
  * Converts a video's title, source, and tags into the best matching
- * training game IDs from the 100-game library.
+ * training game IDs from the reviewed catalog.
  *
  * Called by the "Train This Spot" flow when a user clicks the button
  * on a video in the Video Library or Social Reels.
  * ═══════════════════════════════════════════════════════════════════════════
  */
+
+import { reviewedGameId } from '../lib/training/trainingReviewCoverage.mjs';
 
 // Lazy-load to avoid Webpack circular initialization (TDZ crash)
 let _lib = null;
@@ -27,7 +29,7 @@ const KEYWORD_RULES = [
     // River
     { keywords: ['river', 'bluff catch', 'hero call', 'thin value', 'value bet', 'river bet'], gameIds: ['cash-012', 'cash-004', 'cash-005', 'adv-009'], weight: 10 },
     // Turn
-    { keywords: ['turn', 'double barrel', 'second barrel', 'barrel'], gameIds: ['cash-002', 'cash-012', 'adv-014'], weight: 8 },
+    { keywords: ['turn', 'double barrel', 'second barrel', 'barrel'], gameIds: ['cash-012', 'adv-014'], weight: 8 },
     // Bluffing
     { keywords: ['bluff', 'bluffing', 'semi bluff', 'triple barrel', 'air'], gameIds: ['cash-005', 'mtt-024', 'adv-016'], weight: 10 },
     // Position
@@ -57,7 +59,8 @@ const KEYWORD_RULES = [
     // Spins / SNGs
     { keywords: ['spin', 'sng', 'sit and go', 'sit n go', 'hyper turbo', 'turbo'], gameIds: ['spins-001', 'spins-002', 'spins-004', 'spins-005'], weight: 10 },
     // Equity / Math
-    { keywords: ['equity', 'pot odds', 'ev', 'expected value', 'combo', 'combinations'], gameIds: ['adv-005', 'adv-006', 'adv-013', 'hand-lab'], weight: 9 },
+    { keywords: ['equity', 'pot odds', 'ev', 'expected value'], gameIds: ['adv-005', 'adv-006', 'hand-lab'], weight: 9 },
+    { keywords: ['combo', 'combinations'], gameIds: ['adv-013'], weight: 9 },
     // GTO solver
     { keywords: ['gto', 'solver', 'pio', 'gto wizard', 'node lock', 'tree'], gameIds: ['adv-001', 'adv-003', 'adv-007', 'adv-019'], weight: 10 },
     // Ranges / blockers
@@ -163,16 +166,7 @@ export function findBestGames(videoContext = {}) {
 
     // Return top 3 unique results, filtered to valid game IDs
     const validIds = new Set(getLib().map(g => g.id));
-    const results = sorted.filter(id => validIds.has(id)).slice(0, 3);
-
-    // Fallback: if no matches, return safe defaults by source category
-    if (results.length === 0) {
-        if (preferredCat === 'MTT') return ['mtt-001', 'mtt-002', 'mtt-003'];
-        if (preferredCat === 'CASH') return ['cash-001', 'cash-002', 'cash-003'];
-        return ['cash-001', 'adv-001', 'mtt-001']; // universal fallback
-    }
-
-    return results;
+    return sorted.filter(id => validIds.has(id) && reviewedGameId(id)).slice(0, 3);
 }
 
 /**

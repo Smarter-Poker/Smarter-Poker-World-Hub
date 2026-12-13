@@ -337,8 +337,12 @@ test('8. HARDENING LAW: Flagship UI upgrades, Offline Study Pack, Bulk Importer,
   assert.match(readText('pages/hub/training/study-group.js'), /data-coach-assignments="true"/);
   assert.doesNotMatch(readText('pages/hub/training/academy/[phaseId]/[courseId].js'), /data-academy-spot-lab-bridge="true"/);
   assert.match(readText('src/components/training/PreSessionWarmupCard.jsx'), /venueName/);
-  assert.match(readText('pages/hub/video-library.js'), /107 Training Games/);
-  assert.match(readText('pages/hub/reels.js'), /107 Training Games/);
+  for (const path of ['pages/hub/video-library.js', 'pages/hub/reels.js']) {
+    const source = readText(path);
+    assert.match(source, /No Matching Drill Is Available/);
+    assert.match(source, /autoLaunch=/);
+    assert.doesNotMatch(source, /107 Training Games/);
+  }
   if (fs.existsSync(path.join(ROOT, 'e2e/training-wave9-interactive.spec.ts'))) {
     assert.match(readText('e2e/training-wave9-interactive.spec.ts'), /exact:\s*true/);
   }

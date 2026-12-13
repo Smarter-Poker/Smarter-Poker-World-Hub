@@ -1,3 +1,4 @@
+import { reviewedGameId } from '../../lib/training/trainingReviewCoverage.mjs';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -31,15 +32,21 @@ export default function TrainingGameEntry({
   indexable = false,
 }) {
   const router = useRouter();
+  const hrefGameId = String(gameHref || '').match(/\/arena\/([^?/]+)/)?.[1];
+  const playable = reviewedGameId(hrefGameId);
   const [navigationFailed, setNavigationFailed] = useState(false);
   useEffect(() => {
+    if (!playable) {
+      void router.replace('/hub/training');
+      return undefined;
+    }
     if (!allowAutoRedirect || !router.isReady || router.query.autoRedirect !== '1') return undefined;
     let active = true;
     router.replace(gameHref).catch(() => {
       if (active) setNavigationFailed(true);
     });
     return () => { active = false; };
-  }, [allowAutoRedirect, gameHref, router]);
+  }, [allowAutoRedirect, gameHref, router, playable]);
 
   // Click anywhere on the briefing (outside its own controls) opens the game.
   const handleCardClick = (event) => {
@@ -48,8 +55,8 @@ export default function TrainingGameEntry({
   };
 
   // Each entry page has its own header art keyed by its route.
+  if (!playable) return null;
   const slug = 'training-' + String(router.pathname || '').split('/').pop();
-  const hrefGameId = String(gameHref || '').match(/\/arena\/([^?/]+)/)?.[1];
   const game = getGameById(gameId) || getGameById(hrefGameId) || null;
   const config = GAME_CONFIGS[gameId] || GAME_CONFIGS[hrefGameId] || null;
   const category = game ? Object.values(CATEGORIES).find((c) => c.id === String(game.category).toLowerCase()) : null;
@@ -137,7 +144,7 @@ export default function TrainingGameEntry({
           <SmarterConversionCta
             compact
             eyebrow="Free GTO Training Account"
-            title={`Track Your ${title} Progress & Unlock 107 Free GTO Games`}
+            title={`Track Your ${title} Progress & Play Reviewed Games`}
             description="Create A Free Smarter.Poker Account To Save Session Accuracy, Track Skill Tree Mastery, And Earn Daily Training Rewards."
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(gameHref || '/hub/training')}&src=training-entry`}

@@ -24,6 +24,7 @@ import { POKER_VARIANTS, gameVariantPath } from '../src/content/games/variants';
 import { COMPARE_PAGES, comparePath } from '../src/content/compare/pages';
 import { PLO_MATCHUP_SPOTS } from '../src/content/tools/ploMatchupSpots.mjs';
 import { PUSH_FOLD_SPOTS } from '../src/content/tools/pushFoldSpots.mjs';
+import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY';
 import { SITE_URL, ORGANIZATION_ID } from '../src/lib/learn/learnSite.js';
 
@@ -131,7 +132,6 @@ const COMMERCIAL_COMPARE_HUB_LINKS = [
   { href: '/pt/ferramentas-poker', label: 'Calculadoras De Poker Gratis (Portugues)' },
   { href: '/tools/plo-matchups/aakk-ds-vs-jt98-ds', label: 'PLO4 Matchup Guide: AAKK DS Vs JT98 DS' },
   { href: '/tools/push-fold/10bb-btn-push-fold', label: '10BB BTN Short-Stack Push/Fold Chart' },
-  { href: '/hub/training/drills/bluff-catcher', label: 'River Bluff Catcher GTO Drill Briefing' },
 ];
 
 export async function getStaticProps() {
@@ -161,7 +161,7 @@ export async function getStaticProps() {
   const topGtoDrills = [];
   for (const id of priorityDrillIds) {
     const match = TRAINING_LIBRARY.find((g) => g.id === id);
-    if (match && !seenDrillIds.has(match.id)) {
+    if (match && reviewedGameId(match.id) && !seenDrillIds.has(match.id)) {
       seenDrillIds.add(match.id);
       topGtoDrills.push({
         href: `/hub/training/drills/${match.id}`,
@@ -171,7 +171,7 @@ export async function getStaticProps() {
   }
   for (const game of TRAINING_LIBRARY) {
     if (topGtoDrills.length >= 20) break;
-    if (seenDrillIds.has(game.id)) continue;
+    if (!reviewedGameId(game.id) || seenDrillIds.has(game.id)) continue;
     seenDrillIds.add(game.id);
     topGtoDrills.push({
       href: `/hub/training/drills/${game.id}`,

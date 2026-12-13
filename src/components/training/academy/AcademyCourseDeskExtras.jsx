@@ -14,6 +14,7 @@
  * ===========================================================================
  */
 
+import { reviewedGameId } from '../../../lib/training/trainingReviewCoverage.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -114,6 +115,7 @@ export default function AcademyCourseDeskExtras({
 
   if (section === 'chapter-drill') {
     const bridge = getTrainingBridgeForPhase(currentPhase);
+    if (!reviewedGameId(bridge.gameId)) return null;
     return (
       <Link href={bridge.drillHref} prefetch={false} className="sd-button" data-academy-chapter-drill={currentPhase}>
         {bridge.drillLabel}
@@ -123,17 +125,18 @@ export default function AcademyCourseDeskExtras({
 
   if (section === 'bridge') {
     const bridge = getTrainingBridgeForPhase(currentPhase);
+    const playable = reviewedGameId(bridge.gameId);
     const phaseNumber = Number(/^phase-([1-5])$/.exec(String(currentPhase || ''))?.[1] || 1);
     return (
       <div className={styles.chapterBridge} data-academy-chapter-bridge={currentPhase}>
         <div className={styles.chapterBridgeText}>
           <span className={styles.chapterBridgeKicker}>Chapter {phaseNumber} Training Match</span>
-          <strong>{bridge.gameName}</strong>
+          <strong>{playable ? bridge.gameName : bridge.packLabel}</strong>
         </div>
         <div className={styles.chapterBridgeActions}>
-          <Link href={bridge.drillHref} prefetch={false} className="sd-button">
+          {playable && <Link href={bridge.drillHref} prefetch={false} className="sd-button">
             {bridge.drillLabel} <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          </Link>}
           <Link href={bridge.feltLabHref} prefetch={false} className="sd-button">
             Felt Lab: {bridge.packLabel}
           </Link>
