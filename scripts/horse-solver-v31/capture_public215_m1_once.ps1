@@ -18,7 +18,8 @@ function SHA([string]$path){(Get-FileHash -LiteralPath $path -Algorithm SHA256).
 function Read-PublicJson([string]$path){$item=Get-Item -LiteralPath $path;Need (-not $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $item.Length -le 2097152) 'Canonical public metadata required';[IO.File]::ReadAllText($path)|ConvertFrom-Json}
 function Write-NewJson([string]$path,$value){$b=[Text.UTF8Encoding]::new($false).GetBytes(($value|ConvertTo-Json -Depth 10 -Compress));$f=[IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read);try{$f.Write($b,0,$b.Length);$f.Flush($true)}finally{$f.Dispose()}}
 Need ((SHA $PinsPath) -ceq $PinsSha256) 'Capture pins mismatch';$Pins=Read-PublicJson $PinsPath
-Need ($Pins.contract -ceq 'public215_m1_capture_pins_v1' -and $Pins.machine -ceq 'M1') 'M1 capture pins format'
+$Recorded=$Pins.contract -ceq 'training_recorded_m1_capture_pins_v1'
+Need (($Pins.contract -ceq 'public215_m1_capture_pins_v1' -or $Recorded) -and $Pins.machine -ceq 'M1') 'M1 capture pins format'
 $Root=$Pins.remote_root;$Repo=Join-Path $Root 'pipeline';$Inputs=Join-Path $Root 'inputs'
 $Operation=Join-Path $Root 'capture-M1-once'
 $Launcher=$Pins.launcher;$Python=$Pins.python;$Pio=$Pins.pio;$Git=$Pins.git
@@ -36,14 +37,28 @@ Need ($DatasetId -cne $Pins.input_bundle_id) 'The bundle UUID is never the datas
 Need ($RegisteredContractChecksum -cmatch '^[0-9a-f]{64}$' -and $RegisteredContractChecksum -cne ('0'*64)) 'Actual nonzero registered readback checksum required'
 Need ((SHA $Launcher) -ceq $Pins.launcher_checksum -and (SHA $Python) -ceq $Pins.python_checksum -and (SHA $Pio) -ceq $Pins.pio_checksum) 'Approved launcher/runtime mismatch'
 $Manifest=Join-Path $Inputs $Pins.manifest_relative;Need ((SHA $Manifest) -ceq $Pins.manifest_checksum) 'Approved manifest differs'
-Need ($Pins.pipeline_files.Count -eq 9) 'Nine producer files required'
+if ($Recorded) {
+ $ExpectedContract='smarter-poker.training-recorded-registered-contract-readback.v1'
+ $Declared=Read-PublicJson $Manifest
+ Need ($Pins.dataset_key -cmatch '^training\.cash\.' -and $Declared.dataset_key -ceq $Pins.dataset_key -and
+       $Declared.policy_export_schema -ceq 'smarter-poker.pio-policy.v4' -and
+       -not ($Declared.PSObject.Properties.Name -ccontains 'public215_contexts')) 'Recorded Training identity differs'
+ $Names=@('compactor.py','contract.py','gateway.py','pio_upi.py','prepare_bundle.py','worker.py')|ForEach-Object {'scripts/horse-solver-v31/'+$_}
+ Need ((($Pins.pipeline_files.path|Sort-Object) -join ',') -ceq ($Names -join ',')) 'Six exact Training producer files required'
+ foreach($File in $Pins.pipeline_files){
+  Need (@($Declared.pipeline_files|Where-Object {$_.path -ceq $File.path -and $_.checksum -ceq $File.checksum}).Count -eq 1) 'Training file missing from manifest'
+ }
+} else {
+ $ExpectedContract='smarter-poker.public215-registered-contract-readback.v1'
+ Need ($Pins.pipeline_files.Count -eq 9) 'Nine producer files required'
+}
 foreach($file in $Pins.pipeline_files){Need ($file.path -cmatch '^scripts/horse-solver-v31/[A-Za-z0-9_.-]+$' -and (SHA (Join-Path $Repo $file.path)) -ceq $file.checksum) 'Protected producer source differs'}
 $head=GitRead ('--no-optional-locks -C "'+$Repo+'" rev-parse HEAD');Need ($head -ceq $Pins.pipeline_commit) 'Protected producer HEAD differs'
 $status=GitRead ('--no-optional-locks -C "'+$Repo+'" status --porcelain');Need (-not $status) 'Producer must be clean'
 $ReadbackPath=Join-Path $Root 'registered-contract.json';Need ((SHA $ReadbackPath) -ceq $RegisteredContractChecksum) 'Actual registered readback differs';$Readback=Read-PublicJson $ReadbackPath
 $keys=@($Readback.PSObject.Properties.Name|Sort-Object)
 Need (($keys -join ',') -ceq 'contract,dataset_id,dataset_key,input_bundle_checksum,input_bundle_id,manifest_checksum,observed_at,state') 'Exact registered metadata keys required'
-Need ($Readback.contract -ceq 'smarter-poker.public215-registered-contract-readback.v1' -and $Readback.dataset_id -ceq $DatasetId -and $Readback.dataset_key -ceq $Pins.dataset_key -and $Readback.state -ceq 'building') 'Registered dataset identity differs'
+Need ($Readback.contract -ceq $ExpectedContract -and $Readback.dataset_id -ceq $DatasetId -and $Readback.dataset_key -ceq $Pins.dataset_key -and $Readback.state -ceq 'building') 'Registered dataset identity differs'
 Need ($Readback.input_bundle_id -ceq $Pins.input_bundle_id -and $Readback.input_bundle_checksum -ceq $Pins.input_bundle_checksum -and $Readback.manifest_checksum -ceq $Pins.manifest_checksum) 'Registered bundle differs'
 Need (-not (Test-Path -LiteralPath $Operation) -and -not (Test-Path -LiteralPath (Join-Path $Root 'harvest'))) 'Capture/harvest already exists; inspect original outcome, never retry'
 New-Item -ItemType Directory -Path $Operation -ErrorAction Stop|Out-Null
