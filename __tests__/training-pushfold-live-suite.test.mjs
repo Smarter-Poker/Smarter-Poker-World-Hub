@@ -136,10 +136,10 @@ test('the installed concept auth transport aborts before dispatch and closes eve
   const report = await installTrainingConceptNetworkGuard(browserContext, { authOnly: true });
   assert.equal(routes[0].pattern, '**/*');
   assert.equal(sockets[0].pattern, '**/*');
-  const invoke = async (method, url) => {
+  const invoke = async (method, url, body = null) => {
     const outcome = [];
     await routes[0].handler({
-      request: () => ({ method: () => method, url: () => url, headers: () => ({}) }),
+      request: () => ({ method: () => method, url: () => url, headers: () => ({}), postData: () => body }),
       fallback: () => outcome.push('next guard'),
       abort: reason => outcome.push(reason),
       continue: () => { throw new Error('the scope guard must not bypass a downstream guard'); },
@@ -154,6 +154,16 @@ test('the installed concept auth transport aborts before dispatch and closes eve
   assert.deepEqual(await invoke('GET', `${APP}/hub`), ['next guard']);
   assert.deepEqual(await invoke('POST', `${SUPABASE}/auth/v1/token?grant_type=password`), ['next guard']);
   assert.deepEqual(await invoke('POST', `${APP}/api/auth/mfa/check-trusted`), ['next guard']);
+  for (const [path, body] of [['front-door', { action: 'sign-in' }], ['sign-in-device', { reason: 'sign_in' }]]) {
+    const url = APP + '/api/auth/' + path;
+    assert.deepEqual(await invoke('POST', url, JSON.stringify(body)), ['next guard']);
+    for (const denied of [null, '{}', '{"action":"signup"}', '{"reason":"seen"}', JSON.stringify({ ...body, extra: true })]) {
+      assert.equal(classifyTrainingConceptAuthRequest('POST', url, {}, denied), 'outside-write');
+    }
+    assert.equal(classifyTrainingConceptAuthRequest('PUT', url, {}, JSON.stringify(body)), 'outside-write');
+    assert.equal(classifyTrainingConceptAuthRequest('POST', url + '?x', {}, JSON.stringify(body)), 'outside-write');
+    assert.equal(classifyTrainingRequest('POST', url, {}, { firstPartyOnly: true }), 'outside-write');
+  }
   let closed = 0;
   for (const url of ['wss://kuklfnapbkmacvwxktbh.supabase.co/realtime/v1/websocket?apikey=secret', 'wss://tracking.example/socket']) {
     await sockets[0].handler({ url: () => url, close: () => { closed += 1; }, connectToServer: () => { throw new Error('socket reached the network'); } });
