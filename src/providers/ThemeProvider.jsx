@@ -10,13 +10,28 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { saveAppSetting } from '../lib/appSettingsSync';
 
 const THEME_COOKIE_NAME = 'sp_theme';
+const THEME_COOKIE_RESET_VALUE = 'reset';
+const THEME_COOKIE_RESET_MAX_AGE = 86400;
 const THEME_STORAGE_KEY = 'smarter-poker-theme';
 const THEME_BROADCAST_CHANNEL = 'sp-commander-theme';
 
-function readThemeCookie() {
+function readRawThemeCookie() {
     if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null;
-    const match = document.cookie.match(/(?:^|;\s*)sp_theme=(light|dark|auto)(?:;|$)/);
-    return match ? match[1] : null;
+    const parts = document.cookie.split(';');
+    let found = null;
+    for (const rawPart of parts) {
+        const idx = rawPart.indexOf('=');
+        if (idx < 0) continue;
+        const key = rawPart.slice(0, idx).trim();
+        if (key === THEME_COOKIE_NAME) {
+            const val = decodeURIComponent(rawPart.slice(idx + 1).trim()).toLowerCase();
+            if (val === 'light' || val === 'dark' || val === 'auto' || val === THEME_COOKIE_RESET_VALUE) {
+                found = val;
+                if (val !== THEME_COOKIE_RESET_VALUE) return val;
+            }
+        }
+    }
+    return found;
 }
 
 function writeThemeCookie(mode) {
@@ -24,15 +39,21 @@ function writeThemeCookie(mode) {
     const host = typeof window !== 'undefined' ? window.location.hostname : '';
     const isSmarterDomain = host === 'smarter.poker' || host.endsWith('.smarter.poker');
     const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const isReset = mode === THEME_COOKIE_RESET_VALUE;
     const attrs = [
         `${THEME_COOKIE_NAME}=${encodeURIComponent(mode)}`,
         'Path=/',
-        'Max-Age=31536000',
+        `Max-Age=${isReset ? THEME_COOKIE_RESET_MAX_AGE : 31536000}`,
         'SameSite=Lax',
     ];
     if (isSmarterDomain) attrs.push('Domain=.smarter.poker');
     if (isHttps) attrs.push('Secure');
     try {
+        if (isSmarterDomain) {
+            const expireHost = [`${THEME_COOKIE_NAME}=`, 'Path=/', 'Max-Age=0', 'SameSite=Lax'];
+            if (isHttps) expireHost.push('Secure');
+            document.cookie = expireHost.join('; ');
+        }
         document.cookie = attrs.join('; ');
     } catch { /* ignore */ }
 }
@@ -51,8 +72,23 @@ function resolveModeToDark(mode) {
 }
 
 function readEffectivePreference() {
-    const cookieMode = readThemeCookie();
-    if (cookieMode) return cookieMode;
+    const rawCookie = readRawThemeCookie();
+    if (rawCookie === THEME_COOKIE_RESET_VALUE) {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem(THEME_STORAGE_KEY);
+            }
+        } catch { /* ignore */ }
+        return 'dark';
+    }
+    if (rawCookie) {
+        try {
+            if (typeof localStorage !== 'undefined' && localStorage.getItem(THEME_STORAGE_KEY) !== rawCookie) {
+                localStorage.setItem(THEME_STORAGE_KEY, rawCookie);
+            }
+        } catch { /* ignore */ }
+        return rawCookie;
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -206,6 +242,23 @@ export function ThemeProvider({ children }) {
 
     const toggleTheme = () => persistThemeChoice(isDark ? 'light' : 'dark');
     const setTheme = themeName => persistThemeChoice(themeName);
+    const resetTheme = () => {
+        setMode('dark');
+        setIsDark(true);
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem(THEME_STORAGE_KEY);
+            }
+        } catch { /* ignore */ }
+        writeThemeCookie(THEME_COOKIE_RESET_VALUE);
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bc = new BroadcastChannel(THEME_BROADCAST_CHANNEL);
+                bc.postMessage({ type: 'theme-updated', mode: null, reset: true, ts: Date.now() });
+                bc.close();
+            }
+        } catch { /* ignore */ }
+    };
 
     // Expose a lightweight window bridge so dynamically-loaded shell drawers
     // (e.g. HamburgerMenu) can read/set theme without adding a static module
@@ -215,6 +268,7 @@ export function ThemeProvider({ children }) {
         window.__spThemeBridge = {
             getState: () => ({ mode, isDark }),
             setTheme: (next) => persistThemeChoice(next),
+            resetTheme,
         };
         try {
             window.dispatchEvent(new CustomEvent('sp-world-hub-theme-state', { detail: { mode, isDark } }));
@@ -228,6 +282,7 @@ export function ThemeProvider({ children }) {
         mode,
         toggleTheme,
         setTheme,
+        resetTheme,
     };
 
     // ONE TREE ON EVERY RENDER (2026-10-16). Always return the Provider directly
