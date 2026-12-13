@@ -1090,6 +1090,7 @@ import './digest-shows-the-fix.test.mjs';
 import './digest-commander-failed-saves.test.mjs';
 import './digest-commander-room-health.test.mjs';
 import './commander-email-relay.test.mjs';
+import './commander-sms-relay.test.mjs';
 import './commander-billing.test.mjs';
 import './live-floor-never-shows-stale-play.test.mjs';
 import './player-hub-signed-out-no-waitlist-call.test.mjs';
