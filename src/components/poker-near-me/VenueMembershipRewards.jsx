@@ -60,7 +60,7 @@ function PlanCard({ plan }) {
               key={perk}
               style={{
                 listStyle: 'none',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: '999px',
@@ -88,12 +88,12 @@ function RewardsLadder({ rewards }) {
       <h3 style={SUB}>{rewards.name}</h3>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
         {earn.map((t) => (
-          <span key={t} style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1' }}>{t}</span>
+          <span key={t} style={{ fontSize: '12px', fontWeight: 700, color: '#CBD5E1' }}>{t}</span>
         ))}
         {rewards.promo && (
           <span
             data-testid="venue-rewards-promo"
-            style={{ fontSize: '11px', fontWeight: 800, color: '#04101E', background: '#5EEAD4', padding: '2px 8px', borderRadius: '999px' }}
+            style={{ fontSize: '12px', fontWeight: 800, color: '#04101E', background: '#5EEAD4', padding: '2px 8px', borderRadius: '999px' }}
           >
             {rewards.promo}
           </span>
