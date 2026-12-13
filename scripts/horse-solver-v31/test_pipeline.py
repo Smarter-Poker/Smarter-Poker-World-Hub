@@ -2309,6 +2309,7 @@ class M1PresolveShardTests(unittest.TestCase):
             for scenario in scenarios for target in owned_targets(scenario, "M1")
         }
         self.solved, self.harvested = [], []
+        self.measurement = {"exploitability_chips": 0.125, "exploitability_fraction": 0.00125}
 
     def args(self, machine="M1", shard=None, **extra):
         return types.SimpleNamespace(
@@ -2339,7 +2340,7 @@ class M1PresolveShardTests(unittest.TestCase):
                 mock.patch.object(worker, "verify_environment"), \
                 mock.patch.object(worker, "PioProcess", return_value=process), \
                 mock.patch.object(worker, "solver_self_test", return_value=(self_scenario, {"weighted_policy_ev_bb": 1.0, "exploitability_pct": 0.01})), \
-                mock.patch.object(worker, "solve_scenario", side_effect=lambda pio, scenario, manifest: self.solved.append(scenario["scenario_id"]) or {}), \
+                mock.patch.object(worker, "solve_scenario", side_effect=lambda pio, scenario, manifest: self.solved.append(scenario["scenario_id"]) or self.measurement), \
                 mock.patch.object(worker, "harvest_node", side_effect=self.fake_harvest), \
                 mock.patch("builtins.print"), gateway:
             if client is None:
@@ -2384,6 +2385,7 @@ class M1PresolveShardTests(unittest.TestCase):
                 worker.run(preflight)
 
     def test_later_normal_run_solves_nothing_and_ingests_every_target_once(self):
+        self.manifest.raw["scenarios"][1]["table_start"] = {"schema": "smarter-poker.pio-table-start.v1"}
         for k in (0, 1):
             self.run_worker(self.args(shard=f"{k}/2"))
         self.solved.clear(); self.harvested.clear()
@@ -2408,9 +2410,36 @@ class M1PresolveShardTests(unittest.TestCase):
         expected = {artifact_id(self.manifest, "M1", target_id) for _, target_id in self.owned}
         self.assertEqual(len(ingested), len(self.owned))
         self.assertEqual(set(ingested), expected)
+        for operation, payload in calls:
+            if operation == "ingest_artifact":
+                self.assertNotIn("measurement", payload["artifact"])
         final = [payload for operation, payload in calls if operation == "worker_heartbeat"][-1]
         self.assertEqual((final["state"], final["rows_planned"], final["rows_done"], final["rows_written"], final["invalid_rows"]),
                          ("completed", len(self.owned), len(self.owned), len(self.owned), 0))
+
+    def test_recorded_checkpoint_needs_matching_local_measurement(self):
+        scenario = self.manifest.raw["scenarios"][1]
+        scenario["table_start"] = {"schema": "smarter-poker.pio-table-start.v1"}
+        self.run_worker(self.args(shard="1/2"))
+        path = worker.artifact_path(self.work, "M1", scenario["targets"][0]["target_id"])
+        local = self.work / "convergence" / "M1" / path.name
+        self.assertTrue(local.is_file())
+        data = load_checkpoint(local)
+        self.assertEqual(data["measurement"], self.measurement)
+        self.assertEqual(data["artifact_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertNotIn("measurement", load_checkpoint(path))
+        self.run_worker(self.args(shard="1/2"))
+        for field, value in (("artifact_sha256", "0" * 64), ("measurement", {}),
+                             ("measurement", {"exploitability_chips": -1, "exploitability_fraction": -0.01}),
+                             ("measurement", {"exploitability_chips": 2, "exploitability_fraction": 0.02}),
+                             ("measurement", {"exploitability_chips": True, "exploitability_fraction": 0.01}),
+                             ("measurement", {"exploitability_chips": 0.2, "exploitability_fraction": 0.001})):
+            with self.subTest(field=field, value=value), self.assertRaises(ContractError):
+                worker.atomic_json(local, {**data, field: value})
+                self.run_worker(self.args(shard="1/2"))
+        local.unlink()
+        with self.assertRaises(ContractError):
+            self.run_worker(self.args(shard="1/2"))
 
     def test_presolve_refuses_a_foreign_checkpoint_without_solving_it(self):
         scenario = self.manifest.raw["scenarios"][1]  # cash.train.a, shard 1/2
