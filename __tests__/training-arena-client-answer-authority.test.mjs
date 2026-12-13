@@ -833,6 +833,11 @@ test('Combo Counting routes to the exact card prompt, preserves shuffled IDs and
   t.after(() => { if (tree) act(() => tree.unmount()); });
   act(() => { tree = create(React.createElement(Router, props)); });
   const text = renderedText(tree.root);
+  const card = tree.root.findByProps({ 'data-training-question-card': 'true' });
+  assert.ok(question.id);
+  assert.equal(card.props['data-training-question-id'], question.id);
+  const visiblePrompt = card.findByProps({ 'data-training-question-text': 'true' });
+  assert.equal(renderedText(visiblePrompt).trim(), (await import('../src/lib/training/formatQuestionPrompt.mjs')).formatTrainingQuestionPrompt(question.question));
   assert.match(text, /You Have 8h 8d. The Board Is As 8c 7d 6s 2c/);
   assert.ok(text.includes('{88, 77, T9s, 98s, 87s}'));
   assert.doesNotMatch(text, /88 \(0\)|solver|GTO|\bEV\b|100BB/i);
