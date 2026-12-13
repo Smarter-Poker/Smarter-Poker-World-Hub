@@ -108,7 +108,7 @@ const FirstRunPlacementModal = dynamic(
   () => import('../../src/components/training/FirstRunPlacementModal'),
   { ssr: false }
 );
-import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/curriculumLite.mjs';
+import { reviewedStudyChoices } from '../../src/lib/training/curriculumLite.mjs';
 import { normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
@@ -734,36 +734,13 @@ export default function TrainingPage() {
     if (scrollLockCount() === 0) clearBodyScrollLockIfUnheld();
   }, []);
 
-  const adaptiveCurriculum = useMemo(() => {
-    const mappedLeaks = biggestLeak
-      ? [{
-          title: biggestLeak.name,
-          gameId: biggestLeak.recommendedGame?.id || 'cash-002',
-          accuracyPct: biggestLeak.errorRatePct != null ? Math.max(0, 100 - Number(biggestLeak.errorRatePct)) : 62,
-          evLossBb: 0.45,
-        }]
-      : [];
-    const mappedSessions = (Array.isArray(lifetimeSessions) ? lifetimeSessions : [])
-      .slice(0, 12)
-      .map((s) => ({
-        gameId: s.game_id || s.gameId || 'cash-002',
-        accuracyPct: s.accuracy ?? s.accuracy_pct ?? 72,
-      }));
-    return buildAdaptiveStudyCurriculum({
-      leaks: mappedLeaks,
-      recentSessions: mappedSessions,
-      targetMinutes: 15,
-    });
-  }, [biggestLeak, lifetimeSessions]);
-
-  const resolveCurriculumGame = useCallback((gameId) => {
-    const exact = TRAINING_LIBRARY.find((g) => g.id === gameId);
-    if (exact) return exact;
-    if (String(gameId || '').includes('turn') || String(gameId || '').includes('river')) {
-      return TRAINING_LIBRARY.find((g) => g.id === 'cash-004') || heroGame || TRAINING_LIBRARY[0];
-    }
-    return TRAINING_LIBRARY.find((g) => g.id === 'cash-002') || heroGame || TRAINING_LIBRARY[0];
-  }, [heroGame]);
+  const studyChoices = useMemo(() => reviewedStudyChoices(
+    TRAINING_LIBRARY.filter(canStartTrainingGame), lifetimeSessions,
+  ), [lifetimeSessions]);
+  const launchStudyGame = (game) => {
+    setPlacementModalOpen(false);
+    playGame(game, { source: 'autopilot-curriculum', returnTo: '/hub/training?tab=plan' });
+  };
 
   return (
     <PageTransition disableInitialAnimation>
@@ -1028,7 +1005,7 @@ export default function TrainingPage() {
             </>}
 
             {tab === 'plan' && <>
-            {/* Auto-Pilot Adaptive 15-Min Curriculum Card */}
+            {/* Study choices from available banks */}
             <section
               data-autopilot-curriculum="true"
               aria-labelledby="autopilot-curriculum-h"
@@ -1038,67 +1015,44 @@ export default function TrainingPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div style={{ display: 'grid', gap: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                    Auto-Pilot Study Engine
+                    Reviewed Training
                   </span>
                   <h2 id="autopilot-curriculum-h" className="sp-section-title" style={{ margin: 0 }}>
-                    Adaptive 15-Min Study Curriculum
+                    My Study Plan
                   </h2>
                   <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
-                    Readiness {adaptiveCurriculum.overallReadinessPct}% · {adaptiveCurriculum.totalMinutes} Min Target · {countLabel(adaptiveCurriculum.totalHands, 'Hand')}
+                    {studyChoices.length === 0 ? 'No Reviewed Drills Available'
+                      : progressLoading ? 'Loading Recent Results'
+                      : progressError ? 'Recent Results Unavailable. Choose Any Reviewed Drill.'
+                      : studyChoices.some(choice => choice.score)
+                        ? 'Lowest Accuracy First Across Your Last 10 Sessions'
+                        : 'Choose A Drill To Start Building Your History'}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="sd-button sd-primary"
                   data-open-placement-modal="true"
+                  disabled={!studyChoices.length}
                   onClick={() => setPlacementModalOpen(true)}
                   style={{ minHeight: 44, fontSize: 13, fontWeight: 700 }}
                 >
-                  60s Skill Placement
+                  Choose A Drill
                 </button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-                {adaptiveCurriculum.blocks.map((block) => {
-                  const diffLabel = block.recommendedDifficulty === 'exact'
-                    ? 'Exact Mode'
-                    : block.recommendedDifficulty === 'simple'
-                      ? 'Simple Mode'
-                      : 'Grouped Mode';
-                  return (
-                    <article
-                      key={block.id}
-                      style={{
-                        display: 'grid',
-                        gap: 8,
-                        padding: '12px',
-                        borderRadius: 8,
-                        background: 'rgba(15, 23, 42, 0.78)',
-                        border: '1px solid rgba(56, 189, 248, 0.25)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>{diffLabel}</span>
-                        <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                          {block.estimatedMinutes} Min · {countLabel(block.targetHands, 'Hand')}
-                        </span>
-                      </div>
-                      <strong style={{ fontSize: 14, color: '#f8fafc', lineHeight: 1.3 }}>{block.title}</strong>
-                      <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>{block.priorityReason}</p>
-                      <button
-                        type="button"
-                        className="sd-button"
-                        disabled={!canStartTrainingGame(resolveCurriculumGame(block.gameId))}
-                        onClick={() => playGame(resolveCurriculumGame(block.gameId), {
-                          questionsCount: block.targetHands,
-                          source: 'autopilot-curriculum',
-                        })}
-                        style={{ justifySelf: 'start', fontSize: 12, fontWeight: 700 }}
-                      >
-                        {canStartTrainingGame(resolveCurriculumGame(block.gameId)) ? 'Start Block' : 'Under Review'}
-                      </button>
-                    </article>
-                  );
-                })}
+                {studyChoices.slice(0, 3).map(({ game, score }) => (
+                  <article key={game.id} style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 12,
+                    border: '1px solid #496981', background: '#061723' }}>
+                    <strong style={{ color: '#f8fafc' }}>{game.name}</strong>
+                    <span style={{ color: '#cbd5e1' }}>{game.focus}</span>
+                    <span style={{ color: '#b0ddff' }}>
+                      {score ? countLabel(score.correct, 'Correct Answer') + ' / ' + countLabel(score.total, 'Question') : progressError || progressLoading ? 'Reviewed Drill' : 'No Recent Score'}
+                    </span>
+                    <button type="button" className="sd-button sd-primary" data-study-start={game.id}
+                      aria-label={'Start ' + game.name} onClick={() => launchStudyGame(game)}>Start Drill</button>
+                  </article>
+                ))}
               </div>
             </section>
 
@@ -1231,15 +1185,9 @@ export default function TrainingPage() {
             {placementModalOpen && (
               <FirstRunPlacementModal
                 isOpen={placementModalOpen}
-                open={placementModalOpen}
+                choices={studyChoices}
                 onClose={() => setPlacementModalOpen(false)}
-                onComplete={(result) => {
-                  setPlacementModalOpen(false);
-                  if (result?.recommendedGameId) {
-                    const targetGame = resolveCurriculumGame(result.recommendedGameId);
-                    if (targetGame) playGame(targetGame, { source: 'skill-placement' });
-                  }
-                }}
+                onLaunch={launchStudyGame}
               />
             )}
 

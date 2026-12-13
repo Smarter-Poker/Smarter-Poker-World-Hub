@@ -248,3 +248,34 @@ export function buildAdaptiveStudyCurriculum({
     overallReadinessPct,
   };
 }
+
+// The lobby can only recommend the exact banks it can launch. Keep evidence
+// within a game so arithmetic scores never stand in for solver performance.
+export function reviewedStudyChoices(playable, sessions) {
+  const scores = new Map();
+  const ids = new Set(playable.map(game => game.id));
+  for (const session of Array.isArray(sessions) ? sessions : []) {
+    const id = session?.game_id ?? session?.gameId;
+    if (!ids.has(id)) continue;
+    const total = session.hands_played ?? session.total_questions ?? session.questions_answered;
+    const correct = session.correct_count ?? session.questions_correct;
+    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(correct)
+        || total < 1 || correct < 0 || correct > total) continue;
+    const score = scores.get(id) || { total: 0, correct: 0 };
+    score.total += total;
+    score.correct += correct;
+    scores.set(id, score);
+  }
+  const choices = playable.map(game => ({ game, score: scores.get(game.id) ?? null }));
+  const rank = ({ score }) => score ? score.correct / score.total : 1;
+  const categoryOrder = new Set();
+  // Introduce each available subject before repeating one on a cold start.
+  const firstBySubject = new Set();
+  for (const { game } of choices) {
+    if (!categoryOrder.has(game.category)) firstBySubject.add(game.id);
+    categoryOrder.add(game.category);
+  }
+  return choices.sort((a, b) => rank(a) - rank(b)
+    || Number(Boolean(b.score)) - Number(Boolean(a.score))
+    || Number(firstBySubject.has(b.game.id)) - Number(firstBySubject.has(a.game.id)));
+}
