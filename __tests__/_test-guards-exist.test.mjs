@@ -1600,6 +1600,8 @@ import './academy-tier3-growth-and-coaching.test.mjs';
 import './commander-web-serial-policy.test.mjs';
 // 2026-12-12: World Hub proxies /zxing/:path* to Club Commander so iPad ID PDF417 WASM never 404s.
 import './commander-zxing-proxy.test.mjs';
+// 2026-12-13: Club Commander member invite claim, club auto-connect, and post-auth profile photo redirect.
+import './commander-member-invite.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
