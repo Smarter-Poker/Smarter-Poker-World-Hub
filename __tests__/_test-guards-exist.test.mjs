@@ -1642,5 +1642,7 @@ import './pnm-phase20-perf-ux-hardening.law.test.mjs';
 import './pnm-phase21-forensic-hardening.law.test.mjs';
 // 2026-12-13: Supabase Postgrest builders implement PromiseLike (.then only, no .catch/.finally).
 import './no-supabase-builder-catch.law.test.mjs';
+// 2026-12-13: Vendored MemberDetailPanel PIN override, role parity, and 5xx/429 PIN preservation.
+import './commander-member-detail-panel-hardening.test.mjs';
 // 2026-12-13: World Hub <-> Club Commander shared sp_theme cookie, CSP-hashed theme bootstrap, and 44px Appearance drawer toggle.
 import './world-hub-theme-sync.law.test.mjs';

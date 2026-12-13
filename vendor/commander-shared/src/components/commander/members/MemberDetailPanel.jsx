@@ -16,10 +16,112 @@ import {
     DollarSign, AlertTriangle, Lock
 } from 'lucide-react';
 import MemberCard from './MemberCard';
+import { commanderFetch } from '../../../lib/commander/commanderFetch';
+import { getVenueId } from '../../../lib/commander/clientAuth';
 
 const TIER_COLORS = { daily: '#3B82F6', weekly: '#22D3EE', monthly: '#10B981', yearly: '#5AA9FF' };
 const TIER_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
-const STATUS_COLORS = { active: '#31A24C', suspended: '#EF4444', expired: '#9FB3C8', banned: '#DC2626' };
+const STATUS_COLORS = { active: '#31A24C', suspended: '#EF4444', expired: '#9FB3C8', banned: '#DC2626', self_excluded: '#DC2626' };
+
+const RESTRICTED_MEMBER_STATUSES = ['banned', 'suspended', 'self_excluded'];
+const CASHIER_VIEW_ROLES = ['owner', 'manager', 'admin', 'gm', 'dualrate', 'floor', 'cashier'];
+const MANAGER_ROLES = ['owner', 'manager', 'admin'];
+const MANAGER_ONLY_BALANCE_FIELDS = [
+    'time_balance_minutes',
+    'comp_balance',
+    'comp_lifetime_earned',
+    'comp_lifetime_redeemed',
+];
+const PIN_SERVER_ERROR_MESSAGE = 'Server Error Checking PIN. Try Again.';
+const PIN_RATE_LIMIT_FALLBACK = 'Too Many Attempts. Try Again Shortly.';
+
+function isPlainObject(v) {
+    return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function apiData(json) {
+    return isPlainObject(json) && isPlainObject(json.data) ? json.data : {};
+}
+
+function extractError(json, fallback) {
+    if (!isPlainObject(json)) return fallback;
+    if (typeof json.error === 'string' && json.error.trim()) return json.error.trim();
+    if (isPlainObject(json.error) && typeof json.error.message === 'string' && json.error.message.trim()) {
+        return json.error.message.trim();
+    }
+    if (typeof json.message === 'string' && json.message.trim()) return json.message.trim();
+    return fallback;
+}
+
+function requiresManagerPinForEdit(member, form) {
+    if (!isPlainObject(form)) return false;
+    const existingTier = String(member?.membership_tier || 'daily').trim().toLowerCase();
+    const nextTier = String(form.membership_tier || 'daily').trim().toLowerCase();
+    if (nextTier !== existingTier) return true;
+
+    const existingStatus = String(member?.membership_status || 'active').trim().toLowerCase();
+    const nextStatus = String(form.membership_status || 'active').trim().toLowerCase();
+    if (
+        nextStatus !== existingStatus
+        && (RESTRICTED_MEMBER_STATUSES.includes(nextStatus) || RESTRICTED_MEMBER_STATUSES.includes(existingStatus))
+    ) {
+        return true;
+    }
+
+    for (const field of MANAGER_ONLY_BALANCE_FIELDS) {
+        if (form[field] !== undefined && form[field] !== member?.[field]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function classifyMemberPinResponse(status, pinJson) {
+    if (status >= 500) {
+        return {
+            ok: false,
+            kind: 'server_error',
+            preservePin: true,
+            error: PIN_SERVER_ERROR_MESSAGE,
+        };
+    }
+
+    if (status === 429) {
+        return {
+            ok: false,
+            kind: 'rate_limited',
+            preservePin: true,
+            error: extractError(pinJson, PIN_RATE_LIMIT_FALLBACK),
+        };
+    }
+
+    if (status < 200 || status >= 300 || !pinJson?.success) {
+        return {
+            ok: false,
+            kind: 'http_error',
+            preservePin: false,
+            error: extractError(pinJson, `PIN Verification Failed (${status})`),
+        };
+    }
+
+    const pinData = apiData(pinJson);
+    if (!pinData.valid) {
+        return {
+            ok: false,
+            kind: 'invalid_pin',
+            preservePin: false,
+            error: extractError(pinJson, 'Invalid PIN'),
+        };
+    }
+
+    return {
+        ok: true,
+        kind: 'valid',
+        preservePin: false,
+        pinData,
+    };
+}
 
 const US_STATES = [
     'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA',
@@ -68,6 +170,8 @@ export default function MemberDetailPanel({ member, venueName, onClose, onUpdate
         setEditing(true);
     };
 
+    const managerPinRequired = requiresManagerPinForEdit(member, editForm);
+
     // Trigger save flow - show PIN modal
     const requestSave = () => {
         setPinValue('');
@@ -79,42 +183,45 @@ export default function MemberDetailPanel({ member, venueName, onClose, onUpdate
     // Verify PIN and save
     const verifyPinAndSave = async () => {
         if (!pinValue || pinValue.length < 4) {
-            setPinError('Enter your PIN');
+            setPinError('Enter Your PIN');
             return;
         }
         setPinLoading(true);
+        setSaving(true);
         setPinError('');
 
         try {
-            // Get venue_id from staff session
-            const staffData = JSON.parse(localStorage.getItem('commander_staff') || '{}');
-            const venueId = staffData.venue_id;
+            const venueId = member.venue_id || getVenueId();
 
-            const pinRes = await fetch('/api/commander/staff/verify-pin', {
+            const pinRes = await commanderFetch('/api/commander/staff/verify-pin', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ venue_id: venueId, pin_code: pinValue }),
+                body: JSON.stringify({ venue_id: venueId, pin_code: pinValue, purpose: 'override' }),
             });
-            if (!pinRes.ok) throw new Error('Request failed');
-            const pinJson = await pinRes.json();
+            const pinJson = await pinRes.json().catch(() => null);
 
-            if (!pinJson.success || !pinJson.data?.valid) {
-                setPinError('Invalid PIN');
-                setPinLoading(false);
+            const pinCheck = classifyMemberPinResponse(pinRes.status, pinJson);
+            if (!pinCheck.ok) {
+                if (!pinCheck.preservePin) setPinValue('');
+                setPinError(pinCheck.error);
                 return;
             }
 
-            // Check role - only floor, manager, dualrate, owner allowed
-            const staffRole = pinJson.data.staff?.role;
-            const allowedRoles = ['floor', 'manager', 'dualrate', 'owner'];
+            const pinData = pinCheck.pinData;
+
+            // Enforce MANAGER_ROLES for tier/status/balance changes and CASHIER_VIEW_ROLES for standard desk edits
+            const staffRole = String(pinData.staff?.role || '').toLowerCase();
+            const allowedRoles = managerPinRequired ? MANAGER_ROLES : CASHIER_VIEW_ROLES;
             if (!allowedRoles.includes(staffRole)) {
-                setPinError('Insufficient permissions - floor manager or above required');
-                setPinLoading(false);
+                setPinError(
+                    managerPinRequired
+                        ? 'Insufficient Permissions - Manager Role Required For Restricted Changes'
+                        : 'Insufficient Permissions - Authorized Desk Role Required',
+                );
                 return;
             }
 
-            const editorName = pinJson.data.staff?.display_name || 'Staff';
-            const editorStaffId = pinJson.data.staff?.id;
+            const editorName = pinData.staff?.display_name || 'Staff';
+            const editorStaffId = pinData.staff?.id;
 
             // Build update payload
             const payload = { ...editForm };
@@ -130,29 +237,38 @@ export default function MemberDetailPanel({ member, venueName, onClose, onUpdate
             delete payload.address_state;
             delete payload.address_zip;
 
-            // Audit trail
+            // Audit trail & signed override session
             payload.last_edited_by = editorName;
             payload.last_edited_by_staff_id = editorStaffId;
             payload.last_edited_at = new Date().toISOString();
+            payload.override_staff_session = pinData.staff?.sig ? pinData.staff : undefined;
 
-            const res = await fetch(`/api/commander/members/${member.id}`, {
+            const putHeaders = { 'Content-Type': 'application/json' };
+            if (pinData.staff?.sig) {
+                putHeaders['x-staff-override'] = JSON.stringify(pinData.staff);
+            }
+
+            const res = await commanderFetch(`/api/commander/members/${encodeURIComponent(member.id)}`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-staff-session': localStorage.getItem('commander_staff') || '',
-                },
+                headers: putHeaders,
                 body: JSON.stringify(payload),
             });
-            if (!res.ok) throw new Error('Request failed');
-            const data = await res.json();
-            if (data.success && onUpdate) onUpdate(data.data.member);
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data?.success) {
+                setPinError(extractError(data, `Failed To Update Member (${res.status})`));
+                return;
+            }
+            const updated = apiData(data).member;
+            if (updated && onUpdate) onUpdate(updated);
+            setPinValue('');
             setEditing(false);
             setShowPinModal(false);
         } catch (err) {
             console.warn('Update error:', err);
-            setPinError('Network error - try again');
+            setPinError(err?.message || 'Unable To Save Changes. Please Try Again.');
         } finally {
             setPinLoading(false);
+            setSaving(false);
         }
     };
 
@@ -445,8 +561,14 @@ export default function MemberDetailPanel({ member, venueName, onClose, onUpdate
                         <div className="w-14 h-14 bg-[#0C55C0]/20 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Lock className="w-7 h-7 text-[#86DAFF]" />
                         </div>
-                        <h3 className="text-lg font-bold text-[#F2F7FF] mb-1">Manager PIN Required</h3>
-                        <p className="text-xs text-[#9FB3C8] mb-4">Floor manager or above to save changes</p>
+                        <h3 className="text-lg font-bold text-[#F2F7FF] mb-1">
+                            {managerPinRequired ? 'Manager PIN Required' : 'Verify Staff PIN'}
+                        </h3>
+                        <p className="text-xs text-[#9FB3C8] mb-4">
+                            {managerPinRequired
+                                ? 'Manager Or Owner PIN Required For Restricted Changes'
+                                : 'Authorized Desk Staff PIN Required To Save Changes'}
+                        </p>
 
                         <input
                             ref={pinInputRef}
