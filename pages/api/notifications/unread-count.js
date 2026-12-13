@@ -100,6 +100,7 @@ export default async function handler(req, res) {
                         .from('notification_reads')
                         .select('notification_id')
                         .eq('user_id', uid)
+                        // in-list: bounded by pageSize (100)
                         .in('notification_id', ids)
                         .limit(ids.length);
                     if (readError) throw readError;

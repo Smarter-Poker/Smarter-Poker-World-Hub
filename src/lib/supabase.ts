@@ -88,15 +88,15 @@ function getSupabase() {
             _supabase.auth.onAuthStateChange((event: string, session: { access_token?: string } | null) => {
                if (event === 'SIGNED_OUT' || !session?.access_token) {
                   if (typeof _supabase.realtime?.setAuth === 'function') {
-                     _supabase.realtime.setAuth(null);
+                     void Promise.resolve(_supabase.realtime.setAuth(null)).catch(() => {});
                   }
                   if (event === 'SIGNED_OUT' && typeof _supabase.removeAllChannels === 'function') {
-                     void _supabase.removeAllChannels().catch(() => {});
+                     void Promise.resolve(_supabase.removeAllChannels()).catch(() => {});
                   }
                   return;
                }
                if (typeof _supabase.realtime?.setAuth === 'function') {
-                  _supabase.realtime.setAuth(session.access_token);
+                  void Promise.resolve(_supabase.realtime.setAuth(session.access_token)).catch(() => {});
                }
             });
          } catch (_) {
