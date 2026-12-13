@@ -155,6 +155,11 @@ _legacy_sql/
 /__tests__/social-*.test.mjs
 /__tests__/world-hub-phase*.test.mjs
 /__tests__/aeo-*.test.mjs
+/__tests__/magazine-*.test.mjs
+/__tests__/seo-*.test.mjs
+/__tests__/commander-*.test.mjs
+/__tests__/news-*.test.mjs
+/__tests__/openclaw-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs

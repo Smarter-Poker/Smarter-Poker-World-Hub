@@ -138,6 +138,7 @@ export default async function handler(req, res) {
                   source: floor.source,
                   venue_id: floor.venue_id,
                   venue_type: floor.venue_type,
+                  club_logo_url: floor.club_logo_url || pageData?.avatar_url || null,
                   checkins_24h: floor.checkins_24h,
                   page: pageData
                       ? {

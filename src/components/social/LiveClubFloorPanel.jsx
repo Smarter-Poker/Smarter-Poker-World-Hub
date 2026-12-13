@@ -36,6 +36,8 @@ import { estimateWaitMinutes } from '../../lib/social/clubLiveSnapshot.mjs';
 import { applyRealtimeFloorDelta } from '../../lib/social/realtimeFloorPatch.mjs';
 import LivePromoTickerBar from './LivePromoTickerBar';
 import PlayerIcmCalculatorModal from './PlayerIcmCalculatorModal';
+import LivePokerTableOval, { formatChipStack } from './LivePokerTableOval';
+import { resolveSocialPlayerAvatar, fallbackSocialPlayerAvatar } from '../../lib/social/playerAvatar.mjs';
 
 export default function LiveClubFloorPanel({
   page,
@@ -73,6 +75,7 @@ export default function LiveClubFloorPanel({
   const [multiJoinNotice, setMultiJoinNotice] = useState('');
   const [icmTournament, setIcmTournament] = useState(null);
   const [showIcmModal, setShowIcmModal] = useState(false);
+  const [showCompactTables, setShowCompactTables] = useState(false);
   const realtimeDebounceRef = useRef(null);
 
   const effectiveFloor = liveFloorOverride || floorData || {};
@@ -89,7 +92,10 @@ export default function LiveClubFloorPanel({
 
   const resolvedVenueId = effectiveFloor?.venue_id || page?.linked_venue_id || summary.venue_id || null;
   const resolvedPageId = page?.id || summary.page_id || null;
+  const resolvedClubId = page?.linked_entity_type === 'club' ? (page?.linked_entity_id || null) : null;
   const venueDisplayName = page?.name || 'Poker Club';
+  const clubLogoUrl = effectiveFloor?.club_logo_url || page?.avatar_url || null;
+  const activeTournamentIdsKey = activeTournaments.map((t) => t?.id).filter(Boolean).slice(0, 15).join(',');
 
   const triggerFloorRefresh = useCallback(async () => {
     if (typeof onRefresh === 'function') {
@@ -114,6 +120,7 @@ export default function LiveClubFloorPanel({
           high_hands: json.high_hands || [],
           progressive_jackpots: json.progressive_jackpots || [],
           active_tournaments: json.active_tournaments || [],
+          club_logo_url: json.club_logo_url || json.page?.avatar_url || null,
           room_open: json.room_open === true,
           source: json.source || null,
           venue_id: json.venue_id || resolvedVenueId,
@@ -127,6 +134,7 @@ export default function LiveClubFloorPanel({
           summary: d.live_summary || null,
           high_hands: d.high_hands || [],
           active_tournaments: d.active_tournaments || [],
+          club_logo_url: d.club_logo_url || d.venue?.logo_url || null,
           room_open: d.room_open === true,
           source: d.venue?.commander_enabled ? 'commander' : null,
           venue_id: d.venue?.id || resolvedVenueId,
@@ -179,12 +187,24 @@ export default function LiveClubFloorPanel({
         .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tables', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_tables'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_table_sessions', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_table_sessions'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_waitlist'))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_high_hands', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_high_hands'));
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_high_hands', filter: `venue_id=eq.${resolvedVenueId}` }, handleRealtimeDelta('commander_high_hands'))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tournaments', filter: `venue_id=eq.${resolvedVenueId}` }, scheduleRealtimeRefresh);
+      if (activeTournamentIdsKey) {
+        ch = ch.on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'commander_tournament_entries', filter: `tournament_id=in.(${activeTournamentIdsKey})` },
+          scheduleRealtimeRefresh
+        );
+      }
     }
     if (resolvedPageId) {
       ch = ch
         .on('postgres_changes', { event: '*', schema: 'public', table: 'club_games', filter: `page_id=eq.${resolvedPageId}` }, scheduleRealtimeRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games', filter: `page_id=eq.${resolvedPageId}` }, scheduleRealtimeRefresh);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games', filter: `page_id=eq.${resolvedPageId}` }, scheduleRealtimeRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'club_game_seats' }, scheduleRealtimeRefresh);
+    }
+    if (resolvedClubId) {
+      ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'tables', filter: `club_id=eq.${resolvedClubId}` }, scheduleRealtimeRefresh);
     }
     ch.subscribe();
 
@@ -192,7 +212,7 @@ export default function LiveClubFloorPanel({
       if (realtimeDebounceRef.current) clearTimeout(realtimeDebounceRef.current);
       supabase.removeChannel(ch);
     };
-  }, [resolvedVenueId, resolvedPageId, compact, triggerFloorRefresh, floorData]);
+  }, [resolvedVenueId, resolvedPageId, resolvedClubId, activeTournamentIdsKey, compact, triggerFloorRefresh, floorData]);
 
   const handleSignalInterest = async () => {
     if (!resolvedVenueId) return;
@@ -697,6 +717,193 @@ export default function LiveClubFloorPanel({
                 {friendsList.length} {friendsList.length === 1 ? 'Friend' : 'Friends'} Playing Here:{' '}
                 {friendsList.slice(0, 3).map((f) => f.full_name || f.username || f.user_name).join(', ')}
               </span>
+            )}
+          </div>
+        )}
+
+        {/* Live Tables & Seated Player Faces Preview right on the main social feed */}
+        {(games.length > 0 || activeTournaments.some((t) => Array.isArray(t.live_tables) && t.live_tables.length > 0)) && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#CBD5E1', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                Live Tables &amp; Players Seated Now
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCompactTables((prev) => !prev)}
+                style={{
+                  padding: '3px 9px',
+                  borderRadius: 999,
+                  border: '1px solid #475569',
+                  background: '#1E293B',
+                  color: '#38BDF8',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {showCompactTables ? 'Hide Table View' : 'Show Live Tables'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+              {games.slice(0, 8).map((g) => {
+                const seated = (g.seats || []).filter((s) => s && s.status !== 'waitlist');
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => (onOpenGamesTab ? onOpenGamesTab() : setShowCompactTables(true))}
+                    style={{
+                      minWidth: 170,
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      border: '1px solid #334155',
+                      background: '#0B1324',
+                      color: '#F8FAFC',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
+                      {g.game_name || `${g.game_type || 'NLH'} ${g.stakes || ''}`}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
+                      {g.table_number || 'Table'} · {g.seated_count ?? seated.length}/{g.max_seats || 9} Seated
+                    </div>
+                    {seated.length > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', marginTop: 6 }}>
+                        {seated.slice(0, 6).map((s, idx) => {
+                          const seed = `${g.id}-s${s.seat_number || idx}-${s.player_name || ''}`;
+                          return (
+                            <img
+                              key={s.id || idx}
+                              src={resolveSocialPlayerAvatar(s.avatar_url, seed)}
+                              alt={s.player_name || 'Player'}
+                              title={s.player_name || 'Player'}
+                              onError={(e) => {
+                                const fb = fallbackSocialPlayerAvatar(seed);
+                                if (e.currentTarget && !e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb;
+                              }}
+                              style={{
+                                width: 24,
+                                height: 24,
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                border: '1.5px solid #0B1324',
+                                marginLeft: idx === 0 ? 0 : -6,
+                                background: '#1E293B',
+                              }}
+                            />
+                          );
+                        })}
+                        {seated.length > 6 && (
+                          <span style={{ fontSize: 10, fontWeight: 700, color: '#94A3B8', marginLeft: 4 }}>
+                            +{seated.length - 6}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+              {activeTournaments.flatMap((t) =>
+                (t.live_tables || []).slice(0, 4).map((lt) => ({ tourney: t, table: lt }))
+              ).map(({ tourney, table }) => {
+                const seated = table.seats || [];
+                return (
+                  <button
+                    key={table.id}
+                    type="button"
+                    onClick={() => (onOpenGamesTab ? onOpenGamesTab() : setShowCompactTables(true))}
+                    style={{
+                      minWidth: 185,
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(34, 211, 238, 0.45)',
+                      background: '#0B1324',
+                      color: '#F8FAFC',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#22D3EE', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {tourney.name}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
+                      {table.table_number} · {table.seated_count}/{table.max_seats} Seated
+                    </div>
+                    {seated.length > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', marginTop: 6 }}>
+                        {seated.slice(0, 6).map((s, idx) => {
+                          const seed = `${table.id}-s${s.seat_number || idx}-${s.player_name || ''}`;
+                          return (
+                            <img
+                              key={s.id || idx}
+                              src={resolveSocialPlayerAvatar(s.avatar_url, seed)}
+                              alt={s.player_name || 'Player'}
+                              title={s.current_chips ? `${s.player_name} (${formatChipStack(s.current_chips)} chips)` : (s.player_name || 'Player')}
+                              onError={(e) => {
+                                const fb = fallbackSocialPlayerAvatar(seed);
+                                if (e.currentTarget && !e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb;
+                              }}
+                              style={{
+                                width: 24,
+                                height: 24,
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                border: '1.5px solid #0B1324',
+                                marginLeft: idx === 0 ? 0 : -6,
+                                background: '#1E293B',
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {showCompactTables && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                {games.slice(0, 4).map((g) => (
+                  <div key={`compact-oval-${g.id}`} style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #334155' }}>
+                    <LivePokerTableOval
+                      clubName={venueDisplayName}
+                      clubLogoUrl={clubLogoUrl}
+                      tableLabel={g.table_number || 'Table'}
+                      gameLabel={g.game_type || g.game_name || 'NLH'}
+                      stakesLabel={g.stakes || ''}
+                      maxSeats={Number(g.max_seats || g.max_players || 9)}
+                      seats={g.seats || []}
+                      dealerName={g.dealer_name || null}
+                      isTournament={false}
+                    />
+                  </div>
+                ))}
+                {activeTournaments.flatMap((t) =>
+                  (t.live_tables || []).slice(0, 2).map((lt) => (
+                    <div key={`compact-toval-${lt.id}`} style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(34, 211, 238, 0.45)' }}>
+                      <LivePokerTableOval
+                        clubName={venueDisplayName}
+                        clubLogoUrl={clubLogoUrl}
+                        tableLabel={lt.table_number}
+                        gameLabel={t.name || 'Tournament'}
+                        tournamentSublabel={[
+                          t.current_level ? `Level ${t.current_level}` : '',
+                          t.players_remaining ? `${t.players_remaining} Left` : '',
+                        ].filter(Boolean).join(' · ')}
+                        maxSeats={Number(lt.max_seats || 9)}
+                        seats={lt.seats || []}
+                        dealerName={lt.dealer_name || null}
+                        isTournament={true}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
             )}
           </div>
         )}
@@ -1455,88 +1662,19 @@ export default function LiveClubFloorPanel({
                     </span>
                   </div>
 
-                  {/* Live Look Felt Seat Grid - Visible "First L." player chips (mobile-friendly!) */}
+                  {/* Live Look Black-Rail Poker Table Oval — Faces/Avatars, Zero Cash Timers */}
                   {(!isArena || (Array.isArray(g.seats) && g.seats.length > 0)) && (
-                    <div
-                      style={{
-                        padding: 14,
-                        background: 'radial-gradient(ellipse at center, #0E3B2C 0%, #0A241D 70%, #0F172A 100%)',
-                      }}
-                    >
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#CBD5E1', textTransform: 'uppercase', letterSpacing: 0.7, marginBottom: 8 }}>
-                        {"Who's Playing - Seat Map"}
-                      </div>
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fill, minmax(128px, 1fr))',
-                          gap: 8,
-                        }}
-                      >
-                        {Array.from({ length: maxSeats }).map((_, idx) => {
-                          const seatNum = idx + 1;
-                          const seat = (g.seats || []).find((s) => Number(s.seat_number) === seatNum && s.status !== 'waitlist');
-                          const isOccupied = Boolean(seat);
-                          const isBreak = seat?.status === 'meal_break';
-
-                          return (
-                            <div
-                              key={seatNum}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 8,
-                                padding: '7px 9px',
-                                borderRadius: 10,
-                                background: isOccupied ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.5)',
-                                border: isOccupied
-                                  ? '1px solid rgba(56, 189, 248, 0.5)'
-                                  : '1px dashed rgba(52, 211, 153, 0.45)',
-                              }}
-                            >
-                              <div
-                                style={{
-                                  width: 26,
-                                  height: 26,
-                                  borderRadius: '50%',
-                                  background: seat?.avatar_url
-                                    ? `url(${seat.avatar_url}) center/cover`
-                                    : isOccupied
-                                      ? '#1877F2'
-                                      : 'rgba(52, 211, 153, 0.16)',
-                                  color: isOccupied ? '#FFFFFF' : '#34D399',
-                                  fontSize: 11,
-                                  fontWeight: 800,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {!seat?.avatar_url && seatNum}
-                              </div>
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    color: isOccupied ? '#F8FAFC' : '#34D399',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                  }}
-                                >
-                                  {isOccupied ? (seat.player_name || 'Seated Player') : 'Open Seat'}
-                                </div>
-                                <div style={{ fontSize: 10, color: '#94A3B8' }}>
-                                  Seat {seatNum}{isBreak ? ' · Break' : ''}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <LivePokerTableOval
+                      clubName={venueDisplayName}
+                      clubLogoUrl={clubLogoUrl}
+                      tableLabel={g.table_number || 'Table'}
+                      gameLabel={g.game_type || g.game_name || 'NLH'}
+                      stakesLabel={g.stakes || ''}
+                      maxSeats={maxSeats}
+                      seats={g.seats || []}
+                      dealerName={g.dealer_name || null}
+                      isTournament={false}
+                    />
                   )}
 
                   {/* Per-Table Action Bar */}
@@ -1646,6 +1784,164 @@ export default function LiveClubFloorPanel({
           </div>
         )}
       </div>
+
+      {/* Live Tournament Tables — Black-Rail Ovals + Player Faces/Avatars + Live Chip Stacks */}
+      {activeTournaments.some((t) => (Array.isArray(t.live_tables) && t.live_tables.length > 0) || (Array.isArray(t.unassigned_players) && t.unassigned_players.length > 0)) && (
+        <div
+          data-live-tournament-tables="true"
+          style={{
+            background: '#0F172A',
+            borderRadius: 12,
+            border: '1px solid #334155',
+            padding: 16,
+            color: '#F8FAFC',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            <Trophy size={16} color="#22D3EE" />
+            <h3 style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC', margin: 0 }}>
+              Live Tournament Tables
+            </h3>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {activeTournaments
+              .filter((t) => (Array.isArray(t.live_tables) && t.live_tables.length > 0) || (Array.isArray(t.unassigned_players) && t.unassigned_players.length > 0))
+              .map((tr) => {
+                const subParts = [
+                  tr.buyin_amount ? `$${Number(tr.buyin_amount).toLocaleString()} Buy-In` : '',
+                  tr.current_level ? `Level ${tr.current_level}` : '',
+                  tr.players_remaining ? `${tr.players_remaining} Remaining` : '',
+                  tr.current_entries ? `${tr.current_entries} Entries` : '',
+                ].filter(Boolean);
+                const liveTables = Array.isArray(tr.live_tables) ? tr.live_tables : [];
+                const unassigned = Array.isArray(tr.unassigned_players) ? tr.unassigned_players : [];
+                return (
+                  <div key={tr.id} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        paddingBottom: 6,
+                        borderBottom: '1px solid #334155',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>{tr.name}</div>
+                        {subParts.length > 0 && (
+                          <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>{subParts.join(' · ')}</div>
+                        )}
+                      </div>
+                      <span
+                        style={{
+                          padding: '3px 10px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                          background: tr.status === 'running' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(34, 211, 238, 0.16)',
+                          color: tr.status === 'running' ? '#34D399' : '#22D3EE',
+                        }}
+                      >
+                        {tr.status}
+                      </span>
+                    </div>
+
+                    {liveTables.map((lt) => (
+                      <div
+                        key={lt.id}
+                        style={{
+                          background: '#1E293B',
+                          borderRadius: 12,
+                          border: '1px solid #334155',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            padding: '10px 14px',
+                            background: '#0B1324',
+                            borderBottom: '1px solid #334155',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>
+                            {lt.table_number} · {lt.seated_count}/{lt.max_seats} Seated
+                          </div>
+                          {lt.dealer_name && (
+                            <div style={{ fontSize: 12, color: '#CBD5E1' }}>
+                              Dealer: <strong style={{ color: '#F8FAFC' }}>{lt.dealer_name}</strong>
+                            </div>
+                          )}
+                        </div>
+                        <LivePokerTableOval
+                          clubName={venueDisplayName}
+                          clubLogoUrl={clubLogoUrl}
+                          tableLabel={lt.table_number}
+                          gameLabel={tr.name || 'Tournament'}
+                          tournamentSublabel={[
+                            tr.current_level ? `Level ${tr.current_level}` : '',
+                            tr.players_remaining ? `${tr.players_remaining} Left` : '',
+                          ].filter(Boolean).join(' · ')}
+                          maxSeats={Number(lt.max_seats || 9)}
+                          seats={lt.seats || []}
+                          dealerName={lt.dealer_name || null}
+                          isTournament={true}
+                        />
+                      </div>
+                    ))}
+
+                    {liveTables.length === 0 && unassigned.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {unassigned.map((p, idx) => {
+                          const seed = `${tr.id}-u${idx}-${p.player_name || ''}`;
+                          const chips = formatChipStack(p.current_chips);
+                          return (
+                            <div
+                              key={p.id || idx}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 10,
+                                background: '#1E293B',
+                                border: '1px solid #334155',
+                              }}
+                            >
+                              <img
+                                src={resolveSocialPlayerAvatar(p.avatar_url, seed)}
+                                alt={p.player_name}
+                                onError={(e) => {
+                                  const fb = fallbackSocialPlayerAvatar(seed);
+                                  if (e.currentTarget && !e.currentTarget.src.endsWith(fb)) e.currentTarget.src = fb;
+                                }}
+                                style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }}
+                              />
+                              <div>
+                                <div style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC' }}>{p.player_name}</div>
+                                {chips && (
+                                  <div style={{ fontSize: 11, fontWeight: 800, color: '#34D399' }}>{chips} Chips</div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
 
       {/* Full Waitlists Panel (Running + Forming Games) */}
       {waitlists.length > 0 && (

@@ -1312,6 +1312,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     summary: json.summary || null,
                     high_hands: json.high_hands || [],
                     active_tournaments: json.active_tournaments || [],
+                    club_logo_url: json.club_logo_url || json.page?.avatar_url || page?.avatar_url || null,
                     room_open: json.room_open === true,
                     source: json.source || null,
                     venue_id: json.venue_id || page?.linked_venue_id || null,

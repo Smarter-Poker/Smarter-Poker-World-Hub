@@ -1445,6 +1445,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           summary: d.live_summary || null,
           high_hands: d.high_hands || [],
           active_tournaments: d.active_tournaments || [],
+          club_logo_url: d.club_logo_url || d.venue?.logo_url || null,
           room_open: d.room_open === true,
           source: 'commander',
           venue_id: d.venue?.id || Number(id) || null,

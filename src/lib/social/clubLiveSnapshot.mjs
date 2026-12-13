@@ -931,7 +931,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_table_sessions')
-                      .select('id, table_number, seat_number, player_name, started_at, status, time_allocated_minutes, time_added_minutes')
+                      .select('id, table_number, seat_number, player_name, member_id, started_at, status, time_allocated_minutes, time_added_minutes')
                       .eq('venue_id', venueId)
                       .in('status', ['active', 'paused', 'meal_break'])
                       .gte('started_at', freshSinceIso)
@@ -996,7 +996,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_venue_settings')
-                      .select('venue_id, room_open, venue_type, show_player_names_on_display')
+                      .select('venue_id, room_open, venue_type, show_player_names_on_display, club_logo_url, desk_customization')
                       .eq('venue_id', venueId)
                       .limit(1)
               )
@@ -1066,6 +1066,75 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const venueSetting = Array.isArray(cmdSettingsRows) ? cmdSettingsRows[0] || null : cmdSettingsRows || null;
     const venueType = venueSetting?.venue_type || 'texas';
     const showPlayerNames = venueSetting?.show_player_names_on_display !== false;
+    const clubLogoUrl =
+        venueSetting?.club_logo_url ||
+        venueSetting?.desk_customization?.logoUrl ||
+        page?.avatar_url ||
+        null;
+
+    // Fetch active tournament entries (seated tables + live chip stacks) when tournaments are running/registering
+    const activeTournamentIds = (cmdTournaments || []).map((tr) => tr?.id).filter(Boolean);
+    const cmdTournamentEntries =
+        venueId && activeTournamentIds.length > 0
+            ? await safeQuery(() =>
+                  supabase
+                      .from('commander_tournament_entries')
+                      .select('id, tournament_id, player_id, player_name, table_number, seat_number, current_chips, status')
+                      // in-list: bounded by active tournaments (<= 50)
+                      .in('tournament_id', activeTournamentIds.slice(0, 50))
+                      .in('status', ['registered', 'seated', 'active'])
+                      .order('table_number', { ascending: true, nullsFirst: false })
+                      .order('seat_number', { ascending: true, nullsFirst: false })
+                      .limit(1500)
+              )
+            : [];
+
+    // Batch-hydrate player photos/avatars for BOTH Commander cash sessions AND tournament entries (zero N+1)
+    const cmdMemberIds = [
+        ...new Set((cmdSessions || []).map((s) => s?.member_id).filter(Boolean)),
+    ];
+    const cmdMemberPhotoMap = new Map();
+    const cmdMemberUserMap = new Map();
+    if (cmdMemberIds.length > 0) {
+        const memberRows = await safeQuery(() =>
+            supabase
+                .from('commander_members')
+                .select('id, user_id, photo_url')
+                // in-list: bounded to 300 member ids
+                .in('id', cmdMemberIds.slice(0, 300))
+                .limit(300)
+        );
+        for (const m of memberRows || []) {
+            if (!m || !m.id) continue;
+            if (m.photo_url) cmdMemberPhotoMap.set(String(m.id), m.photo_url);
+            if (m.user_id) cmdMemberUserMap.set(String(m.id), String(m.user_id));
+        }
+    }
+    const cmdProfileUserIds = [
+        ...new Set([
+            ...Array.from(cmdMemberUserMap.values()),
+            ...(cmdTournamentEntries || []).map((e) => e?.player_id).filter(Boolean).map(String),
+        ]),
+    ];
+    const cmdProfileAvatarMap = new Map();
+    if (cmdProfileUserIds.length > 0) {
+        const profRows = await safeQuery(() =>
+            supabase
+                .from('profiles')
+                .select('id, avatar_url')
+                // in-list: bounded to 300 profile ids
+                .in('id', cmdProfileUserIds.slice(0, 300))
+                .limit(300)
+        );
+        for (const p of profRows || []) {
+            if (p && p.id && p.avatar_url) cmdProfileAvatarMap.set(String(p.id), p.avatar_url);
+        }
+    }
+    const resolveCmdAvatar = (memberId, playerId = null) => {
+        const mKey = memberId ? String(memberId) : null;
+        const uKey = (playerId ? String(playerId) : null) || (mKey ? cmdMemberUserMap.get(mKey) : null);
+        return (mKey && cmdMemberPhotoMap.get(mKey)) || (uKey && cmdProfileAvatarMap.get(uKey)) || null;
+    };
 
     // Fetch club_game_seats + avatars for social-native games
     const socialGameIds = (socialGames || []).map((g) => g.id).filter(Boolean);
@@ -1148,7 +1217,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                 seat_number: s.seat_number,
                 player_name: s.player_name ? (showPlayerNames ? redactName(s.player_name) : 'Seated Player') : null,
                 player_id: null,
-                avatar_url: null,
+                avatar_url: resolveCmdAvatar(s.member_id, null),
                 status: s.status === 'meal_break' ? 'meal_break' : 'reserved',
             }));
 
@@ -1379,13 +1448,83 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         created_at: hh.created_at || null,
     }));
 
+    const tournamentTablesAll = (cmdTables || []).filter((t) => isTournamentTable(t));
+    const entriesByTournament = new Map();
+    for (const entry of cmdTournamentEntries || []) {
+        if (!entry || !entry.tournament_id) continue;
+        const tid = String(entry.tournament_id);
+        if (!entriesByTournament.has(tid)) entriesByTournament.set(tid, []);
+        entriesByTournament.get(tid).push(entry);
+    }
+
     const highHandTicker = buildHighHandTicker(redactedHighHands, nowMs);
     const enrichedTournaments = (cmdTournaments || []).map((tr) => {
         const overlay = computeTournamentOverlay(tr);
+        const trEntries = entriesByTournament.get(String(tr.id)) || [];
+        const trTablesMeta = tournamentTablesAll.filter(
+            (t) => t.tournament_id && String(t.tournament_id) === String(tr.id)
+        );
+        const tableMetaByNum = new Map();
+        for (const tm of trTablesMeta) {
+            if (tm.table_number != null) tableMetaByNum.set(Number(tm.table_number), tm);
+        }
+
+        const seatsByTableNum = new Map();
+        const unassignedPlayers = [];
+        for (const e of trEntries) {
+            const chipsNum = Number(e.current_chips);
+            const seatItem = {
+                id: e.id,
+                seat_number: e.seat_number != null ? Number(e.seat_number) : null,
+                player_name: e.player_name ? (showPlayerNames ? redactName(e.player_name) : 'Seated Player') : 'Seated Player',
+                player_id: null,
+                avatar_url: resolveCmdAvatar(null, e.player_id),
+                current_chips: Number.isFinite(chipsNum) && chipsNum > 0 ? Math.round(chipsNum) : null,
+                status: e.status || 'seated',
+            };
+            const tNum = Number(e.table_number);
+            if (Number.isFinite(tNum) && tNum > 0 && seatItem.seat_number != null && seatItem.seat_number > 0) {
+                if (!seatsByTableNum.has(tNum)) seatsByTableNum.set(tNum, []);
+                seatsByTableNum.get(tNum).push(seatItem);
+            } else {
+                unassignedPlayers.push(seatItem);
+            }
+        }
+
+        const tableNums = [
+            ...new Set([
+                ...Array.from(tableMetaByNum.keys()),
+                ...Array.from(seatsByTableNum.keys()),
+            ]),
+        ].sort((a, b) => a - b);
+
+        const liveTables = tableNums.map((tNum) => {
+            const tm = tableMetaByNum.get(tNum) || null;
+            const tableSeats = (seatsByTableNum.get(tNum) || []).sort((a, b) => (a.seat_number || 0) - (b.seat_number || 0));
+            const maxSeats = Number(tm?.max_seats) || 9;
+            const rawDealer = dealerRotationMap[tNum] || null;
+            return {
+                id: tm?.id || `${tr.id}-t${tNum}`,
+                tournament_id: tr.id,
+                table_number: tm?.table_name || `Table ${tNum}`,
+                raw_table_number: tNum,
+                max_seats: maxSeats,
+                seated_count: tableSeats.length,
+                open_seats: Math.max(0, maxSeats - tableSeats.length),
+                dealer_name: rawDealer && rawDealer.trim() ? redactName(rawDealer) : null,
+                seats: tableSeats,
+            };
+        });
+
+        const totalSeatedInTourney = liveTables.reduce((sum, lt) => sum + lt.seated_count, 0);
+
         return {
             ...tr,
             prize_pool: overlay.prize_pool,
             overlay_amount: overlay.overlay_amount,
+            live_tables: liveTables,
+            total_seated: totalSeatedInTourney,
+            unassigned_players: unassignedPlayers.slice(0, 60),
         };
     });
 
@@ -1443,6 +1582,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         source: summary.source,
         venue_id: venueId,
         venue_type: venueType,
+        club_logo_url: clubLogoUrl,
         show_player_names: showPlayerNames,
         checkins_24h: checkins24h,
         arena_tables_total: (arenaTables || []).length,
