@@ -39,9 +39,13 @@ async function getVerifiedUserId(req) {
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
 try {
-    // CDN cache: fresh for 60s, serve stale up to 300s
-    if (req.method === 'GET') {
+    // CDN cache: fresh for 60s, serve stale up to 300s for anonymous public reads only.
+    // Never mark personalized (?feed=...) or authenticated requests as publicly cacheable.
+    const hasFeedParam = Boolean(req.query?.feed) || Boolean(req.query && Object.prototype.hasOwnProperty.call(req.query, 'feed'));
+    if (req.method === 'GET' && !hasFeedParam && !req.headers?.authorization) {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    } else {
+      res.setHeader('Cache-Control', 'private, no-store');
     }
 
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
@@ -204,6 +208,7 @@ try {
             .range(offsetNum, offsetNum + limitNum - 1);
 
           if (error) {
+            res.setHeader('Cache-Control', 'private, no-store');
             console.warn('Error fetching activities:', error);
             return res.status(500).json({ success: false, error: 'Internal server error' });
           }
@@ -211,6 +216,7 @@ try {
           return res.status(200).json({ success: true, activities: data || [] });
         }
 
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(400).json({ success: false, error: 'Must provide page_type+page_id or user_id+feed=true' });
       }
 
@@ -218,6 +224,7 @@ try {
     } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;
       console.warn('Activity API error:', err);
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(500).json({ success: false, error: 'Internal server error' });
     }
 
@@ -225,6 +232,9 @@ try {
       if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
-    if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
+    if (!res.headersSent) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
   }
 }
