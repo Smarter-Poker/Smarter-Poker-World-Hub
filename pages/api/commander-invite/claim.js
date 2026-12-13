@@ -16,9 +16,49 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requireMfaIfEnrolled } from '../../../src/lib/mfaGate';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{24,128}$/;
 const DOB_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RESTRICTED_MEMBER_STATUSES = new Set(['banned', 'suspended', 'self_excluded']);
+const SELF_EXCLUSION_TAG_RE = /\[SELF_EXCLUSION(?::([^\]]*))?\]/gi;
+const ISO_TIMESTAMP_RE = /(\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)/i;
+const ISO_DATE_RE = /(\d{4}-\d{2}-\d{2})/;
+const SOCIAL_PAGE_SELECT = 'id, slug, page_type, is_public, linked_entity_type, linked_entity_id';
+
+function hasActiveSelfExclusionNote(notes, nowMs = Date.now()) {
+  if (typeof notes !== 'string' || !notes) return false;
+  SELF_EXCLUSION_TAG_RE.lastIndex = 0;
+  let match;
+  while ((match = SELF_EXCLUSION_TAG_RE.exec(notes)) !== null) {
+    const raw = String(match[1] || '').trim();
+    if (!raw || /permanent|indefinite|active|lifetime/i.test(raw)) {
+      return true;
+    }
+    const tsMatch = ISO_TIMESTAMP_RE.exec(raw);
+    if (tsMatch) {
+      const tsMs = Date.parse(tsMatch[1]);
+      if (!Number.isFinite(tsMs) || tsMs > nowMs) return true;
+      continue;
+    }
+    const dateMatch = ISO_DATE_RE.exec(raw);
+    if (dateMatch) {
+      const endOfDayMs = Date.parse(`${dateMatch[1]}T23:59:59.999Z`);
+      if (!Number.isFinite(endOfDayMs) || endOfDayMs > nowMs) return true;
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isMemberRestricted(member, nowMs = Date.now()) {
+  if (!member || typeof member !== 'object') return false;
+  const status = String(member.membership_status || '').trim().toLowerCase();
+  if (RESTRICTED_MEMBER_STATUSES.has(status)) return true;
+  return hasActiveSelfExclusionNote(member.notes, nowMs);
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -78,11 +118,14 @@ function extractBearerJwt(req) {
 export async function findLinkedSocialPage(sb, venueId, venueRow = null) {
   const venueIdStr = String(venueId);
 
-  if (venueRow?.social_hub_page_id) {
+  const rawHubPageId = typeof venueRow?.social_hub_page_id === 'string'
+    ? venueRow.social_hub_page_id.trim()
+    : '';
+  if (rawHubPageId && UUID_RE.test(rawHubPageId)) {
     const { data: byHubPageId, error: spHubErr } = await sb
       .from('social_pages')
-      .select('id, slug')
-      .eq('id', venueRow.social_hub_page_id)
+      .select(SOCIAL_PAGE_SELECT)
+      .eq('id', rawHubPageId)
       .limit(1)
       .maybeSingle();
     if (spHubErr) {
@@ -94,7 +137,7 @@ export async function findLinkedSocialPage(sb, venueId, venueRow = null) {
 
   const { data: byLinkedVenue, error: spVenueErr } = await sb
     .from('social_pages')
-    .select('id, slug')
+    .select(SOCIAL_PAGE_SELECT)
     .eq('linked_venue_id', venueIdStr)
     .order('created_at', { ascending: true })
     .limit(1)
@@ -107,7 +150,7 @@ export async function findLinkedSocialPage(sb, venueId, venueRow = null) {
 
   const { data: byLinkedEntity, error: spEntityErr } = await sb
     .from('social_pages')
-    .select('id, slug')
+    .select(SOCIAL_PAGE_SELECT)
     .in('linked_entity_type', ['venue', 'poker_venue'])
     .eq('linked_entity_id', venueIdStr)
     .order('created_at', { ascending: true })
@@ -121,7 +164,7 @@ export async function findLinkedSocialPage(sb, venueId, venueRow = null) {
 
   const { data: byMetadata, error: spMetaErr } = await sb
     .from('social_pages')
-    .select('id, slug')
+    .select(SOCIAL_PAGE_SELECT)
     .eq('metadata->>linked_venue_id', venueIdStr)
     .order('created_at', { ascending: true })
     .limit(1)
@@ -138,12 +181,16 @@ export async function findLinkedSocialPage(sb, venueId, venueRow = null) {
 function buildClaimResponse({ venueId, clubName, socialPage }) {
   const venueIdStr = String(venueId);
   const socialPageSlug = socialPage?.slug ? String(socialPage.slug).trim() : null;
+  const isHomeGame = String(socialPage?.page_type || '').trim().toLowerCase() === 'home_game';
+  const isPrivatePage = socialPage?.is_public === false;
   const venueFallbackUrl = `/hub/venues/${encodeURIComponent(venueIdStr)}`;
   const clubUrl = socialPageSlug
-    ? `/hub/social-pages/${encodeURIComponent(socialPageSlug)}`
+    ? (isHomeGame
+      ? `/hub/home-games/${encodeURIComponent(socialPageSlug)}`
+      : `/hub/social-pages/${encodeURIComponent(socialPageSlug)}`)
     : venueFallbackUrl;
   const clubsUrl = socialPage?.id
-    ? '/hub/social-pages?tab=following'
+    ? ((isHomeGame || isPrivatePage) ? clubUrl : '/hub/social-pages?tab=following')
     : venueFallbackUrl;
 
   return {
@@ -178,6 +225,22 @@ export default async function handler(req, res) {
     const user = authData?.user;
     if (authErr || !user?.id) {
       return res.status(401).json({ ok: false, error: 'Invalid or expired authentication token' });
+    }
+
+    // Enforce MFA before touching commander_member_invites or mutating any club state.
+    const mfaCheck = await requireMfaIfEnrolled(req, supabase, user);
+    if (!mfaCheck?.ok) {
+      if (mfaCheck?.status === 503) {
+        return res.status(503).json({
+          ok: false,
+          error: mfaCheck.reason || 'Multi-factor authentication verification unavailable',
+        });
+      }
+      return res.status(403).json({
+        ok: false,
+        requiresMfa: true,
+        error: 'Multi-factor authentication verification required',
+      });
     }
 
     const rawToken = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
@@ -215,7 +278,7 @@ export default async function handler(req, res) {
     const [{ data: member, error: memberErr }, { data: venue, error: venueErr }] = await Promise.all([
       supabase
         .from('commander_members')
-        .select('id, venue_id, user_id, membership_status, date_of_birth, first_name, last_name')
+        .select('id, venue_id, user_id, membership_status, notes, date_of_birth, first_name, last_name')
         .eq('id', invite.member_id)
         .maybeSingle(),
       supabase
@@ -246,8 +309,8 @@ export default async function handler(req, res) {
       return res.status(409).json({ ok: false, status: 'conflict', error: 'Invite does not match member venue' });
     }
 
-    // Refuse banned/suspended members before claiming or mutating follows.
-    if (['banned', 'suspended'].includes(String(member.membership_status || '').toLowerCase())) {
+    // Refuse banned/suspended/self-excluded members before claiming or mutating follows.
+    if (isMemberRestricted(member)) {
       return res.status(403).json({
         ok: false,
         status: 'restricted',
@@ -279,10 +342,6 @@ export default async function handler(req, res) {
       }));
     }
 
-    let existingAtVenueChecked = false;
-    let existingAtVenue = null;
-    let existingAtVenueErr = null;
-
     // Self-reclaim recovery: if claimed_by_user_id === user.id but member.user_id
     // is still null, allow crash-recovery repair ONLY within a bounded 15-minute
     // window on a non-expired invite (and only when no other row at this venue
@@ -304,28 +363,35 @@ export default async function handler(req, res) {
           socialPage: existingSocialPage,
         }));
       }
+    }
 
-      const lookup = await supabase
+    // Check whether user.id is ALREADY linked to a different commander_members row
+    // at this venue BEFORE burning the invite token (honors uq_commander_members_venue_user_id).
+    if (!alreadyLinkedToSelf) {
+      const { data: existingAtVenue, error: existingAtVenueErr } = await supabase
         .from('commander_members')
-        .select('id')
+        .select('id, membership_status, notes')
         .eq('venue_id', invite.venue_id)
         .eq('user_id', user.id)
+        .limit(1)
         .maybeSingle();
-      existingAtVenueChecked = true;
-      existingAtVenue = lookup.data;
-      existingAtVenueErr = lookup.error;
       if (existingAtVenueErr) {
-        // Fail safe: never fall through to follow/favorite/member writes when
-        // the venue uniqueness check errored.
+        // Fail safe: never burn invite or write follows when uniqueness check errored.
         throw existingAtVenueErr;
       }
-      if (existingAtVenue) {
-        const existingSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
-        return res.status(200).json(buildClaimResponse({
-          venueId: invite.venue_id,
-          clubName: venueName,
-          socialPage: existingSocialPage,
-        }));
+      if (existingAtVenue && String(existingAtVenue.id) !== String(invite.member_id)) {
+        if (isMemberRestricted(existingAtVenue)) {
+          return res.status(403).json({
+            ok: false,
+            status: 'restricted',
+            error: 'This club membership is currently restricted',
+          });
+        }
+        return res.status(409).json({
+          ok: false,
+          code: 'ALREADY_LINKED_AT_VENUE',
+          error: 'Your Smarter.Poker Account Is Already Linked To Another Member Profile At This Club',
+        });
       }
     }
 
@@ -370,30 +436,43 @@ export default async function handler(req, res) {
       }
     }
 
-    // Link commander_members.user_id only when currently null and no other row
-    // at this venue already points to this user (honors uq_commander_members_venue_user_id).
+    // Link commander_members.user_id only when currently null; surface 23505 as 409
+    // and transient DB errors as 500 (never falsely report 200 OK).
     if (!member.user_id) {
-      if (!existingAtVenueChecked) {
-        const lookup = await supabase
-          .from('commander_members')
-          .select('id')
-          .eq('venue_id', invite.venue_id)
-          .eq('user_id', user.id)
-          .maybeSingle();
-        existingAtVenue = lookup.data;
-        existingAtVenueErr = lookup.error;
-        if (existingAtVenueErr) {
-          console.warn('[commander-invite/claim] existing venue member lookup warning:', existingAtVenueErr.message);
+      const { data: linkedRow, error: linkErr } = await supabase
+        .from('commander_members')
+        .update({ user_id: user.id })
+        .eq('id', member.id)
+        .is('user_id', null)
+        .select('id, user_id')
+        .maybeSingle();
+      if (linkErr) {
+        if (linkErr.code === '23505') {
+          return res.status(409).json({
+            ok: false,
+            code: 'ALREADY_LINKED_AT_VENUE',
+            error: 'Your Smarter.Poker Account Is Already Linked To Another Member Profile At This Club',
+          });
         }
+        console.warn('[commander-invite/claim] commander_members user_id link failed:', linkErr.message);
+        return res.status(500).json({
+          ok: false,
+          error: 'Unable to link your club membership right now',
+        });
       }
-      if (!existingAtVenueErr && !existingAtVenue) {
-        const { error: linkErr } = await supabase
+      if (!linkedRow) {
+        const { data: recheckMember, error: recheckMemberErr } = await supabase
           .from('commander_members')
-          .update({ user_id: user.id })
+          .select('user_id')
           .eq('id', member.id)
-          .is('user_id', null);
-        if (linkErr && linkErr.code !== '23505') {
-          console.warn('[commander-invite/claim] commander_members user_id link warning:', linkErr.message);
+          .maybeSingle();
+        if (recheckMemberErr) throw recheckMemberErr;
+        if (String(recheckMember?.user_id || '') !== String(user.id)) {
+          return res.status(409).json({
+            ok: false,
+            status: 'claimed',
+            error: 'This club membership is already linked to another Smarter.Poker account',
+          });
         }
       }
     }
@@ -463,15 +542,67 @@ export default async function handler(req, res) {
         if (spfErr && spfErr.code !== '23505') {
           console.warn('[commander-invite/claim] social_page_followers upsert warning:', spfErr.message);
         }
-      } else if (existingSpf.status === 'pending') {
+      } else if (String(existingSpf.status || '').trim().toLowerCase() === 'pending') {
         const { error: spfApproveErr } = await supabase
           .from('social_page_followers')
           .update({ status: 'approved' })
           .eq('page_id', socialPage.id)
-          .eq('user_id', user.id);
+          .eq('user_id', user.id)
+          .eq('status', 'pending');
         if (spfApproveErr) {
           console.warn('[commander-invite/claim] social_page_followers approve warning:', spfApproveErr.message);
         }
+      }
+    }
+
+    // For home_game social pages linked to a home_group, ensure approved membership
+    // in commander_home_members (never overriding banned/rejected/declined rows).
+    const isHomeGamePage = String(socialPage?.page_type || '').trim().toLowerCase() === 'home_game';
+    const homeGroupId = socialPage?.linked_entity_type === 'home_group'
+      && typeof socialPage?.linked_entity_id === 'string'
+      && UUID_RE.test(socialPage.linked_entity_id.trim())
+      ? socialPage.linked_entity_id.trim()
+      : null;
+
+    if (isHomeGamePage && homeGroupId) {
+      try {
+        const { data: existingHomeMember, error: existingHomeErr } = await supabase
+          .from('commander_home_members')
+          .select('id, status')
+          .eq('group_id', homeGroupId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        if (existingHomeErr) {
+          console.warn('[commander-invite/claim] commander_home_members lookup warning:', existingHomeErr.message);
+        } else if (!existingHomeMember) {
+          const nowIso = new Date().toISOString();
+          const { error: homeInsertErr } = await supabase
+            .from('commander_home_members')
+            .insert({
+              group_id: homeGroupId,
+              user_id: user.id,
+              role: 'member',
+              status: 'approved',
+              joined_at: nowIso,
+            });
+          if (homeInsertErr && homeInsertErr.code !== '23505') {
+            console.warn('[commander-invite/claim] commander_home_members insert warning:', homeInsertErr.message);
+          }
+        } else if (String(existingHomeMember.status || '').trim().toLowerCase() === 'pending') {
+          const nowIso = new Date().toISOString();
+          const { error: homeApproveErr } = await supabase
+            .from('commander_home_members')
+            .update({ status: 'approved', joined_at: nowIso })
+            .eq('group_id', homeGroupId)
+            .eq('user_id', user.id)
+            .eq('status', 'pending');
+          if (homeApproveErr) {
+            console.warn('[commander-invite/claim] commander_home_members approve warning:', homeApproveErr.message);
+          }
+        }
+      } catch (homeMemberErr) {
+        console.warn('[commander-invite/claim] commander_home_members sync warning:', homeMemberErr?.message || 'Error');
       }
     }
 

@@ -183,6 +183,10 @@ async function verifiedViewerId(req, db) {
     }
 }
 
+// Legacy redirect slugs that next.config.js permanently redirects elsewhere;
+// also listed in check-slug.js RESERVED_SLUGS and enforced here as defense-in-depth.
+const RESERVED_REDIRECT_SLUGS = new Set(['club-jaqk', 'clubjaqk']);
+
 function generateSlug(name) {
     return name
         .toLowerCase()
@@ -647,11 +651,14 @@ export default async function handler(req, res) {
 
           // Custom slug: validate if provided, otherwise auto-generate
           let slug;
-          if (rawSlug && rawSlug.trim()) {
+          if (typeof rawSlug === 'string' && rawSlug.trim()) {
               slug = formatSlug(rawSlug);
               const validation = validateSlug(slug);
-              if (!validation.valid) {
-                  return res.status(400).json({ success: false, error: validation.error });
+              if (!validation.valid || RESERVED_REDIRECT_SLUGS.has(slug)) {
+                  return res.status(400).json({
+                      success: false,
+                      error: validation.valid ? 'This URL is reserved and cannot be used' : validation.error,
+                  });
               }
               // Check uniqueness
               const { data: existing } = await getSupabase()
@@ -661,6 +668,9 @@ export default async function handler(req, res) {
               }
           } else {
               slug = generateSlug(name);
+              if (!validateSlug(slug).valid || RESERVED_REDIRECT_SLUGS.has(slug)) {
+                  slug = `page-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
+              }
           }
           const referralCode = slug.substring(0, 20) + '-' + Math.random().toString(36).substring(2, 6);
 
@@ -787,8 +797,11 @@ export default async function handler(req, res) {
               if (typeof updates.slug === 'string' && updates.slug.trim()) {
                   updates.slug = formatSlug(updates.slug);
                   const validation = validateSlug(updates.slug);
-                  if (!validation.valid) {
-                      return res.status(400).json({ success: false, error: validation.error });
+                  if (!validation.valid || RESERVED_REDIRECT_SLUGS.has(updates.slug)) {
+                      return res.status(400).json({
+                          success: false,
+                          error: validation.valid ? 'This URL is reserved and cannot be used' : validation.error,
+                      });
                   }
                   // Check uniqueness (exclude this page)
                   if (updates.slug !== existing.slug) {
@@ -895,11 +908,20 @@ export default async function handler(req, res) {
               if (updates.metadata?.address) venueUpdates.address = updates.metadata.address;
               if (updates.location_city) venueUpdates.city = updates.location_city;
               if (updates.location_state) venueUpdates.state = updates.location_state;
+              if (updates.slug && updates.slug !== existing.slug) {
+                  const nextSlug = updates.slug;
+                  const pageType = data.page_type || existing.page_type;
+                  venueUpdates.social_hub_page_url = pageType === 'home_game'
+                      ? `/hub/home-games/${encodeURIComponent(nextSlug)}`
+                      : `/hub/social-pages/${encodeURIComponent(nextSlug)}`;
+              }
               if (Object.keys(venueUpdates || {}).length > 0) {
                   try {
+                      const rawVenueId = String(data.linked_venue_id).trim();
+                      const syncVenueId = /^[0-9]+$/.test(rawVenueId) ? Number(rawVenueId) : rawVenueId;
                       const { error: venueErr } = await getSupabase().from('poker_venues')
                           .update(venueUpdates)
-                          .eq('id', data.linked_venue_id);
+                          .eq('id', syncVenueId);
                       if (venueErr) console.warn('[VenueSync] Failed to sync:', venueErr.message);
                       else console.debug('[VenueSync] Synced venue updates.');
                   } catch (err) {
