@@ -462,7 +462,7 @@ test('every difficulty serves and grades the same solver actions', async () => {
   const { applyDifficultyToQuestion } = await import('../src/lib/training/difficultyQuestionContract.mjs');
   const { gradeTrainingAnswer } = await import('../src/lib/training/answerGradingContract.mjs');
   const question = enforceTrainingQuestionContract(buildPioV31Question(turnFacingBetRow(), HERO).question);
-  for (const mode of ['beginner', 'standard', 'expert']) {
+  for (const mode of ['beginner', 'standard', 'expert', 'simple', 'grouped', 'exact']) {
     const served = applyDifficultyToQuestion(question, mode);
     assert.equal(served.questionContract.valid, true, `${mode}: ${served.questionContract.issues.join('; ')}`);
     assert.deepEqual(served.options.map((option) => option.id), ['call', 'fold', 'raise_1020'], mode);
@@ -999,10 +999,13 @@ test('only the dedicated 80 BB flop exercise may repeat depth across independent
     assert.deepEqual(pioV31GamesForSpot(pioV31SpotMeta(row)), ['cash-002']);
     assert.match(result.question.question, /80 BB effective on the flop/i);
     assert.match(result.question.question, /authored preflop ranges/i);
+    assert.match(result.question.question, /You started with 100 BB/);
+    assert.match(result.question.question, /Preflop: You raise .*HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls/);
+    assert.equal(result.question.question.match(/no rake/gi).length, 1);
     const prereqs = trainingQuestionReviewPrerequisites(result.question);
     assert.ok(prereqs.eligible, prereqs.reason);
     const canonical = enforceTrainingQuestionContract(result.question);
-    for (const mode of ['beginner', 'standard', 'expert']) {
+    for (const mode of ['beginner', 'standard', 'expert', 'simple', 'grouped', 'exact']) {
       const served = presentFlop(canonical, mode);
       assert.ok(reviewedPresentationMatches(canonical, served), mode);
       for (const option of served.options) {
@@ -1073,4 +1076,14 @@ test('exact flop key and explanation survive cache reads even when top actions t
   assert.equal(after.correctAnswer, canonical.correctAnswer);
   assert.equal(after.explanation, canonical.explanation);
   assert.deepEqual(after, canonical);
+});
+
+test('renormalizing 70/20/8/2 at the cache boundary preserves the reviewed packet', () => {
+  const built = buildPioV31Question(recordedFlopFixture('Ks7c7d'), HERO, { gameId: 'cash-002' });
+  const canonical = enforceTrainingQuestionContract(built.question);
+  const cached = structuredClone(canonical);
+  cached.solverPolicy.distribution.check = 0.7000000000000001;
+  assert.deepEqual(reconcileAnswerKey(structuredClone(cached)), cached);
+  cached.solverPolicy.distribution.check = 0.699;
+  assert.equal(reconcileAnswerKey(cached).answerKeyReconciled, true);
 });

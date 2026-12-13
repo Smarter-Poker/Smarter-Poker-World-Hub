@@ -925,13 +925,13 @@ export default async function handler(req, res) {
                       // round that excludes clear decisions ("no-trivial",
                       // "close") draws from this level and every harder one,
                       // or the first levels could never fill it.
-                      const catalogLevelsAtOrAbove = pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true
+                      const catalogLevelsAtOrAbove = gameId !== 'cash-002' && pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true
                           && normalizeTrainingHandSelection(handSelection) !== 'all';
                       let query = getSupabase()
                           .from('training_question_cache')
                           .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
                           .eq('game_id', gameId);
-                      query = reviewedCacheScope(query, conceptEngine, gameId === 'adv-013' && mathRevision ? 1 : gameLevel, catalogLevelsAtOrAbove)
+                      query = reviewedCacheScope(query, conceptEngine, gameId === 'cash-002' || (gameId === 'adv-013' && mathRevision) ? 1 : gameLevel, catalogLevelsAtOrAbove)
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
@@ -1504,7 +1504,7 @@ export default async function handler(req, res) {
                       gameId,
                       questionKind,
                       gameType,
-                      level: gameId === 'adv-013' && original?.question_data?.scenario?.isExactArithmetic ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
+                      level: gameId === 'cash-002' || (gameId === 'adv-013' && original?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
                       generatedAt: original?.generated_at || new Date().toISOString(),
                       id: original?.id || null,
                   });

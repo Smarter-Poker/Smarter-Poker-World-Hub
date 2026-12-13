@@ -109,7 +109,7 @@ const FirstRunPlacementModal = dynamic(
   { ssr: false }
 );
 import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/curriculumLite.mjs';
-import { EXPLOIT_ARCHETYPES, normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
+import { normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 
@@ -144,7 +144,7 @@ const CATEGORY_META = {
   ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
 };
 
-const isStandaloneLesson = game => game?.category === 'PSYCHOLOGY' || game?.id === 'adv-013';
+const usesFixedPracticeBank = game => game?.category === 'PSYCHOLOGY' || game?.id === 'adv-013' || game?.id === 'cash-002';
 const CATEGORY_ORDER = ['MTT', 'CASH', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 const WEEKLY_STATS_NUMERIC_FIELDS = Object.freeze([
@@ -332,7 +332,7 @@ export default function TrainingPage() {
   const pushPrefs = userPrefs.pushPrefs;
   const [pushPrefsBusy, setPushPrefsBusy] = useState(false);
   const [pushPrefsNotice, setPushPrefsNotice] = useState('');
-  const [selectedExploitId, setSelectedExploitId] = useState(EXPLOIT_ARCHETYPES[0].id);
+
 
   useEffect(() => {
     setResumableSession(loadResumableTrainingSession(authUser?.id));
@@ -395,7 +395,7 @@ export default function TrainingPage() {
     if (paLaunchContext) {
       focus = { ...paLaunchContext, ...(focus || {}) };
     }
-    if (isStandaloneLesson(game) && focus) {
+    if (usesFixedPracticeBank(game) && focus) {
       // Retain the caller and return route without inventing a seat or street.
       const { from, source, returnTo, replace, questionsCount, leak, leakSlug } = focus;
       focus = { from, source, returnTo, replace, questionsCount, leak, leakSlug };
@@ -414,7 +414,7 @@ export default function TrainingPage() {
     if (safeReturnTo) {
       query.returnTo = safeReturnTo;
     }
-    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && !isStandaloneLesson(game)
+    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && !usesFixedPracticeBank(game)
       ? String(filters.variant).toLowerCase()
       : null;
     const effectiveVariant = userPickedVariant || focus?.variant || null;
@@ -452,7 +452,7 @@ export default function TrainingPage() {
   }, [authUser?.id, filters, haptic, metaMap, paLaunchContext, progressById, requireOnline, router, tab, viewMode]);
 
   const heroGame = canStartTrainingGame(jarvisPick) ? jarvisPick : TRAINING_LIBRARY.find(canStartTrainingGame);
-  const topWarmupGameId = canStartTrainingGame(biggestLeak?.recommendedGame) && !isStandaloneLesson(biggestLeak.recommendedGame) ? biggestLeak.recommendedGame.id : null;
+  const topWarmupGameId = canStartTrainingGame(biggestLeak?.recommendedGame) && !usesFixedPracticeBank(biggestLeak.recommendedGame) ? biggestLeak.recommendedGame.id : null;
 
   const weeklyDigest = useMemo(() => {
     const sessions = Array.isArray(lifetimeSessions) ? lifetimeSessions : [];
@@ -482,7 +482,7 @@ export default function TrainingPage() {
     if (!latest) return null;
     const g = TRAINING_LIBRARY.find((item) => item.id === (latest.game_id || latest.gameId));
     if (!canStartTrainingGame(g)) return null;
-    const p = isStandaloneLesson(g) ? { summary: g.focus } : resolvePresetForGame(g);
+    const p = usesFixedPracticeBank(g) ? { summary: g.focus } : resolvePresetForGame(g);
     return {
       game: g,
       gameId: g.id,
@@ -495,7 +495,7 @@ export default function TrainingPage() {
   const fiveMinuteLeakFix = useMemo(() => {
     const verifiedReport = analyzeVerifiedTrainingWeaknesses({ sessions: lifetimeSessions || [] });
     const topSpot = verifiedReport?.topSpotLeak || verifiedReport?.spotLeaks?.[0] || null;
-    if (topSpot && TRAINING_LIBRARY.some(g => g.id === topSpot.gameId && !isStandaloneLesson(g) && canStartTrainingGame(g))) {
+    if (topSpot && TRAINING_LIBRARY.some(g => g.id === topSpot.gameId && !usesFixedPracticeBank(g) && canStartTrainingGame(g))) {
       const targetGame = TRAINING_LIBRARY.find((g) => g.id === topSpot.gameId) || heroGame;
       return {
         title: `Today's 5-Minute Leak Fix: ${topSpot.area}`,
@@ -511,7 +511,7 @@ export default function TrainingPage() {
         basis: 'verified-history',
       };
     }
-    if (canStartTrainingGame(biggestLeak?.recommendedGame) && !isStandaloneLesson(biggestLeak.recommendedGame)) {
+    if (canStartTrainingGame(biggestLeak?.recommendedGame) && !usesFixedPracticeBank(biggestLeak.recommendedGame)) {
       const targetGame = biggestLeak.recommendedGame || heroGame;
       return {
         title: `Today's 5-Minute Leak Fix: ${biggestLeak.name}`,
@@ -525,7 +525,7 @@ export default function TrainingPage() {
       };
     }
     if (!heroGame) return null;
-    if (isStandaloneLesson(heroGame)) {
+    if (usesFixedPracticeBank(heroGame)) {
       return {
         title: `${heroGame.name} Warmup`,
         game: heroGame,
@@ -719,7 +719,7 @@ export default function TrainingPage() {
   }, []);
 
   const handleRowStart = useCallback((game) => {
-    if (filters.variant && filters.variant !== 'ALL' && !isStandaloneLesson(game)) {
+    if (filters.variant && filters.variant !== 'ALL' && !usesFixedPracticeBank(game)) {
       const variantMeta = VARIANT_METADATA[filters.variant] || VARIANT_METADATA.nlh;
       playGame(game, {
         variant: filters.variant,
@@ -769,7 +769,7 @@ export default function TrainingPage() {
     <PageTransition disableInitialAnimation>
       <SEOHead
         title="Free GTO Poker Training And Leak Detection"
-        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling."
+        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And Reviewed Exercises. No Real-Money Gambling."
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       >
@@ -843,36 +843,6 @@ export default function TrainingPage() {
                       2-Min A-Game Calibration
                     </Link>
                     </> : <span>Adaptive Drills Under Review</span>}
-                  </div>
-                </div>
-
-                {/* Exploit Trainer Archetype Quick Selector */}
-                <div style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Exploit Trainer Archetype</strong>
-                    {canStartTrainingGame({ id: 'cash-002' }) ? <Link
-                      href={`/hub/training/arena/cash-002?level=1&exploitArchetype=${encodeURIComponent(selectedExploitId)}`}
-                      className="sd-button sd-primary"
-                      data-launch-exploit-archetype="true"
-                      style={{ textDecoration: 'none', fontSize: 12 }}
-                    >
-                      Launch Exploit Drill →
-                    </Link> : <span>Under Review</span>}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Exploit Trainer Archetypes">
-                    {EXPLOIT_ARCHETYPES.map((arch) => (
-                      <button
-                        key={arch.id}
-                        type="button"
-                        className={selectedExploitId === arch.id ? 'sd-button sd-primary' : 'sd-button'}
-                        disabled={!canStartTrainingGame({ id: 'cash-002' })}
-                        aria-pressed={selectedExploitId === arch.id}
-                        onClick={() => setSelectedExploitId(arch.id)}
-                        style={{ fontSize: 12 }}
-                      >
-                        {arch.label}
-                      </button>
-                    ))}
                   </div>
                 </div>
 
@@ -1137,7 +1107,7 @@ export default function TrainingPage() {
               <AcademyHubBanner authUser={authUser} />
             </div>
 
-            {Boolean(authUser?.id && canStartTrainingGame(recommendation) && !isStandaloneLesson(recommendation)) && (
+            {Boolean(authUser?.id && canStartTrainingGame(recommendation) && !usesFixedPracticeBank(recommendation)) && (
               <div data-training-smart-practice-banner="true">
                 <SmartPracticeBanner
                   gameId={heroGame?.id || 'cash-002'}

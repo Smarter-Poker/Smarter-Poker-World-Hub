@@ -272,7 +272,7 @@ export function AccuracyOverTimeChart({ handHistory }) {
   );
 }
 
-export function ClassificationDonut({ handHistory, gtowScore }) {
+export function ClassificationDonut({ handHistory, gtowScore, labels }) {
   const segments = useMemo(() => {
     if (!handHistory || handHistory.length === 0) return [];
     const counts = {};
@@ -374,7 +374,7 @@ export function ClassificationDonut({ handHistory, gtowScore }) {
               style={{ width: 8, height: 8, borderRadius: 2, background: seg.color, flexShrink: 0 }}
             />
             <div style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 600, flex: 1 }}>
-              {CLASSIFICATION_CONFIG[seg.key]?.label || seg.key}
+              {labels?.[seg.key] || CLASSIFICATION_CONFIG[seg.key]?.label || seg.key}
             </div>
             <div style={{ fontSize: 12, fontWeight: 'bold', color: seg.color }}>
               {seg.count} ({Math.round(seg.pct * 100)}%)

@@ -36,7 +36,7 @@ import {
 import {
   resolvePresetForGame,
 } from '../../lib/training/trainingPresets.mjs';
-import { reviewedHandPresentation } from '../../lib/training/reviewedHandPresentation.mjs';
+import { FLOP_FREQUENCY_LABELS, flopFrequencyFeedback, reviewedHandPresentation } from '../../lib/training/reviewedHandPresentation.mjs';
 // ●●● PHASE 18: Leaderboard ●●●
 import LeaderboardPanel from './LeaderboardPanel';
 // ●●● PHASE 19: Share Card + Achievement Toasts ●●●
@@ -403,6 +403,7 @@ function GodModeArenaInner({
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
   const engineType = getEngineType(gameId);
+  const frequencyLabels = gameId === 'cash-002' ? FLOP_FREQUENCY_LABELS : null;
 
   // Resolve every entry path (Hub setup, multi-table, direct Arena, and old
   // saved aliases) once through the same vocabulary before the question hook
@@ -672,7 +673,9 @@ function GodModeArenaInner({
 
         const areas = [];
         if (cc.blunder > 0)
-          areas.push(`${cc.blunder} blunder${cc.blunder > 1 ? 's' : ''} - review these hands`);
+          areas.push(gameId === 'cash-002'
+            ? `Review ${cc.blunder} decision${cc.blunder === 1 ? '' : 's'} below 1% frequency against a play used at least 80% of the time.`
+            : `${cc.blunder} blunder${cc.blunder > 1 ? 's' : ''} - review these hands`);
         if (weakSpots.length > 0) {
           const worst = weakSpots[0];
           areas.push(
@@ -867,15 +870,16 @@ function GodModeArenaInner({
     ).trim();
   }, [currentQuestion]);
 
+  const frequencyVerdict = showFeedback ? flopFrequencyFeedback(gameId, currentQuestion)?.verdict : null;
   const ergonomicsVerdictText = useMemo(() => {
     if (!showFeedback) return '';
-    const verdict = moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect');
+    const verdict = frequencyVerdict || moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect');
     const evPart = evLossMeasured && Number.isFinite(Number(evLoss))
       ? ` EV Loss ${Math.abs(Number(evLoss)).toFixed(2)} BB.`
       : '';
     const expPart = explanation ? ` ${String(explanation).slice(0, 180)}` : '';
     return `Result: ${verdict}.${evPart}${expPart}`.trim();
-  }, [showFeedback, moveClassification, feedbackResult, evLossMeasured, evLoss, explanation]);
+  }, [showFeedback, frequencyVerdict, moveClassification, feedbackResult, evLossMeasured, evLoss, explanation]);
 
   const ergonomicsHandHistory = useMemo(
     () => (Array.isArray(handHistory) ? handHistory : []).map((h) => ({
@@ -2157,6 +2161,7 @@ function GodModeArenaInner({
               { key: 'wrong', label: 'Wrong', color: '#fca5a5', count: classificationCounts.wrong || 0 },
               { key: 'blunder', label: 'Blunder', color: '#ef4444', count: classificationCounts.blunder || 0 },
             ];
+            if (frequencyLabels) for (const segment of segments) segment.label = frequencyLabels[segment.key];
             const lit = segments.filter((seg) => seg.count > 0);
             return (
               <div
@@ -2915,7 +2920,9 @@ function GodModeArenaInner({
                   if (measuredEVPerDecision !== null && measuredEVPerDecision > 0.3) {
                     tips.push({
                       priority: 1,
-                      text: `Measured EV loss of ${measuredEVPerDecision.toFixed(2)}bb/decision is high. Focus on avoiding blunders - those cost the most.`,
+                      text: frequencyLabels
+                        ? `Measured EV loss averaged ${measuredEVPerDecision.toFixed(2)} BB per decision. Compare the action EVs separately from frequency scores.`
+                        : `Measured EV loss of ${measuredEVPerDecision.toFixed(2)}bb/decision is high. Focus on avoiding blunders - those cost the most.`,
                       color: '#ef4444',
                     });
                   } else if (measuredEVPerDecision !== null && measuredEVPerDecision > 0.1) {
@@ -3208,6 +3215,9 @@ function GodModeArenaInner({
 
               <div className="sp-arena-review__classification" style={styles.classBreakdown}>
                 <div style={styles.sectionTitle}>Move Breakdown</div>
+                {frequencyLabels && (
+                  <p>Regular Answers Earn Credit At 5% Frequency. Rare Means Below 1%. Rare Vs. 80%+ Means Another Play Reached 80%. Randomizer Answers Follow The Assigned Roll. EV Loss Is Measured Separately.</p>
+                )}
                 <div style={styles.classGrid}>
                   {Object.entries(CLASSIFICATION_CONFIG || {}).map(([key, config]) => (
                     <div key={key} style={styles.classItem}>
@@ -3239,7 +3249,7 @@ function GodModeArenaInner({
                         }}
                       >
                         <ClassificationSVGIcon icon={config.icon} size={14} color={config.color} />{' '}
-                        {config.label}
+                        {frequencyLabels?.[key] || config.label}
                       </div>
                     </div>
                   ))}
@@ -3247,7 +3257,7 @@ function GodModeArenaInner({
               </div>
 
               {/* F15: CLASSIFICATION DONUT CHART */}
-              <ClassificationDonut handHistory={handHistory} gtowScore={gtowScore} />
+              <ClassificationDonut handHistory={handHistory} gtowScore={gtowScore} labels={frequencyLabels} />
 
               {/* Phase 40: MISTAKE PATTERN COACHING */}
               {mistakePatterns && mistakePatterns.length > 0 && (
@@ -3436,11 +3446,11 @@ function GodModeArenaInner({
                             }}
                           >
                             <span style={{ color: cColor, fontWeight: 700 }}>
-                              ✕ {leak.action || '?'}
+                              {frequencyLabels ? 'Played' : '✕'} {leak.action || '?'}
                             </span>
                             <span style={{ color: '#475569' }}> → </span>
                             <span style={{ color: '#22c55e', fontWeight: 700 }}>
-                              ✓ {leak.correctAction || '?'}
+                              {frequencyLabels ? 'Scoring key' : '✓'} {leak.correctAction || '?'}
                             </span>
                           </span>
                           <span
@@ -4160,6 +4170,7 @@ function GodModeArenaInner({
           {/* ●●● PHASE 19: Share Card Modal ●●● */}
           {showShareCard && (
             <SessionShareCard
+              gameId={gameId}
               gameName={gameName}
               level={currentLevel}
               gtowScore={gtowScore}
@@ -4986,7 +4997,7 @@ function GodModeArenaInner({
                   }}
                 >
                   {showFeedback
-                    ? `Hand ${questionNumber} of ${totalQuestions}: ${moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} big blinds.` : ''}`
+                    ? `Hand ${questionNumber} of ${totalQuestions}: ${frequencyVerdict || moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} big blinds.` : ''}`
                     : `Hand ${questionNumber} of ${totalQuestions}, street ${currentStreet || 'flop'}${pvpMatchCode ? `, PvP match ${pvpMatchCode}` : ''}.`}
                 </div>
                 <div

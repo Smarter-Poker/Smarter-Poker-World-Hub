@@ -66,3 +66,26 @@ export function reviewedHandPresentation(question, { showFeedback = false, multi
     folded,
   };
 }
+
+// These are frequency bands, not estimates of how costly the move was.
+// An RNG session can contain both assigned rolls and regular decisions.
+export const FLOP_FREQUENCY_LABELS = Object.freeze({
+  best: '20%+ or RNG Hit',
+  correct: '5% to Under 20%',
+  inaccuracy: '1% to Under 5%',
+  wrong: 'Rare or RNG Miss',
+  blunder: 'Rare vs. 80%+',
+});
+
+export function flopFrequencyFeedback(gameId, question) {
+  const grade = question?.frequencyGrade;
+  if (gameId !== 'cash-002' || typeof grade?.isCorrect !== 'boolean') return null;
+  const rng = grade.mode === 'rng-adherence';
+  if (!rng && grade.mode !== 'solver-decision') return null;
+  const target = rng ? grade.assignedAction : question.correctAnswer;
+  if (!question.options?.some(option => option.id === target)) return null;
+  const verdict = rng
+    ? (grade.isCorrect ? 'Correct. Matched the assigned roll' : 'Incorrect. Missed the assigned roll')
+    : (grade.isCorrect ? 'Correct. Meets the 5% frequency threshold' : 'Incorrect. Below the 5% frequency threshold');
+  return { target, verdict, heading: rng ? 'Assigned Roll' : 'Most Frequent' };
+}

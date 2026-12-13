@@ -297,6 +297,9 @@ export default function TrainingArenaPage() {
                     ? router.query.archetype.trim()
                     : (typeof router.query.exploit === 'string' ? router.query.exploit.trim() : ''));
             const exploitArchetype = rawExploitArchetype || null;
+            if (gameId === 'cash-002' && (exploitArchetype || exploitPreset)) {
+                return { config: null, error: 'This Flop Exercise Uses Fixed Ranges And Does Not Support Exploit Profiles.' };
+            }
             const rawRitual = typeof router.query.ritual === 'string' ? router.query.ritual.trim().toLowerCase() : '';
             const ritualMode = rawRitual === 'warmup' || rawRitual === 'cooldown' ? rawRitual : null;
             const replayHandId = typeof router.query.replayHandId === 'string' && router.query.replayHandId.trim()
@@ -363,7 +366,7 @@ export default function TrainingArenaPage() {
                 error: error?.message || 'This Focused Training Configuration Is Invalid.',
             };
         }
-    }, [router.isReady, router.asPath, sharedDrillPack, coopStudyRoom, clubCoachAssignment]);
+    }, [router.isReady, router.asPath, gameId, sharedDrillPack, coopStudyRoom, clubCoachAssignment]);
 
     useEffect(() => {
         if (!router.isReady || !gameId) return;

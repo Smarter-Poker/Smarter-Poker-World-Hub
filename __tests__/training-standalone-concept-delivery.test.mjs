@@ -23,11 +23,12 @@ const tiltPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews
 const comboPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-combo-counting.json', import.meta.url))).packets;
 const mindPackets = ['autopilot-escape', 'mind-master', 'session-limits'].flatMap(slug =>
   JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
-const allRows = [...packets, ...additions, ...tiltPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
+const flopPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-flop.json', import.meta.url))).packets;
+const allRows = [...flopPackets, ...packets, ...additions, ...tiltPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
     question: structuredClone(question), questionId: question.id, gameId: question.gameId,
-    questionKind: question.gameId === 'adv-013' ? 'PIO' : 'SCENARIO', gameType: 'cash', level: question.level,
+    questionKind: ['adv-013', 'cash-002'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: question.gameId === 'cash-002' ? 1 : question.level,
     id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
     generatedAt: '2026-12-09T19:47:49.760Z',
   });
@@ -280,5 +281,31 @@ for (const [route, invoke] of routes) {
       assert.notEqual(result.response.statusCode, 200, JSON.stringify(selection));
       assert.equal(isolated.attemptStarts.length, 0);
     }
+  });
+}
+
+for (const [route, invoke] of routes) for (const [level, count] of [[1, 20], [12, 30]]) {
+  test(route + ' serves reviewed C-Bet Academy at level ' + level, async () => {
+    const gameId = 'cash-002';
+    const bank = allRows.filter(row => row.game_id === gameId);
+    assert.equal(bank.length, 35);
+    const db = database(structuredClone(bank));
+    db.tables.set('training_progress', [{ user_id: userId, game_id: gameId, authority_level: level }]);
+    const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId, level: String(level), count: String(count) };
+    const { response, serverLog } = await invoke({ db, query, authUserId: userId, editorialServices,
+      env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
+    assert.equal(response.statusCode, 200, JSON.stringify({ body: response.body, serverLog }));
+    const hands = response.body.questions || [response.body.question];
+    assert.equal(new Set(hands.map(q => q.id)).size, route === 'batch-preload' ? count : 1);
+    for (const q of hands) {
+      assert.equal(q.level, level);
+      assert.equal(q._gradingContext.solverEvidenceAvailable, true);
+      assert.equal(q.options.length, 4);
+      for (const key of ['correctAnswer', 'explanation', 'solverPolicy', 'gtoFrequencies']) assert.equal(q[key], undefined);
+      runtimeReceipts.verifyTrainingGradingReceipt(q._gradingContext.receipt, {
+        userId, canonicalQuestion: cacheQuestionFromRow(sourceRows.get(q.id)), secret,
+      });
+    }
+    assert.ok(db.tables.get('training_question_cache').every(row => row.level === 1));
   });
 }

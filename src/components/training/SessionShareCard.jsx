@@ -8,13 +8,13 @@
 
 import React, { useRef, useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CLASSIFICATION_CONFIG } from '../../hooks/useGTOWScore';
+import { FLOP_FREQUENCY_LABELS } from '../../lib/training/reviewedHandPresentation.mjs';
 import { getArenaScoreColor, formatSignedScore } from '../../engines/GTOScoreEngine';
 
 const CARD_WIDTH = 600;
 const CARD_HEIGHT = 400;
 
-function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCount, totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, sessionMistakes }) {
+function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCount, totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, gameId, sessionMistakes }) {
     const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
     // GTOW parity #25: gtowScore is on the signed -100..+100 scale. The legacy
     // 80/60 ramp and the 90/80/70/60/50 grade ladder were written for 0-100 and
@@ -110,10 +110,11 @@ function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCo
 
         <!-- Classification labels -->
         ${classBarSegments.map((s, i) => {
-            const labelX = 40 + (i * (barWidth / 5)) + (barWidth / 10);
+            const labelX = 40 + (i * (barWidth / 5)) + (barWidth / 10) - (gameId === 'cash-002' ? 14 : 0);
+            const label = gameId === 'cash-002' ? FLOP_FREQUENCY_LABELS[s.key] : s.key.charAt(0).toUpperCase() + s.key.slice(1);
             return `
             <circle cx="${labelX - 30}" cy="${barY + barHeight + 18}" r="4" fill="${s.color}"/>
-            <text x="${labelX - 22}" y="${barY + barHeight + 22}" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#94a3b8">${s.key.charAt(0).toUpperCase() + s.key.slice(1)} ${s.count}</text>`;
+            <text x="${labelX - 22}" y="${barY + barHeight + 22}" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#94a3b8">${label} ${s.count}</text>`;
         }).join('')}
 
         <!-- Divider -->
@@ -128,7 +129,7 @@ function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCo
 
 export default function SessionShareCard({
     gameName, level, gtowScore, totalQuestions, correctCount,
-    totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, sessionMistakes,
+    totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, gameId, sessionMistakes,
     onClose,
 }) {
     const canvasRef = useRef(null);
@@ -140,7 +141,7 @@ export default function SessionShareCard({
         try {
             const svg = generateCardSVG({
                 gameName, level, gtowScore, totalQuestions, correctCount,
-                totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, sessionMistakes,
+                totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, gameId, sessionMistakes,
             });
 
             const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
@@ -172,7 +173,7 @@ export default function SessionShareCard({
             console.warn('[ShareCard] Generation error:', err);
             setStatus('error');
         }
-    }, [gameName, level, gtowScore, totalQuestions, correctCount, totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, sessionMistakes]);
+    }, [gameName, level, gtowScore, totalQuestions, correctCount, totalEVLoss, measuredEVDecisions, bestStreak, classificationCounts, gameId, sessionMistakes]);
 
     // Auto-generate on mount + Escape dismiss
     React.useEffect(() => { generateImage(); }, [generateImage]);
