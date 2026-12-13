@@ -373,8 +373,9 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
 
 /* ── Shared Light Mode Semantic Tokens (synced with Club Commander sp_theme) ── */
 @media screen {
-  html[data-sd-theme="light"] .smarterdesign,
-  html[data-sd-theme="light"] .bankroll-modal {
+  /* Trivia uses fixed pale game text and dark steel controls, including in dialogs. */
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .smarterdesign,
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal {
     --sd-ink: #e4ecf5;
     --sd-surface: #f7fafd;
     --sd-text: #0b1c2e;
@@ -386,7 +387,7 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
     color: var(--sd-text);
     color-scheme: light;
   }
-  html[data-sd-theme="light"] .smarterdesign :is(.sd-panel, .bankroll-modal) {
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .smarterdesign :is(.sd-panel, .bankroll-modal) {
     border: 1px solid #b4c7da;
     border-image: none;
     border-radius: 12px;
@@ -394,7 +395,7 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
     color: var(--sd-text);
     box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(11, 28, 46, 0.08);
   }
-  html[data-sd-theme="light"] .smarterdesign .sd-button:not(.sd-primary, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .smarterdesign .sd-button:not(.sd-primary, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
     border: 1px solid #8ea7c0;
     border-image: none;
     border-radius: 8px;
@@ -402,10 +403,10 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
     color: var(--sd-text);
     text-shadow: none;
   }
-  html[data-sd-theme="light"] .sp-head-note {
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .sp-head-note {
     color: #334d68;
   }
-  html[data-sd-theme="light"] .sp-head-note strong {
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .sp-head-note strong {
     color: #1054ae;
   }
 }
