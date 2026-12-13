@@ -1850,6 +1850,58 @@ test('operator-admin: set_policy refuses when the RPC hands back no policy row',
   _resetOperatorCachesForTests();
 });
 
+test('operator-admin: set_policy works against a real PromiseLike Postgrest builder (no .catch/.finally)', async () => {
+  const makePromiseLike = (executor) => ({
+    then(onFulfilled, onRejected) {
+      return new Promise(executor).then(onFulfilled, onRejected);
+    },
+  });
+
+  // 1. Resolution path: real PostgrestFilterBuilder has only .then(), never .catch().
+  _resetOperatorCachesForTests();
+  const okDb = adminDb({}, {});
+  const origOkRpc = okDb.rpc.bind(okDb);
+  okDb.rpc = (name, args) => {
+    if (name === 'fn_ca_operator_set_policy') {
+      okDb.calls.push({ rpc: name, args });
+      return makePromiseLike((resolve) =>
+        resolve({ data: { ok: true, policy: { id: true, ...args.p_patch } }, error: null })
+      );
+    }
+    return origOkRpc(name, args);
+  };
+  const saved = await adminPost(okDb, opFor(okDb, { role: 'owner' }), {
+    action: 'set_policy',
+    approvalsEnabled: true,
+  });
+  assert.equal(saved.policy.approvals_enabled, true);
+
+  // 2. Rejection path: network/transport rejection through PromiseLike maps to 503 cleanly.
+  _resetOperatorCachesForTests();
+  const errDb = adminDb({}, {});
+  const origErrRpc = errDb.rpc.bind(errDb);
+  errDb.rpc = (name, args) => {
+    if (name === 'fn_ca_operator_set_policy') {
+      errDb.calls.push({ rpc: name, args });
+      return makePromiseLike((_, reject) => reject(new Error('socket hang up')));
+    }
+    return origErrRpc(name, args);
+  };
+  const { value } = await quiet(() =>
+    adminPost(errDb, opFor(errDb, { role: 'owner' }), {
+      action: 'set_policy',
+      approvalsEnabled: true,
+    }).then(
+      (payload) => ({ payload }),
+      (err) => ({ err })
+    )
+  );
+  assert.ok(value.err);
+  assert.equal(value.err.status, 503);
+  assert.equal(value.err.code, 'database_unavailable');
+  _resetOperatorCachesForTests();
+});
+
 /**
  * EVERY WRITE ACTION HAS AN `ok: false` BRANCH AND NONE OF THEM WAS TESTED
  * (review T-5), because the fake answered { data: null, error: null } to any
