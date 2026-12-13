@@ -90,7 +90,8 @@ export default function PsychologyTiltControlUI({
         if (promptText.includes(normalized) || contextParts.some(part => normalizeText(part).includes(normalized))) continue;
         contextParts.push(value.trim());
     }
-    const scenarioDescription = contextParts.join('\n\n');
+    const isComparison = gameId === 'adv-002' && scenario.isSuitComparison === true;
+    const scenarioDescription = isComparison ? '' : contextParts.join('\n\n');
     const seats = [
         { role: 'Opponent', position: villainPos, stack: villainStackBb, avatar: '/avatars/table/free_business.webp' },
         { role: 'Hero', position: heroPos, stack: heroStackBb, avatar: arenaAvatarUrl || '/avatars/table/free_cowboy.webp' },
@@ -183,6 +184,25 @@ export default function PsychologyTiltControlUI({
                             </div>
                         )}
                     </section>
+                )}
+                {isComparison && (
+                    <div role="group" aria-label="Flop And Alternative Holdings" style={{
+                        display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center',
+                        background: '#071929', padding: '10px 4px', borderRadius: 6,
+                    }}>
+                        {[['Flop', scenario.flopText], ['A', scenario.holdingA], ['B', scenario.holdingB]].map(([label, text]) => (
+                            <div key={label} role="group" aria-label={label + ' ' + text}
+                                data-comparison-cards={text}
+                                style={{ display: 'grid', gap: 4, justifyItems: 'center', color: 'var(--sd-ice)', fontWeight: 800 }}>
+                                <span>{label}</span>
+                                <div style={{ display: 'flex', gap: 2 }}>
+                                    {String(text || '').split(' ').map(card => (
+                                        <PlayingCard arena key={card} card={card} width={32} style={{ boxShadow: 'none' }} />
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 )}
                 <GTOQuestionCard
                     gameId={gameId}

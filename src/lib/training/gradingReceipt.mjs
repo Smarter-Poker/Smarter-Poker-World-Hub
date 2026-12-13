@@ -373,7 +373,7 @@ function prepareQuestionWithReview({
     ...toPublicTrainingQuestion(servedQuestion),
     // A shared authored concept retains its import bucket in storage. The
     // player sees the campaign level bound to the signed attempt.
-    ...(servedQuestion.scenario?.isPsychology === true || isFixedFlopGame(servedQuestion.gameId) || (['adv-006', 'adv-013'].includes(servedQuestion.gameId) && servedQuestion.scenario?.isExactArithmetic) ? { level: payload.level } : {}),
+    ...(servedQuestion.scenario?.isPsychology === true || (servedQuestion.gameId === 'adv-002' && servedQuestion.scenario?.isSuitComparison) || isFixedFlopGame(servedQuestion.gameId) || (['adv-006', 'adv-013'].includes(servedQuestion.gameId) && servedQuestion.scenario?.isExactArithmetic) ? { level: payload.level } : {}),
     _gradingContext: {
       receipt,
       submissionId: payload.jti,

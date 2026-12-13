@@ -135,7 +135,7 @@ export function buildLobbyGameMeta(game) {
   const catMeta = LOBBY_CATEGORY_META[category] || LOBBY_CATEGORY_META.MTT;
   const difficulty = Math.max(1, Math.min(5, Number(game.difficulty) || 2));
   const isCounting = game.id === 'adv-013';
-  const stackBb = category === 'PSYCHOLOGY' || isCounting || game.id === 'adv-006' ? null : preset?.stackDepthBb ?? null;
+  const stackBb = category === 'PSYCHOLOGY' || isCounting || ['adv-002', 'adv-006'].includes(game.id) ? null : preset?.stackDepthBb ?? null;
   const tags = Array.isArray(game.tags) ? game.tags : [];
 
   const styleTokens = tags
@@ -149,7 +149,7 @@ export function buildLobbyGameMeta(game) {
 
   const formatShort = FORMAT_BADGE_LABEL[preset?.format] || catMeta.shortLabel;
   const stackLabel = preset?.stackDepthBb ? `${preset.stackDepthBb}BB` : '';
-  const plaqueLabel = game.id === 'adv-006' ? 'Pot Math' : isCounting ? 'Card Removal' : game.vipOnly
+  const plaqueLabel = game.id === 'adv-002' ? 'Suit Comparison' : game.id === 'adv-006' ? 'Pot Math' : isCounting ? 'Card Removal' : game.vipOnly
     ? `VIP · Lvl ${difficulty}`
     : category === 'PSYCHOLOGY'
       ? 'Mental Game'
@@ -291,7 +291,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
 
     if (f.variant !== 'ALL') {
-      if (isFixedFlopGame(game.id) && f.variant !== 'nlh') continue;
+      if ((game.id === 'adv-002' || isFixedFlopGame(game.id)) && f.variant !== 'nlh') continue;
       const omahaPreset = meta.preset?.variant.startsWith('plo');
       if (f.variant === 'nlh' && omahaPreset) continue;
       if (f.variant !== 'nlh' && !omahaPreset && meta.category !== 'CASH') continue;

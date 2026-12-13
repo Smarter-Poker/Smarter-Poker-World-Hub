@@ -165,7 +165,7 @@ export const TRAINING_LIBRARY = [
     // ADVANCED (20)
     // ═══════════════════════════════════════════════════════════════════════
     { id: 'adv-001', name: 'Solver Mimicry', focus: 'Practice decisions using solver-backed examples', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto'] },
-    { id: 'adv-002', name: 'Blocker Logic', focus: 'See how your cards change the hands opponents can hold', category: 'ADVANCED', difficulty: 4, icon: '✕', tags: ['gto', 'math'] },
+    { id: 'adv-002', name: 'Suit & Blocker Lab', focus: 'Compare check-back frequencies with identical ranks and different suits', category: 'ADVANCED', difficulty: 4, icon: '✕', tags: ['gto', 'math'] },
     { id: 'adv-003', name: 'Node Locking', focus: 'Adjust your bets when an opponent favors one action too often', category: 'ADVANCED', difficulty: 5, icon: '■', tags: ['exploitative'], vipOnly: true },
     { id: 'adv-004', name: 'Range Construction', focus: 'Choose which hands fit each action in a range', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto'] },
     { id: 'adv-005', name: 'Frequency Math', focus: 'Work out how often to use each action', category: 'ADVANCED', difficulty: 4, icon: '■', tags: ['gto', 'math'] },

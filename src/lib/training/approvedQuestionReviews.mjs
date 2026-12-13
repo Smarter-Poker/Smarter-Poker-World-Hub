@@ -1,5 +1,6 @@
 // Trusted editorial ledger, maintained through normal protected source review.
 // Seven mental-game banks each have thirty concepts. Combo Counting and EV Calculations each have sixty arithmetic exercises.
+// Blocker Logic adds 38 comparisons of recorded flop check frequencies.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
 // C-Bet Academy and Mixed Strategies cover 35 and 34 reviewed fixed-depth cash flops respectively.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
@@ -12122,6 +12123,1184 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
       },
       "policyChecksum": "040750e3e9e712eac40e7e563974f3c90cf82006ba73d797eac44ca78fdfd472",
       "contentChecksum": "8c6e2b04bae166fe0df515fa2f0b1a69b8bd9fdf288d0f3b9376357291f6ca4a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-0-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_0_v1",
+    "status": "approved",
+    "questionFingerprint": "6643028010ec6a0b89e5a59b5e2eb3168ee42c787355d1a394d1452ab41bdb7f",
+    "solutionFingerprint": "b6f4660be029b16d09b68c1a1fef7db7dde816ae996181fb36014b61e42ee354",
+    "sourceFingerprint": "a8c766899023a6959928138f35a0dedf3652b150a4eea3968d7c4086576e9e0a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-0-v1",
+      "rationale": "On 9s6s3s, the recorded opener's check weight for A (TdAs, combo 1308) is 0.04146643 versus 0.9684781 for B (TsAh, combo 1260). B checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0b608a102adbeab93402de395eaf054e8f66f453cc8e85e5de29486667542906",
+      "contentChecksum": "36a939d25f5676b0fd630e863bb3afd6d0a6fcc68d19a6e6532b8a6bcf4b33d3",
+      "artifactChecksum": "4df4f23a5d0056395edf88cbbc4a2e1a5e0a75ebad77b182aac45f9b460a5a71",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "1d6c6b7f-a95d-5da6-9809-cf1bff546ad3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-1-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_1_v1",
+    "status": "approved",
+    "questionFingerprint": "33541f7b05efdb4bab3d8dc5f7f3e2263773556548c5aa54846693a4f85d1ed3",
+    "solutionFingerprint": "ef6f541d1f563b8051c9d5f4451c0765dff3ba4b40e190753fb8f69135e58b09",
+    "sourceFingerprint": "b73af19ae09c6ea0d540e3bb7d7128962d0d07cbaa22419e06984ee9d2a17ccd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-1-v1",
+      "rationale": "On 9h7h3h, the recorded opener's check weight for A (JcAh, combo 1261) is 0.07080265 versus 1 for B (JdAc, combo 1165). B checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "04deafccfdc3b21a85ac68b0bf530466d9f0ebadb249b268b0217c036e366124",
+      "contentChecksum": "113eeca2fe357c33a0fb1445a1cf6c55466eeaa5e78884b8655ce71c0773f5dc",
+      "artifactChecksum": "bd5e94ffa63dcdd8b5cf0b7f2745bc9ef271bf89f1c603092db3c694cb4b61b9",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "be4f6b4c-a43e-59a5-b493-208ff980bb80"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-2-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_2_v1",
+    "status": "approved",
+    "questionFingerprint": "0fd959acea4e1ddc750b5b15994ce66c57081196f7cc5686b5d94e06268af350",
+    "solutionFingerprint": "4be9dba367f1f19ef1ce5574a2d2a858f7b5cfcdb39416b3970be977d3c3e2e2",
+    "sourceFingerprint": "e4cfb3df9bad2938633b58c210be41bb010a8b28413a9acee16371469264c35f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-2-v1",
+      "rationale": "On KsJh9s, the recorded opener's check weight for A (KhAh, combo 1271) is 0 versus 0.76776101 for B (KhAc, combo 1174). B checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ebc546cdf21a6647acce97692f6537bc2a165534f6589e7929a0f9ba0aac00d6",
+      "contentChecksum": "8ae84f969dc9d49e0f68cefd7506dcd3ba86fc7171e3681f2185f0b45f61fafb",
+      "artifactChecksum": "0052be4f5cb73be7d7b6f7b077210e23ae31c5fad227946885445e0e63b69707",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "701ee680-809f-57cc-8faa-89593087d758"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-3-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_3_v1",
+    "status": "approved",
+    "questionFingerprint": "c0a77d3193d7d2091962680523839f51e3c5e736a2cfca200551fbe7a9dc6075",
+    "solutionFingerprint": "ab50efc5069adf39bc0fa1fcedd70c74b9e48453c5465d5e93c4f20836b884bd",
+    "sourceFingerprint": "6443066ea88fde048f3eda96f4694d3aa3fc2104cb64e76838fb826d4b8699ae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-3-v1",
+      "rationale": "On Ad9h4c, the recorded opener's check weight for A (8hKh, combo 1061) is 0.6184029 versus 0 for B (8dKc, combo 971). A checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "78de8dab39d71c64778bb3a70e0336d547204be44d75cf63efd895ef05d3bb4b",
+      "contentChecksum": "7a7e6147906810c230b08532bcccae254ec22d529429c5281d96d954a34c7f3e",
+      "artifactChecksum": "ff6ea5ac7defcdeeec0a467835d33ee1eaaf5ef764260b78873ee789a395dc28",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "1d9e53c5-54b2-5641-988c-c494f153ecfa"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-4-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_4_v1",
+    "status": "approved",
+    "questionFingerprint": "17285021fced8e342222c62c3389cccfd543573ad2c45b9f6250d617e50bf8ec",
+    "solutionFingerprint": "eb9f5a31ca87ec41130e140edc90584bb8aca93cf81541b758cc6d2aa5a0d574",
+    "sourceFingerprint": "8802085ba300c084772e8e87b78c68486316c0eb17f6e5b3720d0cefe4b16328",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-4-v1",
+      "rationale": "On 8s7c4c, the recorded opener's check weight for A (5c9c, combo 390) is 1 versus 0 for B (5d9d, combo 419). A checks more often. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "32c13d5bee777b0c7f09aac8b21d3006a66b762ccb20a4ff1f65b272b8b06a0e",
+      "contentChecksum": "be76f87226f97068579208f9fb9baf6f3aa943d0df135bd3b028ac60e57c3336",
+      "artifactChecksum": "e7e4601c1360573bc18443af7c7d93344248edebc7766814cf2a3267d6b8e358",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "dedeaa84-657a-56e2-ad19-cf3a6c990e76"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-5-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_5_v1",
+    "status": "approved",
+    "questionFingerprint": "477038774dbadac1f154dad12a9eb42852dce7e9ce651bb85a176cac9da0d0c0",
+    "solutionFingerprint": "b0e4ac829c19ab18929b6dd1ff3e681507f3c2f836c15720e33c642aede69df2",
+    "sourceFingerprint": "1d8427cd7d7353e1e187299830ede9be1fb006152f4acacfaefd54a6b8e12561",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-5-v1",
+      "rationale": "On Jh7h4h, the recorded opener's check weight for A (QcAh, combo 1265) is 0 versus 1 for B (QdAd, combo 1217). B checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f6a3182a81b044afd52dae4764f0ed7e312831d3b03253d63bc48a46b23b49a8",
+      "contentChecksum": "228ff2aeb78b793a3ce6a31f50ca3551e31ebb54c0726e4a7c6c97dd9a367a5a",
+      "artifactChecksum": "cb576a3a08a1e793e779b720ed9c82c8982826eb63ab69907fc67f920ec57097",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "161a5600-e2f5-577d-b218-8e6e0756a817"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-6-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_6_v1",
+    "status": "approved",
+    "questionFingerprint": "ee82ac97f27ec760594ee2f4763bee75db5b4cadcc457dab960f3aee744b2031",
+    "solutionFingerprint": "2a04734a933ab2738e449168e54a2d5d698bcf98930d00c7ac22b302ca8e704e",
+    "sourceFingerprint": "9b6b8825cc453d11859e42b33b689999fd3f67802064957e79bb24bcaeb6f4ef",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-6-v1",
+      "rationale": "On AdKs8c, the recorded opener's check weight for A (9dJd, combo 695) is 0 versus 0.81111949 for B (9dJc, combo 659). B checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "979fac97b4fa111e637d8977439826f47ed31fd684ead7fe8672cca6ab691e1e",
+      "contentChecksum": "04f9d345e6facbbf9783ed740e6b898870623cf28f973d25cb8ff6072f86ea22",
+      "artifactChecksum": "7067c5800e7a45b75e2a85230d72ce251af525e16d1316dfbb14b0c5eda89531",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "cde41c1a-7c85-5471-bd14-4ba94f0f11b2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-7-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_7_v1",
+    "status": "approved",
+    "questionFingerprint": "7e78f1c7d3b63ac4926cdeb13b6dd7da3e4f6e40eefba5ac8adb115358071954",
+    "solutionFingerprint": "7fff85a29d00017ad8671efafe9081af4d323d0e9a04ca5faf927f1219ac6d66",
+    "sourceFingerprint": "3d17758a077e1832a302e072f76da31e8c033810afbe9cabc9a32f395445a112",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-7-v1",
+      "rationale": "On KhQdJh, the recorded opener's check weight for A (8hQh, combo 887) is 0 versus 0.99155627 for B (8sQs, combo 930). B checks more often. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d0cffcaa5f796fde90b5ef01e7fa6954cb3da793dc1ab49b22a934c8933a21a0",
+      "contentChecksum": "0a4adb98cf77a751305c1606fd36a2ea2c7b90b60fcbf4dbf450806c9989e187",
+      "artifactChecksum": "add8660234911120078f4cef6cab05d4d244b6a70cc1414f6ed4c40f9c10c70f",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "5ed946fb-f0cb-5893-be03-ae14842dbf5c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-8-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_8_v1",
+    "status": "approved",
+    "questionFingerprint": "210ab8ed05c4dfa1c3c9c021836e566466fc02870d90355af2c458b3c66fa5fb",
+    "solutionFingerprint": "e8483697cf4ab9d8fc3f3fe923debd9b45ed9519cba8dc689ff4092d4c898abd",
+    "sourceFingerprint": "11961a8e094da2f740766ce3d0be7cded10759df80cdc432849afaa55676edcf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-8-v1",
+      "rationale": "On KsJh9s, the recorded opener's check weight for A (9cAc, combo 1156) is 1 versus 1 for B (9dAd, combo 1205). Both are pure checks. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d028e2c6fd767687d5b0b36b0b672627091dd493c59577036c0514db36ec8e28",
+      "contentChecksum": "8796152e2b35f3d6d107830a13296d3b05c5cb8e5d7a99408a11771353b01bcc",
+      "artifactChecksum": "0052be4f5cb73be7d7b6f7b077210e23ae31c5fad227946885445e0e63b69707",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "701ee680-809f-57cc-8faa-89593087d758"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-9-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_9_v1",
+    "status": "approved",
+    "questionFingerprint": "b93da536ef2ac6e32109e0de014c6493be69a356a492a85662fe249859efc6ba",
+    "solutionFingerprint": "8ad8a441478e9464c89ff3a506a28a91540dc7817f467b72c050b824f0a35d93",
+    "sourceFingerprint": "f6ca5ff1d0a33c452c7ef5a24cbb255e3c022f9e28587d8e4801f3974ed11aea",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-9-v1",
+      "rationale": "On 7c6c4d, the recorded opener's check weight for A (2h4h, combo 47) is 0 versus 1 for B (2c4c, combo 28). B checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "62467841c76dad28dea0ea91b5da4b96067a9d3192af336993d20b291e1e9f40",
+      "contentChecksum": "2362b57932f0f540cac435e753b9d0cb58ab203b20f9430b13920be5ba972562",
+      "artifactChecksum": "9dd3a112b07c9611677c58c7ad826fc833a3511ab2506c499785fc210d1fd958",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "0f7f39df-6e74-5fe7-b034-dea72421a37a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-10-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_10_v1",
+    "status": "approved",
+    "questionFingerprint": "9ca7e1c5c520ea088a6d07aa830be5f787577fcbbf4671df8811e90aca793c6e",
+    "solutionFingerprint": "6e13a78d05b055333fd3f211061117a6b41614164ad2f1ac1db2900094dc7f50",
+    "sourceFingerprint": "409a5ba9a9291e25710ca2bb57c9812ab835f5745b305dd073579ec03f584d9d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-10-v1",
+      "rationale": "On 7h6d5d, the recorded opener's check weight for A (QcKc, combo 986) is 1 versus 0 for B (QdKc, combo 987). A checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bdfd9d33551410a0a69f6cb9e7f19aecbd6b7d9c6b4c2308dbd915721d85878d",
+      "contentChecksum": "2f8799eb80b59cbc31d115e35f25aac229e9293424ce44c44fbf949c0f12fe02",
+      "artifactChecksum": "93c50e9fbf95c4b366386c71e19be55dfc6c0aab013850e271c9c5ea86152611",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "2d2a80e1-1111-5ad6-bb88-2d6385784d14"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-11-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_11_v1",
+    "status": "approved",
+    "questionFingerprint": "78a74a4957595197e351d0b06df8657f151aca05d19e83d53739651ced8de62d",
+    "solutionFingerprint": "530848362c71c3b9aa6adc1acb343f67bd0ada2cc739b4f5091205c3640633ee",
+    "sourceFingerprint": "efc6223ead1790c57e14d3d2e36a53daef3078ce621eb2c74df903ff5f878468",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-11-v1",
+      "rationale": "On AhJd3c, the recorded opener's check weight for A (8cJh, combo 727) is 0.93954359 versus 0 for B (8hJh, combo 729). A checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c6acc57cea347debb6ffedb193d70439b00b9027883d7b7283e986e9f76306c4",
+      "contentChecksum": "a4ea6d7f43072f0901c273ebc300efe297a2f0806a918d7bfdfdd113a75d0510",
+      "artifactChecksum": "8524b2085f02ab71b352047fbd852b4aa5e3aa6ea7bb1d90bca419e114e548b3",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "6b4553df-1f25-520f-acb4-104e9ccd1860"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-12-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_12_v1",
+    "status": "approved",
+    "questionFingerprint": "8410ef338aae4c61533bbb20c3d8e091247449461b93f7266a95151292b9e187",
+    "solutionFingerprint": "7b4486a331c85838c57827714871dd597c7fc8aca8c23897bbad3842dfe7a78f",
+    "sourceFingerprint": "6e1911e23ac84e49cea629200c68c53546005c453d1eafcf323778ad8e4c57f2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-12-v1",
+      "rationale": "On 8c6c4h, the recorded opener's check weight for A (TsJd, combo 701) is 1 versus 0 for B (TcJc, combo 662). A checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6f4ab327a656e1c294fb6e338ee60b0c8e567f29a33a48a9ea353e2bf9fe0d5b",
+      "contentChecksum": "4cb859a7a3d73bcacbeb1f578927b08eeff4476de0b89028d217dba5bf28b9a6",
+      "artifactChecksum": "beaae49a7ac2dac1a2027e136c56c62dbecaae1f9ee9aecab1654f29af1eedf2",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "b55a4aef-5263-524f-bd7d-d770ff74936b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-13-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_13_v1",
+    "status": "approved",
+    "questionFingerprint": "79ae7aa7aea019f603debc24d566f4d286d5652f811ffd12460564d21ec9e1e6",
+    "solutionFingerprint": "06e899277c7d9022fc316761f6844599a5bf2b272336a87c21444db0de5a2a7b",
+    "sourceFingerprint": "63cf803e3c6b6dd0c8e8115173a0d46ade0c3c2f8718d4a9093f1670ca0f15b0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-13-v1",
+      "rationale": "On Qh4d4c, the recorded opener's check weight for A (KdAd, combo 1221) is 0 versus 0 for B (KsAs, combo 1322). Both have zero checks. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d4edfde3980c520734bc9eff85e6b0a982582c519d695e98d44a74a561b6d0dc",
+      "contentChecksum": "86a3a9fd3fcc84b1c7b85251802865b00548e6768035d4168e86bb4bec4343f5",
+      "artifactChecksum": "85467a3bd4f99e525b1a01f39a63f1e2fcc3bd09517a9b940ce9fe68c3be7ed1",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "22b75d3b-ccbf-5714-ac38-a3db4b417849"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-14-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_14_v1",
+    "status": "approved",
+    "questionFingerprint": "4e5cee1a2b428c557b96db4e688dd24221d6e75b08e37c638a3d8834af3daf30",
+    "solutionFingerprint": "ee76cf2da05eea4f87517053d33491e58c7f5b7940c7e4dec46a32d72af69583",
+    "sourceFingerprint": "d39596e9dd63b4ce6d6056863e1aca74d3f4dab2f47e296a97d2beff13d727c8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-14-v1",
+      "rationale": "On 8c6d5d, the recorded opener's check weight for A (4hTh, combo 571) is 1 versus 0 for B (4cTc, combo 504). A checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "056bf2e8bc8d6da579b75991a71d6874e422714d76df1e5b8619c0c848b439a3",
+      "contentChecksum": "be90507be0969d224d0b5ab220da2f90ea1ff686b8a1d656a5772581fb6a51cd",
+      "artifactChecksum": "249baca281d12305dc90a3584e4146a061f275924c445739764426a811d6ed77",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "5fb2656c-6b0f-5eb7-82f5-117e38f84184"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-15-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_15_v1",
+    "status": "approved",
+    "questionFingerprint": "a39e43198f281d0759b5256d0e24b8dd1b8935182c3f8ab51677c094131d0e28",
+    "solutionFingerprint": "babcd9455e9e803a48829ffc2397266ea8554c8d2d716e6237237c64fd59e92d",
+    "sourceFingerprint": "e3ee1109b9bb7008679efee8fd1dededadaaa679137f07cad7b4788b241586c1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-15-v1",
+      "rationale": "On Kh7c7d, the recorded opener's check weight for A (JcAs, combo 1311) is 0.55629107 versus 0.00173378 for B (JdAh, combo 1262). A checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "be5101c81a836b3e4c158d963470047fe71283f2425dc94808d381b06f0672ce",
+      "contentChecksum": "3559d01e4e6d4c73b86dc55280b338367983b620887ea5c7a45ae4e47036d5a7",
+      "artifactChecksum": "35b8cb548dcb846eb07648754cf5980ce2478b9dd0a098924cd3ccd87293fa23",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "ba19e271-c2cc-5445-a8f3-711bcb4135a7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-16-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_16_v1",
+    "status": "approved",
+    "questionFingerprint": "bf8fc408dbd85615bf110f7c723ab347cd6a468ddc0219027b798729d8664b84",
+    "solutionFingerprint": "b339bc5b50b3491b45fa8fc790ad5e00e12039325f7a4f053f9674941d7dcb7b",
+    "sourceFingerprint": "696026669ada66c57cde0b6ef1372d14cc3070622e6eed8420833ee879ee009f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-16-v1",
+      "rationale": "On QcJs8s, the recorded opener's check weight for A (6c7c, combo 206) is 0.00136056 versus 0.85523876 for B (6s7s, combo 272). B checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6edd7a9fb7c4b42b3c461954732b425aaffa42f2996e257303098bc676d300bd",
+      "contentChecksum": "a496f7dabbb93dc70144bbbf23c83f29ff6890436286ec853379809c96810f1f",
+      "artifactChecksum": "81630e9beb606ec42a8ea6722cff15c4691a392f1c0806960d1ab13b57708073",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "0e0ff8e3-548f-5e23-9526-d35926271ac4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-17-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_17_v1",
+    "status": "approved",
+    "questionFingerprint": "197e4d1cd6dbc8f3a37ab088b033a9c5554563214649a07ae7dfa785650dd8d7",
+    "solutionFingerprint": "02768575dff2b18e4c687056539e788f2b372f286490fa4f9c5bb4fff33f89bc",
+    "sourceFingerprint": "a05d47abb2e8b31e991dc6b894112369f400376b098cff3b8d87517324c95e72",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-17-v1",
+      "rationale": "On Ah8c3s, the recorded opener's check weight for A (9hKc, combo 976) is 0.11314423 versus 1 for B (9cKc, combo 974). B checks more often. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5785ddf8192c85a57c99814f982437412373c4bde49a1c4ba8dc493ee330973a",
+      "contentChecksum": "45048bf1d5ebdc6276bb1a79c6ca8e15f70a56cf938f6790d8cae9ae24871dba",
+      "artifactChecksum": "4049c1756b99e023c812ceaee27f0f27ec8e6995d7ee5075967aa86860f879e7",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "37cd7e26-1ea7-50ae-9a07-fa614f495dfc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-18-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_18_v1",
+    "status": "approved",
+    "questionFingerprint": "e907590c3f7d27e66172f6d3f0cf4c333a030909e5cfcf6d368ced722a861403",
+    "solutionFingerprint": "b85e2d7c0ccfa0b3b6e0ca8bdcbb54fb44303b1fa82422b9e1cc2985c1b39218",
+    "sourceFingerprint": "c4975553a2f09a5c95fce797eefe80efd023ba119d89cbded349597c5a94f765",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-18-v1",
+      "rationale": "On KcQcTs, the recorded opener's check weight for A (8cTc, combo 520) is 0.0541844 versus 0.53695078 for B (8dTd, combo 553). B checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "598f63d5708c59ce04ce1a9104283099ca7935667f7493a16b52393eec0d3859",
+      "contentChecksum": "deaf72ed6ebe9c8864841b305700c8ddad61f223624c13aa97ee95c57b69e393",
+      "artifactChecksum": "079e65627c73f9eb2e6bb22c43ff5d5ce8c70dbd81f5dab14967ba14e11b37e7",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "46457938-3f74-5ee1-886b-2539273a9a10"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-19-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_19_v1",
+    "status": "approved",
+    "questionFingerprint": "56a3cb636dec7b341553d81015189f242dc3668f34ebd8c63424a8bcb2150556",
+    "solutionFingerprint": "c416cf2dd923b9dbd0bb280cfe8baa9b50c60a5718fccce4f1bbb573503de5cf",
+    "sourceFingerprint": "64cb9086329225c02eb519aea04f32f8c7228da88e3579248ebf333b5d856934",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-19-v1",
+      "rationale": "On QhTh8s, the recorded opener's check weight for A (8cJc, combo 654) is 1 versus 0 for B (8hJh, combo 729). A checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "979a959f21e8d4e2c5be7ba68853838096070329f98027e122e5a79e01039c9f",
+      "contentChecksum": "98a60231e297ac2abb4cc979e33cfba3b8c5c375a62c6a9b09c148aa588bd214",
+      "artifactChecksum": "8782bf362a1ee809559054f86d0d1bfa18d5744807b753abc4d02fd34bb8c11d",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "140e2fd8-8611-5680-9d8c-4b8b74c431ca"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-20-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_20_v1",
+    "status": "approved",
+    "questionFingerprint": "25a2d8cb518ba1aa2fdb4f4f43a655896af0483e195783d957bf8ea711e06334",
+    "solutionFingerprint": "9ad67ead3b2b8058058acfb814f6049d6603524ce26c8190024a53d06b6fc4ae",
+    "sourceFingerprint": "20c3c140020fb3cc0d5d6abc8b7779c64f613b655d87275cba787d59565b8e68",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-20-v1",
+      "rationale": "On 8h7s5h, the recorded opener's check weight for A (4cTc, combo 504) is 1 versus 0 for B (4hTh, combo 571). A checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f42cfef4d616d1bef6460b56ba041a481899ea9dc0a92f3cb44b5dd7dbd2e7f6",
+      "contentChecksum": "08e27b5b8a07b18a2007c0c8f0b7ee17ee221cb412b00a9ca1b01936f974f386",
+      "artifactChecksum": "1e3f6d15a3930f97481da5dae2e222576f7ed3b3994c1d970d7c50f33deb0e13",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "8a1d1d81-6c53-5bb5-87ce-b909677e40a7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-21-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_21_v1",
+    "status": "approved",
+    "questionFingerprint": "6646a7c77d5594e5bdc8a17397cdbc692764485cb84ef8b7db14dcee02c78eeb",
+    "solutionFingerprint": "60d6c13ee2b577f27a2602a81bc3a98e940f10e17dbfff9b0a1f6f5d8b9cf7c3",
+    "sourceFingerprint": "d5cdaf2cef80e59457aa76428921744e63b38d9f76837e125f3c9c489e53f38b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-21-v1",
+      "rationale": "On QdQh3c, the recorded opener's check weight for A (TdAc, combo 1161) is 0 versus 0.55372331 for B (TdAs, combo 1308). B checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b652fa9c7fc9c1e69b53b5f9e5a80fbf1a1ac85293df53002cdcb2c5ebea976c",
+      "contentChecksum": "9b41fd9704fce7efe9c348369c45e8470e220285090c8ab98a3521749e6ecf3e",
+      "artifactChecksum": "7adb300788b6c983f896b416370d764aa8411d8ed17a22a2215f24f81e664a86",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "232137a9-1759-57bf-87aa-18acc67453af"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-22-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_22_v1",
+    "status": "approved",
+    "questionFingerprint": "082eba2e23e9b6f7bd551a6d17924f52ca29ce37cbcf6ea177a842aa02778370",
+    "solutionFingerprint": "615e63176d78a753e95f5fca2b32ebb1b301d41e9e0bbabd356517146725115b",
+    "sourceFingerprint": "f7e0e978f5b25d20f2bf47149e7271b3aa19675716acf459711866636edf311d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-22-v1",
+      "rationale": "On Jc8c2c, the recorded opener's check weight for A (6c7c, combo 206) is 1 versus 0 for B (6d7d, combo 227). A checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "cec1ff9af9a966e9e8b800088dd39ea1f9c48a7d19adcf2fac434e6412d0ab42",
+      "contentChecksum": "0b9139fc8af5015fccfeabb17ffbd876dc27fa70e45ed4ffd335f0fb3d00e111",
+      "artifactChecksum": "08b744638f29ddc8f41c28369a4fbfff740dea15014aeb71792a1ed2297c5186",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "64ec4fa0-f9d1-5655-838e-3afb5c6e1089"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-23-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_23_v1",
+    "status": "approved",
+    "questionFingerprint": "d981bbce271d4a2fbf19ead0b08e60d213e2373dfc1328db0f9e1d314b0b0043",
+    "solutionFingerprint": "a6eb81397146db5c345c5cce40113d7d57e0aace3a59dfd179413e01387a8b97",
+    "sourceFingerprint": "be429a20799d65c0ba54f87809c80d1f0c6e2482c5bd74151aa60f912df85214",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-23-v1",
+      "rationale": "On AcQd6s, the recorded opener's check weight for A (8dKc, combo 971) is 0 versus 0.9260725 for B (8dKd, combo 1015). B checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "63be2f54a760151495580e64d945b90bdf0d9493b4f99f9a74d34388ddd177d8",
+      "contentChecksum": "5585b3a7870874a3790b91f13e60675b69516c8bb92b60496eedde6e02ef7a49",
+      "artifactChecksum": "023f58d9188786c5f1f1535f74a785cc7187fed5df99cc5b883a5751b03d5fc4",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "3d45916a-3985-52d6-ba45-84572ca923a4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-24-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_24_v1",
+    "status": "approved",
+    "questionFingerprint": "afd21bf6491fbab040dad7b54d9ca7ebf11c200d3cbdc9539d6993602bfe3a66",
+    "solutionFingerprint": "d55ded88efcd575cbb47eed87419dbd09ac7152d211a351dbcc907f1e33533fd",
+    "sourceFingerprint": "847977d8a98e1a6e6a1a11839fa75312aa80cc140512ab2f0ea370c0f17c9114",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-24-v1",
+      "rationale": "On Jd6d4d, the recorded opener's check weight for A (QsAs, combo 1318) is 0.9467261 versus 0 for B (QcAd, combo 1216). A checks more often. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "91fdab9c8c2eb00123536c3192f16225b23092b534bdbcb1214e8cc6741feab5",
+      "contentChecksum": "0dd89290d141c97210050826ad9b3542d5067bee18653891ace97d3ed6e6e91d",
+      "artifactChecksum": "df23df0eccc9507cf8ad6e1f4217af66e3c0019f9c4cf80424ef1c42cb009ee3",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "c0532ccc-939a-5dd7-8de1-b6057f9ea927"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-25-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_25_v1",
+    "status": "approved",
+    "questionFingerprint": "bcc419c0a8e9b66af0763cbe123d791eef59582f551704b13689d8d17c26ebed",
+    "solutionFingerprint": "b7b432f5741c476d8c2a35ebf842001a20bb11be8c09dcfbbe8f8c7f326b9b94",
+    "sourceFingerprint": "4d8c8badc4b12db1b2645d3a50ac6b3554256b158af3acbac95a730ca5b2b9eb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-25-v1",
+      "rationale": "On Tc7c2c, the recorded opener's check weight for A (JhAd, combo 1214) is 1 versus 0 for B (JdAc, combo 1165). A checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4218cef3865dc867122627c875a4d8258568e8f3b3ab0751a1e3ea7d4175b6a3",
+      "contentChecksum": "4ed2fbe4b8e28cb0e0b21df16d97167b21adef53b4393325f65f2376bc91714e",
+      "artifactChecksum": "1d43493d470b8a9b4618a227e8f1996f3a2dccd61337c31f0b370d25e15d3f88",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "f1d30573-ce56-54cc-9dbd-0af0e3d17997"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-26-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_26_v1",
+    "status": "approved",
+    "questionFingerprint": "a6f896be9b78728303c0cc2f438f817ad32c818884451707e7c8310e8994a598",
+    "solutionFingerprint": "0f7eff3b8d625e3477e00b63382654f6de568dab5302b2898778b0815901f681",
+    "sourceFingerprint": "04fae84e7e7f25f363c5f3d2b71da4aa5ef863a0f077aacb9704a84fa8d877a9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-26-v1",
+      "rationale": "On 7d5s3s, the recorded opener's check weight for A (4dTd, combo 537) is 0 versus 1 for B (4cTc, combo 504). B checks more often. Only choice A fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "07798f7825d506ab937de4b36e9b533f18fb3e8417712fe7e6b3fd431688ff43",
+      "contentChecksum": "0533eaf77dca541d32f711b50a2643c3dfff09af26d6adfe167b6aa7b3a7d3b5",
+      "artifactChecksum": "42117b6282d556ef823cfeb0847a17445c41e68841945318563c762bc29d77b0",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "48461580-e1db-5ff1-916b-7e72b123b0a8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-27-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_27_v1",
+    "status": "approved",
+    "questionFingerprint": "e4109a021e4859934935ea0175c37f312887131afcc99b597b83e7c3e0aadfde",
+    "solutionFingerprint": "fc75af9ed5ad46ef1337f1fb0e12550a5f9e91e17b1d28b6da143c6e418b3c46",
+    "sourceFingerprint": "ccd56251c49a71bacc95ce4f536b76600d95bde24a4355197e3df1266e7a9e32",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-27-v1",
+      "rationale": "On 9h7h3h, the recorded opener's check weight for A (3dAd, combo 1181) is 1 versus 1 for B (3sAs, combo 1282). Both are pure checks. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0256348a0393dbf00493de252713c843b258e4ff340148a6e0f87f8bc5429d70",
+      "contentChecksum": "fad3d86fcbb16da65a562df01b0e437e737039de85ad2c85f7d48ca97f9f7ad4",
+      "artifactChecksum": "bd5e94ffa63dcdd8b5cf0b7f2745bc9ef271bf89f1c603092db3c694cb4b61b9",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "be4f6b4c-a43e-59a5-b493-208ff980bb80"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-28-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_28_v1",
+    "status": "approved",
+    "questionFingerprint": "5647b9b3111ef47ffaf79f3dcb1ae1ab028795e8c3726aba2e5cdc3640e4e619",
+    "solutionFingerprint": "0a9335e0492e7517de215025b574da8589c7efb8cb8d54f39bd28cb1760d7049",
+    "sourceFingerprint": "6a4d7594cdb306e95474f79c0e052b66f06c22266568370bf414d91221ea1712",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-28-v1",
+      "rationale": "On 8c6c4h, the recorded opener's check weight for A (QdKd, combo 1031) is 1 versus 1 for B (QhKh, combo 1077). Both are pure checks. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2734d13d9d25e82ae79a2a2698ad8aa85eb8af11fc2745130ffd7f32f3a80f93",
+      "contentChecksum": "606995220ed2b1e542cebd1bdb884968a6e2c3176dcc09da65ae69dbb3504ceb",
+      "artifactChecksum": "beaae49a7ac2dac1a2027e136c56c62dbecaae1f9ee9aecab1654f29af1eedf2",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "b55a4aef-5263-524f-bd7d-d770ff74936b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-29-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_29_v1",
+    "status": "approved",
+    "questionFingerprint": "38fe6ce0be0ba282d8a90ea655b7a17918259b23f846a463b3f8c35562c48b2e",
+    "solutionFingerprint": "99a9d5f7787e3d49edc86b41f01e759ce81c5222e16ba7b28f2ba247f07cec46",
+    "sourceFingerprint": "e6acee2b775d656ba395b524720a93b3577e0feb2999c2ec68ced53bd5f6b321",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-29-v1",
+      "rationale": "On Qs5h5c, the recorded opener's check weight for A (TcAh, combo 1257) is 0 versus 0 for B (ThAs, combo 1309). Both have zero checks. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "50c16df6da9db9ea7605513894fe9685971b821402f9da0bb3a4a6a516a89321",
+      "contentChecksum": "a51d6a10efd1c13e4d3f8cd28a5ad3f9e74153517936e0b52e5c2a62f912b761",
+      "artifactChecksum": "dfd9ccd9b25acb8c5cc2062a891298200e23d657cae2c2d4cf9d13211808d29b",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "29a2a126-d8c5-584c-ae3f-f97cc3e8d228"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-30-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_30_v1",
+    "status": "approved",
+    "questionFingerprint": "7e7e633dfd4b1b6e2890ea418c8bc018777f68b48fffea5970b177601350ac34",
+    "solutionFingerprint": "fb8cd807fb9456b144de66a092f93f7f3c2294a9dba1b4146b1c88a07cccdb04",
+    "sourceFingerprint": "68be5bcf530d19664541d2d3f3ca8802bf5033f1a480b8aedf4071bf78c0e35d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-30-v1",
+      "rationale": "On QcTc9s, the recorded opener's check weight for A (8dJd, combo 691) is 1 versus 0 for B (8cJc, combo 654). A checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "12c3747645ee13df993429bc6234b926a909634253e031e2656da50fa07039da",
+      "contentChecksum": "585d043ba4ab8cc6fca5e878d0070b33bbd8c6e89d221f145719a1c6234e1ac0",
+      "artifactChecksum": "3c75b904c7f30c7bf845903bd3172b9920f9d258fedc6d0ca51b35ad3ad9f5a5",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "2ca909b6-e9d1-5c89-877b-bcf09044fc1c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-31-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_31_v1",
+    "status": "approved",
+    "questionFingerprint": "e214de953d0d86d6b0e27bbf335e5e404c8f29f5a3273541c7dc15e65117e0d5",
+    "solutionFingerprint": "4d28e471e92db61de7cb8c631b99c42c6cd35afceb457ccb9afe17aacd5d2198",
+    "sourceFingerprint": "805d68c0d72e5c896cb0cf99d16f87dff0f10c81d93c0bed9141f47f05db3291",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-31-v1",
+      "rationale": "On QsQd6h, the recorded opener's check weight for A (4hAh, combo 1235) is 0 versus 0 for B (4sAs, combo 1286). Both have zero checks. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ce6944cd1d844ce8dd165dc306829b07ec5f740b72e97e2a45d6fe7c6c8aadc2",
+      "contentChecksum": "4fad0223118e13d714b0a4333567e826b5e6fc850b1fd39c28e8012a1f0bc390",
+      "artifactChecksum": "e46a4229b6b212f6b171fdd6a9fb3408878a1cc421222663e6552e2cbf3ca611",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "34ebc029-f814-5a81-ad7e-5f7caa579cd1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-32-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_32_v1",
+    "status": "approved",
+    "questionFingerprint": "2f2dbd2a2247f63c6a3c5e3d07a06960c17b6a82ad4734832182a22999b4e87e",
+    "solutionFingerprint": "409db82eae67c630c8b8c60345da496190097fc71e0e5a3020b4b65ce948ef56",
+    "sourceFingerprint": "38436f42a75f71bdd09a2aa599fc32016e26eed46e036be0ab47de1138f02b2a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-32-v1",
+      "rationale": "On KdQd9s, the recorded opener's check weight for A (9dAd, combo 1205) is 0.13132948 versus 1 for B (9cAc, combo 1156). B checks more often. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9c7dc64c98b8db1d362ce9640f32439f3f9a799716a252ecf6c48f46f6a5103d",
+      "contentChecksum": "a803976f5731f384a17e4aa47b9b800670153b99af24cb4b3451a5ffd746d2e2",
+      "artifactChecksum": "da1524b56c0ff97d37b0d31761a18b87d74a2b31303d47febe8837a0c2eecd56",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "1b2e043d-0991-5985-911a-7e80c4492406"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-33-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_33_v1",
+    "status": "approved",
+    "questionFingerprint": "8929e6114eb97d38e754e772ee8f15a13264896d1791e7919e007d7b4982dd46",
+    "solutionFingerprint": "8d33a90cf129b68bf21d539fc1ae8080cc1ff9571547453c2f7f27aa9f4f162c",
+    "sourceFingerprint": "de1bc8c020009d862dbb98bbd95cfd19e75c6c83495840a3b67375a1211e3d7b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-33-v1",
+      "rationale": "On KcKs7d, the recorded opener's check weight for A (QhAh, combo 1267) is 0 versus 0 for B (QsAs, combo 1318). Both have zero checks. Only choice D fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "eb4e7a4a31ac56365a6348499a1f34d446ded43cc76793f342eb34a8f01d2449",
+      "contentChecksum": "dedec4c27749a53243729e8fb9c1764675f89f14ab91fb420c02e4ce741b8ee9",
+      "artifactChecksum": "b542019316492eb174b44f5a7542d5516a8476aada5273b3beab47461c1b5fc8",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "e48f80e7-7771-5aac-986a-b0862c28d2b2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-34-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_34_v1",
+    "status": "approved",
+    "questionFingerprint": "7d64fb9897009a4c0b3c864a97b4a94d5f723dae07a0c1cb73a97671678daff9",
+    "solutionFingerprint": "7d981349ea27f5b83d6068d3c660e6798f28aea580a9f9712d55bbe24aa0a6db",
+    "sourceFingerprint": "054cdbf0b9871385ad54a5b75e82c8a745bac73793ddbbefd00583b2cdfa6657",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-34-v1",
+      "rationale": "On Ts6s3s, the recorded opener's check weight for A (QcAs, combo 1315) is 0 versus 1 for B (QcAc, combo 1168). B checks more often. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6ebb9ddc6708b9c807ea4127fc039cc17084d982e36c32055f3eb9e6abb54aac",
+      "contentChecksum": "3bd3c23fb6aeef04c308531fec5c7f20c4f793f60315f44ae2d6feb1b7945cd3",
+      "artifactChecksum": "374f0bbadf7ac52d73dcec7ba5372eed3dfebd43893f12a740b0352b2e166cb3",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "d56d3ef4-61dd-5d28-b1ff-415feef95290"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-35-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_35_v1",
+    "status": "approved",
+    "questionFingerprint": "1e0ee03229a529b833ea6a57ba8f4d0dd1803d2e6fef01c8509ae322b31919eb",
+    "solutionFingerprint": "d363654d711cf5638a7d80de84579857a837b168223bab8fb75a52959929d653",
+    "sourceFingerprint": "b92c443310eac856ed55e8724e4e985a6aadaff11a4158dbafc00725a102194e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-35-v1",
+      "rationale": "On AsKd5c, the recorded opener's check weight for A (8sKc, combo 973) is 1 versus 0.24960386 for B (8sKs, combo 1108). A checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "673784ad632143a43a010e4a816325c4fa6c16897c3c0acfa4ab081dbe3de323",
+      "contentChecksum": "89353b4da2e9aff6961b8bc623008a7fca4b9116d42bdfd24c90166e054b7e03",
+      "artifactChecksum": "5181bf4eba407a0fb1e77b3391cab32daadac08435e1965e7bc7b0e178b33523",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "b7916857-7e01-57a7-bb6a-eaf806d1ab2c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-36-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_36_v1",
+    "status": "approved",
+    "questionFingerprint": "adcf97d66d25101d04dd1a9dc4fbdccadeaa0dabeebd156bb3ffd342f0af6225",
+    "solutionFingerprint": "a27af23bea29d71f88bee95f07ae544c8bf1aeb267a39577911fa9ef4dc87d69",
+    "sourceFingerprint": "feeb9f94b302853298c19beb13556ddb2670347fadc507c8c22744b4e8c26973",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-36-v1",
+      "rationale": "On AdKs8c, the recorded opener's check weight for A (9sQc, combo 811) is 1 versus 1 for B (9hQd, combo 850). Both are pure checks. Only choice C fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2bf73e5b8a2ff4008cb2320edecf3d6a2c5c8e5f3c6dcf571eea5fd77edf7f1a",
+      "contentChecksum": "58032a09213fb0e612753f864ee7d432fe89a72a095542717226fbc23f55210e",
+      "artifactChecksum": "7067c5800e7a45b75e2a85230d72ce251af525e16d1316dfbb14b0c5eda89531",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "cde41c1a-7c85-5471-bd14-4ba94f0f11b2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-suits-37-v1",
+    "gameId": "adv-002",
+    "questionId": "curated_adv-002_L1_suit_37_v1",
+    "status": "approved",
+    "questionFingerprint": "4de4b8df1aea70e8baff32178d304fa63d7d60d0211e8050ab1a132214126e38",
+    "solutionFingerprint": "2b7c8d75db2cae061d5675e9c7fd5aaffc5b3ed0ee8d5149fe9b536683c6029a",
+    "sourceFingerprint": "7b290bd3cb18ae992218fc1d72c3379856b9776853bf9223647906dc6795464e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT comparison review agent"
+    },
+    "reviewedAt": "2026-12-13T22:54:42.698Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-suit-comparisons.json#review-20261213-suits-37-v1",
+      "rationale": "On Ac8s2h, the recorded opener's check weight for A (8h9c, combo 404) is 0.88559819 versus 0 for B (8c9c, combo 402). A checks more often. Only choice B fits both values. The observation is specific to the cards and does not infer EV or the cause of the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "34db3ce6f3539f4e4b8c8fd56f631db3ace8ce7c2b4d50e892ecf618709e16d9",
+      "contentChecksum": "1f8e85aa2f9477f9e1936d831890ce4bde2b6d17d6f1b43d4d8edc385d10550d",
+      "artifactChecksum": "e4796bf00e99a9d1316ab1a87a888fc8e4683f79198bb107f92fdf2c603c314b",
+      "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+      "node": "r:0:c",
+      "sourceId": "868070a4-9ea1-5056-9171-0b73c2670a6d"
     }
   }
 ]),

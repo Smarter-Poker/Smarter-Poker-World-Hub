@@ -19,7 +19,7 @@ import { getGameScenarioConfig } from '../../../src/config/GameScenarioMap';
 import {
     DISTINCT_MATH_CURRICULUM_SIZE,
     distinctMathCurriculumSuffix,
-    fixedMathSeatError,
+    fixedMathSeatError, suitComparisonSelectionError,
     conceptFitsPokerRules,
     isStandalonePsychologyQuestion,
     matchesFiniteMathCampaign,
@@ -316,6 +316,7 @@ export function adaptQuestionToVariant(question, requestedVariant, index = 0, ex
     // Source admission stays in the canonical cache/review gates above; this
     // no-op also preserves the identical packet on one-hand recovery.
     if (((question.source === 'PSYCHOLOGY_BANK' && scenario.isPsychology === true)
+        || (question.gameId === 'adv-002' && question.source === 'CURATED_SCENARIO' && scenario.isSuitComparison === true)
         || (['adv-006', 'adv-013'].includes(question.gameId) && question.source === 'CURATED_SCENARIO' && scenario.isExactArithmetic === true))
         && question.sourceClassification === 'CURATED' && typeof question._gradingContext?.receipt === 'string'
         && question._gradingContext.solverEvidenceAvailable === false) return question;
@@ -856,7 +857,7 @@ export default async function handler(req, res) {
               }
           }
 
-          const seatError = !duelPayload && !syncedHandId && fixedMathSeatError(requestedMathRevision, targetPositions);
+          const seatError = gameId === 'adv-002' ? suitComparisonSelectionError(attemptSelection, targetPositions) : !duelPayload && !syncedHandId && fixedMathSeatError(requestedMathRevision, targetPositions);
           if (seatError) {
               return res.status(422).json({ success: false, code: 'TRAINING_ATTEMPT_SELECTION_INVALID', error: seatError });
           }
@@ -932,7 +933,7 @@ export default async function handler(req, res) {
                           .from('training_question_cache')
                           .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
                           .eq('game_id', gameId);
-                      query = reviewedCacheScope(query, conceptEngine, isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : gameLevel, catalogLevelsAtOrAbove)
+                      query = reviewedCacheScope(query, conceptEngine, gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : gameLevel, catalogLevelsAtOrAbove)
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
@@ -1051,7 +1052,7 @@ export default async function handler(req, res) {
                   // even to mental-game questions. They cannot create cards
                   // or a horse-brain requirement on an authored concept.
                   const standalonePsychology = isStandalonePsychologyQuestion(q, declaredCfg);
-                  if (expectedHoleCardCount !== null && !((standalonePsychology || (['adv-006', 'adv-013'].includes(gameId) && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
+                  if (expectedHoleCardCount !== null && !((standalonePsychology || (gameId === 'adv-002' && q.scenario?.isSuitComparison) || (['adv-006', 'adv-013'].includes(gameId) && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
                       // A sealed exact solver question states its own variant
@@ -1505,7 +1506,7 @@ export default async function handler(req, res) {
                       gameId,
                       questionKind,
                       gameType,
-                      level: isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && original?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
+                      level: gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && original?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
                       generatedAt: original?.generated_at || new Date().toISOString(),
                       id: original?.id || null,
                   });

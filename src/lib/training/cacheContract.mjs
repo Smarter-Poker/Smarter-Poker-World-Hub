@@ -121,6 +121,16 @@ export function isStandalonePsychologyQuestion(question, gameConfig) {
 
 // Each of these curricula always deals the same seat. Explain an incompatible
 // new selection before spending a request rebuilding the same unusable pool.
+export function suitComparisonSelectionError(selection, positions) {
+  if (positions?.length || selection.targetStreet || selection.gameMode !== 'full' ||
+      selection.handSelection !== 'all' || (selection.variant && selection.variant !== 'nlh') ||
+      (selection.format && selection.format !== 'cash') ||
+      (selection.bettingStructure && selection.bettingStructure !== 'no_limit')) {
+    return 'Suit & Blocker Lab uses recorded no-limit Hold’em cash flops. Clear table filters to start.';
+  }
+  return '';
+}
+
 export function fixedMathSeatError(revision, targetPositions) {
   if (!targetPositions?.length) return '';
   if (revision === EV_ARITHMETIC_REVISION) return 'EV Calculations uses stated pot sizes. Clear the seat selection to start this drill.';
@@ -165,6 +175,7 @@ export function isAuditedTournamentChartScenarioHash(hash) {
  */
 export function hydrateMissingPIOScenarioContract(question, gameConfig) {
   if (!question || typeof question !== 'object') return question;
+  if (gameConfig?.id === 'adv-002' && question.scenario?.isSuitComparison) return question;
   if (['adv-006', 'adv-013'].includes(gameConfig?.id) && question.scenario?.isExactArithmetic) return question;
   const source = normalize(gameConfig?.sourceOfTruth);
   if (source === 'ICMIZER' || source === 'SCENARIO') return question;
@@ -287,6 +298,12 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   const street = normalize(scenario.street || question.street);
   const source = normalize(question.source);
 
+  if (gameConfig?.id === 'adv-002') {
+    return engineType === 'PIO' && source === 'CURATED_SCENARIO' &&
+      scenario.isSuitComparison === true && scenario.isConceptQuestion === true &&
+      scenario.variant === 'nlh' && street === 'FLOP' && question.gameId === gameConfig.id &&
+      (!row.question_id || row.question_id === question.id);
+  }
   if (source === 'CURATED_SCENARIO' && !scenario.exactMathMetrics &&
       !conceptFitsPokerRules(scenario.spotType, scenario.variant, scenario.bettingStructure)) return false;
 
