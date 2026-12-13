@@ -90,7 +90,7 @@ test('catalog presets keep signed delivery and hand games retain their default o
       assert.equal(config.stackDepthBb, 80);
       assert.equal(config.format, 'cash');
       assert.equal(config.handSelection, 'all');
-    } else if (game.category === 'PSYCHOLOGY' || game.id === 'adv-013') {
+    } else if (game.category === 'PSYCHOLOGY' || ['adv-006', 'adv-013'].includes(game.id)) {
       assert.equal(config.heroPosition, undefined, game.id);
       assert.equal(config.villainPosition, undefined, game.id);
       assert.equal(config.variant, null, game.id);

@@ -254,6 +254,7 @@ _legacy_sql/
 !/docs/training/reviews/2026-12-09-cooler-cage.json
 !/docs/training/reviews/2026-12-13-cooler-cage.json
 !/docs/training/reviews/2026-12-13-tilt-control.json
+!/docs/training/reviews/2026-12-13-ev-calculations.json
 !/docs/training/reviews/2026-12-13-combo-counting.json
 !/docs/training/reviews/2026-12-13-autopilot-escape.json
 !/docs/training/reviews/2026-12-13-mind-master.json
@@ -306,3 +307,9 @@ _legacy_sql/
 !/__tests__/reward-integrity.test.mjs
 !/__tests__/reward-integrity-api.test.mjs
 !/__tests__/reward-integrity-ui.test.mjs
+
+# Standalone operator guides, never read by the Hub build or runtime.
+/scripts/README.md
+/scripts/training-pio-v31/README.md
+/scripts/nash-pushfold/README.md
+/scripts/render-marketplace/README.md

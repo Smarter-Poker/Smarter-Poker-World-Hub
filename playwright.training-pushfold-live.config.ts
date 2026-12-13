@@ -17,7 +17,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
 const verifyConceptsOnly = process.env.TRAINING_CONCEPTS_ONLY === '1';
-const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/;
+const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-006: reviewed EV Calculations|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/;
 if (verifyConceptsOnly && verifySafariScroll) {
   throw new Error('Select either concepts-only or scrolling-only verification, not both.');
 }

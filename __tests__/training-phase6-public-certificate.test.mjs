@@ -1,3 +1,4 @@
+import { buildEvArithmeticQuestion } from '../src/lib/training/evArithmetic.mjs';
 import { buildComboArithmeticQuestion } from '../src/lib/training/comboArithmetic.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -505,6 +506,7 @@ test('manual certificate inputs keep their public artifact name and stay pinned 
 
 test('full-default curriculum receipts bind the visible problem to the graded authored slot', () => {
   const families = [
+    ['adv-006', '_ev_math_v3', buildEvArithmeticQuestion],
     ['adv-013', '_combo_math_v3', buildComboArithmeticQuestion],
     ['cash-005', '_plo4_cash_math_v3', buildPlo4CashMathDrill],
     ['cash-016', '_multiway_math_v2', buildMultiwayPostflopDrill],

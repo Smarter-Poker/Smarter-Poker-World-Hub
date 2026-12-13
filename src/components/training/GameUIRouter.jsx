@@ -167,7 +167,7 @@ export default function GameUIRouter({
 
     // Card removal is a counting question. Only a recorded hand can supply
     // the seats, pot and action controls of a strategy table.
-    const isCountingExercise = gameId === 'adv-013' && question?.scenario?.isExactArithmetic === true;
+    const isCountingExercise = ['adv-006', 'adv-013'].includes(gameId) && question?.scenario?.isExactArithmetic === true;
     if (isPsychologyGame || isCountingExercise) {
         return (
             <PsychologyTiltControlUI

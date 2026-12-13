@@ -643,7 +643,7 @@ export function resolveArenaPresetForGame(gameOrId) {
     scope: 'full', gameMode: 'full', tables: '1', handSelection: 'all',
     coachingTiming: preset.coachingTiming, walletMutationAllowed: false,
   });
-  if (game?.category !== 'PSYCHOLOGY' && game?.id !== 'adv-013') return preset;
+  if (game?.category !== 'PSYCHOLOGY' && !['adv-006', 'adv-013'].includes(game?.id)) return preset;
   return Object.freeze({
     id: `${game.id}_concept`, title: game.name,
     difficulty: preset.difficulty, timer: preset.timer,

@@ -855,6 +855,39 @@ test('Combo Counting routes to the exact card prompt, preserves shuffled IDs and
   assert.equal(tree.root.findAllByProps({ 'data-dynamic-table': 'true' }).length, 1);
 });
 
+for (const slot of [0, 59]) test('EV Calculations ' + slot + ' shows the pot before the bet, preserves shuffled IDs and reveals the breakdown only after grading', async t => {
+  const { React, act, create, Router, themeCalls } = await loadPsychologyPresentation();
+  const { buildEvArithmeticQuestion } = await import('../src/lib/training/evArithmetic.mjs');
+  const { correctAnswer, correctAnswerText, explanation, ...question } = buildEvArithmeticQuestion(slot);
+  const selected = [];
+  const props = { gameId: 'adv-006', gameName: 'EV Calculations', level: 1, questionNumber: 1,
+    totalQuestions: 20, question, onAnswer: id => selected.push(id), onNextHand() {} };
+  let tree;
+  t.after(() => { if (tree) act(() => tree.unmount()); });
+  act(() => { tree = create(React.createElement(Router, props)); });
+  const text = renderedText(tree.root);
+  const card = tree.root.findByProps({ 'data-training-question-card': 'true' });
+  assert.ok(question.id);
+  assert.equal(card.props['data-training-question-id'], question.id);
+  const visiblePrompt = card.findByProps({ 'data-training-question-text': 'true' });
+  assert.equal(renderedText(visiblePrompt).trim(), (await import('../src/lib/training/formatQuestionPrompt.mjs')).formatTrainingQuestionPrompt(question.question));
+  assert.match(text, /Heads-Up On The River With No Rake/);
+  assert.ok(!text.includes(explanation));
+  assert.doesNotMatch(text, /AKs = Suited|solver|GTO|100BB/i);
+  const choices = tree.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  assert.equal(choices.length, 4);
+  const chosen = choices.find(button => renderedText(button).includes(correctAnswerText));
+  act(() => chosen.props.onClick());
+  assert.deepEqual(selected, [correctAnswer]);
+  act(() => tree.update(React.createElement(Router, { ...props, showFeedback: true, feedbackResult: 'correct',
+    question: { ...question, correctAnswer, selectedAnswer: correctAnswer, explanation } })));
+  assert.ok(renderedText(tree.root).includes(explanation));
+  assert.equal(tree.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'], 5);
+  assert.deepEqual(themeCalls, []);
+  act(() => tree.update(React.createElement(Router, { ...props, question: { scenario: {} } })));
+  assert.equal(tree.root.findAllByProps({ 'data-dynamic-table': 'true' }).length, 1);
+});
+
 test('submitted concept choices stay stable on refresh but vary across signed attempts', async t => {
   const { React, act, create, Router } = await loadPsychologyPresentation();
   const { getPsychologyQuestions } = await import('../src/data/psychologyQuestionBank.js');

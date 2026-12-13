@@ -143,7 +143,7 @@ export default function CategoryPage() {
     );
   }
 
-  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY' && game.id !== 'adv-013'
+  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY' && !['adv-006', 'adv-013'].includes(game.id)
     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
     : null) => {
     if (!canStartTrainingGame(game)) return;
@@ -286,7 +286,7 @@ export default function CategoryPage() {
                 basis: 'daily-warmup',
                 title: `10-Hand Warmup: ${featuredGame.name}`,
                 overrides: {
-                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY' && featuredGame.id !== 'adv-013'
+                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY' && !['adv-006', 'adv-013'].includes(featuredGame.id)
                     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
                     : {}),
                   questionsCount: 10,

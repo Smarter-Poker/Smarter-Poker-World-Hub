@@ -373,11 +373,6 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     title: 'Frequency Math',
     acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.aggSizingCount >= 2),
   }),
-  'adv-006': Object.freeze({
-    title: 'EV Calculations',
-    acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.street === 'river'),
-    acceptsAnswer: (difficulty) => difficulty.evGapBb >= 0.3,
-  }),
   'adv-008': Object.freeze({
     title: 'Range Advantage',
     acceptsSpot: (spot) => spot.dataset === R8 && spot.street === 'river' && spot.heroIsInPosition,

@@ -159,6 +159,8 @@ test('media only recommends related playable drills and venue warmups open the a
   new Function('require', 'exports', outputText)(createRequire(join(ROOT, mapper)), exports);
   const { findBestGames } = exports;
   assert.deepEqual(findBestGames(), []);
+  assert.deepEqual(findBestGames({ title: 'Event review' }), []);
+  assert.deepEqual(findBestGames({ title: 'River call EV' }), ['adv-006']);
   assert.deepEqual(findBestGames({ title: 'Tournament ICM', source: 'Reels' }), []);
   assert.deepEqual(findBestGames({ title: 'Preflop open raise and flop cbet' }), ['cash-002']);
   assert.deepEqual(findBestGames({ title: 'Combo counting' }), ['adv-013']);

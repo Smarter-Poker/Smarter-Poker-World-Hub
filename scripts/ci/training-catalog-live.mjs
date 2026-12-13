@@ -296,6 +296,7 @@ const reviewedFiles = new Map([
   ['cash-002', ['2026-12-13-flop']],
   ['psy-003', ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']],
   ['psy-001', ['2026-12-13-tilt-control']],
+  ['adv-006', ['2026-12-13-ev-calculations']],
   ['adv-013', ['2026-12-13-combo-counting']],
   ['psy-019', ['2026-12-13-autopilot-escape']],
   ['psy-020', ['2026-12-13-mind-master']],

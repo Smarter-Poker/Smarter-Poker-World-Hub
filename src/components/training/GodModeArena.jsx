@@ -795,7 +795,8 @@ function GodModeArenaInner({
   const adaptiveToastTimerRef = useRef(null);
   const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
-  const isCountingRound = gameId === 'adv-013';
+  const isEvRound = gameId === 'adv-006';
+  const isCountingRound = isEvRound || gameId === 'adv-013';
   const canPracticeCurrentHand = reviewedHandPresentation(currentQuestion).playable;
   const handPracticeEligibilityRef = useRef(canPracticeCurrentHand);
   handPracticeEligibilityRef.current = canPracticeCurrentHand;
@@ -1714,10 +1715,10 @@ function GodModeArenaInner({
           )}
           {isCountingRound ? (
             <section className="sp-arena-review__score sd-panel" style={{ ...styles.scoreHero, marginBottom: 12 }}>
-              <h2 style={{ color: 'var(--sd-white-ink)' }}>Combo Counting</h2>
+              <h2 style={{ color: 'var(--sd-white-ink)' }}>{isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
               <div style={{ ...styles.scoreHeroValue, color: 'var(--sd-ice)' }}>{accuracy}%</div>
-              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} Counts Correct</div>
-              <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>
+              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} {isEvRound ? 'Answers' : 'Counts'} Correct</div>
+              {isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
             </section>
           ) : (
           <>
@@ -4088,7 +4089,7 @@ function GodModeArenaInner({
                 })();
                 if (isCountingRound) {
                   shareResult({
-                    gameTitle: 'Combo Counting',
+                    gameTitle: isEvRound ? 'EV Calculations' : 'Combo Counting',
                     score: accuracy,
                     scoreLabel: 'ACCURACY (%)',
                     subtitle: `Level ${currentLevel} · ${countLabel(effectiveTotalGraded, 'Question')}`,

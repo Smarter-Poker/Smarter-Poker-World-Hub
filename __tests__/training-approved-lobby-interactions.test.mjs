@@ -260,11 +260,12 @@ test('under-review favorites remain visible without launch paths, including prev
   assert.equal(onStart.mock.calls[0].arguments[0], available);
 });
 
-test('Combo Counting advertises card removal and launches without stack or variant overrides', t => {
+for (const [gameId, plaque] of [['adv-006', 'Pot Math'], ['adv-013', 'Card Removal']])
+test(gameId + ' advertises exact arithmetic and launches without stack or variant overrides', t => {
   const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS)
-    .find(entry => entry.game.id === 'adv-013');
+    .find(entry => entry.game.id === gameId);
   assert.equal(item.meta.stackBb, null);
-  assert.equal(item.meta.plaqueLabel, 'Card Removal');
+  assert.equal(item.meta.plaqueLabel, plaque);
   const onLaunch = t.mock.fn();
   const preview = render(t, Preview, { item, defaultVariant: 'plo5', onLaunch, onClose() {} });
   assert.equal(preview.root.findAllByType('fieldset').length, 0);
@@ -417,7 +418,7 @@ test('Finder exposes every reviewed bank once, and launches its own preview', t 
   const ids = ready.map(node => node.props['data-reviewed-game']);
   assert.deepEqual(ids, TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame).map(game => game.id));
   assert.equal(new Set(ids).size, ready.length);
-  for (const id of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'adv-013', 'psy-001', 'psy-003', 'cash-002']) {
+  for (const id of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'adv-006', 'adv-013', 'psy-001', 'psy-003', 'cash-002']) {
     const button = ready.find(node => node.props['data-reviewed-game'] === id);
     assert.ok(button, id);
     act(() => button.props.onClick());

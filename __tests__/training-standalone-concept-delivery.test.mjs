@@ -20,15 +20,16 @@ const editorialServices = await createEditorialReviewTestServices(APPROVED_TRAIN
 const packets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-09-cooler-cage.json', import.meta.url))).packets;
 const additions = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-cooler-cage.json', import.meta.url))).packets;
 const tiltPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-tilt-control.json', import.meta.url))).packets;
+const evPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-ev-calculations.json', import.meta.url))).packets;
 const comboPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-combo-counting.json', import.meta.url))).packets;
 const mindPackets = ['autopilot-escape', 'mind-master', 'session-limits'].flatMap(slug =>
   JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
 const flopPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-flop.json', import.meta.url))).packets;
-const allRows = [...flopPackets, ...packets, ...additions, ...tiltPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
+const allRows = [...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
     question: structuredClone(question), questionId: question.id, gameId: question.gameId,
-    questionKind: ['adv-013', 'cash-002'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: question.gameId === 'cash-002' ? 1 : question.level,
+    questionKind: ['adv-006', 'adv-013', 'cash-002'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: question.gameId === 'cash-002' ? 1 : question.level,
     id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
     generatedAt: '2026-12-09T19:47:49.760Z',
   });
@@ -235,7 +236,7 @@ for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive se
   assert.equal(db.attemptStarts.length, 0);
 });
 
-const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
+const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-006': 0, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
 for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] of routes) {
   test(gameId + ' ' + route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
     const seed = structuredClone(allRows.filter(row => row.game_id === gameId));
@@ -255,11 +256,11 @@ for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] 
   });
 }
 
-for (const [route, invoke] of routes) {
-  test(route + ': Combo Counting preserves exact arithmetic without manufacturing solver evidence', async () => {
-    const bank = allRows.filter(row => row.game_id === 'adv-013');
+for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes) {
+  test(route + ': ' + gameId + ' preserves exact arithmetic without manufacturing solver evidence', async () => {
+    const bank = allRows.filter(row => row.game_id === gameId);
     assert.equal(bank.length, 60);
-    const query = { ...browserQuery(resolveArenaPresetForGame('adv-013')), gameId: 'adv-013' };
+    const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId };
     const db = database(structuredClone(bank));
     const { response } = await invoke({ db, query, authUserId: userId, editorialServices,
       env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
@@ -316,7 +317,7 @@ test('study games use recent completed counts, never placeholder readiness or an
   const { canStartTrainingGame } = await import('../src/lib/training/trainingLobbyFilter.mjs');
   const eligible = TRAINING_LIBRARY.filter(canStartTrainingGame);
   const fresh = reviewedStudyChoices(eligible, null);
-  assert.equal(fresh.length, 9);
+  assert.equal(fresh.length, 10);
   assert.equal(new Set(fresh.slice(0, 3).map(({ game }) => game.category)).size, 3);
   assert.ok(fresh.every(choice => choice.score === null));
   const choices = reviewedStudyChoices(eligible, [

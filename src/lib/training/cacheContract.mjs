@@ -8,6 +8,7 @@ const normalize = (value) => String(value || '').trim().toUpperCase();
 export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
 export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
 
+import { buildEvArithmeticQuestion, EV_ARITHMETIC_REVISION } from './evArithmetic.mjs';
 import { buildComboArithmeticQuestion, COMBO_ARITHMETIC_REVISION } from './comboArithmetic.mjs';
 import { buildFiniteMathDrill, DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
 export { DISTINCT_MATH_CURRICULUM_SIZE };
@@ -16,6 +17,7 @@ export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, be
   if (targetStreet || bettingStructure === 'fixed_limit') return '';
   if (gameId === 'cash-005' && variant === 'plo4') return PLO4_CASH_MATH_QUESTION_SUFFIX;
   if (variant !== 'nlh') return '';
+  if (gameId === 'adv-006') return EV_ARITHMETIC_REVISION;
   if (gameId === 'adv-013') return COMBO_ARITHMETIC_REVISION;
   if (gameId === 'cash-016') return '_multiway_math_v2';
   if (gameId === 'mtt-022') return '_clock_math_v2';
@@ -23,8 +25,14 @@ export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, be
   return '';
 }
 
+function exactBuilder(gameId, revision) {
+  if (gameId === 'adv-006' && revision === EV_ARITHMETIC_REVISION) return buildEvArithmeticQuestion;
+  if (gameId === 'adv-013' && revision === COMBO_ARITHMETIC_REVISION) return buildComboArithmeticQuestion;
+  return null;
+}
+
 export function distinctMathQuestionId(gameId, level, slot, revision) {
-  if (gameId === 'adv-013' && revision === COMBO_ARITHMETIC_REVISION) level = 1;
+  if (exactBuilder(gameId, revision)) level = 1;
   // Only this PLO problem changed its choices. Preserve the other 59 ids
   // so existing seen history still describes exactly the same questions.
   const optionRevision = gameId === 'cash-005' && slot === 58 && revision === PLO4_CASH_MATH_QUESTION_SUFFIX
@@ -40,8 +48,9 @@ export function matchesFiniteMathCampaign(question, gameId, level, revision) {
   const id = String(question?.id || '');
   const match = /_math_(\d+)_/.exec(id);
   const slot = match ? Number(match[1]) : -1;
-  if (gameId === 'adv-013' && revision === COMBO_ARITHMETIC_REVISION) {
-    const expected = buildComboArithmeticQuestion(slot);
+  const build = exactBuilder(gameId, revision);
+  if (build) {
+    const expected = build(slot);
     const scenario = question?.scenario;
     return Boolean(expected && scenario && !question.heroCards && !question.boardCards && !question.stackDepth &&
       ['id','gameId','source','type','dataQuality','evidenceDisclosure','question','correctAnswer','correctAnswerText','explanation']
@@ -114,6 +123,7 @@ export function isStandalonePsychologyQuestion(question, gameConfig) {
 // new selection before spending a request rebuilding the same unusable pool.
 export function fixedMathSeatError(revision, targetPositions) {
   if (!targetPositions?.length) return '';
+  if (revision === EV_ARITHMETIC_REVISION) return 'EV Calculations uses stated pot sizes. Clear the seat selection to start this drill.';
   if (revision === COMBO_ARITHMETIC_REVISION) {
     return 'Combo Counting uses known cards only. Clear the seat selection to start this drill.';
   }
@@ -155,7 +165,7 @@ export function isAuditedTournamentChartScenarioHash(hash) {
  */
 export function hydrateMissingPIOScenarioContract(question, gameConfig) {
   if (!question || typeof question !== 'object') return question;
-  if (gameConfig?.id === 'adv-013' && question.scenario?.isExactArithmetic) return question;
+  if (['adv-006', 'adv-013'].includes(gameConfig?.id) && question.scenario?.isExactArithmetic) return question;
   const source = normalize(gameConfig?.sourceOfTruth);
   if (source === 'ICMIZER' || source === 'SCENARIO') return question;
   const scenario = question.scenario && typeof question.scenario === 'object'
@@ -283,9 +293,9 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   // Keep old identities for issued attempts. New allocations for these exact
   // math curricula use stable slots with a distinct player-visible problem.
   const mathRevision = distinctMathCurriculumSuffix(gameConfig?.id, scenario.variant);
-  if (gameConfig?.id === 'adv-013' && scenario.isExactArithmetic) {
+  if (exactBuilder(gameConfig?.id, mathRevision) && scenario.isExactArithmetic) {
     return engineType === 'PIO' && (!row.question_id || row.question_id === question.id) &&
-      matchesFiniteMathCampaign(question, gameConfig.id, 1, COMBO_ARITHMETIC_REVISION);
+      matchesFiniteMathCampaign(question, gameConfig.id, 1, mathRevision);
   }
   if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics) {
     const id = String(row?.question_id || question.id || '');

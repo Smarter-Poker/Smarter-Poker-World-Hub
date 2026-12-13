@@ -134,7 +134,7 @@ export function buildLobbyGameMeta(game) {
   const catMeta = LOBBY_CATEGORY_META[category] || LOBBY_CATEGORY_META.MTT;
   const difficulty = Math.max(1, Math.min(5, Number(game.difficulty) || 2));
   const isCounting = game.id === 'adv-013';
-  const stackBb = category === 'PSYCHOLOGY' || isCounting ? null : preset?.stackDepthBb ?? null;
+  const stackBb = category === 'PSYCHOLOGY' || isCounting || game.id === 'adv-006' ? null : preset?.stackDepthBb ?? null;
   const tags = Array.isArray(game.tags) ? game.tags : [];
 
   const styleTokens = tags
@@ -148,7 +148,7 @@ export function buildLobbyGameMeta(game) {
 
   const formatShort = FORMAT_BADGE_LABEL[preset?.format] || catMeta.shortLabel;
   const stackLabel = preset?.stackDepthBb ? `${preset.stackDepthBb}BB` : '';
-  const plaqueLabel = isCounting ? 'Card Removal' : game.vipOnly
+  const plaqueLabel = game.id === 'adv-006' ? 'Pot Math' : isCounting ? 'Card Removal' : game.vipOnly
     ? `VIP · Lvl ${difficulty}`
     : category === 'PSYCHOLOGY'
       ? 'Mental Game'
