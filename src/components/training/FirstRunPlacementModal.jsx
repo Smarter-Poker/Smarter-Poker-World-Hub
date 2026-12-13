@@ -13,7 +13,7 @@ export default function FirstRunPlacementModal({ isOpen, choices, onClose, onLau
         <div style={{ display: 'grid', gap: 10 }}>
           {choices.filter(({ game }) => canStartTrainingGame(game)).map(({ game }) => (
             <button type="button" key={game.id} data-study-game={game.id}
-              style={{ background: '#102b40', border: '1px solid #718f9f', borderRadius: 12,
+              style={{ background: '#102b40', border: '1px solid #718f9f', borderRadius: 6,
                 color: '#f3f7fc', cursor: 'pointer', textAlign: 'left', padding: 14 }}
               onClick={() => onLaunch(game)}>
               <strong style={{ display: 'block', fontSize: 16 }}>{game.name}</strong>
