@@ -95,16 +95,16 @@ export default async function handler(req, res) {
       return res.status(404).json({ ok: false, status: 'not_found' });
     }
 
-    const isClaimed = Boolean(invite.claimed_at || invite.claimed_by_user_id);
+    const isClaimed = Boolean(invite.claimed_at || invite.claimed_by_user_id || member?.user_id);
     const expiresMs = invite.expires_at ? Date.parse(invite.expires_at) : NaN;
-    const isExpired = !isClaimed && Number.isFinite(expiresMs) && expiresMs < Date.now();
+    const isExpired = !isClaimed && (!Number.isFinite(expiresMs) || expiresMs <= Date.now());
     const status = isClaimed ? 'claimed' : isExpired ? 'expired' : 'valid';
 
     const rawEmail = String(invite.email || member?.email || '').trim().toLowerCase() || null;
     const memberPayload = {
       firstName: member?.first_name ? String(member.first_name).trim() : null,
       emailHint: maskEmailHint(rawEmail),
-      ...(status === 'valid' && rawEmail ? { email: rawEmail } : {}),
+      ...(status === 'valid' && !member?.user_id && rawEmail ? { email: rawEmail } : {}),
     };
 
     return res.status(200).json({
@@ -124,9 +124,8 @@ export default async function handler(req, res) {
     try {
       reportApiError(err, req);
     } catch (_reportErr) {
-      console.warn('[commander-invite/resolve] reportApiError failed:', _reportErr?.message || _reportErr);
+      // ignore error reporter failure
     }
-    console.warn('[commander-invite/resolve] Error:', err?.message || err);
     if (!res.headersSent) {
       return res.status(500).json({ ok: false, error: 'Internal server error' });
     }

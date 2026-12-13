@@ -123,7 +123,7 @@ export default async function handler(req, res) {
     }
 
     const expiresMs = invite.expires_at ? Date.parse(invite.expires_at) : NaN;
-    if (!alreadyClaimedBySelf && Number.isFinite(expiresMs) && expiresMs < Date.now()) {
+    if (!alreadyClaimedBySelf && (!Number.isFinite(expiresMs) || expiresMs <= Date.now())) {
       return res.status(410).json({
         ok: false,
         status: 'expired',
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
     const [{ data: member, error: memberErr }, { data: venue, error: venueErr }] = await Promise.all([
       supabase
         .from('commander_members')
-        .select('id, venue_id, user_id, date_of_birth, first_name, last_name')
+        .select('id, venue_id, user_id, membership_status, date_of_birth, first_name, last_name')
         .eq('id', invite.member_id)
         .maybeSingle(),
       supabase
@@ -153,8 +153,70 @@ export default async function handler(req, res) {
       return res.status(409).json({ ok: false, status: 'conflict', error: 'Invite does not match member venue' });
     }
 
+    // Refuse banned/suspended members before claiming or mutating follows.
+    if (['banned', 'suspended'].includes(String(member.membership_status || '').toLowerCase())) {
+      return res.status(403).json({
+        ok: false,
+        status: 'restricted',
+        error: 'This club membership is currently restricted',
+      });
+    }
+
+    // Refuse if staff or another invite already linked this member row to a different account.
+    if (member.user_id && String(member.user_id) !== String(user.id)) {
+      return res.status(409).json({
+        ok: false,
+        status: 'claimed',
+        error: 'This club membership is already linked to another Smarter.Poker account',
+      });
+    }
+
+    // Helper: read-only lookup of the venue's linked social_pages row.
+    const venueIdStr = String(invite.venue_id);
+    const findLinkedSocialPage = async () => {
+      const { data: byLinkedVenue, error: spVenueErr } = await supabase
+        .from('social_pages')
+        .select('id, slug')
+        .eq('linked_venue_id', venueIdStr)
+        .limit(1)
+        .maybeSingle();
+      if (spVenueErr) {
+        console.warn('[commander-invite/claim] social_pages linked_venue_id lookup warning:', spVenueErr.message);
+      } else if (byLinkedVenue) {
+        return byLinkedVenue;
+      }
+
+      const { data: byLinkedEntity, error: spEntityErr } = await supabase
+        .from('social_pages')
+        .select('id, slug')
+        .eq('linked_entity_type', 'venue')
+        .eq('linked_entity_id', venueIdStr)
+        .limit(1)
+        .maybeSingle();
+      if (spEntityErr) {
+        console.warn('[commander-invite/claim] social_pages linked_entity lookup warning:', spEntityErr.message);
+      } else if (byLinkedEntity) {
+        return byLinkedEntity;
+      }
+      return null;
+    };
+
+    // Idempotent self-reclaim: skip all write mutations so a previously claimed token
+    // can never re-insert removed follows or overwrite later moderation decisions.
+    if (alreadyClaimedBySelf) {
+      const existingSocialPage = await findLinkedSocialPage();
+      return res.status(200).json({
+        ok: true,
+        venue_id: invite.venue_id,
+        club_name: venue.name || 'Your Poker Club',
+        club_page_slug: existingSocialPage?.slug || null,
+        profile_edit_url: '/hub/profile-edit',
+        clubs_url: '/hub/social-pages?tab=following',
+      });
+    }
+
     // Atomically mark invite claimed first so two concurrent accounts cannot both win.
-    if (!alreadyClaimedBySelf) {
+    {
       const nowIso = new Date().toISOString();
       const { data: claimedRow, error: claimErr } = await supabase
         .from('commander_member_invites')
@@ -211,8 +273,6 @@ export default async function handler(req, res) {
     }
 
     // Auto-connect the club to the user's Smarter.Poker account (idempotent upserts).
-    const venueIdStr = String(invite.venue_id);
-
     const [{ error: cvfErr }, { error: pfErr }] = await Promise.all([
       supabase
         .from('commander_venue_followers')
@@ -235,36 +295,8 @@ export default async function handler(req, res) {
       console.warn('[commander-invite/claim] page_followers upsert warning:', pfErr.message);
     }
 
-    // Look up linked social_pages row and auto-follow as approved follower.
-    let socialPage = null;
-    const { data: byLinkedVenue, error: spVenueErr } = await supabase
-      .from('social_pages')
-      .select('id, slug')
-      .eq('linked_venue_id', venueIdStr)
-      .limit(1)
-      .maybeSingle();
-
-    if (spVenueErr) {
-      console.warn('[commander-invite/claim] social_pages linked_venue_id lookup warning:', spVenueErr.message);
-    } else if (byLinkedVenue) {
-      socialPage = byLinkedVenue;
-    }
-
-    if (!socialPage) {
-      const { data: byLinkedEntity, error: spEntityErr } = await supabase
-        .from('social_pages')
-        .select('id, slug')
-        .eq('linked_entity_type', 'venue')
-        .eq('linked_entity_id', venueIdStr)
-        .limit(1)
-        .maybeSingle();
-
-      if (spEntityErr) {
-        console.warn('[commander-invite/claim] social_pages linked_entity lookup warning:', spEntityErr.message);
-      } else if (byLinkedEntity) {
-        socialPage = byLinkedEntity;
-      }
-    }
+    // Look up linked social_pages row and auto-follow (never overwrite 'rejected').
+    const socialPage = await findLinkedSocialPage();
 
     if (socialPage?.id) {
       const { data: existingSpf, error: existingSpfErr } = await supabase
@@ -291,7 +323,7 @@ export default async function handler(req, res) {
         if (spfErr && spfErr.code !== '23505') {
           console.warn('[commander-invite/claim] social_page_followers upsert warning:', spfErr.message);
         }
-      } else if (existingSpf.status !== 'approved') {
+      } else if (existingSpf.status === 'pending') {
         const { error: spfApproveErr } = await supabase
           .from('social_page_followers')
           .update({ status: 'approved' })
@@ -339,9 +371,8 @@ export default async function handler(req, res) {
     try {
       reportApiError(err, req);
     } catch (_reportErr) {
-      console.warn('[commander-invite/claim] reportApiError failed:', _reportErr?.message || _reportErr);
+      // ignore error reporter failure
     }
-    console.warn('[commander-invite/claim] Error:', err?.message || err);
     if (!res.headersSent) {
       return res.status(500).json({ ok: false, error: 'Internal server error' });
     }

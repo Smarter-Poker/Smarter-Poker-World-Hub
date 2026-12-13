@@ -496,6 +496,74 @@ test('claim API rejects expired unclaimed invites (410), respects venue user_id 
   assert.equal(db.tables.social_page_followers[0].page_id, 'sp-50');
 });
 
+test('security hardening: rejects member linked to another account (409), banned/suspended (403), preserves rejected social follow, and skips writes on self-reclaim', async () => {
+  const tokLinkedOther = 'LiNkEd_OtHeR_ToKeN_123456789012345678901';
+  const tokBanned = 'BaNnEd_MeMbEr_ToKeN_12345678901234567890';
+  const tokRejected = 'ReJeCtEd_SpF_ToKeN_123456789012345678901';
+  const h = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+
+  const db = fakeDb({
+    commander_member_invites: [
+      { id: 'i1', venue_id: 60, member_id: 'm-other', email: 'other@example.com', token_hash: h(tokLinkedOther), expires_at: new Date(Date.now() + 86_400_000).toISOString(), claimed_at: null, claimed_by_user_id: null },
+      { id: 'i2', venue_id: 60, member_id: 'm-banned', email: 'ban@example.com', token_hash: h(tokBanned), expires_at: new Date(Date.now() + 86_400_000).toISOString(), claimed_at: null, claimed_by_user_id: null },
+      { id: 'i3', venue_id: 60, member_id: 'm-rej', email: 'rej@example.com', token_hash: h(tokRejected), expires_at: new Date(Date.now() + 86_400_000).toISOString(), claimed_at: null, claimed_by_user_id: null },
+    ],
+    commander_members: [
+      { id: 'm-other', venue_id: 60, user_id: 'user-A', membership_status: 'active', date_of_birth: '1980-01-02', first_name: 'Alice', last_name: 'A' },
+      { id: 'm-banned', venue_id: 60, user_id: null, membership_status: 'banned', date_of_birth: '1981-02-03', first_name: 'Bad', last_name: 'B' },
+      { id: 'm-rej', venue_id: 60, user_id: null, membership_status: 'active', date_of_birth: '1982-03-04', first_name: 'Rej', last_name: 'C' },
+    ],
+    poker_venues: [{ id: 60, name: 'Hardened Club' }],
+    social_pages: [{ id: 'sp-60', slug: 'hardened-club', linked_venue_id: '60', linked_entity_type: 'venue', linked_entity_id: '60' }],
+    commander_venue_followers: [],
+    page_followers: [],
+    social_page_followers: [{ id: 'spf-1', page_id: 'sp-60', user_id: 'user-C', role: 'follower', status: 'rejected' }],
+    profiles: [
+      { id: 'user-B', birth_year: null, birthday: null },
+      { id: 'user-C', birth_year: null, birthday: null },
+    ],
+  });
+
+  // resolve.js must treat member already linked to user-A as claimed and omit full email
+  const resolveRoute = await loadResolveRoute(db);
+  const resResolve = fakeRes();
+  await resolveRoute.default({ method: 'GET', query: { token: tokLinkedOther } }, resResolve);
+  assert.equal(resResolve.statusCode, 200);
+  assert.equal(resResolve.body.status, 'claimed');
+  assert.equal(resResolve.body.member.email, undefined);
+
+  const claimRoute = await loadClaimRoute(db, {
+    'tok-B': { id: 'user-B' },
+    'tok-C': { id: 'user-C' },
+  });
+
+  // Member already linked to user-A -> 409 for user-B, zero DOB copy, zero follows
+  const r409 = fakeRes();
+  await claimRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-B' }, body: { token: tokLinkedOther } }, r409);
+  assert.equal(r409.statusCode, 409);
+  assert.equal(db.tables.profiles.find((p) => p.id === 'user-B').birthday, null);
+  assert.equal(db.tables.commander_venue_followers.length, 0);
+
+  // Banned member -> 403, invite remains unclaimed
+  const r403 = fakeRes();
+  await claimRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-B' }, body: { token: tokBanned } }, r403);
+  assert.equal(r403.statusCode, 403);
+  assert.equal(db.tables.commander_member_invites.find((i) => i.id === 'i2').claimed_at, null);
+
+  // Rejected social_page_followers row must NOT be overwritten to approved
+  const rRej = fakeRes();
+  await claimRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-C' }, body: { token: tokRejected } }, rRej);
+  assert.equal(rRej.statusCode, 200);
+  assert.equal(db.tables.social_page_followers[0].status, 'rejected');
+
+  // Self-reclaim after removing follows must perform ZERO write mutations
+  db.tables.commander_venue_followers.length = 0;
+  const rReplay = fakeRes();
+  await claimRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-C' }, body: { token: tokRejected } }, rReplay);
+  assert.equal(rReplay.statusCode, 200);
+  assert.equal(db.tables.commander_venue_followers.length, 0);
+});
+
 // ── 4. Wiring & Safety Pins ──────────────────────────────────────────────────
 
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
