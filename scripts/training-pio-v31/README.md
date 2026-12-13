@@ -133,3 +133,38 @@ most 1% of the pot). The question contract required four choices, which a two
 or three action Pio node cannot honestly fill; it now accepts the complete
 sealed node and nothing less. Each of these is pinned by a test that fails the
 build if it regresses.
+
+### Fixed-depth C-Bet Academy review
+
+The source reader recognizes `training.cash.six.srp.80.20261213` for
+`cash-002` only. Recognition gives no question approval. The six seats
+must have distinct recorded starting balances. The two players have 80 BB
+effective after the preflop payments. The solved game starts on the flop
+with authored ranges and zero rake. It makes no equilibrium claim about the
+preflop opens or calls. Only a natural check to the in-position raiser
+at `r:0:c`, with Check and three recorded bets at 25%, 50% and 75% of
+the pot rounded to chips, belongs in the exercise. Keep M2 holdouts out.
+
+For this dedicated lesson, use a different unordered flop on every question
+in a round. All other rounds still require distinct starting depths. Every
+question remains subject to the individual review procedure in
+`docs/training/QUESTION-REVIEW.md`. Include the measured stopping
+exploitability and admitted maximum as percentages of the root pot
+(`percent_of_root_pot`, maximum 1). The recorded measure must come from
+the actual solve receipt. A configured stopping criterion alone is insufficient.
+
+Bind `evidence.reach` to the source manifest checksum and record
+`condition: holding_and_flop`, `ipWeight`, `oopCompatibleOnBoard` and
+`oopCompatibleAfterCheck`. Inspect the original ranges and the actual node
+vectors in the same combo order. Exclude holdings blocked by the flop or
+Hero's two cards. Verify Hero has positive starting weight and the opponent
+has no new mass after checking. For this single-action path, the conditional
+probability equals the remaining opponent mass after the check divided by
+the compatible opponent mass at the root. The probability of dealing these
+cards is a separate quantity.
+
+The regular four-choice exercise asks for a play with at least 5% solver
+frequency. The grade comes from the unrounded distribution. EV loss is a
+separate measurement. An action with the same EV can be rare. The offline
+`gradePioV31Action` tolerance diagnostic does not determine the player's
+score. Randomizer mode grades adherence to the assigned roll.

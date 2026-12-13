@@ -107,7 +107,7 @@ const blinds = new Set(['SB', 'BB']);
 export const PIO_V31_GAME_CATALOG = Object.freeze({
   'cash-002': Object.freeze({
     title: 'C-Bet Clinic',
-    formats: Object.freeze(['cash', 'cash_raked_wave5', 'cash_raked_wave8', 'multistreet_wave8']),
+    formats: Object.freeze(['cash_flop_80', 'cash', 'cash_raked_wave5', 'cash_raked_wave8', 'multistreet_wave8']),
     acceptsSpot: (spot) => ['cbet', 'delayed_cbet'].includes(spot.nodeRole),
   }),
   'cash-003': Object.freeze({

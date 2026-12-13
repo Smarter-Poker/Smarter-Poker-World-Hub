@@ -210,13 +210,23 @@ export function reconcileAnswerKey(q) {
     const optionIds = new Set(options.map((o, i) => (o && o.id) || String.fromCharCode(97 + i)));
     if (entries.length !== optionIds.size || !entries.every(([k]) => optionIds.has(k))) return q;
 
-    // Argmax = the GTO-correct grading key
-    const best = entries.reduce((a, b) => (b[1] > a[1] ? b : a));
+    // The canonical grader breaks exact solver ties by action ID. JSONB key
+    // order must never change a signed answer or replace the explanation.
+    const exact = q.solverPolicy?.kind === 'exact';
+    const best = entries.reduce((a, b) =>
+        b[1] > a[1] || (exact && b[1] === a[1] && b[0].toUpperCase() < a[0].toUpperCase()) ? b : a);
     const bestId = best[0];
     const bestOption = options.find((o, i) => ((o && o.id) || String.fromCharCode(97 + i)) === bestId);
 
     const prevCorrectAnswer = q.correctAnswer;
     const prevBars = q.gtoFrequencies && typeof q.gtoFrequencies === 'object' ? q.gtoFrequencies : null;
+
+    // Preserve an already consistent exact packet byte for byte. The
+    // review and policy gates separately validate its source and contents.
+    if (exact && scale === 1 && prevCorrectAnswer === bestId && q.correctAnswerText === bestOption?.text
+        && Math.abs(total - 1) <= 0.00001 && Object.keys(prevBars || {}).length === entries.length
+        && entries.every(([id, value]) => value === q.solverPolicy.distribution?.[id]
+            && prevBars[id] === Number((value * 100).toFixed(6)))) return q;
 
     q.correctAnswer = bestId;
     if (bestOption && bestOption.text) q.correctAnswerText = bestOption.text;

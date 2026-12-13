@@ -954,3 +954,123 @@ test('Wave 5 4-bet pots, 12 BB BBA Stop & Go, Node-Locked exploits, and 5% raked
   badRake.strategy_matrix_v2.nodes[0].complete_public_state.utility.rake = [0.05, 200];
   assert.equal(buildPioV31Question(badRake, HERO, { gameId: 'cash-008' }).reason, 'rake_not_zero');
 });
+
+import { reconcileAnswerKey } from '../src/utils/trainingApiUtils.js';
+import { validFixedFlopEvidence } from '../src/lib/training/fixedFlopPractice.mjs';
+import { sealPioV31Fixture } from '../tests/helpers/pioV31RecordedTableFixture.mjs';
+import { applyDifficultyToQuestion as presentFlop } from '../src/lib/training/difficultyQuestionContract.mjs';
+import { gradeTrainingAnswer as gradeFlop } from '../src/lib/training/answerGradingContract.mjs';
+import { trainingQuestionReviewPrerequisites, reviewedPresentationMatches, validateReviewedRoundVariety } from '../src/lib/training/questionReviewContract.mjs';
+
+function recordedFlopFixture(board) {
+  const row = turnFacingBetRow();
+  const n = row.strategy_matrix_v2.nodes[0];
+  const state = n.complete_public_state;
+  const id = 'training80.UTG.BB.' + board;
+  row.scenario_hash = 'v31:training.cash.six.srp.80.20261213:' + id + ':' + id + '.cbet:3a0ba3efc51735c9';
+  row.street = 'flop';
+  n.node = 'r:0:c';
+  Object.assign(n.node_context, { board, street: 'flop', game_family: 'cash', utility_context: 'cash_ev',
+    node_role: 'cbet', depth_bucket: 80 });
+  Object.assign(state, { node: n.node, board, root_board: board, street: 'flop', pot_chips: 680,
+    to_call_chips: 0, remaining_chips: [8000,8000], total_spent_chips: [0,0], contributions_chips: [0,0],
+    public_history: state.public_history.slice(0,1) });
+  Object.assign(n.line_proof, { schema: 'smarter-poker.pio-line-proof.v2', manifest_checksum: HEX64,
+    effective_stack_chips: 8000, icm_source_snapshot: null,
+    preflop_line: { pot_type: 'srp', opener: 'UTG', caller: 'BB', open_chips: 315, ante_chips: 0 } });
+  const starts = [10000,9350,12150,11000,8100,8315];
+  n.line_proof.table_start.seats.forEach((seat,i) => { seat.starting_chips = starts[i]; });
+  const hero = pioV31ComboIndex(HERO);
+  n.action_specs = {}; n.frequencies = {}; n.action_evs_bb = {};
+  for (const [code,prob] of Object.entries({ c: 0.7, b170: 0.2, b340: 0.08, b510: 0.02 })) {
+    n.action_specs[code] = { family: code === 'c' ? 'check' : 'bet', all_in: false };
+    n.frequencies[code] = vector(0, { [hero]: prob });
+    n.action_evs_bb[code] = vector(null, { [hero]: 1 });
+  }
+  n.policy_evs_bb = vector(null, { [hero]: 1 });
+  return sealPioV31Fixture(row);
+}
+
+test('only the dedicated 80 BB flop exercise may repeat depth across independently recorded boards', () => {
+  const rows = ['Ks7c7d','Qd4h4c'].map(recordedFlopFixture);
+  const questions = rows.map(row => {
+    const result = buildPioV31Question(row, HERO, { gameId: 'cash-002' });
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(pioV31GamesForSpot(pioV31SpotMeta(row)), ['cash-002']);
+    assert.match(result.question.question, /80 BB effective on the flop/i);
+    assert.match(result.question.question, /authored preflop ranges/i);
+    const prereqs = trainingQuestionReviewPrerequisites(result.question);
+    assert.ok(prereqs.eligible, prereqs.reason);
+    const canonical = enforceTrainingQuestionContract(result.question);
+    for (const mode of ['beginner', 'standard', 'expert']) {
+      const served = presentFlop(canonical, mode);
+      assert.ok(reviewedPresentationMatches(canonical, served), mode);
+      for (const option of served.options) {
+        const { grade } = gradeFlop({ canonicalQuestion: canonical, selectedAnswer: option.id, difficultyMode: mode });
+        assert.equal(grade.solverVerified, true);
+        assert.equal(grade.evLossMeasured, true);
+        assert.equal(grade.evLoss, 0, 'all four actions have equal EV');
+        const expected = { check: 'best', bet_170: 'best', bet_340: 'correct', bet_510: 'inaccuracy' };
+        assert.equal(grade.classification, expected[option.id], option.id);
+        assert.equal(grade.isCorrect, option.id !== 'bet_510');
+        assert.match(served.explanation, /rarer play can miss credit even with zero EV loss/i);
+        assert.doesNotMatch(served.explanation, /EV of the optimal line/i);
+      }
+    }
+    return canonical;
+  });
+  assert.ok(validateReviewedRoundVariety(questions).eligible);
+  const evidence = {
+    convergence: { unit: 'percent_of_root_pot', maximum: 1, exploitability: 0.4 },
+    reach: { condition: 'holding_and_flop', manifestChecksum: HEX64, ipWeight: 1,
+      oopCompatibleOnBoard: 40, oopCompatibleAfterCheck: 30 },
+    pathProbability: 0.75,
+  };
+  assert.equal(validFixedFlopEvidence(questions[0], evidence), true);
+  for (const mutate of [
+    e => { e.convergence.maximum = 1.1; }, e => { e.convergence.unit = 'chips'; },
+    e => { e.reach.manifestChecksum = 'b'.repeat(64); }, e => { e.reach.ipWeight = 0; },
+    e => { e.reach.oopCompatibleAfterCheck = 41; }, e => { e.pathProbability = 0.8; },
+  ]) {
+    const bad = structuredClone(evidence);
+    mutate(bad);
+    assert.equal(validFixedFlopEvidence(questions[0], bad), false);
+  }
+  assert.equal(validateReviewedRoundVariety([questions[0], questions[0]]).eligible, false);
+  assert.equal(buildPioV31Question(rows[0], HERO, { gameId: 'cash-003' }).ok, false);
+  for (const mutate of [
+    row => { row.machine_id = 'M2'; },
+    row => { row.stack_depth = 100; },
+    row => { row.strategy_matrix_v2.nodes[0].line_proof.schema = 'smarter-poker.pio-line-proof.v1'; },
+    row => { row.strategy_matrix_v2.nodes[0].node_context.node_role = 'probe'; },
+  ]) {
+    const changed = structuredClone(rows[0]);
+    mutate(changed);
+    assert.equal(buildPioV31Question(sealPioV31Fixture(changed), HERO, { gameId: 'cash-002' }).ok, false);
+  }
+  for (const change of [
+    q => { q.gameId = 'cash-003'; }, q => { q.scenario.heroStack = 79; },
+    q => { q.solverPolicy.sourceArtifact.machineId = 'M2'; },
+    q => { q.solverPolicy.sourceArtifact.scenarioHash = 'v31:other:unrelated'; },
+  ]) {
+    const altered = structuredClone(questions);
+    change(altered[1]);
+    assert.equal(validateReviewedRoundVariety(altered).eligible, false);
+  }
+});
+
+test('exact flop key and explanation survive cache reads even when top actions tie', () => {
+  const row = recordedFlopFixture('Ks7c7d');
+  const node = row.strategy_matrix_v2.nodes[0];
+  const index = pioV31ComboIndex(HERO);
+  node.frequencies.c[index] = 0.45;
+  node.frequencies.b170[index] = 0.45;
+  const built = buildPioV31Question(sealPioV31Fixture(row), HERO, { gameId: 'cash-002' });
+  assert.ok(built.ok, built.reason);
+  const canonical = enforceTrainingQuestionContract(built.question);
+  assert.equal(canonical.correctAnswer, 'bet_170');
+  const after = reconcileAnswerKey(structuredClone(canonical));
+  assert.equal(after.correctAnswer, canonical.correctAnswer);
+  assert.equal(after.explanation, canonical.explanation);
+  assert.deepEqual(after, canonical);
+});

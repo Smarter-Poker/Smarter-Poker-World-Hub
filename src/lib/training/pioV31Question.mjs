@@ -29,6 +29,8 @@
  * PIO_V31_SERVABLE_DATASETS are refused. Pure: no database, no network.
  */
 
+import { FLOP_PRACTICE_DATASET, FLOP_PRACTICE_TERMS } from './fixedFlopPractice.mjs';
+import { PIO_V31_RECORDED_LINE_SCHEMA } from './pioV31RecordedSource.mjs';
 import { createHash } from 'node:crypto';
 import {
   pioV31AnswerForHolding,
@@ -51,14 +53,21 @@ export const PIO_V31_TABLE_START_SCHEMA = 'smarter-poker.pio-table-start.v1';
 export const PIO_V31_EXACT_DISCLOSURE = 'Provenance-sealed PioSOLVER export; frequencies and per-action EV are exact for this recorded node, solved to within 1% of the pot.';
 
 /**
- * The datasets whose solves Training may serve. Both are cash chip-EV solves
- * on PioSOLVER 3.8.0 with zero rake. The r8 dataset was rejected at the
+ * These source families remain subject to individual review.
+ * The r8 dataset was rejected at the
  * horse-model stage (held-out policy EV error of the fitted model), with zero
  * invalid source rows; the raw solves it holds are what is served here, and
  * every holding is re-reconciled (frequencies sum to one, policy EV equals
  * the frequency-weighted action EV) before it becomes a question.
  */
 export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
+  [FLOP_PRACTICE_DATASET]: Object.freeze({
+    label: '6-Max Cash, 80 BB Effective On The Flop',
+    families: Object.freeze({
+      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([6]), format: 'cash',
+        catalogFormat: 'cash_flop_80', objective: 'cash_ev' }),
+    }),
+  }),
   'horse-v31-public215-cash-r8-20261107': Object.freeze({
     label: 'R8 Cash',
     families: Object.freeze({
@@ -747,6 +756,16 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   if (!read.ok) return fail(`spot_${read.reason}`);
   const { spot, node } = read;
   const state = node.complete_public_state;
+  const fixedFlop = dataset === FLOP_PRACTICE_DATASET;
+  if (fixedFlop && (gameId !== 'cash-002' || row.machine_id !== 'M1'
+    || Number(row.stack_depth) !== 80 || node.line_proof?.preflop_aggressor_solver_player !== 1
+    || state.public_history?.[0]?.solver_player !== 0 || state.to_call_chips !== 0
+    || node.line_proof?.schema !== PIO_V31_RECORDED_LINE_SCHEMA
+    || node.line_proof.effective_stack_chips !== 8000 || state.chips_per_bb !== 100
+    || node.node_context.node_role !== 'cbet' || state.node !== 'r:0:c'
+    || state.street !== 'flop' || state.acting_solver_player !== 1
+    || state.public_history?.length !== 1 || state.public_history[0]?.family !== 'check'
+    || spot.actions.length !== 4 || spot.nodelockProfile)) return fail('fixed_flop_source_mismatch');
   if (spot.servingBlockers.length > 0) return fail(`blocked_${spot.servingBlockers[0]}`);
   const allowedObjectives = family.objectives || [family.objective];
   if (!allowedObjectives.includes(spot.objective)) return fail('objective_not_servable_for_family');
@@ -813,6 +832,13 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
 
   const actions = nodeActions(read, startPotBb, cpb);
   if (!actions) return fail('action_unsupported');
+  if (fixedFlop) {
+    const chips = actions.filter(action => action.family === 'bet').map(action => action.chips).sort((a,b) => a-b);
+    if (!actions.some(action => action.family === 'check') || chips.length !== 3 ||
+      chips.some((size, i) => Math.abs(size - startPotChips * (i + 1) / 4) > 0.5)) {
+      return fail('fixed_flop_action_mismatch');
+    }
+  }
   if (new Set(actions.map((action) => action.id)).size !== actions.length) return fail('action_ids_collide');
   const facing = state.to_call_chips > 0;
   if (facing !== actions.some((action) => action.family === 'call')) return fail('node_semantics_inconsistent');
@@ -1088,19 +1114,18 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const evUnitShort = isIcm ? 'BB eq.' : 'BB';
   const actionEVs = Object.fromEntries(policy.actions.map((action) => [action.id, +actionEvOf(action).toFixed(4)]));
   const evText = ranked
-    .map((action) => `${action.label} ${Math.round(action.frequency * 100)}% (EV ${actionEvOf(action) >= 0 ? '+' : ''}${actionEvOf(action).toFixed(2)} ${evUnitShort})`)
+    .map((action) => `${action.label} ${percent(action.frequency)}% (EV ${actionEvOf(action) >= 0 ? '+' : ''}${actionEvOf(action).toFixed(2)} ${evUnitShort})`)
     .join(', ');
   const bestEv = Math.max(...policy.actions.map(actionEvOf));
   const mixed = ranked.filter((action) => action.frequency >= 0.05).length > 1;
+
   const fieldStacksBb = isIcm ? icmSnap.fieldStacksChips.map((chips) => +(chips / cpb).toFixed(2)) : null;
   const explanation = [
     `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
-    mixed
-      ? `The solver mixes here; ${best.label} is its most frequent action, and any action within ${answer.toleranceBb.toFixed(2)} ${evUnitShort} EV of the optimal line (max(0.05 BB, 0.5% pot)) is graded as best.`
-      : `${best.label} is the solver's play with this hand.`,
+    `${best.label} has the highest frequency. For these exact choices, regular scoring uses unrounded frequencies. Best means the highest frequency or at least 20%. Other plays at 5% or higher also earn credit. A rarer play can miss credit even with zero EV loss. Randomizer mode scores the assigned roll.`,
     isIcm
-      ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`
-      : `EV is in big blinds, measured for every action against the solved ranges; the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
+      ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the highest measured EV is ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`
+      : `EV is in big blinds, measured for every action against the solved ranges; the highest measured EV is ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
   ].join(' ');
 
   const scenarioHash = row.scenario_hash;
@@ -1121,7 +1146,10 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     type: 'PIO',
     source: 'DETERMINISTIC_SOLVER',
     generatorVersion: PIO_V31_GENERATOR_VERSION,
-    question: prompt,
+    ...(fixedFlop ? { gameId } : {}),
+    question: fixedFlop
+      ? FLOP_PRACTICE_TERMS + ' ' + actionLine + ' Which play does the solver use at least 5% of the time? Choose one.'
+      : prompt,
     heroHand,
     heroCards,
     boardCards: [...spot.board],
