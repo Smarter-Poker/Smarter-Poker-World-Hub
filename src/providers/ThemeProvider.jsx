@@ -24,7 +24,12 @@ function readRawThemeCookie() {
         if (idx < 0) continue;
         const key = rawPart.slice(0, idx).trim();
         if (key === THEME_COOKIE_NAME) {
-            const val = decodeURIComponent(rawPart.slice(idx + 1).trim()).toLowerCase();
+            let val = '';
+            try {
+                val = decodeURIComponent(rawPart.slice(idx + 1).trim()).toLowerCase();
+            } catch {
+                continue;
+            }
             if (val === 'light' || val === 'dark' || val === 'auto' || val === THEME_COOKIE_RESET_VALUE) {
                 found = val;
                 if (val !== THEME_COOKIE_RESET_VALUE) return val;
@@ -36,6 +41,7 @@ function readRawThemeCookie() {
 
 function writeThemeCookie(mode) {
     if (typeof document === 'undefined') return;
+    if (mode !== 'light' && mode !== 'dark' && mode !== 'auto' && mode !== THEME_COOKIE_RESET_VALUE) return;
     const host = typeof window !== 'undefined' ? window.location.hostname : '';
     const isSmarterDomain = host === 'smarter.poker' || host.endsWith('.smarter.poker');
     const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';

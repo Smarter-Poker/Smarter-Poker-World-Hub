@@ -85,6 +85,10 @@ test('THEME_BOOTSTRAP_SCRIPT defaults to dark, honors sp_theme cookie over stale
   const incomingSentinel = runBootstrap({ cookie: 'sp_theme=reset', lsTheme: 'light' });
   assert.equal(incomingSentinel.sdTheme, 'dark');
   assert.equal(incomingSentinel.lsAfter, null);
+
+  // Malformed percent-encoded sp_theme cookie values must never throw URIError
+  const malformed = runBootstrap({ cookie: 'sp_theme=%; sp_theme=%E0%A4%A' });
+  assert.equal(malformed.sdTheme, 'dark');
 });
 
 test('World Hub ThemeProvider, HamburgerMenu, DarkModeToggle, and CSS wire shared sp_theme parity safely', () => {
@@ -95,6 +99,9 @@ test('World Hub ThemeProvider, HamburgerMenu, DarkModeToggle, and CSS wire share
   assert.match(provider, /sp-commander-theme/);
   assert.match(provider, /addEventListener\('focus'/);
   assert.match(provider, /root\.dataset\.sdTheme/);
+  // Security hardening: malformed sp_theme cookie decoding must be guarded in try/catch and writes allowlisted
+  assert.match(provider, /try\s*\{\s*val\s*=\s*decodeURIComponent\(/);
+  assert.match(provider, /function writeThemeCookie\(mode\)\s*\{[\s\S]{0,160}mode !== 'light' && mode !== 'dark' && mode !== 'auto' && mode !== THEME_COOKIE_RESET_VALUE/);
 
   const menu = read('src/components/ui/HamburgerMenu.jsx');
   assert.match(menu, /data-hub-theme-toggle/);
