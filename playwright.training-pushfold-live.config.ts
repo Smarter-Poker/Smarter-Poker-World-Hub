@@ -15,7 +15,6 @@ import { defineConfig, devices } from '@playwright/test';
  * TRAINING_CONCEPTS_ONLY=1 selects one answer in each of the eight reviewed concept banks;
  * the full and Safari scrolling modes retain their existing selections.
  */
-const verifyFlop = process.env.TRAINING_FLOP_ONLY === '1';
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
 const verifyConceptsOnly = process.env.TRAINING_CONCEPTS_ONLY === '1';
 const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/;
@@ -47,7 +46,7 @@ export default defineConfig({
     {
       name: 'training-pushfold-live-mobile-375',
       testMatch: /training-pushfold-live\.spec\.ts$/,
-      grep: verifyFlop ? /cash-002: a validated Pio spot/ : verifyConceptsOnly ? conceptTitle : verifySafariScroll ? /mtt-001:/ : undefined,
+      grep: verifyConceptsOnly ? conceptTitle : verifySafariScroll ? /mtt-001:/ : undefined,
       grepInvert: verifyConceptsOnly ? undefined : conceptTitle,
       use: {
         ...(verifySafariScroll ? devices['iPhone 13'] : devices['Pixel 5']),

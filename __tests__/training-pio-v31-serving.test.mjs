@@ -462,7 +462,7 @@ test('every difficulty serves and grades the same solver actions', async () => {
   const { applyDifficultyToQuestion } = await import('../src/lib/training/difficultyQuestionContract.mjs');
   const { gradeTrainingAnswer } = await import('../src/lib/training/answerGradingContract.mjs');
   const question = enforceTrainingQuestionContract(buildPioV31Question(turnFacingBetRow(), HERO).question);
-  for (const mode of ['beginner', 'standard', 'expert']) {
+  for (const mode of ['beginner', 'standard', 'expert', 'simple', 'grouped', 'exact']) {
     const served = applyDifficultyToQuestion(question, mode);
     assert.equal(served.questionContract.valid, true, `${mode}: ${served.questionContract.issues.join('; ')}`);
     assert.deepEqual(served.options.map((option) => option.id), ['call', 'fold', 'raise_1020'], mode);
@@ -1005,7 +1005,7 @@ test('only the dedicated 80 BB flop exercise may repeat depth across independent
     const prereqs = trainingQuestionReviewPrerequisites(result.question);
     assert.ok(prereqs.eligible, prereqs.reason);
     const canonical = enforceTrainingQuestionContract(result.question);
-    for (const mode of ['beginner', 'standard', 'expert']) {
+    for (const mode of ['beginner', 'standard', 'expert', 'simple', 'grouped', 'exact']) {
       const served = presentFlop(canonical, mode);
       assert.ok(reviewedPresentationMatches(canonical, served), mode);
       for (const option of served.options) {

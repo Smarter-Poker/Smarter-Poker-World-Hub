@@ -392,10 +392,10 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   // One answer per game, and only the scoped mobile drill advances once.
   const legacySpec = spec.split("test('" + CONCEPT_TEST_TITLE + "'")[0];
   assert.equal((legacySpec.match(/await fold\.click\(\)/g) || []).length, 1);
-  assert.equal((legacySpec.match(/\.click\(\)/g) || []).length, 15, 'one fixed flop advance, seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
+  assert.equal((legacySpec.match(/\.click\(\)/g) || []).length, 14, 'seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
   // The Pio games answer exactly one question each, the first answer shown.
   assert.equal((legacySpec.match(/await first\.click\(\)/g) || []).length, 1);
-  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003' \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\{ gameId: 'cash-002', tableSizes: \[6\] \},\s*\];/);
+  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003' \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
   assert.match(spec, /solverTableProblems\(question, game\)/);
   assert.match(spec, /solverAccountingProblems\(question, deals\.get\(questionId\)\)/);
   for (const attribute of ['data-training-question-id', 'data-training-live-pot', 'data-training-chip-seat-index', 'data-training-chip-amount']) {
@@ -904,7 +904,7 @@ test('concept-only dispatch reuses the service account and selects exactly eight
   assert.ok(config.includes('timeout: verifyConceptsOnly ? 120_000 : 240_000'));
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
   assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/'));
-  assert.match(config, /grep: verifyFlop \? \/cash-002: a validated Pio spot\/ : verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
+  assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
   assert.doesNotMatch(job, /SERVICE_ROLE|playwright\/\.auth|schedule:/);

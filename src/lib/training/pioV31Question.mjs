@@ -1087,7 +1087,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   if (fixedFlop) {
     const line = preflop.actions.map(({ actor, action }) => {
       if (action === 'fold') return actor + ' folds';
-      if (action === 'raise' && actor === heroSeat) return 'You raise to ' + formatBb(preflop.raiseBb) + ' BB from the ' + seatWords(heroSeat);
+      if (action === 'raise' && actor === heroSeat) return 'You raise to ' + formatBb(preflop.raiseBb) + ' BB ' + (heroSeat === 'UTG' ? 'from under the gun' : 'from the ' + seatWords(heroSeat));
       if (action === 'call' && actor === preflop.callerSeat) return 'the ' + seatWords(actor) + ' calls';
       return null;
     });

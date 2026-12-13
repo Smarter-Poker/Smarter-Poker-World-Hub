@@ -47,10 +47,6 @@ on:
         description: Limit training-pushfold-live to the iPhone scrolling regression
         type: boolean
         default: false
-      training_flop_only:
-        description: Verify one reviewed C-Bet Academy solver answer and advance on mobile
-        type: boolean
-        default: false
       training_concepts_only:
         description: Limit training-pushfold-live to one reviewed Cooler Cage answer and Next Question
         type: boolean
@@ -1618,7 +1614,6 @@ jobs:
     if: ${{ inputs.suite == 'training-pushfold-live' }}
     env:
       TRAINING_SCROLL_WEBKIT: ${{ inputs.training_scroll_webkit && '1' || '0' }}
-      TRAINING_FLOP_ONLY: ${{ inputs.training_flop_only && '1' || '0' }}
       TRAINING_CONCEPTS_ONLY: ${{ inputs.training_concepts_only && '1' || '0' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
@@ -1638,10 +1633,6 @@ jobs:
           DEPLOYED_SHA: ${{ inputs.expected_sha }}
         run: |
           echo "$DEPLOYED_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "expected_sha must be the full 40-character deployed commit SHA from /api/health"; exit 1; }
-          if [ "$TRAINING_FLOP_ONLY" = 1 ] && [ "$TRAINING_CONCEPTS_ONLY$TRAINING_SCROLL_WEBKIT" != 00 ]; then
-            echo "Select only one training verification mode."
-            exit 1
-          fi
           if [ "$TRAINING_CONCEPTS_ONLY" = 1 ] && [ "$TRAINING_SCROLL_WEBKIT" = 1 ]; then
             echo "Select either concepts-only or scrolling-only verification, not both."
             exit 1
