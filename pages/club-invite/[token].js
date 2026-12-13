@@ -20,6 +20,7 @@ import {
   claimPendingCommanderInvite,
   clearPendingCommanderInvite,
   isCommanderInviteToken,
+  safePostAuthInvitePath,
   savePendingCommanderInvite,
 } from '../../src/lib/commanderMemberInvite';
 
@@ -30,7 +31,7 @@ function formatLocation(club) {
 
 export default function ClubMemberInvitePage() {
   const router = useRouter();
-  const [view, setView] = useState('loading'); // loading | claiming | connected | welcome | claimed | expired | not_found | error
+  const [view, setView] = useState('loading'); // loading | claiming | connected | welcome | claimed | restricted | expired | not_found | error
   const [invite, setInvite] = useState(null);
   const [claimResult, setClaimResult] = useState(null);
   const [claimedByOther, setClaimedByOther] = useState(false);
@@ -85,6 +86,12 @@ export default function ClubMemberInvitePage() {
           return;
         }
 
+        if (resolved.status === 'restricted') {
+          clearPendingCommanderInvite();
+          setView('restricted');
+          return;
+        }
+
         // Persist token before checking auth so signup/login can always claim it.
         if (resolved.status === 'valid') {
           savePendingCommanderInvite(token);
@@ -107,6 +114,12 @@ export default function ClubMemberInvitePage() {
           if (claimed?.ok) {
             setClaimResult(claimed);
             setView('connected');
+            return;
+          }
+
+          if (claimed?.httpStatus === 403 || claimed?.status === 'restricted') {
+            clearPendingCommanderInvite();
+            setView('restricted');
             return;
           }
 
@@ -168,9 +181,11 @@ export default function ClubMemberInvitePage() {
   const memberEmailHint = invite?.member?.emailHint || null;
   const memberEmail = invite?.member?.email || null;
   const inviteReturnPath = token ? `/club-invite/${encodeURIComponent(token)}` : '/hub';
-  const signupHref = `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}`;
+  const signupHref = memberEmail
+    ? `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}&email=${encodeURIComponent(memberEmail)}`
+    : `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}`;
   const loginHref = `/auth/login?redirect=${encodeURIComponent(inviteReturnPath)}`;
-  const profileEditUrl = claimResult?.profile_edit_url || '/hub/profile-edit';
+  const profileEditUrl = safePostAuthInvitePath(claimResult?.profile_edit_url) || '/hub/profile-edit?welcome=club';
   const clubsUrl = claimResult?.clubs_url || '/hub/social-pages?tab=following';
 
   const handleStartSignup = () => {
@@ -321,6 +336,22 @@ export default function ClubMemberInvitePage() {
                     </Link>
                   </>
                 )}
+              </div>
+            </section>
+          )}
+
+          {view === 'restricted' && (
+            <section className="ci-body">
+              <div className="ci-badge ci-badge-amber">Membership Restricted</div>
+              <h1 className="ci-title">Club Membership Restricted</h1>
+              {clubLocation && <p className="ci-location">{clubName} · {clubLocation}</p>}
+              <p className="ci-sub">
+                Please Contact The Poker Room Staff For Assistance.
+              </p>
+              <div className="ci-actions">
+                <Link href="/hub" className="ci-btn ci-btn-primary">
+                  Go To Smarter.Poker
+                </Link>
               </div>
             </section>
           )}

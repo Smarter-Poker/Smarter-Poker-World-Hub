@@ -120,6 +120,7 @@ function isTerminalClaimStatus(status) {
     return (
         (status >= 200 && status < 300)
         || status === 400
+        || status === 403
         || status === 404
         || status === 409
         || status === 410
@@ -129,7 +130,7 @@ function isTerminalClaimStatus(status) {
 /**
  * Claims any pending commander member invite for the signed-in user.
  * Calls POST /api/commander-invite/claim with Authorization: Bearer <accessToken>,
- * clears stored token on success or terminal 404/409/410 responses, and returns
+ * clears stored token on success or terminal 403/404/409/410 responses, and returns
  * the parsed result (or null when nothing is pending or the request fails).
  * Never throws.
  */

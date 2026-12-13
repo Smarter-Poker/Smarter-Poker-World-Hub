@@ -130,6 +130,12 @@ export default function ProfilePage() {
 
     // Toast exit animation
     const [toastExiting, setToastExiting] = useState(false);
+    const [clubBannerDismissed, setClubBannerDismissed] = useState(false);
+    const rawWelcome = Array.isArray(router.query?.welcome) ? router.query.welcome[0] : router.query?.welcome;
+    const isClubWelcome = rawWelcome === 'club';
+    const loginRedirectHref = isClubWelcome
+        ? '/auth/login?redirect=/hub/profile-edit%3Fwelcome%3Dclub'
+        : '/auth/login?redirect=/hub/profile-edit';
 
     // Auto-dismiss success messages after 3.5 seconds with exit animation
     useEffect(() => {
@@ -341,7 +347,7 @@ export default function ProfilePage() {
     if (!user) return <div style={{ minHeight: '100vh', background: C.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
             <h2>Please Log In To View Your Profile</h2>
-            <Link href="/auth/login" style={{ color: C.blue }}>Log In</Link>
+            <Link href={loginRedirectHref} style={{ color: C.blue }}>Log In</Link>
         </div>
     </div>;
 
@@ -500,6 +506,62 @@ export default function ProfilePage() {
                     <Avatar src={profile.avatar_url} size={120} onUpload={handleAvatarUpload} uploadPhase={avatarUploadPhase} />
                 </div>
 
+                {/* Club Member Welcome Banner (?welcome=club) */}
+                {isClubWelcome && !clubBannerDismissed && (
+                    <div
+                        role="status"
+                        data-testid="club-welcome-photo-banner"
+                        style={{
+                            maxWidth: 800,
+                            margin: '18px auto 0',
+                            padding: '0 16px',
+                            boxSizing: 'border-box',
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                padding: '14px 18px',
+                                borderRadius: 12,
+                                border: '1px solid rgba(0, 212, 255, 0.45)',
+                                background: 'linear-gradient(135deg, #0e2239 0%, #091625 100%)',
+                                boxShadow: '0 8px 24px rgba(3, 13, 27, 0.22)',
+                                color: '#f2f7ff',
+                            }}
+                        >
+                            <div>
+                                <div style={{ fontSize: 14, fontWeight: 700, color: '#7ee8ff', marginBottom: 4 }}>
+                                    Welcome To Your Poker Club On Smarter.Poker
+                                </div>
+                                <div style={{ fontSize: 13, lineHeight: 1.45, color: '#d8e8f8' }}>
+                                    Tap The Camera Badge On Your Profile Photo Above To Customize Your Club Profile Picture.
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setClubBannerDismissed(true)}
+                                aria-label="Dismiss Welcome Banner"
+                                style={{
+                                    flexShrink: 0,
+                                    background: 'rgba(255, 255, 255, 0.1)',
+                                    color: '#e4f0fb',
+                                    border: '1px solid rgba(134, 218, 255, 0.32)',
+                                    borderRadius: 8,
+                                    padding: '6px 12px',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Got It
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 {/* Cover Photo Reposition Editor Modal */}
                 {coverEditorOpen && profile.cover_photo_url && (
                     <CoverPhotoEditor
@@ -558,7 +620,7 @@ export default function ProfilePage() {
                     alignItems: 'flex-start',
                     maxWidth: 800,
                     margin: '0 auto',
-                    marginTop: 70 // Account for avatar overlap
+                    marginTop: isClubWelcome && !clubBannerDismissed ? 16 : 70 // Account for avatar overlap or club welcome banner
                 }}>
                     {/* Left side - Photos & Reels */}
                     <div style={{ display: 'flex', gap: 8 }}>

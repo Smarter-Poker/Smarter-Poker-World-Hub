@@ -19,8 +19,10 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
+import vm from 'node:vm';
 import { fakeDb, fakeRes, loadRoute, ROOT } from './helpers/route-harness.mjs';
 import {
   COMMANDER_MEMBER_INVITE_STORAGE_KEY,
@@ -72,6 +74,7 @@ test('safePostAuthInvitePath allows only /club-invite/, /hub/profile-edit, and /
   const allowed = [
     `/club-invite/${VALID_TOKEN}`,
     '/hub/profile-edit',
+    '/hub/profile-edit?welcome=club',
     '/hub/profile-edit?tab=avatar',
     '/hub/profile-edit#photo',
     '/hub/club-arena/invite/kings?ref=1&i=ABC2345',
@@ -149,8 +152,8 @@ test('claimPendingCommanderInvite sends Bearer token, clears on terminal statuse
   assert.equal(ls.has(COMMANDER_MEMBER_INVITE_STORAGE_KEY), false);
   assert.equal(ss.has(COMMANDER_MEMBER_INVITE_STORAGE_KEY), false);
 
-  // Terminal 404 / 409 / 410 all clear storage
-  for (const status of [404, 409, 410]) {
+  // Terminal 403 / 404 / 409 / 410 all clear storage (including banned/suspended 403)
+  for (const status of [403, 404, 409, 410]) {
     const ls2 = memoryStorage({ [COMMANDER_MEMBER_INVITE_STORAGE_KEY]: VALID_TOKEN });
     const ss2 = memoryStorage({ [COMMANDER_MEMBER_INVITE_STORAGE_KEY]: VALID_TOKEN });
     const res = await claimPendingCommanderInvite('jwt-abc', {
@@ -358,6 +361,7 @@ test('claim API enforces auth, claims atomically, links member, follows all 3 ta
     social_pages: [{ id: 'sp-99', slug: 'lodge-poker-club', linked_venue_id: '99', linked_entity_type: null, linked_entity_id: null }],
     commander_venue_followers: [],
     page_followers: [],
+    poker_near_me_favorites: [],
     social_page_followers: [],
     profiles: [{ id: 'user-A', birth_year: null, birthday: null }],
   });
@@ -386,7 +390,8 @@ test('claim API enforces auth, claims atomically, links member, follows all 3 ta
     venue_id: 99,
     club_name: 'Lodge Poker Club',
     club_page_slug: 'lodge-poker-club',
-    profile_edit_url: '/hub/profile-edit',
+    club_url: '/hub/social-pages/lodge-poker-club',
+    profile_edit_url: '/hub/profile-edit?welcome=club',
     clubs_url: '/hub/social-pages?tab=following',
   });
 
@@ -398,6 +403,13 @@ test('claim API enforces auth, claims atomically, links member, follows all 3 ta
   assert.deepEqual(db.tables.commander_venue_followers[0], { venue_id: 99, user_id: 'user-A' });
   assert.equal(db.tables.page_followers.length, 1);
   assert.deepEqual(db.tables.page_followers[0], { user_id: 'user-A', page_type: 'venue', page_id: '99' });
+  assert.equal(db.tables.poker_near_me_favorites.length, 1);
+  assert.deepEqual(db.tables.poker_near_me_favorites[0], {
+    user_id: 'user-A',
+    venue_id: '99',
+    venue_name: 'Lodge Poker Club',
+    venue_type: 'poker_club',
+  });
   assert.equal(db.tables.social_page_followers.length, 1);
   assert.deepEqual(db.tables.social_page_followers[0], { page_id: 'sp-99', user_id: 'user-A', role: 'follower', status: 'approved' });
   assert.equal(db.tables.profiles[0].birth_year, 1991);
@@ -564,18 +576,323 @@ test('security hardening: rejects member linked to another account (409), banned
   assert.equal(db.tables.commander_venue_followers.length, 0);
 });
 
+test('claim API falls back club_url/clubs_url to /hub/venues/<id> when no social_pages row exists and resolves social_hub_page_id, poker_venue, and metadata->>linked_venue_id deterministically', async () => {
+  const h = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+  const tokNoSocial = 'NoSoCiAl_PaGe_ToKeN_12345678901234567890';
+  const tokHubPage = 'SoCiAl_HuB_Id_ToKeN_12345678901234567890';
+  const tokPokerVenue = 'PoKeR_VeNuE_TyPe_ToKeN_12345678901234567';
+  const tokMetaLink = 'MeTaDaTa_LiNk_ToKeN_12345678901234567890';
+  const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+  // Enhanced in-memory DB wrapper supporting PostgREST JSON path filters (metadata->>key) and order(created_at)
+  const baseDb = fakeDb({
+    commander_member_invites: [
+      { id: 'inv-ns', venue_id: 404, member_id: 'm-ns', email: 'ns@example.com', token_hash: h(tokNoSocial), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'inv-hp', venue_id: 405, member_id: 'm-hp', email: 'hp@example.com', token_hash: h(tokHubPage), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'inv-pv', venue_id: 406, member_id: 'm-pv', email: 'pv@example.com', token_hash: h(tokPokerVenue), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'inv-ml', venue_id: 407, member_id: 'm-ml', email: 'ml@example.com', token_hash: h(tokMetaLink), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+    ],
+    commander_members: [
+      { id: 'm-ns', venue_id: 404, user_id: null, membership_status: 'active', date_of_birth: null, first_name: 'N', last_name: 'S' },
+      { id: 'm-hp', venue_id: 405, user_id: null, membership_status: 'active', date_of_birth: null, first_name: 'H', last_name: 'P' },
+      { id: 'm-pv', venue_id: 406, user_id: null, membership_status: 'active', date_of_birth: null, first_name: 'P', last_name: 'V' },
+      { id: 'm-ml', venue_id: 407, user_id: null, membership_status: 'active', date_of_birth: null, first_name: 'M', last_name: 'L' },
+    ],
+    poker_venues: [
+      { id: 404, name: 'No Social Club', social_hub_page_id: null },
+      { id: 405, name: 'Hub Page Club', social_hub_page_id: 'sp-405' },
+      { id: 406, name: 'Poker Venue Club', social_hub_page_id: null },
+      { id: 407, name: 'Meta Linked Club', social_hub_page_id: null },
+    ],
+    social_pages: [
+      { id: 'sp-405', slug: 'hub-page-club', linked_venue_id: null, linked_entity_type: null, linked_entity_id: null, metadata: null, created_at: '2026-01-01T00:00:00Z' },
+      { id: 'sp-406-new', slug: 'newer-pv-club', linked_venue_id: null, linked_entity_type: 'poker_venue', linked_entity_id: '406', metadata: null, created_at: '2026-06-01T00:00:00Z' },
+      { id: 'sp-406-old', slug: 'oldest-pv-club', linked_venue_id: null, linked_entity_type: 'poker_venue', linked_entity_id: '406', metadata: null, created_at: '2026-02-01T00:00:00Z' },
+      { id: 'sp-407-new', slug: 'newer-meta-club', linked_venue_id: null, linked_entity_type: null, linked_entity_id: null, metadata: { linked_venue_id: '407' }, created_at: '2026-05-01T00:00:00Z' },
+      { id: 'sp-407-old', slug: 'oldest-meta-club', linked_venue_id: null, linked_entity_type: null, linked_entity_id: null, metadata: { linked_venue_id: '407' }, created_at: '2026-03-01T00:00:00Z' },
+    ],
+    commander_venue_followers: [],
+    page_followers: [],
+    poker_near_me_favorites: [],
+    social_page_followers: [],
+    profiles: [{ id: 'u-1', birth_year: null, birthday: null }],
+  });
+
+  const enhancedDb = {
+    ...baseDb,
+    from(table) {
+      if (table !== 'social_pages') return baseDb.from(table);
+      const filters = [];
+      let orderSpec = null;
+      let limitN = null;
+      let single = false;
+      const api = {
+        select() { return api; },
+        eq(col, val) {
+          if (col.includes('->>')) {
+            const [jsonCol, key] = col.split('->>');
+            filters.push((r) => String(r[jsonCol]?.[key] ?? '') === String(val));
+          } else {
+            filters.push((r) => r[col] === val);
+          }
+          return api;
+        },
+        in(col, vals) { filters.push((r) => vals.includes(r[col])); return api; },
+        order(col, opts = {}) { orderSpec = { col, ascending: opts.ascending !== false }; return api; },
+        limit(n) { limitN = n; return api; },
+        maybeSingle() { single = true; return api; },
+        then(resolve, reject) {
+          let rows = baseDb.tables.social_pages.filter((r) => filters.every((f) => f(r)));
+          if (orderSpec) {
+            rows = [...rows].sort((a, b) => {
+              const av = String(a[orderSpec.col] || '');
+              const bv = String(b[orderSpec.col] || '');
+              return orderSpec.ascending ? av.localeCompare(bv) : bv.localeCompare(av);
+            });
+          }
+          if (limitN != null) rows = rows.slice(0, limitN);
+          return Promise.resolve({ data: single ? (rows[0] ?? null) : rows, error: null }).then(resolve, reject);
+        },
+      };
+      return api;
+    },
+  };
+
+  const route = await loadClaimRoute(enhancedDb, { 'tok-1': { id: 'u-1' } });
+
+  // 1. Venue without social_pages -> truthful /hub/venues/404 fallback + poker_near_me_favorites upserted
+  const rNs = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-1' }, body: { token: tokNoSocial } }, rNs);
+  assert.equal(rNs.statusCode, 200);
+  assert.equal(rNs.body.club_page_slug, null);
+  assert.equal(rNs.body.club_url, '/hub/venues/404');
+  assert.equal(rNs.body.clubs_url, '/hub/venues/404');
+  assert.equal(rNs.body.profile_edit_url, '/hub/profile-edit?welcome=club');
+  assert.equal(baseDb.tables.poker_near_me_favorites.some((f) => f.venue_id === '404' && f.user_id === 'u-1' && f.venue_type === 'poker_club'), true);
+
+  // 2. Venue linked via poker_venues.social_hub_page_id
+  const rHp = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-1' }, body: { token: tokHubPage } }, rHp);
+  assert.equal(rHp.statusCode, 200);
+  assert.equal(rHp.body.club_page_slug, 'hub-page-club');
+  assert.equal(rHp.body.club_url, '/hub/social-pages/hub-page-club');
+  assert.equal(rHp.body.clubs_url, '/hub/social-pages?tab=following');
+  assert.equal(baseDb.tables.social_page_followers.some((f) => f.page_id === 'sp-405' && f.user_id === 'u-1'), true);
+
+  // 3. Venue linked via linked_entity_type='poker_venue' (deterministic oldest created_at)
+  const rPv = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-1' }, body: { token: tokPokerVenue } }, rPv);
+  assert.equal(rPv.statusCode, 200);
+  assert.equal(rPv.body.club_page_slug, 'oldest-pv-club');
+  assert.equal(rPv.body.club_url, '/hub/social-pages/oldest-pv-club');
+  assert.equal(rPv.body.clubs_url, '/hub/social-pages?tab=following');
+
+  // 4. Venue linked via metadata->>linked_venue_id (deterministic oldest created_at)
+  const rMl = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-1' }, body: { token: tokMetaLink } }, rMl);
+  assert.equal(rMl.statusCode, 200);
+  assert.equal(rMl.body.club_page_slug, 'oldest-meta-club');
+  assert.equal(rMl.body.club_url, '/hub/social-pages/oldest-meta-club');
+  assert.equal(rMl.body.clubs_url, '/hub/social-pages?tab=following');
+});
+
+test('claim API handles expired staff-linked idempotent 200, partial self-reclaim repair, and same-user concurrent race', async () => {
+  const h = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+  const tokExpiredStaff = 'ExPiReD_StAfF_LiNk_123456789012345678901';
+  const tokRepair = 'PaRtIaL_RePaIr_ToKeN_1234567890123456789';
+  const tokRace = 'SaMe_UsEr_RaCe_ToKeN_1234567890123456789';
+  const pastIso = new Date(Date.now() - 60_000).toISOString();
+  const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+
+  const db = fakeDb({
+    commander_member_invites: [
+      { id: 'i-exp-staff', venue_id: 80, member_id: 'm-staff', email: 's@example.com', token_hash: h(tokExpiredStaff), expires_at: pastIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-repair', venue_id: 81, member_id: 'm-repair', email: 'r@example.com', token_hash: h(tokRepair), expires_at: futureIso, claimed_at: new Date().toISOString(), claimed_by_user_id: 'user-R' },
+      { id: 'i-race', venue_id: 82, member_id: 'm-race', email: 'c@example.com', token_hash: h(tokRace), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+    ],
+    commander_members: [
+      { id: 'm-staff', venue_id: 80, user_id: 'user-S', membership_status: 'active', date_of_birth: null, first_name: 'Staff', last_name: 'Linked' },
+      { id: 'm-repair', venue_id: 81, user_id: null, membership_status: 'active', date_of_birth: '1989-04-12', first_name: 'Repair', last_name: 'Me' },
+      { id: 'm-race', venue_id: 82, user_id: null, membership_status: 'active', date_of_birth: null, first_name: 'Race', last_name: 'User' },
+    ],
+    poker_venues: [
+      { id: 80, name: 'Expired Staff Club', social_hub_page_id: null },
+      { id: 81, name: 'Repair Club', social_hub_page_id: null },
+      { id: 82, name: 'Race Club', social_hub_page_id: null },
+    ],
+    social_pages: [],
+    commander_venue_followers: [],
+    page_followers: [],
+    poker_near_me_favorites: [],
+    social_page_followers: [],
+    profiles: [
+      { id: 'user-S', birth_year: null, birthday: null },
+      { id: 'user-R', birth_year: null, birthday: null },
+      { id: 'user-C', birth_year: null, birthday: null },
+    ],
+  });
+
+  const route = await loadClaimRoute(db, {
+    'tok-S': { id: 'user-S' },
+    'tok-R': { id: 'user-R' },
+    'tok-C': { id: 'user-C' },
+  });
+
+  // 1. Expired invite where member.user_id is ALREADY linked to user-S -> idempotent 200 with zero writes
+  const writesBeforeStaff = db.writes.length;
+  const rStaff = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-S' }, body: { token: tokExpiredStaff } }, rStaff);
+  assert.equal(rStaff.statusCode, 200);
+  assert.equal(rStaff.body.ok, true);
+  assert.equal(rStaff.body.clubs_url, '/hub/venues/80');
+  assert.equal(db.writes.length, writesBeforeStaff, 'expired staff-linked self-claim must perform zero writes');
+
+  // 2. Self-reclaim recovery: claimed_by_user_id === user-R but member.user_id is still null -> repairs link + follows + favorites!
+  const rRepair = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-R' }, body: { token: tokRepair } }, rRepair);
+  assert.equal(rRepair.statusCode, 200);
+  assert.equal(db.tables.commander_members.find((m) => m.id === 'm-repair').user_id, 'user-R');
+  assert.equal(db.tables.commander_venue_followers.some((f) => f.venue_id === 81 && f.user_id === 'user-R'), true);
+  assert.equal(db.tables.poker_near_me_favorites.some((f) => f.venue_id === '81' && f.user_id === 'user-R'), true);
+  assert.equal(db.tables.profiles.find((p) => p.id === 'user-R').birth_year, 1989);
+
+  // Subsequent self-reclaim after repair must now hit read-only fast path (zero writes)
+  const writesAfterRepair = db.writes.length;
+  const rRepairAgain = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-R' }, body: { token: tokRepair } }, rRepairAgain);
+  assert.equal(rRepairAgain.statusCode, 200);
+  assert.equal(db.writes.length, writesAfterRepair, 'post-repair self-reclaim must take read-only fast path');
+
+  // 3. Same-user concurrent race: simulate atomic UPDATE losing to concurrent same-user request
+  let interceptedUpdate = false;
+  const raceDb = {
+    ...db,
+    from(table) {
+      const b = db.from(table);
+      if (table !== 'commander_member_invites') return b;
+      const origUpdate = b.update.bind(b);
+      b.update = (payload) => {
+        if (!interceptedUpdate && payload?.claimed_by_user_id === 'user-C') {
+          interceptedUpdate = true;
+          // Simulate winning sibling request having just written claimed_by_user_id = 'user-C'
+          const inv = db.tables.commander_member_invites.find((i) => i.id === 'i-race');
+          inv.claimed_by_user_id = 'user-C';
+          inv.claimed_at = new Date().toISOString();
+        }
+        return origUpdate(payload);
+      };
+      return b;
+    },
+  };
+  const raceRoute = await loadClaimRoute(raceDb, { 'tok-C': { id: 'user-C' } });
+  const writesBeforeRace = db.writes.length;
+  const rRace = fakeRes();
+  await raceRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-C' }, body: { token: tokRace } }, rRace);
+  assert.equal(rRace.statusCode, 200);
+  assert.equal(rRace.body.ok, true);
+  // Only the losing update attempt ran; no duplicate follower/favorite writes ran
+  assert.equal(db.tables.commander_venue_followers.some((f) => f.venue_id === 82), false);
+  assert.equal(db.tables.poker_near_me_favorites.some((f) => f.venue_id === '82'), false);
+  assert.equal(db.writes.length, writesBeforeRace + 1);
+});
+
+// ── 3b. GET /api/social/player-club-rewards (user_id lookup + dedup) ─────────
+
+test('player-club-rewards queries commander_members by user_id (finding mismatched-email members) and deduplicates by id', async () => {
+  const db = fakeDb({
+    commander_members: [
+      {
+        id: 'mem-diff-email',
+        venue_id: 101,
+        user_id: 'user-hub-1',
+        email: 'club-desk@different.example',
+        qr_code: 'QR-OTHER',
+        membership_tier: 'VIP',
+        membership_status: 'active',
+        comp_balance: 45.5,
+        comp_lifetime_earned: 120,
+        total_hours_played: 12.5,
+        total_visits: 7,
+        time_balance_minutes: 90,
+      },
+      {
+        id: 'mem-same-email',
+        venue_id: 102,
+        user_id: 'user-hub-1',
+        email: 'player@hub.example',
+        qr_code: 'user-hub-1',
+        membership_tier: 'Gold',
+        membership_status: 'active',
+        comp_balance: 10,
+        comp_lifetime_earned: 25,
+        total_hours_played: 5,
+        total_visits: 2,
+        time_balance_minutes: 30,
+      },
+    ],
+  });
+
+  // Make ilike match email case-insensitively on fakeDb
+  const rewardsDb = {
+    ...db,
+    from(table) {
+      const b = db.from(table);
+      const origIlike = b.ilike.bind(b);
+      b.ilike = (col, val) => b.eq(col, val);
+      void origIlike;
+      return b;
+    },
+  };
+
+  const rewardsRoute = await loadRoute('pages/api/social/player-club-rewards.js', {
+    imports: {
+      supabaseServerClient: { createClient: () => rewardsDb },
+      'auth-middleware': {
+        requireAuth: async () => ({ id: 'user-hub-1', email: 'player@hub.example' }),
+      },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError: () => {} },
+    },
+  });
+
+  const res = fakeRes();
+  await rewardsRoute.default({ method: 'GET', query: {}, headers: {} }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.success, true);
+  assert.equal(res.body.rewards.clubs_linked, 2, 'must find mismatched-email row by user_id and deduplicate overlapping matches');
+  assert.equal(res.body.rewards.comp_balance, 55.5);
+  assert.equal(res.body.rewards.total_hours_played, 17.5);
+  assert.equal(res.body.rewards.total_visits, 9);
+  assert.equal(res.body.rewards.time_balance_minutes, 120);
+});
+
 // ── 4. Wiring & Safety Pins ──────────────────────────────────────────────────
 
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('signup, callback, verify-phone, and /club-invite/[token] are wired end-to-end safely', () => {
+test('signup, callback, login, verify-phone, profile-edit, middleware, next.config, and /club-invite/[token] are wired end-to-end safely', () => {
   const signup = read('pages/auth/signup.js');
   assert.match(signup, /from '\.\.\/\.\.\/src\/lib\/commanderMemberInvite'/);
   assert.ok((signup.match(/claimPendingCommanderInvite\(/g) || []).length >= 3, 'signup must claim in auto-confirm, OTP verify, and social completion');
+  assert.match(signup, /resolveCommanderClaimProfileDest/);
+  assert.match(signup, /applyCommanderClaimSocialDest/);
+  assert.match(signup, /\/hub\/profile-edit\?welcome=club/);
 
   const callback = read('pages/auth/callback.js');
   assert.match(callback, /claimPendingCommanderInvite/);
   assert.match(callback, /safePostAuthInvitePath/);
+  // OAuth Step 2 deadlock guard: callback must NEVER call claimPendingCommanderInvite when bridgeSignup is true
+  assert.match(
+    callback,
+    /if\s*\(\s*!bridgeSignup[\s\S]{0,240}claimPendingCommanderInvite\s*\(\s*session\.access_token\s*\)/,
+    'callback.js must gate claimPendingCommanderInvite behind !bridgeSignup so profiles.birth_year stays null for Step 2 signup-details'
+  );
+
+  const login = read('pages/auth/login.js');
+  assert.match(login, /from '\.\.\/\.\.\/src\/lib\/commanderMemberInvite'/);
+  assert.match(login, /readPendingCommanderInvite/);
+  assert.match(login, /claimPendingCommanderInvite/);
+  assert.match(login, /\/hub\/profile-edit\?welcome=club/);
 
   const verifyPhone = read('pages/hub/verify-phone.js');
   assert.match(verifyPhone, /safePostAuthInvitePath/);
@@ -587,9 +904,203 @@ test('signup, callback, verify-phone, and /club-invite/[token] are wired end-to-
   assert.match(invitePage, /savePendingCommanderInvite/);
   assert.match(invitePage, /claimPendingCommanderInvite/);
   assert.match(invitePage, /signup_email_prefill/);
-  assert.match(invitePage, /\/hub\/profile-edit/);
+  assert.match(invitePage, /&email=\$\{encodeURIComponent\(memberEmail\)\}/);
+  assert.match(invitePage, /\/hub\/profile-edit\?welcome=club/);
   assert.match(invitePage, /\/hub\/social-pages\?tab=following/);
+  assert.match(invitePage, /view === 'restricted'/);
+  assert.match(invitePage, /httpStatus === 403/);
+  assert.doesNotMatch(invitePage, /[\u2014\u2013]/, 'club-invite UI copy must contain zero em/en dashes');
   // Must use authUtils wrappers rather than direct supabase.auth.getSession()/getUser()
   assert.doesNotMatch(invitePage, /supabase\.auth\.getSession\(/);
   assert.doesNotMatch(invitePage, /supabase\.auth\.getUser\(/);
+
+  // Geo-block allowlist in both middleware.ts and config/geo-blocks.json
+  const mw = read('middleware.ts');
+  const authAllowBlock = mw.match(/const AUTH_ALWAYS_ALLOW\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(authAllowBlock, 'middleware.ts must declare AUTH_ALWAYS_ALLOW');
+  assert.match(authAllowBlock[1], /'\/club-invite'/);
+  assert.match(authAllowBlock[1], /'\/club-invite\/'/);
+
+  const geoBlocks = JSON.parse(read('config/geo-blocks.json'));
+  assert.ok(geoBlocks.allow_paths.includes('/club-invite'), 'config/geo-blocks.json must allowlist /club-invite');
+  assert.ok(geoBlocks.allow_paths.includes('/club-invite/'), 'config/geo-blocks.json must allowlist /club-invite/');
+
+  // Profile edit auth hydration + login redirect + club welcome banner
+  const profileHandlers = read('src/components/profile-edit/profileHandlers.js');
+  assert.match(profileHandlers, /ensureAuthReady\s*\(\s*supabase\s*\)/);
+
+  const profileEdit = read('pages/hub/profile-edit.js');
+  assert.match(profileEdit, /\/auth\/login\?redirect=\/hub\/profile-edit/);
+  assert.match(profileEdit, /rawWelcome === 'club'/);
+  assert.match(profileEdit, /data-testid="club-welcome-photo-banner"/);
+  const bannerSection = profileEdit.slice(
+    profileEdit.indexOf('club-welcome-photo-banner'),
+    profileEdit.indexOf('Got It', profileEdit.indexOf('club-welcome-photo-banner')) + 20
+  );
+  assert.doesNotMatch(bannerSection, /[\u2014\u2013]/, 'club welcome banner must contain zero em/en dashes');
+
+  // X-Robots-Tag noindex, nofollow for /club-invite/:path*
+  const nextConfig = read('next.config.js');
+  assert.match(
+    nextConfig,
+    /source:\s*'\/club-invite\/:path\*'[\s\S]{0,200}key:\s*'X-Robots-Tag'[\s\S]{0,120}value:\s*'noindex, nofollow'/
+  );
+});
+
+test('callback.js bridgeSignup guard skips commander invite claim during new OAuth signup and runs it on non-bridge sign-in', async () => {
+  const callback = read('pages/auth/callback.js');
+  const start = callback.indexOf('const bridgeSignup =');
+  const end = callback.indexOf('// ── 6.6 Claim the club invite', start);
+  assert.ok(start >= 0 && end > start, 'callback section 6.5 block not found');
+  const snippet = callback.slice(start, end);
+
+  const runSnippet = async ({ isNewSocial, pending }) => {
+    const claimCalls = [];
+    const ctx = {
+      user: { id: 'u-oauth', app_metadata: { signup_profile_details_pending: pending } },
+      router: { query: { signup_profile: isNewSocial ? '1' : undefined } },
+      session: { access_token: 'jwt-oauth' },
+      isNewSocialSignup: () => isNewSocial,
+      redeemPendingSignupCodes: async () => null,
+      redeemGrowthOffers: async () => null,
+      claimPendingCommanderInvite: async (tok) => {
+        claimCalls.push(tok);
+        return { ok: true, profile_edit_url: '/hub/profile-edit?welcome=club' };
+      },
+      Promise,
+    };
+    await vm.runInNewContext(`(async () => { ${snippet}; await commanderInviteDone; })()`, ctx);
+    return claimCalls;
+  };
+
+  assert.deepEqual(await runSnippet({ isNewSocial: true, pending: false }), [], 'new OAuth signup (bridgeSignup=true) must NOT claim prematurely');
+  assert.deepEqual(await runSnippet({ isNewSocial: false, pending: true }), [], 'resumed Step 2 OAuth signup (bridgeSignup=true) must NOT claim prematurely');
+  assert.deepEqual(await runSnippet({ isNewSocial: false, pending: false }), ['jwt-oauth'], 'non-bridge callback must claim pending commander invite');
+});
+
+test('signup.js claim destination helpers route claimed invites to /hub/profile-edit?welcome=club while preserving /hub/verify-phone', () => {
+  const signup = read('pages/auth/signup.js');
+  const start = signup.indexOf('const CLUB_WELCOME_PROFILE_EDIT_PATH');
+  const end = signup.indexOf('// Password policy messages', start);
+  assert.ok(start >= 0 && end > start, 'signup commander destination helpers not found');
+  const helpers = vm.runInNewContext(
+    `${signup.slice(start, end)}; ({ resolveCommanderClaimProfileDest, applyCommanderClaimSocialDest })`,
+    { safePostAuthInvitePath, URL, encodeURIComponent }
+  );
+
+  const okClaim = { ok: true, profile_edit_url: '/hub/profile-edit?welcome=club' };
+  assert.equal(helpers.resolveCommanderClaimProfileDest(okClaim), '/hub/profile-edit?welcome=club');
+  assert.equal(helpers.resolveCommanderClaimProfileDest({ ok: true }), '/hub/profile-edit?welcome=club');
+  assert.equal(helpers.resolveCommanderClaimProfileDest({ ok: false }), null);
+  assert.equal(helpers.resolveCommanderClaimProfileDest(null), null);
+
+  // Verify-phone flow rewrites ?next= from /club-invite/<token> or /hub/training/academy to /hub/profile-edit?welcome=club
+  assert.equal(
+    helpers.applyCommanderClaimSocialDest(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(`/club-invite/${VALID_TOKEN}`)}`, okClaim),
+    '/hub/verify-phone?welcome=1&next=%2Fhub%2Fprofile-edit%3Fwelcome%3Dclub'
+  );
+  assert.equal(
+    helpers.applyCommanderClaimSocialDest('/hub/verify-phone?welcome=1&next=%2Fhub%2Ftraining%2Facademy', okClaim),
+    '/hub/verify-phone?welcome=1&next=%2Fhub%2Fprofile-edit%3Fwelcome%3Dclub'
+  );
+  // Direct social destination routes straight to /hub/profile-edit?welcome=club
+  assert.equal(helpers.applyCommanderClaimSocialDest(`/club-invite/${VALID_TOKEN}`, okClaim), '/hub/profile-edit?welcome=club');
+  assert.equal(helpers.applyCommanderClaimSocialDest('/hub', null), '/hub');
+});
+
+test('login.js claims pending commander invite after sign-in and routes to /hub/profile-edit?welcome=club only when no explicit redirect was provided', async () => {
+  const require = createRequire(import.meta.url);
+  const ts = require('typescript');
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const compiled = ts.transpileModule(read('pages/auth/login.js'), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    fileName: 'login.jsx',
+  }).outputText;
+
+  const runLogin = async ({ query = {}, hasPendingToken = true }) => {
+    const destinations = [];
+    const claimCalls = [];
+    const storage = new Map();
+    const storageApi = {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+    };
+    const module = { exports: {} };
+    const deps = {
+      'next/router': { useRouter: () => ({ query, isReady: true, push: (p) => destinations.push(p), replace: () => {} }) },
+      'next/head': { default: () => null },
+      CinematicIntro: { useSignInOpening: () => ({ beginOpening: async () => {}, cancelOpening() {}, OpeningComponent: null }) },
+      BridgeAuthShell: { default: ({ children }) => React.createElement('main', null, children) },
+      AuthEntryChoices: { default: () => null },
+      clubInvite: { authSwitchHref: (p) => p, isSafeRelativePath: (p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//'), safeClubArenaPath: () => null },
+      'safeRedirect.mjs': { safeRedirectPath: (p, fb) => (typeof p === 'string' && p.startsWith('/') ? p : fb) },
+      commanderMemberInvite: {
+        readPendingCommanderInvite: () => (hasPendingToken ? VALID_TOKEN : null),
+        claimPendingCommanderInvite: async (tok) => {
+          claimCalls.push(tok);
+          return { ok: true, profile_edit_url: '/hub/profile-edit?welcome=club' };
+        },
+        safePostAuthInvitePath,
+      },
+      frontDoorClient: { passFrontDoor: async () => ({ ok: true }), FrontDoorRefusal: class extends Error {} },
+      authUtils: { getAuthUser: async () => null },
+      analytics: { capture: () => {}, identify: () => {}, FunnelEvents: { FIRST_LOGIN: 'first_login' } },
+      phoneWelcome: { shouldOfferPhoneWelcome: () => false },
+      reportSignInDevice: { reportSignInDevice: () => {} },
+      authErrors: { AUTH_ORIGIN_KEY: 'auth_origin', OAUTH_PROVIDERS: ['google', 'facebook'], authErrorMessage: (c) => c, reportAuthError: () => {}, takeAuthErrorDetail: () => null },
+      supabase: {
+        supabase: {
+          auth: {
+            signInWithPassword: async () => ({
+              data: { user: { id: 'u-login', email: 'member@example.com' }, session: { access_token: 'jwt-login-1' } },
+              error: null,
+            }),
+          },
+        },
+      },
+    };
+    vm.runInNewContext(compiled, {
+      module,
+      exports: module.exports,
+      console: { log() {}, warn() {} },
+      setTimeout,
+      clearTimeout,
+      fetch: async () => ({ ok: true, json: async () => ({ mfaEnabled: false }) }),
+      sessionStorage: storageApi,
+      localStorage: storageApi,
+      window: { location: { assign: (p) => destinations.push(p) } },
+      require: (name) => {
+        if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+        return deps[name] || deps[name.split('/').pop()] || {};
+      },
+    });
+    let tree;
+    await act(async () => { tree = create(React.createElement(module.exports.default)); });
+    await act(async () => {
+      tree.root.findByProps({ id: 'login-email' }).props.onChange({ target: { value: 'member@example.com' } });
+      tree.root.findByProps({ id: 'login-password' }).props.onChange({ target: { value: 'ValidPass123!' } });
+    });
+    await act(async () => {
+      await tree.root.findByType('form').props.onSubmit({ preventDefault() {} });
+    });
+    await act(async () => { tree.unmount(); });
+    return { destinations, claimCalls };
+  };
+
+  // No explicit redirect + pending invite -> claims invite and lands on /hub/profile-edit?welcome=club
+  const noRedirect = await runLogin({ query: {}, hasPendingToken: true });
+  assert.deepEqual(noRedirect.claimCalls, ['jwt-login-1']);
+  assert.deepEqual(noRedirect.destinations, ['/hub/profile-edit?welcome=club']);
+
+  // Explicit redirect + pending invite -> claims invite and still honors explicit redirect
+  const withRedirect = await runLogin({ query: { redirect: '/hub/training' }, hasPendingToken: true });
+  assert.deepEqual(withRedirect.claimCalls, ['jwt-login-1']);
+  assert.deepEqual(withRedirect.destinations, ['/hub/training']);
+
+  // No pending invite -> does not call claim and lands on /hub
+  const noPending = await runLogin({ query: {}, hasPendingToken: false });
+  assert.deepEqual(noPending.claimCalls, []);
+  assert.deepEqual(noPending.destinations, ['/hub']);
 });
