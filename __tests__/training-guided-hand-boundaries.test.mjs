@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { flopFrequencyFeedback, FLOP_FREQUENCY_LABELS } from '../src/lib/training/reviewedHandPresentation.mjs';
 import { trainingQuestionReviewUnavailableBody } from '../src/lib/training/questionReviewGate.mjs';
 
 const require = createRequire(import.meta.url);
@@ -51,7 +52,7 @@ function delivery(questions) {
   };
 }
 
-async function mountTrainer(t, { fetch, cachedQuestions = [], online = true } = {}) {
+async function mountTrainer(t, { fetch, cachedQuestions = [], online = true, gameId = 'mtt-001' } = {}) {
   const calls = [];
   const cacheReads = [];
   const activations = [];
@@ -97,7 +98,7 @@ async function mountTrainer(t, { fetch, cachedQuestions = [], online = true } = 
   let trainer;
   let view;
   function Table({ config = INITIAL_CONFIG }) {
-    trainer = useTrainer('mtt-001', 'PIO', 1, config, SESSION);
+    trainer = useTrainer(gameId, 'PIO', 1, config, SESSION);
     if (trainer.currentQuestion) activations.push(trainer.currentQuestion.id);
     return null;
   }
@@ -254,3 +255,49 @@ test('practice cannot invent an answer before the server reveals a reviewed resu
   assert.equal(harness.trainer.currentQuestion._retryCount, undefined);
   assert.match(harness.trainer.transitionError?.message || '', /Reviewed Answer Is Required/);
 });
+
+for (const assigned of [false, true]) {
+  test('cash-002 reveals the signed ' + (assigned ? 'roll target' : 'frequency verdict') + ' independently of EV loss', async t => {
+    const questions = questionsForSession();
+    for (const q of questions) {
+      q.options = ['check', 'bet_170', 'bet_340', 'bet_510'].map(id => ({ id, text: id }));
+      Object.assign(q._gradingContext, { solverEvidenceAvailable: true, rngRolls: { low: 100, high: 1 } });
+    }
+    const harness = await mountTrainer(t, {
+      gameId: 'cash-002',
+      fetch: async (url, body) => {
+        if (url.pathname === '/api/training/batch-preload') return Response.json(delivery(questions));
+        assert.equal(url.pathname, '/api/training/record-question');
+        assert.equal(body.selectedAnswer, 'bet_340');
+        assert.equal(body.rng?.roll, assigned ? 100 : undefined);
+        return Response.json({
+          ...questions[0]._gradingContext, success: true,
+          evidence: {
+            solverVerified: true, isCorrect: assigned, classification: assigned ? 'best' : 'blunder',
+            gradeMode: assigned ? 'rng-adherence' : 'solver-decision',
+            rng: assigned ? { roll: 100, mode: 'low', targetActionId: 'bet_340' } : null,
+            evLossMeasured: true, evLoss: 0,
+          },
+          feedback: {
+            correctAnswer: 'bet_170', solverVerified: true,
+            gtoFrequencies: { check: 0, bet_170: 99.22551, bet_340: 0.77449, bet_510: 0 },
+            explanation: 'This fixture tests a frequency threshold.',
+          },
+        });
+      },
+    });
+    assert.equal(harness.trainer.currentQuestion.frequencyGrade, undefined);
+    await act(async () => { await harness.trainer.submitAnswer('bet_340', assigned ? { rngMode: 'low', rngRoll: 100 } : {}); });
+    const { currentQuestion, moveClassification, evLoss, evLossMeasured } = harness.trainer;
+    assert.equal(moveClassification, assigned ? 'best' : 'blunder');
+    assert.equal(evLossMeasured, true);
+    assert.equal(evLoss, 0);
+    const view = flopFrequencyFeedback('cash-002', currentQuestion);
+    assert.equal(view.heading, assigned ? 'Assigned Roll' : 'Most Frequent');
+    assert.equal(view.target, assigned ? 'bet_340' : 'bet_170');
+    assert.match(view.verdict, assigned ? /Matched the assigned roll/ : /Below the 5% frequency threshold/);
+    assert.equal(flopFrequencyFeedback('cash-003', currentQuestion), null);
+    assert.doesNotMatch(JSON.stringify(Object.values(FLOP_FREQUENCY_LABELS)), /blunder|ev loss/i);
+    assert.equal(currentQuestion.correctAnswer, 'bet_170');
+  });
+}

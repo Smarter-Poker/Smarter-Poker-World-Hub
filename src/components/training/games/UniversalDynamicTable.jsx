@@ -15,6 +15,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
+import { flopFrequencyFeedback } from '../../../lib/training/reviewedHandPresentation.mjs';
 import { gradeStrictRngAction } from '../../../lib/training/wave9Logic.mjs';
 import {
     EXPLOIT_ARCHETYPES,
@@ -1360,6 +1361,7 @@ function TrainingResultPopupModal({
     effectiveCorrectAnswer,
     selectedText,
     correctText,
+    frequencyFeedback,
     coachingText,
     answeredChart,
     evLoss,
@@ -2044,7 +2046,7 @@ function TrainingResultPopupModal({
                                     </div>
                                 </div>
                                 <div className={presentationStyles.resultSummaryCard}>
-                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>Reviewed Answer</div>
+                                    <div style={{ color: '#b4c9db', fontSize: 12, fontWeight: 600 }}>{frequencyFeedback?.heading || 'Reviewed Answer'}</div>
                                     <div style={{
                                         marginTop: 4,
                                         color: '#4be89a',
@@ -2096,6 +2098,12 @@ function TrainingResultPopupModal({
                                     </>
                                 )}
                             </div>
+
+                            {frequencyFeedback && (
+                                <div style={{ color: '#dcebf8', fontSize: 14, lineHeight: 1.4 }}>
+                                    {frequencyFeedback.verdict}.{hasMeasuredEV ? ' EV loss is measured separately.' : ''}
+                                </div>
+                            )}
 
                             {/* TRAIN-FB-COPY-1: One concise takeaway, using the individually reviewed explanation. */}
                             <div
@@ -6388,9 +6396,10 @@ function UniversalDynamicTable({
     // read `correctAnswer` reads this instead, so the chip that says the roll
     // points at Bet 75% and the banner that names the best action can no
     // longer disagree. Off, it is exactly `correctAnswer`.
-    const effectiveCorrectAnswer = (solverFrequencyVerified && rngMode && rngTargetAction)
-        ? rngTargetAction.id
-        : correctAnswer;
+    const frequencyFeedback = showFeedback ? flopFrequencyFeedback(gameId, infoPanelQuestion) : null;
+    const effectiveCorrectAnswer = frequencyFeedback?.target || (
+        (solverFrequencyVerified && rngMode && rngTargetAction) ? rngTargetAction.id : correctAnswer
+    );
 
     // Compute move classification for feedback display
     const computedClassification = useMemo(() => {
@@ -6778,7 +6787,7 @@ function UniversalDynamicTable({
                     : urgentCountdownAnnounce
                         ? urgentCountdownAnnounce
                         : showFeedback
-                            ? `Verdict: ${moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} BB.` : ''}`
+                            ? `Verdict: ${frequencyFeedback?.verdict || moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} BB.` : ''}`
                             : `Hand ${questionNumber} on ${streetLabel}.`}
             </div>
             {/* ═══ THE QUESTION — first element on the page, pinned to the top ═══
@@ -10505,7 +10514,9 @@ function UniversalDynamicTable({
                 const safeCoachingText = rawCoachingCandidate && explanationMatchesScenario(rawCoachingCandidate, fScenario)
                     ? rawCoachingCandidate
                     : '';
-                const coachingText = safeCoachingText || `The best play in this spot is ${correctText}.`;
+                const coachingText = safeCoachingText || (frequencyFeedback
+                    ? `${frequencyFeedback.heading}: ${correctText}.`
+                    : `The best play in this spot is ${correctText}.`);
                 const activeHeroHandNotation = handNotationFromCards(fq?.heroCards || heroCards) || '';
 
                 const studyToolsNode = (
@@ -10700,6 +10711,7 @@ function UniversalDynamicTable({
                         effectiveCorrectAnswer={effectiveCorrectAnswer}
                         selectedText={selectedText}
                         correctText={correctText}
+                        frequencyFeedback={frequencyFeedback}
                         coachingText={coachingText}
                         answeredChart={fScenario.chartGameType ? fScenario : null}
                         evLoss={evLoss}

@@ -2139,6 +2139,15 @@ export default function useGTOTrainer(
           ...publicQuestion,
           ...feedback,
           selectedAnswer: submission.selectedAnswer,
+          // Freeze the acknowledged grading mode. Toggling the study tools
+          // after an answer must not change which action was graded.
+          ...(gameId === 'cash-002' && serverEvidence.solverVerified === true ? {
+            frequencyGrade: {
+              mode: serverEvidence.gradeMode,
+              assignedAction: serverEvidence.rng?.targetActionId ?? null,
+              isCorrect: serverEvidence.isCorrect,
+            },
+          } : {}),
           scenario: revealedScenario,
           _gradingContext: publicQuestion._gradingContext,
           _retryCount: Math.max(Number(publicQuestion?._retryCount) || 0, Number(entry?.retryCountAtSubmit) || 0),
