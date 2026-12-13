@@ -1,3 +1,4 @@
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
 import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { applyDifficultyToQuestion } from '../src/lib/training/difficultyQuestionContract.mjs';
@@ -131,6 +132,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
       reconcileAnswerKey() {},
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/training/pioV31GameIds.mjs': pioGameIds,
     '../../../src/lib/training/cacheContract.mjs': {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,

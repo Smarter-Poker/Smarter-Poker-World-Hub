@@ -913,7 +913,7 @@ test('concept-only dispatch reuses the service account and selects exactly eight
   assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
   assert.ok(config.includes('timeout: verifyConceptsOnly ? 120_000 : 240_000'));
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
-  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/'));
+  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-006: reviewed EV Calculations|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/'));
   assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
@@ -946,7 +946,7 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.ok(concept.includes('[...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId)'));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-001')"));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-003')"));
-  for (const id of ['adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
+  for (const id of ['adv-006', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
     assert.ok(concept.includes(`await verifyConceptRound(page, testInfo, '${id}')`));
   }
   assert.match(concept, /toBe\(source\.correctAnswer\)/);

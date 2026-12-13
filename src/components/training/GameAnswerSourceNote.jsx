@@ -8,7 +8,11 @@ import { getGameAnswerSource } from '../../lib/training/gameAnswerSourceRegistry
  */
 export default function GameAnswerSourceNote({ gameId, showNote = false, align = 'center' }) {
   if (!gameId) return null;
-  const answerSource = gameId === 'adv-013' ? {
+  const answerSource = gameId === 'adv-006' ? {
+    id: 'concepts_only',
+    label: 'Exact Pot Math',
+    startNote: 'Use The Stated Pot, Bet And Equity. These Exercises Teach Arithmetic Without Estimating Hand Strength.',
+  } : gameId === 'adv-013' ? {
     id: 'concepts_only',
     label: 'Exact Card Count',
     startNote: 'Count The Remaining Two-Card Combinations In The Listed Hand Classes. Each Holding Counts Once.',

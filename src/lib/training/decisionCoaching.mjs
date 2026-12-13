@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from './pioV31GameIds.mjs';
 // Solver percentages may be disclosed only after the server grades this decision.
 // A zero is meaningful only when its action is present in a measured distribution.
 export function measuredActionFrequencies(question, verified) {
@@ -85,7 +86,7 @@ export function coachingForServedAnswer(question, verified, mix) {
   if (verified && mix && correct) {
     // This reviewed four-action drill explains both the frequency threshold
     // and the independently measured EV, which can favor different actions.
-    if (question.gameId === 'cash-002' && question.generatorVersion === 'training-pio-v31-question.1'
+    if (isFixedFlopGame(question.gameId) && question.generatorVersion === 'training-pio-v31-question.1'
       && question.sourceClassification === 'SOLVER_EXACT' && question.evData?.actionEVsMeasured === true
       && question.explanation) {
       return { correctAnswerText: answer, explanation: question.explanation, structuredExplanation: null };

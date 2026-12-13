@@ -1,3 +1,4 @@
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -133,6 +134,7 @@ function loadHandler(captured, {
       reconcileAnswerKey() {},
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/training/pioV31GameIds.mjs': pioGameIds,
     '../../../src/lib/training/cacheContract.mjs': {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,

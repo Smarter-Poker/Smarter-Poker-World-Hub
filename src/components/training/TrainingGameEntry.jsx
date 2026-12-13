@@ -61,7 +61,7 @@ export default function TrainingGameEntry({
   const config = GAME_CONFIGS[gameId] || GAME_CONFIGS[hrefGameId] || null;
   const category = game ? Object.values(CATEGORIES).find((c) => c.id === String(game.category).toLowerCase()) : null;
   const difficulty = Math.max(0, Math.min(5, Number(game?.difficulty) || 0));
-  const facts = [
+  const facts = ['adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
     config?.format && { label: 'Table Format', value: config.format },
     config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
   ].filter(Boolean);
@@ -135,8 +135,13 @@ export default function TrainingGameEntry({
           <section className={`sd-panel ${s.panel}`} aria-labelledby="training-game-how">
             <h2 id="training-game-how" className={s.sectionTitle}>How It Works</h2>
             <ol className={s.steps}>
+              {hrefGameId === 'adv-006' ? <>
+                <li><span><strong>Read The Pot.</strong> Start With The Amount Before The Bet. Add The Bet And Your Call.</span></li>
+                <li><span><strong>Check Your Math.</strong> Choose The Break-Even Equity Or Call EV And Review The Calculation.</span></li>
+              </> : <>
               <li><span><strong>Open The Table.</strong> Play Starts Level 1 On The Club Arena Training Table.</span></li>
               <li><span><strong>Make Each Decision.</strong> Every Hand Is Graded With An Explanation Of The Best Line.</span></li>
+              </>}
               <li><span><strong>Climb The Levels.</strong> Pass A Level To Advance To The Next One.</span></li>
             </ol>
           </section>

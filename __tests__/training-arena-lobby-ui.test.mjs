@@ -37,7 +37,7 @@ test('trainingLobbyFilter: enriches all 107 canonical games with coherent Arena-
     assert.ok(meta, `Missing meta for ${game.id}`);
     assert.ok(['DRILLS', 'LABS'].includes(meta.group));
     assert.ok(meta.difficulty >= 1 && meta.difficulty <= 5);
-    if (game.category === 'PSYCHOLOGY' || game.id === 'adv-013') assert.equal(meta.stackBb, null);
+    if (game.category === 'PSYCHOLOGY' || ['adv-006', 'adv-013'].includes(game.id)) assert.equal(meta.stackBb, null);
     else assert.equal(meta.stackBb, meta.preset.stackDepthBb);
     assert.ok(meta.plaqueLabel.length >= 3);
     assert.ok(meta.styleLabel.length >= 3);
@@ -95,7 +95,7 @@ test('poker search understands common spellings and does not match PLO inside ex
     assert.deepEqual(new Set(find(query)), new Set(omaha.map((game) => game.id)));
   }
   const fiveCard = filterAndSortTrainingGames(TRAINING_LIBRARY, { variant: 'plo5' });
-  assert.deepEqual(new Set(fiveCard.map(({ game }) => game.id)), new Set([...omaha, ...TRAINING_LIBRARY.filter(g => g.category === 'CASH' && g.id !== 'cash-002')].map(g => g.id)));
+  assert.deepEqual(new Set(fiveCard.map(({ game }) => game.id)), new Set([...omaha, ...TRAINING_LIBRARY.filter(g => g.category === 'CASH' && !['cash-002', 'cash-021'].includes(g.id))].map(g => g.id)));
   for (const game of TRAINING_LIBRARY) {
     assert.ok(find(game.name).includes(game.id), game.name);
   }

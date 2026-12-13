@@ -34,6 +34,15 @@ ordered slots. Each signed submission determines the visible order without
 changing the ID used to grade the answer. None of these eight banks supplies
 solver action advice.
 
+[EV Calculations](reviews/2026-12-13-ev-calculations.json) adds 60 individually
+reviewed river arithmetic questions. Thirty ask for break-even equity and
+thirty ask for call EV relative to folding with stated equity. The pot is
+given before the opponent bets. The call closes action and rake is zero.
+The independent test settles the winning and losing outcomes in chips for
+each option. There is no solver strategy or estimated equity. The fixed bank
+is shared across unlocked levels, with the requested level bound to grading.
+Run `node --test __tests__/training-ev-arithmetic.test.mjs` to reproduce the checks.
+
 [C-Bet Academy](reviews/2026-12-13-flop.json) adds 35 individually reviewed
 flop decisions from licensed PioSOLVER 3.8.0 on M1. Each question uses one
 distinct six-handed cash board at 80 BB effective on the flop, no rake and

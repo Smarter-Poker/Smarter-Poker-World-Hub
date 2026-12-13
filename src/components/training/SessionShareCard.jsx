@@ -6,6 +6,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
+import { isFixedFlopGame } from '../../lib/training/pioV31GameIds.mjs';
 import React, { useRef, useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FLOP_FREQUENCY_LABELS } from '../../lib/training/reviewedHandPresentation.mjs';
@@ -110,8 +111,8 @@ function generateCardSVG({ gameName, level, gtowScore, totalQuestions, correctCo
 
         <!-- Classification labels -->
         ${classBarSegments.map((s, i) => {
-            const labelX = 40 + (i * (barWidth / 5)) + (barWidth / 10) - (gameId === 'cash-002' ? 14 : 0);
-            const label = gameId === 'cash-002' ? FLOP_FREQUENCY_LABELS[s.key] : s.key.charAt(0).toUpperCase() + s.key.slice(1);
+            const labelX = 40 + (i * (barWidth / 5)) + (barWidth / 10) - (isFixedFlopGame(gameId) ? 14 : 0);
+            const label = isFixedFlopGame(gameId) ? FLOP_FREQUENCY_LABELS[s.key] : s.key.charAt(0).toUpperCase() + s.key.slice(1);
             return `
             <circle cx="${labelX - 30}" cy="${barY + barHeight + 18}" r="4" fill="${s.color}"/>
             <text x="${labelX - 22}" y="${barY + barHeight + 22}" font-family="Inter, sans-serif" font-size="9" font-weight="600" fill="#94a3b8">${label} ${s.count}</text>`;

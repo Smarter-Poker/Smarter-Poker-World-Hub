@@ -62,7 +62,7 @@ export const GAME_CONFIGS = {
     'cash-018': { players: 6, format: '6-Max Cash (SB vs BB)', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // 6-Max Blind vs Blind GTO
     'cash-019': { players: 6, format: '6-Max Cash (Straddle)', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Straddle
     'cash-020': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'SCENARIO' }, // Table selection
-    'cash-021': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Mixed strategies
+    'cash-021': { players: 6, format: '6-Max Cash', stackDepth: '80BB', gameType: 'cash', engine: 'PIO' }, // Mixed strategies
     'cash-022': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Texture reading
     'cash-023': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Equity denial
     'cash-024': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Pot control

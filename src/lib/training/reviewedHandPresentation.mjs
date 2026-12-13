@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from './pioV31GameIds.mjs';
 /**
  * Read only the exact server-delivered hand. Presentation is not grading authority:
  * answer submission and continuation always go through the signed attempt APIs.
@@ -79,7 +80,7 @@ export const FLOP_FREQUENCY_LABELS = Object.freeze({
 
 export function flopFrequencyFeedback(gameId, question) {
   const grade = question?.frequencyGrade;
-  if (gameId !== 'cash-002' || typeof grade?.isCorrect !== 'boolean') return null;
+  if (!isFixedFlopGame(gameId) || typeof grade?.isCorrect !== 'boolean') return null;
   const rng = grade.mode === 'rng-adherence';
   if (!rng && grade.mode !== 'solver-decision') return null;
   const target = rng ? grade.assignedAction : question.correctAnswer;

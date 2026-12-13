@@ -1,3 +1,4 @@
+import { mixedFlopSourceId } from './fixedFlopPractice.mjs';
 /**
  * WHICH VALIDATED PIO SPOTS EACH POSTFLOP CASH GAME SERVES
  * -----------------------------------------------------------------------------
@@ -175,8 +176,10 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-021': Object.freeze({
     title: 'Mixed Strategies',
+    formats: Object.freeze(['cash', 'cash_flop_80']),
     // Multi-sizing or facing-bet decision trees (non-all-in) where frequency mixing occurs.
-    acceptsSpot: (spot) => !spot.villainAllIn && (spot.aggSizingCount >= 2 || spot.facing),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (mixedFlopSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && !spot.villainAllIn && (spot.aggSizingCount >= 2 || spot.facing),
     // The dealt hand itself is played as a mix: no action above 80%, and a
     // second action at least 20% of the time.
     acceptsAnswer: (difficulty) => difficulty.bestFrequency <= 0.8 && difficulty.secondFrequency >= 0.2,
@@ -372,11 +375,6 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   'adv-005': Object.freeze({
     title: 'Frequency Math',
     acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.aggSizingCount >= 2),
-  }),
-  'adv-006': Object.freeze({
-    title: 'EV Calculations',
-    acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.street === 'river'),
-    acceptsAnswer: (difficulty) => difficulty.evGapBb >= 0.3,
   }),
   'adv-008': Object.freeze({
     title: 'Range Advantage',

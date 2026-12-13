@@ -9,6 +9,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
+import { isFixedFlopGame } from '../../lib/training/pioV31GameIds.mjs';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import dynamic from 'next/dynamic';
@@ -403,7 +404,7 @@ function GodModeArenaInner({
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
   const engineType = getEngineType(gameId);
-  const frequencyLabels = gameId === 'cash-002' ? FLOP_FREQUENCY_LABELS : null;
+  const frequencyLabels = isFixedFlopGame(gameId) ? FLOP_FREQUENCY_LABELS : null;
 
   // Resolve every entry path (Hub setup, multi-table, direct Arena, and old
   // saved aliases) once through the same vocabulary before the question hook
@@ -673,7 +674,7 @@ function GodModeArenaInner({
 
         const areas = [];
         if (cc.blunder > 0)
-          areas.push(gameId === 'cash-002'
+          areas.push(isFixedFlopGame(gameId)
             ? `Review ${cc.blunder} decision${cc.blunder === 1 ? '' : 's'} below 1% frequency against a play used at least 80% of the time.`
             : `${cc.blunder} blunder${cc.blunder > 1 ? 's' : ''} - review these hands`);
         if (weakSpots.length > 0) {
@@ -795,7 +796,8 @@ function GodModeArenaInner({
   const adaptiveToastTimerRef = useRef(null);
   const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
-  const isCountingRound = gameId === 'adv-013';
+  const isEvRound = gameId === 'adv-006';
+  const isCountingRound = isEvRound || gameId === 'adv-013';
   const canPracticeCurrentHand = reviewedHandPresentation(currentQuestion).playable;
   const handPracticeEligibilityRef = useRef(canPracticeCurrentHand);
   handPracticeEligibilityRef.current = canPracticeCurrentHand;
@@ -1714,10 +1716,10 @@ function GodModeArenaInner({
           )}
           {isCountingRound ? (
             <section className="sp-arena-review__score sd-panel" style={{ ...styles.scoreHero, marginBottom: 12 }}>
-              <h2 style={{ color: 'var(--sd-white-ink)' }}>Combo Counting</h2>
+              <h2 style={{ color: 'var(--sd-white-ink)' }}>{isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
               <div style={{ ...styles.scoreHeroValue, color: 'var(--sd-ice)' }}>{accuracy}%</div>
-              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} Counts Correct</div>
-              <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>
+              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} {isEvRound ? 'Answers' : 'Counts'} Correct</div>
+              {isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
             </section>
           ) : (
           <>
@@ -4088,7 +4090,7 @@ function GodModeArenaInner({
                 })();
                 if (isCountingRound) {
                   shareResult({
-                    gameTitle: 'Combo Counting',
+                    gameTitle: isEvRound ? 'EV Calculations' : 'Combo Counting',
                     score: accuracy,
                     scoreLabel: 'ACCURACY (%)',
                     subtitle: `Level ${currentLevel} · ${countLabel(effectiveTotalGraded, 'Question')}`,

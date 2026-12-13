@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from '../../../src/lib/training/pioV31GameIds.mjs';
 import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
 import { assertTrainingQuestionReviewed, reviewedCacheLevel, reviewedCacheScope, preferReviewedLevel, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -315,7 +316,7 @@ export function adaptQuestionToVariant(question, requestedVariant, index = 0, ex
     // Source admission stays in the canonical cache/review gates above; this
     // no-op also preserves the identical packet on one-hand recovery.
     if (((question.source === 'PSYCHOLOGY_BANK' && scenario.isPsychology === true)
-        || (question.gameId === 'adv-013' && question.source === 'CURATED_SCENARIO' && scenario.isExactArithmetic === true))
+        || (['adv-006', 'adv-013'].includes(question.gameId) && question.source === 'CURATED_SCENARIO' && scenario.isExactArithmetic === true))
         && question.sourceClassification === 'CURATED' && typeof question._gradingContext?.receipt === 'string'
         && question._gradingContext.solverEvidenceAvailable === false) return question;
     const rawVar = String(requestedVariant || extraOptions?.variant || scenario.variant || '').trim().toLowerCase();
@@ -894,7 +895,7 @@ export default async function handler(req, res) {
                           .select('question_id').eq('user_id', _authUser.id).eq('game_id', gameId);
                       // Older levels and retired revisions must not crowd a returning player's
                       // current authored problems out of the bounded history read.
-                      if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${gameId === 'adv-013' ? 1 : gameLevel}_math_%${mathRevision}`);
+                      if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${['adv-006', 'adv-013'].includes(gameId) ? 1 : gameLevel}_math_%${mathRevision}`);
                       return query.limit(2000);
                   },
                   { label: 'BatchPreload:seen-read' },
@@ -925,13 +926,13 @@ export default async function handler(req, res) {
                       // round that excludes clear decisions ("no-trivial",
                       // "close") draws from this level and every harder one,
                       // or the first levels could never fill it.
-                      const catalogLevelsAtOrAbove = gameId !== 'cash-002' && pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true
+                      const catalogLevelsAtOrAbove = !isFixedFlopGame(gameId) && pioQueryService.getGameConfig(gameId)?.validatedPioCatalog === true
                           && normalizeTrainingHandSelection(handSelection) !== 'all';
                       let query = getSupabase()
                           .from('training_question_cache')
                           .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
                           .eq('game_id', gameId);
-                      query = reviewedCacheScope(query, conceptEngine, gameId === 'cash-002' || (gameId === 'adv-013' && mathRevision) ? 1 : gameLevel, catalogLevelsAtOrAbove)
+                      query = reviewedCacheScope(query, conceptEngine, isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : gameLevel, catalogLevelsAtOrAbove)
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
@@ -1050,7 +1051,7 @@ export default async function handler(req, res) {
                   // even to mental-game questions. They cannot create cards
                   // or a horse-brain requirement on an authored concept.
                   const standalonePsychology = isStandalonePsychologyQuestion(q, declaredCfg);
-                  if (expectedHoleCardCount !== null && !((standalonePsychology || (gameId === 'adv-013' && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
+                  if (expectedHoleCardCount !== null && !((standalonePsychology || (['adv-006', 'adv-013'].includes(gameId) && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
                       // A sealed exact solver question states its own variant
@@ -1504,7 +1505,7 @@ export default async function handler(req, res) {
                       gameId,
                       questionKind,
                       gameType,
-                      level: gameId === 'cash-002' || (gameId === 'adv-013' && original?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
+                      level: isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && original?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
                       generatedAt: original?.generated_at || new Date().toISOString(),
                       id: original?.id || null,
                   });

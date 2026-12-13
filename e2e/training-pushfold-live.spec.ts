@@ -676,6 +676,10 @@ test('psy-001: reviewed Tilt Control concepts save one answer and advance once',
   await verifyConceptRound(page, testInfo, 'psy-001');
 });
 
+test('adv-006: reviewed EV Calculations concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'adv-006');
+});
+
 test('adv-013: reviewed Combo Counting concepts save one answer and advance once', async ({ page }, testInfo) => {
   await verifyConceptRound(page, testInfo, 'adv-013');
 });
@@ -701,7 +705,7 @@ test('psy-015: reviewed Winners Tilt concepts save one answer and advance once',
 });
 
 const conceptSlugs = {
-  'psy-003': 'cooler-cage', 'psy-001': 'tilt-control', 'adv-013': 'combo-counting',
+  'psy-003': 'cooler-cage', 'psy-001': 'tilt-control', 'adv-006': 'ev-calculations', 'adv-013': 'combo-counting',
   'psy-011': 'session-stamina', 'psy-014': 'bankroll-mind', 'psy-015': 'winners-tilt',
   'psy-019': 'autopilot-escape', 'psy-020': 'mind-master',
 } as const;
@@ -756,7 +760,7 @@ async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: keyof 
   });
 
   try {
-    expect(reviewed.size, 'the maintained concept proof must bind every reviewed packet').toBe(gameId === 'adv-013' ? 60 : 30);
+    expect(reviewed.size, 'the maintained concept proof must bind every reviewed packet').toBe(['adv-006','adv-013'].includes(gameId) ? 60 : 30);
     await page.goto(`${arenaPath}?level=1&hands=20&start=1`, { waitUntil: 'domcontentloaded' });
     await assertSignedIn(page, arenaPath);
     const designatedIdentity = await page.evaluate(expectedEmail => {

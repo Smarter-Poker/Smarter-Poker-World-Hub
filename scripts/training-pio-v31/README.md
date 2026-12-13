@@ -134,10 +134,18 @@ or three action Pio node cannot honestly fill; it now accepts the complete
 sealed node and nothing less. Each of these is pinned by a test that fails the
 build if it regresses.
 
-### Fixed-depth C-Bet Academy review
+### Fixed-depth C-Bet Academy and Mixed Strategies review
 
-The source reader recognizes `training.cash.six.srp.80.20261213` for
-`cash-002` only. Recognition gives no question approval. The six seats
+The original input approval for `training.cash.six.srp.80.20261213` remains
+`cash-002` only. A separate protected change to `src/lib/training/fixedFlopPractice.mjs`
+defines an additional read-only purpose for Mixed Strategies (`cash-021`).
+It covers only the listed 34 M1 artifact IDs, checksums and exact new holdings
+from input bundle `7aa9d8b5-37d5-5d99-8c24-453238f68de8`. Two actions must
+each reach 20% and none may exceed 80%, before rounding. The remaining
+board has no qualifying unused mix. Do not re-ingest, alter the producer
+approval, use holdouts or promote a model. Each new question must pass
+independent review and cache qualification before enabling game coverage.
+Recognition gives no question approval. The six seats
 must have distinct recorded starting balances. The two players have 80 BB
 effective after the preflop payments. The solved game starts on the flop
 with authored ranges and zero rake. It makes no equilibrium claim about the
@@ -145,7 +153,7 @@ preflop opens or calls. Only a natural check to the in-position raiser
 at `r:0:c`, with Check and three recorded bets at 25%, 50% and 75% of
 the pot rounded to chips, belongs in the exercise. Keep M2 holdouts out.
 
-For this dedicated lesson, use a different unordered flop on every question
+For these dedicated lessons, use a different unordered flop on every question
 in a round. All other rounds still require distinct starting depths. Every
 question remains subject to the individual review procedure in
 `docs/training/QUESTION-REVIEW.md`. Include the measured stopping

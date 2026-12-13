@@ -1,3 +1,4 @@
+import { buildEvArithmeticQuestion } from '../../src/lib/training/evArithmetic.mjs';
 import { buildComboArithmeticQuestion } from '../../src/lib/training/comboArithmetic.mjs';
 import {
   DISTINCT_MATH_CURRICULUM_SIZE, distinctMathCurriculumSuffix, distinctMathQuestionId,
@@ -9,6 +10,7 @@ import {
 import { formatTrainingQuestionPrompt } from '../../src/lib/training/formatQuestionPrompt.mjs';
 
 const defaultCurricula = new Map([
+  ['adv-006', ['nlh', buildEvArithmeticQuestion]],
   ['adv-013', ['nlh', buildComboArithmeticQuestion]],
   ['cash-005', ['plo4', buildPlo4CashMathDrill]],
   ['cash-016', ['nlh', buildMultiwayPostflopDrill]],

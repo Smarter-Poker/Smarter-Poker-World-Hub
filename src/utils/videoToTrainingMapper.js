@@ -141,7 +141,7 @@ export function findBestGames(videoContext = {}) {
     const scores = new Map(); // gameId → score
 
     for (const rule of KEYWORD_RULES) {
-        const matched = rule.keywords.some(kw => searchText.includes(kw.toLowerCase()));
+        const matched = rule.keywords.some(kw => kw === 'ev' ? /\bev\b/.test(searchText) : searchText.includes(kw.toLowerCase()));
         if (matched) {
             for (const gameId of rule.gameIds) {
                 scores.set(gameId, (scores.get(gameId) || 0) + rule.weight);

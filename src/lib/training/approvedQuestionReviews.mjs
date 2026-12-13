@@ -1,5 +1,5 @@
 // Trusted editorial ledger, maintained through normal protected source review.
-// Seven mental-game banks each have thirty concepts. Combo Counting has sixty arithmetic exercises.
+// Seven mental-game banks each have thirty concepts. Combo Counting and EV Calculations each have sixty arithmetic exercises.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
 // C-Bet Academy covers 35 reviewed, fixed-depth cash flops only.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
@@ -8904,6 +8904,1626 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
         "oopCompatibleAfterCheck": 7.595301471534185
       },
       "policyChecksum": "66db8a08e1e106f1a5587370d445cf1d9b796620d0f6cef646dd019f9d8ee142"
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-0-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_0_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a96937b08c1a5f9141045077f5d2dea75036938bdd2dcf5de40c29fd45b28467",
+    "solutionFingerprint": "a71e947b26b56d0a7fa43820d4fb2043a7da02a7abf97909b42e93225dcf13e5",
+    "sourceFingerprint": "5daaf7518056c77762d16ea70586852cc1fdfd13038613dd34870b737b9b0bb4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_0_ev_math_v3",
+      "rationale": "A full call risks 120 for a net win of 1080. At 7% equity, 7 × 1080 minus 93 × 120 is -3600 per 100 equivalent trials. Only A gives the incremental -36 chips per call relative to folding.",
+      "policyChecksum": "03248e0f3f0b4b5cb420a832a96e30cc51c050320648553dea386d29d524f1c7",
+      "contentChecksum": "2df6191f688d977dd82ac8adbdc863147d7a1944a27aca67ad3fac6f463c7514",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-1-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_1_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "e24d5d86f9a8225949017ac1919ca853367baf5dbdf62b0e8ff21740acc1b024",
+    "solutionFingerprint": "cbe7f27c4de88d6a652154a2329961f9967a12dea543f9120768c8b39c7df12a",
+    "sourceFingerprint": "69103f097026892bab4942ff363eab775bccb87f4c8fb0854c31f204bdf29115",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_1_ev_math_v3",
+      "rationale": "A full call risks 192 for a net win of 1008. At 9% equity, 9 × 1008 minus 91 × 192 is -8400 per 100 equivalent trials. Only B gives the incremental -84 chips per call relative to folding.",
+      "policyChecksum": "01b53b73a5767a36adbda2a37c6d9277b34515707e1c84a906efc17757fe454a",
+      "contentChecksum": "a6f938b5d14c5d5316182971597c4134d137a5f34b1c5336ac369b54e5e609d2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-2-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_2_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "bc059a3cf78918033fa77adc707aad91e13b139d1af3a846bee0f8044c3c7721",
+    "solutionFingerprint": "df9852ed4f0433cf206a9ac293973a2563e984275ac424019d97336a5545ed85",
+    "sourceFingerprint": "14c4ef0a54a9ff12c14ea3b29c8ff98d3816d0c8b92a5c83fd6eac364c6a0ab8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_2_ev_math_v3",
+      "rationale": "A full call risks 52 for a net win of 348. At 20% equity, 20 × 348 minus 80 × 52 is 2800 per 100 equivalent trials. Only A gives the incremental 28 chips per call relative to folding.",
+      "policyChecksum": "93bf9dd0c9e54538dc89ab2b9b141474dc836beaa1e19a05b8c7efd22fa5e5b9",
+      "contentChecksum": "b2e6416b2e12c5356632aa67cc07c5cabc872ec0a8850a4ada8d8aac92fefb57",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-3-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_3_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "2ea9bbb92ee015a25cf915fc8ebe4108f06ac85415637a2dddd9180838837076",
+    "solutionFingerprint": "efb86580bf776f796e98f281549629d34aee4e7d5cd932b4a4736f7a0829275e",
+    "sourceFingerprint": "0a9cc1f734fd0aaf5facd2a323d5e03eaab04a50643f1e1826aa38fe6df28595",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_3_ev_math_v3",
+      "rationale": "A full call risks 288 for a net win of 912. At 24% equity, 24 × 912 minus 76 × 288 is 0 per 100 equivalent trials. Only A balances both sides at 24%.",
+      "policyChecksum": "649c483eae0f132a27c52e06f58e10a31672e139789c76608c9c9dc77b4b8965",
+      "contentChecksum": "23f49356929bca0a07a7e65ab895e9634021cbd6cbd9aee989c2e5b52d1be463",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-4-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_4_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "7d2cb3863071a1e4cc3f9d8f9334dd7b0d8345f02db8b6255141300c9cad5301",
+    "solutionFingerprint": "b31032782b2c669907f08a02ba0185a88cdcb1ea3ae2e9a2dc4d28c01a1a0309",
+    "sourceFingerprint": "835b311a163d0f7b9868079ceb8faba0dfed7bed033474e328564018770e62a0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_4_ev_math_v3",
+      "rationale": "A full call risks 160 for a net win of 340. At 38% equity, 38 × 340 minus 62 × 160 is 3000 per 100 equivalent trials. Only B gives the incremental 30 chips per call relative to folding.",
+      "policyChecksum": "3530c6a88f883790830daf1951666a9fee076e9d3b694ab94a832e03ee2c1cef",
+      "contentChecksum": "1a5d8ba610c37bcdbaace7ded6805b43c4ac494012af0daddcfc7cf9e8395593",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-5-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_5_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "501de116ae0ab49dc8a217dece11134ddfda41d2f9165ca555ab4d76796edf4a",
+    "solutionFingerprint": "f4332b5123fbc811aa0c77b3fda12ecc39cdd28f6717fea41651f22353b22e0b",
+    "sourceFingerprint": "0be3a8a4253798d26f9c4fbde78a44b36ccf7cac02bfa711103db6dbff206ea4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_5_ev_math_v3",
+      "rationale": "A full call risks 140 for a net win of 860. At 18% equity, 18 × 860 minus 82 × 140 is 4000 per 100 equivalent trials. Only B gives the incremental 40 chips per call relative to folding.",
+      "policyChecksum": "aafd725095a6536d6f0605afb4afed059ba0f612ae65bd7912c7c0b20ac666d3",
+      "contentChecksum": "29f5dd2d603788e6e80d3f820ef5293cb1563946c988e62416325f8b47a6de28",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-6-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_6_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "8935fa58e49051fb100e970eaf88b1a5a6a53720157545e60a3e1bc301e45a82",
+    "solutionFingerprint": "c284f89fff9b2d92245855a2f8850abc8d78402521201c9b84eb88abf2969118",
+    "sourceFingerprint": "8c18914e7f78f07276ccf475b95750fef6def4012551e785ae557f6e9a778456",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_6_ev_math_v3",
+      "rationale": "A full call risks 380 for a net win of 620. At 35% equity, 35 × 620 minus 65 × 380 is -3000 per 100 equivalent trials. Only D gives the incremental -30 chips per call relative to folding.",
+      "policyChecksum": "2b3165b884c801691ef00071c321767f01988ae69da154976409dfb6429878c5",
+      "contentChecksum": "8783a6f44121edc99f63d6cf9178047de8c7de3703939934eb73ba6256230db3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-7-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_7_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "53a7874ca093edc7864387ad0a86f4b0df2d26b0d644678e047dd01b90cccb1f",
+    "solutionFingerprint": "68d935c881eee31e52625f352c09ba812e8a0d216ac777b0593283b940f25946",
+    "sourceFingerprint": "d073c3018a1304f4f96378e62456688dc17405568b7913944a59d8a88e27bca3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_7_ev_math_v3",
+      "rationale": "A full call risks 78 for a net win of 122. At 41% equity, 41 × 122 minus 59 × 78 is 400 per 100 equivalent trials. Only C gives the incremental 4 chips per call relative to folding.",
+      "policyChecksum": "d16e77d8b4c32b98e557c96d127320cce5f7e391f76f5e3b5932957f558ff255",
+      "contentChecksum": "f958bfa8eeddb4d1577f702bc2b71d543b1a142074b785acd51135d9418b4aea",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-8-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_8_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "ae551ff40df443195f92208ec92179b2c8a6c0fa0a8a34022019bfca1767bd7d",
+    "solutionFingerprint": "5e7fcccc20e1f55b8f96c035d0eac219ae3403d4ead5d6f561ac8d75dfc7b925",
+    "sourceFingerprint": "877df7d7d7d14cbbd935c078c9e7e980f3394b71e6c0fa9de681797dcae0b2a9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_8_ev_math_v3",
+      "rationale": "A full call risks 330 for a net win of 670. At 33% equity, 33 × 670 minus 67 × 330 is 0 per 100 equivalent trials. Only D balances both sides at 33%.",
+      "policyChecksum": "1b1a95a4a13f08e61652158139508d63a8b3a926cdbb53318c3caaa7351faac7",
+      "contentChecksum": "1bc3d6c90b2b93390f151cb0fcdf6cde5edaddc8024a9f7ae9c504339cda3a21",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-9-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_9_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "9a4e265ca8cce324a7ef068104a184bbd0ead879b5ee431d5651cfaf3937ce1b",
+    "solutionFingerprint": "c134b6a325ac0cdbb128f894d733bed83852fc4624baa64733bc06944abc82e2",
+    "sourceFingerprint": "f4cb57e8f1b2dde56ebeeae426cbf2a77bacf34e17dd5ec13dc43f8528293d91",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_9_ev_math_v3",
+      "rationale": "A full call risks 372 for a net win of 828. At 31% equity, 31 × 828 minus 69 × 372 is 0 per 100 equivalent trials. Only B balances both sides at 31%.",
+      "policyChecksum": "65fb3d3ac08aa47dc8383dd21f3afd0edfdcb81f7e20ba6c427a41f0eb091c4a",
+      "contentChecksum": "8fef4cc9b359a2af8148b34fd594fa884eca937d31f16c53c1ce64d7dc3080fa",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-10-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_10_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "9dfe34a7bdb99a66ff7b2383d75e8f045fbb079c23342ff57b804aeb7c0b81c6",
+    "solutionFingerprint": "30f0d2069e4566a3a2166569a9dc5780a52e47fd196f4edb28340cf3f1d504dc",
+    "sourceFingerprint": "47b5d6149847a08ef314a92fc60305b2f788fa9a869f181ed10baf3f94ca236f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_10_ev_math_v3",
+      "rationale": "A full call risks 180 for a net win of 320. At 38% equity, 38 × 320 minus 62 × 180 is 1000 per 100 equivalent trials. Only B gives the incremental 10 chips per call relative to folding.",
+      "policyChecksum": "2eec395852b5f3f13fed29ac697f95cf4e1c8b559d5c4e23bcf4e742c0a3a744",
+      "contentChecksum": "7b459d3af00f80481eee4ed5ca349b5b397ad60961c496b81bad4fa65ab78acc",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-11-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_11_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6dc985ba114afe46c769788651121562fac5d271648fe5ec6185e1640586e0d8",
+    "solutionFingerprint": "48974496937727ddb6a8adcdf395c3a899a42d32e2a296d3e38cbd9418ac12dd",
+    "sourceFingerprint": "b719203bf9b57306bc2ee7ca56062fa9b948a96f3598c808b5dfcd2b063752b1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_11_ev_math_v3",
+      "rationale": "A full call risks 126 for a net win of 474. At 21% equity, 21 × 474 minus 79 × 126 is 0 per 100 equivalent trials. Only D balances both sides at 21%.",
+      "policyChecksum": "173a74e3ff2a16175229cd395045aabf9a823c687891df544d8cb7eec8bf8313",
+      "contentChecksum": "d785583c9695c98c866af1dd4f0db561e2dc8d65ba6999d31dee40e5ee4844ac",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-12-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_12_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "27edd359840ef4383d8d1e7890dbbda9a16bc3c32d616c1ba23605995027880c",
+    "solutionFingerprint": "8a7590ffd3fb0ddde76fe4173474865f4f5cb9a89f18599c1a24b167f854b1a1",
+    "sourceFingerprint": "8705f242d146100ae0047a86f57cb682193f340dc244af7d9b56e94c585ba4b4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_12_ev_math_v3",
+      "rationale": "A full call risks 390 for a net win of 610. At 39% equity, 39 × 610 minus 61 × 390 is 0 per 100 equivalent trials. Only C balances both sides at 39%.",
+      "policyChecksum": "11caf901b8dfc584f54c6230e02a39e3ecb4b3aab935a6d3e55b04507954549f",
+      "contentChecksum": "34583453651f448387b274bcb662c8402c7b764bd8a6bc630da7f251fe122a0a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-13-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_13_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "c542126c6d2c1af252faf501579d7a854f34ba9aa52aae6f302903058a67b241",
+    "solutionFingerprint": "bec8fb045f76ebf4b62898232a5effa754fcd39c8066d190c24ce5fc64f186f3",
+    "sourceFingerprint": "36e7b1d4b42d9aefae6e402db5b0923682e75cf47f3041646f67374576b7e562",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_13_ev_math_v3",
+      "rationale": "A full call risks 300 for a net win of 700. At 27% equity, 27 × 700 minus 73 × 300 is -3000 per 100 equivalent trials. Only A gives the incremental -30 chips per call relative to folding.",
+      "policyChecksum": "27b390079148324f09121be031f22bb78fcf7a0128cbaae988c1b5be0e27c418",
+      "contentChecksum": "a2f74a3bdfa78cf4514908bb91f083a10a41c5a2569a71d8bf36926fcd900a4e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-14-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_14_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "9e0ef14e830aaf4715f00adaae82c6cab42280b4689ec3f2e85a59dfea213f6a",
+    "solutionFingerprint": "dfa49e2c1d84072030187031b64a1c41cbb0bf49542e08a905c189505376b57b",
+    "sourceFingerprint": "f54e26a3f96509495e57e0bd70b84b168ac4ed91745d6055afd852ca0e9a7e1f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_14_ev_math_v3",
+      "rationale": "A full call risks 396 for a net win of 804. At 26% equity, 26 × 804 minus 74 × 396 is -8400 per 100 equivalent trials. Only D gives the incremental -84 chips per call relative to folding.",
+      "policyChecksum": "0b230edf4b089c97de9604652d7f8b0e23de353ed8119b4d55739d72636bb66b",
+      "contentChecksum": "a8111c1006913a37f92fa0c24734957517aa4d677083243e33606a65aa9732da",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-15-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_15_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "afd200c8c98710a40edf45bd51d3c67bec541af442139b8465f4612ab9251005",
+    "solutionFingerprint": "52c7490ef066bc5322deb0bddfa09d048842ff41102774510dc805ee09aee6e4",
+    "sourceFingerprint": "99171b6be4b5ecbb875c23bfc5029c6315f2b8ad7b2aecefcc3d768a9117f5c2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_15_ev_math_v3",
+      "rationale": "A full call risks 138 for a net win of 462. At 23% equity, 23 × 462 minus 77 × 138 is 0 per 100 equivalent trials. Only D balances both sides at 23%.",
+      "policyChecksum": "d280d83393682410becb0c091fa2b201580428d30a0724c64a15a4e9bb260970",
+      "contentChecksum": "af73bdf17404cad0f03230d9ced0dfadcf82d5013bcd5aa0afc5941414c494da",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-16-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_16_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "bb3fc88dbaa04f9facd6d0343f4fea9d703b47b5265c11ffb532486d25bdc4c1",
+    "solutionFingerprint": "e87469ccd4813f10eb9583027f6063b0c1dc4ccf9d41a267dffdd44a9297aca2",
+    "sourceFingerprint": "586723c71a72b29fb21c87a572e46f405576e74f59a42a0636de4b114dc2b913",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_16_ev_math_v3",
+      "rationale": "A full call risks 444 for a net win of 756. At 37% equity, 37 × 756 minus 63 × 444 is 0 per 100 equivalent trials. Only D balances both sides at 37%.",
+      "policyChecksum": "4c30b2850bb875a9b3059bc429f39cbaf7d291573327b15a88daa59a015d11a0",
+      "contentChecksum": "575299990eecc017001913801da94ccb3ce76e80e0633358b47336ae4edb5ac7",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-17-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_17_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "4ca2f8a7d830e6af2da8cfef6f0a25a6d8cc85498dd43483cc21fdeeb257e3d7",
+    "solutionFingerprint": "81e33b933dbcb09522f1b42750e5a5a212afd5eeba0f77e24696062de2de63cb",
+    "sourceFingerprint": "21c985ab157a88fb06595520001038eb61420266a582313b1a93c44e8209b1fd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_17_ev_math_v3",
+      "rationale": "A full call risks 60 for a net win of 240. At 26% equity, 26 × 240 minus 74 × 60 is 1800 per 100 equivalent trials. Only B gives the incremental 18 chips per call relative to folding.",
+      "policyChecksum": "9d98eef41c58cf0d36cf67b88cfe9da2a9f2d2c3198276aec52b33cf84090df2",
+      "contentChecksum": "0a7f4d81b40a7d15573fc7fefb2b7cab5b63bd745e884609d9c625de369008f3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-18-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_18_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1201c3a4169c92b4b4d4646a74e71805cfc3db18e7712616c3e0e7d378d489ed",
+    "solutionFingerprint": "2f3eb4c6bfb84a9de9b8c44da3ed449d1a465639164aba55a9fa52cf34640369",
+    "sourceFingerprint": "19770c406317a97ea4ad0d2d140270226e41cb53eaccc2a1eebc54f6cb6a0a17",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_18_ev_math_v3",
+      "rationale": "A full call risks 152 for a net win of 648. At 19% equity, 19 × 648 minus 81 × 152 is 0 per 100 equivalent trials. Only B balances both sides at 19%.",
+      "policyChecksum": "76043ffec816291606669c7063154a8cb80c5c9f1e7644c6087301a650bbafc1",
+      "contentChecksum": "df96905a4e55b4b3974bdcdc86e91f64311beb9538a38b87abacab313c5d0e63",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-19-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_19_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "adb6ec0061372b24a6267cb78990c06773735952e97f6cb1cb3b57ea6cdfd568",
+    "solutionFingerprint": "fa1deb916a75fc3206b970d1b607540c693f43e429580aa95e886b35fa42b362",
+    "sourceFingerprint": "db55c049a46f23eef2270a99aa14b045e8ad4a59d502f0a43a6bc9e1afd5716c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_19_ev_math_v3",
+      "rationale": "A full call risks 54 for a net win of 246. At 18% equity, 18 × 246 minus 82 × 54 is 0 per 100 equivalent trials. Only A balances both sides at 18%.",
+      "policyChecksum": "d5977d9391270e459f50a4ad98727c1e1dbad68a8d3349f082dadfcb4f4523ac",
+      "contentChecksum": "96703ce5fc55731177d55c220842aac79f8ec10cb837a1acaecf4aac7f417a89",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-20-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_20_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1890671b271a2e33c5b7fcb78031393b930cbfe8139c36b778c90f66bc87d204",
+    "solutionFingerprint": "7fdcbca9f3e36a44a68f03330c91c5cf9b933fa32cd8e21378b168b27ac9d04a",
+    "sourceFingerprint": "0325bf79610732aa88cddb7a43b5118a6016cb3ac67e9a86ba11a86e660a6cc4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_20_ev_math_v3",
+      "rationale": "A full call risks 204 for a net win of 996. At 13% equity, 13 × 996 minus 87 × 204 is -4800 per 100 equivalent trials. Only C gives the incremental -48 chips per call relative to folding.",
+      "policyChecksum": "e4664873aed5a46373a6475bcc926a1f4c0bf81b64f74180ea3de03f1bbf1f92",
+      "contentChecksum": "9616feb3b8a52595a46f4976c7c717c6fabb70eb3b3e1dd87964470630df4775",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-21-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_21_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "654603f38415f2ff308db3ca0b61fac0c03af6695dd51e87487606481e512ad2",
+    "solutionFingerprint": "fcd819775fbe94dbcc4fae4d12258058a0027ada77482758b122c737e17b4484",
+    "sourceFingerprint": "a5a9bf4ff1d5ebe93bfd6f0b019538709b13766e6b1641877a6da954a9c5e130",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_21_ev_math_v3",
+      "rationale": "A full call risks 250 for a net win of 750. At 27% equity, 27 × 750 minus 73 × 250 is 2000 per 100 equivalent trials. Only B gives the incremental 20 chips per call relative to folding.",
+      "policyChecksum": "4adcc7ab486429686125d864b4754a4ee5d12bbfd2511c5c854fd507997bb587",
+      "contentChecksum": "db0b8d22258a4942ebe0bb1a3d6c838e8b8adaf3db5d58a0c7c4ac3252ae0c23",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-22-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_22_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "c0306df4581b893a86af7b7985c3ebe36d276f01d8cd3f23475da3d9dcda11ae",
+    "solutionFingerprint": "7bc6bad2d8a3e4f3cf0b5f0d312ca57f60e922087ddb33a460c51b40bbbcdb8e",
+    "sourceFingerprint": "684b67bb513f516cb3c8951037961667ebf4b7c59383df7d94cbf2b1d38d25b2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_22_ev_math_v3",
+      "rationale": "A full call risks 26 for a net win of 174. At 13% equity, 13 × 174 minus 87 × 26 is 0 per 100 equivalent trials. Only B balances both sides at 13%.",
+      "policyChecksum": "5e8139ce57595aae103eee906ba32ceeb8c60325e0deba0087445e76c0d380ca",
+      "contentChecksum": "aebfc2ebff23351e3ec83ca11624ae015c11289390d95a21594e5f1e4c9d0690",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-23-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_23_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "3b243f37b387267715bc600a91f8c1fcb45d54e0b3e3a22cda90355a379e8d5a",
+    "solutionFingerprint": "7cf54134fce163504982ed0b4ca73868dab54d6386e35e78f9c1fadfe6858388",
+    "sourceFingerprint": "a8b6929c8da6d8f3378dd90f8f422ac99283d6c533c22c510918cc6fc3c9650d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_23_ev_math_v3",
+      "rationale": "A full call risks 90 for a net win of 210. At 30% equity, 30 × 210 minus 70 × 90 is 0 per 100 equivalent trials. Only B balances both sides at 30%.",
+      "policyChecksum": "b040083d4d92c8eb8f684197e4b6534d3e7cceaa12942081a5cf126c054fd3f3",
+      "contentChecksum": "a1e494256dd640294bbf8ce2dfc2ec05a0fc6ee7c0053832acbdbbdb3499bea4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-24-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_24_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "76a5c0cb11f71f71eebc7786f0d630a26247560e9f1ec83d618e2da76f816ca7",
+    "solutionFingerprint": "9942491d10a5a09d01f04b85dbae1ca3f6161dc661e1b47320ebc824bbd76995",
+    "sourceFingerprint": "1833a1259148d8034d7fa749d83ccbabb4a4e356e575e81fb415d64347f5cf87",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_24_ev_math_v3",
+      "rationale": "A full call risks 92 for a net win of 308. At 15% equity, 15 × 308 minus 85 × 92 is -3200 per 100 equivalent trials. Only A gives the incremental -32 chips per call relative to folding.",
+      "policyChecksum": "632a4ce31b68d334a3799975a6b71dff2fd9612140220b49fdb1406e0bdd8537",
+      "contentChecksum": "ca27751d2a6a486b66dc0483d6b08c7d98a5de09f5268f88ef10e78fc38cee8b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-25-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_25_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "8099d6cacda57cc16cc40255ad8b824d3a99d620b3dffc649de2e7da10230ddb",
+    "solutionFingerprint": "b14c05378456f4661e30704534b89ebb6ebe20ac082625fce89028c946224fd5",
+    "sourceFingerprint": "63bda00fd70a792c8f0a575875db57c82d5524822e9baa9beb50f7407d51c287",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_25_ev_math_v3",
+      "rationale": "A full call risks 66 for a net win of 534. At 11% equity, 11 × 534 minus 89 × 66 is 0 per 100 equivalent trials. Only A balances both sides at 11%.",
+      "policyChecksum": "065cd7ba67b150ab9f7fdd7d4238a0852b09bf3f54b928f84dc5205ab5667b3a",
+      "contentChecksum": "0ff07726569ad28d5e7db142b80c00484b55d1e113110b015f6e00e3fce63fad",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-26-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_26_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a50b529d13e2733f5c0dd315c1c6cef48c5920ec660379e1deb4099d78e8ee3a",
+    "solutionFingerprint": "6f24a92ae88735dc8ed06aa97bc1bdbde7b0ebb9bdc7eaf35c5898c16fbfedec",
+    "sourceFingerprint": "1d83a297938f664a396b0fee03c68f282964614cecb2ae7af0875b44384c8829",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_26_ev_math_v3",
+      "rationale": "A full call risks 96 for a net win of 704. At 12% equity, 12 × 704 minus 88 × 96 is 0 per 100 equivalent trials. Only C balances both sides at 12%.",
+      "policyChecksum": "98cc39c77b0f4cb9b7631bb8a0994f6b010d5b1296f3b331d98e8affcbbf6d4b",
+      "contentChecksum": "916bb7381f04b7a664ba578b5af5ef2729dc28f456ec308ad02c16793db15dee",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-27-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_27_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a8c0164b32c213f9206a8c64c8cd176c4e1894aa41cd3bf7ce92e33aaf8a85fd",
+    "solutionFingerprint": "03e65c54cfac1143af278a84f5b89a10e9002ca3bfcdda8b9a321c691a7d8c5d",
+    "sourceFingerprint": "749ab559c8ec5c08c06a8e6a19762a18236aa6dd9f591b6a9d1c10e91b40ca8c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_27_ev_math_v3",
+      "rationale": "A full call risks 56 for a net win of 344. At 14% equity, 14 × 344 minus 86 × 56 is 0 per 100 equivalent trials. Only D balances both sides at 14%.",
+      "policyChecksum": "c030dcf08fe6dc334ef1995363c3d0222b1c16731a14036459c9ad08e0ef9f33",
+      "contentChecksum": "cfb36c4d97bc3edb763f88bfcee00fa19f1d820eeed7fb0b0bcc49764784421b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-28-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_28_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "bc930319c75f44194697d423236024d99c46225a1f55bee21d60a75a8b5ce2cb",
+    "solutionFingerprint": "2273d5abd3789077e79e6e7c1bcf2a9a03d1393428cc6cf0e61bb687758fc1b5",
+    "sourceFingerprint": "ffb8a2cf72412b0f451bd1fe8a634105db6042d1f4fafe76f461b58f00732453",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_28_ev_math_v3",
+      "rationale": "A full call risks 320 for a net win of 680. At 32% equity, 32 × 680 minus 68 × 320 is 0 per 100 equivalent trials. Only A balances both sides at 32%.",
+      "policyChecksum": "9a1308857c1b98319bebc488a964e9677623434ea52d7e2ee07de506602f5494",
+      "contentChecksum": "b2a55bc141cdc07e558efe1dbe535d851f0f9d2c5ea4cdffd5bc18e3d50b538c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-29-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_29_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "af6f0a3866d02f106e605a38134937c39d4f2a9848c6585e932d6e0c1c1d2964",
+    "solutionFingerprint": "aba0df53b1c51c1eb9a8f1974e0cbeeb5147ba174c8a5cd9502cc6eb65be1218",
+    "sourceFingerprint": "3f5ca280bf1dda8fddfae2bde7063574398d94d64a49b6215bb7157cce065365",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_29_ev_math_v3",
+      "rationale": "A full call risks 180 for a net win of 1020. At 20% equity, 20 × 1020 minus 80 × 180 is 6000 per 100 equivalent trials. Only D gives the incremental 60 chips per call relative to folding.",
+      "policyChecksum": "701fe7503d0961c7f1a572fa96bfc4ec212f784f179e9e89538cf290ce55f90e",
+      "contentChecksum": "41c7e763eb67aacfb23d39749885f9efba7c2e28e8bc1b5b642155367686a9c5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-30-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_30_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "547c0b9d9afb70a1399afce864eea38f0fdc4f55397584837436017dd72c05ec",
+    "solutionFingerprint": "781c1a15559240dc11ca4d58a426fa51ecd8c09674cd6c7bc6996db1665f4ea2",
+    "sourceFingerprint": "9a1e8debc3ec95a10225e63b63b1e4cb820083d78c3b7f6f9a818ca5a9037305",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_30_ev_math_v3",
+      "rationale": "A full call risks 125 for a net win of 375. At 25% equity, 25 × 375 minus 75 × 125 is 0 per 100 equivalent trials. Only A balances both sides at 25%.",
+      "policyChecksum": "9244124c313858fd6280aadbdd212e940e2c541f29ba777bc3c5fbdb461086c9",
+      "contentChecksum": "1d3b619bdb023bafcb8ccf72358e393dfd3bf9140ba0d2065824d2633a3616c1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-31-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_31_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a031b2a7bd343c2dd4372b8b01bbfe3bfa50f958770eb3d12bdac8ffd3182830",
+    "solutionFingerprint": "50fcd5c2b1e6562ce1ae62ced1f35c687919c70b6bafb226091db7964db7ca12",
+    "sourceFingerprint": "8d83f28dfc200fd82e1302087c4edb3f0e7c56dc2016fa60801383a8180914f4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_31_ev_math_v3",
+      "rationale": "A full call risks 20 for a net win of 180. At 10% equity, 10 × 180 minus 90 × 20 is 0 per 100 equivalent trials. Only C balances both sides at 10%.",
+      "policyChecksum": "0a188d3cc1289faec2e317a7145b22e78ef9d5d42039aecba24c570fba1398fa",
+      "contentChecksum": "bc5231ab3b980e63d84aeb563f22cac6f24f4a9fa2599e800646e6475e8a6df5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-32-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_32_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "dd7b23eddd205710dd6444069b9350a75932d001cdd280058cef1453e11b1b98",
+    "solutionFingerprint": "1f0168a574132e51e2f9900a17456d8bbd1ccde2588be80ab57bbd26660144c0",
+    "sourceFingerprint": "9b8e7e25560752bf560b0663c27c578ce732173abf1c86a5cdaa0a0ba0dfb755",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_32_ev_math_v3",
+      "rationale": "A full call risks 51 for a net win of 249. At 17% equity, 17 × 249 minus 83 × 51 is 0 per 100 equivalent trials. Only B balances both sides at 17%.",
+      "policyChecksum": "0caab3cf0fdbb5897ef8d27c56610138944a8092749f97e86bbc01ff65874781",
+      "contentChecksum": "cc493cb95c283d387217dcab99bbaa251e766d29c58bcfa1c3dc12f965d7bcd3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-33-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_33_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "afcd0faca8b767f4e7e9772f05d6444dcfa699bf28f7a4dceec9e699ee125b4a",
+    "solutionFingerprint": "557d32291a969e20def716ca5cbda7f9540351de35c001e7400427d144e33cfb",
+    "sourceFingerprint": "7450612a84f7addcab803ff2599fe543a602c2996a128fec15c937bc96fae95f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_33_ev_math_v3",
+      "rationale": "A full call risks 350 for a net win of 650. At 35% equity, 35 × 650 minus 65 × 350 is 0 per 100 equivalent trials. Only B balances both sides at 35%.",
+      "policyChecksum": "131c12c416a79e9cbe63c5def07509a50fdf7254937137c967375f0b275ce9c4",
+      "contentChecksum": "60a27e8bc25b8d0a4be7ff6409aa059aaa9c03d1d6cd0a7baec047b923b0b481",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-34-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_34_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a137553a1e66f1efae66ea5d6c5b80f3fa7f339d9bf2b1ae90280783a289c8fe",
+    "solutionFingerprint": "ad1195f7eb87449d06b6a4241aa7322d84c37ec215f20a79386a6e3624e4f82c",
+    "sourceFingerprint": "4ef02845c91c738ed56e9bb8932df1d38ffc7c992a56416b98ac587e7356375e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_34_ev_math_v3",
+      "rationale": "A full call risks 222 for a net win of 378. At 44% equity, 44 × 378 minus 56 × 222 is 4200 per 100 equivalent trials. Only C gives the incremental 42 chips per call relative to folding.",
+      "policyChecksum": "7b524bd1d207a0f7f5e0b1898a82f018c4a387ee6a12edfbaf122c65f83d4a5d",
+      "contentChecksum": "b4568fdcb8aedc48ac66da757037a397a38e436f756606630d2c9f94895d0ed8",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-35-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_35_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1b2278af01cc943c9a155cf8d78d364bfc5a6a0261f447062c03e04a8b2392f1",
+    "solutionFingerprint": "83d601ca40dfb680bca60021e24b5c55d39725198c19e6456acc65f5af240e35",
+    "sourceFingerprint": "1b11435cd89aadbb2634812c5f3f2b9e9339d639d228c67b55e1b00c2dcfcfd9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_35_ev_math_v3",
+      "rationale": "A full call risks 190 for a net win of 810. At 15% equity, 15 × 810 minus 85 × 190 is -4000 per 100 equivalent trials. Only D gives the incremental -40 chips per call relative to folding.",
+      "policyChecksum": "a2149fdd8d79df5f9daeb6ba68b985a6aada25e41a930b342420778ef332297e",
+      "contentChecksum": "e807d6ddca5906b9a79db1fbb98f6cee258ee328bb7f3f3a1f99fc5884152b77",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-36-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_36_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "bf67d0961a069009151cb2a401f65a86135f23130e0d64af4babff8ceae417a9",
+    "solutionFingerprint": "aaede28a6585e181718fce226351d5289838fe3a51f6623bbe91dcc4004f8160",
+    "sourceFingerprint": "0a9b6336beac69400302deb9dd7c8383dbbf0d3a239cd38e67153a26fec2f789",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_36_ev_math_v3",
+      "rationale": "A full call risks 160 for a net win of 640. At 20% equity, 20 × 640 minus 80 × 160 is 0 per 100 equivalent trials. Only C balances both sides at 20%.",
+      "policyChecksum": "9fcf15eda7bb977e05a84a84b596a9fa221557e3b675edd818d4cd4d17a2670e",
+      "contentChecksum": "ace5896a59c8fd676fa52a722858d81cc175f4edb6ba2b10130f39cdf140e14d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-37-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_37_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "db019d589f3680411983400f46d67d496faba9c6609c6413c55e927f1f73fd1f",
+    "solutionFingerprint": "df97ae33874c286f64b30bb2ae1195a524c0eb5d26277cf86ec931f25cfd08d0",
+    "sourceFingerprint": "5976f77fe83fac481360cc515c24186acc0c6df433aa11ee05d35355594c2250",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_37_ev_math_v3",
+      "rationale": "A full call risks 36 for a net win of 164. At 20% equity, 20 × 164 minus 80 × 36 is 400 per 100 equivalent trials. Only D gives the incremental 4 chips per call relative to folding.",
+      "policyChecksum": "1ac1b2a332ed9722e16ea758985e46afdc1c7bf0b3e082ade4a68a1b0c85d181",
+      "contentChecksum": "323c0216c93c1e47bb0250337ab18d90277a11c6f0e917617a9c04fe31d6520c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-38-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_38_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6424c89437bf53ec5a44fd430cab6fb4b1ad995b32859c99827bf0ea6e994726",
+    "solutionFingerprint": "fe43a547f93830d8baf3100c2d0c477c135123eb3906e79b3f5866baf08b9097",
+    "sourceFingerprint": "7d13042b8779280cda56b91d2005153f52d4239b5c14e0d98348bd94634db07f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_38_ev_math_v3",
+      "rationale": "A full call risks 120 for a net win of 380. At 24% equity, 24 × 380 minus 76 × 120 is 0 per 100 equivalent trials. Only D gives the incremental 0 chips per call relative to folding.",
+      "policyChecksum": "c50a7b72d862b0427d4d958a8e38f69c916b529daebad9d55cdf85ea7f20eaad",
+      "contentChecksum": "15389ccf46d4575d01d5885c1cc1a524ffee6fe2851375d1bf2ea71f639855a9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-39-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_39_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "83f7b90ff987b3dfd39aaa0273a804bf4582288727d633e59ac0e4252284b5a9",
+    "solutionFingerprint": "a2b41a6daa3a219a8506c2aaeb64948a24f66b472f530c5a80175054328716f2",
+    "sourceFingerprint": "ce23b7b9cb8d3db88b40855ba0ee652d23617f5f908ce46ea7ab2009226268cf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_39_ev_math_v3",
+      "rationale": "A full call risks 144 for a net win of 256. At 36% equity, 36 × 256 minus 64 × 144 is 0 per 100 equivalent trials. Only C balances both sides at 36%.",
+      "policyChecksum": "8daa89e1abcb490cd05b0338a54438ad05d961ca1d4569e2fbb2d1dc013a321d",
+      "contentChecksum": "ea5b350fa38bbdd58145a0746ab21877836b8dc2aa872196dbe1935357634bef",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-40-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_40_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "7fb4b9e61f30847eb9f2c0366a3727aa727845879872562397b733170ab3c5d0",
+    "solutionFingerprint": "977644cfb16e96dc510b0f720325161bb4aa99f9725d29f67c0d4ec421f823d4",
+    "sourceFingerprint": "661ce19ca1a68348906243ead227597e6644ba537a4153801f2f49269378be17",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_40_ev_math_v3",
+      "rationale": "A full call risks 408 for a net win of 792. At 34% equity, 34 × 792 minus 66 × 408 is 0 per 100 equivalent trials. Only A balances both sides at 34%.",
+      "policyChecksum": "5b7068eaf6d219777244c53851e849113e53e96fd1ff0a31cc73a9687e905b24",
+      "contentChecksum": "4e6087f1415d243b6372c56955b3de6ff2136c72703d3527e3b3f02077cdb896",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-41-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_41_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "337aea0efd517f60150ac5f2a4aa28899b9d37a75ba321fbe588c7707bac609d",
+    "solutionFingerprint": "be29331997e738a87bc6a76b6148c776ffce321491b21d0a5343a1993f5328b9",
+    "sourceFingerprint": "78056e7ff1601d2e9eafe1c582322be84dee72c4db5a4880cd5c33de2a27ee57",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_41_ev_math_v3",
+      "rationale": "A full call risks 224 for a net win of 576. At 24% equity, 24 × 576 minus 76 × 224 is -3200 per 100 equivalent trials. Only A gives the incremental -32 chips per call relative to folding.",
+      "policyChecksum": "bd053c8170a6201d8aa0741d72cb48af0cc33cee6dc8c02c0774e68eefdbb95e",
+      "contentChecksum": "f84e0ba8eb97e942de02f7d22ddbcc0d6144c73ecf960a2f20485de4529343fa",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-42-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_42_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6c0c06ea35221a419bdaa51dc77b84d3ed5f7cd3d71494d3dbaefd8d0f981537",
+    "solutionFingerprint": "c5b94bbf381187c1ab0bd793cdbbdc5e9ceffe2c07f26c6533021dbf873668ee",
+    "sourceFingerprint": "f390e9df9578dc2dc5e679f906ca0feb6413b08436b7e6b7bc6436657c24016c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_42_ev_math_v3",
+      "rationale": "A full call risks 24 for a net win of 176. At 9% equity, 9 × 176 minus 91 × 24 is -600 per 100 equivalent trials. Only C gives the incremental -6 chips per call relative to folding.",
+      "policyChecksum": "09bb01462250bace5f08db2246a246cac57b330cbc97b8a6a53059bfdcdc7a76",
+      "contentChecksum": "d523378a00dd103e80a542c87934a1730c49c140316f2478b257ff4544ae3186",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-43-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_43_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "aa78bf85d247291f6b9c32c0232fddc5b1dc0116ad2fbf90a865601d1ea03ce5",
+    "solutionFingerprint": "0e1e898f70f3164881c7e805b1dbad20a6404c8c175b84b05351ade5294ce335",
+    "sourceFingerprint": "099db0490d369ed50d5564e7997695150a067d7f99a3cb0eab0f594a88cf3e69",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_43_ev_math_v3",
+      "rationale": "A full call risks 208 for a net win of 592. At 26% equity, 26 × 592 minus 74 × 208 is 0 per 100 equivalent trials. Only D balances both sides at 26%.",
+      "policyChecksum": "36e933451fc4da8f6b08ccdd7fe5c93864a0347f7d7c34e24a6851169997f5b5",
+      "contentChecksum": "5ee55208ef7fc7abd362459409e5454c45519bcca5fbec68035a6310fdac84e3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-44-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_44_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "e86023642bbd85dbd055ff0d8284f215ce2992acf264b96921a5fe91cc6c8644",
+    "solutionFingerprint": "e62c177dd7bace5b9a364e297986d8cde38e986fd1138752946f1da79c5d0060",
+    "sourceFingerprint": "5d0eeb6efc9172ae102651fef577898dbfbc683e0165706d7065d7daa317f717",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_44_ev_math_v3",
+      "rationale": "A full call risks 162 for a net win of 438. At 21% equity, 21 × 438 minus 79 × 162 is -3600 per 100 equivalent trials. Only D gives the incremental -36 chips per call relative to folding.",
+      "policyChecksum": "1a83eca2fbd8aa75af444b5e7665905cd2fbcad59801b9fe5dc343af577190be",
+      "contentChecksum": "fd97f82059097035402656aa9c52396dc40bccf0031380007dd64d08e255ddab",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-45-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_45_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "55694a9650ad45794417300c6cb5fc92c2de20b1b1adcdc84ab14fd1ce791531",
+    "solutionFingerprint": "50bd4e4bbc9866a33963b59b4092e06fcab1656a190679ebc095946ceda154c6",
+    "sourceFingerprint": "d8aa6f3ea0c8883ca91cbf9df6eec35fdda9c8a20925d7f2230864e5dc8f0d6a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_45_ev_math_v3",
+      "rationale": "A full call risks 176 for a net win of 624. At 27% equity, 27 × 624 minus 73 × 176 is 4000 per 100 equivalent trials. Only C gives the incremental 40 chips per call relative to folding.",
+      "policyChecksum": "b2e9f0e5792dc5e74f479eda3f5ad339abb1405c9af28ebb0ebc134f79178d37",
+      "contentChecksum": "a2a126ad0022a916647c8aa1cf8cc0ea2c1b04448e31464d0c1103d9eb937194",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-46-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_46_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "ecb6f2f273f07339abc33936a86d1e5827c6192571aa5778b3130ea0346fe287",
+    "solutionFingerprint": "618275de8ae1df372e3783858fe352a778c983b1211f98c4dfd99cffd3b1502b",
+    "sourceFingerprint": "57ed49c0bb34b4154792200dec39376a3666f62b90a8a5f852068f43b42ba564",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_46_ev_math_v3",
+      "rationale": "A full call risks 58 for a net win of 142. At 26% equity, 26 × 142 minus 74 × 58 is -600 per 100 equivalent trials. Only C gives the incremental -6 chips per call relative to folding.",
+      "policyChecksum": "10df2eae4bb8f608a100a898e89bdf281cb325833368677d9fe84a80a1e8d010",
+      "contentChecksum": "7c7c5eee2829f64d519867939eef45939727a9fb86bf8bbd77d318aed385cecf",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-47-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_47_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a915a3e961ae776858e02479a083e3f2a9d0835c8f36a09da84578d363557b93",
+    "solutionFingerprint": "16fb6957c36fb5b95169624195ec25d3afd58e3fbecf6d2941cd33cc9c876b05",
+    "sourceFingerprint": "5eac9c786e32249d0e339ebfc8f1d4c07e1054e55100f08903ee255575c2a10b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_47_ev_math_v3",
+      "rationale": "A full call risks 64 for a net win of 336. At 16% equity, 16 × 336 minus 84 × 64 is 0 per 100 equivalent trials. Only A balances both sides at 16%.",
+      "policyChecksum": "64c6285c6bca99df7e9a1bfe11b585fc884104666d6bd13970316aa5d259b536",
+      "contentChecksum": "e17e2ac47ff9d34aa6a719b2e1954b57805ee3f4fd35abf0bf3af2b30076882c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-48-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_48_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "fa745be15be2de40b0dea9d13f2169fd322226424eca8d90b27f0d8852f330e9",
+    "solutionFingerprint": "dc1bc8a8ae02b2164d7d3e56998ac419b1ea17fd0afae0585cfbe5ee41afe910",
+    "sourceFingerprint": "88eab91b039957344c2183f9e6322385c03a53d713c3db32be59d718006bed3b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_48_ev_math_v3",
+      "rationale": "A full call risks 33 for a net win of 267. At 15% equity, 15 × 267 minus 85 × 33 is 1200 per 100 equivalent trials. Only D gives the incremental 12 chips per call relative to folding.",
+      "policyChecksum": "9649851a93eae2c48be57b48c48bef94e8c732e39e6bc0dda0af4a6720ddc62c",
+      "contentChecksum": "9a52b3cdfb574e9044ac4a4e646333b42d175daaa9cd1181de972e82a91d1308",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-49-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_49_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "c5bb131a8d6b25f2899f3cf1b502ef4407a1c33e93c3a52de83d36fe8b34ac59",
+    "solutionFingerprint": "a93c7e7c4d94b3bfcaba871e9e7ee49f9263d519e62cc86cd0c22798c58d2191",
+    "sourceFingerprint": "10677b89dcce22c7cb1e520b29ff180034d8916a90480f01fc23db2fcfdf8385",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_49_ev_math_v3",
+      "rationale": "A full call risks 190 for a net win of 310. At 38% equity, 38 × 310 minus 62 × 190 is 0 per 100 equivalent trials. Only B balances both sides at 38%.",
+      "policyChecksum": "42789336bfbb4505716f9eab28d4aabcd06333d24e7a79046c98fab553959d5d",
+      "contentChecksum": "9f006885a030c3a02fa4f43ff46e39c67b6fff5c82dfbf6ba5008473a5a0abac",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-50-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_50_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a7e10fc57afd1c56af4ad3793db7838b97bb2dae92711fd4477e81ca73f5a566",
+    "solutionFingerprint": "fbd98b8414dec3f50aca6c303dff65450f7b2356d6c9c177b226ecfe06945d05",
+    "sourceFingerprint": "13ea3ed12b4c48274d501cbd0ce153f065f8a53fd5801b104f8a27770c9bb439",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_50_ev_math_v3",
+      "rationale": "A full call risks 348 for a net win of 852. At 29% equity, 29 × 852 minus 71 × 348 is 0 per 100 equivalent trials. Only B balances both sides at 29%.",
+      "policyChecksum": "6152015210d46efd39b707df8b8635d0142c82f414112446ed5b11bb19ad48ee",
+      "contentChecksum": "c2831cdd5228d03f80f77430ec412048b7a15d15256db4325e7f68d60b2a28a6",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-51-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_51_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "8f713a7b95626207c37301353883bac5e482f480a61c7d793202801ca19eff33",
+    "solutionFingerprint": "ec81d6414566275a827719a96d003c9228d740a253655f9ae8bb53856b9d3706",
+    "sourceFingerprint": "77048068493f26368a05a805b0488a54e8f695e034ce280a7f3f160c9fea9de7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_51_ev_math_v3",
+      "rationale": "A full call risks 168 for a net win of 432. At 28% equity, 28 × 432 minus 72 × 168 is 0 per 100 equivalent trials. Only D balances both sides at 28%.",
+      "policyChecksum": "efa2f5c7dafcc1fc7b9195392ab07395bf6579bb1b1415b3aba5b6d499e6ec9f",
+      "contentChecksum": "bee9d0d5ab2a9c1ea223b109a2857d0667b3ed79eba7582a362c7e85963785e1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-52-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_52_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "f2a5194eb75e3acc84dfbb42930d5b7ca741a29673ba174a356a73fe3d24687c",
+    "solutionFingerprint": "edf989f4b1a89db53950b236a955e388fff86923771f4439ccd75abb379351e0",
+    "sourceFingerprint": "a653a011a6975ab78dee481f78d902f4e423a7351980044cb32cb52b04798b67",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_52_ev_math_v3",
+      "rationale": "A full call risks 156 for a net win of 444. At 22% equity, 22 × 444 minus 78 × 156 is -2400 per 100 equivalent trials. Only A gives the incremental -24 chips per call relative to folding.",
+      "policyChecksum": "69008edfe4d636875115d8d6b7e0d076391dbdf5e1e719f53ab0dab2eb70fa07",
+      "contentChecksum": "aa2a9b9bac3d5d5f74c236436a076fd54676b4ee08661336cd5c46d0e5c0ca99",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-53-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_53_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "e457541821f1e33d024a4e574c7cbee0e77c20083aec94c828683c49d10c851e",
+    "solutionFingerprint": "8b255f20ebd751f9c451b5a5958fdfda45165d238193ff2a30f9a99a41742cac",
+    "sourceFingerprint": "a060b795adc3b4738cc791859976beba8d2e6d3a21f78b81f370d98cbac2cc77",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_53_ev_math_v3",
+      "rationale": "A full call risks 75 for a net win of 425. At 15% equity, 15 × 425 minus 85 × 75 is 0 per 100 equivalent trials. Only C balances both sides at 15%.",
+      "policyChecksum": "2e40373d257d8170f830426506d17ed3ac530daee1be076ac840a3a32f2f4faf",
+      "contentChecksum": "2e37234af438b7e1259884aa189230028190e28ffc27cbcd7d1cc64d402cbb5d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-54-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_54_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "c324252553c2a585a689084ed1caa486304ad040cdaad68926e3b91c5aeefdd6",
+    "solutionFingerprint": "cd33ece7b40c4122cad728ffb5fa24be539260f34741411c55afaf39f48b493c",
+    "sourceFingerprint": "49568ca2f34080b8b847fa554a0ebfa47ddd410f8f5e76026b0e5bacb7fd261f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_54_ev_math_v3",
+      "rationale": "A full call risks 204 for a net win of 396. At 27% equity, 27 × 396 minus 73 × 204 is -4200 per 100 equivalent trials. Only C gives the incremental -42 chips per call relative to folding.",
+      "policyChecksum": "28c4d7ef2afaa8eb18d9c78f3d566c25d1ca6ff7e711cb0926c12258160961a9",
+      "contentChecksum": "699ccc6f62d651fa7c878047f0f85c862ef819b1efe6e10633c12eefda5c9341",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-55-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_55_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "46fd8ecb754e18253a3dffa111d6da0ac8655e113733ba9d7e2f4ea1da218c19",
+    "solutionFingerprint": "cc1894bb1ee7ed16880aa20a115345bf92c4cf4e5ad38bbd012c504128a0d2cb",
+    "sourceFingerprint": "b5e83ca392afe4ea074626c9f1194a6b1a34ad551dc95fc7bde27d375446c77b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_55_ev_math_v3",
+      "rationale": "A full call risks 216 for a net win of 584. At 27% equity, 27 × 584 minus 73 × 216 is 0 per 100 equivalent trials. Only A balances both sides at 27%.",
+      "policyChecksum": "bd5dfc7b641722651f736947b0603fd477c31e7fc070f3a517d42e904c3762c9",
+      "contentChecksum": "f2e527b9eb54ca981cb2150ed472017dd9c8e0a2ed9ad971325edd3b5e014a2a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-56-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_56_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1724557a947b7447c7357e0b9d8a6f55ed74bc336c40f8595c59b6fef2172efd",
+    "solutionFingerprint": "37818c36b60e7f4d102c4c6ddef486f5567021809099da9d385774b5dfaf2e66",
+    "sourceFingerprint": "0865a6773427a63bff80943ae6ec5290dfeb557c7fbb8dd5526f54dca79dd1be",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_56_ev_math_v3",
+      "rationale": "A full call risks 140 for a net win of 260. At 29% equity, 29 × 260 minus 71 × 140 is -2400 per 100 equivalent trials. Only C gives the incremental -24 chips per call relative to folding.",
+      "policyChecksum": "e29c58712c1b5cc77bdf6f7c08a9f9430d38fe22b1d77777a5b1935b4b565f36",
+      "contentChecksum": "38e6987b56ff63dba78ffa8e6dc3502fcc8d9b37390825df4b315c23c374cebf",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-57-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_57_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "ba3acf48a4ab14015b4cc9ff198dfcef1e29e6b116783e0b619f554cb33e46f6",
+    "solutionFingerprint": "9ced40af09e5a4ff2670e5ac8d57721422b73b0d5385fe00de46df8f2b2b4f38",
+    "sourceFingerprint": "c1ce73db8d2bfb5776c7103dcb68039853c72ab812495ae9cc44e348048640d5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_57_ev_math_v3",
+      "rationale": "A full call risks 248 for a net win of 552. At 36% equity, 36 × 552 minus 64 × 248 is 4000 per 100 equivalent trials. Only B gives the incremental 40 chips per call relative to folding.",
+      "policyChecksum": "60424f1d277cae176883b7070c5dc86fc5f6698193af4f8933a5366d90802f8b",
+      "contentChecksum": "84bee912792de2b65c703cf332c647a280d61ff945d8c62be44cf7c3d2558e5e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-58-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_58_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "ef389774623b92c08e1adfa72ea6f38759b3273283bda1b84b8c63416fd001eb",
+    "solutionFingerprint": "09e574d593c5e3864b82c142a9e75a0b43154f74d88657da2f8d744dabe2eef6",
+    "sourceFingerprint": "f67dd3aaa2691c8d4dce748e3ed296f3b0710e272b591f3b315c951e4240b9d9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_58_ev_math_v3",
+      "rationale": "A full call risks 63 for a net win of 237. At 21% equity, 21 × 237 minus 79 × 63 is 0 per 100 equivalent trials. Only A gives the incremental 0 chips per call relative to folding.",
+      "policyChecksum": "be13585354d27c13098d7589b074e3e84cebc88ef95acc82c629c83e8cc7996a",
+      "contentChecksum": "acb348f550267af09f26a5a5530de8f7330ee31123a2f5cc8a06f85fa610445e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-ev-calculations-59-v3",
+    "gameId": "adv-006",
+    "questionId": "curated_adv-006_L1_math_59_ev_math_v3",
+    "status": "approved",
+    "questionFingerprint": "e51b78effdf192992b87d52fb162710660ce773a110649ace9c7ae3de0a2b366",
+    "solutionFingerprint": "3ee61444bdb8c939549a80b69c5ea313224ad65deffb661264ab0a933ae00589",
+    "sourceFingerprint": "eaa160add605975d4456f10a5d926166a71acfb1a5503c7df53e919e88946262",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T20:08:50.404Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-ev-calculations.json#curated_adv-006_L1_math_59_ev_math_v3",
+      "rationale": "A full call risks 110 for a net win of 390. At 22% equity, 22 × 390 minus 78 × 110 is 0 per 100 equivalent trials. Only C balances both sides at 22%.",
+      "policyChecksum": "efac56d4383dac1e915c21d14a8dd893ee4116d804cefa52f2ad8e05853b21b6",
+      "contentChecksum": "0665ebf547dbe2d499cea68c41fafa676004cc226a8d0ec060bd38b3acac2969",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
     }
   }
 ]),

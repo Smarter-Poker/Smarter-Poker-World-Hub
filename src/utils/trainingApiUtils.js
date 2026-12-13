@@ -193,7 +193,7 @@ export function apiLog(endpoint) {
 export function reconcileAnswerKey(q) {
     // A card-count key is encoded as one-hot for grading only. Applying solver
     // reconciliation changes the reviewed packet and can invent GTO advice.
-    if (q?.gameId === 'adv-013' && q.source === 'CURATED_SCENARIO'
+    if (['adv-006', 'adv-013'].includes(q?.gameId) && q.source === 'CURATED_SCENARIO'
         && q.scenario?.isExactArithmetic === true && q.scenario.isConceptQuestion === true) return q;
     if (!q || typeof q !== 'object') return q;
     const freqs = q.frequencies;

@@ -1,4 +1,5 @@
 import { matchesFiniteMathCampaign } from './cacheContract.mjs';
+import { EV_ARITHMETIC_REVISION } from './evArithmetic.mjs';
 import { COMBO_ARITHMETIC_REVISION } from './comboArithmetic.mjs';
 
 import { createHash } from 'node:crypto';
@@ -366,7 +367,8 @@ export function trainingQuestionCampaignEligibility(question) {
       && sourceClassification === 'CURATED'
       && canonicalCuratedPolicyMatchesQuestion(question)
       && (scenario.isExactArithmetic === true
-        ? matchesFiniteMathCampaign(question, 'adv-013', 1, COMBO_ARITHMETIC_REVISION)
+        ? matchesFiniteMathCampaign(question, question.gameId, 1,
+            question.gameId === 'adv-006' ? EV_ARITHMETIC_REVISION : COMBO_ARITHMETIC_REVISION)
         : String(question.evidenceDisclosure || '') === CURATED_CONCEPT_DISCLOSURE)
       ? eligibility(true, 'curated_concept')
       : eligibility(false, 'concept_authority_missing');
