@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 
@@ -424,6 +424,82 @@ test('the Node.js toolchain step fails closed on any checksum disagreement befor
       assert.match(refused.stderr, reason, label);
       assert.equal(existsSync(join(refused.toolchain, 'node-v20.20.2-linux-x64')), false, `${label} must not extract`);
       assert.equal(existsSync(join(refused.root, 'escaped-from-toolchain')), false, `${label} must not escape`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('all scripts under scripts/yt-transcode-worker forbid retired/compromised IPs and StrictHostKeyChecking=no, and refresh-cookies-local.sh pins canonical CX23 host', () => {
+  const workerDir = fileURLToPath(new URL('../scripts/yt-transcode-worker', import.meta.url));
+  const entries = readdirSync(workerDir, { withFileTypes: true });
+  assert.ok(entries.length > 0, 'scripts/yt-transcode-worker must not be empty');
+
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const fullPath = join(workerDir, entry.name);
+    const content = readFileSync(fullPath, 'utf8');
+
+    // Never allow disabling SSH host key verification anywhere under scripts/yt-transcode-worker/.
+    assert.doesNotMatch(
+      content,
+      /StrictHostKeyChecking\s*[= ]\s*(?:no|off|accept-new)/i,
+      `${entry.name} must never disable StrictHostKeyChecking`,
+    );
+
+    // DEPLOY.md retains a forensic note warning never to redeploy to compromised 5.161.49.206;
+    // every executable script, unit file, plist, and non-doc asset must contain zero references
+    // to compromised (5.161.49.206 / 128782737) or retired (5.161.232.126 / 168974582) hosts.
+    if (!entry.name.endsWith('.md')) {
+      assert.doesNotMatch(
+        content,
+        /5\.161\.49\.206|128782737/,
+        `${entry.name} must never reference compromised host 5.161.49.206 (128782737)`,
+      );
+      assert.doesNotMatch(
+        content,
+        /5\.161\.232\.126|168974582/,
+        `${entry.name} must never reference retired host 5.161.232.126 (168974582)`,
+      );
+    }
+  }
+
+  const refreshScriptPath = join(workerDir, 'refresh-cookies-local.sh');
+  const refreshScript = readFileSync(refreshScriptPath, 'utf8');
+  assert.match(refreshScript, /CANONICAL_YT_WORKER_HOST="178\.105\.121\.227"/);
+  assert.match(
+    refreshScript,
+    /EXPECTED_ED25519_FINGERPRINT="SHA256:ENs0GSKuiK9YPDxzGaHR8G3UzrDeXJDcWrFQT3pYIQk"/,
+  );
+  assert.match(refreshScript, /YT_WORKER_HOST="\$\{YT_WORKER_HOST-\$CANONICAL_YT_WORKER_HOST\}"/);
+  assert.match(refreshScript, /StrictHostKeyChecking=yes/);
+  assert.match(refreshScript, /UserKnownHostsFile="\$KNOWN_HOSTS_FILE"/);
+  assert.match(refreshScript, /ssh-keyscan -T 10 -t ed25519 -H "\$YT_WORKER_HOST"/);
+
+  const syntax = spawnSync('bash', ['-n', refreshScriptPath], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(syntax.status, 0, `refresh-cookies-local.sh must pass bash -n: ${syntax.stderr}`);
+
+  const dir = mkdtempSync(join(tmpdir(), 'yt-cookie-refresh-'));
+  try {
+    const logPath = join(dir, 'refresh.log');
+    for (const [label, hostValue] of [
+      ['empty YT_WORKER_HOST', ''],
+      ['compromised host 5.161.49.206', '5.161.49.206'],
+      ['retired host 5.161.232.126', '5.161.232.126'],
+      ['arbitrary non-canonical host', '192.0.2.10'],
+    ]) {
+      const res = spawnSync('bash', [refreshScriptPath], {
+        encoding: 'utf8',
+        timeout: 5000,
+        env: {
+          PATH: '/usr/bin:/bin',
+          HOME: dir,
+          YT_WORKER_HOST: hostValue,
+          YT_COOKIE_REFRESH_LOG: logPath,
+        },
+      });
+      assert.notEqual(res.status, 0, `${label} must fail closed`);
+      assert.match(res.stdout + res.stderr, /ERROR:/, `${label} must log an explicit refusal error`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

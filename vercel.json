@@ -149,6 +149,14 @@
       ]
     },
     {
+      "source": "/api/ai/series/us-calendar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
       "source": "/api/avatars",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" },
@@ -512,7 +520,8 @@
       "source": "/api/poker/activity",
       "missing": [
         { "type": "query", "key": "feed" },
-        { "type": "header", "key": "authorization" }
+        { "type": "header", "key": "authorization" },
+        { "type": "header", "key": "x-admin-secret" }
       ],
       "headers": [
         { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },

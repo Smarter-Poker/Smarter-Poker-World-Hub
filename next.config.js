@@ -2550,7 +2550,7 @@ const nextConfig = {
     const rewritesConfig = {
       // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
       // repo's public/ tree. It is published by its own repo to a static
-      // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
+      // origin (Caddy on ca-static-origin-cpx11, 5.161.121.210, ca-static.smarter.poker), and this ONE
       // rewrite proxies it: the player is still on smarter.poker - the browser
       // never sees the origin's hostname, so the shared Supabase session
       // (localStorage key smarter-poker-auth) is untouched - but Vercel fetches

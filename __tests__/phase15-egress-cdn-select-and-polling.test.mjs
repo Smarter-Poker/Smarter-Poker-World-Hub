@@ -65,7 +65,7 @@ test('vercel.json adds Phase 15 AI/ICS edge cache overrides and _rt guard safely
   const apiBlanketIdx = headers.findIndex((e) => e.source === '/api/(.*)');
   assert.ok(apiBlanketIdx >= 0, 'vercel.json must retain /api/(.*) blanket no-store rule');
 
-  // /api/ai/venues, /api/ai/venues/:id, and /api/ai/series must sit AFTER /api/ai/:path*
+  // /api/ai/venues, /api/ai/venues/:id, /api/ai/series, and /api/ai/series/us-calendar must sit AFTER /api/ai/:path*
   const aiWildcardIdx = headers.findIndex((e) => e.source === '/api/ai/:path*');
   assert.ok(aiWildcardIdx > apiBlanketIdx, '/api/ai/:path* must sit AFTER /api/(.*)');
 
@@ -81,6 +81,24 @@ test('vercel.json adds Phase 15 AI/ICS edge cache overrides and _rt guard safely
     assert.ok(hasBlank(headers[idx], 'Expires'), `${source} must clear Expires`);
   }
 
+  const aiUsCalendarIdx = headers.findIndex((e) => e.source === '/api/ai/series/us-calendar');
+  assert.ok(
+    aiUsCalendarIdx > aiWildcardIdx,
+    '/api/ai/series/us-calendar must sit AFTER /api/ai/:path* so its 1h TTL is not clobbered to 5m',
+  );
+  assert.equal(
+    cacheOf(headers[aiUsCalendarIdx]),
+    'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400',
+    '/api/ai/series/us-calendar must match handler Cache-Control (10m browser, 1h s-maxage, 24h SWR)',
+  );
+  assert.ok(hasBlank(headers[aiUsCalendarIdx], 'Pragma'), '/api/ai/series/us-calendar must clear Pragma');
+  assert.ok(hasBlank(headers[aiUsCalendarIdx], 'Expires'), '/api/ai/series/us-calendar must clear Expires');
+  assert.match(
+    read('pages/api/ai/series/us-calendar.js'),
+    /res\.setHeader\('Cache-Control',\s*'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400'\)/,
+    'pages/api/ai/series/us-calendar.js must remain in sync with vercel.json Cache-Control',
+  );
+
   // /api/poker/events-calendar must bypass public CDN cache when ?_rt is present
   const eventsCalIdx = headers.findIndex((e) => e.source === '/api/poker/events-calendar');
   assert.ok(eventsCalIdx > apiBlanketIdx, '/api/poker/events-calendar must sit AFTER /api/(.*)');
@@ -93,7 +111,7 @@ test('vercel.json adds Phase 15 AI/ICS edge cache overrides and _rt guard safely
   assert.ok(hasBlank(headers[eventsCalIdx], 'Pragma'));
   assert.ok(hasBlank(headers[eventsCalIdx], 'Expires'));
 
-  // /api/poker/activity must bypass public CDN cache when ?feed or Authorization is present
+  // /api/poker/activity must bypass public CDN cache when ?feed, Authorization, or x-admin-secret is present
   const activityIdx = headers.findIndex((e) => e.source === '/api/poker/activity');
   assert.ok(activityIdx > apiBlanketIdx, '/api/poker/activity must sit AFTER /api/(.*)');
   assert.deepEqual(
@@ -101,8 +119,9 @@ test('vercel.json adds Phase 15 AI/ICS edge cache overrides and _rt guard safely
     [
       { type: 'query', key: 'feed' },
       { type: 'header', key: 'authorization' },
+      { type: 'header', key: 'x-admin-secret' },
     ],
-    '/api/poker/activity must carry missing guards for both query:feed and header:authorization',
+    '/api/poker/activity must carry missing guards for query:feed, header:authorization, and header:x-admin-secret',
   );
   assert.equal(
     cacheOf(headers[activityIdx]),
@@ -353,7 +372,7 @@ test('pages/api/geeves/ask.js uses explicit projection on geeves_knowledge_cache
   );
 });
 
-test('pages/api/poker/activity.js never sets public Cache-Control when feed or authorization is present', () => {
+test('pages/api/poker/activity.js gates Cache-Control on feed/authorization/x-admin-secret and eliminates select("*")', () => {
   const src = read('pages/api/poker/activity.js');
   assert.doesNotMatch(
     src,
@@ -362,13 +381,28 @@ test('pages/api/poker/activity.js never sets public Cache-Control when feed or a
   );
   assert.match(
     src,
-    /if\s*\(req\.method === 'GET' && !hasFeedParam && !req\.headers\?\.authorization\)\s*\{\s*res\.setHeader\('Cache-Control',\s*'public, s-maxage=60, stale-while-revalidate=300'\);\s*\}\s*else\s*\{\s*res\.setHeader\('Cache-Control',\s*'private, no-store'\);\s*\}/,
-    'activity.js must gate public Cache-Control on !hasFeedParam && !req.headers?.authorization and emit private, no-store otherwise',
+    /if\s*\(req\.method === 'GET' && !hasFeedParam && !req\.headers\?\.authorization && !req\.headers\?\.\['x-admin-secret'\]\)\s*\{\s*res\.setHeader\('Cache-Control',\s*'public, s-maxage=60, stale-while-revalidate=300'\);\s*\}\s*else\s*\{\s*res\.setHeader\('Cache-Control',\s*'private, no-store'\);\s*\}/,
+    'activity.js must gate public Cache-Control on !hasFeedParam && !req.headers?.authorization && !req.headers?.["x-admin-secret"] and emit private, no-store otherwise',
   );
   assert.match(
     src,
     /const hasFeedParam = Boolean\(req\.query\?\.feed\) \|\| Boolean\(req\.query && Object\.prototype\.hasOwnProperty\.call\(req\.query, 'feed'\)\)/,
     'activity.js must treat any feed query param presence as personalized / non-public',
+  );
+
+  assert.doesNotMatch(src, /\.select\(\s*['"`]\*['"`]\s*\)/, 'activity.js must not use .select("*")');
+  assert.doesNotMatch(src, /\.select\(\s*\)/, 'activity.js must not use bare .select() wildcard projection');
+
+  const cols = extractArrayConstant(src, 'PAGE_ACTIVITY_SELECT');
+  assert.deepEqual(
+    cols,
+    ['id', 'page_type', 'page_id', 'user_id', 'content', 'activity_type', 'created_at', 'likes_count'],
+    'PAGE_ACTIVITY_SELECT must enumerate the exact 8 verified columns of public.page_activity',
+  );
+  assert.equal(
+    (src.match(/\.select\(PAGE_ACTIVITY_SELECT\)/g) || []).length,
+    3,
+    'activity.js must use PAGE_ACTIVITY_SELECT on all 3 page_activity queries (POST insert, GET feed, GET page activity)',
   );
 });
 

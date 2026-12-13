@@ -22,11 +22,16 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$SCRIPT_DIR/../.."
-SERVER="openclaw@5.161.49.206"
-SSH_KEY="$HOME/.ssh/id_ed25519"
+# Canonical reels-transcode-worker: Hetzner CX23 server 180301784 (fsn1).
+# Enforce allowlisted host and pinned ed25519 fingerprint before any SSH/SCP.
+CANONICAL_YT_WORKER_HOST="178.105.121.227"
+EXPECTED_ED25519_FINGERPRINT="SHA256:ENs0GSKuiK9YPDxzGaHR8G3UzrDeXJDcWrFQT3pYIQk"
+YT_WORKER_HOST="${YT_WORKER_HOST-$CANONICAL_YT_WORKER_HOST}"
+YT_WORKER_USER="${YT_WORKER_USER:-openclaw}"
+SSH_KEY="${YT_WORKER_SSH_KEY:-$HOME/.ssh/id_ed25519}"
 REMOTE_PATH="/opt/smarter-poker/yt-transcode-worker/cookies.txt"
 LOCAL_COOKIES="$SCRIPT_DIR/cookies.txt"
-LOG_FILE="$SCRIPT_DIR/cookie-refresh.log"
+LOG_FILE="${YT_COOKIE_REFRESH_LOG:-$SCRIPT_DIR/cookie-refresh.log}"
 
 # ── Logging ────────────────────────────────────────────────────
 log() {
@@ -34,6 +39,18 @@ log() {
   ts=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
   echo "[$ts] $1" | tee -a "$LOG_FILE"
 }
+
+if [[ -z "${YT_WORKER_HOST:-}" ]]; then
+  log "ERROR: YT_WORKER_HOST is empty — refusing to run."
+  exit 1
+fi
+
+if [[ "$YT_WORKER_HOST" != "$CANONICAL_YT_WORKER_HOST" ]]; then
+  log "ERROR: Refusing non-canonical YT_WORKER_HOST='$YT_WORKER_HOST' (only canonical CX23 worker $CANONICAL_YT_WORKER_HOST is permitted)."
+  exit 1
+fi
+
+SERVER="${YT_WORKER_USER}@${YT_WORKER_HOST}"
 
 log "=== Smarter Poker — Autonomous Cookie Refresh ==="
 
@@ -62,9 +79,32 @@ else
   exit 1
 fi
 
+# ── Pin canonical ed25519 host key before any SCP/SSH ─────────
+KNOWN_HOSTS_FILE="$(mktemp)"
+trap 'rm -f "$KNOWN_HOSTS_FILE"' EXIT
+chmod 0600 "$KNOWN_HOSTS_FILE"
+if ! ssh-keyscan -T 10 -t ed25519 -H "$YT_WORKER_HOST" > "$KNOWN_HOSTS_FILE" 2>/dev/null || [[ ! -s "$KNOWN_HOSTS_FILE" ]]; then
+  log "  ✗ ssh-keyscan failed for $YT_WORKER_HOST — aborting"
+  exit 1
+fi
+ACTUAL_FINGERPRINT="$(ssh-keygen -lf "$KNOWN_HOSTS_FILE" -E sha256 | awk '{print $2}' | sort -u)"
+if [[ "$ACTUAL_FINGERPRINT" != "$EXPECTED_ED25519_FINGERPRINT" ]]; then
+  log "  ✗ Host key fingerprint mismatch for $YT_WORKER_HOST (got '$ACTUAL_FINGERPRINT', expected '$EXPECTED_ED25519_FINGERPRINT') — aborting"
+  exit 1
+fi
+
+SSH_OPTS=(
+  -i "$SSH_KEY"
+  -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile="$KNOWN_HOSTS_FILE"
+  -o IdentitiesOnly=yes
+  -o BatchMode=yes
+  -o ConnectTimeout=10
+)
+
 # ── Step 2: Upload to Hetzner ─────────────────────────────────
-log "Step 2/4: Uploading cookies to Hetzner..."
-if scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10 \
+log "Step 2/4: Uploading cookies to Hetzner ($YT_WORKER_HOST)..."
+if scp "${SSH_OPTS[@]}" \
      "$LOCAL_COOKIES" "$SERVER:$REMOTE_PATH" >> "$LOG_FILE" 2>&1; then
   log "  ✓ Uploaded to $SERVER:$REMOTE_PATH"
 else
@@ -74,7 +114,7 @@ fi
 
 # ── Step 3: Restart worker ────────────────────────────────────
 log "Step 3/4: Restarting sp-yt-transcode service..."
-WORKER_STATUS=$(ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10 "$SERVER" \
+WORKER_STATUS=$(ssh "${SSH_OPTS[@]}" "$SERVER" \
   "sudo systemctl restart sp-yt-transcode && sleep 2 && sudo systemctl is-active sp-yt-transcode" 2>&1)
 log "  Worker status: $WORKER_STATUS"
 
