@@ -32,6 +32,7 @@ import { supabase } from '../../src/lib/supabase';
 import { useRequireAuth, authedFetch, getAccessToken } from '../../src/lib/authUtils';
 import { busEmit } from '../../src/engine/EventBus';
 import { fetchPendingJoinPath, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
+import { safePostAuthInvitePath } from '../../src/lib/commanderMemberInvite';
 import { codeNotDeliveredMessage } from '../../src/lib/sms/codeDelivery.mjs';
 import {
     cleanPromoTokenShape,
@@ -127,6 +128,12 @@ export function describePendingDestination(nextPath) {
     if (pathname === '/hub/club-arena' || pathname.startsWith('/hub/club-arena/')) {
         return 'Your Club Arena Table';
     }
+    if (pathname.startsWith('/club-invite/')) {
+        return 'Your Poker Club Invitation';
+    }
+    if (pathname === '/hub/profile-edit' || pathname.startsWith('/hub/profile-edit/')) {
+        return 'Your Profile Picture & Details';
+    }
     if (pathname === '/hub/bankroll-manager') {
         return 'Your Cloud Bankroll Manager';
     }
@@ -191,9 +198,14 @@ export default function VerifyPhonePage() {
     const rawQueryRedirect = Array.isArray(router.query.redirect)
         ? router.query.redirect[0]
         : router.query.redirect;
-    const safeQueryNext = isSafeInternalPath(rawQueryNext)
-        ? rawQueryNext
-        : (isSafeInternalPath(rawQueryRedirect) ? rawQueryRedirect : null);
+    const resolveSafeNext = (raw) => {
+        if (typeof safePostAuthInvitePath === 'function') {
+            const inviteTarget = safePostAuthInvitePath(raw);
+            if (inviteTarget) return inviteTarget;
+        }
+        return isSafeInternalPath(raw) ? raw : null;
+    };
+    const safeQueryNext = resolveSafeNext(rawQueryNext) || resolveSafeNext(rawQueryRedirect);
     const queryNext = safeQueryNext ? appendSeoUnlockedParam(safeQueryNext) : null;
     // Opened without ?next= (the hamburger's verify phone entry): the account's
     // own pending invite, if any, is where the player continues to.
@@ -629,7 +641,9 @@ export default function VerifyPhonePage() {
                 skip={skip} goHub={goHub} doneLead={doneLead} vipDays={vipDays}
                 welcomeDiamonds={welcomeDiamonds} bonusDiamonds={bonusDiamonds} promoChips={promoChips} packageStatus={packageStatus}
                 continueLabel={
-                    promoChips > 0 || safeClubArenaPath(nextPath)
+                    promoChips > 0
+                        || safeClubArenaPath(nextPath)
+                        || (typeof safePostAuthInvitePath === 'function' && Boolean(safePostAuthInvitePath(nextPath)?.startsWith('/club-invite/')))
                         ? 'Continue To The Club'
                         : (nextPath ? 'Continue' : undefined)
                 }
