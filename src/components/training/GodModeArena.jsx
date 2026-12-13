@@ -4081,7 +4081,7 @@ function GodModeArenaInner({
                     gameTitle: 'Combo Counting',
                     score: accuracy,
                     scoreLabel: 'ACCURACY (%)',
-                    subtitle: `Level ${currentLevel} · ${effectiveTotalGraded} Questions`,
+                    subtitle: `Level ${currentLevel} · ${countLabel(effectiveTotalGraded, 'Question')}`,
                     color: '#86daff',
                     stats: [
                       { label: 'CORRECT', value: correctCount },
