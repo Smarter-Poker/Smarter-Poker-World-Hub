@@ -9,7 +9,7 @@
  *   title       - page title for <Head> tag
  *   children    - page content
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import { X, Users, Clock, Layout, Map, Bell, Trophy,
@@ -58,6 +58,10 @@ const NAV_ITEMS = [
   { label: 'QR Code', href: '/commander/qr-code', icon: QrCode },
   { label: 'Settings', href: '/commander/settings', icon: Settings },
 ];
+
+const PIN_DIGITS_REGEX = /^\d{4}$/;
+const AUTH_SYNC_CHANNEL = 'commander_auth_sync';
+const AUTH_SYNC_STORAGE_KEY = 'commander_auth_sync_event';
 
 export default function CommanderLayout({ children, title }) {
   // ── Cross-tab EventBus bridge ──
@@ -302,23 +306,145 @@ export default function CommanderLayout({ children, title }) {
     localStorage.setItem('club_page_popup_dismissed', new Date().toISOString());
   };
 
+  const signingOutRef = useRef(false);
+  const authSyncChannelRef = useRef(null);
+  const handledAuthSyncRef = useRef(new Set());
+  const overrideReloadingRef = useRef(false);
+
+  const clearOverridePinCaches = () => {
+    try {
+      sessionStorage.removeItem('commander_staff_override');
+      localStorage.removeItem('commander_staff_override');
+      Object.keys(sessionStorage || {}).forEach((k) => {
+        if (k.startsWith('cmd_verified_pin_') || k.startsWith('commander.card_adj.')) {
+          sessionStorage.removeItem(k);
+        }
+      });
+    } catch (_) { /* storage unavailable */ }
+  };
+
+  const broadcastAuthSync = (type) => {
+    if (type !== 'logout' && type !== 'override_ended') return;
+    const eventPayload = { type, ts: Date.now() };
+    try {
+      if (authSyncChannelRef.current) {
+        authSyncChannelRef.current.postMessage(eventPayload);
+      } else if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+        channel.postMessage(eventPayload);
+        channel.close();
+      }
+    } catch (_) { /* BroadcastChannel unavailable */ }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(AUTH_SYNC_STORAGE_KEY, JSON.stringify(eventPayload));
+      }
+    } catch (_) { /* storage unavailable in private mode */ }
+  };
+
+  // Cross-tab logout & override-end synchronization (BroadcastChannel + localStorage fallback).
+  useEffect(() => {
+    const applyAuthSyncEvent = (rawEvent) => {
+      const eventData = rawEvent && typeof rawEvent === 'object' ? rawEvent : null;
+      if (!eventData || (eventData.type !== 'logout' && eventData.type !== 'override_ended')) return;
+      const eventKey = `${eventData.type}:${eventData.ts ?? ''}`;
+      if (handledAuthSyncRef.current.has(eventKey)) return;
+      if (handledAuthSyncRef.current.size > 50) handledAuthSyncRef.current.clear();
+      handledAuthSyncRef.current.add(eventKey);
+
+      if (eventData.type === 'logout') {
+        if (signingOutRef.current) return;
+        signingOutRef.current = true;
+        clearOverridePinCaches();
+        try {
+          Object.keys(sessionStorage || {}).forEach((k) => {
+            if (k.startsWith('pin_unlock_')) sessionStorage.removeItem(k);
+          });
+          sessionStorage.setItem('commander_explicit_logout', '1');
+        } catch (_) { /* storage unavailable */ }
+        setStaff(null);
+        window.location.href = '/commander/login';
+        return;
+      }
+
+      if (eventData.type === 'override_ended') {
+        if (overrideReloadingRef.current) return;
+        overrideReloadingRef.current = true;
+        clearOverridePinCaches();
+        try {
+          Object.keys(sessionStorage || {}).forEach((k) => {
+            if (k.startsWith('pin_unlock_')) sessionStorage.removeItem(k);
+          });
+        } catch (_) { /* storage unavailable */ }
+        window.location.reload();
+      }
+    };
+
+    let channel = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+        authSyncChannelRef.current = channel;
+        channel.onmessage = (event) => applyAuthSyncEvent(event?.data);
+      }
+    } catch (_) { /* BroadcastChannel unavailable */ }
+
+    const onAuthSyncStorage = (e) => {
+      if (!e || e.key !== AUTH_SYNC_STORAGE_KEY || !e.newValue) return;
+      try {
+        applyAuthSyncEvent(JSON.parse(e.newValue));
+      } catch (_) { /* malformed storage payload */ }
+    };
+    try {
+      window.addEventListener('storage', onAuthSyncStorage);
+    } catch (_) { /* storage event unavailable */ }
+
+    return () => {
+      try {
+        window.removeEventListener('storage', onAuthSyncStorage);
+      } catch (_) { /* ignore */ }
+      if (channel) {
+        try {
+          channel.onmessage = null;
+          channel.close();
+        } catch (_) { /* ignore */ }
+        if (authSyncChannelRef.current === channel) {
+          authSyncChannelRef.current = null;
+        }
+      }
+    };
+  }, []);
+
   const handleLogout = async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
     // HARDENED: Sign out of Supabase first to kill the auth session cookie
-    try { await supabase.auth.signOut(); } catch { /* non-critical */ }
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) console.warn('[Commander] signOut warning:', signOutError.message || signOutError);
+    } catch (e) {
+      console.warn('[Commander] signOut exception:', e);
+    }
     // Clear ALL commander-related localStorage keys
-    localStorage.removeItem('commander_staff');
-    localStorage.removeItem('commander_venue');
-    localStorage.removeItem('commander_subscription');
-    localStorage.removeItem('commander_remember');
-    localStorage.removeItem('commander_security_gate');
-    localStorage.removeItem('commander_login_origin');
-    localStorage.removeItem('commander_branding');
-    // Clear all PIN unlock grants from this session
+    try {
+      localStorage.removeItem('commander_staff');
+      localStorage.removeItem('commander_staff_override');
+      localStorage.removeItem('commander_venue');
+      localStorage.removeItem('commander_subscription');
+      localStorage.removeItem('commander_remember');
+      localStorage.removeItem('commander_security_gate');
+      localStorage.removeItem('commander_login_origin');
+      localStorage.removeItem('commander_branding');
+    } catch (e) { console.warn('[App] Handled exception:', e); }
+    // Clear override caches and all PIN unlock grants from this session
+    clearOverridePinCaches();
     try {
       Object.keys(sessionStorage || {}).forEach(k => {
         if (k.startsWith('pin_unlock_')) sessionStorage.removeItem(k);
       });
+      sessionStorage.setItem('commander_explicit_logout', '1');
     } catch (e) { console.warn('[App] Handled exception:', e); }
+    broadcastAuthSync('logout');
     // Bulletproof redirect
     window.location.href = '/commander/login';
   };
@@ -326,11 +452,11 @@ export default function CommanderLayout({ children, title }) {
   // ── PIN GATE VERIFICATION ──
   const handlePinSubmit = async () => {
     if (pinLockout) {
-      setPinError('Too many attempts - wait 30 seconds');
+      setPinError('Too Many Attempts - Wait 30 Seconds');
       return;
     }
-    if (!pinInput || pinInput.length < 4) {
-      setPinError('Enter at least 4 digits');
+    if (!PIN_DIGITS_REGEX.test(pinInput) || pinInput.length !== 4) {
+      setPinError('Enter 4-Digit PIN');
       return;
     }
     // Get venue_id from staff session or localStorage fallback
@@ -342,30 +468,37 @@ export default function CommanderLayout({ children, title }) {
       } catch (e) { console.warn('[App] Handled exception:', e); }
     }
     if (!venueId) {
-      setPinError('No venue session - please log in first');
+      setPinError('No Venue Session - Please Log In First');
       return;
     }
     setPinLoading(true);
     setPinError('');
     try {
+      const pinHeaders = { 'Content-Type': 'application/json' };
+      try {
+        const rawStaff = localStorage.getItem('commander_staff');
+        if (rawStaff) pinHeaders['x-staff-session'] = rawStaff;
+      } catch (_) { /* storage unavailable */ }
       const res = await fetch('/api/commander/staff/verify-pin', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ venue_id: venueId, pin_code: pinInput }),
+        headers: pinHeaders,
+        body: JSON.stringify({ venue_id: venueId, pin_code: pinInput, purpose: 'override' }),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (!res.ok || !data.data?.staff) {
+      const data = await res.json().catch(() => ({}));
+      if (res.status >= 500) {
+        setPinError('Verification Failed - Try Again');
+        return;
+      }
+      if (!res.ok || !data?.data?.staff) {
         const nextAttempts = pinAttempts + 1;
         setPinAttempts(nextAttempts);
         if (nextAttempts >= 5) {
           setPinLockout(true);
-          setPinError('Too many failed attempts - locked for 30 seconds');
+          setPinError('Too Many Failed Attempts - Locked For 30 Seconds');
           setTimeout(() => { setPinLockout(false); setPinAttempts(0); setPinError(''); }, 30000);
         } else {
-          setPinError(data.error || `Invalid PIN (${5 - nextAttempts} attempts remaining)`);
+          setPinError(data?.error || `Invalid PIN (${5 - nextAttempts} Attempts Remaining)`);
         }
-        setPinLoading(false);
         return;
       }
       // Reset attempts on success
@@ -379,10 +512,10 @@ export default function CommanderLayout({ children, title }) {
         setGateGranted(true);
         setPinInput('');
       } else {
-        setPinError(`Access denied - ${verifiedRole} role does not have permission for this page`);
+        setPinError(`Access Denied - ${verifiedRole} Role Does Not Have Permission For This Page`);
       }
     } catch (e) {
-      setPinError('Verification failed - try again');
+      setPinError('Verification Failed - Try Again');
     } finally {
       setPinLoading(false);
     }
@@ -1058,20 +1191,22 @@ export default function CommanderLayout({ children, title }) {
               <div className="cmd-pin-gate-icon">
                 <Lock size={32} color="#fff" />
               </div>
-              <h2 className="cmd-pin-gate-title">ACCESS RESTRICTED</h2>
+              <h2 className="cmd-pin-gate-title">Access Restricted</h2>
               <p className="cmd-pin-gate-subtitle">
-                This page requires elevated permissions.<br />
-                Enter an authorized PIN to continue.
+                This Page Requires Elevated Permissions.<br />
+                Enter An Authorized 4-Digit PIN To Continue.
               </p>
               <input
                 type="password"
                 inputMode="numeric"
-                maxLength={6}
+                pattern="[0-9]*"
+                autoComplete="off"
+                maxLength={4}
                 className="cmd-pin-gate-input"
                 placeholder="• • • •"
                 value={pinInput}
                 onChange={(e) => {
-                  setPinInput(e.target.value.replace(/\D/g, ''));
+                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
                   setPinError('');
                 }}
                 onKeyDown={(e) => { if (e.key === 'Enter') handlePinSubmit(); }}
@@ -1081,7 +1216,7 @@ export default function CommanderLayout({ children, title }) {
               <button
                 className="cmd-pin-gate-btn"
                 onClick={handlePinSubmit}
-                disabled={pinLoading || pinInput.length < 4}
+                disabled={pinLoading || pinInput.length !== 4}
               >
                 {pinLoading ? 'Verifying...' : 'Unlock'}
               </button>
@@ -1089,7 +1224,7 @@ export default function CommanderLayout({ children, title }) {
                 className="cmd-pin-gate-back"
                 onClick={() => router.push('/commander/dashboard')}
               >
-                ← Back to Dashboard
+                ← Back To Dashboard
               </button>
             </div>
           </div>
