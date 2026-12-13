@@ -626,3 +626,45 @@ test('popularity needs a metric and MDF includes raises', async () => {
     assert.ok(check('At MDF what fraction calls down?').includes('defense_not_call_frequency'));
     assert.deepEqual(check('At MDF with no raises what fraction calls down?'), []);
 });
+
+test('choice review detects dead cards and overlapping showdown possibilities', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const choices = ['A♥K♣', '10♦J♣', '3♠4♣', 'A♣K♠'];
+    assert.ok(answerClues('Facing T♦5♠, what did the caller hold?', choices, 0).includes('choice_reuses_exposed_card'));
+    assert.deepEqual(answerClues('Facing T♥5♠, what did the caller hold?', choices, 0), []);
+    const board = "In hold'em, the board is A-K-Q-J-3. Who wins?";
+    const outcomes = ['Small blind', 'Big blind', 'Button', 'Split pot'];
+    assert.ok(answerClues(board, outcomes, 3).includes('missing_showdown_suits'));
+    assert.deepEqual(answerClues(board + ' No flush is possible.', outcomes, 3), []);
+});
+
+test('single raised Omaha pots include the folded small blind and exclude unmentioned extra money', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const check = (pot, extra = '') => answerClues(
+        'In $2/$5 Pot-Limit Omaha ' + extra + 'you open BTN, BB calls, and on the flop BB leads $10 into a $' + pot + ' pot.',
+        ['$66', '$50', '$45', '$70'], 0);
+    assert.deepEqual(check(36), []);
+    assert.ok(check(37).includes('impossible_single_raised_pot'));
+    assert.deepEqual(check(50, 'with antes, '), []);
+});
+
+test('choice tone and missing strategy inputs cannot single out a key', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    assert.ok(answerClues('Is this allowed?', ['Yes, on request', 'Yes, in turn', 'No, at no time', 'Yes, heads-up'], 2)
+        .includes('unique_yes_no_key'));
+    assert.ok(answerClues('Why raise?', ['It forces folds', 'It builds a pot', 'It prevents calls', 'Calling is prohibited'], 1)
+        .includes('absolute_distractors'));
+    const opts = ['About 25%', 'About 35%', 'About 45%', 'About 60%'];
+    assert.ok(answerClues('What percentage of hands should you open?', opts, 1).includes('unspecified_strategy_or_house_rule'));
+    assert.deepEqual(answerClues('According to this chart, what percentage of hands should you open?', opts, 1), []);
+    const effects = ['Lower risk premium for calling', 'Higher risk premium for calling', 'No change in risk premium', 'Less prize money for first place'];
+    assert.ok(answerClues('Does a bounty affect ICM?', effects, 0).includes('missing_bounty_eligibility'));
+    assert.deepEqual(answerClues('Does a bounty affect ICM if you cover the player?', effects, 0), []);
+});
+
+test('public answers keep hand domination and random bounty payouts accurate', async () => {
+    const { listPublicQuizTopics } = await import('../src/lib/trivia/publicQuizTopics.mjs');
+    const keys = new Map(listPublicQuizTopics().flatMap(t => t.questions.map(q => [q.id, q.options[q.correctIndex]])));
+    assert.doesNotMatch(keys.get('pf-q2'), /dominate weaker Ace/i);
+    assert.match(keys.get('bty-q4'), /expectation/);
+});

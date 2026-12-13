@@ -238,6 +238,50 @@ export function lintTriviaQuestionStrict(item, existingPrompts = []) {
     return lintTriviaQuestion(item, existingPrompts, { checkPokerTruth: true });
 }
 
+// Check alternatives as well as the key. A dead card can eliminate a
+// distractor even if the graded hand is completely legal.
+function contextClues(question, options, index) {
+    const issues = [];
+    const cards = text => (text.match(/(?:10|[2-9TJQKA])[♠♣♥♦]/gi) || [])
+        .map(card => card.toUpperCase().replace('10', 'T'));
+    const exposed = new Set(cards(question));
+    const hands = options.map(cards);
+    if (exposed.size && hands.every(hand => hand.length >= 1)
+        && hands.some(hand => hand.every(card => !exposed.has(card)))
+        && hands.some(hand => hand.some(card => exposed.has(card)))) {
+        issues.push('choice_reuses_exposed_card');
+    }
+    const polarity = options.map(s => s.trim().match(/^(yes|no)\b/i)?.[1].toLowerCase());
+    if (options.length >= 4 && polarity.every(Boolean)
+        && polarity.filter(value => value === polarity[index]).length === 1) {
+        issues.push('unique_yes_no_key');
+    }
+    if (/hold['’]?em/i.test(question) && /\bboard\b/i.test(question)
+        && /(?:\b(?:10|[2-9TJQKA])-){4}(?:10|[2-9TJQKA])\b/i.test(question)
+        && /what is the result|who wins/i.test(question)
+        && !/suit|flush|rainbow/i.test(question) && !exposed.size) {
+        issues.push('missing_showdown_suits');
+    }
+    // With only an opener and BB caller, a maximum open is 3 BB + SB.
+    // The folded SB stays in the pot. Do not assume a single-raised pot
+    // when there are antes, dead money, extra callers or a re-raise.
+    const pot = question.match(/\$(\d+)\/\$(\d+) pot-limit omaha.*?you (?:open|raise)\b.*?, BB (?:calls|defends),.*?flop.*?into an? \$(\d+) pot/i);
+    if (pot && !/ante|straddle|dead money|limp|3-bet|multiway/i.test(question)
+        && Number(pot[3]) > 6 * Number(pot[2]) + 3 * Number(pot[1])) {
+        issues.push('impossible_single_raised_pot');
+    }
+    if (/\b(?:bounty|bounties)\b/i.test(question) && /\bICM\b/.test(question)
+        && /risk premium for calling/i.test(options[index])
+        && !/cover|eliminat|can win|eligible/i.test(question)) {
+        issues.push('missing_bounty_eligibility');
+    }
+    if (/\b(?:what percentage of hands should you|when should you adjust to a .?push.fold|how long does the rebuy period|which full house is usually required)\b/i.test(question)
+        && !/according to|under the rules of|specified|chart|schedule/i.test(question)) {
+        issues.push('unspecified_strategy_or_house_rule');
+    }
+    return issues;
+}
+
 /**
  * Lint a batch of Trivia questions with intra-batch duplicate/near-duplicate
  * detection enabled by default, batch-wide slot distribution (including small
@@ -364,6 +408,7 @@ export function answerClues(prompt, options, index, explanation = '') {
         && !/no rais|cannot raise|never rais|only calls?|call[- ]or[- ]fold/i.test(question)) {
         issues.push('defense_not_call_frequency');
     }
+    issues.push(...contextClues(question, options, index));
     issues.push(...omahaDefects(question, correct, explanation));
     const others = options.filter((_, i) => i !== index);
     if (hasLongParenthetical(correct) && others.every(o => !hasAnyParentheses(o))) {
@@ -404,7 +449,7 @@ function choiceWarnings(options, index) {
     if (options.some(s => /^(?:(?:all|none|both) of the above|(?:both|either) [a-f] (?:and|or) [a-f]|(?:option|choice|answer) [a-f0-9])\b/i.test(s.trim()))) issues.push('position_dependent_answer');
     // When all distractors use sweeping claims, a player can pick the
     // qualified statement without knowing the subject. Ignore 'all-in'.
-    const absolute = /\b(always|never|must|every|only|impossible|automatically|guarantees?)\b/i;
+    const absolute = /\b(always|never|must|every|only|impossible|automatically|guarantees?|any|all(?![- ]in\b)|forfeits?|prohibited|disallows?|cannot|immune|forced|forces|prevents?|illegal|unbeatable|ever|not permitted)\b/i;
     if (options.length >= 4 && options.every((s, i) => absolute.test(s) === (i !== index))) {
         issues.push('absolute_distractors');
     }

@@ -20,6 +20,9 @@ node_modules/
 # ── Local caches & non-runtime scratch artifacts (622+ files) ─
 # Keep total Vercel upload files well below the 15,000 hard limit.
 /.npm-cache-temp/
+# Offline Trivia audit artifacts, unused by the app and build checks.
+/trivia-audit-stage.tgz
+/TRIVIA_ECONOMY_MIGRATION_SPEC.md
 /.p3-shots/
 /solver-evidence/
 # Academy media production scripts (video renders, voice recordings) run in
