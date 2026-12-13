@@ -1,0 +1,65 @@
+{
+  "status": "installed_and_independently_verified",
+  "project": "kuklfnapbkmacvwxktbh",
+  "operation": "psy-003-ten-previously-unreviewed-20261213",
+  "owner": "/root/inventory",
+  "observedAt": "2026-12-13 11:05:26 UTC",
+  "questionIds": [
+    "psych_psy-003_1",
+    "psych_psy-003_10",
+    "psych_psy-003_17",
+    "psych_psy-003_2",
+    "psych_psy-003_22",
+    "psych_psy-003_24",
+    "psych_psy-003_25",
+    "psych_psy-003_5",
+    "psych_psy-003_8",
+    "psych_psy-003_9"
+  ],
+  "rehearsalSha256": "733c15aec4bd0c472e0c9548ae6a4e93adfd0d7ff0884f51d8e4eccc075d06e5",
+  "proposalSha256": "dc1f720876eeab0a758d4d76cfb36cfdafc2ad66c795d8e3eef1f7b112e26a49",
+  "assertions": {
+    "pinsAndTriggersUnchanged": true,
+    "tenExactOldIdsGuardsPassed": true,
+    "tenReadbackBodiesEqualAfterRollback": true,
+    "levelsPreserved": true,
+    "normalTriggerResultsMatch": true,
+    "postgresGradeChecks": 120,
+    "noEvOrSolverClaim": true,
+    "historyHashesUnchangedAfterRollback": true,
+    "tenRehearsedPacketsPassCliBothHydratedAndPersisted": true,
+    "finalControlOnlyChanged": true,
+    "committedReadbackExact": true,
+    "installedMatchesRehearsalExceptTriggerTime": true,
+    "committedHistoryUnchanged": true,
+    "attemptDecisionSlotsStillEmpty": true,
+    "staticLedgerCurrentAndPersistedAcrossThreeDifficulties": 180,
+    "distinctPsy003ScenariosIncluding20PreviouslyChecked": 30
+  },
+  "history": [
+    {
+      "kind": "attempt_hands",
+      "row_count": 88,
+      "rows_checksum": "765095e0827eda9f8bf1b91f45f162a047cc974c7b5245e63bf748ab6d82b11d"
+    },
+    {
+      "kind": "events",
+      "row_count": 225,
+      "rows_checksum": "e3af9ab7911e72ca3107a408dafd83e686c98d3e3837dcfaa7bc6755bd6c0b11"
+    },
+    {
+      "kind": "snapshots",
+      "row_count": 20,
+      "rows_checksum": "f3c17634f16e1161491d805295e0878c1be737c8cb4ece01a1e6b8722c4a0536"
+    }
+  ],
+  "rehearsedAt": "2026-12-13 11:02:53.992261+00",
+  "lastTriggerStamp": "2026-12-13 11:05:07.98032+00",
+  "mutationAttempts": 1,
+  "sqlFile": ".agent/audits/2026-12-13-training-cooler-cage-content-repair.sql",
+  "sqlSHA256": "bf8a3bb45e66befbc4e1a4cd9471c171e8498aaf11641c5d20b45dfff34cad93",
+  "ledgerSHA256": "0bd0dcb99d4cca1b72798d91d19523f7fdd782695fc9edb1735ad62f134cca9b",
+  "reviewPacketsSHA256": "90bc493505f5f8b53508164853e8c2bf12aeba05988812f6801063a39a459bf7",
+  "installedRowsSHA256": "484ab126404e5ce1e8cbae4820671c59602eb1492f9e0ada6ddf9a8cbd98604f",
+  "boundaries": "Independent database readback and candidate application ledger checks. Production application publication and player-facing gameplay require separate verification."
+}

@@ -632,7 +632,7 @@ export function resolveArenaPresetForGame(gameOrId) {
     ? TRAINING_LIBRARY.find(item => item.id === gameOrId)
     : gameOrId;
   const preset = resolvePresetForGame(gameOrId);
-  if (game?.category !== 'PSYCHOLOGY') return preset;
+  if (game?.category !== 'PSYCHOLOGY' && game?.id !== 'adv-013') return preset;
   return Object.freeze({
     id: `${game.id}_concept`, title: game.name,
     difficulty: preset.difficulty, timer: preset.timer,

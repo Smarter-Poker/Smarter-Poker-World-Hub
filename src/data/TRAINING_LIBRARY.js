@@ -159,7 +159,7 @@ export const TRAINING_LIBRARY = [
     { id: 'psy-017', name: 'Study Habits', focus: 'Build a habit of reviewing your decisions', category: 'PSYCHOLOGY', difficulty: 2, icon: '□', tags: [] },
     { id: 'psy-018', name: 'Table Image', focus: 'Think about how opponents see your play', category: 'PSYCHOLOGY', difficulty: 3, icon: '◇', tags: ['exploitative'] },
     { id: 'psy-019', name: 'Autopilot Escape', focus: 'Catch automatic decisions before you act', category: 'PSYCHOLOGY', difficulty: 3, icon: '→', tags: [] },
-    { id: 'psy-020', name: 'Level 10: Mind Master', focus: 'Choose how to reset when several tilt triggers hit at once', category: 'PSYCHOLOGY', difficulty: 5, icon: '◇', tags: [], vipOnly: true },
+    { id: 'psy-020', name: 'Level 10: Mind Master', focus: 'Choose how to reset when several tilt triggers hit at once', category: 'PSYCHOLOGY', difficulty: 5, icon: '◇', tags: [] },
 
     // ═══════════════════════════════════════════════════════════════════════
     // ADVANCED (20)

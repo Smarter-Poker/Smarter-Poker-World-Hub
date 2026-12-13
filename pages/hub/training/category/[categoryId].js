@@ -21,6 +21,7 @@ import TrainingSortBar from '../../../../src/components/training/lobby/TrainingS
 import lobbyStyles from '../../../../src/components/training/lobby/TrainingLobby.module.css';
 import { resolvePresetForGame, VARIANT_METADATA } from '../../../../src/lib/training/trainingPresets.mjs';
 import {
+  canStartTrainingGame,
   DEFAULT_LOBBY_FILTERS,
   buildLobbyGameMeta,
   countAdvancedFilters,
@@ -59,7 +60,7 @@ const CATEGORY_META = {
     title: 'Poker Strategy',
     Icon: Atom,
     accent: '#68d8ff',
-    description: 'Range construction, equilibrium mechanics and high-resolution strategic theory.',
+    description: 'Card removal, combination counting and range construction.',
   },
 };
 
@@ -123,7 +124,7 @@ export default function CategoryPage() {
 
   if (!router.isReady) return pageHead;
 
-  const featuredGame = games[0] || null;
+  const featuredGame = items.find(item => canStartTrainingGame(item.game))?.game || null;
   const featuredPreset = featuredGame ? resolvePresetForGame(featuredGame) : null;
 
   if (!category || games.length === 0) {
@@ -140,10 +141,10 @@ export default function CategoryPage() {
     );
   }
 
-  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY' && game.id !== 'adv-013'
     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
     : null) => {
-    if (!game) return;
+    if (!canStartTrainingGame(game)) return;
     const focusPosition = overrides?.heroPosition || overrides?.position || (Array.isArray(overrides?.targetPositions) ? overrides.targetPositions[0] : overrides?.targetPositions) || null;
     const journeySession = startTrainingJourney(game.id);
     const returnTo = rememberTrainingCatalog(categoryPath, authUser?.id, { ...categoryFilters, viewMode });
@@ -190,6 +191,7 @@ export default function CategoryPage() {
             </TrainingImageHeader>
           </div>
 
+          {!games.some(canStartTrainingGame) && <p className="sp-head-note">Questions Under Review</p>}
           {featuredGame && (
             <section
               className="sp-category-hero-launch sp-arena-quickbar sp-cat-quickbar"
@@ -283,7 +285,7 @@ export default function CategoryPage() {
                 basis: 'daily-warmup',
                 title: `10-Hand Warmup: ${featuredGame.name}`,
                 overrides: {
-                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY'
+                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY' && featuredGame.id !== 'adv-013'
                     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
                     : {}),
                   questionsCount: 10,

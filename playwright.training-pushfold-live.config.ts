@@ -12,12 +12,12 @@ import { defineConfig, devices } from '@playwright/test';
  * sign-in is the shared e2e/00-auth.setup.ts (TEST_USER_EMAIL, the platform
  * service account; it refuses to guess an account). No trace or video: they
  * would carry the session.
- * TRAINING_CONCEPTS_ONLY=1 instead selects one Cooler Cage concept check;
+ * TRAINING_CONCEPTS_ONLY=1 selects one answer in each of the eight reviewed concept banks;
  * the full and Safari scrolling modes retain their existing selections.
  */
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
 const verifyConceptsOnly = process.env.TRAINING_CONCEPTS_ONLY === '1';
-const conceptTitle = /psy-003: reviewed Cooler Cage concepts save one answer and advance once$/;
+const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/;
 if (verifyConceptsOnly && verifySafariScroll) {
   throw new Error('Select either concepts-only or scrolling-only verification, not both.');
 }
@@ -28,7 +28,7 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   workers: 1,
-  timeout: 240_000,
+  timeout: verifyConceptsOnly ? 120_000 : 240_000,
   expect: { timeout: 20_000 },
   outputDir: 'test-results/training-pushfold-live/artifacts',
   reporter: [['list'], ['json', { outputFile: 'test-results/training-pushfold-live/report.json' }]],

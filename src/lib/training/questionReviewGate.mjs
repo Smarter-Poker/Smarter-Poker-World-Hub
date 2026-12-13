@@ -79,3 +79,25 @@ export function trainingGameHasReviewedQuestions(gameId) {
 export function trainingQuestionReviewUnavailableBody() {
   return { success: false, code: TRAINING_QUESTION_REVIEW_REQUIRED, error: TRAINING_QUESTION_REVIEW_MESSAGE };
 }
+
+// Authored psychology IDs are shared across campaign levels. The stored level
+// is the original import bucket, not a restriction on an approved concept.
+// Preserve it on cache writes. Attempt level and unlocks remain independent.
+export function reviewedCacheScope(query, engine, level, includeHarder = false) {
+  if (engine === 'SCENARIO') {
+    return query.eq('question_kind', 'SCENARIO').eq('source_classification', 'CURATED');
+  }
+  return includeHarder
+    ? query.gte('level', level).order('level', { ascending: false })
+    : query.eq('level', level);
+}
+
+export function reviewedCacheLevel(engine, row, level) {
+  return engine === 'SCENARIO' && row?.question_kind === 'SCENARIO'
+    && row.source_classification === 'CURATED' ? row.level ?? level : level;
+}
+
+export function preferReviewedLevel(rows, engine, level) {
+  if (engine !== 'SCENARIO') return rows;
+  return rows.sort((a, b) => Number(b.level === level) - Number(a.level === level));
+}

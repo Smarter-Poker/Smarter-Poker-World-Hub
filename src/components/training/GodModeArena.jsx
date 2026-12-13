@@ -792,6 +792,7 @@ function GodModeArenaInner({
   const adaptiveToastTimerRef = useRef(null);
   const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
+  const isCountingRound = gameId === 'adv-013';
   const canPracticeCurrentHand = reviewedHandPresentation(currentQuestion).playable;
   const handPracticeEligibilityRef = useRef(canPracticeCurrentHand);
   handPracticeEligibilityRef.current = canPracticeCurrentHand;
@@ -1451,7 +1452,7 @@ function GodModeArenaInner({
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: 48, marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', fontSize: 48, marginBottom: 16 }}>
             {isAuthError ? (
               <svg
                 width="48"
@@ -1483,7 +1484,7 @@ function GodModeArenaInner({
               </svg>
             )}
           </div>
-          <h2
+          <h2 className="training-delivery-heading"
             style={{
               color: '#f2f7ff',
               fontSize: 22,
@@ -1707,6 +1708,15 @@ function GodModeArenaInner({
               </div>
             </div>
           )}
+          {isCountingRound ? (
+            <section className="sp-arena-review__score sd-panel" style={{ ...styles.scoreHero, marginBottom: 12 }}>
+              <h2 style={{ color: 'var(--sd-white-ink)' }}>Combo Counting</h2>
+              <div style={{ ...styles.scoreHeroValue, color: 'var(--sd-ice)' }}>{accuracy}%</div>
+              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} Counts Correct</div>
+              <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>
+            </section>
+          ) : (
+          <>
           {/* F13: Session-only score target. This does not award Daily Challenge progress. */}
           <SessionScoreTarget gtowScore={gtowScore} />
 
@@ -1900,6 +1910,9 @@ function GodModeArenaInner({
             })()}
           </motion.div>
 
+          </>
+          )}
+
           {/* DIAMOND REWARD CARD */}
           {(() => {
             const totalReward = Number(diamondsEarned) || 0;
@@ -2086,6 +2099,8 @@ function GodModeArenaInner({
             </button>
           </div>
 
+          {!isCountingRound && (
+          <>
           {/* SUMMARY STATS ROW */}
           <div className="sp-arena-review__summary" style={styles.summaryRow}>
             <div style={styles.summaryItem}>
@@ -3927,6 +3942,9 @@ function GodModeArenaInner({
           </details>
           )}
 
+          </>
+          )}
+
           {/* ACTION BUTTONS */}
           <div
             style={{
@@ -4058,6 +4076,20 @@ function GodModeArenaInner({
                             : 'D';
                   }
                 })();
+                if (isCountingRound) {
+                  shareResult({
+                    gameTitle: 'Combo Counting',
+                    score: accuracy,
+                    scoreLabel: 'ACCURACY (%)',
+                    subtitle: `Level ${currentLevel} · ${countLabel(effectiveTotalGraded, 'Question')}`,
+                    color: '#86daff',
+                    stats: [
+                      { label: 'CORRECT', value: correctCount },
+                      { label: 'QUESTIONS', value: effectiveTotalGraded },
+                    ],
+                  });
+                  return;
+                }
                 shareResult({
                   gameTitle: gameName || 'GTO Training',
                   grade,
@@ -4347,6 +4379,7 @@ function GodModeArenaInner({
 
                 {/* Active Preset Summary Card */}
                 {(() => {
+                  if (isCountingRound) return null;
                   const splashPreset = resolvePresetForGame(gameId, {
                     ...trainerConfig,
                     difficulty,
@@ -4705,8 +4738,8 @@ function GodModeArenaInner({
                   >
                     {!splashReady
                       ? loadFailed
-                        ? 'Could Not Load Solver Data. Retry'
-                        : 'Loading Solver Data...'
+                        ? (isCountingRound ? 'Could Not Load Questions. Retry' : 'Could Not Load Solver Data. Retry')
+                        : (isCountingRound ? 'Loading Questions...' : 'Loading Solver Data...')
                       : 'Start Training →'}
                   </motion.button>
                   {/* A DEAD BUTTON MUST SAY SO (2026-09-07). When the question

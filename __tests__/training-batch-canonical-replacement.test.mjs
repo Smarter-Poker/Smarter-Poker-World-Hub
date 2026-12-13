@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
-import { createTrainingReviewedCandidateReader } from '../src/lib/training/questionReviewGate.mjs';
+import { createTrainingReviewedCandidateReader, reviewedCacheScope, reviewedCacheLevel, preferReviewedLevel } from '../src/lib/training/questionReviewGate.mjs';
 import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, isStandalonePsychologyQuestion, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
@@ -267,6 +267,7 @@ function createHarness({
     },
     // Isolated editorial admission for this source/persistence fixture.
     '../../../src/lib/training/questionReviewGate.mjs': {
+      reviewedCacheScope, reviewedCacheLevel, preferReviewedLevel,
       assertTrainingQuestionReviewed(question) {
         if ((reviewedQuestionIds && !reviewedQuestionIds.includes(question.id)) || reviewRejectedQuestionIds.includes(question.id)) {
           const error = new Error('Question Is Not Approved In This Isolated Selection Fixture.');

@@ -8,6 +8,18 @@
 
 import { resolvePresetForGame, VARIANT_METADATA } from './trainingPresets.mjs';
 
+import { reviewedQuestionCount } from './trainingReviewCoverage.mjs';
+import { trainingMasteryMinimum } from './sessionAttemptContract.mjs';
+
+// This is a catalog check only. The server still validates each delivered question.
+export function canStartTrainingGame(game) {
+  return Boolean(game?.id) && reviewedQuestionCount(game.id) >= trainingMasteryMinimum(1);
+}
+
+export function reviewedFirst(items) {
+  return [...items].sort((a, b) => Number(canStartTrainingGame(b.game)) - Number(canStartTrainingGame(a.game)));
+}
+
 export const LOBBY_GROUPS = Object.freeze({
   ALL: Object.freeze({ id: 'ALL', label: 'All Games', categories: ['MTT', 'CASH', 'SPINS', 'ADVANCED', 'PSYCHOLOGY'] }),
   DRILLS: Object.freeze({ id: 'DRILLS', label: 'Game Drills', categories: ['MTT', 'CASH', 'SPINS'] }),
@@ -122,7 +134,8 @@ export function buildLobbyGameMeta(game) {
   const category = game.category || 'MTT';
   const catMeta = LOBBY_CATEGORY_META[category] || LOBBY_CATEGORY_META.MTT;
   const difficulty = Math.max(1, Math.min(5, Number(game.difficulty) || 2));
-  const stackBb = category === 'PSYCHOLOGY' ? null : preset?.stackDepthBb ?? null;
+  const isCounting = game.id === 'adv-013';
+  const stackBb = category === 'PSYCHOLOGY' || isCounting ? null : preset?.stackDepthBb ?? null;
   const tags = Array.isArray(game.tags) ? game.tags : [];
 
   const styleTokens = tags
@@ -136,7 +149,7 @@ export function buildLobbyGameMeta(game) {
 
   const formatShort = FORMAT_BADGE_LABEL[preset?.format] || catMeta.shortLabel;
   const stackLabel = preset?.stackDepthBb ? `${preset.stackDepthBb}BB` : '';
-  const plaqueLabel = game.vipOnly
+  const plaqueLabel = isCounting ? 'Card Removal' : game.vipOnly
     ? `VIP · Lvl ${difficulty}`
     : category === 'PSYCHOLOGY'
       ? 'Mental Game'

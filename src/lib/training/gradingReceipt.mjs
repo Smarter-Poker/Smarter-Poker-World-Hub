@@ -370,6 +370,9 @@ function prepareQuestionWithReview({
 
   return {
     ...toPublicTrainingQuestion(servedQuestion),
+    // A shared authored concept retains its import bucket in storage. The
+    // player sees the campaign level bound to the signed attempt.
+    ...(servedQuestion.scenario?.isPsychology === true || (servedQuestion.gameId === 'adv-013' && servedQuestion.scenario?.isExactArithmetic) ? { level: payload.level } : {}),
     _gradingContext: {
       receipt,
       submissionId: payload.jti,

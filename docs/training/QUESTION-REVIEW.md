@@ -4,14 +4,35 @@ Every displayed question requires both the existing source authority checks and 
 
 ## Current content release state
 
-The checked-in ledger contains twenty individually reviewed, rewritten Cooler
+The checked-in ledger contains thirty individually reviewed, rewritten Cooler
 Cage (`psy-003`) standalone concepts. The exact canonical questions, reviewer
 identity, review time, per-question rationale, checksums and validation results
-are retained in [the December 9 review evidence](reviews/2026-12-09-cooler-cage.json).
+are retained in [the December 9 evidence](reviews/2026-12-09-cooler-cage.json) and [the December 13 evidence](reviews/2026-12-13-cooler-cage.json).
 The reviewer is an independent AI agent, not a human reviewer or a licensed
 solver certificate. The record follows inspection of every question, each of
 its four alternatives, the selected answer and its explanation; mechanical
 validation alone did not create an approval.
+
+[Session Stamina, Bankroll Mind and Winners Tilt](reviews/2026-12-13-session-limits.json)
+each add thirty individually reviewed exercises on respecting limits, tracking
+attention and evaluating decisions after wins. The scenarios use stated
+personal limits and simple arithmetic. They supply no stake recommendations,
+medical diagnoses or solver advice. The shared packet keeps separate proposal
+and rehearsal hashes for each game in `banks`.
+
+Tilt Control (`psy-001`) has thirty additional [individually reviewed concepts](reviews/2026-12-13-tilt-control.json).
+Combo Counting (`adv-013`) has sixty [individually reviewed arithmetic exercises](reviews/2026-12-13-combo-counting.json).
+Each v3 prompt lists the cards to remove and the hand classes to count. The
+independent verifier enumerates unordered pairs in the remaining deck and
+checks every class, the four choices, the answer and the explanation. Run
+`node --test __tests__/training-combo-arithmetic.test.mjs` to reproduce it.
+The older v2 cache entries include unrelated betting metadata and remain
+outside this approval. [Autopilot Escape](reviews/2026-12-13-autopilot-escape.json) and
+[Mind Master](reviews/2026-12-13-mind-master.json) each add thirty reviewed
+mental-game exercises. Their option IDs are balanced across independently
+ordered slots. Each signed submission determines the visible order without
+changing the ID used to grade the answer. None of these eight banks supplies
+solver action advice.
 
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
@@ -40,6 +61,11 @@ The runtime imports approvedQuestionReviews.mjs directly. Neither browser metada
 6. Append the completed review record to the trusted ledger through the normal protected source review route. Include the exact question/source evidence in the change review. No command automatically edits the production ledger or database.
 7. Audit approved content against the current canonical export:
    node scripts/training-question-review.mjs audit canonical-questions.json
+
+Psychology campaign levels share individually reviewed curated scenario IDs.
+The imported level orders candidates and stays intact in the cache. Campaign
+access, signed targets, progress, and recovery use the requested unlocked level.
+Hand and chart queries retain their own level restrictions.
 
 An approved subset can be released without approving the legacy warehouse.
 Initial batch and single-question cache reads select nonrevoked candidate IDs

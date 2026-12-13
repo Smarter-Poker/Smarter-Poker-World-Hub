@@ -44,408 +44,395 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-001': [
         {
-            q: 'What is the most effective FIRST response the moment you notice anger rising mid-session?',
-            s: 'You just lost a 200BB pot when a short stack jammed 72o into your aces and rivered trips. Your next hand is being dealt and you feel heat in your chest.',
-            o: [
-                'Take a deep breath, name the emotion',
-                'Tighten up to only premium hands until the feeling passes on its own',
-                'Play the next few hands faster to get past the bad memory quickly',
-                'Move up one stake to rebuild confidence against a more predictable player pool',
+            "q": "Which First Step Follows Your Reset Routine?",
+            "s": "You Notice Anger After Losing A Pot. Your Routine Starts With One Deliberate Breath And A Word For What You Feel.",
+            "o": [
+                "Take A Slow Breath And Name The Feeling",
+                "Restrict Your Next Few Hands To Premium Pairs",
+                "Play Faster To Get Past The Lost Pot",
+                "Change Stakes To Try To Restore Confidence"
             ],
-            c: 0,
-            e: 'Recognizing and labeling the emotion interrupts the automatic tilt spiral, and a rehearsed reset routine (breath, posture, strategic reminder) restores logical control. Tightening up is a passive band-aid that does not address the emotion, and speeding up or moving up stakes lets tilt drive your decisions.',
-            d: 1,
-            m: { tiltLevel: 'High', emotionalState: 'Angry', triggerType: 'Bad Beat' },
+            "c": 0,
+            "e": "Your Routine Begins With Recognizing Your Reaction. Changing Speed, Stakes Or Starting Hands Skips That Step. Check Whether You Are Ready To Continue Before Playing Again.",
+            "d": 1
         },
         {
-            q: 'According to the injecting-logic approach to tilt, why does simply "trying to stay calm" usually fail?',
-            s: 'A student keeps telling himself "just do not tilt" before sessions, yet still blows up whenever he takes two bad beats in a row.',
-            o: [
-                'Because emotional control depends more on temperament than on rehearsed responses',
-                'Because under emotional pressure the brain reverts to trained habits',
-                'Because tilt can only be removed by winning sessions that restore confidence',
-                'Because leaving after the first bad beat prevents the emotional response from taking hold',
+            "q": "What Is Missing From This Reset Plan?",
+            "s": "Your Note Says To Stay Calm After Losing Two Pots In A Row. A Practice Partner Wants To Rehearse The Plan With You.",
+            "o": [
+                "A Specific Action To Practice When The Trigger Occurs",
+                "A Prediction Of The Size Of The Next Lost Pot",
+                "A Minimum Number Of Wins To Restore Confidence",
+                "A List Of Hands That Would Have Won Both Pots"
             ],
-            c: 1,
-            e: 'When emotion spikes, higher reasoning degrades and you fall back on whatever responses are actually trained. Vague intentions are not trained habits; rehearsed, specific logic statements ("variance is the price of my edge") are available under pressure because they were practiced in advance.',
-            d: 3,
+            "c": 0,
+            "e": "The Trigger Is Clear But The Response Is Vague. An Action Such As Marking The Hand And Checking Your Focus Gives You Something Concrete To Rehearse.",
+            "d": 1
         },
         {
-            q: 'Which of these is the clearest EARLY warning sign of tilt, before your play visibly degrades?',
-            s: 'You want to build a personal tilt profile so you can intervene before losing a big pot to emotion.',
-            o: [
-                'Your win rate over the last 10,000 hands has dropped',
-                'You start feeling physical cues',
-                'You lose three buy-ins in one session',
-                'Opponents begin raising you more often',
+            "q": "Which Cue Appeared Before The First Missed Decision Check?",
+            "s": "Your Notes Show A Tight Grip On The Chips At 8 PM, A Skipped Pot Count At 8:05 PM, A Rushed Call At 8:10 PM And An Argument At 8:15 PM.",
+            "o": [
+                "The Change In Your Grip On The Chips",
+                "The First Time You Skipped Counting The Pot",
+                "The Call You Made In A Hurry",
+                "The Argument That Followed The Hand"
             ],
-            c: 1,
-            e: 'Tilt begins in the body and in self-talk before it appears in your decisions. Mapping your personal early signals lets you intervene at the cheapest point, long before results or stack sizes reveal the damage.',
-            d: 2,
-            m: { tiltLevel: 'Low', emotionalState: 'Tense', triggerType: 'Accumulated Frustration' },
+            "c": 0,
+            "e": "In This Record The Grip Changed Five Minutes Before The First Skipped Check. You Can Use It As A Personal Reminder Without Assuming The Same Cue Has The Same Meaning For Other Players.",
+            "d": 1
         },
         {
-            q: 'You catch yourself wanting to punish a specific opponent who sucked out on you. Which tilt type is this, and what is the correct counter?',
-            s: 'A recreational player check-raised your flop bet with a gutshot and hit. You now want to 3-bet him every single hand.',
-            o: [
-                'Entitlement tilt; counter it by moving to a different table',
-                'Injustice tilt; counter it by showing him your folds',
-                'Revenge tilt; choose the highest-EV action against his range',
-                'Desperation tilt; counter it by doubling your buy-in to intimidate him',
+            "q": "Which Thought Shows A Revenge Motive?",
+            "s": "A Player Who Just Beat You Joins Another Table. You Are Trying To Identify Why You Want To Follow.",
+            "o": [
+                "I Want That Player To Feel The Loss I Felt",
+                "I Want A Table With More Seats Available",
+                "I Want To Practice Playing With Deeper Stacks",
+                "I Want A Game That Fits My Planned Schedule"
             ],
-            c: 2,
-            e: 'Wanting to target a specific player for personal payback is revenge tilt, and it destroys EV because your decisions optimize for punishment instead of profit. The counter is to depersonalize the situation: he is simply a range making mistakes you can exploit with disciplined, standard play.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Vengeful', triggerType: 'Suckout' },
+            "c": 0,
+            "e": "The Wish To Make A Specific Opponent Suffer Describes Retaliation. If You Notice That Motive, Pause And Reconsider Why You Want To Play Before Choosing A Table.",
+            "d": 1
         },
         {
-            q: 'What is the primary purpose of a written stop-loss rule in tilt management?',
-            s: 'You are deciding whether to add "quit after losing 3 buy-ins" to your session rules.',
-            o: [
-                'It keeps the player from feeling the loss because the maximum amount is known in advance',
-                'Precommit the quit decision while judgment is clear',
-                'It signals to opponents that you are disciplined',
-                'It reduces the rake you pay in losing sessions',
+            "q": "What Does The Written Limit Decide?",
+            "s": "You Decide Before Playing To End The Session At A Net Loss Of 100 Chips. You Have Reached That Loss And Still Feel Upset.",
+            "o": [
+                "When To Stop Under Your Existing Plan",
+                "How Strongly You Will React To A Loss",
+                "Which Earlier Call Caused The Session Loss",
+                "When You Will Recover The Lost Chips"
             ],
-            c: 1,
-            e: 'When you are stuck and emotional, you are the worst-qualified version of yourself to judge whether you should keep playing. A pre-committed stop-loss makes the decision in advance, while you are rational, so tilt never gets a vote.',
-            d: 2,
+            "c": 0,
+            "e": "The Rule Sets A Stopping Point. It Cannot Determine Your Feelings, Diagnose A Past Decision Or Predict Future Results. The Amount Is Specific To This Example.",
+            "d": 1
         },
         {
-            q: 'Which statement about tilt accumulation across sessions is accurate?',
-            s: 'A player claims he "never carries anything over" even though he ended yesterday furious after a downswing and skipped his usual wind-down routine.',
-            o: [
-                'Emotion resets automatically after a night of sleep, so carryover is a myth',
-                'Unprocessed frustration lowers the future tilt threshold',
-                'Carryover tilt only affects live players, not online players',
-                'Accumulated tilt is beneficial because it keeps you alert',
+            "q": "Which Check Applies At The Start Of This Session?",
+            "s": "You Ended Yesterday's Session Distracted. Today You Plan To Start Only If You Can Follow A Practice Hand And Recall The Action.",
+            "o": [
+                "Replay A Practice Hand And Reconstruct The Betting",
+                "Use Yesterday's Final Result As The Readiness Test",
+                "Use The Hours Since Your Last Session As Proof",
+                "Check Whether The Previous Opponent Is Still Playing"
             ],
-            c: 1,
-            e: 'Tendler describes accumulated emotion as water rising behind a dam: each unprocessed frustration raises the baseline, so a smaller trigger causes tomorrow\'s blowup. Deliberate post-session review and emotional processing drain the reservoir and restore a normal tilt threshold.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Frustrated', triggerType: 'Carryover' },
+            "c": 0,
+            "e": "Your Starting Condition Is About Following The Action Today. A Practice Hand Tests That Condition Directly. Time Elapsed And The Previous Result Do Not Measure It.",
+            "d": 2
         },
         {
-            q: 'During a session you notice you have started open-raising hands you would normally fold, "to get unstuck." What is the correct classification and response?',
-            s: 'You are down two buy-ins with 40 minutes left in your planned session and your VPIP has crept from 24 to 38.',
-            o: [
-                'This is a creative adjustment; keep the wider range since your image is loose anyway',
-                'Desperation tilt; restore standard ranges immediately or quit',
-                'This is table-image leveraging; it is fine if you win the next pot',
-                'This is standard variance; changing ranges is irrelevant to results',
+            "q": "Which Note Identifies Both The Change And Its Motive?",
+            "s": "You Record Three Opens Outside Your Planned Range. Your Note At The Time Says You Wanted To Get Even Before Leaving.",
+            "o": [
+                "I Opened Outside My Range To Chase The Session Loss",
+                "I Opened Outside My Range Because The Table Got Tighter",
+                "I Used Larger Sizes To Discourage Three-Bets",
+                "I Played Fewer Hands To Protect My Remaining Chips"
             ],
-            c: 1,
-            e: 'Loosening your ranges specifically to recover losses is desperation or "get even" tilt, one of the most expensive tilt patterns because it compounds losses with bad fundamentals. The only two acceptable responses are an immediate return to your proven strategy or quitting the session.',
-            d: 3,
-            m: { tiltLevel: 'High', emotionalState: 'Desperate', triggerType: 'Being Stuck' },
+            "c": 0,
+            "e": "The Record Identifies Opens Outside Your Range And A Wish To Recover Losses. A Shift In Table Conditions Or Bet Sizing Is Not Documented. Review The Decisions Separately Before Judging Their Value.",
+            "d": 2
         },
         {
-            q: 'Why is a between-hands breathing routine (for example, one slow exhale after every showdown loss) effective against tilt?',
-            s: 'A coach assigns a player a physical routine to run after every lost pot, win or lose the session.',
-            o: [
-                'Slow exhalation activates the parasympathetic nervous system, lowering arousal',
-                'It wastes time so opponents get bored and play worse',
-                'It shifts attention away from the lost pot long enough for the next hand to begin',
-                'It signals confidence, which makes opponents fold more often',
+            "q": "How Can You Check Whether You Used The Pause?",
+            "s": "Your Goal Is To Count To Three Before Each Practice Decision After A Marked Loss. You Want To Track Whether You Followed Through.",
+            "o": [
+                "Log Each Eligible Decision And Whether You Paused",
+                "Count How Often Your Next Hand Won The Pot",
+                "Measure The Average Size Of The Next Pot",
+                "Rate How Calm You Felt At The End Of The Day"
             ],
-            c: 0,
-            e: 'Tilt is a physiological arousal state as much as a mental one; controlled slow breathing directly downregulates the stress response. Running the routine after every lost pot, not just big ones, keeps arousal from stacking up across the session.',
-            d: 3,
+            "c": 0,
+            "e": "Track The Behavior You Planned To Practice. A Win, A Smaller Pot Or A Calm Evening Does Not Establish Whether You Paused At Each Decision.",
+            "d": 2
         },
         {
-            q: 'What distinguishes entitlement tilt from other tilt types?',
-            s: 'A strong regular fumes: "I am clearly the best player at this table, I DESERVE to win tonight," after losing several pots to weaker players.',
-            o: [
-                'It comes from believing skill should exempt you from short-term variance',
-                'It only occurs when playing above your bankroll',
-                'It is triggered primarily by slow play from opponents',
-                'It is the healthiest tilt type because it reflects real skill',
+            "q": "Which Thought Treats Study As A Claim On This Pot?",
+            "s": "A Player Has Studied For Weeks And Feels Frustrated After Being Outdrawn. You Are Looking For A Belief That Effort Entitles Someone To Win.",
+            "o": [
+                "I Studied Harder So This Pot Should Be Mine",
+                "I Studied This Spot And Want To Check My Notes",
+                "I Feel Frustrated Even After All That Practice",
+                "I Want To Practice This Decision Again Tomorrow"
             ],
-            c: 0,
-            e: 'Entitlement tilt stems from the false belief that being better means you should win now, when in reality skill only shifts long-run probabilities. The correction is internalizing that worse players must win often enough to keep playing; their bad calls are the source of your income, not an injustice.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Indignant', triggerType: 'Losing To Weaker Players' },
+            "c": 0,
+            "e": "Effort Can Be Part Of Preparation. It Does Not Determine The Runout. Feeling Frustrated Or Wanting To Study Again Does Not By Itself Express Entitlement.",
+            "d": 1
         },
         // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
         {
-            q: 'What is the practical difference between tilt and simple frustration at the table?',
-            s: 'You feel annoyed after losing a medium pot, but your next three decisions are exactly what your strategy calls for.',
-            o: [
-                'There is no difference, because any negative emotion at the table is tilt and should be treated as an emergency that ends the session',
-                'Tilt is frustration that has started to change your decisions',
-                'Frustration is worse than tilt because it lasts longer and cannot be trained away',
-                'Tilt only refers to anger, while frustration covers every other emotion a player can feel during a session',
+            "q": "Which Entry Shows A Decision Process Changed?",
+            "s": "Your Tilt Log Uses Two Columns, Feelings And Changes In How You Play. You Need An Entry For The Second Column.",
+            "o": [
+                "I Skipped My Usual Check Of The Effective Stack",
+                "I Felt Disappointed When The River Arrived",
+                "I Was Annoyed By How Long The Hand Took",
+                "I Felt Nervous About Meeting My Study Partner"
             ],
-            c: 1,
-            e: 'Emotion by itself is not the problem; the problem starts when emotion begins steering decisions. Noticing frustration while still executing your strategy is a sign of a working mental game, and treating every feeling as an emergency would make the game unplayable.',
-            d: 1,
-            m: { tiltLevel: 'Low', emotionalState: 'Frustrated', triggerType: 'Medium Loss' },
+            "c": 0,
+            "e": "Skipping A Check Is A Change In Behavior. The Other Entries Describe Feelings. Record Both When Relevant Without Assuming One Caused The Other.",
+            "d": 1
         },
         {
-            q: 'Which description best captures revenge tilt?',
-            s: 'A specific opponent has cracked your big hands twice tonight and you notice you are now playing every pot he enters.',
-            o: [
-                'Playing tighter than usual against one opponent because you no longer trust your reads on him after he has beaten you twice',
-                'A fixation on beating one particular player',
-                'A general loss of energy after a run of bad results against the whole table',
-                'The habit of berating an opponent verbally without changing the way you play against him',
+            "q": "Which Question Tests Whether Identity Is Driving Your Choice?",
+            "s": "You Want To Call A Bet After Losing A Pot To The Same Opponent. You Want To Isolate Your Urge To Settle A Score While Holding All Strategic Reads Fixed.",
+            "o": [
+                "Would I Choose This Against An Identical Unnamed Opponent?",
+                "Would I Choose This If The Bet Were Much Smaller?",
+                "Would I Choose This If I Held A Stronger Hand?",
+                "Would I Choose This With Another Player Still To Act?"
             ],
-            c: 1,
-            e: 'Revenge tilt narrows the whole game down to one person, and the desire to beat that person replaces the desire to make good decisions. The cure is to notice the fixation and return to evaluating each pot on its own merits, regardless of who is in it.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Vengeful', triggerType: 'Repeated Losses To One Opponent' },
+            "c": 0,
+            "e": "Keep The Cards, Price, Action And Opponent Tendencies Fixed. Changing Just The Personal Identity Can Help You Examine A Grudge. Changing The Bet Or The Cards Tests A Different Question.",
+            "d": 3
         },
         {
-            q: 'How does injustice tilt typically express itself in a player\'s thinking?',
-            s: 'After losing a flip, a player says: "This always happens to me, other people never lose these."',
-            o: [
-                'As a calm recognition that variance affects every player equally over a large enough sample of hands',
-                'As a belief that the outcomes are personally unfair',
-                'As an urge to move up in stakes immediately to recover the money that was lost',
-                'As a sudden interest in studying the mathematics of the specific hand that was lost',
+            "q": "Which Statement Adds An Unsupported Claim About Fairness?",
+            "s": "Your Log Shows Three Consecutive Hands You Lost To The Same Opponent. It Contains No Information About The Shuffle.",
+            "o": [
+                "The Cards Were Arranged To Punish Me",
+                "My Opponent Won All Three Recorded Hands",
+                "I Lost Three Consecutive Hands In This Log",
+                "I Need More Evidence To Evaluate The Deal"
             ],
-            c: 1,
-            e: 'Injustice tilt is built on a false comparison: the belief that your bad luck is special. Reframing losses as ordinary outcomes of known probabilities removes the sense of violation, and tracking your all-in equity over time shows how ordinary your results really are.',
-            d: 2,
-            m: { tiltLevel: 'Medium', emotionalState: 'Resentful', triggerType: 'Lost Flip' },
+            "c": 0,
+            "e": "The Log Shows The Results. It Does Not Establish Deliberate Targeting. A Concern About The Deal Requires Evidence Beyond A Short Sequence Of Losses.",
+            "d": 1
         },
         {
-            q: 'What is the most useful thing to write down immediately after a tilted session?',
-            s: 'You blew two buy-ins after a bad beat and want to make sure you learn something from tonight.',
-            o: [
-                'A detailed account of how unlucky the specific hands were so you can show them to friends later',
-                'The trigger, the first warning sign you noticed, and the first decision that changed',
-                'A list of the opponents who benefited from your mistakes and how much each of them won',
-                'A commitment to end the session whenever you notice any anger',
+            "q": "Which Entry Gives You A Sequence You Can Reconstruct?",
+            "s": "You Want Tomorrow's Review To Capture A Trigger, Your Reaction And The Next Action You Took, In That Order.",
+            "o": [
+                "Lost A Pot, Felt Angry, Then Skipped My Checklist",
+                "Lost A Pot, Lost Another, Then Finished Down",
+                "Felt Angry, Frustrated And Tired At The Table",
+                "Skipped A Check, Rushed A Bet And Missed A Raise"
             ],
-            c: 1,
-            e: 'The trigger, the earliest warning sign, and the first affected decision are the three facts that let you intervene earlier next time. Bad beat narratives and blanket promises change nothing, and a list of who benefited only feeds the resentment that caused the problem.',
-            d: 2,
+            "c": 0,
+            "e": "The Selected Note Connects A Specific Event, A Feeling And A Behavior In Time. This Gives You A Sequence To Examine Without Assuming That One Event Caused The Next.",
+            "d": 2
         },
         {
-            q: 'Why does tilt tend to make a player call more often rather than fold more often?',
-            s: 'A coach reviewing your tilted sessions notices that almost every extra mistake was a call you would normally not make.',
-            o: [
-                'Because tilted players become more disciplined about folding and only make mistakes in the largest pots',
-                'Because emotional arousal raises the desire to see outcomes now, and calling keeps you in the hand',
-                'Because folding is physically harder to do when your hands are shaking',
-                'Because opponents bet more often against tilted players, which forces more calling decisions',
+            "q": "What Does This Record Say About Your Calling Rate?",
+            "s": "In A Practice Drill You Called 6 Of 20 Decisions Before A Distraction And 4 Of 10 Afterward. Compare The Observed Rates.",
+            "o": [
+                "It Rose From 30% To 40%",
+                "It Fell From 60% To 40%",
+                "It Fell From 30% To 20%",
+                "It Rose From 30% To 44%"
             ],
-            c: 1,
-            e: 'Tilt creates urgency: the emotional brain wants resolution and a chance to win the money back, and calling delivers both. Understanding this pattern lets you install a specific check on marginal calls whenever you know you are emotionally activated.',
-            d: 3,
+            "c": 0,
+            "e": "Divide Calls By Decisions In Each Period. Six Divided By Twenty Is 30% And Four Divided By Ten Is 40%. The Change Alone Cannot Establish A Cause Or Whether Those Calls Were Correct.",
+            "d": 3
         },
         {
-            q: 'What is the role of a "strategic reminder" in the reset routine between hands?',
-            s: 'Your coach asks you to write one sentence you will read to yourself after every significant loss.',
-            o: [
-                'To distract you from the loss by focusing on something unrelated to poker until the emotion fades',
-                'To reconnect your attention to the long-run logic of the game before the next decision',
-                'To remind you of how much money you have lost tonight so you play more carefully',
-                'To provide a script you can repeat aloud to opponents so they know you are not tilted',
+            "q": "Which Reminder Restores The Step You Missed?",
+            "s": "During A Frustrating Drill You Checked Your Cards And Position But Kept Acting Before Counting The Pot. You Want A Short Reminder For That Specific Omission.",
+            "o": [
+                "Count The Pot Before Choosing An Action",
+                "Identify Your Seat Before Looking At The Cards",
+                "Recall The Last Showdown Before Betting",
+                "Review The Opponent's Name Before Acting"
             ],
-            c: 1,
-            e: 'The reminder is a bridge back to logic: a short statement such as "each decision is a bet on the long run" reorients thinking before the next hand starts. Distraction just delays the emotion, and focusing on the loss amount pulls attention toward exactly the wrong thing.',
-            d: 2,
+            "c": 0,
+            "e": "The Missing Step Was Counting The Pot. A Useful Reminder Names That Step And When To Take It. The Reminder Does Not Prescribe An Action Or A Bet Size.",
+            "d": 1
         },
         {
-            q: 'A player never blows up but plays visibly worse for an hour after any big loss. What kind of tilt is this?',
-            s: 'You notice a friend goes quiet and starts limping and checking after every lost pot over 100 big blinds.',
-            o: [
-                'It is not tilt at all, because tilt requires visible anger and reckless aggression at the table',
-                'Passive tilt, where the reaction shows up as fear and shutdown',
-                'Winner\'s tilt, because the player is trying to protect the chips he still has left in front of him',
-                'Entitlement tilt, because the player believes he deserves to win back the money he lost',
+            "q": "Which Evidence Would Reveal A Change In Quiet Play?",
+            "s": "You Remain Silent At The Table Even When Upset. Your Study Partner Wants To Check Whether You Skip More Decision Steps After A Loss.",
+            "o": [
+                "Compare Checklist Omissions Per Decision Before And After Losses",
+                "Count The Number Of Outbursts During Losing Sessions",
+                "Compare The Number Of Hands Won By Quiet Players",
+                "Track The Number Of Words You Use After Each Pot"
             ],
-            c: 1,
-            e: 'Tilt does not have to look like rage. A withdrawn, fearful, passive reaction to losing is just as costly and often harder to detect because it looks like caution. Naming it as tilt is what lets the player apply the same reset tools he would use for anger.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Withdrawn', triggerType: 'Big Loss' },
+            "c": 0,
+            "e": "Count Missed Steps Relative To The Number Of Decisions In Each Period. Speech And Pot Results Do Not Measure Whether You Used Your Checklist.",
+            "d": 2
         },
         {
-            q: 'What is the strongest argument for leaving a session when your tilt reaches a level you have defined in advance?',
-            s: 'Your written plan says you quit at tilt level eight out of ten, and you have just rated yourself an eight.',
-            o: [
-                'Because reaching the limit means the current downswing is statistically likely to continue',
-                'Because you made the rule while thinking clearly, and the tilted version of you cannot overrule it',
-                'Because leaving punishes the opponents who took your chips by denying them more action',
-                'Because tilt is contagious and staying would tilt the other players at the table',
+            "q": "At Which Rating Does This Stop Rule First Apply?",
+            "s": "Your Plan Says To End The Session When Your Own Frustration Rating Reaches 7 Out Of 10 Or More. Your Recorded Ratings In Order Are 3, 6, 7 And 8.",
+            "o": [
+                "At The First Rating Of 7",
+                "At The First Rating Of 6",
+                "At The First Rating Of 8",
+                "At The Second Rating Above 7"
             ],
-            c: 1,
-            e: 'A pre-committed rule exists precisely because judgment is compromised in the moment it is needed. Honouring it is the whole point; renegotiating it while tilted defeats the purpose of having written it down in the first place.',
-            d: 2,
+            "c": 0,
+            "e": "The Rule Includes 7. A Rating Of 6 Is Below The Threshold And Waiting For 8 Would Delay The Planned Stop. This Is A Personal Rule For This Exercise.",
+            "d": 1
         },
         {
-            q: 'Which statement about tilt and physical state is accurate?',
-            s: 'You tilted badly last night after playing eight hours on four hours of sleep and skipping dinner.',
-            o: [
-                'Physical state has no bearing on tilt because tilt is purely a matter of mental discipline and character',
-                'Fatigue, hunger, and dehydration lower the threshold at which emotion overrides logic',
-                'Being tired actually reduces tilt because a fatigued player does not have the energy to get angry',
-                'Physical preparation matters only for live tournaments and has no effect in online cash sessions',
+            "q": "Which Factor Changed Alongside Your Frustration?",
+            "s": "During The First Half Of Practice You Played One Table And Felt Calm. During The Second Half You Played Three Tables And Felt Frustrated. Errors Increased.",
+            "o": [
+                "The Number Of Tables Also Increased",
+                "The Stakes Also Increased During Practice",
+                "The Opponents Also Became More Aggressive",
+                "The Planned Session Length Also Doubled"
             ],
-            c: 1,
-            e: 'Self-regulation is a physical process that depends on the body having resources. Poor sleep and no food do not cause tilt directly, but they remove the buffer that normally keeps a bad beat from turning into bad decisions.',
-            d: 1,
+            "c": 0,
+            "e": "The Table Count Changed At The Same Time As Your Mood. The Record Does Not Isolate The Effect Of Either Change On Your Errors.",
+            "d": 2
         },
         {
-            q: 'How should you respond when you notice the thought "I need to get even before I quit"?',
-            s: 'You are stuck two buy-ins with fifteen minutes left in your planned session and the urge to keep playing is strong.',
-            o: [
-                'Extend the session until you are back to even, because leaving while losing reinforces a losing habit',
-                'Recognize the thought as a tilt symptom and keep to the plan',
-                'Move up one stake for the final fifteen minutes so a single pot can restore the balance',
-                'Play only premium hands for the rest of the session so you can leave without risk',
+            "q": "Which Decision Keeps The Time Limit Intact?",
+            "s": "You Set A Firm End Time Of 9 PM. The Last Hand Has Finished At 9 PM And You Are Down 40 Chips. You Want To Keep Playing Until You Break Even.",
+            "o": [
+                "End The Session At The Planned Time",
+                "Extend Play Until You Recover Half The Loss",
+                "Add A Short Session At A Different Table",
+                "Play One More Orbit Before Deciding Again"
             ],
-            c: 1,
-            e: 'The need to get even is one of the clearest tilt signals because it ties the decision to quit to a number rather than to the quality of the game or your play. Recognizing it as a symptom lets you follow the plan you made with a clear head.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Desperate', triggerType: 'Stuck Session' },
+            "c": 0,
+            "e": "The Agreed End Time Has Arrived And No Hand Is In Progress. Extending Play To Recover Chips Or Changing Tables Would Override The Same Limit.",
+            "d": 1
         },
         {
-            q: 'What does it mean to build a tilt profile, and why is it valuable?',
-            s: 'Your coach asks you to spend two weeks documenting every emotional spike at the table.',
-            o: [
-                'A tilt profile is a list of opponents who tilt you, and it lets you avoid playing at their tables',
-                'A written map of your triggers, early signs, thoughts, and typical mistakes that lets you intervene early',
-                'A tilt profile is a rating from one to ten of how badly you tilt, and it lets you compare yourself with other players',
-                'A tilt profile is a summary of your biggest losing sessions, and it lets you calculate how much tilt has cost you',
+            "q": "What Would Turn This Pattern Into A Personal Warning Sign?",
+            "s": "On Four Occasions You Started Complaining About Luck Just Before Skipping Your Usual Range Review. You Want A Cue You Can Notice Before The Next Omission.",
+            "o": [
+                "Use The First Complaint As A Reminder To Check Your Process",
+                "Wait For The Final Session Total Before Checking Your Process",
+                "Use A Missed Range Review To Predict The Previous Complaint",
+                "Wait Until You Have Counted Every Mistake After The Session"
             ],
-            c: 1,
-            e: 'Knowing your own pattern is what turns tilt control from guesswork into a procedure. When you can recognize the first sign from your own documented history, you can apply your reset before the damage reaches your decisions.',
-            d: 3,
+            "c": 0,
+            "e": "The Complaint Appeared Before Each Recorded Omission. It Can Serve As A Cue To Test In Future Practice. The Four Observations Do Not Prove That Complaining Caused A Mistake.",
+            "d": 2
         },
         {
-            q: 'Why is "I played well, I just ran bad" a dangerous conclusion to reach automatically after every losing session?',
-            s: 'A player has written this exact sentence in his session notes for the last nine losing sessions in a row.',
-            o: [
-                'Because nine losing sessions are enough to treat bad variance as an unlikely explanation',
-                'Because the sentence prevents honest review, and tilt mistakes hide behind a variance story',
-                'Because saying it out loud invites more bad luck according to most experienced players',
-                'Because repeated losing sessions are stronger evidence about strategy than individual hand review',
+            "q": "What Is Still Unknown After Checking Your Results?",
+            "s": "Your Session Ended Down 50 Chips. You Remember An Unlucky River But Have Not Examined Your Earlier Decisions.",
+            "o": [
+                "Whether Your Earlier Decisions Were Sound",
+                "Whether Your Session Ended With A Net Loss",
+                "Whether You Remember A Difficult River",
+                "Whether The Session Cost You 50 Chips"
             ],
-            c: 1,
-            e: 'Variance is real, but it is also the perfect hiding place for tilt mistakes. Honest review means checking each losing session for decisions that changed under emotion before crediting the result to luck.',
-            d: 3,
+            "c": 0,
+            "e": "The Net Result And Your Memory Of A River Are Given. Evaluating Earlier Decisions Requires Their Own Context, Including The Choices Available At The Time.",
+            "d": 1
         },
         {
-            q: 'What is the most effective way to use a break when you feel tilt building but have not yet made a mistake?',
-            s: 'You sense irritation growing after two coolers, and your play is still fine for the moment.',
-            o: [
-                'Skip the break because taking one would admit weakness to the other players at the table',
-                'Take a short physical break with deliberate breathing and return once you can describe your state calmly',
-                'Take a break only after the first clear mistake so that the break has a concrete reason behind it',
-                'Use the break to review the hands that upset you in detail so the anger can be fully processed',
+            "q": "Which Exercise Tests Your Readiness To Resume This Drill?",
+            "s": "You Paused Because You Kept Losing Track Of The Pot. Your Practice Plan Requires Two Correct Pot Counts In A Row Before Resuming.",
+            "o": [
+                "Reconstruct Two Test Pots And Check Both Totals",
+                "Wait Five Minutes Without Checking A Pot",
+                "Recall How Many Chips You Lost In The Session",
+                "Check Your Account Balance Twice Before Returning"
             ],
-            c: 1,
-            e: 'The cheapest intervention is the earliest one. A short break with physical movement and deliberate breathing lowers arousal, and the test of readiness is whether you can describe your emotional state in a calm sentence. Reliving the hands during the break usually raises arousal rather than lowering it.',
-            d: 2,
+            "c": 0,
+            "e": "The Plan Requires Two Consecutive Correct Counts. Rebuild Each Test Pot And Compare It With The Answer Key. A Delay Or An Account Check Does Not Test The Skill.",
+            "d": 2
         },
         {
-            q: 'A player says he plays his best poker when he is a little angry. How should this claim be evaluated?',
-            s: 'A regular insists that a mild edge of anger sharpens his focus and makes him more aggressive in good ways.',
-            o: [
-                'It is often useful because anger supplies energy that can sharpen aggression',
-                'It may hold at very low intensity, but it should be tested against reviewed hands rather than accepted',
-                'Judge it from session profit rather than hand review, because aggregate results capture the effect',
-                'It is correct only for tournament players, because cash games reward calm and tournaments reward aggression',
+            "q": "Which Comparison Tests This Claim More Directly?",
+            "s": "You Think You Make Fewer Errors When Angry. You Have Mood Ratings Recorded Before Each Drill And Results For Matched Sets Of Equal Difficulty.",
+            "o": [
+                "Compare Errors Per Decision Across The Recorded Mood Groups",
+                "Compare Your Largest Wins On Days You Remember Being Angry",
+                "Compare The Total Chips Won In Sessions Of Different Lengths",
+                "Compare Your Mood After Winning With Your Mood After Losing"
             ],
-            c: 1,
-            e: 'Mild arousal can improve attention, but players routinely mistake tilt for sharpness. The honest test is a review of hands played in that state compared with hands played calmly; the story a player tells about his anger is not evidence.',
-            d: 4,
+            "c": 0,
+            "e": "Use The Ratings Recorded Before Practice And Compare Error Rates On Matched Tasks. That Tests An Association In These Records. It Cannot Establish That Anger Improves Play.",
+            "d": 3
         },
         {
-            q: 'Which self-talk statement best defuses the urge to punish a table that has been sucking out on you all night?',
-            s: 'Three different opponents have hit two-outers against you and you notice a desire to "show them" with a big bluff.',
-            o: [
-                'They have been lucky so far, which means the odds are now in my favour for the next big pot',
-                'Their calls were mistakes, and mistakes are what pay me over time, so nothing needs correcting',
-                'I am going to keep playing until every one of them has given the money back to me',
-                'If I bluff the biggest stack now, the whole table will stop playing back at me for the rest of the night',
+            "q": "Which Statement Avoids A Prediction About The Next Deal?",
+            "s": "You Just Lost Three Pots And Want A Reminder That Directs Attention Back To A Decision You Can Control.",
+            "o": [
+                "I Can Check The Price Before I Act",
+                "My Next Hand Is Likely To Recover The Loss",
+                "The Next Board Will Favor My Range",
+                "The Next Opponent Will Fold To My Raise"
             ],
-            c: 1,
-            e: 'The urge to punish comes from feeling that something must be corrected. Reminding yourself that opponent mistakes are your income, not an offence, removes the need for correction and returns your attention to making the next decision well.',
-            d: 3,
-            m: { tiltLevel: 'High', emotionalState: 'Angry', triggerType: 'Multiple Suckouts' },
+            "c": 0,
+            "e": "Checking The Price Is A Step You Can Take. The Results Of The Next Hand, Board And Opponent Response Are Unknown In This Scenario.",
+            "d": 1
         },
         {
-            q: 'How should the ten-minute rule for emotional decisions be applied after a huge lost pot?',
-            s: 'You just lost your entire stack in a cooler and immediately want to rebuy for the maximum and continue.',
-            o: [
-                'Rebuy for the usual amount right away to preserve table continuity, then reassess later',
-                'Delay any significant decision, including the rebuy, until ten minutes have passed',
-                'End the session after losing a full stack because that loss is a reliable capacity signal',
-                'Rebuy for the minimum so that any further mistakes cost less while you calm down',
+            "q": "When Can You First Reassess Under This Rule?",
+            "s": "At 8:54 PM You Start A Ten-Minute Break. Your Rule Says To Wait The Full Break Before Deciding Whether To Return.",
+            "o": [
+                "At 9:04 PM, After Ten Minutes",
+                "At 9:00 PM, After Six Minutes",
+                "At 9:03 PM, After Nine Minutes",
+                "At 9:14 PM, After Twenty Minutes"
             ],
-            c: 1,
-            e: 'The minutes right after a big loss are when the urge to act is strongest and the judgment is weakest. A short mandatory delay before any major decision, including whether to rebuy, prevents the emotion from making the choice for you.',
-            d: 2,
+            "c": 0,
+            "e": "Six Minutes Take You To 9 PM And Four More Complete The Break. Reaching 9:04 PM Allows Reassessment. You Do Not Have To Resume Play.",
+            "d": 1
         },
         {
-            q: 'What separates a genuine tilt trigger from an ordinary annoyance?',
-            s: 'You are trying to decide which items belong on your written list of triggers.',
-            o: [
-                'A trigger is anything that makes you feel bad, and every item that has ever bothered you belongs on the list',
-                'A trigger is an event that reliably changes your decisions, confirmed in your hand histories',
-                'A trigger is any event involving money, because money is the main thing that can produce real tilt',
-                'A trigger is something an opponent does deliberately, since accidental events cannot cause tilt',
+            "q": "Which Event Meets Your Definition Of A Trigger?",
+            "s": "For This Exercise A Trigger Is An Event Followed Within Two Decisions By A Missed Check. You Recorded Four Separate Sequences.",
+            "o": [
+                "A Taunt Followed By A Missed Check On The Next Decision",
+                "A Long Wait Followed By Three Completed Checks",
+                "A Lost Pot Followed By A Missed Check Four Decisions Later",
+                "A Loud Noise Followed By Two Completed Checks"
             ],
-            c: 1,
-            e: 'A list of everything that annoys you is too long to be useful. A real trigger earns its place by producing evidence: decisions in your hand histories that changed after the event. That evidence is also what tells you which reset tool to prepare.',
-            d: 3,
+            "c": 0,
+            "e": "The Taunt Is Followed By A Missed Check Within The Specified Window. This Exercise Uses A Timing Rule To Flag Events For Review. It Does Not Establish Causation.",
+            "d": 2
         },
         {
-            q: 'Why does tilt from mistakes, rather than from bad luck, deserve a separate strategy?',
-            s: 'You feel far angrier after misreading a hand and losing than after losing a flip you played correctly.',
-            o: [
-                'Because mistake tilt is best controlled by accepting it as a predictable cost of serious play',
-                'Because mistake tilt attacks your self-image, so the reset must defer the review instead of judging yourself now',
-                'Because correcting the technical mistake during the next hand is the fastest way to remove the emotion',
-                'Because mistake tilt only happens to beginners and disappears once a player becomes a winner',
+            "q": "What Should You Practice To Address This Specific Mistake?",
+            "s": "A Replay Confirms You Misread A Raise To 60 As A Raise By 60. You Are Upset And Want To Practice The Distinction Away From The Table.",
+            "o": [
+                "Compare The New Street Total With The Increase Over The Prior Bet",
+                "Review Only Hands Where The Final Board Improved Your Hand",
+                "Practice Recognizing Which Opponent Won The Most Pots",
+                "Repeat The Session Until You Reach The Same Net Result"
             ],
-            c: 1,
-            e: 'Anger at yourself carries a judgment about who you are, which is heavier than anger at the cards. Deferring the review to a scheduled time removes the need to settle the judgment at the table, which is where it does the most damage.',
-            d: 3,
+            "c": 0,
+            "e": "A Raise To An Amount Names The New Total For That Street. A Raise By An Amount Names The Increase Over The Previous Bet. Comparing Both On Examples Addresses The Documented Confusion.",
+            "d": 2
         },
         {
-            q: 'What is the correct interpretation when you notice your betting has become faster and larger after a bad beat?',
-            s: 'Within two orbits of a cooler you have made three pot-sized bets in spots where you normally bet half pot.',
-            o: [
-                'Your instincts have sharpened and you are correctly exploiting a table that has become scared of you',
-                'Your action pattern has changed in response to emotion, which is a tilt symptom whether or not the bets worked',
-                'You are playing your A-game because larger bets usually maximize value against loose opponents',
-                'You have simply been dealt stronger hands than usual and the sizing reflects their strength',
+            "q": "What Can You Conclude From These Timing Records?",
+            "s": "Your Recorded Decision Times Fell From An Average Of 12 Seconds To 6 Seconds After An Argument. No Decision Has Been Graded Yet.",
+            "o": [
+                "Your Average Decision Time Was Cut In Half",
+                "Your Decision Error Rate Doubled After The Argument",
+                "Your Faster Decisions Were Worth Fewer Chips",
+                "Your Opponents Could Identify Every Rushed Decision"
             ],
-            c: 1,
-            e: 'A change in tempo and sizing after an emotional event is a behavioural fingerprint of tilt. Whether the bets won or lost is irrelevant to the diagnosis; the fact that the pattern changed without a strategic reason is what matters.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Agitated', triggerType: 'Bad Beat' },
+            "c": 0,
+            "e": "Six Seconds Is Half Of Twelve. Timing Alone Does Not Reveal Accuracy, Expected Value Or What An Opponent Noticed. Review The Decisions Before Drawing Strategic Conclusions.",
+            "d": 2
         },
         {
-            q: 'How does the concept of "accumulated emotion" explain why a small event can cause a huge blowup?',
-            s: 'A player who handled three coolers calmly suddenly explodes over a minor misclick.',
-            o: [
-                'The misclick was the real trigger all along, and the earlier coolers had no effect on the player\'s state',
-                'Each unresolved emotional event leaves residue, and the small event pushes the total past the threshold',
-                'Small events are more tilting than large ones because they feel more preventable to the player',
-                'The blowup is random and unrelated to anything that happened earlier in the session',
+            "q": "Which Entry Separates A Recent Event From Earlier Frustration?",
+            "s": "At 7 PM You Rated Your Frustration At 6 Out Of 10. A Comment At 7:10 PM Was Followed By A Rating Of 8. You Want To Describe The Timeline Accurately.",
+            "o": [
+                "Frustration Was Already At 6 Before The Comment",
+                "The Comment Accounted For All Eight Points",
+                "The Earlier Rating Was Zero Before The Comment",
+                "The Higher Rating Proves The Comment Was Intentional"
             ],
-            c: 1,
-            e: 'Emotion that is suppressed rather than resolved does not disappear; it accumulates. The final trigger looks disproportionate only because the earlier load is invisible, which is why between-hand resets matter even when you feel like you are coping.',
-            d: 4,
+            "c": 0,
+            "e": "The First Rating Shows That Frustration Was Present Before The Comment. The Later Increase Does Not Establish What Caused It Or What The Speaker Intended.",
+            "d": 2
         },
         {
-            q: 'What is the mature long-term goal of tilt training?',
-            s: 'A student asks whether the goal is to never feel anything at the table.',
-            o: [
-                'To keep emotion private so opponents cannot use it, even if it still affects decisions',
-                'To recover faster from emotion while keeping it from reaching your actions',
-                'To learn to hide emotion from opponents so well that they can rarely read your state',
-                'To win enough money that bad beats stop mattering emotionally, because financial security is the only durable cure for tilt',
+            "q": "Which Measure Tracks Progress Toward Your Stated Goal?",
+            "s": "Your Goal Is To Notice A Warning Sign And Use Your Reset Routine Before The Next Decision. You Record Each Warning Sign And Whether You Used The Routine In Time.",
+            "o": [
+                "The Share Of Warning Signs Followed By A Timely Reset",
+                "The Share Of Sessions That Finished With A Profit",
+                "The Share Of Hands That Reached A Showdown",
+                "The Share Of Opponents Who Left Before You Did"
             ],
-            c: 1,
-            e: 'Emotion is part of being a person who cares about the result, and removing it is neither possible nor desirable. Mastery means recovering faster and keeping the feeling from steering the decision, not pretending the feeling is absent.',
-            d: 4,
+            "c": 0,
+            "e": "Divide The Number Of Timely Resets By The Number Of Recorded Warning Signs When At Least One Sign Occurs. This Measures Follow-Through. It Does Not Measure Profit Or Prove That You Felt Calm.",
+            "d": 2
         },
     ],
 
@@ -866,31 +853,30 @@ const BANK = {
             "d": 1
         },
         {
-            q: 'After a two-outer beats you on the river for a full stack, which self-talk statement best rebuilds equilibrium?',
-            s: 'Villain called your turn jam with a dominated pair and binked one of two outs.',
-            o: [
-                '"I rarely win the big ones; this game hates me"',
-                'He got there; I want that losing call every time the spot repeats',
-                '"I need to win the money back from him specifically before I leave"',
-                '"I will avoid big pots for the rest of the session to stay safe"',
+            "q": "Which Statement Describes The River Chance Before The Deal?",
+            "s": "Exactly Two Of The 44 Unseen Cards Would Win For Your Opponent. Each Card Was Equally Likely, And One Of Those Two Cards Arrived.",
+            "o": [
+                "The Chance Was 2 In 44 Before The Card Was Dealt",
+                "The Chance Was 1 In 44 Because One Card Arrived",
+                "The Chance Was 2 In 42 Because 42 Cards Would Lose",
+                "The Chance Was 1 In 2 Because Either Player Could Win"
             ],
-            c: 1,
-            e: 'Your entire long-term edge is opponents putting money in with the worst of it; the beat is the visible cost of an invisible income stream. Reframing the suckout as confirmation of a profitable dynamic converts the sting into reinforcement of correct play.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Stunned', triggerType: 'Two-Outer' },
+            "c": 0,
+            "e": "Count Both Winning Cards And Divide By All 44 Possible Cards. Seeing The Result Does Not Change That Earlier Probability. This Calculation Alone Does Not Establish The Value Of A Call.",
+            "d": 2
         },
         {
-            q: 'Why do bad beats feel disproportionately painful compared to the pleasure of equivalent wins?',
-            s: 'A player notices one suckout ruins his mood more than three won flips improve it.',
-            o: [
-                'Because bad beats are objectively rarer than wins',
-                'Loss aversion weights losses more than equal gains',
-                'Because winning players are supposed to feel nothing',
-                'Because opponents celebrate, which doubles the pain',
+            "q": "How Should The Two Results Appear In Your Chip Record?",
+            "s": "You Won 80 Chips In One Pot And Lost 80 Chips In Another. Both Figures Are Net Changes After All Costs. The Loss Felt Much Larger.",
+            "o": [
+                "Record A Net Change Of Zero Across The Two Pots",
+                "Record A Loss Reflecting The Stronger Emotional Reaction",
+                "Record A Gain By Removing The Unusual Losing Runout",
+                "Record A Loss By Excluding The Earlier Winning Pot"
             ],
-            c: 1,
-            e: 'Loss aversion is a documented cognitive bias in which losses loom larger than equivalent gains. Knowing the pain is a biased signal, not an accurate measure of what happened, lets you discount it instead of treating it as evidence something is wrong with your game.',
-            d: 3,
+            "c": 0,
+            "e": "The Net Changes Add To Zero. You Can Record The Emotional Impact In A Separate Note Without Changing Either Chip Result.",
+            "d": 1
         },
         {
             "q": "What Is A Useful Next Step In Your Session Review?",
@@ -919,17 +905,17 @@ const BANK = {
             "d": 2
         },
         {
-            q: 'Which reaction to a cooler indicates genuinely elite mental game rather than suppressed emotion?',
-            s: 'Two players both lose set-over-set pots. One goes silent and rigid; the other briefly acknowledges the sting, resets with a routine, and plays the next hand on-strategy.',
-            o: [
-                'The silent player, because showing nothing is the goal',
-                'Acknowledge the emotion and process it through a routine',
-                'Neither; elite players feel nothing at all',
-                'The silent player, because talking about feelings is a leak',
+            "q": "Which Observation Can You Verify From This Recording?",
+            "s": "A Video Shows A Player Lose A Large Pot, Remain Silent For A Minute, Then Ask To Sit Out. The Player Has Not Explained Why.",
+            "o": [
+                "The Player Requested A Break After The Loss",
+                "The Player Had Regained Focus Before The Break",
+                "The Player Was Hiding Anger During The Pause",
+                "The Player Had Decided The Hand Was Misplayed"
             ],
-            c: 1,
-            e: 'Suppression is not regulation: unfelt frustration accumulates and resurfaces as a bigger blowup later. Elite emotional control means noticing the reaction, processing it quickly, and returning to baseline, not pretending the reaction never happened.',
-            d: 4,
+            "c": 0,
+            "e": "You Can Confirm The Request From The Recording. Silence And A Break Do Not Tell You What The Player Felt Or Thought About The Hand.",
+            "d": 1
         },
         {
             "q": "What Is The Probability Of Losing All Five Trials?",
@@ -959,43 +945,43 @@ const BANK = {
         },
         // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
         {
-            q: 'What is the most accurate definition of a cooler?',
-            s: 'You lost with a full house against quads and a friend called it "a bad beat."',
-            o: [
-                'Any hand where you lose a large pot regardless of how the money went in or what the hands were',
-                'A hand where both players hold hands strong enough that the money goes in and one is simply behind',
-                'A hand where an opponent makes a bad call and hits a lucky card on the river to win',
-                'A hand that you misplayed badly enough that a strong opponent was able to extract maximum value from you',
+            "q": "Which Detail Explains The Label In This Review?",
+            "s": "Your Study Group Uses Cooler To Describe A Collision Of Two Very Strong Hands. A Full House Lost To Four Of A Kind In A Small Pot.",
+            "o": [
+                "Both Players Showed Very Strong Hands",
+                "The Pot Was Small Relative To The Stacks",
+                "The Losing Player Acted First On The River",
+                "The Winner Made A Poor Call On The Turn"
             ],
-            c: 1,
-            e: 'A cooler is a collision of strong hands where neither player made a mistake, which is different from a bad beat where a mistake was punished by luck. Naming it correctly matters because a cooler contains no lesson except acceptance.',
-            d: 1,
+            "c": 0,
+            "e": "The Two Hands Fit The Definition Your Group Uses. Neither Pot Size Nor Action Order Defines The Term Here. The Showdown Does Not Establish That Either Player Made A Mistake.",
+            "d": 1
         },
         {
-            q: 'Why is it useful to separate the decision from the outcome immediately after a cooler?',
-            s: 'You got all-in with a set against a higher set and are replaying the hand in your head.',
-            o: [
-                'Because the outcome can be changed by studying the hand carefully enough after the session',
-                'Because a correct decision that lost needs no repair, and looking for one invents leaks',
-                'Because opponents can sense when you are dwelling on an outcome and will attack you for it',
-                'Because separating them makes the loss hurt less, which is the primary goal of mental game work',
+            "q": "Which Change Would Keep The Result Hidden During Review?",
+            "s": "You Want To Study A Turn Decision Without Seeing The River Or The Opponent's Cards. Your Replay Shows Both At The Start.",
+            "o": [
+                "Hide The Opponent's Cards And Stop Before The River",
+                "Hide The Final Pot And Keep Both Hands Visible",
+                "Hide The Opponent's Cards And Show The Full Board",
+                "Hide The River And Leave Both Hands Face Up"
             ],
-            c: 1,
-            e: 'A cooler is the correct play losing, and trying to fix a correct play produces changes that make your strategy worse. Reviewing the decision, confirming it was right, and closing the file is the healthy sequence.',
-            d: 2,
+            "c": 0,
+            "e": "The First Pass Should Include Only The Information Available At The Turn Decision. Hiding The River And The Opponent's Cards Removes Both Specified Clues. You Can Reveal Them Later.",
+            "d": 2
         },
         {
-            q: 'What is the danger of treating every lost all-in as evidence of a personal curse?',
-            s: 'A player says he has "the worst luck in the room" after losing two flips in one night.',
-            o: [
-                'There is no danger, because a curse narrative helps players accept losses they cannot control',
-                'It converts ordinary variance into a personal story that fuels injustice tilt',
-                'It mainly costs money by making the player overfold strong hands against perceived danger',
-                'It makes other players avoid the table, which reduces the number of weak opponents available',
+            "q": "How Often Would Both Trials Be Losses In This Model?",
+            "s": "A Practice Exercise Uses Two Independent Trials. Each Has A 50% Chance Of Losing. After Losing Both, A Player Calls The Sequence Impossible.",
+            "o": [
+                "One In Four Pairs Of Trials On Average",
+                "One In Two Pairs Of Trials On Average",
+                "Three In Four Pairs Of Trials On Average",
+                "One In Eight Pairs Of Trials On Average"
             ],
-            c: 1,
-            e: 'Two lost flips in a night are unremarkable, but a curse narrative makes them feel targeted and unfair. That feeling is the seed of injustice tilt, and it changes decisions long after the flips themselves are forgotten.',
-            d: 2,
+            "c": 0,
+            "e": "Multiply 0.5 By 0.5 Because The Trials Are Independent. The Probability Is 0.25. This Is A Long-Run Proportion And Does Not Predict A Particular Pair Of Results.",
+            "d": 2
         },
         {
             "q": "Which Choice Follows Your Stated Stop Rule?",
@@ -1076,17 +1062,17 @@ const BANK = {
             "d": 2
         },
         {
-            q: 'What does resilience after a cooler actually look like in the next hand?',
-            s: 'You just lost a massive pot as a heavy favourite and the dealer is already pitching the next hand.',
-            o: [
-                'Folding the next hand regardless of its strength to give yourself a moment to breathe',
-                'Playing the next hand with the same process as the previous hundred',
-                'Raising the next hand regardless of its strength to show the table you are not affected',
-                'Asking the dealer to deal you out for one hand so the table cannot see your reaction',
+            "q": "Which Step Restores The Missing Information?",
+            "s": "After A Large Loss You Miss The Opening Action In A New Hand. It Is Your Turn And The Rules Allow You To Ask The Dealer To Confirm The Current Bet.",
+            "o": [
+                "Ask The Dealer To Confirm The Bet Before Acting",
+                "Estimate The Bet From The Previous Pot Size",
+                "Use The Amount That Player Usually Opens To",
+                "Assume The Visible Chips Are The Full Bet"
             ],
-            c: 1,
-            e: 'Resilience is not a feeling; it is the next decision being made correctly. Neither an automatic fold nor an automatic raise is a decision, and both hand control of the next pot to the previous one.',
-            d: 2,
+            "c": 0,
+            "e": "The Dealer Can Confirm The Current Bet Under The Stated Rules. Past Hands And Visible Chips Alone May Give An Incomplete Picture. This Question Does Not Recommend A Betting Action.",
+            "d": 1
         },
         {
             "q": "How Should You Allocate Review Time Between These Hands?",
@@ -1141,17 +1127,17 @@ const BANK = {
             "d": 2
         },
         {
-            q: 'What is the most common way a run of coolers changes a player\'s strategy for the worse?',
-            s: 'After a week of set-over-set losses, a player has started folding sets on the flop to large raises.',
-            o: [
-                'The player becomes more aggressive, because he wants to get the money in before the cooler can happen',
-                'The player becomes scared of strong hands, folding value to avoid the memory of the last loss',
-                'Remove low pairs from early-position ranges until the set-over-set memory fades',
-                'The player moves up in stakes, because coolers are less frequent in bigger games',
+            "q": "Which Sample Can Measure How Often You Faced A Higher Set?",
+            "s": "You Want The Fraction Of Your 40 Recorded Flop Sets That Faced A Higher Set On The Flop. Both Hands Are Known In Every Record.",
+            "o": [
+                "Use All 40 Records And Count Higher Sets On The Flop",
+                "Use The Lost Pots And Count Higher Sets At Showdown",
+                "Use The Raised Pots And Count Higher Sets On The Flop",
+                "Use All 40 Records And Count Every Loss By The River"
             ],
-            c: 1,
-            e: 'Recent pain distorts the perceived frequency of rare events, and the player starts defending against a hand that almost never appears. Folding a set to a flop raise loses far more over time than the occasional cooler it avoids.',
-            d: 4,
+            "c": 0,
+            "e": "Use All 40 Flop Sets As The Denominator. Count Only Opponents Who Already Held A Higher Set On That Flop, Counting Each Hand Once. Later Runouts And Other Losses Answer A Different Question.",
+            "d": 3
         },
         {
             "q": "What Is A Useful Next Step?",
@@ -1167,30 +1153,30 @@ const BANK = {
             "d": 1
         },
         {
-            q: 'What is the best preparation for the emotional reality of coolers before a big tournament?',
-            s: 'You are about to play the largest buy-in event of your year.',
-            o: [
-                'Studying only technical strategy, because emotional preparation cannot change what the cards do',
-                'Deciding in advance how you will respond to losing a big pot as a favourite, in specific terms',
-                'Avoiding any thought of losing, because imagining a cooler makes one more likely to happen',
-                'Planning to play extremely tight so that you rarely put a full stack at risk in a flip',
+            "q": "Which Plan Includes Both A Trigger And A Specific Response?",
+            "s": "You Want To Prepare For The Moment After A Large Tournament Loss. Your Coach Asks You To Name A Situation You Can Recognize And An Action You Can Take.",
+            "o": [
+                "If I Miss The Action, I Will Ask For Clarification",
+                "After A Large Loss, I Hope To Feel More Confident",
+                "During This Event, I Want To Stay In Control",
+                "I Will Try To Have Fewer Difficult Hands Today"
             ],
-            c: 1,
-            e: 'A cooler in a big event is certain enough to plan for, and a specific plan made calmly is available when the moment arrives. Avoiding the thought leaves you to improvise at the worst possible time.',
-            d: 3,
+            "c": 0,
+            "e": "Missing The Action Is An Observable Cue And Asking For Clarification Is A Concrete Response. The Other Choices Express Hopes Without Specifying What To Do When A Problem Occurs.",
+            "d": 2
         },
         {
-            q: 'What separates healthy acceptance of a cooler from resignation?',
-            s: 'Two players both say they have accepted their brutal losses, but only one is still playing well.',
-            o: [
-                'Acceptance means feeling nothing at all, while resignation means still feeling the loss',
-                'Acceptance keeps full effort on the next decision; resignation stops caring',
-                'Acceptance requires quitting the session, while resignation means continuing to play',
-                'There is no difference, because both words describe the same emotional state',
+            "q": "Which Statement Separates Acceptance From Giving Up On Review?",
+            "s": "A Player Wants To Accept A Finished Result And Still Learn From A Difficult Hand At Tomorrow's Study Session.",
+            "o": [
+                "The Result Stands And I Can Still Examine My Choices",
+                "The Result Stands So There Is No Reason To Study It",
+                "I Need To Win The Chips Back Before I Can Review It",
+                "I Will Accept The Loss If My Coach Agrees I Played Well"
             ],
-            c: 1,
-            e: 'Acceptance is about the past: the loss happened and needs no repair. Resignation is about the future: nothing matters anyway. The first restores your game and the second quietly destroys it while looking like calm.',
-            d: 4,
+            "c": 0,
+            "e": "The Settled Result And The Quality Of The Decision Are Separate Questions. Reviewing Your Choices Does Not Require Recovering Chips Or Securing A Favorable Verdict.",
+            "d": 1
         },
         {
             "q": "Which Choice Follows The Plan You Made Before Playing?",
@@ -4047,397 +4033,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-011': [
         {
-            q: 'Which factor has the largest influence on late-session decision quality?',
-            s: 'A player wants to know why his last two hours are always his worst, regardless of results.',
-            o: [
-                'The card distribution late in sessions',
-                'Physiological state',
-                'Opponent skill increasing as the night goes on',
-                'The rake structure changing late at night',
+            "q": "Which Cue Triggers Your Planned Break?",
+            "s": "Your Plan Calls For A Break If You Lose Track Of The Action Twice. You Miss A Raise And Later Miss A Call.",
+            "o": [
+                "One Missed Action",
+                "Two Lost Pots",
+                "One Changed Seat",
+                "Two Missed Actions"
             ],
-            c: 1,
-            e: 'Cognition runs on biology, and no amount of motivation overrides depleted glucose, dehydration, or sleep debt. Managing the body across a session, through breaks, water, and real food, is managing the quality of every decision the mind will make.',
-            d: 1,
+            "c": 3,
+            "e": "Both The Raise And The Call Were Missed. Take The Planned Break.",
+            "d": 1
         },
         {
-            q: 'The game is fantastic but you have hit hour nine and caught yourself misreading a board. What is the professional decision?',
-            s: 'Two whales are stuck and splashing, and you just miscounted your own outs for the first time tonight.',
-            o: [
-                'Stay; games this good outweigh any fatigue penalty',
-                'Quit or take a serious break',
-                'Stay but only play premium hands on autopilot',
-                'Order an energy drink and re-commit for four more hours',
+            "q": "Which Log Entry Is An Observation?",
+            "s": "After A Long Session You Want To Describe What Happened Without Guessing At A Cause.",
+            "o": [
+                "Tiredness Caused Both Misreads",
+                "The Room Noise Caused The Errors",
+                "I Misread Two Boards In An Orbit",
+                "The Last Loss Made Me Misread"
             ],
-            c: 1,
-            e: 'A misread board is not a warning of decline; it is decline, observed directly. Game quality is only half the profit equation: your realized edge is table softness multiplied by your current capacity, and the second factor just failed a live test.',
-            d: 3,
-            m: { tiltLevel: 'Low', emotionalState: 'Depleted', triggerType: 'Marathon Session' },
+            "c": 2,
+            "e": "The Two Misreads Are Observable. Their Cause Requires More Evidence.",
+            "d": 3
         },
         {
-            q: 'What is the best structural approach to playing a planned 12-hour live tournament day?',
-            s: 'A player preparing for a major event asks how to still be sharp at the midnight bubble.',
-            o: [
-                'Maximum caffeine early to bank alertness for later',
-                'Plan sleep, meals, water, movement, breaks, and late-stage caffeine',
-                'Skip meals to avoid post-food drowsiness',
-                'Play every hand early while fresh, then coast tight later',
+            "q": "How Can You Prepare For A Firm End Time?",
+            "s": "Your Evening Has A Fixed Cutoff And You Tend To Lose Track Of Time. You Want A Reminder And A Clear Action.",
+            "o": [
+                "Set An Alarm And Check Your Profit",
+                "Write A Target And Wait For A Win",
+                "Set An Alarm And Stop At The Cutoff",
+                "Check The Time After A Big Pot"
             ],
-            c: 1,
-            e: 'Long tournament days are athletic events for the brain, and the players still sharp at midnight prepared like athletes. Front-loading stimulants guarantees a crash at the money stages; sleep banking, steady fueling, and reserved caffeine flatten the fatigue curve.',
-            d: 2,
+            "c": 2,
+            "e": "An Alarm Supplies The Reminder. Link It To Ending Play At The Planned Time.",
+            "d": 2
         },
         {
-            q: 'Why do short breaks restore focus even when you do not feel tired?',
-            s: 'A coach mandates a five-minute walk every hour, and the student protests he "was fine."',
-            o: [
-                'They do not; breaks are placebo rituals',
-                'Attention fatigue accumulates below conscious awareness',
-                'Breaks work only because you might see other tables',
-                'Breaks help only players over forty',
+            "q": "Which Test Checks Your Recall Of The Action?",
+            "s": "You Confuse The Order Of Bets Late In Sessions. A Saved Hand Has An Action Log You Can Use During Review.",
+            "o": [
+                "Name The Winner And Check The Payout",
+                "Reconstruct The Bets And Check The Log",
+                "Recall The Suits And Check The Board",
+                "Count The Seats And Check The Lineup"
             ],
-            c: 1,
-            e: 'Vigilance research consistently shows measurable performance decline preceding subjective fatigue, meaning "I feel fine" is an unreliable gauge. Scheduling recovery by the clock rather than by feel repairs the invisible deficit before it surfaces as a blown pot.',
-            d: 3,
+            "c": 1,
+            "e": "Compare Your Recalled Sequence To The Recorded Sequence. This Tests The Specific Skill You Missed.",
+            "d": 3
         },
         {
-            q: 'A grinder plays his best poker for 90 minutes but forces daily 6-hour sessions "for volume." What should he optimize instead?',
-            s: 'His database shows a sharply negative win rate in hours three through six.',
-            o: [
-                'Total hours at any quality, since volume is king',
-                'Optimize focused blocks with real recovery between them',
-                'Switching to higher stakes so fewer hours are needed',
-                'Playing tired on purpose to toughen up',
+            "q": "What Does A Break Change In This Plan?",
+            "s": "Your Two Hour Limit Includes Breaks. You Start At Six And Take Fifteen Minutes Away From The Table.",
+            "o": [
+                "The End Time Moves To Eight Fifteen",
+                "A Fresh Two Hours Starts On Return",
+                "The End Time Moves To Seven Forty Five",
+                "The End Time Stays At Eight"
             ],
-            c: 1,
-            e: 'Volume of losing poker is negative volume; his hours three through six are actively buying back his morning\'s profit. Structuring play into proven-quality blocks converts the same calendar time into positive EV, and endurance training can extend block length over months.',
-            d: 3,
+            "c": 3,
+            "e": "Two Hours From Six Ends At Eight. Your Rule Already Counts The Break.",
+            "d": 3
         },
         {
-            q: 'What is the relationship between physical fitness and poker stamina?',
-            s: 'A skeptical player asks why his coach keeps mentioning cardio.',
-            o: [
-                'None; poker is played sitting down',
-                'Aerobic fitness improves cerebral blood flow, glucose regulation',
-                'Fitness matters only for live players who carry chip racks',
-                'Exercise helps only by improving table image',
+            "q": "Which Comparison Accounts For Unequal Volume?",
+            "s": "Your First Block Had Two Missed Actions In 100 Hands. The Last Had Two In 20 Hands. You Want Misses Per Hand.",
+            "o": [
+                "Two In 100 Is A Higher Rate",
+                "Equal Counts Mean Equal Rates",
+                "Hand Counts Cannot Compare Rates",
+                "Two In 20 Is A Higher Rate"
             ],
-            c: 1,
-            e: 'The brain is the most metabolically expensive organ, and its endurance rides on cardiovascular infrastructure. Across cognitive-performance research, aerobically fit individuals sustain attention longer and recover from stress spikes faster, which is a literal description of a long session\'s demands.',
-            d: 2,
+            "c": 3,
+            "e": "Two In 20 Is One In Ten. Two In 100 Is One In Fifty. The Later Rate Was Higher In These Blocks.",
+            "d": 2
         },
         {
-            q: 'Late in a session you feel a "second wind" of energy after a big won pot. How should you interpret it?',
-            s: 'Hour eight, you double up, and suddenly feel wide awake and eager to keep playing.',
-            o: [
-                'Genuine recovery; fatigue is gone and the session can extend safely',
-                'An adrenaline masking effect',
-                'Proof that winning cures tiredness',
-                'A sign you should raise your stakes for the remaining hours',
+            "q": "What If Your Reminder Is Muted?",
+            "s": "Your Plan Uses A Sound To Mark A Break. Your Device Is Muted And You Want To Verify A Replacement Before Starting.",
+            "o": [
+                "Leave The Muted Alarm Unchanged",
+                "Check The Clock After Losing A Pot",
+                "Test A Visible Alert Before Play",
+                "Rely On A Guess About Elapsed Time"
             ],
-            c: 1,
-            e: 'Adrenaline suppresses the feeling of fatigue without restoring the depleted capacities underneath, the same mechanism that lets injured athletes finish games badly. The honest fatigue assessment is the one you made before the pot shipped; excitement changed the mood, not the math.',
-            d: 4,
-            m: { tiltLevel: 'Low', emotionalState: 'Wired', triggerType: 'Late-Session Win' },
+            "c": 2,
+            "e": "A Test Shows Whether You Can See The Reminder With Sound Off. Check It Before You Rely On It.",
+            "d": 4
         },
         {
-            q: 'Which end-of-session habit most protects the NEXT session\'s quality?',
-            s: 'A daily grinder wants his mornings to start sharp instead of foggy and vaguely tilted.',
-            o: [
-                'Reviewing every hand immediately no matter how late it is',
-                'A brief shutdown ritual',
-                'Falling asleep to poker streams to stay immersed',
-                'A large late meal to reward the grind',
+            "q": "Which Time Belongs In Your Active Play Log?",
+            "s": "You Record Minutes At The Table Separately From Breaks. An Hour Elapses Including A Ten Minute Break.",
+            "o": [
+                "50 Minutes Of Play",
+                "60 Minutes Of Play",
+                "70 Minutes Of Play",
+                "10 Minutes Of Play"
             ],
-            c: 1,
-            e: 'Tomorrow\'s A-game is manufactured tonight, primarily by sleep quality, and unprocessed session residue is what keeps grinders wired at 3 a.m. The shutdown ritual closes the mental tabs cheaply; the full analytical review belongs in tomorrow\'s fresh hours.',
-            d: 2,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the first thing to establish when building session stamina?',
-            s: 'A player wants to play longer without his quality dropping, but does not know where to start.',
-            o: [
-                'The longest session he has ever played, because that proves the maximum his body can handle',
-                'How long he currently plays his best, measured honestly in review',
-                'The number of hours other professionals play, because that is the standard to reach',
-                'The amount of caffeine required to stay awake for a full day at the table',
-            ],
-            c: 1,
-            e: 'Stamina is extended from a known baseline, not wished into existence. Measuring how long quality actually holds gives a starting point, and the sessions can then be lengthened gradually from there.',
-            d: 1,
+            "c": 0,
+            "e": "Subtract The Ten Minute Break From The Sixty Minutes Elapsed. Record The Break Separately.",
+            "d": 2
         },
         {
-            q: 'Why does decision quality usually decline before the player feels tired?',
-            s: 'A review shows your mistakes clustering in hour five, though you remember feeling fine until hour seven.',
-            o: [
-                'Because feeling tired is unrelated to decision quality, which depends only on the cards dealt',
-                'Because judgment fades before the sensation of fatigue does',
-                'Because mistakes in hour five are usually caused by boredom rather than by fatigue',
-                'Because the review is biased toward later hours, when there are more hands to examine',
+            "q": "What Should Happen When You Start Nodding Off?",
+            "s": "Your Rule Ends The Session At The First Sign Of Nodding Off. It Happens Between Hands.",
+            "o": [
+                "Wait For A Second Sign",
+                "End The Session Now",
+                "Finish The Next Orbit",
+                "Wait For The Next Break"
             ],
-            c: 1,
-            e: 'The faculties that make good decisions are the same ones that would notice their own decline. They fade together, which is why the feeling of being fine is one of the least reliable signals a long session offers.',
-            d: 2,
+            "c": 1,
+            "e": "Your Stop Signal Has Arrived. Leave The Game And Rest.",
+            "d": 1
         },
         {
-            q: 'What is the most effective structure for a break during a long session?',
-            s: 'You take breaks every ninety minutes but return feeling no more refreshed than when you left.',
-            o: [
-                'Stay at the table and rest your eyes, because leaving the seat breaks concentration',
-                'Leave the seat, move, hydrate, and avoid screens for the whole break',
-                'Use the break to review the hands you just played, so that the time is productive',
-                'Make the break as short as possible, since long breaks make it hard to return to the game',
+            "q": "Which Pattern Supports An Earlier Break Trial?",
+            "s": "You Compare Four Session Logs To Choose A Time For A Break Before Repeated Attention Errors.",
+            "o": [
+                "Winning Pots Vary In Size Across Sessions",
+                "The Dealer Changes Once In Each Block",
+                "Your Starting Seat Varies From Day To Day",
+                "Misreads Cluster Before Each Scheduled Break"
             ],
-            c: 1,
-            e: 'A break restores only what it changes. Sitting still and looking at another screen keeps the same systems working; standing, moving, and drinking water give the body and the attention something genuinely different.',
-            d: 1,
+            "c": 3,
+            "e": "The Cluster Gives You A Time To Test A Change. Track Misreads After Moving The Break Earlier.",
+            "d": 2
         },
         {
-            q: 'How should meal timing be handled around a long live session?',
-            s: 'You often skip dinner to avoid losing your seat in a good game.',
-            o: [
-                'Skipping meals is fine, because hunger keeps a player sharp and slightly aggressive',
-                'Plan light, regular food so that energy stays steady, even at the cost of a few hands',
-                'Eat one large meal before the session so that no food is needed for the rest of the day',
-                'Rely on sugary snacks at the table, since they provide the fastest available energy',
+            "q": "What Can You Conclude From One Late Error?",
+            "s": "You Missed A Bet Near The End Of One Session. You Have No Other Records Yet.",
+            "o": [
+                "You Lose Focus At The Same Time Each Day",
+                "Your Break Schedule Caused The Mistake",
+                "You Missed A Bet Late In This Session",
+                "You Make More Errors Late Than Early"
             ],
-            c: 1,
-            e: 'Blood sugar drives attention and self-control, and both crash without food. A few hands missed for a proper meal are cheap compared with an hour of degraded decisions, which is what skipping dinner actually costs.',
-            d: 2,
+            "c": 2,
+            "e": "One Incident Identifies A Moment To Review. A Recurring Pattern Requires More Observations.",
+            "d": 1
         },
         {
-            q: 'What is the relationship between sleep the night before and stamina the next day?',
-            s: 'You slept five hours and plan a ten-hour tournament day.',
-            o: [
-                'There is no relationship, because adrenaline during play compensates for lost sleep',
-                'Sleep debt shortens the window of good play, so the plan should shrink to match',
-                'Five hours is enough for anyone, and the plan should proceed unchanged',
-                'Lost sleep can be fully repaid with coffee, so the plan can proceed if enough is available',
+            "q": "Which Plan Protects A Break From Distractions?",
+            "s": "You Want Ten Minutes Away From Play, Hand Reviews And Spectating.",
+            "o": [
+                "Step Away And Leave The Game Closed",
+                "Watch A Friend Play For Ten Minutes",
+                "Study The Last Pot During The Break",
+                "Follow Table Updates On Your Phone"
             ],
-            c: 1,
-            e: 'Sleep is the foundation stamina is built on, and a short night moves the point of decline earlier. Planning a shorter day, or more frequent breaks, is an honest adjustment to a resource you do not have.',
-            d: 2,
+            "c": 0,
+            "e": "Your Break Includes Time Away From Watching And Reviewing. Closing The Game Preserves That Boundary.",
+            "d": 2
         },
         {
-            q: 'How should you interpret the desire to keep playing a great game after your usual stopping point?',
-            s: 'The table is the softest you have seen in months and you have already played your planned six hours.',
-            o: [
-                'Follow the planned stop time because consistency matters more than an unusually soft lineup',
-                'Weigh the game quality against an honest check of your current state',
-                'Continue because rare game quality justifies stretching capacity beyond the usual limit',
-                'Play on but only with premium hands, so that fatigue cannot cost much',
+            "q": "How Can You Verify A Missed Reminder?",
+            "s": "A Break Came And Went. You Cannot Tell Whether The Alarm Failed Or You Dismissed It. The App Logs Both Events.",
+            "o": [
+                "Check Your Final Session Result",
+                "Check The Alert And Dismissal History",
+                "Compare Your Seat To The Prior Day",
+                "Review Your Largest Pot Of The Hour"
             ],
-            c: 1,
-            e: 'A soft game is worth more hours only if those hours are played well. The decision to extend should be made by an honest assessment of your state, ideally against markers you defined in advance, not by the attractiveness of the game alone.',
-            d: 3,
+            "c": 1,
+            "e": "The Event History Can Distinguish A Missing Alert From A Recorded Dismissal. Check Before Changing Your Setup.",
+            "d": 2
         },
         {
-            q: 'Why is physical fitness relevant to a game played sitting down?',
-            s: 'A player laughs at the idea that exercise could improve his poker.',
-            o: [
-                'It is not relevant, because poker demands no physical effort and fitness cannot change decisions',
-                'Fitness improves the body\'s capacity to sustain attention and regulate stress over long periods',
-                'It is relevant only for live players, who need to sit upright for many hours',
-                'It matters only because fit players are more intimidating at the table',
+            "q": "What Does A Time Limit Allow?",
+            "s": "Your Session May Last Up To An Hour. After Twenty Minutes You Feel Too Tired To Continue.",
+            "o": [
+                "You Owe Another Forty Minutes",
+                "You Can End The Session Early",
+                "You Need A Full Hour Of Hands",
+                "You Must Return After A Break"
             ],
-            c: 1,
-            e: 'Sustained attention is physically demanding even when the body is still. Better cardiovascular fitness and regular movement extend the hours during which the brain has the resources to keep making good decisions.',
-            d: 2,
+            "c": 1,
+            "e": "An Hour Is The Maximum. Stop Earlier If You Feel Too Tired.",
+            "d": 3
         },
         {
-            q: 'What is the danger of "pushing through" fatigue as a matter of pride?',
-            s: 'A player refuses to quit while tired because "real grinders play through it."',
-            o: [
-                'There is no danger, because playing through fatigue is how stamina is built',
-                'The pride keeps him at the table precisely when his edge has disappeared',
-                'The only danger is physical, because tired players risk injury from sitting too long',
-                'The danger is that other players will notice and refuse to play with him',
+            "q": "Which Detail Helps Locate A Drop In Attention?",
+            "s": "You Already Record Every Missed Action. You Want To Know How Far Into Each Session The Miss Occurred.",
+            "o": [
+                "Value Of The Final Pot",
+                "Number Of Chips At Cash Out",
+                "Distance From The Dealer",
+                "Minutes Since The Session Began"
             ],
-            c: 1,
-            e: 'Stamina grows through gradual extension with recovery, not through heroics. Playing on when judgment has faded does not train anything; it just converts a winning session into a break-even one, one tired decision at a time.',
-            d: 2,
+            "c": 3,
+            "e": "A Timestamp Relative To The Start Lets You Compare When Errors Occurred Across Sessions.",
+            "d": 2
         },
         {
-            q: 'How should stamina planning differ between cash games and tournaments?',
-            s: 'A cash player who quits when tired enters a multi-day tournament for the first time.',
-            o: [
-                'It should not differ, because fatigue affects decisions identically in both formats',
-                'Tournaments remove the option to quit, so recovery must be planned around the breaks',
-                'Tournaments require less stamina, because the structure provides regular breaks automatically',
-                'Cash games require more stamina, because there are no breaks and the player must impose his own',
+            "q": "What Should You Do After A Failed Rest Check?",
+            "s": "Your Plan Ends Play For The Day If You Still Cannot Track The Action After A Break. You Return To Watch And Miss Two Bets.",
+            "o": [
+                "Start A Shorter Orbit",
+                "Switch To A Faster Table",
+                "End Play For The Day",
+                "Wait For A Lost Pot"
             ],
-            c: 1,
-            e: 'In a cash game the best stamina tool is leaving; in a tournament that tool is gone. Everything then depends on using the scheduled breaks well and pacing energy across the whole day, which has to be planned before the first hand.',
-            d: 3,
+            "c": 2,
+            "e": "The Break Did Not Restore The Skill Your Plan Requires. End Play Without Waiting For A Loss.",
+            "d": 2
         },
         {
-            q: 'What role does hydration play in late-session decision quality?',
-            s: 'You notice a headache and irritability late in most long sessions.',
-            o: [
-                'None, because water intake affects the body but not the mind',
-                'Mild dehydration degrades attention and mood, and both are symptoms of it',
-                'Hydration matters only in hot rooms, where players sweat noticeably',
-                'Drinking water causes too many bathroom breaks, which costs more than it saves',
+            "q": "Which Evidence Separates Time From Table Count?",
+            "s": "You Notice More Errors Late, When You Also Add Tables. Your Saved Logs Include Early And Late Blocks With Matching Table Counts And Hand Counts.",
+            "o": [
+                "Compare The First Single Table To The Last Four Tables",
+                "Compare Early And Late Blocks With Equal Tables And Hands",
+                "Compare Winning Days To Losing Days Across All Tables",
+                "Compare Early Payouts To Later Payouts On One Table"
             ],
-            c: 1,
-            e: 'The headache and irritability are classic signs of mild dehydration, and mild dehydration is enough to dull attention. Regular water is one of the cheapest stamina interventions available, and the bathroom breaks are breaks you needed anyway.',
-            d: 2,
+            "c": 1,
+            "e": "Matching Volume And Table Count Helps Isolate Timing In Your Records. Other Differences May Still Matter.",
+            "d": 3
         },
         {
-            q: 'How should a player build up to longer sessions safely?',
-            s: 'You currently play well for three hours and want to play eight.',
-            o: [
-                'Jump straight to eight-hour sessions, because the body adapts fastest to demanding conditions',
-                'Extend by small increments and extend again only when review shows quality held',
-                'Play eight hours once a week and three hours the rest of the time, so that the body learns both',
-                'Keep the three-hour cap because natural attention spans are mostly stable once established',
+            "q": "Which Response Honors A Break Alarm?",
+            "s": "Your Reminder Means Sit Out Before The Next Deal. It Rings Between Hands Just As A Friend Joins.",
+            "o": [
+                "Wait For Your Friend To Leave",
+                "Take The Break After One Orbit",
+                "Sit Out Before The Next Deal",
+                "Wait Until You Lose A Hand"
             ],
-            c: 1,
-            e: 'Stamina is trained like any capacity: a little beyond the current limit, with recovery, and with evidence that the extension held. Jumping to the goal skips the training and simply produces five hours of poor play.',
-            d: 3,
+            "c": 2,
+            "e": "The Reminder Is Tied To The Next Deal. A Change In Company Does Not Move It.",
+            "d": 2
         },
         {
-            q: 'What should you do with the last thirty minutes of a planned session?',
-            s: 'You have decided in advance that tonight\'s session ends at midnight.',
-            o: [
-                'Play more hands than usual, because the session is ending and volume should be maximized',
-                'Play them exactly like every other thirty minutes',
-                'Tighten ranges sharply near stop time so the remaining decisions carry less variance',
-                'Leave early if you are winning, so that the session ends on a high note',
+            "q": "What Is Missing From A Break Experiment?",
+            "s": "You Logged Misses Before Changing Your Break Schedule. Since The Change You Have Recorded Only Profit. You Want To Compare Miss Rates Per Hand.",
+            "o": [
+                "Track Misses And Hands Under Both Schedules",
+                "Compare Net Results Under Both Schedules",
+                "Record The Largest Win After Each Break",
+                "Note The Last Hand Won Before Stopping"
             ],
-            c: 1,
-            e: 'The approaching end tempts players to either loosen up for one more pot or freeze to protect the result. Neither is poker; the last thirty minutes are worth exactly what every other thirty minutes are worth.',
-            d: 3,
+            "c": 0,
+            "e": "Miss Rates Require Misses And Hand Counts For Each Period. Profit Measures A Different Outcome.",
+            "d": 3
         },
         {
-            q: 'Why do many players feel a burst of energy late in a session, and how should it be treated?',
-            s: 'Hour seven has arrived and you suddenly feel wide awake and eager to play.',
-            o: [
-                'It is genuine recovery, and the session can safely be extended for as long as the energy lasts',
-                'It is often a second wind that masks fatigue, so check it against your decisions',
-                'It means the earlier fatigue was imaginary, and future sessions can be planned longer',
-                'It is caused by the cards improving, which naturally raises energy',
+            "q": "How Should You Treat A Late Invitation?",
+            "s": "Your Plan Allows A Session Only If It Can End By Nine. A Fixed Event Requires Attendance Until Ten.",
+            "o": [
+                "Move Your Cutoff After Registering",
+                "Decline The Event That Runs Until Ten",
+                "Treat The Final Hour As A Break",
+                "Reset The Clock When The Event Starts"
             ],
-            c: 1,
-            e: 'A late surge of energy feels like recovery but rarely restores judgment. Treating it as a reason to play on, without checking the quality of recent decisions, is how a long session ends with an expensive final hour.',
-            d: 3,
+            "c": 1,
+            "e": "The Required Finish Falls After Your Deadline. Declining Avoids A Conflict You Can See In Advance.",
+            "d": 3
         },
         {
-            q: 'How should the day after a very long session be planned?',
-            s: 'You played fourteen hours in a big tournament yesterday and have a cash session scheduled today.',
-            o: [
-                'Play as normal, because a long session yesterday has no effect on today once you have slept',
-                'Treat recovery as part of the schedule, shortening or skipping today if quality would suffer',
-                'Play longer today to make up for the hands missed while recovering from yesterday',
-                'Play only online today, because online poker requires less stamina than live',
+            "q": "Which Signal Is Independent Of The Score?",
+            "s": "You Want A Break Trigger Based On Accuracy Even If You Are Winning.",
+            "o": [
+                "Misreading The Bet Size Twice",
+                "Dropping Below Your Starting Stack",
+                "Winning Three Pots In A Row",
+                "Giving Back Half A Prior Gain"
             ],
-            c: 1,
-            e: 'Fatigue accumulates across days, and a long session leaves a debt that one night of sleep may not clear. Recovery planned into the schedule protects the next session; recovery ignored shows up as unexplained mistakes.',
-            d: 3,
+            "c": 0,
+            "e": "A Bet Size Misread Is An Accuracy Error. It Can Happen With Any Session Result.",
+            "d": 3
         },
         {
-            q: 'What is the value of a fixed end time compared with playing "until it stops being good"?',
-            s: 'A player says he prefers to play until the game dries up rather than watching the clock.',
-            o: [
-                'Playing until the game dries up is superior, because good games should rarely be left early',
-                'A fixed end time is decided while fresh; the other rule is decided by a tired player',
-                'There is no difference, because both approaches end the session eventually',
-                'A fixed end time is only for beginners, who cannot judge game quality',
+            "q": "Which Gap In The Log Needs Clarification?",
+            "s": "A Session Starts At Noon And Ends At Two. Your Log Shows Ninety Minutes Of Play And Ten Minutes Of Breaks.",
+            "o": [
+                "Twenty Minutes Are Unaccounted For",
+                "Ten Minutes Are Unaccounted For",
+                "Thirty Minutes Are Unaccounted For",
+                "The Recorded Times Cover Two Hours"
             ],
-            c: 1,
-            e: 'The judgment of whether the game is still good is made by the same mind that has been degrading for hours. A fixed end time takes that judgment away from the tired version of you and gives it to the fresh one.',
-            d: 3,
+            "c": 0,
+            "e": "The Two Recorded Intervals Total One Hundred Minutes. Check The Other Twenty Before Drawing Conclusions.",
+            "d": 3
         },
         {
-            q: 'How does mental effort earlier in the day affect a poker session in the evening?',
-            s: 'You did demanding work all day and plan to play a long session tonight.',
-            o: [
-                'It has no effect, because work uses different mental resources from poker',
-                'It draws on the same pool of attention and self-control, so the evening starts depleted',
-                'It helps, because a mind that has been working all day is already warmed up',
-                'It matters only if the work was stressful, because ordinary work does not cause fatigue',
+            "q": "Which Rule Avoids An Open End?",
+            "s": "Your Current Plan Says To Stop After A Good Result. You Want A Finish That Does Not Depend On The Cards.",
+            "o": [
+                "Stop After Winning A Showdown",
+                "Stop At The Preset Clock Time",
+                "Stop When The Session Turns Positive",
+                "Stop After A Run Of Strong Hands"
             ],
-            c: 1,
-            e: 'Attention and self-control are shared resources, and a day of demanding work spends them before the first hand is dealt. Planning a shorter or later session after such a day is realism, not weakness.',
-            d: 3,
+            "c": 1,
+            "e": "A Fixed Deadline Can Arrive Regardless Of Results. The Other Rules Depend On Events That May Not Occur.",
+            "d": 3
         },
         {
-            q: 'What is the professional view of playing while ill?',
-            s: 'You have a cold and a soft game is running.',
-            o: [
-                'Play, because a cold is minor and the soft game is worth more than a day of recovery',
-                'Stay away, because illness lowers judgment and the game will run another day',
-                'Play but for a shorter time, because a cold only affects the second half of a session',
-                'Play only if you are currently in a downswing, since a soft game is the fastest way out',
+            "q": "How Should You Record This Bet Size Check?",
+            "s": "Your Log Defines A Miss As Acting Without Confirming The Bet Size. You Confirmed It Before Calling And Later Lost.",
+            "o": [
+                "A Completed Check With A Lost Pot",
+                "A Miss Because The Pot Was Lost",
+                "A Miss Because The Action Was A Call",
+                "An Unknown Check Until The Next Win"
             ],
-            c: 1,
-            e: 'Illness degrades exactly the faculties poker depends on, and it also lengthens recovery when you push through it. Soft games recur; a week of poor play and slow recovery from one stubborn session does real damage.',
-            d: 2,
+            "c": 0,
+            "e": "You Verified The Size Before Acting. The Lost Pot Does Not Change Whether You Performed That Step.",
+            "d": 3
         },
         {
-            q: 'How should you use the first hour of a long session?',
-            s: 'You have planned a ten-hour day and are deciding how to approach the opening stretch.',
-            o: [
-                'Play as aggressively as possible, because energy is highest and should be spent early',
-                'Settle into your routine at a steady pace; the first hour sets the tempo',
-                'Play very tight to conserve energy for later, when the game usually gets better',
-                'Use the first hour to socialize and gather reads, since real play begins later',
+            "q": "Which Finding Challenges A Claim About Late Misreads?",
+            "s": "You Think All Your Misreads Occur Late In Long Sessions. You Check The Timestamps.",
+            "o": [
+                "A Misread Late In The Last Hour",
+                "Two Misreads Near The End Of Play",
+                "A Misread After Several Hours",
+                "A Misread In The First Five Minutes"
             ],
-            c: 1,
-            e: 'Stamina is a pacing problem, and pacing starts in the first hour. Spending energy recklessly early or coasting through the opening both distort the rhythm of the day; a steady routine from the start is what carries through the tenth hour.',
-            d: 2,
+            "c": 3,
+            "e": "An Early Error Challenges The Claim That Every Error Comes Late. It Does Not Identify The Cause.",
+            "d": 2
         },
         {
-            q: 'Why is a pre-defined "quality checkpoint" more useful than a general intention to monitor fatigue?',
-            s: 'A coach asks you to write three specific signs that mean your session should end.',
-            o: [
-                'A general intention is better, because specific signs can be missed while a general watchfulness cannot',
-                'Specific signs can be recognized by a tired mind; a general intention needs judgment fatigue has reduced',
-                'Specific signs are useful only online, where they can be measured by software',
-                'There is no difference, because both approaches rely on the player noticing something',
+            "q": "Which Break Plan Is Specific Enough To Check?",
+            "s": "You Want To Record Whether You Took A Break At A Defined Time.",
+            "o": [
+                "Pause When The First Hour Ends",
+                "Pause When Things Slow Down",
+                "Pause After A Satisfying Run",
+                "Pause At A Convenient Moment"
             ],
-            c: 1,
-            e: 'A tired mind can still recognize "I misread the board twice" or "I stopped watching showdowns," because those are concrete facts. It cannot reliably answer "am I still playing well," because that question needs the very judgment that has faded.',
-            d: 4,
+            "c": 0,
+            "e": "The End Of The First Hour Gives You A Time To Compare With The Log. Vague Cues Can Be Hard To Verify.",
+            "d": 2
         },
         {
-            q: 'What is the mature view of the relationship between volume and stamina?',
-            s: 'A grinder believes more hours always mean more money.',
-            o: [
-                'He is right, because expected value per hour is constant and hours are the only variable',
-                'Hours beyond the point of good play have negative value, so quality hours are the goal',
-                'He is right for cash games but wrong for tournaments',
-                'Volume and stamina are unrelated, because volume is about scheduling and stamina is about fitness',
+            "q": "How Do You Handle A Request To Stay?",
+            "s": "You Have Reached Your Planned Finish. A Friend Asks You To Remain For A Few More Hands.",
+            "o": [
+                "Offer One More Orbit Instead",
+                "Wait For A Better Closing Hand",
+                "Say You Are Finished And Leave",
+                "Stay Until Your Friend Stops"
             ],
-            c: 1,
-            e: 'Expected value per hour is not constant; it falls with fatigue and can turn negative. The real quantity to maximize is hours of good play, and stamina work is what increases that number, not simply time at the table.',
-            d: 4,
+            "c": 2,
+            "e": "Your Finish Time Has Arrived. A Simple Reply Can Help You Keep That Commitment.",
+            "d": 4
         },
         {
-            q: 'How should stamina work change as a player gets older?',
-            s: 'A player in his forties notices his eight-hour sessions no longer hold up the way they did at twenty-five.',
-            o: [
-                'It should not change; a player who trained stamina properly keeps it for life',
-                'Recovery takes a larger share of the plan and session lengths follow current evidence, not memory',
-                'Older players should shorten sessions on a fixed age schedule before measuring current stamina',
-                'The decline is imaginary, and the player should push through it as he did when younger',
+            "q": "What Does A Strong Finish Establish?",
+            "s": "You Won Your Last Hand After Mixing Up Two Prior Bet Sizes. You Are Checking Your Attention Log.",
+            "o": [
+                "The Win Clears One Sizing Error",
+                "The Two Sizing Errors Still Count",
+                "The Win Cancels Both Prior Errors",
+                "A Winning Finish Confirms Full Focus"
             ],
-            c: 1,
-            e: 'Capacity changes with age, and the honest response is to measure the current limit rather than assume the old one. More attention to sleep, fitness, and recovery keeps the window of good play as wide as it can be.',
-            d: 4,
+            "c": 1,
+            "e": "The Last Result Cannot Change The Two Earlier Misreads. Keep Both In The Record.",
+            "d": 4
         },
         {
-            q: 'What does a well-designed long-session plan contain?',
-            s: 'You are writing a plan for a twelve-hour live tournament day.',
-            o: [
-                'Only the start and end times, because anything more detailed will not survive contact with the day',
-                'Meal and water timing, break activities, quality checkpoints, and a stopping rule',
-                'A list of the opponents you expect to face and how you plan to play against each of them',
-                'A target profit for the day, so that you know when the session has been successful',
+            "q": "Which Review Keeps The Comparison Fair?",
+            "s": "You Want To Compare Attention Across Two Sessions Using The Same Definition Of A Miss.",
+            "o": [
+                "Count Only Costly Errors On Winning Days",
+                "Exclude Early Errors From The Longer Session",
+                "Count Different Types Of Errors Each Day",
+                "Apply One Written Definition To Both Logs"
             ],
-            c: 1,
-            e: 'A stamina plan is a plan for the body and the attention, not for the cards. Food, water, movement, and concrete stopping criteria are the elements that keep decision quality alive through the twelfth hour.',
-            d: 3,
+            "c": 3,
+            "e": "Use The Same Standard In Each Log. Changing The Definition Can Change The Count Independently Of Attention.",
+            "d": 4
+        },
+        {
+            "q": "Which Change Addresses A Missed End Time?",
+            "s": "You Use One Device For Your Clock. You Often Cover The Display With A Notebook And Miss The Deadline.",
+            "o": [
+                "Move The Clock Into View And Test An Alert",
+                "Record The Result In A Larger Notebook",
+                "Review The Final Pot At The Same Desk",
+                "Check Your Start Time After You Leave"
+            ],
+            "c": 0,
+            "e": "Make The Time Visible And Verify The Alert Before You Rely On It. You Can Stop Early As Well.",
+            "d": 3
         },
     ],
 
@@ -5242,398 +5225,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-014': [
         {
-            q: 'What is the primary PSYCHOLOGICAL function of proper bankroll management, beyond ruin protection?',
-            s: 'A coach insists on 40+ buy-ins for cash games even for a clearly winning student.',
-            o: [
-                'It impresses backers and peers',
-                'It makes any single buy-in emotionally survivable',
-                'It sharply shortens downswings by forcing stakes lower before losses compound',
-                'It lets you skip studying since the roll absorbs mistakes',
+            "q": "Which Thought Signals Pressure From A Bill?",
+            "s": "You Review A Fold While An Unpaid Bill Is On Your Mind.",
+            "o": [
+                "I Folded After Checking The Price",
+                "I Folded After Reviewing The Board",
+                "I Folded Because I Needed The Rent",
+                "I Folded Based On The Action"
             ],
-            c: 1,
-            e: 'The mathematical function is ruin avoidance, but the daily function is emotional: when a stack is a small fraction of the roll, losing it is an expense rather than a threat. That psychological safety is what allows thin value bets, correct calls, and honest aggression.',
-            d: 1,
+            "c": 2,
+            "e": "The Rent Explains Your Stated Motive. Keep Essential Funds Out Of Play And Stop If They Are At Risk.",
+            "d": 1
         },
         {
-            q: 'A player mixes his poker bankroll with living expenses "because it is all my money anyway." What is the mental-game consequence?',
-            s: 'Rent is due next week and part of it is sitting on the table in tonight\'s game.',
-            o: [
-                'None, if he is a winning player',
-                'Every pot now carries survival stakes',
-                'It improves motivation because losses hurt more',
-                'It only matters for tournament players',
+            "q": "Which Total Belongs In Your Buy-In Log?",
+            "s": "Your Log Counts Every Buy-In Before Cashing Out. You Bought In For 40 And Added 20, Then Left With 50.",
+            "o": [
+                "10 In Total Buy-Ins",
+                "40 In Total Buy-Ins",
+                "50 In Total Buy-Ins",
+                "60 In Total Buy-Ins"
             ],
-            c: 1,
-            e: 'Segregating the bankroll is a psychological firewall: it pre-answers "what does losing mean" with "a tracked business expense" instead of "trouble at home." When the firewall is gone, fear leaks into every close decision, and fear is a strategy tax opponents happily collect.',
-            d: 2,
-            m: { tiltLevel: 'Medium', emotionalState: 'Anxious', triggerType: 'Playing With Rent Money' },
+            "c": 3,
+            "e": "The Initial 40 And The Extra 20 Both Count. The Cash Out Affects Your Result Separately.",
+            "d": 2
         },
         {
-            q: 'When is moving DOWN in stakes the strong psychological play rather than an admission of failure?',
-            s: 'A downswing has cut a player\'s roll from 50 to 22 buy-ins for his current game.',
-            o: [
-                'Avoid moving down because the confidence damage can outlast the bankroll benefit',
-                'Move down to restore risk capacity and rebuild confidence',
-                'Only after the roll reaches exactly zero',
-                'Only if his coach forces him',
+            "q": "Which Funds Are Outside Your Plan?",
+            "s": "You Set Aside A Separate Entertainment Budget. You Excluded Bills And Household Expenses.",
+            "o": [
+                "The Leisure Envelope",
+                "The Recreation Fund",
+                "The Entertainment Fund",
+                "The Grocery Envelope"
             ],
-            c: 1,
-            e: 'Moving down is the professional response that keeps the career alive and the mind calm; refusing it usually stems from ego, not analysis. Players who treat stake changes as routine logistics preserve both bankroll and confidence through inevitable variance.',
-            d: 2,
+            "c": 3,
+            "e": "Groceries Are A Household Expense. A Budget Is A Ceiling And You Can Skip Play.",
+            "d": 2
         },
         {
-            q: 'What is "shot-taking" done correctly, from a psychological standpoint?',
-            s: 'A 2/5 winner wants to try 5/10 without endangering his mental game or roll.',
-            o: [
-                'Sitting in the bigger game whenever it looks juicy, with no plan',
-                'A bounded experiment with fixed buy-ins, stop-loss, and preplanned retreat',
-                'Selling action secretly so losses do not count emotionally',
-                'Waiting until he can afford to lose without noticing',
+            "q": "How Should You Handle A Reached Limit?",
+            "s": "Your Written Rule Ends Play At Your Loss Limit. You Have Reached It And A Friend Offers To Lend You Chips.",
+            "o": [
+                "End The Session And Decline The Loan",
+                "Lower The Stakes And Keep Playing",
+                "Accept A Loan And Log It Separately",
+                "Switch Tables And Restart The Count"
             ],
-            c: 1,
-            e: 'Defining the downside and the retreat path in advance strips the shot of catastrophic meaning, so he can play freely rather than defensively. Ambiguous shots invite tilt-chasing when they go badly, because no line exists where the experiment officially ends.',
-            d: 3,
+            "c": 0,
+            "e": "Reaching The Limit Ends This Session. Borrowing Or Switching Tables Leaves The Loss In Place.",
+            "d": 3
         },
         {
-            q: 'A player refuses to cash out any winnings, always gambling the full roll at the highest stake it allows. Which bias-driven pattern is this?',
-            s: 'Three times he has run a small roll up aggressively and lost it all back at the top stake.',
-            o: [
-                'Sound compounding strategy interrupted by bad luck',
-                'The house-money effect plus no risk-of-ruin discipline',
-                'Loss aversion causing excessive caution',
-                'The endowment effect protecting his stack',
+            "q": "What Does The Withdrawal Change?",
+            "s": "Your Plan Counts Gross Deposits Today. You Deposited 30 And Withdrew 20 Before Making Any Other Transactions.",
+            "o": [
+                "Gross Deposits Stay At 30",
+                "Gross Deposits Fall To 10",
+                "Gross Deposits Rise To 50",
+                "Gross Deposits Reset To Zero"
             ],
-            c: 1,
-            e: 'Mental-accounting research shows people gamble recent winnings more recklessly than earned savings, though the money is identical. A rule-based structure, fixed stake ladders and scheduled cash-outs, replaces the felt distinction between "real money" and "winnings" with arithmetic.',
-            d: 4,
+            "c": 0,
+            "e": "The Deposit Was 30. Subtracting The Withdrawal Gives Net Deposits, A Different Measure.",
+            "d": 4
         },
         {
-            q: 'How should a professional emotionally frame a standard 15 buy-in downswing?',
-            s: 'A full-time cash player with a 60 buy-in roll and years of winning data hits a 15 buy-in slide.',
-            o: [
-                'As a crisis demanding immediate strategic overhaul',
-                'Routine weather the bankroll was built to absorb',
-                'As proof that poker has been solved and his era is over',
-                'As a sign to double stakes and win it back quickly',
+            "q": "Which Record Shows Chasing?",
+            "s": "You Are Looking For A Decision Driven By Recovering A Loss.",
+            "o": [
+                "I Reloaded To Get Back To Even",
+                "I Left On Time While Behind",
+                "I Logged A Loss Before Leaving",
+                "I Reviewed A Lost Pot At Home"
             ],
-            c: 1,
-            e: 'Downswings of this scale are guaranteed occurrences in any long winning career, which is precisely why bankroll requirements exist. The disciplined response audits play quality for real leaks while treating the variance itself as pre-purchased, already-budgeted weather.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Worried', triggerType: 'Downswing' },
+            "c": 0,
+            "e": "The Reload Was Motivated By Recovering The Loss. Step Away When That Urge Takes Over.",
+            "d": 3
         },
         {
-            q: 'Why do tournament players need far larger bankrolls (in buy-ins) than cash players, psychologically as well as mathematically?',
-            s: 'An MTT player wonders why 100 buy-ins is considered thin for his format.',
-            o: [
-                'Tournament rake is higher, which is the whole story',
-                'Top-heavy payouts mean long droughts; deep rolls fund and steady them',
-                'They do not; the requirements are actually identical',
-                'Because tournament players tilt more by nature',
+            "q": "How Should You Count A Tournament Fee?",
+            "s": "Your Entry Cap Includes Fees. An Event Costs 45 Plus A Fee Of 5 And Your Remaining Cap Is 48.",
+            "o": [
+                "Count 45 And Ignore The Fee",
+                "Count 48 And Defer The Rest",
+                "Count 50 And Skip This Event",
+                "Count 5 And Exclude The Entry"
             ],
-            c: 1,
-            e: 'Top-heavy payout structures make hundred-buy-in losing stretches unremarkable even for elite MTT players. The bankroll must fund the drought financially, and knowing it can is what lets the player keep making correct high-variance plays through months of red.',
-            d: 3,
+            "c": 2,
+            "e": "The Full Cost Is 50. It Exceeds Your Remaining Cap By 2.",
+            "d": 3
         },
         {
-            q: 'What is the correct relationship between bankroll rules and in-session emotions?',
-            s: 'Mid-downswing, a player feels a powerful urge to "just take one shot" two stakes up tonight.',
-            o: [
-                'Rules should flex with strong feelings; conviction is information',
-                'Rules exist precisely to outvote feelings like this one',
-                'Rules apply only when winning',
-                'The urge should be obeyed once per month as a release valve',
+            "q": "Which Limit Applies Across Venues?",
+            "s": "Your Plan Caps Combined Losses For The Day At 60. Your First Venue Loss Is 60 And A Second Venue Has Just Opened.",
+            "o": [
+                "The New Venue Starts A Fresh Limit",
+                "The Daily Limit Has Been Reached",
+                "The Second Venue Gets Half The Limit",
+                "The First Loss Applies Tomorrow"
             ],
-            c: 1,
-            e: 'Bankroll rules are instructions from your rational self to your future emotional self, and mid-downswing is exactly when the emotional self petitions for an exception. The strength of the urge is not a reason to grant it; it is the confirmation that the firewall is being tested.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Desperate', triggerType: 'Downswing' },
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What does a bankroll actually buy a player, beyond protection from going broke?',
-            s: 'A student asks why professionals talk about bankroll so much when they rarely go broke.',
-            o: [
-                'Status among other players, because a large roll is the clearest signal of long-term success at the table',
-                'The freedom to make correct decisions without fear',
-                'Access to bigger games, which is where the real money in poker is made',
-                'A strong protection against ruin that makes eventual profit much more likely',
-            ],
-            c: 1,
-            e: 'The deepest value of a proper roll is psychological: no single pot can hurt you, so no single pot can frighten you into a bad decision. Ruin protection is the floor; fearless decision-making is what the roll is really for.',
-            d: 1,
+            "c": 1,
+            "e": "A Combined Limit Follows You Across Venues. End Play For The Day.",
+            "d": 2
         },
         {
-            q: 'How should a player feel about the money on the table during a hand?',
-            s: 'You notice you are thinking about what a lost pot would buy in the real world.',
-            o: [
-                'Acutely aware of its real value, because that awareness keeps decisions careful and prevents reckless play',
-                'Aware of it as chips and units, with its real-world meaning set aside until the session ends',
-                'Ignore routine bankroll fluctuations so concern does not contaminate decisions',
-                'Focused on it as a target, because knowing what you want to win drives good play',
+            "q": "Which Statement Separates Funds Correctly?",
+            "s": "A Transfer Combined Your Bill Money And Your Leisure Fund In One Account. Your Budget Has Not Changed.",
+            "o": [
+                "The Bill Money Remains Reserved",
+                "The Balance Is All Leisure Money",
+                "The Transfer Enlarged My Limit",
+                "The Bill Money Is A Backup Buy-In"
             ],
-            c: 1,
-            e: 'Translating chips into rent or holidays during a hand imports fear and greed into a decision that should run on equity. The money is real and matters, which is exactly why its real meaning belongs outside the hand.',
-            d: 2,
+            "c": 0,
+            "e": "A Transfer Changes The Location Of The Funds. Your Bill Allocation Remains In Place.",
+            "d": 1
         },
         {
-            q: 'A player has the roll for his stake on paper but feels every loss painfully. What is the likely issue?',
-            s: 'His bankroll is fifty buy-ins, yet a single lost stack ruins his evening.',
-            o: [
-                'Fifty buy-ins is not enough for anyone at any stake, and the roll should be at least doubled before he continues playing',
-                'The roll fits the arithmetic but not his nerves, so the stake is effectively too high',
-                'He is playing too many hands, which makes each loss feel larger than it is',
-                'The pain proves he cares, which is a sign of a strong competitive mindset',
+            "q": "What Does A Deposit Cap Measure?",
+            "s": "Your Written Limit Counts Money Added To The Account During The Week.",
+            "o": [
+                "Losses At The Last Table",
+                "Time Spent At The Tables",
+                "Amounts Deposited This Week",
+                "The Highest Balance Today"
             ],
-            c: 1,
-            e: 'Bankroll rules are minimums, not guarantees of comfort. A player who feels a single loss that sharply is playing a stake his mind has not accepted, and the honest fix is a bigger cushion or a smaller game until the losses feel ordinary.',
-            d: 2,
+            "c": 2,
+            "e": "The Cap Tracks Deposits. Losses And Playing Time Need Their Own Records.",
+            "d": 2
         },
         {
-            q: 'Why is separating a poker bankroll from living money a mental-game decision as much as a financial one?',
-            s: 'A player keeps everything in one account and says the separation is just bookkeeping.',
-            o: [
-                'It is not; the separation is purely an accounting convenience and changes nothing about how the player thinks',
-                'Because money that also pays the rent cannot be risked freely, so every pot carries the household',
-                'Because separated money grows faster, which is why professionals recommend it',
-                'Because separate accounts make performance easier to measure without changing emotional risk',
+            "q": "Which Reply Protects A Zero Budget?",
+            "s": "A Friend Invites You To A Paid Game. Your Budget For Play This Month Is Zero.",
+            "o": [
+                "I Can Borrow The Entry",
+                "I Can Use Next Month Early",
+                "I Will Skip The Paid Game",
+                "I Can Pay After The Game"
             ],
-            c: 1,
-            e: 'When the same money pays bills and plays poker, every decision at the table is also a decision about the bills. A separate roll draws a line the mind can trust, and inside that line risk can be taken on its merits.',
-            d: 2,
+            "c": 2,
+            "e": "A Delayed Payment Still Creates An Expense. Declining Keeps Your Limit Intact.",
+            "d": 2
         },
         {
-            q: 'What is the correct emotional stance toward moving down in stakes?',
-            s: 'A downswing has taken your roll below the threshold for your usual game.',
-            o: [
-                'Shame, because moving down publicly admits that you could not beat the game you were in',
-                'Neutrality, because the move is the rule working as designed',
-                'Relief, because the lower game will be much easier and the losses will stop immediately',
-                'Defiance, because rules are for players who lack confidence in their own edge',
+            "q": "When Does Your Daily Stop Apply?",
+            "s": "You Wrote That The First Limit Reached Ends Play. Time Remains But You Hit Your Loss Limit.",
+            "o": [
+                "At The Loss Limit Now",
+                "At The End Of The Hour",
+                "After One More Orbit",
+                "When Both Limits Are Hit"
             ],
-            c: 1,
-            e: 'The move down is not a verdict; it is the plan executing. A player who feels shame will delay it and a player who feels defiance will ignore it, and both end up playing scared money at the higher stake.',
-            d: 2,
+            "c": 0,
+            "e": "Either Limit Ends Play Under Your Rule. Spare Time Cannot Extend The Loss Limit.",
+            "d": 2
         },
         {
-            q: 'How should shot-taking be structured to protect the mental game?',
-            s: 'You want to try a bigger game without endangering your roll or your judgment.',
-            o: [
-                'Take the shot with the whole roll, because a half-hearted shot cannot succeed against tougher players',
-                'Set a fixed shot budget and a return threshold in advance, and treat the shot as an experiment',
-                'Take the shot only when running hot, because momentum is what carries a player up',
-                'Wait for the full target bankroll before testing the higher stake, even when a bounded shot is allowed',
+            "q": "What Is Missing From Your Record?",
+            "s": "Your Log Tracks Total Paid Entries. The Receipt Lists An Initial Entry And A Paid Reentry. Your Log Shows The Initial Entry Alone.",
+            "o": [
+                "The Largest Pot",
+                "The Paid Reentry",
+                "The Final Place",
+                "The Prize Pool"
             ],
-            c: 1,
-            e: 'A shot with a pre-set budget and exit rule is a bounded experiment: the worst case is known and accepted before the first hand. Without those limits the shot becomes a test of nerve rather than of skill, and nerve is what loses under pressure.',
-            d: 3,
+            "c": 1,
+            "e": "A Reentry Is Another Paid Entry. Include Both Costs In The Record.",
+            "d": 2
         },
         {
-            q: 'What is the psychological trap in refusing to withdraw any winnings?',
-            s: 'A player has never taken money out of his roll in three years and plays whatever stake it allows.',
-            o: [
-                'There is no trap, because a growing roll is the entire point of the exercise and withdrawals only slow down the compounding',
-                'The roll becomes a score to protect rather than a tool to use',
-                'The trap is purely financial, because uninvested money loses value to inflation',
-                'The trap is that other players will notice the growing roll and target him',
+            "q": "How Do You Check A Claimed Exception?",
+            "s": "A Friend Says Promotional Days Do Not Count Toward Your Time Limit. Your Written Plan Covers Every Day.",
+            "o": [
+                "Exclude Hours During The Promotion",
+                "Count A Promotional Hour As Half",
+                "Apply The Limit On Promotion Days",
+                "Start The Clock After The Offer Ends"
             ],
-            c: 1,
-            e: 'A roll that is never spent stops being money and becomes a number that measures the player. Numbers that measure you are defended emotionally, and defending a number is how a bankroll starts making decisions instead of supporting them.',
-            d: 3,
+            "c": 2,
+            "e": "Your Plan Includes Every Day. A Promotion Does Not Change Its Scope.",
+            "d": 3
         },
         {
-            q: 'How should a losing month be interpreted through the lens of bankroll psychology?',
-            s: 'You lost fifteen buy-ins this month while playing within your roll.',
-            o: [
-                'As an emergency requiring an immediate change of stakes, strategy, or both',
-                'As the kind of swing the roll was sized to absorb, which is exactly what it is doing',
-                'As proof that your roll was too small, because a correctly sized roll would not feel a fifteen buy-in loss',
-                'As a sign that the games have become tougher and it is time to find a new site or room',
+            "q": "Which Comparison Tests A Stake Change?",
+            "s": "Your Plan Sets A Maximum Big Blind Of 2. A Proposed Table Has Blinds Of 2 And 4.",
+            "o": [
+                "Compare The Small Blind Of 2 To 2",
+                "Compare The Sum Of 6 To 2",
+                "Compare The Difference Of 2 To 2",
+                "Compare The Big Blind Of 4 To 2"
             ],
-            c: 1,
-            e: 'Fifteen buy-ins is within the ordinary range of variance, and absorbing it without changing anything is what the roll is for. Treating an expected swing as an emergency is how good players make unnecessary changes.',
-            d: 2,
+            "c": 3,
+            "e": "The Big Blind Is 4. That Exceeds Your Stated Limit, So Skip The Table.",
+            "d": 3
         },
         {
-            q: 'What is the relationship between bankroll rules and tilt?',
-            s: 'A coach says his students who follow bankroll rules tilt less, and a student asks why.',
-            o: [
-                'There is no relationship; tilt is emotional and bankroll is financial',
-                'A proper roll removes the real threat behind each loss, so tilt has less to feed on',
-                'Bankroll rules make players tilt more, because they add another rule to worry about',
-                'Players who follow bankroll rules are simply more disciplined people in general, and that broader discipline is what prevents tilt',
+            "q": "Which Number Is The Session Loss?",
+            "s": "You Bought In For 80, Added 20 And Cashed Out For 75. There Were No Other Transfers Or Fees.",
+            "o": [
+                "A Loss Of 5",
+                "A Loss Of 25",
+                "A Loss Of 20",
+                "A Loss Of 75"
             ],
-            c: 1,
-            e: 'Much of tilt is a reaction to danger, and playing over your roll is real danger. When a lost stack cannot actually hurt you, the reaction to losing it has less to grip, which is why bankroll and tilt control are the same project.',
-            d: 3,
+            "c": 1,
+            "e": "Total Buy-Ins Were 100. Subtracting The 75 Returned Leaves A Loss Of 25.",
+            "d": 2
         },
         {
-            q: 'How should you respond when a friend offers to stake you in a game far above your roll?',
-            s: 'The offer is generous and the game is soft, but the stakes are five times your usual.',
-            o: [
-                'Accept immediately, because staked money is not your money and money that is not yours cannot possibly cause scared play',
-                'Ask whether you can play it without fear of make-up or of letting your backer down',
-                'Refuse on principle, because playing with someone else\'s money is usually a mistake',
-                'Accept but play extremely tight, so that the backer\'s money is protected',
+            "q": "What Would Show That Pressure Changed Your Plan?",
+            "s": "You Had Written Down A Stop Time. You Want To Know Whether A Loss Affected Your Departure.",
+            "o": [
+                "I Wrote Down My Loss At The Stop Time",
+                "I Left Early For A Prior Appointment",
+                "I Left As Planned After Losing A Pot",
+                "I Stayed Past My Stop To Recover A Loss"
             ],
-            c: 1,
-            e: 'Staked money brings its own pressures: make-up, obligation, and the fear of letting someone down. The question is the same as with your own roll: can you make decisions freely in this game? If not, the softness of the game will not save you.',
-            d: 3,
+            "c": 3,
+            "e": "The First Clue Is Staying Late. The Stated Aim Of Recovering The Loss Links The Delay To Pressure.",
+            "d": 3
         },
         {
-            q: 'Why do tournament players need a different bankroll mindset from cash players?',
-            s: 'A successful cash player starts playing tournaments with the same buy-in rules.',
-            o: [
-                'They do not; a buy-in is a buy-in and the same rules apply to both formats',
-                'Tournament variance is far larger, so long droughts are normal and must be expected',
-                'Tournament players need smaller rolls, because each buy-in is a fixed amount that cannot grow',
-                'Tournament players should not use bankroll rules at all, because results depend on a handful of big scores that no rule can predict',
+            "q": "Which Answer Respects A Shared Boundary?",
+            "s": "You Agreed That A Shared Household Account Is Off Limits For Poker. Your Personal Budget Is Gone.",
+            "o": [
+                "Borrow From It Until The Next Payday",
+                "Charge A Smaller Entry To That Account",
+                "Leave The Shared Funds Alone And Stop",
+                "Use Its Funds With A Repayment Note"
             ],
-            c: 1,
-            e: 'A tournament player can play correctly for months without a meaningful cash. Without a roll and a mindset built for that, the dry stretch feels like failure and produces the desperate play that turns a normal drought into a real one.',
-            d: 3,
+            "c": 2,
+            "e": "A Repayment Plan Still Uses The Shared Funds. Stop When Your Own Budget Is Gone.",
+            "d": 3
         },
         {
-            q: 'What is the problem with "playing up" to recover a loss?',
-            s: 'After losing at your usual stake you consider moving up for one session to win it back faster.',
-            o: [
-                'There is no problem if the higher game is soft, because the faster recovery is worth the added risk and the loss was variance anyway and the loss was variance anyway',
-                'It risks more at the moment the roll and the judgment are both weakest',
-                'The problem is only that the higher game is harder to beat',
-                'The problem is social, because regulars at the higher stake will recognize a desperate player',
+            "q": "Which Number Is A Ceiling?",
+            "s": "Your Plan Allows Up To 30 For Entertainment This Week. You Have Spent 10 And Decide To Stop.",
+            "o": [
+                "30 Is The Maximum",
+                "30 Is The Target",
+                "20 Is Still Required",
+                "10 Is The Minimum"
             ],
-            c: 1,
-            e: 'Bankroll rules exist to reduce risk when the roll shrinks. Moving up after a loss does the opposite at the worst moment, when the roll is smaller and the judgment is bruised, and it usually converts a loss into a larger one.',
-            d: 2,
+            "c": 0,
+            "e": "Up To Sets An Upper Bound. You Can Finish Below It Or Spend Nothing.",
+            "d": 3
         },
         {
-            q: 'How should a player think about the roll when he is winning steadily?',
-            s: 'Your roll has grown to well above the requirement for your stake.',
-            o: [
-                'As permission to skip bankroll rules, because a winning player has proven he does not need them',
-                'As a resource to be reviewed calmly against a plan for moving up, withdrawing, or holding',
-                'As proof that the current stake is too small and an immediate move up is required',
-                'Delay withdrawals during a heater because a larger roll preserves access to the best games',
+            "q": "Which Detail Matters For A Monthly Cap?",
+            "s": "You Open A New Tracking App Halfway Through The Month. It Starts At Zero And Your Monthly Record Already Shows 25 In Deposits.",
+            "o": [
+                "Count From The App Installation Date",
+                "Replace The Prior Total With Zero",
+                "Start With The Current Account Balance",
+                "Carry Forward The 25 Already Deposited"
             ],
-            c: 1,
-            e: 'A growing roll invites two mistakes: rushing up out of excitement and refusing to touch the money out of superstition. A calm review against a pre-written plan keeps the decision about the roll rational in both directions.',
-            d: 3,
+            "c": 3,
+            "e": "The Month Started Before The New App. Include The Prior Deposits Once.",
+            "d": 2
         },
         {
-            q: 'What is the mental-game cost of counting your session result in real currency during play?',
-            s: 'You convert your stack to dollars after every pot and know exactly what you are up or down.',
-            o: [
-                'None, because accurate awareness of the running result is essential to good decisions and to knowing when to leave',
-                'Each conversion reattaches real-world weight to the chips',
-                'The cost is time, because converting to currency slows down your decisions',
-                'The cost is that opponents notice you counting and know when you are stuck',
+            "q": "Which Result Fits Your Net Loss Rule?",
+            "s": "Your Daily Rule Uses The Combined Net Result. You Lost 30 In One Session And Won 10 In Another, With No Other Activity.",
+            "o": [
+                "A Daily Net Loss Of 40",
+                "A Daily Net Loss Of 30",
+                "A Daily Net Loss Of 10",
+                "A Daily Net Loss Of 20"
             ],
-            c: 1,
-            e: 'The habit repeatedly undoes the work of seeing the money as units. Every conversion is a small reminder of what the chips could buy, and those reminders accumulate into exactly the fear and greed the roll was meant to remove.',
-            d: 3,
+            "c": 3,
+            "e": "The Gain Offsets 10 Of The Loss In This Net Calculation. Gross Losses Would Be A Different Measure.",
+            "d": 3
         },
         {
-            q: 'What should a player do when his life circumstances change and the roll no longer feels safe?',
-            s: 'A new financial obligation has made your existing roll feel precarious even though its size has not changed.',
-            o: [
-                'Nothing, because the roll is the same size as before and bankroll rules are about numbers rather than about how the numbers feel',
-                'Reassess the effective roll and adjust the stake if the money is no longer free',
-                'Play higher to build the roll quickly enough to cover the new obligation',
-                'Use a tighter, lower-variance style at the same stake until the obligation is funded',
+            "q": "How Should You Handle An Unclear Balance?",
+            "s": "Your Plan Requires A Verified Spending Total Before Play. Two Receipts Disagree And You Cannot Resolve Them Yet.",
+            "o": [
+                "Rely On The Lower Of The Two Totals",
+                "Pause Until You Can Verify The Total",
+                "Average The Two Conflicting Receipts",
+                "Use The Latest Figure Without Checking"
             ],
-            c: 1,
-            e: 'A roll is only a roll if losing it would not change your life. New obligations can quietly turn poker money back into needed money, and the honest response is to recognize that the effective roll has shrunk even though the balance has not.',
-            d: 4,
+            "c": 1,
+            "e": "Conflicting Receipts Leave The Total Unverified. Stay Out While You Reconcile Them.",
+            "d": 3
         },
         {
-            q: 'How should you handle the urge to "top up" a short stack with money from outside the roll?',
-            s: 'You are stuck, your roll is at the table, and you consider using money set aside for something else.',
-            o: [
-                'Do it if the game is good, because good games justify temporary exceptions to the rules',
-                'Recognize the urge as the moment the rule exists for, and stop',
-                'Do it but only for a small amount, so that the rule is bent rather than broken',
-                'Do it if you are confident you are the best player at the table',
+            "q": "What Changes After An Urgent Expense?",
+            "s": "An Urgent Bill Requires All The Money Previously Set Aside For Play. Your Plan Protects Bills First.",
+            "o": [
+                "Keep The Same Budget And Play Tighter",
+                "Reserve It For The Bill And Skip Play",
+                "Treat The Expense As A Future Deduction",
+                "Use Half The Money At Lower Stakes"
             ],
-            c: 1,
-            e: 'The rule against playing outside money is tested only in moments like this, when the desire to continue is strongest. Bending it once teaches you that it bends, and the next exception will be larger and easier.',
-            d: 3,
+            "c": 1,
+            "e": "The Bill Uses The Full Allocation. Lower Stakes Still Put Reserved Money At Risk.",
+            "d": 4
         },
         {
-            q: 'Why is it important to decide bankroll rules while calm and write them down?',
-            s: 'A player says he will "know when it is time to move down" and does not need a written threshold.',
-            o: [
-                'It is not important, because an experienced player can judge his own situation in the moment better than any rule written in advance',
-                'Because the rule is needed exactly when judgment is least reliable',
-                'Because written rules can be shown to other players as proof of discipline',
-                'Because unwritten rules are forgotten, which is a memory problem rather than a judgment problem',
+            "q": "Which Offer Conflicts With A Borrowing Ban?",
+            "s": "You Decided Against Using Credit Or Loans To Play. A Friend Suggests Four Ways To Spend The Evening.",
+            "o": [
+                "A Walk With A Friend",
+                "A Free Hand Review",
+                "An Entry Loan Due Tomorrow",
+                "An Evening Away From Poker"
             ],
-            c: 1,
-            e: 'The decision to move down is needed exactly when losses have already distorted judgment. A threshold written in calm conditions removes the decision from that impaired moment and replaces it with a simple comparison.',
-            d: 2,
+            "c": 2,
+            "e": "A Short Repayment Period Still Makes The Entry A Loan. Decline The Offer.",
+            "d": 3
         },
         {
-            q: 'What is the healthy relationship between bankroll size and ambition?',
-            s: 'A talented player is frustrated that his roll keeps him at a stake below his skill level.',
-            o: [
-                'Ambition should override the roll, because talent wasted at low stakes is a far greater loss than a few buy-ins at the wrong level',
-                'The roll sets the pace, and building it is part of the path',
-                'Ambition should be abandoned until the roll is large enough for the highest stakes',
-                'The roll is irrelevant to ambition, because a truly skilled player will win at any stake',
+            "q": "Which Count Fits A Single Entry Rule?",
+            "s": "Your Plan Allows One Paid Entry Per Event. You Already Used It And The Event Offers Reentry At A Discount.",
+            "o": [
+                "The Discount Restarts The Count",
+                "A Discounted Reentry Is Entry Two",
+                "A Discounted Entry Counts As Half",
+                "Reentry Belongs To A Separate Event"
             ],
-            c: 1,
-            e: 'Skill above your stake is a good problem, and the roll grows to meet it if the skill is real. Skipping ahead trades a slow certain path for a fast risky one, and the risk falls on exactly the resource ambition depends on.',
-            d: 3,
+            "c": 1,
+            "e": "A Lower Price Does Not Change The Number Of Entries. Skip The Reentry.",
+            "d": 2
         },
         {
-            q: 'How does a well-managed roll change the experience of a bad beat?',
-            s: 'Two players suffer identical brutal losses; one is properly rolled and one is not.',
-            o: [
-                'It does not; a bad beat feels exactly the same regardless of the size of the roll behind it, because pain is not arithmetic',
-                'For one it is a data point; for the other it is a threat',
-                'The rolled player feels the beat more, because he has more to lose overall',
-                'The under-rolled player recovers faster, because he cannot afford to dwell on the loss',
+            "q": "Which Question Checks For A Shift In Motive?",
+            "s": "A Loss Has You Thinking About The Next Session As A Way To Undo Today.",
+            "o": [
+                "Am I Trying To Win Back The Loss?",
+                "Did I Record The Starting Time?",
+                "Did I Keep The Receipt From Today?",
+                "Was My Last Seat Near The Dealer?"
             ],
-            c: 1,
-            e: 'The same event lands differently depending on what it threatens. When the roll makes the loss survivable, the mind can file it as variance; when the loss endangers the ability to keep playing, the mind treats it as an attack.',
-            d: 3,
+            "c": 0,
+            "e": "Wanting To Undo A Loss Is A Reason To Step Away. Asking About Your Motive Addresses That Urge Directly.",
+            "d": 3
         },
         {
-            q: 'What is the danger of the thought "I am too good to move down"?',
-            s: 'A downswing has reached your written threshold and this thought arrives immediately.',
-            o: [
-                'There is no danger if the thought is accurate, because a good player should not waste time at lower stakes',
-                'It substitutes identity for arithmetic, and the roll does not care how good you are',
-                'The danger is only that lower-stakes players will recognize you and play scared',
-                'The thought is correct, because moving down damages confidence more than a further loss would',
+            "q": "What Is The Effect Of A Table Change?",
+            "s": "Your Rule Ends The Day After Two Buy-Ins. You Used One At Each Of Two Tables.",
+            "o": [
+                "Both Buy-Ins Count And Play Ends",
+                "Each Table Still Has One Buy-In",
+                "The First Table Drops From The Count",
+                "The Day Restarts At A Third Table"
             ],
-            c: 1,
-            e: 'Skill changes the expected value of a session; it does not change the size of the swings a roll must survive. The thought protects self-image at the expense of the plan, and the plan was written precisely for the moment the thought would arrive.',
-            d: 3,
+            "c": 0,
+            "e": "The Limit Applies To The Day. One Buy-In At Each Table Makes Two.",
+            "d": 3
         },
         {
-            q: 'How should a player treat a bankroll that came from a single large tournament score?',
-            s: 'You won a tournament worth two hundred buy-ins of your usual game in one weekend.',
-            o: [
-                'As a roll like any other, because money is money regardless of how it arrived and a buy-in spends the same either way and a buy-in spends the same either way',
-                'With extra care, because the roll has not yet proven the skill it funds',
-                'As free money to be spent on the highest stakes available, since it was won rather than earned',
-                'As a signal to turn professional immediately, since the roll now supports it',
+            "q": "Which Note Records A Limit Breach?",
+            "s": "Your Personal Deadline Was Eight In The Evening. You Want A Record Of What Happened.",
+            "o": [
+                "I Left Ten Minutes Before Eight",
+                "I Played Until Half Past Eight",
+                "I Stopped Exactly At Eight",
+                "I Sat Out For The Final Hour And Left At Eight"
             ],
-            c: 1,
-            e: 'A steady roll is evidence of a sustainable edge; a windfall is evidence of one good weekend. Moving up on a windfall funds a stake the underlying skill may not beat, which is why a slower, evidence-based step up protects both the money and the mind.',
-            d: 4,
+            "c": 1,
+            "e": "Finishing At Half Past Eight Exceeded Your Deadline By Thirty Minutes. Record The Overrun Even If You Won.",
+            "d": 3
         },
         {
-            q: 'What is the mature view of bankroll management as a whole?',
-            s: 'A student asks whether bankroll rules are a restriction or a tool.',
-            o: [
-                'A restriction that serious players outgrow once they have proven they can win',
-                'A tool that keeps money and judgment safe enough for skill to show over time',
-                'A restriction that mostly protects weak players from their own poor decisions',
-                'A tool that matters only for tournament players, because cash variance is small',
+            "q": "Which Evidence Tests A Claim Of Control?",
+            "s": "You Say You Stop For The Day As Soon As You Hit Your Loss Limit. Your Log Includes Times, Results And Each Point When You Hit The Limit.",
+            "o": [
+                "Check How Many Days Ended In Profit",
+                "Compare The Sizes Of Winning Pots",
+                "Count The Days With A Positive Start",
+                "Check For Play After Each Limit Was Hit"
             ],
-            c: 1,
-            e: 'Bankroll rules are the conditions under which skill can be expressed without interference from fear. Far from something to outgrow, they are what make a long career possible, and the best players tend to respect them the most.',
-            d: 4,
+            "c": 3,
+            "e": "Later Play After Hitting The Limit Directly Tests Whether You Stopped. Profit Alone Cannot Establish Compliance.",
+            "d": 4
+        },
+        {
+            "q": "How Can You Keep A Limit From Drifting?",
+            "s": "You Notice That After Losses You Rewrite The Same Session Limit Upward. You Want A Rule Against That Change.",
+            "o": [
+                "Revise The Cap After Each Lost Buy-In",
+                "Keep The Original Cap And Stop At It",
+                "Extend The Cap During A Close Game",
+                "Recalculate The Cap From Cash On Hand"
+            ],
+            "c": 1,
+            "e": "Keep The Limit You Set Before Play. If Stopping Feels Difficult, Step Away And Seek Support.",
+            "d": 4
         },
     ],
 
@@ -5642,397 +5621,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-015': [
         {
-            q: 'What is "winner\'s tilt"?',
-            s: 'A player is up five buy-ins and has started limping junk, showing bluffs, and calling "for fun."',
-            o: [
-                'Anger at winning too slowly',
-                'Performance degradation caused by winning',
-                'A myth; winning cannot harm play',
-                'Fear of giving back profits, causing over-tight play only',
+            "q": "Which Change Is Linked To Winning?",
+            "s": "Your Journal Includes Four Changes. You Want To Find One Made Because You Felt Ahead.",
+            "o": [
+                "I Updated The Pot After A Fresh Raise",
+                "I Skipped The Price Check Because I Was Up",
+                "I Took My Break When The Alarm Rang",
+                "I Fixed My Notes After Seeing A Showdown"
             ],
-            c: 1,
-            e: 'Tilt is any emotion-driven departure from your A-game, and euphoria qualifies just as anger does. The big win relaxes vigilance, inflates perceived skill, and reclassifies profit as play money, a combination that quietly refunds winnings to the table.',
-            d: 1,
-            m: { tiltLevel: 'Medium', emotionalState: 'Euphoric', triggerType: 'Big Winning Session' },
+            "c": 1,
+            "e": "The Omitted Check Is Explicitly Linked To The Win. Restore The Check Before Making Another Decision.",
+            "d": 1
         },
         {
-            q: 'Why does a big early win often lead to a worse hourly rate for the rest of the session?',
-            s: 'Database analysis shows a player\'s win rate after doubling up early is far below his baseline.',
-            o: [
-                'Opponents play better against winners',
-                'The house-money effect',
-                'The deck equalizes after big wins',
-                'Fatigue from stacking chips',
+            "q": "What Does A Winning Streak Establish?",
+            "s": "You Won Three Hands In A Row. You Have No Details About How The Decisions Were Made.",
+            "o": [
+                "You Chose The Best Line Each Time",
+                "Your Next Hand Is Likely To Win",
+                "You Won Those Three Hands",
+                "Your Opponents Have Changed Style"
             ],
-            c: 1,
-            e: 'Mental accounting treats recent winnings as a separate, less valuable currency, though every big blind has identical value. Recognizing that "playing with their money" is a bookkeeping illusion restores the same range discipline that built the win in the first place.',
-            d: 2,
+            "c": 2,
+            "e": "The Results Tell You Who Won. You Need More Evidence To Judge The Decisions Or Describe Opponents.",
+            "d": 2
         },
         {
-            q: 'You are massively up and notice the thought "I cannot lose today, I am running too hot." What cognitive error is this, and what follows if you obey it?',
-            s: 'Everything has held for three hours and invincibility has set in.',
-            o: [
-                'Accurate pattern detection; hot streaks are real and predictive',
-                'Hot-hand fallacy; obeying it loosens standards and creates worse decisions',
-                'Healthy confidence that should be ridden as far as it goes',
-                'Gambler\'s fallacy, meaning you are actually due to lose',
+            "q": "How Should You Treat A Prediction Based On A Streak?",
+            "s": "After Winning Twice You Think The Next Deal Must Give You Strong Cards. Each Deal Uses A Fresh Independent Shuffle.",
+            "o": [
+                "Drop The Prediction And Check The Actual Cards",
+                "Expect Strong Cards Until You Lose A Pot",
+                "Expect Weak Cards To Balance The Last Deals",
+                "Assume Your Next Cards Will Match The Last Pair"
             ],
-            c: 1,
-            e: 'Card distribution is memoryless; the streak lives in your results, not in the deck\'s future. The invincibility feeling is dangerous because it arrives bundled with loosened standards, so the correct response is treating it as a cue to re-tighten, not a license.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Invincible', triggerType: 'Heater' },
+            "c": 0,
+            "e": "Independent Shuffles Give The Prior Wins No Predictive Role In Your Next Cards. Check What You Actually Receive.",
+            "d": 3
         },
         {
-            q: 'What is the strongest argument AGAINST quitting a great game purely to "lock up the win"?',
-            s: 'A player in a soft lineup, playing well and feeling fresh, wants to leave early only to protect a two-buy-in profit.',
-            o: [
-                'There is no argument; protecting wins is usually priority one',
-                'Stay when game quality and decision capacity remain strong',
-                'Quitting early is rude to the table',
-                'Extend winning sessions because confidence improves decision quality and deserves extra volume',
+            "q": "Which Thought Treats Winnings As Free To Lose?",
+            "s": "You Cash Out Ahead And Review How You Valued The Chips You Won.",
+            "o": [
+                "Giving Back A Win Would Cost Me Nothing",
+                "My Cash Out Includes The Chips I Won",
+                "My Gain Belongs In My Session Record",
+                "My Deadline Still Applies While Ahead"
             ],
-            c: 1,
-            e: 'Session boundaries are accounting fiction; the only question is whether the next hour is +EV given the game and his state. When both are genuinely good, quitting to protect a number is loss aversion in disguise, though quitting remains correct the moment fatigue or euphoria degrades his edge.',
-            d: 4,
+            "c": 0,
+            "e": "Losing Winnings Still Reduces What You Keep. Include Them When You Assess A Loss.",
+            "d": 4
         },
         {
-            q: 'How should you handle the urge to show your successful bluffs while running hot?',
-            s: 'You just bluffed the table captain off a big pot and your hand is reaching to flip the cards face up.',
-            o: [
-                'Show it; the tilt you induce outweighs everything',
-                'Muck; showing trades information for ego approval',
-                'Show selected bluffs while keeping value hands private to preserve a loose image',
-                'Show it but claim it was a misclick',
+            "q": "What Would Test A Change In Your Opening Routine?",
+            "s": "You Suspect That After Large Wins You Skip Checking Who Is Left To Act. You Keep A Checklist For Each Opening Decision.",
+            "o": [
+                "Compare Pot Sizes Across Winning Sessions",
+                "Count How Often You Showed A Strong Hand",
+                "Compare Missed Check Rates Before And After Wins",
+                "Compare The Final Scores Of Your Sessions"
             ],
-            c: 1,
-            e: 'Occasionally a strategic show exists, but the heater-driven urge is ego wanting recognition, not strategy. Free information compounds against you across the session, and the desire itself is a useful alarm that euphoria has begun steering decisions.',
-            d: 2,
+            "c": 2,
+            "e": "Use The Recorded Checks For Comparable Decisions. Final Scores Cannot Tell You Whether You Looked At The Remaining Players.",
+            "d": 2
         },
         {
-            q: 'A player wins a life-changing tournament score. What is the mental-game protocol for the following weeks?',
-            s: 'His biggest career cash is 40 times his normal weekly earnings, and offers, opinions, and confidence are flooding in.',
-            o: [
-                'Use the score to establish a substantially higher regular stake while confidence is strong',
-                'Bank the score, keep proven stakes and routines, and move up only on evidence',
-                'Take an extended break after the score so the result can be integrated before returning',
-                'Spend heavily to celebrate, since confidence is now the roll',
+            "q": "How Should You Respond To A Larger Game Invite?",
+            "s": "Your Limit Rules Out Higher Stakes Today. After A Big Win A Friend Invites You To A Game Above That Limit.",
+            "o": [
+                "Join For One Orbit Using The Winnings",
+                "Raise The Limit To Match The New Game",
+                "Treat The Invite As A Separate Session",
+                "Decline The Invite And Keep Your Limit"
             ],
-            c: 1,
-            e: 'One score, however large, is a single data point that says little about sustainable edge at higher stakes. The dangerous months after a windfall are when overconfidence and lifestyle inflation dismantle careers; routines and pre-set rules carry him through the euphoria intact.',
-            d: 4,
+            "c": 3,
+            "e": "The Invitation Exceeds Your Limit. A Win Leaves The Boundary You Set In Place.",
+            "d": 4
         },
         {
-            q: 'Which in-session habit best detects winner\'s tilt before it becomes expensive?',
-            s: 'A player wants an objective tripwire, since euphoria feels wonderful rather than wrong.',
-            o: [
-                'Watching whether the profit number keeps rising',
-                'Periodic range audits',
-                'Asking opponents if you seem overconfident',
-                'Counting how often you smile',
+            "q": "Which Note Describes A Decision Without Judging It By The Result?",
+            "s": "You Called Before Checking The Bet Size And Won A Showdown. You Want To Identify A Step To Review.",
+            "o": [
+                "I Won So My Call Was Correct",
+                "I Won So My Timing Was Ideal",
+                "The Win Proves My Read Was Accurate",
+                "I Called Before Checking The Bet Size"
             ],
-            c: 1,
-            e: 'Unlike anger, euphoria carries no internal alarm, so detection must be behavioral rather than emotional. Range discipline is the first thing euphoria loosens, making a scheduled comparison of played hands against written standards a reliable tripwire.',
-            d: 3,
+            "c": 3,
+            "e": "The Missed Size Check Is A Specific Step You Can Review. The Win Alone Cannot Grade The Call.",
+            "d": 3
         },
         {
-            q: 'Why is the phrase "playing with house money" a leak in disguise?',
-            s: 'Up big, a player rationalizes a wild call: "even if I lose it, I am still up for the night."',
-            o: [
-                'It is not a leak; risk tolerance should scale with session profit',
-                'Because every chip has full value regardless of its origin story',
-                'It is only a leak in live poker where chips are physical',
-                'The phrase is fine as long as the session ends positive',
+            "q": "What Should Happen When A Deadline Arrives During A Winning Run?",
+            "s": "The Table Is Between Hands. Your Preset Finish Time Has Arrived And You Are Ahead.",
+            "o": [
+                "End Play At The Planned Time",
+                "Extend Play Until The Next Loss",
+                "Wait For Another Winning Hand",
+                "Restart The Clock While Ahead"
             ],
-            c: 1,
-            e: 'A big blind won an hour ago buys exactly what a big blind from your wallet buys, and EV math does not consult your session graph. The house-money frame exists to make bad gambles feel free; naming it as an accounting trick restores honest evaluation of each decision.',
-            d: 2,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the earliest reliable sign that a big win is starting to change your play?',
-            s: 'You are up three buy-ins and want to catch the shift before it costs anything.',
-            o: [
-                'Your win rate for the session drops, which is the only objective evidence that anything has changed',
-                'You start entering pots or making calls you would not have made two hours ago',
-                'Other players begin congratulating you, which means your image has changed',
-                'You feel tired, because winning big is emotionally exhausting',
-            ],
-            c: 1,
-            e: 'Winner\'s tilt shows up in the entry standard first: hands that were folds become calls because losing a little of the profit feels free. Watching your own range for that drift is the earliest and cheapest detector.',
-            d: 1,
+            "c": 0,
+            "e": "The Deadline Applies Even When You Are Winning. You Can Leave A Positive Result As It Stands.",
+            "d": 2
         },
         {
-            q: 'Why does "it is only profit" lead to worse decisions?',
-            s: 'You call a raise with a weak hand and tell yourself the money was won earlier anyway.',
-            o: [
-                'It does not lead to worse decisions, because playing freely with profit is a legitimate strategy that many winning players use deliberately',
-                'Because the chips retain the same value while the mental frame discounts them',
-                'Because opponents can tell when you are playing with profit and adjust to exploit you',
-                'Because profit should be withdrawn immediately, and playing with it is a bankroll error',
+            "q": "Which Signal Shows A Missed Routine?",
+            "s": "You Planned To Count The Pot Before Acting. After A Win You Review The Next Hand.",
+            "o": [
+                "I Counted The Pot And Then Folded",
+                "I Counted Twice Before Calling",
+                "I Checked The Total Before Raising",
+                "I Acted Before Counting The Pot"
             ],
-            c: 1,
-            e: 'A chip has the same value whether it arrived an hour ago or a year ago. Labelling some chips as profit discounts them in your mind, and discounted chips are bet on hands that would never justify full-price money.',
-            d: 2,
+            "c": 3,
+            "e": "The Routine Requires Counting Before Acting. A Later Count Cannot Supply That Earlier Check.",
+            "d": 1
         },
         {
-            q: 'How should you respond to the urge to show a successful bluff while running hot?',
-            s: 'You just bluffed the table\'s best player off a big pot and want everyone to see.',
-            o: [
-                'Show it, because a shown bluff builds an image that gets your value hands paid off later',
-                'Muck it, because the urge is about pride and the information belongs to your opponents',
-                'Show it only to the player you bluffed, since he is the one who needs to be tilted',
-                'Show it if you plan to leave soon, because the image cost will not matter',
+            "q": "What Is The Risk In Calling A Win Proof Of Skill?",
+            "s": "You Judge A Complicated Hand As Well Played Solely Because You Won The Pot.",
+            "o": [
+                "The Result May Hide A Decision Error",
+                "The Result Proves The Opponent Misplayed",
+                "The Result Establishes Your Exact Equity",
+                "The Result Reveals The Full Opposing Range"
             ],
-            c: 1,
-            e: 'The desire to show is a symptom of winner\'s tilt: the win has become about being seen to win. Whatever image benefit a shown bluff might provide, the impulse driving it is the same one that will soon drive loose calls.',
-            d: 2,
+            "c": 0,
+            "e": "You Can Win Even After A Mistake. Review What You Knew When You Acted To Evaluate The Decision.",
+            "d": 2
         },
         {
-            q: 'What is the correct response when you notice you are playing "loose and fun" after a big win?',
-            s: 'The session feels effortless, you are laughing, and your hand range has quietly widened.',
-            o: [
-                'Enjoy it, because a relaxed player plays better than a tense one and the looser range is simply reading the table correctly',
-                'Reset deliberately, because the mood has become the strategy',
-                'Play even looser, because opponents are intimidated by a winning player',
-                'Leave immediately, because a relaxed state is unrecoverable once it begins',
+            "q": "Which Response Keeps Your Table Limit?",
+            "s": "Your Plan Allows One Table At A Time. You Are Still Seated At One Table When An Extra Seat Opens After A Win.",
+            "o": [
+                "Take Both While Ahead",
+                "Add A Table For One Round",
+                "Decline The Second Seat",
+                "Count Only The New Table"
             ],
-            c: 1,
-            e: 'Feeling good is fine; playing differently because you feel good is not. The moment the mood has changed the range, a reset routine belongs here as much as after a bad beat.',
-            d: 2,
+            "c": 2,
+            "e": "A Second Active Seat Would Exceed The Limit. A Better Score Does Not Change The Count.",
+            "d": 2
         },
         {
-            q: 'How does a big early win change the mathematics of leaving a good game?',
-            s: 'You won a huge pot in the first hour of a soft game and feel an urge to book the win.',
-            o: [
-                'It makes leaving correct, because a locked-in win is worth more than an uncertain continuation against players who are now wary of you',
-                'It does not; the next hour is worth the same whether you are up or down',
-                'It makes staying correct, because winners keep winning while the table is scared of them',
-                'It makes leaving correct only if the win exceeds a full buy-in',
+            "q": "Which Record Shows A Lapse In Attention?",
+            "s": "After A Large Win You Want An Observation About Tracking The Next Hand.",
+            "o": [
+                "The Next Pot Was Smaller Than The Last",
+                "I Missed The Next Raise While Celebrating",
+                "The Next Winner Started With A Pair",
+                "The Next Deal Began With A New Dealer"
             ],
-            c: 1,
-            e: 'The expected value of the next hour depends on the game and your state, not on the session total. Booking a win feels responsible, but it is an outcome-driven decision dressed up as discipline.',
-            d: 3,
+            "c": 1,
+            "e": "The Missed Raise Identifies A Gap In Tracking The Action. Review The Timing Without Assuming What Caused It.",
+            "d": 2
         },
         {
-            q: 'Why do many players give back their winnings in the last hour of a session?',
-            s: 'A review shows your biggest losses consistently arrive in the final hour of winning sessions.',
-            o: [
-                'Because opponents play harder against a winner late in the session, and that extra resistance is unavoidable whatever you do',
-                'Because fatigue and a comfortable lead loosen standards together',
-                'Because the cards turn against a winner over the course of a session',
-                'Because winning players tighten up too much late in a session and get run over',
+            "q": "How Can You Check A Claim That Everyone Is Avoiding You?",
+            "s": "You Won A Big Pot And Now Think Nobody Will Call Your Bets. You Have A Log Of Subsequent Actions.",
+            "o": [
+                "Look For A Call Facing Your Bet Since The Win",
+                "Count How Many Chips You Won In That Pot",
+                "Review How Many Players Watched The Win",
+                "Check How Often You Called Before The Win"
             ],
-            c: 1,
-            e: 'Late in a session the lead makes losses feel free and fatigue makes judgment weak. The two together produce loose calls in exactly the hour when the mind is least able to notice them.',
-            d: 3,
+            "c": 0,
+            "e": "A Single Later Call Against Your Bet Challenges The Claim That Nobody Calls. A Small Sample Still Leaves Uncertainty.",
+            "d": 3
         },
         {
-            q: 'What is the difference between confidence from a good session and winner\'s tilt?',
-            s: 'You feel sharp and assured after several winning pots.',
-            o: [
-                'There is no difference; both are simply the pleasant feeling of winning, and both improve play by removing hesitation',
-                'Confidence keeps your standards; winner\'s tilt lowers them',
-                'Confidence comes from small pots and winner\'s tilt from large ones',
-                'Confidence is felt by professionals and winner\'s tilt by amateurs',
+            "q": "Which Comparison Detects Selective Review?",
+            "s": "You Flag Hands For Review After Seeing The Result. You Wonder If You Overlook Winners. Your Log Includes All Won And Lost Hands.",
+            "o": [
+                "Count The Chips Won In The Flagged Hands",
+                "Compare Session Length On Two Winning Days",
+                "Compare The Share Flagged Within Each Result Group",
+                "Check The Size Of Your Biggest Unflagged Pot"
             ],
-            c: 1,
-            e: 'The feelings are nearly identical, which is why the distinction has to be made by looking at the decisions. If the standards for entering a pot or making a call have moved, it is tilt, however good it feels.',
-            d: 3,
+            "c": 2,
+            "e": "Divide Flagged Winners By All Winners And Flagged Losers By All Losers. A Difference Is A Reason To Inspect Your Selection.",
+            "d": 3
         },
         {
-            q: 'How should you interpret the thought "I am running so hot I cannot lose tonight"?',
-            s: 'Every draw has come in and every bluff has worked for two hours.',
-            o: [
-                'As accurate, because hot streaks are real and should be pressed hard while they last',
-                'As the gambler\'s fallacy in reverse',
-                'As a sign to leave immediately before the streak ends',
-                'As harmless, because thoughts do not affect decisions',
+            "q": "What Changed In Your Recorded Result?",
+            "s": "You Were Ahead By 50. A Later Loss Of 20 Was Your Only Further Result.",
+            "o": [
+                "Your Gain Stayed At 50",
+                "Your Gain Fell To 30",
+                "Your Gain Rose To 70",
+                "Your Result Became A Loss Of 20"
             ],
-            c: 1,
-            e: 'The deck does not know you are winning. A belief that outcomes will continue to favour you inflates the perceived equity of every marginal play, and the decisions that follow are made against odds that exist only in the feeling.',
-            d: 2,
+            "c": 1,
+            "e": "The Loss Reduced Your Gain By 20 Even Though You Finished Ahead. Record Both Changes.",
+            "d": 3
         },
         {
-            q: 'What is the value of a "profit check" during a winning session?',
-            s: 'A coach asks you to pause after any big win and ask whether your next decision would be the same if you were down.',
-            o: [
-                'None, because thinking about being down introduces negativity into a winning session and negativity is its own leak',
-                'It tests whether the lead has changed the decision',
-                'It helps you decide when to leave, which is its only purpose',
-                'It prevents you from enjoying the win, which reduces motivation',
+            "q": "Which Reason Justifies Updating A Pot Count?",
+            "s": "After Winning A Prior Hand You Notice A New Bet In The Current One.",
+            "o": [
+                "Your Last Hand Ended In A Win",
+                "New Chips Entered The Current Pot",
+                "Your Running Result Is Positive",
+                "You Feel More Confident Than Before"
             ],
-            c: 1,
-            e: 'A decision that changes with the session total is a decision being made by the total. The question surfaces that dependence in a form the mind can answer honestly, and the answer is usually enough to restore the standard.',
-            d: 3,
+            "c": 1,
+            "e": "The Current Bet Changes The Pot. Your Prior Result And Confidence Do Not Add Chips To It.",
+            "d": 2
         },
         {
-            q: 'How does winner\'s tilt affect bet sizing?',
-            s: 'A review shows your bets grow larger and more frequent after you take a big lead.',
-            o: [
-                'It does not; sizing is determined by hand strength and board texture, and a disciplined player rarely lets the session result touch it',
-                'It inflates size and frequency, because the downside feels small',
-                'It shrinks sizing, because winners protect their profit with small bets',
-                'It makes sizing random, which is a benefit because random sizing is harder to read',
+            "q": "Which Claim Needs Evidence Beyond A Compliment?",
+            "s": "A Friend Congratulates You On A Big Win And Calls Your Play Flawless. You Have Yet To Review The Hand.",
+            "o": [
+                "Every Decision In The Hand Was Correct",
+                "A Friend Praised Your Play After The Win",
+                "The Hand Ended In A Win",
+                "The Review Is Still Pending"
             ],
-            c: 1,
-            e: 'When losing chips feels painless, the brakes on aggression loosen. Bigger bets and more bluffs follow, and they feel like confident play right up until an opponent with a real hand collects all of them.',
-            d: 3,
+            "c": 0,
+            "e": "A Compliment Expresses An Opinion. Evaluate Each Decision Using The Information Available At The Time.",
+            "d": 3
         },
         {
-            q: 'What is the professional protocol in the days after a life-changing score?',
-            s: 'You won more in one tournament than in the previous three years combined.',
-            o: [
-                'Move up several stakes immediately, because the roll now allows it and the momentum of a big score should not be wasted',
-                'Change nothing for a fixed period while the impact settles',
-                'Take several months away because post-score confidence is too unstable for sound decisions',
-                'Play as much as possible right away, because the confidence from the win will not last',
+            "q": "How Can You Reduce Hindsight In A Review?",
+            "s": "You Can Hide The Outcome In A Replay. You Want To Assess What You Knew Before Your Winning Call.",
+            "o": [
+                "Start At The Payout And Explain The Profit",
+                "Pause Before The Call And Write Your Reasons",
+                "Reveal The Other Cards Before Reviewing",
+                "Judge The Call By The Final Board Alone"
             ],
-            c: 1,
-            e: 'A huge score is an emotional event of the same magnitude as a huge loss, and decisions made inside it are unreliable. A deliberate waiting period protects both the money and the judgment until ordinary thinking returns.',
-            d: 3,
+            "c": 1,
+            "e": "Pause At The Decision Before Revealing Later Information. Compare Your Reasons With The Evidence Then Available.",
+            "d": 3
         },
         {
-            q: 'Why is "playing with house money" a misleading idea?',
-            s: 'A player says he can gamble freely because he is playing with the casino\'s money tonight.',
-            o: [
-                'It is not misleading, because winnings genuinely belong to the house until you cash out and can be risked accordingly',
-                'Because every chip in front of you is yours the moment you win it',
-                'Because the casino can reclaim winnings under certain rules',
-                'Because the idea only applies in tournaments, not in cash games',
+            "q": "Which Thought Turns A Win Into A Target To Chase?",
+            "s": "Your Earlier Gain Shrinks. You Notice Yourself Wanting To Keep Playing Beyond Your Deadline.",
+            "o": [
+                "I Can Finish Below My Earlier Peak",
+                "I Must Restore My Peak Before I Leave",
+                "I Can Record The Change And Leave",
+                "I Can Keep My Original Deadline"
             ],
-            c: 1,
-            e: 'Chips do not carry labels. Treating winnings as someone else\'s money is a story that lowers their perceived value, and money that feels less valuable is risked more carelessly than money that feels like yours.',
-            d: 1,
+            "c": 1,
+            "e": "Trying To Restore A Peak Can Pull You Past Your Limit. Stop As Planned Even If The Peak Is Gone.",
+            "d": 3
         },
         {
-            q: 'How should you handle an opponent who is visibly on winner\'s tilt?',
-            s: 'A player who won a huge pot is now raising every hand and laughing.',
-            o: [
-                'Avoid him, because a player on a heater is dangerous and unpredictable and will drag you into pots you cannot control',
-                'Value bet thinner and bluff less, because he is calling more',
-                'Match his aggression, because two aggressive players at a table cancel each other out',
-                'Bluff him more, because a loose player folds more often when faced with strength',
+            "q": "Which Evidence Shows A Change In Decision Speed?",
+            "s": "You Think You Respond Faster After Winning. Your Log Includes Decision Times And Outcomes For Comparable Spots.",
+            "o": [
+                "Compare Net Gains After Wins And Losses",
+                "Count The Winning Hands In Each Session",
+                "Compare Response Times After Wins And Losses",
+                "Check The Number Of Players At Cash Out"
             ],
-            c: 1,
-            e: 'Winner\'s tilt makes a player looser, and loose players pay off value and refuse to fold to bluffs. Adjusting toward thin value and away from bluffing is the correct exploitation of a state he cannot see in himself.',
-            d: 3,
+            "c": 2,
+            "e": "Response Times Measure Speed. Compare Similar Decisions And Avoid Treating A Difference As Proof Of Cause.",
+            "d": 1
         },
         {
-            q: 'What is the relationship between generosity and winner\'s tilt?',
-            s: 'After a big win you notice you are calling opponents\' small bets "to give them a chance."',
-            o: [
-                'There is no relationship; generosity is a personality trait unrelated to results',
-                'The impulse is winner\'s tilt wearing a kind face',
-                'Generosity after a win is correct, because it keeps weaker players at the table and happy players keep rebuying',
-                'Generosity is a form of image management that pays off later in the session',
+            "q": "What Does A Run Of Folds Tell You?",
+            "s": "After Your Win Three Opponents Folded To Your Next Bet. You Did Not See Their Cards Or Hear Their Reasons.",
+            "o": [
+                "They Folded To That Bet",
+                "They Were Afraid Of Your Stack",
+                "They Each Had A Weak Holding",
+                "They Planned To Trap You Later"
             ],
-            c: 1,
-            e: 'Calls made to be kind are calls made for a reason that has nothing to do with equity. The impulse feels virtuous, which makes it harder to catch than ordinary looseness, but the cost is the same.',
-            d: 4,
+            "c": 0,
+            "e": "You Observed Three Folds. Their Holdings And Motives Remain Unknown.",
+            "d": 3
         },
         {
-            q: 'How should a player think about protecting a lead?',
-            s: 'You are up a lot and start folding hands you would normally play to avoid losing any of it.',
-            o: [
-                'Protecting a lead is correct, because a booked win is worth more than an uncertain larger one',
-                'Protecting a lead is outcome thinking, and each hand should be played on its own merits',
-                'Protecting a lead is correct in tournaments but not in cash games',
-                'Protecting a lead is correct only in the final hour of a session',
+            "q": "Which Plan Keeps Your Review Sample Independent Of Outcome?",
+            "s": "You Want To Select Practice Hands Before You Learn Who Won Them. Replays Can Hide Results.",
+            "o": [
+                "Pick The Hands With The Largest Gains",
+                "Pick Hand Numbers Before Revealing Results",
+                "Pick The Hands That Ended In Losses",
+                "Pick Wins That Made You Feel Proud"
             ],
-            c: 1,
-            e: 'Folding correct plays to protect a number is the mirror image of chasing losses. Both let the session total decide the hand, and the tight version costs value just as surely as the loose version costs chips.',
-            d: 3,
+            "c": 1,
+            "e": "Choosing Hand Numbers In Advance Avoids Selecting By Result. Include The Chosen Hands Whatever Happened.",
+            "d": 4
         },
         {
-            q: 'What is the role of a between-hand routine after a big won pot?',
-            s: 'Your routine fires automatically after losses but you skip it after wins.',
-            o: [
-                'The routine is for losses only, because wins do not need to be processed and pausing after a win breaks the natural momentum of a heater',
-                'The routine belongs after big wins too, because elation distorts the next decision',
-                'The routine should be shorter after wins, because positive emotions fade faster',
-                'The routine after wins should focus on enjoying the moment rather than resetting',
+            "q": "What Does The Missing Note Mean?",
+            "s": "You Won A Pot. The Box For Checking Your Opponent Count Is Blank And You Cannot Recall Whether You Checked.",
+            "o": [
+                "The Win Confirms The Check",
+                "The Blank Proves A Skipped Check",
+                "The Check Is Unconfirmed",
+                "The Opponent Count Was Zero"
             ],
-            c: 1,
-            e: 'Arousal is arousal, and the elation after a big pot narrows thinking as reliably as anger does. A reset that fires only after losses leaves half the emotional events at the table unmanaged.',
-            d: 3,
+            "c": 2,
+            "e": "A Blank Record Leaves The Action Uncertain. Mark It Unknown Unless Other Evidence Resolves It.",
+            "d": 3
         },
         {
-            q: 'Why is it useful to set a stop-win alongside a stop-loss?',
-            s: 'A coach suggests you decide in advance what you will do if you win an unusually large amount.',
-            o: [
-                'It is not useful, because leaving a good game while winning is usually a mistake and a stop-win only encourages it',
-                'It creates a checkpoint at a known trigger for looser play',
-                'It locks in profit, which is the main goal of every session',
-                'It is useful only for players who cannot control their emotions',
+            "q": "Which Reply Resists Pressure To Show Off?",
+            "s": "After A Win Someone Dares You To Ignore Your Limit To Prove You Are Confident.",
+            "o": [
+                "I Will Make One Exception",
+                "I Will Match Your Stakes",
+                "I Am Keeping My Limit",
+                "I Can Use The Win To Go Higher"
             ],
-            c: 1,
-            e: 'A stop-win is not a rule to leave; it is a rule to check. Reaching it means you have entered the zone where winner\'s tilt is likely, and a deliberate assessment at that point catches the drift before it costs.',
-            d: 3,
+            "c": 2,
+            "e": "You Can Decline A Dare Without Defending Your Skill. A Challenge Leaves Your Limit In Place.",
+            "d": 3
         },
         {
-            q: 'How does winner\'s tilt differ between a single big pot and a long steady winning session?',
-            s: 'You want to understand which situation is more dangerous for your standards.',
-            o: [
-                'They are identical, because the size of the lead is what matters to your standards, not the route by which it was built',
-                'The pot produces a spike; the session produces a drift, and drift is harder to notice',
-                'The long session is safer, because steady winning proves the play is sound',
-                'The single big pot is safer, because the elation fades within a few hands',
+            "q": "Which Step Removes A Distraction After A Celebration?",
+            "s": "Between Hands You Are Still Watching A Replay Of Your Last Win. Your Goal Is To Remove That Distraction.",
+            "o": [
+                "Keep It Open Beside The Game",
+                "Replay The Finish With Sound",
+                "Share The Clip During The Deal",
+                "Close The Replay And Pause"
             ],
-            c: 1,
-            e: 'A spike triggers the same alarms as a big loss and is often caught. A slow, comfortable drift over hours never triggers an alarm, and the standards can erode a long way before anything feels wrong.',
-            d: 4,
+            "c": 3,
+            "e": "Closing The Replay Removes The Competing Screen. Stay Out If You Are Still Distracted.",
+            "d": 3
         },
         {
-            q: 'What should you do if you realize you have already given back a large part of a winning session?',
-            s: 'You were up five buy-ins, you are now up one, and you feel a strong urge to rebuild the peak.',
-            o: [
-                'Keep playing until the peak is restored, because the peak was the true result of the session and anything less is a loss',
-                'See the urge as ordinary chasing, then decide on the merits',
-                'Leave immediately to protect the remaining profit',
-                'Move up in stakes to rebuild the peak more quickly',
+            "q": "How Should A Big Win Affect A Planned Day Off?",
+            "s": "You Set Tomorrow Aside As A Day Away From Poker. Tonight You Win And Feel Eager To Return Early.",
+            "o": [
+                "Schedule A Short Session At Noon",
+                "Keep Tomorrow Free From Poker",
+                "Use The Morning For A Rematch",
+                "Make An Exception For Lower Stakes"
             ],
-            c: 1,
-            e: 'The peak was never a result; it was a moment. Anchoring to it turns a still-winning session into a losing one in your mind, and chasing a number you once had is the same error as chasing a number you once lost.',
-            d: 3,
+            "c": 1,
+            "e": "Your Planned Day Away Still Applies. A Win Does Not Require Another Session.",
+            "d": 4
         },
         {
-            q: 'How should confidence built from winning be maintained through the losing stretch that follows?',
-            s: 'A month of wins has made you feel invincible, and you know a downswing will eventually arrive.',
-            o: [
-                'It cannot be maintained, because confidence from winning usually disappears when winning stops',
-                'By anchoring it to the decisions made during the winning stretch rather than to the results',
-                'By remembering the winning results vividly, so that the downswing feels temporary',
-                'By avoiding tough games during the downswing, so that confidence is not tested',
+            "q": "Which Fact Remains True After Winning A Pot?",
+            "s": "You Skipped A Planned Pause Before Acting And Then Won.",
+            "o": [
+                "You Skipped The Planned Pause",
+                "The Win Counts As A Pause",
+                "The Win Erases The Missed Step",
+                "The Pause Was Taken Before Acting"
             ],
-            c: 1,
-            e: 'Confidence attached to results is borrowed and must be repaid when results turn. Confidence attached to the quality of the decisions survives, because the decisions were yours and the results were the cards.',
-            d: 4,
+            "c": 0,
+            "e": "A Later Result Cannot Change The Sequence Of Events. Record The Missed Step.",
+            "d": 3
         },
         {
-            q: 'What is the mature relationship between enjoying a win and staying sharp?',
-            s: 'A student worries that guarding against winner\'s tilt means never enjoying a good session.',
-            o: [
-                'Treat visible enjoyment as a concentration leak and return immediately to a neutral state',
-                'Enjoyment is welcome; the discipline is in keeping the enjoyment out of the next decision',
-                'Enjoyment should be saved for after the session, when it cannot affect play',
-                'Enjoyment is only safe once the session has ended and the profit has been counted',
+            "q": "Which Reason Shows Overconfidence After A Win?",
+            "s": "You Review Why You Stopped Checking Your Assumptions.",
+            "o": [
+                "I Wrote Down A Read To Test Later",
+                "I Checked A Read Against The Log",
+                "I Asked What Would Change My Mind",
+                "I Won So My Reads Must Be Right"
             ],
-            c: 1,
-            e: 'Feeling good about winning is the reward for the work, and there is no reason to give it up. The skill is a boundary, not a suppression: the pleasure stays in the moment, and the next hand is played as if the session total were zero.',
-            d: 4,
+            "c": 3,
+            "e": "Winning Does Not Confirm Every Read. Keep Testing Assumptions Against What You Observe.",
+            "d": 4
         },
         {
-            q: 'What is the most useful review question after a session where you won and then gave much of it back?',
-            s: 'You want to learn something from a session that peaked early and faded.',
-            o: [
-                'How much did I lose from the peak, so that the size of the mistake is clear',
-                'Which hand my standards first changed on, and what I told myself',
-                'Which opponent won the most from me after the peak, so that he can be avoided',
-                'Should I have left at the peak, so that the same timing can be recognized and used the next time a session starts well',
+            "q": "How Do The Two Completion Rates Compare?",
+            "s": "Before Winning You Completed Eight Of Ten Planned Checks. Afterward You Completed Four Of Five.",
+            "o": [
+                "The Later Rate Was Half The Earlier Rate",
+                "The Two Rates Cannot Be Compared",
+                "The Later Rate Exceeded The Earlier Rate",
+                "Both Groups Had The Same Completion Rate"
             ],
-            c: 1,
-            e: 'The give-back began at a specific decision with a specific justification, and finding both is what makes the next session different. Measuring the loss or blaming the timing teaches nothing about the drift that actually caused it.',
-            d: 3,
+            "c": 3,
+            "e": "Eight Of Ten And Four Of Five Both Equal Eighty Percent. The Smaller Count Came From Fewer Opportunities.",
+            "d": 4
+        },
+        {
+            "q": "Which Follow-Up Tests Your New Routine?",
+            "s": "After Wins You Now Pause To Name The Current Street. You Want To Know Whether You Name It Correctly In Practice Replays.",
+            "o": [
+                "Count The Replays That End With A Win",
+                "Compare The Sizes Of The Pots You Won",
+                "Record How Exciting The Last Hand Felt",
+                "Compare Your Street Labels With The Replay"
+            ],
+            "c": 3,
+            "e": "Check Each Label Against The Actual Street In The Replay. This Measures Accuracy On The Skill You Practiced.",
+            "d": 3
         },
     ],
 
@@ -7237,792 +7213,790 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-019': [
         {
-            q: 'What is "autopilot" in poker, and why is it dangerous even for strong players?',
-            s: 'A veteran realizes he has played two full orbits with no memory of any decision he made.',
-            o: [
-                'A useful energy-saving mode with no real cost',
-                'Habitual actions without evaluating the current situation',
-                'A technical term for playing too tight',
-                'A problem only beginners experience',
+            "q": "Which Action Shows Autopilot In This Drill?",
+            "s": "You Are Practicing The Habit Of Checking Current Conditions Before Acting. One Decision Uses A Familiar Pattern Without A Fresh Check.",
+            "o": [
+                "Choosing The Same Action After Comparing Both Spots",
+                "Copying An Earlier Action Without Reviewing This Spot",
+                "Checking The Current Stacks Before Repeating A Size",
+                "Recalling A Similar Hand And Checking What Changed"
             ],
-            c: 1,
-            e: 'Autopilot runs on cached defaults, which by definition ignore what is specific about the current table, opponents, and dynamics. Strong players suffer it worst in familiar games precisely because their habits are good enough to hide the decay; the cost is every exploit they no longer notice.',
-            d: 1,
+            "c": 1,
+            "e": "The Missing Step Is Checking The Current Situation. Repeating An Action After A Fresh Evaluation Can Still Be Deliberate.",
+            "d": 1
         },
         {
-            q: 'Which moment is the most effective anchor for snapping back to full presence each hand?',
-            s: 'A coach wants a built-in mindfulness trigger that occurs every single hand.',
-            o: [
-                'Whenever you win a pot',
-                'Use the deal as a cue for a brief position-and-table scan',
-                'Only at the start of each new dealer',
-                'Whenever you feel like it, to keep things natural',
+            "q": "Which Cue Occurs At The Start Of Each Hand?",
+            "s": "You Want A Reliable Reminder To Scan The Table Once Per Hand, Before Your First Voluntary Decision.",
+            "o": [
+                "The First Pot You Win Each Orbit",
+                "A New Staff Dealer Taking Over",
+                "The New Deal At Your Table",
+                "An Opponent Showing A Bluff"
             ],
-            c: 1,
-            e: 'Presence fades continuously, so it must be re-established on a schedule, and the deal is the perfect metronome because it precedes every decision. Anchoring a brief ritual to it converts an abstract intention ("stay present") into an automatic behavior with dozens of daily reps.',
-            d: 2,
+            "c": 2,
+            "e": "A New Deal Marks Each Hand. Wins, Dealer Changes And Shown Bluffs Do Not Occur Once Per Hand.",
+            "d": 2
         },
         {
-            q: 'Why do familiar environments (home game, regular casino, usual site) accelerate autopilot?',
-            s: 'A player is razor-sharp in new card rooms but sleepy in his Tuesday home game.',
-            o: [
-                'Familiar environments have worse lighting',
-                'Familiarity suppresses novelty, so alertness must be deliberate',
-                'Home games are objectively easier so focus is unnecessary',
-                'Friends are distracting, which is the entire effect',
+            "q": "How Can You Check A Familiar Table For Changes?",
+            "s": "You Recognize Most Players And Almost Reuse Last Week’s Notes Without Looking. Today Two Seats Have Changed.",
+            "o": [
+                "Copy The Prior Lineup Into Today’s Record",
+                "Compare Today’s Lineup With The Notes",
+                "Check Only The Name Of The Card Room",
+                "Use Your Last Result To Estimate The Lineup"
             ],
-            c: 1,
-            e: 'Attention is budgeted by predicted information gain, and a familiar room predicts none, regardless of how much money is moving. The fix is manufacturing novelty internally, fresh observation goals, seat-by-seat re-reads, session challenges, because the environment has stopped doing it for you.',
-            d: 3,
+            "c": 1,
+            "e": "Look For The Two Changed Seats And Treat The New Occupants As Separate Players. Familiar Surroundings Do Not Establish The Current Lineup.",
+            "d": 3
         },
         {
-            q: 'What is the best in-game test of whether you are actually present versus autopiloting?',
-            s: 'A player wants a quick self-check he can run at any moment.',
-            o: [
-                'Checking whether you are winning',
-                'Recall recent action and current reads',
-                'Checking your posture only',
-                'Asking whether you feel relaxed',
+            "q": "Which Check Tests Whether You Tracked The Action?",
+            "s": "You Want To Know What You Remember From The Most Recent Practice Hand Before Opening Its Replay.",
+            "o": [
+                "Compare Your Final Stack With Your Starting Stack",
+                "Rate How Focused You Felt During The Hand",
+                "List The Actions In Order And Check The Replay",
+                "Recall The Board Without Reviewing The Bets"
             ],
-            c: 1,
-            e: 'Presence produces retrievable detail; autopilot produces a fog where hands blur together. The reconstruction test is objective and immediate, and failing it is not a verdict but a cue to run your reset routine and rebuild the table model from live observation.',
-            d: 2,
+            "c": 2,
+            "e": "Compare Your Recollection With The Recorded Sequence. A Mismatch Identifies A Detail To Recheck Without Establishing Why You Missed It.",
+            "d": 2
         },
         {
-            q: 'A player says: "My defaults are solver-approved, so autopilot is fine for me." What is the flaw?',
-            s: 'His baseline strategy is genuinely strong and studied.',
-            o: [
-                'Nothing; strong defaults make presence unnecessary',
-                'Autopilot forfeits exploits and misses changing conditions',
-                'Solver strategies expire weekly, which is the real problem',
-                'Autopilot is fine online but not live',
+            "q": "Why Should You Recheck A Studied Default?",
+            "s": "A Training Example Assumed Equal Stacks. In The Current Exercise One Stack Is Much Shorter. You Are About To Copy The Example.",
+            "o": [
+                "The Shorter Stack Proves A New Action Is Best",
+                "The Original Example Has Become Invalid",
+                "The Same Cards Require The Same Play",
+                "The Stack Assumption Has Changed"
             ],
-            c: 1,
-            e: 'A solver baseline is designed to be unexploitable, not maximally exploitative; against imperfect humans the profit peak lies in targeted deviations. Deviations require noticing, and noticing is precisely the faculty autopilot switches off, so his ceiling quietly drops to baseline-only EV.',
-            d: 4,
+            "c": 3,
+            "e": "A Different Stack Can Change The Decisions Available. Recheck The Assumptions Before Applying The Example. The Change Alone Does Not Identify A Best Action.",
+            "d": 4
         },
         {
-            q: 'Boredom during a slow session tempts you to play a junk hand "just to be involved." What is the mindful alternative?',
-            s: 'Hours of folding have made the session feel like a waiting room.',
-            o: [
-                'Playing the junk hand; engagement has value',
-                'Give folded hands a specific opponent-observation task',
-                'Leaving every slow session immediately',
-                'Playing a phone game to pass the folds',
+            "q": "What Can You Track While You Are Out Of A Hand?",
+            "s": "You Feel Bored After Several Folds. You Want A Specific Observation Task That Does Not Require Entering Another Pot.",
+            "o": [
+                "Enter A Pot To See How The Players Respond",
+                "Record The Positions Of The Opening Raises",
+                "Switch To A Different App Until You Play",
+                "Review The Week’s Profit Instead Of The Table"
             ],
-            c: 1,
-            e: 'Boredom is unallocated attention, and it will spend itself on bad hands or distractions unless given a job. Structured observation converts dead time into read equity that pays off in later pots, and the engagement itself dissolves the boredom that was pushing you toward junk.',
-            d: 2,
-            m: { tiltLevel: 'Low', emotionalState: 'Bored', triggerType: 'Slow Game' },
+            "c": 1,
+            "e": "Opening Positions Are Visible While You Are Out Of The Hand. Recording Them Gives You An Observation Task Without Changing Your Entry Decisions.",
+            "d": 2
         },
         {
-            q: 'How does mindfulness meditation transfer to fewer autopilot episodes at the table?',
-            s: 'A skeptic asks why sitting with his breath should change his poker.',
-            o: [
-                'It does not transfer; meditation is relaxation only',
-                'It trains earlier detection of drift and faster return',
-                'It transfers only if practiced at the table itself',
-                'It transfers mainly by reducing heart rate, which directly improves every close decision',
+            "q": "How Can You Practice Returning After A Distraction?",
+            "s": "In A Practice Replay You Notice Your Attention Has Wandered. Your Goal Is To Rejoin The Current Decision Accurately.",
+            "o": [
+                "Skip To The Result And Grade The Pot Size",
+                "Repeat The Previous Hand From Memory",
+                "Pause And Reconstruct The Action You Missed",
+                "Resume From The Next Hand Without Checking"
             ],
-            c: 1,
-            e: 'The core rep of meditation is detecting that attention wandered and returning it, which is exactly the anti-autopilot skill. Trained daily, the detection latency drops, and at the table that difference is measured in how many hands pass before you notice you have gone dim.',
-            d: 3,
+            "c": 2,
+            "e": "Use The Replay To Recover The Missing Actions Before You Continue. This Exercise Tests Reconstruction Without Assuming Why Attention Shifted.",
+            "d": 3
         },
         {
-            q: 'You catch yourself having auto-folded a hand that deserved real consideration. What is the highest-value response?',
-            s: 'The fold is done and irreversible; the button has moved on.',
-            o: [
-                'Ruminate on the mistake for the next several orbits',
-                'Use it as a reset cue, note the trigger, and rejoin the current hand',
-                'Play the next hand regardless of holding to compensate',
-                'Record the miss for later and avoid an in-session adjustment that might interrupt confidence',
+            "q": "What Can You Learn From An Automatic Fold?",
+            "s": "You Folded Without Reading The Prior Action. The Decision Is Final And You Have No Analysis Of The Alternatives.",
+            "o": [
+                "Mark The Missed Step And Reset For The Next Hand",
+                "Assign The Fold A Loss Of One Big Blind",
+                "Compensate By Playing The Next Hand",
+                "Assume The Fold Was Correct Because You Saved Chips"
             ],
-            c: 1,
-            e: 'The auto-fold cost a fraction of a big blind; rumination or compensation plays would cost far more. Mistakes noticed in real time are gifts, live evidence of the drift and its trigger, and the professional response is a fast reset that converts the alarm into renewed presence.',
-            d: 3,
+            "c": 0,
+            "e": "The Skipped Check Is Known. The Value Of A Different Action Is Unknown. Mark The Hand For Review And Avoid Carrying A Guess Into The Next Decision.",
+            "d": 3
         },
         {
-            q: 'Which pre-action routine best interrupts autopilot without slowing the game?',
-            s: 'You want a repeatable checkpoint before every meaningful decision.',
-            o: [
-                'Name position, stacks, prior action, and the current decision',
-                'Count to thirty before every fold',
-                'Repeat your lifetime win rate silently',
-                'Use the same action you took in the previous similar pot',
+            "q": "Which Scan Covers The Current Decision?",
+            "s": "Your Practice Checklist Requires Position, Stacks, Prior Action And The Choice You Face. You Want One Brief Check Before Acting.",
+            "o": [
+                "Name The Seat, Board, Result And Session Length",
+                "Recall The Last Hand And Your Usual Response",
+                "Name The Seat, Stacks, Action And Decision",
+                "Check The Pot, Your Mood And The Clock"
             ],
-            c: 0,
-            e: 'A short factual scan restores the variables that habit tends to skip. It is fast enough for real play and forces the current hand, rather than a remembered template, into working memory.',
-            d: 2,
+            "c": 2,
+            "e": "Verify All Four Items Against The Current Hand. A Prior Example Or A Partial List Can Leave Out Information The Checklist Requires.",
+            "d": 2
         },
         {
-            q: 'Your phone keeps pulling your eyes away between hands. What is the most effective correction?',
-            s: 'You repeatedly return to the table after action has already developed.',
-            o: [
-                'Check it only when the dealer is shuffling',
-                'Turn up notification volume so important alerts stand out',
-                'Silence and remove the phone; assign an observation task',
-                'Hold the phone below the rail so opponents cannot see it',
+            "q": "Which Change Addresses Both Phone Interruptions And Idle Time?",
+            "s": "You Keep Missing Opening Actions While Checking Your Phone. You Want Fewer Alerts And A Table Task Between Decisions.",
+            "o": [
+                "Silence The Phone And Review Your Message History",
+                "Silence The Phone And Track Opening Positions",
+                "Track Opening Positions With Alerts Still On",
+                "Leave The Phone Visible And Check Each Alert"
             ],
-            c: 2,
-            e: 'Attention is easier to protect by changing the environment than by winning the same willpower fight every orbit. An explicit observation task also replaces the stimulation the phone had been providing.',
-            d: 2,
+            "c": 1,
+            "e": "Silencing Addresses Alerts. Tracking Openers Gives You A Table Task. Each Other Choice Leaves At Least One Goal Unmet.",
+            "d": 2
         },
         {
-            q: 'What is the clearest sign that adding another online table would create autopilot?',
-            s: 'You currently play three tables and are considering a fourth.',
-            o: [
-                'You have empty screen space',
-                'Your bankroll supports the stake',
-                'The software can display four tables',
-                'You already miss actions or rush close decisions',
+            "q": "Which Observation Argues Against Adding A Table?",
+            "s": "You Set A Rule To Add A Practice Table Only When You Can Follow The Action On All Current Tables.",
+            "o": [
+                "You Missed Several Raises On A Current Table",
+                "You Have An Empty Space On Your Screen",
+                "The Practice App Supports More Tables",
+                "Your Last Three Practice Hands Were Winners"
             ],
-            c: 3,
-            e: 'Capacity is measured by decision quality and retained information, not screen geometry. Existing missed inputs show that attention is already saturated, so another table would convert more decisions into unexamined defaults.',
-            d: 3,
+            "c": 0,
+            "e": "Missing Raises Fails The Tracking Requirement. Screen Space And Recent Results Cannot Establish That You Followed The Action.",
+            "d": 3
         },
         {
-            q: 'After a large pot, why should you use a deliberate one-hand reset even when you won?',
-            s: 'Adrenaline remains high while the next hand is dealt.',
-            o: [
-                'Winning can also carry attention away; reset before the next hand',
-                'Winning proves the prior process should be repeated unchanged',
-                'The reset helps opponents forget the pot',
-                'Only losing pots affect attention',
+            "q": "Why Use A Reset After Winning A Large Pot?",
+            "s": "You Are Still Counting The Chips You Won And Miss Who Opened The Next Hand. Your Routine Calls For A Reset After A Missed Action.",
+            "o": [
+                "The Missed Action Triggers Your Routine",
+                "Winning Changes The Rules For The Next Hand",
+                "The Size Of The Win Predicts The Next Deal",
+                "The Previous Result Proves Your Process Was Sound"
             ],
-            c: 0,
-            e: 'Emotional carryover is not limited to negative emotion. Excitement, relief, and stack-counting can all occupy the attention needed for the next decision, so the same return-to-baseline routine applies.',
-            d: 3,
+            "c": 0,
+            "e": "The Trigger Is The Missed Action. Shift Attention To The Current Hand And Confirm The Sequence Before Deciding.",
+            "d": 3
         },
         {
-            q: 'How can a session goal reduce autopilot without becoming results-oriented?',
-            s: 'You want a target that keeps attention active for several hours.',
-            o: [
-                'Set a profit target for every hour',
-                'Require yourself to win one showdown per orbit',
-                'Choose a process target, such as one updated read per orbit',
-                'Promise to play every suited connector you receive',
+            "q": "Which Goal Measures Your Own Observation Work?",
+            "s": "You Want A Goal For Each Orbit That You Can Meet Without Winning A Pot Or Being Dealt A Particular Hand.",
+            "o": [
+                "Win One Pot During Each Orbit",
+                "Reach One Showdown During Each Orbit",
+                "Receive A Suited Connector Each Orbit",
+                "Log One Observed Action Per Orbit"
             ],
-            c: 2,
-            e: 'A process goal directs attention toward observable work you control. Profit and card-distribution targets invite forced play, while a decision or observation target keeps the mind engaged regardless of results.',
-            d: 2,
+            "c": 3,
+            "e": "An Observation Can Be Recorded While You Are Out Of A Pot. The Other Goals Depend On Results, Participation Or The Cards You Receive.",
+            "d": 2
         },
         {
-            q: 'What should you do when your usual reset routine stops restoring attention?',
-            s: 'Two breaths and a posture check worked earlier, but you immediately drift again.',
-            o: [
-                'Repeat it indefinitely while continuing to play',
-                'Increase your bet sizes to create excitement',
-                'Ignore the drift because the routine was completed',
-                'Take a real break or quit when repeated resets fail',
+            "q": "When Does Your Break Rule Apply?",
+            "s": "You Precommitted To Sit Out After Two Failed Resets. You Tried Twice And Still Cannot Follow The Action.",
+            "o": [
+                "Wait For A Third Failed Reset To Confirm",
+                "Play Until The Next Change Of Dealer",
+                "Use The Next Pot Result As The Deciding Factor",
+                "Sit Out Now And Reassess Before Returning"
             ],
-            c: 3,
-            e: 'A reset is a diagnostic as well as an intervention. When attention repeatedly collapses after a correctly executed routine, continuing treats a capacity problem as a motivation problem and exposes more decisions to autopilot.',
-            d: 4,
+            "c": 3,
+            "e": "Two Failed Resets Meet Your Rule. Take The Break And Stop If You Still Cannot Follow The Action.",
+            "d": 4
         },
         {
-            q: 'What is the highest-value use of a brief written note after catching autopilot?',
-            s: 'You have returned to full attention and want to prevent recurrence.',
-            o: [
-                'Record the trigger and earliest sign, then re-engage',
-                'Write a full session review while hands continue',
-                'Document only whether the missed decision won money',
-                'List every mistake you have ever made',
+            "q": "What Should A Brief Note Capture?",
+            "s": "You Noticed Yourself Rushing After A Phone Alert. You Want To Preserve The Trigger And The First Observable Change For Later Review.",
+            "o": [
+                "Final Session Result And Number Of Hands",
+                "A List Of Every Player Who Was Present",
+                "Phone Alert Followed By Faster Decisions",
+                "The Size Of Your Biggest Winning Pot"
             ],
-            c: 0,
-            e: 'A compact trigger-and-signal note preserves actionable data without creating a new distraction. Later review can reveal patterns in time, fatigue, boredom, or emotional carryover and improve the prevention plan.',
-            d: 2,
+            "c": 2,
+            "e": "Record The Alert And The Change In Pace. Their Order Gives You A Pattern To Check Again Without Proving That The Alert Caused It.",
+            "d": 2
         },
         {
-            q: 'Why can taking identical bet-sizing shortcuts be evidence of autopilot?',
-            s: 'You notice that every flop bet has been the same size for an hour.',
-            o: [
-                'Any repeated size is automatically wrong',
-                'Solvers rarely repeat sizes',
-                'It may reveal that you stopped evaluating the spot',
-                'Uniform sizing reveals your hole cards directly',
+            "q": "What Would Make Repeated Bet Sizes Evidence Of Autopilot?",
+            "s": "You Used The Same Flop Size In Several Practice Hands. You Want To Distinguish A Deliberate Pattern From An Unchecked Habit.",
+            "o": [
+                "The Replays Show Identical Sizes In Several Hands",
+                "Two Different Opponents Called The Same Size",
+                "You Copied The Size Without Evaluating Each Spot",
+                "The Same Size Won Pots On Different Boards"
             ],
-            c: 2,
-            e: 'Consistency can be sound, so the size alone is not proof. The diagnostic question is whether current variables were evaluated; an action produced without that evaluation is autopilot even when it accidentally matches a good baseline.',
-            d: 3,
+            "c": 2,
+            "e": "Identical Sizes Alone Do Not Tell You How The Decisions Were Made. Skipping Evaluation Is Direct Evidence Of The Habit Being Tested.",
+            "d": 3
         },
         {
-            q: 'You can recall every board but none of the opponents\' actions. What does that indicate?',
-            s: 'Your memory test is detailed in one dimension and blank in another.',
-            o: [
-                'Perfect presence, because cards are the only relevant input',
-                'A harmless visual-memory preference',
-                'That opponents took no meaningful actions',
-                'Selective autopilot: cards tracked, actions and players missed',
+            "q": "Which Part Of Your Recall Needs Checking?",
+            "s": "You Correctly Reconstruct Each Board But Cannot Recall Who Acted Or Which Bets Were Made.",
+            "o": [
+                "The Betting Sequence And The Players Involved",
+                "The Suit And Rank Of Every Community Card",
+                "The Number Of Cards In A Standard Deck",
+                "The Final Profit For The Whole Session"
             ],
-            c: 3,
-            e: 'Presence is not binary. A player can remain engaged with cards while defaulting through betting context, and the missing action history identifies exactly which part of the decision process needs to be restored.',
-            d: 3,
+            "c": 0,
+            "e": "The Gap Concerns Actions And Actors. Compare Them With The Record Before Drawing Any Conclusion About The Cause Of The Gap.",
+            "d": 3
         },
         {
-            q: 'Which break is most likely to restore presence during a long session?',
-            s: 'You have ten minutes away from the table after noticing mental fog.',
-            o: [
-                'Move, hydrate, and avoid replacing poker with another screen',
-                'Replay the last bad beat repeatedly',
-                'Scroll fast-moving social media until the timer ends',
-                'Study a difficult solver tree throughout the break',
+            "q": "Which Break Matches Your Plan?",
+            "s": "You Set Aside Ten Minutes Away From Screens And Poker Analysis After A Long Practice Block.",
+            "o": [
+                "Review A Hand History On Your Phone",
+                "Step Away From The Screen And Take A Short Walk",
+                "Watch A Strategy Clip Without Taking Notes",
+                "Study A Printed Chart Of Opening Ranges"
             ],
-            c: 0,
-            e: 'A restorative break changes state and reduces cognitive input. More screen stimulation or immediate technical work keeps the same attentional systems loaded and often returns the player to the table just as depleted.',
-            d: 2,
+            "c": 1,
+            "e": "A Walk Away From The Screen Meets Both Conditions. The Printed Chart Avoids A Screen But Continues The Poker Study.",
+            "d": 2
         },
         {
-            q: 'How should you distinguish boredom-driven autopilot from fatigue-driven autopilot?',
-            s: 'Both feel like disengagement, but they require different responses.',
-            o: [
-                'There is no useful distinction',
-                'Boredom usually occurs early and fatigue usually occurs late',
-                'Boredom may improve with a task; fatigue persists after one',
-                'Use bigger pots to cure both',
+            "q": "How Should You Respond To The Failed Check?",
+            "s": "You Tried An Observation Task And Still Lost Track Of The Action. Your Rule Is To Pause When Tracking Fails.",
+            "o": [
+                "Conclude That Fatigue Was The Cause",
+                "Pause Because The Tracking Check Failed",
+                "Conclude That Boredom Was The Cause",
+                "Continue Until You Can Identify The Cause"
             ],
-            c: 2,
-            e: 'Bored attention may be under-assigned; tired attention may be unavailable. A structured task is a safe diagnostic, and failure to recover is evidence to take a break or quit rather than manufacture excitement through loose play.',
-            d: 4,
+            "c": 1,
+            "e": "The Check Shows That Tracking Still Failed. It Does Not Distinguish Fatigue From Boredom. You Can Follow Your Pause Rule Without Diagnosing The Cause.",
+            "d": 4
         },
         {
-            q: 'What is the purpose of saying a close decision in one sentence before acting?',
-            s: 'Time permits a short internal explanation but not a full calculation.',
-            o: [
-                'It gives the player a polished explanation to defend after the hand',
-                'It makes opponents think you are uncertain',
-                'It replaces all range work with intuition',
-                'It tests whether a current reason exists before acting',
+            "q": "What Does A Brief Reason Test?",
+            "s": "You Ask Yourself To State One Current Fact Supporting Your Choice Before Acting. You Can Do So Without Delaying The Game.",
+            "o": [
+                "Whether You Can Connect The Choice To This Spot",
+                "Whether The Choice Has The Highest Expected Value",
+                "Whether Your Opponent Will Agree With Your Reason",
+                "Whether The Next Card Will Reward Your Choice"
             ],
-            c: 3,
-            e: 'A concise rationale is a presence check, not proof of correctness. It forces the choice to connect to this hand\'s evidence and makes unsupported habitual actions easier to catch before they become final.',
-            d: 3,
+            "c": 0,
+            "e": "Naming A Relevant Fact Checks Whether Your Reason Refers To This Situation. One Reason Alone Cannot Establish The Best Play.",
+            "d": 3
         },
         {
-            q: 'You notice autopilot only after reviewing marked hands at night. What should change first?',
-            s: 'The review clearly shows repeated automatic calls, but no in-session alarms fired.',
-            o: [
-                'Attach a reset to the repeated pattern\'s earliest cue',
-                'Stop reviewing because it creates negativity',
-                'Memorize the correct actions without changing detection',
-                'Assume the problem will disappear once understood',
+            "q": "Which Cue Could Interrupt A Repeated Error Earlier?",
+            "s": "Replay Shows That You Click Call Before Reading The Raise Size. You Usually Notice The Omission After The Result.",
+            "o": [
+                "Check The Pot Only After Seeing The Result",
+                "Count The Missed Sizes At The End Of The Week",
+                "Check The Raise Size Before Clicking Call",
+                "Review Your Final Stack After The Session"
             ],
-            c: 0,
-            e: 'Post-session insight becomes useful when translated into an in-session trigger. Identifying the first observable behavior in the chain lets the player intervene before the automatic action rather than merely explain it later.',
-            d: 4,
+            "c": 2,
+            "e": "Put The Check Before The Click That Finalizes The Decision. Later Counts Can Help Review But Cannot Interrupt That Click.",
+            "d": 4
         },
         {
-            q: 'Why is "I have seen this spot before" a useful warning phrase?',
-            s: 'Familiarity produces an immediate urge to act without reconstructing ranges.',
-            o: [
-                'Repeated spots usually have different correct answers',
-                'Memory is rarely useful in poker',
-                'Familiarity should trigger comparison, not instant copying',
-                'Only live poker spots can repeat',
+            "q": "What Should A Familiar Board Prompt You To Compare?",
+            "s": "A Replay Shows The Same Flop As Yesterday’s Drill But A Different Sequence Of Bets Before The Flop.",
+            "o": [
+                "Copy Yesterday’s Response Because The Flop Matches",
+                "Compare The Prior Actions Before Using The Example",
+                "Assume Both Players Have The Same Range As Before",
+                "Discard The Current Action And Study Only The Board"
             ],
-            c: 2,
-            e: 'Pattern recognition is valuable when it retrieves a model and then checks fit. Autopilot skips the fit test, treating superficial similarity as identity and overlooking the variable that changes the decision.',
-            d: 3,
+            "c": 1,
+            "e": "The Board Matches And The Earlier Actions Differ. Check Whether The Earlier Example Still Applies Before Using It.",
+            "d": 3
         },
         {
-            q: 'What is a safe rule for using hotkeys without encouraging autopilot?',
-            s: 'Fast controls save time but also make unexamined actions effortless.',
-            o: [
-                'Disable hotkeys during sessions until autopilot errors disappear from review',
-                'Use hotkeys only for raises',
-                'Bind each hotkey to a different emotional state',
-                'Use hotkeys only after the same factual decision scan',
+            "q": "Which Hotkey Routine Keeps Your Decision Check?",
+            "s": "Your Practice Goal Is To Use A Shortcut Without Skipping The Step Of Confirming The Action And Amount.",
+            "o": [
+                "Press The Key And Check The Amount In Replay",
+                "Confirm The Amount But Ignore The Action Label",
+                "Choose The Key From The Previous Hand’s Layout",
+                "Confirm The Action And Amount Before The Keypress"
             ],
-            c: 3,
-            e: 'The tool is not the problem; skipping evaluation is. Separating mechanical speed from cognitive speed preserves usability while preventing convenience from becoming a substitute for current-hand reasoning.',
-            d: 3,
+            "c": 3,
+            "e": "A Shortcut Changes How You Enter A Decision. Verify Both The Action And The Amount Before Committing It.",
+            "d": 3
         },
         {
-            q: 'At the start of a session, which plan best prevents predictable late-session autopilot?',
-            s: 'Your records show attention reliably declines after ninety minutes.',
-            o: [
-                'Schedule a break before the usual decline and define stop signals',
-                'Wait until a major mistake proves you are tired',
-                'Play more hands early to build a cushion',
-                'Drink caffeine only after attention has collapsed',
+            "q": "When Should You Schedule A Preventive Break?",
+            "s": "Your Recent Logs Show Missed Actions Starting Around Minute Ninety. You Want A Break Before That Usual Point.",
+            "o": [
+                "At Minute Eighty Of The Session",
+                "At Minute Ninety Of The Session",
+                "At Minute One Hundred Of The Session",
+                "After The First Missed Action Is Recorded"
             ],
-            c: 0,
-            e: 'Prevention should occur before impaired judgment is responsible for diagnosing itself. A precommitted break and stop criteria use stable evidence from prior sessions instead of asking depleted attention to negotiate for more play.',
-            d: 3,
+            "c": 0,
+            "e": "Minute Eighty Is Before The Recorded Onset. The Other Timed Options Are At Or After It. Waiting For A Miss Is Reactive.",
+            "d": 3
         },
         {
-            q: 'How can opponent-note review become autopilot rather than prevent it?',
-            s: 'You read old labels before each decision and stop watching current behavior.',
-            o: [
-                'Notes are usually more accurate than live evidence',
-                'It cannot; reading is an active behavior',
-                'Treat notes as priors and update them with current actions',
-                'Treat the existing notes as expired at the start of a session and rebuild from the opening orbit',
+            "q": "How Can You Avoid Using Old Notes On Autopilot?",
+            "s": "A Note Calls An Opponent Passive. Today You Have Observed Several Raises. You Want To Check The Label Against Current Evidence.",
+            "o": [
+                "Apply The Old Label Without Checking",
+                "Replace The Label With A Firm Opposite Read",
+                "Ignore The Observed Raises Until You Lose A Pot",
+                "Compare Today’s Actions With The Old Note"
             ],
-            c: 2,
-            e: 'External memory helps only when treated as a prior, not a verdict. Automatically applying a stale label is another form of cached decision-making, and presence requires checking whether today\'s player matches yesterday\'s note.',
-            d: 4,
+            "c": 3,
+            "e": "Use The Old Note As A Starting Point And Record What Has Changed. A Few Raises Warrant A Check Without Establishing A New Permanent Label.",
+            "d": 4
         },
         {
-            q: 'What should happen immediately after moving to a new table?',
-            s: 'The seat and stake are unchanged, but every opponent and stack configuration is new.',
-            o: [
-                'Carry over the old table model for the first orbit',
-                'Use your last hand as the template',
-                'Relax until you receive a premium hand',
-                'Re-scan seats, stacks, tendencies, and dynamics',
+            "q": "What Should You Check After Moving Tables?",
+            "s": "Your Seat Number And Stakes Stay The Same. The Opponents And Their Stacks Are Different.",
+            "o": [
+                "Apply The Prior Lineup For One More Orbit",
+                "Use The Old Stack Sizes Until Showdown",
+                "Copy The Last Hand From The Previous Table",
+                "Review The New Lineup And Current Stacks"
             ],
-            c: 3,
-            e: 'A table move is a context boundary and therefore a strong reset cue. Rebuilding the model prevents habits optimized for the previous lineup from silently governing decisions in a different game.',
-            d: 2,
+            "c": 3,
+            "e": "The New Players And Stack Sizes Are Current Inputs. A Matching Seat Number Does Not Transfer The Old Table State.",
+            "d": 2
         },
         {
-            q: 'Which metric best shows that anti-autopilot training is working?',
-            s: 'You want to evaluate progress across several weeks.',
-            o: [
-                'Drift is detected earlier, lasts less, and affects fewer decisions',
-                'Every session ends with a profit',
-                'You rarely feel bored again',
-                'Your sessions become longer regardless of quality',
+            "q": "Which Measure Tracks Recovery From Drift?",
+            "s": "You Record When You First Miss An Action And When You Resume Accurate Tracking. You Want To Compare Recovery Across Practice Blocks.",
+            "o": [
+                "Time From The First Miss To Accurate Tracking",
+                "Total Money Won During Each Practice Block",
+                "Number Of Hands Dealt During The Block",
+                "Time From The Start To The First Winning Hand"
             ],
-            c: 0,
-            e: 'Presence training improves detection and recovery before it eliminates triggers. Shorter episodes and fewer affected decisions measure the trained response directly, unlike profit, mood, or session duration.',
-            d: 3,
+            "c": 0,
+            "e": "Subtract The Time Of The First Miss From The Time Accurate Tracking Resumes. That Interval Measures Recovery As Defined In Your Log.",
+            "d": 3
         },
         {
-            q: 'Why can a winning streak conceal autopilot?',
-            s: 'Your graph is rising while hand review shows shallow, repetitive decisions.',
-            o: [
-                'Winning automatically sharpens attention',
-                'Autopilot affects only losing players',
-                'Good outcomes can hide weak process and attention loss',
-                'Hand review is invalid during heaters',
+            "q": "How Can A Winning Streak Hide A Skipped Check?",
+            "s": "Your Results Improve, But The Replays Show Repeated Decisions Made Before Reading The Bet Amount.",
+            "o": [
+                "Winning Shows The Amount Was Unnecessary",
+                "The Replays Lose Their Value When You Win",
+                "The Missing Check Matters Only In Losing Pots",
+                "The Results Can Look Good Despite The Omission"
             ],
-            c: 2,
-            e: 'Outcome bias can certify automatic play when cards cooperate. Process review is therefore essential during heaters: the absence of financial pain does not mean the decision system remained engaged.',
-            d: 4,
+            "c": 3,
+            "e": "A Favorable Result And A Missed Step Can Occur In The Same Hand. Review The Sequence Even When The Pot Was Won.",
+            "d": 4
         },
         {
-            q: 'A regular makes an unusual size, but you instantly execute your standard response. What is the best recovery?',
-            s: 'The action is complete and cannot be reversed.',
-            o: [
-                'Change the next decision to compensate',
-                'Confront the opponent about the sizing',
-                'Ignore it because standards are usually correct',
-                'Mark it, reset, and make the skipped cue a future alarm',
+            "q": "How Can You Turn A Missed Detail Into A Future Cue?",
+            "s": "You Used A Default Response Before Noticing An Unusual Bet Size. The Action Is Final.",
+            "o": [
+                "Change The Next Decision To Compensate For This One",
+                "Mark The Hand And Check Future Sizes Before Acting",
+                "Wait For The Same Opponent To Win Before Reviewing",
+                "Treat The Miss As A Reason To Ignore Future Sizes"
             ],
-            c: 3,
-            e: 'The goal is not to chase an irreversible action but to harvest its diagnostic value. Linking the missed anomaly to a future attention trigger improves the system while a compensation play would simply extend the error.',
-            d: 4,
+            "c": 1,
+            "e": "Save The Example For Review And Add A Size Check Before Your Next Decision. No Compensating Play Can Change The Completed Action.",
+            "d": 4
         },
         {
-            q: 'What is the strongest reason to end a session for autopilot even when the game is excellent?',
-            s: 'The lineup is profitable, but repeated resets no longer restore accurate action tracking.',
-            o: [
-                'A soft game has value only while you can execute your edge',
-                'Leaving teaches opponents that you are afraid',
-                'Excellent games usually remain excellent tomorrow',
-                'Autopilot is harmless against weak opponents',
+            "q": "Should A Favorable Lineup Override Your Stop Rule?",
+            "s": "You Planned To Stop If You Could No Longer Track The Action After A Break. The Check Failed Even Though You Like The Table.",
+            "o": [
+                "Stop Because The Tracking Condition Was Met",
+                "Continue Until The Table Becomes Less Appealing",
+                "Wait For A Losing Hand Before Applying The Rule",
+                "Ignore The Tracking Check While You Are Ahead"
             ],
-            c: 0,
-            e: 'Game quality multiplies the edge a player can actually deploy. When attention is unavailable, the assumed edge may shrink or reverse, and disciplined quitting protects both bankroll and the quality standard that creates long-run profit.',
-            d: 5,
+            "c": 0,
+            "e": "The Plan Makes Tracking A Requirement For Continuing. A Favorable Impression Of The Table Cannot Substitute For The Failed Check.",
+            "d": 5
         },
     ],
 
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-    // psy-020: MIND MASTER — Full mental game (VIP capstone)
+    // psy-020: MIND MASTER — Full mental game
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-020': [
         {
-            q: 'In Tendler\'s adult learning model, what separates "conceptual understanding" from "unconscious competence" in a mental-game skill?',
-            s: 'A student can lecture about tilt theory yet still blows up under pressure.',
-            o: [
-                'Nothing; understanding a skill is possessing it',
-                'Train the skill under pressure until it becomes automatic',
-                'Unconscious competence depends mostly on natural pattern-recognition speed',
-                'The difference is vocabulary size',
+            "q": "Which Test Measures Execution Under Pressure?",
+            "s": "You Can Describe Your Pause Routine In Detail. You Still Skip It When A Practice Clock Is Running.",
+            "o": [
+                "Recite The Steps Without A Clock",
+                "Define Each Term In The Routine",
+                "Explain The Routine To A Partner",
+                "Track Whether You Pause In Timed Drills"
             ],
-            c: 1,
-            e: 'Under emotional load, the brain sheds its newest, least-practiced layers first, which is why theory evaporates mid-blowup. The learning model demands taking each skill through staged repetition, from effortful to automatic, because only what is automatic survives the moment it is needed most.',
-            d: 4,
+            "c": 3,
+            "e": "Timed Drills Test The Missing Behavior. Explaining A Skill Shows What You Know But Does Not Demonstrate That You Use It.",
+            "d": 4
         },
         {
-            q: 'What is the correct integrated response to a session containing a cooler, a needling opponent, and a rising urge to chase losses?',
-            s: 'All three stressors have landed within 20 minutes and you feel the composite pressure building.',
-            o: [
-                'Handle them after the session; mid-game is for poker only',
-                'Reset the body, apply prepared logic, then check capacity',
-                'Pick the strongest stressor and ignore the others',
-                'Treat the combination itself as sufficient evidence that current capacity is exhausted',
+            "q": "Which Response Covers All Three Warning Signs?",
+            "s": "After A Cooler, A Taunt And An Urge To Chase, Your Plan Calls For A Break, A Trigger Review And A Readiness Check.",
+            "o": [
+                "Check Only Whether The Last Hand Was Correct",
+                "Wait For The Taunting Player To Leave",
+                "Decide Whether To Stay From The Last Result",
+                "Step Away, Identify Each Trigger And Reassess"
             ],
-            c: 1,
-            e: 'Compound tilt requires a sequence, not a single trick: calm the body so thinking is possible, apply the specific rehearsed reframes each trigger needs, then make a truthful assessment of remaining capacity. Elite mental game is knowing that quitting well is itself an advanced skill, and so is continuing well.',
-            d: 5,
-            m: { tiltLevel: 'High', emotionalState: 'Overloaded', triggerType: 'Compound Stressors' },
+            "c": 3,
+            "e": "Check Each Trigger During The Break. Stop If You Still Feel Driven To Chase Or Cannot Follow Your Limits.",
+            "d": 5
         },
         {
-            q: 'How do A-game, B-game, and C-game function in a serious improvement plan?',
-            s: 'A player maps his range of play quality from inspired to disastrous.',
-            o: [
-                'Only A-game matters; the plan is maximizing brilliance',
-                'Raise the floor by removing frequent C-game errors',
-                'B-game should be ignored as an average artifact',
-                'C-game cannot change; it is your fixed baseline',
+            "q": "Which Practice Target Addresses Your Weakest Play?",
+            "s": "You Classify Your Best Sessions As A, Typical Ones As B And Weakest Ones As C. In Your C Sessions You Repeatedly Skip The Pre-Call Check And Rush Your Calls.",
+            "o": [
+                "Find Another Example Of Your Best Bluff",
+                "Study A New Opening From Your A Sessions",
+                "Practice A Decision Check Before Those Calls",
+                "Extend A Typical B Session By One Orbit"
             ],
-            c: 1,
-            e: 'Tendler\'s range model observes that money flows disproportionately through your worst moments, since tilt and big pots correlate. Systematically deleting your most common C-game errors, the back end of your range, is the highest-leverage work in the entire mental game.',
-            d: 4,
+            "c": 2,
+            "e": "A Pre-Call Check Addresses The Repeated Omission In The C Sessions. The Grades Describe Your Observations And Do Not Measure Money Lost.",
+            "d": 4
         },
         {
-            q: 'What does a complete personal tilt profile contain, and why must it be written?',
-            s: 'A coach assigns a formal document rather than a mental note.',
-            o: [
-                'A list of hated opponents; memory suffices for the rest',
-                'Triggers, early signs, escalation, costs, and matched responses',
-                'Only a maximum-loss number for stop-losses',
-                'Aspirational statements about staying calm',
+            "q": "What Is Missing From This Tilt Profile?",
+            "s": "Your Written Profile Lists The Trigger, The First Sign, How It Escalates And What You Missed. It Gives No Instructions For The Next Incident.",
+            "o": [
+                "A Second Description Of The Trigger",
+                "A Response Matched To The First Sign",
+                "The Names Of Everyone At The Table",
+                "Another Estimate Of Past Session Costs"
             ],
-            c: 1,
-            e: 'The document is an emergency manual authored by your rational self for use by your compromised self, and the compromised self cannot write it on demand. Mapping stages to interventions converts vague self-knowledge into an executable protocol that works when working memory is flooded.',
-            d: 5,
+            "c": 1,
+            "e": "Pair An Observable Cue With A Specific Response. For Example, If You Start Rushing Decisions, Sit Out And Review Your Readiness.",
+            "d": 5
         },
         {
-            q: 'A world-class player still feels a flash of anger at a brutal beat, then plays the next hand perfectly. What does this reveal about the end-state of mental game mastery?',
-            s: 'A student expected masters to feel nothing at all.',
-            o: [
-                'The player is secretly not world-class',
-                'Mastery means fast recovery, not absence of emotion',
-                'True masters have surgically removed all emotion',
-                'The flash proves emotions are strategically useful and should be amplified',
+            "q": "Which Observation Shows Recovery After A Bad Beat?",
+            "s": "You Feel Angry, Take A Break And Return Only After You Can Follow Your Decision Checklist Again.",
+            "o": [
+                "You Avoid Feeling Any Anger In The First Place",
+                "You Win The Next Pot After Returning",
+                "You Hide All Visible Signs From Opponents",
+                "You Regain The Ability To Follow The Checklist"
             ],
-            c: 1,
-            e: 'The goal of mental-game training is not emotional deletion, which is impossible, but a recovery gap so short that emotion never reaches the controls. Measuring progress by shrinking recovery time, rather than by absence of feeling, sets a standard humans can actually attain.',
-            d: 4,
+            "c": 3,
+            "e": "Here Recovery Is Defined By Restoring The Decision Process. A Future Win Or A Calm Appearance Cannot Show Whether The Checklist Was Used.",
+            "d": 4
         },
         {
-            q: 'How should mental game and technical study be integrated rather than treated as separate subjects?',
-            s: 'A player keeps psychology in one notebook and strategy in another, and neither improves the other.',
-            o: [
-                'They are unrelated domains and should stay separate',
-                'Use emotional flashpoints to locate technical uncertainty',
-                'Mental game replaces technical study after a certain level',
-                'Technical mastery automatically produces emotional mastery',
+            "q": "How Can You Link Two Study Logs?",
+            "s": "Your Emotion Log Flags Tension In Large River Pots. Your Strategy Log Records Uncertainty About Bet Sizes In Some Of Those Hands.",
+            "o": [
+                "Compare The Entries For The Same Hands",
+                "Treat Tension As Proof Of A Strategy Error",
+                "Erase The Emotion Notes After Each Session",
+                "Compare Only The Total Winnings Each Week"
             ],
-            c: 1,
-            e: 'Much of what presents as tilt is actually unresolved strategic confusion, anger and anxiety flourish where you secretly do not know what is correct. Auditing emotional flashpoints for hidden technical gaps, and vice versa, makes each notebook a diagnostic tool for the other.',
-            d: 5,
+            "c": 0,
+            "e": "Matching Hand Records Lets You Check Where Tension And Uncertainty Overlap. An Overlap Alone Cannot Identify A Cause Or Establish A Strategy Error.",
+            "d": 5
         },
         {
-            q: 'What is the master-level understanding of the relationship between self-worth and poker results?',
-            s: 'After fifteen years, a professional describes how he survived the swings intact.',
-            o: [
-                'Sustained winning stabilizes self-worth by proving the player can handle variance',
-                'Anchor identity in values and process, not results',
-                'Reduce commitment to poker until results stop influencing identity',
-                'Self-worth should track the yearly graph, just not the daily one',
+            "q": "Which Self-Assessment Uses A Controllable Standard?",
+            "s": "You Want To Assess Your Commitment To Careful Review Separately From The Money You Won Or Lost.",
+            "o": [
+                "My Last Session Ended In Profit",
+                "My Graph Reached A New High Today",
+                "I Won More Showdowns Than Yesterday",
+                "I Reviewed All Five Hands I Marked"
             ],
-            c: 1,
-            e: 'Any coupling of worth to results, at any timescale, hands your psychological stability to variance. Careers survive on identities anchored in controllables, the quality of decisions and the integrity of the work, which no river card can confiscate.',
-            d: 5,
+            "c": 3,
+            "e": "The Number Of Marked Hands Reviewed Measures Follow-Through. Results Also Depend On Factors Outside Your Control And Do Not Measure Your Worth.",
+            "d": 5
         },
         {
-            q: 'Design question: what does a complete daily mental-game practice look like for a full-time player?',
-            s: 'A newly professional player asks for the full structure, not fragments.',
-            o: [
-                'Play whenever motivated and address problems as they explode',
-                'Warm up, monitor, cool down, review, and feed learning forward',
-                'One long meditation each morning covers everything',
-                'Weekly reflection is sufficient; daily structure causes burnout',
+            "q": "How Do You Close The Daily Practice Loop?",
+            "s": "You Set A Goal, Track It During Play And Review Your Notes Afterward. A Recurring Mistake Emerges.",
+            "o": [
+                "Practice A Correction In The Next Warm-Up",
+                "File The Notes Without Acting On Them",
+                "Repeat The Same Goal Without Reading The Notes",
+                "Base The Next Practice Topic On Your Winnings"
             ],
-            c: 1,
-            e: 'The professional structure is a feedback loop where each phase supplies the next: warm-ups prime what reviews revealed, in-session tools capture live data, and cool-downs process residue before it accumulates. Fragmented practices leak at the joints; the loop is what makes improvement compound.',
-            d: 5,
+            "c": 0,
+            "e": "Bring The Specific Mistake Into Your Next Warm-Up And Rehearse A Better Response. That Connects Yesterday’s Evidence To Today’s Work.",
+            "d": 5
         },
         {
-            q: 'What is the master-level response when discipline and current capacity point in opposite directions?',
-            s: 'You planned a long session, but your decision quality has objectively deteriorated.',
-            o: [
-                'Honor the quality threshold and stop when capacity fails',
-                'Finish the planned hours to avoid teaching yourself that discomfort is a valid stop signal',
-                'Move down in stakes and continue indefinitely',
-                'Let the last pot decide whether to stay',
+            "q": "Which Rule Takes Priority In Your Plan?",
+            "s": "You Scheduled Two Hours Of Play But Agreed To Stop Early If You Twice Lost Track Of The Action. That Has Happened Twice.",
+            "o": [
+                "Stay Until The Two Hours Are Finished",
+                "Wait For A Losing Pot Before Stopping",
+                "End The Session At The Agreed Signal",
+                "Count Only Missed Actions In Large Pots"
             ],
-            c: 0,
-            e: 'A plan is designed to protect high-quality work, not to overrule live evidence that the capacity for that work is gone. Mature discipline includes stopping on a defined signal even when ego calls that choice weakness.',
-            d: 4,
+            "c": 2,
+            "e": "The Two Hours Were A Schedule. The Earlier Stop Condition Has Already Been Met, Regardless Of The Pot Sizes Or Outcomes.",
+            "d": 4
         },
         {
-            q: 'Your review finds that fear appears only in large river pots where ranges are unclear. What is the best integrated intervention?',
-            s: 'Breathing helps briefly, but the same anxiety returns in the same technical family.',
-            o: [
-                'Use relaxation alone until fear disappears',
-                'Avoid all large river pots',
-                'Drill the uncertain river nodes and keep an in-game reset',
-                'Increase stakes so the fear becomes normal faster',
+            "q": "Which Plan Addresses Both Problems?",
+            "s": "You Rush River Decisions When Ranges Are Unclear. A Brief Pause Helps With The Rush, But Range Construction Still Needs Work.",
+            "o": [
+                "Keep The Pause And Practice Range Construction",
+                "Rely On The Pause To Teach Range Construction",
+                "Study Only The Pots You Won On The River",
+                "Drop The Pause And Record Only Your Results"
             ],
-            c: 2,
-            e: 'The emotion is partly carrying technical information. Resolving the strategic gap reduces the source of uncertainty, while the reset addresses the human arousal that can remain even after the knowledge improves.',
-            d: 5,
+            "c": 0,
+            "e": "The Pause Addresses Pace. Separate Study Addresses The Unclear Ranges. Neither Observation Identifies A Specific Correct River Action.",
+            "d": 5
         },
         {
-            q: 'Which warm-up best reflects a closed-loop mental-game system?',
-            s: 'Yesterday\'s review identified rushed calls after losing medium pots.',
-            o: [
-                'Read a generic motivational quote',
-                'Review only hands that you won',
-                'Promise yourself that today will be different',
-                'Rehearse yesterday\'s trigger, signal, and pause response',
+            "q": "What Should Your Next Warm-Up Rehearse?",
+            "s": "Yesterday You Noticed Rushed Calls After Losing Medium Pots. You Want To Practice A Pause At That Specific Cue.",
+            "o": [
+                "A Review Of Only Your Winning Showdowns",
+                "A Simulated Loss Followed By The Pause",
+                "An Unrelated Drill On Starting Hand Names",
+                "A Goal To Win The First Medium Pot Today"
             ],
-            c: 3,
-            e: 'A closed loop carries a measured weakness into the next preparation cycle. Specific rehearsal makes the desired response available at the exact trigger, unlike inspiration or an untrained intention.',
-            d: 4,
+            "c": 1,
+            "e": "Recreate The Trigger In Practice And Perform The Intended Response. You Can Then Check Whether The Pause Occurred.",
+            "d": 4
         },
         {
-            q: 'How should a serious player score a session that lost heavily but met every decision and mental-game standard?',
-            s: 'The cards were poor, yet the process remained stable from start to finish.',
-            o: [
-                'A process success that still deserves technical review',
-                'As a failure because money is the only objective measure',
-                'As irrelevant because losing sessions contain no useful evidence',
-                'As perfect, so no hands need review',
+            "q": "How Should You Score The Process?",
+            "s": "You Lost Money But Followed Every Planned Mental Routine. Several Technical Decisions Still Need Review.",
+            "o": [
+                "Record Routine Success And Review The Decisions",
+                "Declare Every Decision Correct And Skip Review",
+                "Record Routine Failure Because You Lost",
+                "Treat The Session As Having No Useful Data"
             ],
-            c: 0,
-            e: 'Process grading protects learning from variance without declaring every disciplined choice correct. The session can be a mental-game success and still contain technical questions worth reviewing.',
-            d: 3,
+            "c": 0,
+            "e": "The Routine Was Followed. Technical Accuracy Remains A Separate Question That The Session Result Cannot Answer On Its Own.",
+            "d": 3
         },
         {
-            q: 'What makes an emergency stop-loss psychologically sound rather than superstitious?',
-            s: 'You want a rule for leaving before severe C-game takes control.',
-            o: [
-                'It must be the same dollar amount for every game',
-                'Set the cap from the largest loss you can tolerate emotionally and quit when it is hit',
-                'Tie it to capacity signals, using money only as one warning',
-                'It activates whenever two hands in a row lose',
+            "q": "What Does Your Hard Stop Require?",
+            "s": "You Set A Firm Loss Limit Before Play. You Have Reached It And Feel Calm Enough To Continue.",
+            "o": [
+                "Raise The Limit Because You Still Feel Calm",
+                "Wait Until You Also Notice A Tilt Trigger",
+                "End The Session Without Raising The Limit",
+                "Play Another Orbit To Confirm Your Readiness"
             ],
-            c: 2,
-            e: 'Cards do not know the stop number, so loss alone cannot predict the next hand. A sound rule uses accumulated losses because they can strain capacity, then confirms the decision with actual signs of degraded play or emotional control.',
-            d: 5,
+            "c": 2,
+            "e": "The Hard Limit Applies Even When You Feel Calm. A Readiness Check Can Prompt An Earlier Exit But Does Not Cancel A Firm Stop.",
+            "d": 5
         },
         {
-            q: 'A player has excellent in-session control but avoids post-session review of painful mistakes. What is missing?',
-            s: 'He can recover at the table, yet the same triggers return every week.',
-            o: [
-                'Nothing; recovery is the only mental-game skill',
-                'More volume, which will erase the patterns',
-                'A larger bankroll',
-                'Regulate now, then review and retrain the underlying pattern',
+            "q": "What Is Missing After Successful Resets?",
+            "s": "You Often Recover From The Same Trigger At The Table. You Never Examine Why It Recurs Or Practice A Different Response.",
+            "o": [
+                "Count Only How Many Pots You Won Afterward",
+                "Assume Recovery Removed The Underlying Issue",
+                "Review The Pattern And Rehearse A Response",
+                "Log The Final Score Instead Of The Trigger"
             ],
-            c: 3,
-            e: 'Coping and correction are different layers. A reset keeps one session intact; review converts repeated incidents into trigger maps, technical work, and rehearsed responses that reduce future incidence.',
-            d: 4,
+            "c": 2,
+            "e": "A Reset Addresses The Immediate Episode. Reviewing Repeated Incidents Can Identify A Pattern To Practice Without Promising It Will Disappear.",
+            "d": 4
         },
         {
-            q: 'What is the best use of confidence after a sustained period of strong results?',
-            s: 'You feel capable and are considering a more demanding game.',
-            o: [
-                'Follow the pre-defined shot plan and unchanged stop criteria',
-                'Treat the results as proof that variance no longer applies',
-                'Skip preparation while confidence is high',
-                'Use the hot streak as evidence to establish the largest stake the bankroll permits',
+            "q": "Which Choice Preserves Your Existing Limits?",
+            "s": "You Feel Confident After A Winning Week. Your Written Plan Requires A Separate Review Before Any Change Of Stakes.",
+            "o": [
+                "Treat The Week As The Required Review",
+                "Leave The Limits In Place Pending Review",
+                "Waive The Review For A Single Session",
+                "Replace The Plan With A Confidence Rating"
             ],
-            c: 0,
-            e: 'Healthy confidence supports execution inside a tested system. It does not replace bankroll constraints or erase uncertainty, so advancement remains planned, bounded, and reversible.',
-            d: 4,
+            "c": 1,
+            "e": "The Review Has Not Taken Place. Confidence And Recent Results Do Not Authorize An Exception To Your Written Plan.",
+            "d": 4
         },
         {
-            q: 'Why should bankroll policy and mental-game policy be designed together?',
-            s: 'A technically adequate bankroll still produces intense fear during normal downswings.',
-            o: [
-                'Bankroll rules matter only to accountants',
-                'Mental skills can make any bankroll safe',
-                'The bankroll must fit both risk of ruin and decision capacity',
-                'The larger bankroll should usually dictate higher stakes',
+            "q": "Why Include Decision Quality In A Risk Plan?",
+            "s": "A Session Is Within Your Financial Limits, But Worry Has Made You Miss Several Actions. Your Plan Requires Both Affordable Risk And Attentive Play.",
+            "o": [
+                "Being Within Budget Satisfies Both Conditions",
+                "The Attention Requirement Is Also Binding",
+                "Missed Actions Matter Only After A Loss",
+                "Confidence Alone Determines Affordable Risk"
             ],
-            c: 2,
-            e: 'A mathematically tolerable risk can still destroy execution if its swings overwhelm the player. The practical policy respects risk of ruin and the human system responsible for realizing the edge.',
-            d: 5,
+            "c": 1,
+            "e": "The Plan Requires Both Conditions. Stop When Attention Fails Even If The Financial Limit Has Not Been Reached.",
+            "d": 5
         },
         {
-            q: 'What does a master do when a trusted routine produces no improvement for several weeks?',
-            s: 'The routine is performed faithfully, but the measured leak is unchanged.',
-            o: [
-                'Perform it harder without changing the measurement',
-                'Abandon all structured practice',
-                'Assume the leak is permanent',
-                'Recheck the cause, seek contrary evidence, and redesign the routine',
+            "q": "How Should You Evaluate A Routine That Has Stalled?",
+            "s": "You Consistently Perform The Routine, Yet The Rate Of Rushed Decisions Has Not Improved Over Several Weeks.",
+            "o": [
+                "Declare Success From Consistent Use Alone",
+                "Treat The Error Rate As A Fixed Trait",
+                "Recheck The Measure And Test A Revised Routine",
+                "Discard The Records And Trust Your Impression"
             ],
-            c: 3,
-            e: 'Routines are hypotheses about change, not sacred objects. Mastery includes testing their effect and revising them when the data shows that compliance is not producing the intended behavior.',
-            d: 5,
+            "c": 2,
+            "e": "Consistent Use Measures Adherence. The Target Behavior Has Not Improved In These Records, So Check Your Measure And The Assumptions Behind The Routine.",
+            "d": 5
         },
         {
-            q: 'Which post-session entry provides the best data for long-term mental-game improvement?',
-            s: 'You have five minutes to record the most useful information.',
-            o: [
-                'Trigger, early sign, effect, response, recovery, next step',
-                'Only the final profit or loss',
-                'A general rating of whether the session felt lucky',
-                'A list of opponents you disliked',
+            "q": "Which Note Makes A Reset Easier To Review?",
+            "s": "You Have Five Minutes To Document An Episode. Tomorrow You Want To Know What Happened Before And After The Reset.",
+            "o": [
+                "Trigger, First Sign, Response And Recovery",
+                "Final Profit, Largest Pot And Session Length",
+                "A General Rating Of Your Luck And Mood",
+                "A List Of Players At The Table That Day"
             ],
-            c: 0,
-            e: 'This chain captures cause, detection, consequence, response, and next work. Repeated entries become a measurable profile; a result or mood label cannot show where to intervene.',
-            d: 3,
+            "c": 0,
+            "e": "Record The Sequence And Describe What Changed After The Reset. The Sequence Can Guide A Follow-Up Question Without Proving Causation.",
+            "d": 3
         },
         {
-            q: 'How should accountability be used without outsourcing responsibility?',
-            s: 'A player shares goals and reviews with a coach or study partner.',
-            o: [
-                'The partner should make all quit decisions in real time',
-                'Accountability replaces the need for personal records',
-                'Use a partner to challenge evidence while retaining ownership',
-                'Report only successful sessions to preserve confidence',
+            "q": "How Can You Get Feedback And Keep Responsibility?",
+            "s": "A Study Partner Offers To Review Your Decisions After A Practice Session. You Want To Check Your Reasoning Independently.",
+            "o": [
+                "Adopt Every Suggestion Without Checking It",
+                "Show Only Hands That Support Your Opinion",
+                "Let The Partner Decide Which Limits To Ignore",
+                "Ask For Objections And Test Them Yourself"
             ],
-            c: 2,
-            e: 'External review is valuable because it exposes blind spots and convenient stories. It becomes dependency when the player gives away observation, judgment, or execution instead of using feedback to strengthen those abilities.',
-            d: 4,
+            "c": 3,
+            "e": "A Partner Can Point Out Gaps. Checking The Evidence Yourself Preserves Responsibility For Your Conclusions And Your Limits.",
+            "d": 4
         },
         {
-            q: 'What is the correct hierarchy when emotion spikes during a time-sensitive decision?',
-            s: 'You have seconds to act and cannot complete a full reflection.',
-            o: [
-                'Solve the entire life history behind the emotion',
-                'Choose the most aggressive action to avoid appearing afraid',
-                'Ignore all physical signals until the session ends',
-                'Stabilize, use the rehearsed cue, decide, then review later',
+            "q": "Which Review Belongs After The Timed Drill?",
+            "s": "You Have Seconds Left In A Practice Decision. Your Short Reset Is Complete, But Understanding The Trigger Requires A Longer Review.",
+            "o": [
+                "Use The Remaining Seconds For A Full Debrief",
+                "Save The Full Trigger Analysis For Later",
+                "Treat The Time Limit As Proof Of A Mistake",
+                "Skip All Follow-Up Because You Used The Reset"
             ],
-            c: 3,
-            e: 'Real-time tools must fit real-time constraints. Immediate regulation protects the current choice; deeper diagnosis belongs after the hand, where time and working memory are available.',
-            d: 5,
+            "c": 1,
+            "e": "Finish The Timed Exercise Within Its Rules. Mark The Trigger For A Separate Debrief Where You Can Examine The Sequence Carefully.",
+            "d": 5
         },
         {
-            q: 'A downswing exposes three different leaks. How should the improvement plan prioritize them?',
-            s: 'You cannot train all three effectively at once.',
-            o: [
-                'Start with the frequent, costly, trainable C-game leak',
-                'Work on whichever leak feels most embarrassing',
-                'Split every session equally among all three',
-                'Wait for results to improve before choosing',
+            "q": "Which Practice Target Meets All Three Criteria?",
+            "s": "Your Plan Prioritizes Problems That Are Frequent, Costly In Review Points And Ready To Drill. Only One Fits All Three.",
+            "o": [
+                "A Rare High-Cost Error With A Ready Drill",
+                "Repeated High-Cost Errors With A Ready Drill",
+                "Frequent Low-Cost Errors With A Ready Drill",
+                "Frequent High-Cost Errors With No Drill Yet"
             ],
-            c: 0,
-            e: 'Focused repetition moves a skill toward automatic competence. Cost, frequency, and trainability produce a rational first target, while sequencing prevents attention from being diluted across an unmanageable list.',
-            d: 4,
+            "c": 1,
+            "e": "Check Frequency, Cost And Readiness Separately. Each Alternative Misses One Of The Three Requirements In This Practice Plan.",
+            "d": 4
         },
         {
-            q: 'What is the difference between resilience and emotional suppression?',
-            s: 'Two players both continue after a painful hand, but only one processes the reaction.',
-            o: [
-                'There is no difference if both keep playing',
-                'Suppression is usually calmer than resilience',
-                'Resilience acknowledges, regulates, and returns to action',
-                'Resilience means feeling no emotion',
+            "q": "What Distinguishes Recovery From Hiding A Reaction?",
+            "s": "Two Players Appear Calm. One Can Describe The Trigger, The Reset And How They Restored Their Decision Process.",
+            "o": [
+                "The Absence Of A Visible Facial Reaction",
+                "An Opponent Saying Both Players Look Relaxed",
+                "The Size Of The Pot Each Player Won Next",
+                "Evidence That The Decision Process Returned"
             ],
-            c: 2,
-            e: 'Recovery requires contact with what is happening, not a performance of calm. Unacknowledged emotion can continue narrowing attention and then emerge in later decisions even when outward behavior looks controlled.',
-            d: 4,
+            "c": 3,
+            "e": "Appearance Alone Cannot Distinguish The Two Cases. The Report Describes A Return To The Task, While The Other Observations Do Not Address It.",
+            "d": 4
         },
         {
-            q: 'Why is perfect emotional control a harmful mastery target?',
-            s: 'A player labels every moment of frustration as failure.',
-            o: [
-                'Some arousal is necessary to execute aggressive decisions with confidence',
-                'Frustration tends to sharpen memory for strategic mistakes',
-                'Seasoned players should manage visible emotion rather than the feeling itself',
-                'The unattainable target adds tilt; mastery is detection and recovery',
+            "q": "Which Progress Measure Allows For Frustration?",
+            "s": "Your Current Score Counts Any Moment Of Frustration As A Failed Session. You Want To Track How You Respond Instead.",
+            "o": [
+                "How Often You Recognize The Cue And Reset",
+                "How Often You Feel No Frustration At All",
+                "How Often You Conceal Your Frustration",
+                "How Often A Frustrating Hand Ends In A Win"
             ],
-            c: 3,
-            e: 'Judging the existence of emotion adds a second problem to the first. Progress is visible in what the player does with the reaction and how little decision quality it disrupts.',
-            d: 4,
+            "c": 0,
+            "e": "Record The Response When Frustration Occurs. A Session With A Feeling Can Still Include A Successful Reset.",
+            "d": 4
         },
         {
-            q: 'How should a player respond when data contradicts a cherished story about a mental-game strength?',
-            s: 'He believes he handles pressure well, but reviews show repeated rushed decisions in large pots.',
-            o: [
-                'Update the self-model; train the behavior shown by evidence',
-                'Discard the data to protect confidence',
-                'Blame the sample until the story becomes true',
-                'Stop reviewing high-pressure hands',
+            "q": "How Should You Handle Conflicting Evidence?",
+            "s": "You Believe You Never Rush Under Pressure. A Review Shows Several Rushed Decisions In Large Pots.",
+            "o": [
+                "Discard Large Pots To Preserve Your Claim",
+                "Assume The Same Pattern In Every Small Pot",
+                "Stop Reviewing Hands That Challenge The Claim",
+                "Revise The Claim And Practice Those Spots"
             ],
-            c: 0,
-            e: 'Accurate self-knowledge is more useful than a flattering identity. Treating contradiction as calibration creates a trainable target and protects confidence from dependence on denial.',
-            d: 5,
+            "c": 3,
+            "e": "Verified Counterexamples Refute The Word Never. They Identify Practice Spots Without Showing That Every Decision Is Rushed.",
+            "d": 5
         },
         {
-            q: 'What is the role of environment design in elite mental performance?',
-            s: 'A player relies on willpower while sleeping poorly, keeping notifications active, and starting without food.',
-            o: [
-                'Environment matters only to beginners',
-                'Willpower should overcome every condition',
-                'Remove predictable load and preserve control for complex decisions',
-                'A perfect environment makes mental skills unnecessary',
+            "q": "Which Change Removes A Predictable Distraction?",
+            "s": "Your Notes Show That Each Incoming Alert Interrupts Your Practice. You Need To Complete A Short Drill Without Notifications.",
+            "o": [
+                "Check Every Alert As Soon As It Arrives",
+                "Silence Alerts Before Starting The Drill",
+                "Keep The Alerts On And Count Interruptions",
+                "Wait For A Mistake Before Silencing Alerts"
             ],
-            c: 2,
-            e: 'Mastery is systems engineering as well as inner skill. Removing preventable load raises the baseline, while practiced tools remain necessary because poker will always contain uncertainty and emotional shocks.',
-            d: 4,
+            "c": 1,
+            "e": "Silencing Alerts Removes The Named Interruption For The Drill. Counting The Interruptions Would Measure A Different Goal.",
+            "d": 4
         },
         {
-            q: 'When should a mental-game protocol be simplified?',
-            s: 'Your six-step in-session reset is too complex to remember under pressure.',
-            o: [
-                'Preserve the full protocol because complexity protects against skipping important steps',
-                'Only after winning a major tournament',
-                'Replace it with no protocol at all',
-                'Simplify when overload blocks retrieval',
+            "q": "How Can You Test A Simpler Reset?",
+            "s": "You Can Recall Your Six Steps During Review But Repeatedly Forget Them Under A Practice Clock.",
+            "o": [
+                "Add More Steps To Cover More Situations",
+                "Practice Only Without A Time Limit",
+                "Test A Shorter Cue Under The Same Clock",
+                "Judge The Routine By The Next Pot Result"
             ],
-            c: 3,
-            e: 'A protocol that cannot be retrieved under its target conditions is not operational. Simplifying based on observed failure improves reliability without abandoning the deeper analysis used in preparation and review.',
-            d: 5,
+            "c": 2,
+            "e": "The Difficulty Appears Under Time Pressure. Testing A Shorter Version Under The Same Constraint Checks Whether You Can Use It There.",
+            "d": 5
         },
         {
-            q: 'What is a sound way to rebuild confidence after discovering a major leak?',
-            s: 'The finding is accurate and has reduced trust in your game.',
-            o: [
-                'Use study and practice to create execution evidence',
-                'Delete the review that exposed the leak',
-                'Move up in stakes to prove courage',
-                'Repeat affirmations until doubt disappears',
+            "q": "What Would Provide Evidence Of Improvement?",
+            "s": "You Found A Repeated Error And Want To Rebuild Trust In Your Ability To Handle That Situation.",
+            "o": [
+                "Track Performance On Comparable Practice Spots",
+                "Repeat A Reassuring Statement Each Morning",
+                "Ignore The Review That Identified The Error",
+                "Measure Confidence Without Testing The Skill"
             ],
-            c: 0,
-            e: 'Durable confidence follows credible preparation and demonstrated behavior. A leak is a defined path for work, and each successful repetition supplies stronger evidence than reassurance without action.',
-            d: 4,
+            "c": 0,
+            "e": "Comparable Exercises Give You Evidence About Execution. Reassurance Or Confidence Ratings Alone Cannot Show Whether The Error Rate Changed.",
+            "d": 4
         },
         {
-            q: 'How should a master evaluate whether a mental-game change caused better results?',
-            s: 'Profit improved after a new warm-up, but the sample is small.',
-            o: [
-                'Profit alone proves the warm-up worked',
-                'Any winning week validates every recent change',
-                'Measure target behavior; treat profit as noisy',
-                'Causation cannot reliably be evaluated in poker',
+            "q": "What Can You Conclude About A New Warm-Up?",
+            "s": "You Used It For A Week. Profit Rose, But You Did Not Measure The Behavior You Wanted To Change Or Run A Comparison.",
+            "o": [
+                "The Profit Change Alone Cannot Prove An Effect",
+                "The Warm-Up Caused All Of The Extra Profit",
+                "The Intended Behavior Must Have Improved",
+                "Future Weeks Will Produce The Same Result"
             ],
-            c: 2,
-            e: 'Variance obscures short-term financial outcomes. Behavioral measures sit closer to the intervention and can show whether the trained process changed before a win-rate sample becomes meaningful.',
-            d: 5,
+            "c": 0,
+            "e": "Record The Target Behavior And Plan A Comparison. A Short Profit Record Alone Does Not Establish What Caused The Change.",
+            "d": 5
         },
         {
-            q: 'You execute your stop protocol correctly but feel ashamed for leaving a great game. What is the next training target?',
-            s: 'The behavior was disciplined, yet the emotional aftermath may undermine future compliance.',
-            o: [
-                'Reverse the decision and return immediately',
-                'Remove all stop rules to avoid shame',
-                'Judge the session only by what happened after you left',
-                'Reframe the exit as protection of decision quality',
+            "q": "What Should You Review After A Disciplined Exit?",
+            "s": "You Followed A Stop Rule But Feel Ashamed For Leaving. You Want To Assess Your Decision Against The Plan.",
+            "o": [
+                "Judge The Exit By The Next Pot You Missed",
+                "Ask Whether Opponents Approved Of Leaving",
+                "Compare The Observed Signal With The Rule",
+                "Treat Regret As Proof That The Exit Was Wrong"
             ],
-            c: 3,
-            e: 'Correct behavior can precede emotional agreement. Consolidating the reason after the session helps the new skill move from effortful compliance toward an automatic professional standard.',
-            d: 4,
+            "c": 2,
+            "e": "Check Whether The Recorded Signal Met The Stop Condition. Regret And Missed Outcomes Do Not Change What The Plan Required.",
+            "d": 4
         },
         {
-            q: 'What is the final meta-skill that keeps a mental-game system effective over years?',
-            s: 'Games, life conditions, and personal triggers continue changing.',
-            o: [
-                'Observe, test, measure, and revise the system continuously',
-                'Standardize one routine and revise it only after a major failure',
-                'Avoiding all situations that create emotion',
-                'Relying on experience instead of records',
+            "q": "How Can A Practice Plan Adapt Over Time?",
+            "s": "Your Schedule And Recurring Triggers Have Changed. You Want To Know Whether Your Current Routine Still Fits.",
+            "o": [
+                "Keep The Routine Unchanged Regardless Of Fit",
+                "Track New Triggers, Test Changes And Review",
+                "Choose A New Routine Based On Popularity",
+                "Wait For A Major Failure Before Reviewing"
             ],
-            c: 0,
-            e: 'No static protocol can anticipate every future pressure. A repeatable observe-test-review cycle lets the system evolve without surrendering standards or confusing tradition with evidence.',
-            d: 5,
+            "c": 1,
+            "e": "Record What Changed And Test A Specific Adjustment. Reviewing The Target Behavior Gives You Evidence For Keeping Or Revising The Plan.",
+            "d": 5
         },
     ],
 
@@ -8467,7 +8441,10 @@ function formatQuestion(raw, idx, gameId, level) {
     // order remains immutable, while every 30-question bank distributes its
     // correct slots 7/8 per a-d instead of teaching an answer-position tell.
     // Level, count, selection order and seenIds never affect this mapping.
-    const correctIndex = (idx + stableGameSeed(gameId)) % OPTION_IDS.length;
+    // These reviewed banks already have balanced, independently shuffled answer slots.
+    // Preserve the authored order and keep legacy fingerprints unchanged elsewhere.
+    const correctIndex = ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020'].includes(gameId)
+        ? raw.c : (idx + stableGameSeed(gameId)) % OPTION_IDS.length;
     const distractors = raw.o.filter((_, rawIndex) => rawIndex !== raw.c);
     const displayOptions = new Array(OPTION_IDS.length);
     displayOptions[correctIndex] = raw.o[raw.c];

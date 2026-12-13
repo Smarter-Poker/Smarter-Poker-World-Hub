@@ -1,3 +1,4 @@
+import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import { memo } from 'react';
 import { Play, Star, SlidersHorizontal, Lock, Check, Sparkles, Target, CircleDashed } from 'lucide-react';
 import TrainingGameArt from '../TrainingGameArt';
@@ -16,20 +17,21 @@ const TrainingGameCard = memo(function TrainingGameCard({
   viewMode = 'grid',
 }) {
   const { game, meta, isFavorite, isRecommended, isLeakTarget } = item;
+  const available = canStartTrainingGame(game);
   const progress = Math.max(0, Math.min(100, Number(item.progress) || 0));
-  const statusLabel = isLeakTarget ? 'Leak Fix'
+  const statusLabel = !available && !progress ? 'Not Started' : isLeakTarget ? 'Leak Fix'
     : progress >= 100 ? 'Mastered'
       : progress > 0 ? `${Math.round(progress)}% Complete`
         : isRecommended ? 'For You' : 'Not Started';
   const StatusIcon = isLeakTarget ? Target : progress >= 100 ? Check
     : isRecommended ? Sparkles : CircleDashed;
-  const variant = selectedVariant && selectedVariant !== 'ALL'
+  const variant = game.id !== 'adv-013' && selectedVariant && selectedVariant !== 'ALL'
     ? selectedVariant.toUpperCase() : meta.variantShort;
   // Set by the lobby filter from the page's answer-source resolver.
-  const answerSourceLabel = ANSWER_SOURCE_LABELS[item.answerSource] || null;
+  const answerSourceLabel = game.id === 'adv-013' ? 'Card Removal' : ANSWER_SOURCE_LABELS[item.answerSource] || null;
   const titleId = `training-card-title-${game.id}`;
   const handleCardClick = (event) => {
-    if (event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
+    if (!available || event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
     onStart(game);
   };
 
@@ -39,18 +41,21 @@ const TrainingGameCard = memo(function TrainingGameCard({
       data-game-id={game.id}
       data-training-game-card={game.id}
       data-category={meta.category.toLowerCase()}
-      data-training-play-game={game.id}
+      data-training-play-game={available ? game.id : undefined}
+      data-training-availability={available ? 'reviewed' : 'under-review'}
       aria-labelledby={titleId}
       onClick={handleCardClick}
     >
       <button
         type="button"
         className={styles.cardArtButton}
+        disabled={!available}
         onClick={(event) => {
           event.stopPropagation();
+          if (!available) return;
           onStart(game);
         }}
-        aria-label={`Play ${game.name}`}
+        aria-label={available ? `Play ${game.name}` : `${game.name} Under Review`}
         tabIndex={-1}
       >
         <TrainingGameArt
@@ -89,7 +94,7 @@ const TrainingGameCard = memo(function TrainingGameCard({
               <><span aria-hidden="true">·</span><span data-training-answer-source={item.answerSource}>{answerSourceLabel}</span></>
             )}
             {meta.stackBb != null && <><span aria-hidden="true">·</span><span>{meta.stackBb} BB</span></>}
-            {selectedVariant && selectedVariant !== 'ALL' && meta.category !== 'PSYCHOLOGY'
+            {selectedVariant && selectedVariant !== 'ALL' && meta.category !== 'PSYCHOLOGY' && game.id !== 'adv-013'
               && <><span aria-hidden="true">·</span><span>{variant}</span></>}
           </p>
           <span className={styles.cardStatus}>
@@ -102,15 +107,19 @@ const TrainingGameCard = memo(function TrainingGameCard({
           </div>
         )}
         <div className={styles.cardActions}>
-          <button
-            type="button"
-            className={`${styles.chromeButton} ${styles.primaryButton}`}
-            onClick={() => onStart(game)}
-            aria-label={`Play ${game.name}, ${variant}, ${meta.plaqueLabel}, Level ${meta.difficulty}`}
-            data-play-game={game.id}
-          >
-            <Play size={21} aria-hidden="true" /><span>Play</span>
-          </button>
+          {available ? (
+            <button
+              type="button"
+              className={`${styles.chromeButton} ${styles.primaryButton}`}
+              onClick={() => onStart(game)}
+              aria-label={`Play ${game.name}, ${variant}, ${meta.plaqueLabel}, Level ${meta.difficulty}`}
+              data-play-game={game.id}
+            >
+              <Play size={21} aria-hidden="true" /><span>Play</span>
+            </button>
+          ) : (
+            <span className={styles.reviewStatus}>Under Review</span>
+          )}
           {onOpenPreview && (
             <button
               type="button"

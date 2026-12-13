@@ -164,6 +164,9 @@ test('the All Games tab exposes one complete paginated catalog without shelf nav
     if (next.props.disabled) break;
     act(() => next.props.onClick());
   }
+  const reviewed = TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame);
+  assert.ok(reviewed.length > 0);
+  assert.deepEqual(new Set(visible.slice(0, reviewed.length)), new Set(reviewed.map(game => game.id)));
   assert.equal(visible.length, TRAINING_LIBRARY.length);
   assert.deepEqual(new Set(visible), new Set(TRAINING_LIBRARY.map(game => game.id)));
 });
@@ -223,9 +226,64 @@ test('View All selects the shelf category, while favorites stay in a direct resu
   for (const id of favoriteIds) assert.equal(tree.root.findByProps({ 'data-favorite-game': id }).props['aria-pressed'], true);
 });
 
+test('under-review favorites remain visible without launch paths, including preview and warmup', t => {
+  const available = TRAINING_LIBRARY.find(lobbyFilters.canStartTrainingGame);
+  const pending = TRAINING_LIBRARY.find(game => !lobbyFilters.canStartTrainingGame(game));
+  const favoriteIds = new Set([pending.id, available.id]);
+  const onStart = t.mock.fn();
+  const onToggleFavorite = t.mock.fn();
+  const tree = render(t, Results, resultsProps({ ...DEFAULT_LOBBY_FILTERS, favoritesOnly: true },
+    { onStart, onToggleFavorite }, { favoriteIds }));
+  const [first, card] = cards(tree);
+  assert.equal(first.props['data-training-play-game'], available.id);
+  assert.equal(card.props['data-game-id'], pending.id);
+  assert.equal(card.props['data-training-play-game'], undefined);
+  assert.match(text(card), /Under Review/);
+  assert.equal(card.findAllByProps({ 'data-play-game': pending.id }).length, 0);
+  assert.equal(card.findByProps({ 'aria-label': `${pending.name} Under Review` }).props.disabled, true);
+  act(() => card.props.onClick({ target: {} }));
+  act(() => card.findByProps({ 'data-favorite-game': pending.id }).props.onClick());
+  assert.equal(onToggleFavorite.mock.callCount(), 1);
+  const item = filterAndSortTrainingGames([pending], DEFAULT_LOBBY_FILTERS)[0];
+  const preview = render(t, Preview, { item, onClose() {}, onLaunch: onStart });
+  const art = preview.root.findByProps({ 'data-preview-art-launch': pending.id });
+  assert.equal(art.props.disabled, true);
+  act(() => art.props.onClick());
+  assert.doesNotMatch(text(preview.root), /Play Drill/);
+  const sort = render(t, SortBar, { filters: DEFAULT_LOBBY_FILTERS, fiveMinuteLeakFix: { game: pending }, onPlayGame: onStart });
+  const warmup = sort.root.findByProps({ 'data-training-warmup': 'true' });
+  assert.equal(warmup.props.disabled, true);
+  act(() => warmup.props.onClick());
+  assert.equal(onStart.mock.callCount(), 0);
+  const header = render(t, Header, { heroGame: available, continueTarget: { game: pending }, onPlayGame: onStart });
+  act(() => button(header, 'Quick Play').props.onClick());
+  assert.equal(onStart.mock.calls[0].arguments[0], available);
+});
+
+test('Combo Counting advertises card removal and launches without stack or variant overrides', t => {
+  const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS)
+    .find(entry => entry.game.id === 'adv-013');
+  assert.equal(item.meta.stackBb, null);
+  assert.equal(item.meta.plaqueLabel, 'Card Removal');
+  const onLaunch = t.mock.fn();
+  const preview = render(t, Preview, { item, defaultVariant: 'plo5', onLaunch, onClose() {} });
+  assert.equal(preview.root.findAllByType('fieldset').length, 0);
+  act(() => button(preview, 'Play Drill').props.onClick());
+  assert.deepEqual(onLaunch.mock.calls[0].arguments, [item.game, {}]);
+});
+
+test('reviewed mental-game previews launch without hidden poker filters', t => {
+  const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS)
+    .find(entry => entry.game.category === 'PSYCHOLOGY' && lobbyFilters.canStartTrainingGame(entry.game));
+  const onLaunch = t.mock.fn();
+  const preview = render(t, Preview, { item, defaultVariant: 'plo5', onLaunch, onClose() {} });
+  act(() => button(preview, 'Play Drill').props.onClick());
+  assert.deepEqual(onLaunch.mock.calls[0].arguments, [item.game, {}]);
+});
+
 test('sort, layout, warmup and History retain their live action destinations', (t) => {
   let sort, layout, launched;
-  const warmup = { game: TRAINING_LIBRARY[0], basis: 'daily-warmup', overrides: { questionsCount: 10, variant: 'nlh' } };
+  const warmup = { game: TRAINING_LIBRARY.find(lobbyFilters.canStartTrainingGame), basis: 'daily-warmup', overrides: { questionsCount: 10, variant: 'nlh' } };
   const tree = render(t, SortBar, {
     filters: DEFAULT_LOBBY_FILTERS, filteredCount: 107, totalCount: 107, viewMode: 'grid',
     onSortChange(...args) { sort = args; }, onViewModeChange(value) { layout = value; },
@@ -241,8 +299,8 @@ test('sort, layout, warmup and History retain their live action destinations', (
 });
 
 test('quick play and replay use the selected game while the Jarvis button opens Personal Assistant', (t) => {
-  const heroGame = TRAINING_LIBRARY[0];
-  const continueTarget = { game: TRAINING_LIBRARY[1], preset: { variant: 'nlh', questionsCount: 10 } };
+  const [heroGame, otherGame] = TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame);
+  const continueTarget = { game: otherGame, preset: { variant: 'nlh', questionsCount: 10 } };
   let launched;
   const onPlayGame = (...args) => { launched = args; };
   const tree = render(t, Header, { heroGame, onPlayGame });
@@ -260,7 +318,14 @@ test('Configure changes variant and street before launching the same canonical g
   const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS).find((entry) => entry.game.id === 'cash-005');
   let closed = 0;
   let launched;
-  const tree = render(t, Preview, { item, defaultVariant: 'ALL', isFavorite: false,
+  // Exercise the configurable hand path in isolation even while cash-005 is withheld.
+  const HandPreview = component('lobby/TrainingGamePreviewSheet.jsx', {
+    '../../../lib/training/trainingLobbyFilter.mjs': { canStartTrainingGame: game => game?.id === item.game.id },
+    '../../../lib/training/trainingPresets.mjs': trainingPresets,
+    '../TrainingGameArt': { default: () => null },
+    './TrainingLobbyDialog': { default: ({ children }) => children },
+  });
+  const tree = render(t, HandPreview, { item, defaultVariant: 'ALL', isFavorite: false,
     onClose() { closed += 1; }, onLaunch(...args) { launched = args; }, onToggleFavorite() {} });
   act(() => button(tree, 'PLO5').props.onClick());
   act(() => button(tree, 'Turn').props.onClick());
@@ -319,7 +384,7 @@ const Home = component('TrainingFinderHome.js', {
   '../../lib/training/trainingLobbyFilter.mjs': lobbyFilters,
 });
 const Nav = component('TrainingFinderNav.js');
-const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 function renderFinder(t, games = TRAINING_LIBRARY) {
   const handlers = Object.fromEntries(['onBrowse', 'onWarmup', 'onGame', 'onTab'].map(key => [key, t.mock.fn()]));
@@ -345,6 +410,22 @@ function tiles(root) {
 function categoryTiles(root) {
   return root.findAll(node => node.type === 'a' && node.props['data-finder-category']);
 }
+
+test('Finder exposes every reviewed bank once, and launches its own preview', t => {
+  const { root, handlers } = renderFinder(t);
+  const ready = root.findAll(node => node.type === 'button' && node.props['data-reviewed-game']);
+  const ids = ready.map(node => node.props['data-reviewed-game']);
+  assert.deepEqual(ids, TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame).map(game => game.id));
+  assert.equal(new Set(ids).size, ready.length);
+  for (const id of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'adv-013', 'psy-001', 'psy-003']) {
+    const button = ready.find(node => node.props['data-reviewed-game'] === id);
+    assert.ok(button, id);
+    act(() => button.props.onClick());
+    assert.equal(handlers.onGame.mock.calls.at(-1).arguments[0].id, id);
+  }
+  assert.equal(TRAINING_LIBRARY.find(game => game.id === 'psy-020').vipOnly, undefined);
+  assert.equal(TRAINING_LIBRARY.find(game => game.id === 'adv-020').vipOnly, true);
+});
 
 test('Finder opens complete categories rather than a featured game, preserving catalog, warmup and Leak Finder', t => {
   const { root, handlers } = renderFinder(t);

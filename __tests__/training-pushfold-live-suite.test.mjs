@@ -705,9 +705,9 @@ test('concept delivery refuses absent signatures, a different reviewed source an
   const problems = (change, source = reviewed) => conceptDeliveryProblems({ ...deal, ...change }, source, 1).join(' ');
   assert.match(conceptDeliveryProblems(null, reviewed, 1).join(' '), /missing signed concept/);
   assert.match(problems({ signedDelivery: false }), /missing signed concept/);
-  assert.match(problems({}, null), /reviewed Cooler Cage bank/);
-  assert.match(problems({}, { ...reviewed, id: 'another-question' }), /reviewed Cooler Cage bank/);
-  assert.match(problems({}, { ...reviewed, gameId: 'psy-004' }), /reviewed Cooler Cage bank/);
+  assert.match(problems({}, null), /reviewed concept bank/);
+  assert.match(problems({}, { ...reviewed, id: 'another-question' }), /reviewed concept bank/);
+  assert.match(problems({}, { ...reviewed, gameId: 'psy-004' }), /reviewed concept bank/);
   for (const changed of [
     { gameId: 'psy-004' }, { level: 2 }, { source: 'SOLVER' },
     { sourceClassification: 'SOLVER_EXACT' }, { solverEvidenceAvailable: true },
@@ -752,7 +752,7 @@ test('the concept screen refuses fabricated hand presentation and solver claims'
     assert.match(conceptQuestionProblems({ ...facts, text: facts.text + ' ' + claim }, deal, reviewed).join(' '), /solver claim/, claim);
   }
   for (const changed of [{ gameId: 'psy-004' }, { kind: 'recorded-hand' }]) {
-    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /not a standalone Cooler Cage/);
+    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /not a standalone reviewed/);
   }
 });
 
@@ -894,15 +894,16 @@ test('concept acknowledgments refuse changed verdicts, explanations and solver o
   assert.ok(conceptAnswerProblems(payload, null, reviewed).length > 0);
 });
 
-test('concept-only dispatch reuses the service account and selects exactly the dedicated live test', () => {
+test('concept-only dispatch reuses the service account and selects exactly eight reviewed concept tests', () => {
   const workflow = read('.github/workflows/e2e-tests.yml');
   const config = read('playwright.training-pushfold-live.config.ts');
   const job = workflow.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
   assert.match(workflow, /training_concepts_only:\n\s+description:[^\n]*\n\s+type: boolean\n\s+default: false/);
   assert.match(job, /TRAINING_CONCEPTS_ONLY: \$\{\{ inputs\.training_concepts_only && '1' \|\| '0' \}\}/);
   assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
+  assert.ok(config.includes('timeout: verifyConceptsOnly ? 120_000 : 240_000'));
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
-  assert.match(config, /const conceptTitle = \/psy-003: reviewed Cooler Cage concepts save one answer and advance once\$\//);
+  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/'));
   assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
@@ -932,7 +933,12 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(concept, /conceptQuestionProblems\(nextQuestion, nextDeal, reviewed\.get\(nextDeal\.questionId\), 2\)/);
   assert.match(concept, /conceptAnswerProblems\(payload, submission, source\)/);
   assert.match(concept, /toBe\(20\)/);
-  assert.match(concept, /toEqual\(\[\.\.\.reviewed\.keys\(\)\]\.sort\(\)\)/);
+  assert.ok(concept.includes('[...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId)'));
+  assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-001')"));
+  assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-003')"));
+  for (const id of ['adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
+    assert.ok(concept.includes(`await verifyConceptRound(page, testInfo, '${id}')`));
+  }
   assert.match(concept, /toBe\(source\.correctAnswer\)/);
   assert.match(concept, /exactBinding: true/);
   assert.match(concept, /toContainText\('Question 2\/20'\)/);
@@ -943,7 +949,7 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(concept, /process\.env\.TEST_USER_EMAIL \|\| ''/);
   assert.match(concept, /!\s*aliases\.some/);
   assert.match(concept, /receipt\.designatedIdentity = true/);
-  assert.match(concept, /writeReceipt\('cooler-cage-concepts'/);
+  assert.ok(concept.includes('writeReceipt(`${slug}-concepts`'));
   assert.equal((concept.match(/\.click\(\)/g) || []).length, 3, 'only optional Start, one answer, and one Next');
   for (const selector of ['data-training-ui="psychology-scenario"', 'data-training-answer-option="true"',
     'data-training-scenario-context="true"', 'data-training-question-kind', 'data-training-option-id',
@@ -955,4 +961,53 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(spec, /conceptAnswers \+= 1;[\s\S]*?return route\.continue\(\)/);
   assert.doesNotMatch(concept, /route\.fulfill|page\.request|\.rpc\(|SERVICE_ROLE|TEST_USER_PASSWORD|console\.log/);
   assert.doesNotMatch(concept, /receipt\.[\w]+\s*=\s*(?:payload|submission)\s*;|\.\.\.payload|\.\.\.submission/);
+});
+
+test('Combo Counting live guard verifies the signed prompt, exact card notation and no exposed counts', () => {
+  const { reviewed, publicQuestion, facts, submission, payload } = conceptFixture();
+  const gameId = 'adv-013';
+  const question = 'You Hold Kh Qh. The Board Is As Kd 7c. How Many Exact Combinations Remain In {AA, KK, AKs, AKo} After Removing Those Cards?';
+  const scenario = { isConceptQuestion: true, isExactArithmetic: true, description: 'Count The Unblocked Two-Card Combinations' };
+  const options = [10, 9, 8, 7].map((n, i) => ({ id: 'abcd'[i], text: n + ' Combos' }));
+  Object.assign(reviewed, { gameId, question, scenario, options });
+  Object.assign(publicQuestion, { gameId, question, scenario, options, source: 'CURATED_SCENARIO' });
+  Object.assign(facts, { gameId, scenario: scenario.description, prompt: question.replace('You Hold', 'You Have') });
+  facts.text = facts.scenario + ' ' + facts.prompt;
+  facts.actions.forEach((action, i) => { action.choiceLabel = options[i].text; });
+  const observe = () => {
+    const deals = new Map();
+    rememberPublicTrainingDeals(deals, { question: publicQuestion });
+    return deals.get(reviewed.id);
+  };
+  const deal = observe();
+  assert.deepEqual(conceptQuestionProblems(facts, deal, reviewed), []);
+  assert.deepEqual(conceptAnswerProblems(payload, { ...submission, gameId }, reviewed), []);
+  assert.ok(conceptQuestionProblems({ ...facts, prompt: facts.prompt.replace('Kh', 'Kd') }, deal, reviewed).length);
+  assert.ok(conceptDeliveryProblems({ ...deal, source: 'PSYCHOLOGY_BANK' }, reviewed, 1).length);
+  scenario.exactMathMetrics = { total: 10 };
+  assert.equal(observe().privateGradingExposed, true);
+});
+
+test('shared limits packet keeps all three game identities separate through delivery and grading', () => {
+  const { banks, packets } = JSON.parse(read('docs/training/reviews/2026-12-13-session-limits.json'));
+  assert.deepEqual(Object.keys(banks).sort(), ['psy-011', 'psy-014', 'psy-015']);
+  assert.equal(new Set(packets.map(p => p.question.id)).size, 90);
+  for (const gameId of Object.keys(banks)) {
+    const selected = packets.filter(p => p.question.gameId === gameId);
+    assert.equal(selected.length, 30);
+    const other = packets.find(p => p.question.gameId !== gameId).question;
+    for (const { question } of selected) {
+      const { deal, submission, payload } = conceptFixture();
+      Object.assign(deal, {
+        gameId, questionId: question.id, prompt: question.question, description: question.scenario.description,
+        options: question.options.map(({ id, text }) => ({ id, text })).reverse(),
+      });
+      Object.assign(submission, { gameId, questionId: question.id, selectedAnswer: question.correctAnswer });
+      Object.assign(payload.feedback, { correctAnswer: question.correctAnswer, explanation: question.explanation });
+      assert.deepEqual(conceptDeliveryProblems(deal, question, 1), [], question.id);
+      assert.deepEqual(conceptAnswerProblems(payload, submission, question), [], question.id);
+      assert.ok(conceptDeliveryProblems(deal, other, 1).length);
+      assert.ok(conceptAnswerProblems(payload, submission, other).length);
+    }
+  }
 });

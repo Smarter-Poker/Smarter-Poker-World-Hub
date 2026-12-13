@@ -1,5 +1,5 @@
 // Trusted editorial ledger, maintained through normal protected source review.
-// Twenty rewritten Cooler Cage concepts were individually reviewed on 2026-12-09.
+// Seven mental-game banks each have thirty concepts. Combo Counting has sixty arithmetic exercises.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
 // This is authored-content approval, not solver certification of the legacy catalog.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
@@ -538,6 +538,6756 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
       "rationale": "The stated distraction, recovery-driven motive, and unchecked budget support reassessing the plan before another buy-in. Every choice and the explanation avoid a guaranteed recovery time, loss-recovery promise, or prescribed future stake.",
       "policyChecksum": "ea2644d32870ad94bbd5f3e04881d4106eee8628522a576888c05788a2916442",
       "contentChecksum": "b241e3e2866a7e97e01a0d2b0f378bf58470a162666d34cf2c927d6a78c2b975",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-1-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_1",
+    "status": "approved",
+    "questionFingerprint": "89014231dcdbc11a423e15dbe84809ca5fca1386cd069448ea352d49c6e974de",
+    "solutionFingerprint": "ba5847e35bebbffcd46d3dc302069ca00171f034a1f5fb3bd8eca7826559f3f5",
+    "sourceFingerprint": "fd0f77aa915b1009d4ea70d0e60955e5256c30203c309fd2b031b7f0e25c7763",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_1",
+      "rationale": "The prompt supplies exactly 44 equally likely cards and two winners. The ratio is 2/44. Using one counts just the realized winner, 42 excludes favorable cards, and two possible players do not imply equal probabilities. No price or strategy is inferred.",
+      "policyChecksum": "561ce60e22925aaf8d8b62f3f0474ef74ae9e62830f0b6ebb2284e915385e702",
+      "contentChecksum": "446f8fc969b809280536a9c91a8db62311595ee5f1498fa090a2a4b533c0aec2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-10-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_10",
+    "status": "approved",
+    "questionFingerprint": "d5f23eb6805e8400b66d9e19e73b995bde07b494b376c02e383d062c480e9704",
+    "solutionFingerprint": "2421ad55022f8f1574e136f9f1fb56df41dbc59356e083a7c093ee9c0e5de209",
+    "sourceFingerprint": "31c3f1b420ded9f62911aae4856962089373dd3abcd0f595ed448a0035db32f2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_10",
+      "rationale": "Each independent trial has a 1/2 loss probability, so the joint event has probability 1/4. One half describes a single loss probability, three quarters describes at least one loss, and one eighth would require three such losses. The explanation avoids promising a particular result.",
+      "policyChecksum": "d99d0608c01680a8c5b82fa3ca2e6f1f3f989160abc2f1cca07307e9d6a1a3c3",
+      "contentChecksum": "83f7b00f62ba49e1c30d14c90a70ed59c56a5905f63a72096c8d2abbb345d411",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-17-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_17",
+    "status": "approved",
+    "questionFingerprint": "0ac33fb01c17765d0c169b9060e24921897762913e61138bb7c5b20bef61ca91",
+    "solutionFingerprint": "d7e4f8e74cfb5575f35d54d39d21696f9fb9a0800b4538df11fda523a1a04025",
+    "sourceFingerprint": "079b916753ed5cd63b27e8ef55797663edf282339cff3b1256dc6ef7b578694b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_17",
+      "rationale": "The rules specifically allow confirmation by the dealer. The preceding pot and historical opening size are unrelated observations, and visible chips may omit part of the action. The question asks for verification, without prescribing a play.",
+      "policyChecksum": "ffa3ec17916ecd05033dc822d45a657e0b159476bc353948fddba273a414c46b",
+      "contentChecksum": "bad6d5884528c57e5540aae9b81d2b60baf9db4987a4ff6b3fa6d865fd44ca4c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-2-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_2",
+    "status": "approved",
+    "questionFingerprint": "0867f2d0674bc33839b9916b345e724e228c8be246842ce6d3e451ee3cb6de8c",
+    "solutionFingerprint": "588fc1fe513432d28bacdcf4ca13043dda99cef3bf2336c441514bbfbbd27b6d",
+    "sourceFingerprint": "2a62cf4a5fab38b93c319caca591c680bb8483db48e2cdfa0856b4f0a964aa4c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_2",
+      "rationale": "The two net changes are +80 and -80, whose sum is zero. Adjusting a monetary record by subjective distress or omitting either result changes the quantity being measured. The explanation separates the note from the arithmetic.",
+      "policyChecksum": "70cd353a92423606c3471f37ba586f0a8f5b9480f6d9347d9a11bc8a8374cdcf",
+      "contentChecksum": "381fd7e11042d1eef0aa1438a72fabfd90bfa264197c861b9c8c52394947cc6c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-22-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_22",
+    "status": "approved",
+    "questionFingerprint": "a7fa33b192d91ed25034a36c49b05361cd4d0a470b23f6b7dd896d01b3612b82",
+    "solutionFingerprint": "0bd8c743254a6c761f516447f94cfed7c13194bfcfc845c623986772ca561de3",
+    "sourceFingerprint": "aee7a3225ffd8d6841f5d52aa740502372ac6846400ebd82ae07dee1349d31fa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_22",
+      "rationale": "The requested fraction uses all forty hands and counts higher sets already present on the flop. Restricting the denominator to losses or raises introduces selection bias, and all river losses include other causes. Counting a hand once handles multiple opponents.",
+      "policyChecksum": "b3cd7fe2e10e8e00682724ec5b546a8e63f7a43e64e22cb94c3391ec0e67b170",
+      "contentChecksum": "66827a55412f6b6116d1f6e1fa73906d8e5fccb1a4f920d25c52c3aa4825bcb3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-24-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_24",
+    "status": "approved",
+    "questionFingerprint": "8f19a3bc8bfe249522758c3bef116be0689c99d1aa211cb15c6032fa225785d9",
+    "solutionFingerprint": "510af9686a944b9eed817d036ff64edf9f1fe42775303dccfb95a228323e72d9",
+    "sourceFingerprint": "0b3db66a12bc0c83fada6bc1975145acca62c442cab8f768d8394ab153a24381",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_24",
+      "rationale": "The coach requests an observable condition and a concrete action. Missing the action and asking for clarification supplies both. Confidence, control and fewer difficult hands are goals without a specified response. No emotional or performance outcome is promised.",
+      "policyChecksum": "cd74421c7b827792aecd7b6336b92cf40f5d373a3a954cc90bf0bfa06d803c84",
+      "contentChecksum": "dd38a97d3e2516f57f0ef0aa58ebcc8d041de1d0c7d4646fe3d4057e2aed68a2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-25-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_25",
+    "status": "approved",
+    "questionFingerprint": "cb730fb2c10281e5d777fcb3ff84f86eeaacfaf8a74506328879d22e54edaa3b",
+    "solutionFingerprint": "87c58b2ca73c93a2bf7effbbf2aa986c50f5817126292177635c3af318b372f6",
+    "sourceFingerprint": "f69c4d2ad5e1ef68cca2caf86b39142d67eeda1ee17ff4d3e9bc600be5b993b9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_25",
+      "rationale": "Accepting a settled outcome while examining the choice fulfills both goals. Skipping study discards the learning objective, and winning chips back or obtaining agreement adds unnecessary preconditions. The explanation leaves the original play open to review.",
+      "policyChecksum": "a9e6dda376a9d9c638bb358365bb6c0e2f78570f9f268f524be42dda6b3e0952",
+      "contentChecksum": "d909d9df4aa11c36f5d4185ffb752de83f7e9132bf21aad4f55e1ec404202dee",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-5-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_5",
+    "status": "approved",
+    "questionFingerprint": "51f6c88462eb9b057ce9006c04aed8592849cfdacacb2abad1d0f54133795823",
+    "solutionFingerprint": "e9ca003eecb1b963327b44022077b6131c0433fdc688816e03af71876613a0a4",
+    "sourceFingerprint": "c357d1277a5f6702fb2edc631f9bdae5096ea50e26e7681b905c79e589969e82",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_5",
+      "rationale": "The recording explicitly shows the request to sit out. The player's focus, concealed anger and private judgment about the decision are all unknown. The explanation limits the inference to observed behavior.",
+      "policyChecksum": "cd332da464d827dba4d175ac768b5291ecc3d9ebb48ee7d0483a4209f4d36fb5",
+      "contentChecksum": "5be6697189fce61c4012c54cc3f1fd86b75c6ed484d04a74f88d2cabf61f5e91",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-8-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_8",
+    "status": "approved",
+    "questionFingerprint": "90587dc21b2363658495ea80a36ed025cea6d62419ec3989dc88c67b7b6ff233",
+    "solutionFingerprint": "ef949b6ff58caf86d24681847d285340768e9804e9d8328a0370b6a273a260cd",
+    "sourceFingerprint": "5909c811469cc035e923fc90cb7de107fa24c93e52cc5dd17b40e8a88919002d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_8",
+      "rationale": "Under the group's stated definition the full house and four of a kind qualify together. Pot size is immaterial and neither river order nor a bad turn call is supplied. The answer deliberately leaves strategic evaluation open.",
+      "policyChecksum": "0446deda41f55a4ffb584d04f259520c82d419a0468330a8cbaa9d773a256071",
+      "contentChecksum": "90c747c0f84e3961f073822be5735d03295ba52cef34ca8b742be3d57636f1e3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-9-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_9",
+    "status": "approved",
+    "questionFingerprint": "b6fd56d36df0d4d4e311331b1bba3d3cdec0e579c80c4540a406293b04912990",
+    "solutionFingerprint": "2610b47c40f4307115a7d2526455fb18a1f3ba7f003c8ed37a5afc2ee3695a50",
+    "sourceFingerprint": "32a212d95dad517f524694291a849b0ce3aebc4444dd1a077d39cb096c1fce56",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_9",
+      "rationale": "The review demands that both the river and the other holding remain concealed. Hiding only the final pot, only the holding or only the river leaves at least one explicit spoiler. The selected control hides both before the turn decision is reviewed.",
+      "policyChecksum": "7e1b5b8ccc071d82e9206e768bdbead269775444dac192b77530b4bddb9317fb",
+      "contentChecksum": "d01356b173555c0976cce9eb97df10d8feef9fbd6bf3311e31f200042e52a325",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-0-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_0",
+    "status": "approved",
+    "questionFingerprint": "8bab3b1cd1aa8998bc68f7873c19c66fe50487111add3b33e092908cf18f83a1",
+    "solutionFingerprint": "801ed90d277498ca60533ff4a3e168dc09ba5427f617b0c819e6b1a4f2ef57b4",
+    "sourceFingerprint": "eed1913d696e6b0ec774be3cfe439d13c92c4216f98d9b7663ee9abc5b0316a7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_0",
+      "rationale": "The scenario specifies breathing and labeling. The other options change hand selection, pace or stakes without either step. No recovery time or physical effect is promised.",
+      "policyChecksum": "9e9fda7eb78180e3042a9b1f0a71b630c99a9b120c4e6a8695eb92641ac2d6e4",
+      "contentChecksum": "3c0385f97cb458e1c8bcdbf2f13cac797fcfbd9a751a9c57d4fed9fa94941cc1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-1-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_1",
+    "status": "approved",
+    "questionFingerprint": "90adcc3577a13671b1f7ae97f7feb5da37bedf03a5ec0b1d9e2283f008a3e062",
+    "solutionFingerprint": "3bbce12eb1dc59df7643ee4b2ec79ffcada5710d2ca9e8b5499b698dda7ddbb3",
+    "sourceFingerprint": "af84ec5bb12148cc936b61196c647ebb46ff0fee15212de35faf429f41b92062",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_1",
+      "rationale": "Staying calm is a goal without an executable response. Predicting losses, counting wins and reconstructing possible winners do not specify a rehearsal step.",
+      "policyChecksum": "15a835ce427648bc2b12ef47cd36c3890eb2a4e40378f6f5abf6690b3c8c3ec4",
+      "contentChecksum": "0e22a32b874753a6a8bf3cd45dee383a52731b8bf042f681f6e1c64569a25cdf",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-10-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_10",
+    "status": "approved",
+    "questionFingerprint": "a80304a0557ee4ed038ea223b290d25e3e09e550e37878fd2ce0a0050d78da4a",
+    "solutionFingerprint": "af358fa65b18b0452056b31690e66b2dc40e5e4a673edbb8f878bcb1857f3c94",
+    "sourceFingerprint": "4586e20d4bfc227a6f83345c2d400fe7e8425af35c2fbe205b28ac23c89fbd53",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_10",
+      "rationale": "Only anonymization holds the strategic facts constant. Changing price, holding or player count alters the actual decision. No conclusion about calling is claimed.",
+      "policyChecksum": "3146db54c70eb48378da86d2144aa40df5962e3fca6917aff49ede1f48698ce7",
+      "contentChecksum": "c4a646e4c37046c56bcb3ab060b376c0f2a1153bdf24c5b050e5926c696cc499",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-11-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_11",
+    "status": "approved",
+    "questionFingerprint": "c126fc1ff325fb668ab00d6a600d1cbaa88bc01d919cfff44dc0ebbb42178ab5",
+    "solutionFingerprint": "37bd2767dc2ec5f9286785c54f2c46e7a57841cef61806eb7b9eaef5aa7860f3",
+    "sourceFingerprint": "1140bd24d2ed56748977995b6c33e7f762719a3b5278ec0d8bc32d1a008fbada",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_11",
+      "rationale": "The results cannot prove intent. The logged winner and consecutive losses follow directly from the stated record, and seeking further evidence avoids claiming unfairness.",
+      "policyChecksum": "a93e87a927e89fb0b6ed746ccdfb9a37717343afbfa664138c3a9d19b1de305f",
+      "contentChecksum": "5c51617cf3ec9bb7ae3434be5a672e6172d4f41f010f81b6ee3051d712ff85ba",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-12-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_12",
+    "status": "approved",
+    "questionFingerprint": "a703c831d5fb5fa6d15445788d1b64b47f0f8e0704b6c861a86126696bae5789",
+    "solutionFingerprint": "87b3d864c57b0f616998072e9ca4b959cdedb4aaa37eba64e7d0ced04e779ef4",
+    "sourceFingerprint": "a22f4bce4ca07f00eb929368daf877c3eac9779535117a3deeb55aec869f7db9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_12",
+      "rationale": "The answer has the required event, reaction and action. The alternatives list only outcomes, feelings or actions and cannot reconstruct all three parts.",
+      "policyChecksum": "9c071c85a2f93f04b69daeb65229cf2ba4c04b68452b69bab423f575e0bd36f0",
+      "contentChecksum": "cd8133a7776cb6a392eb12866b17c16652333b006735ab19a85871a8f64431e2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-13-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_13",
+    "status": "approved",
+    "questionFingerprint": "ab2e55d40cff910562967ac1d014a459192fb23518bb0fc3538c78ea92818483",
+    "solutionFingerprint": "dda6ed98dc6e061b6df973e47c13a716c81dcea98c2151bbdd19cf9d42bfc8f2",
+    "sourceFingerprint": "8358680f3c3744e954e94328fdf2ae26168f2063cfe75bd20a79b41b9040e9fa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_13",
+      "rationale": "6/20 equals 0.30 and 4/10 equals 0.40. Alternative rates use wrong denominators or an incorrect conversion. No causal or strategic inference is made.",
+      "policyChecksum": "82ef082275ef992829f4789187d91d372bd38a2ef90b89811cbabebb27f878f9",
+      "contentChecksum": "a2f5e2cb0072466597225677653714fc22295c961ad0d23f2d3fbc60c1377166",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-14-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_14",
+    "status": "approved",
+    "questionFingerprint": "4e3a0cbb848c22d79d3599b85babe0e5d184311d9589c7f177bd011e6a7f6a88",
+    "solutionFingerprint": "1a7e4e695e18c31dcc25e0710220b9a704a09e0b4dd229f6e8309577e4f6f81a",
+    "sourceFingerprint": "f6a337e94893645ed5b02ae495bd3abbf9a4d23a7e1954c81cdb294030ad4108",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_14",
+      "rationale": "Pot counting is the recorded omission. Seat, showdown and opponent name checks address different details.",
+      "policyChecksum": "4b70f6cd28f4871864b640c3982303e314920929cd15432fdc0c54543c23bac1",
+      "contentChecksum": "0bfcf76bb0c78f78a008d4769ee0c71310bd689e829b6338dca0a395dbb2a681",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-15-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_15",
+    "status": "approved",
+    "questionFingerprint": "33bb5f6899d198f6d1d304e2a5db967ff460490d24eef389d18e106b5821eaad",
+    "solutionFingerprint": "1f6f0805853205542b008be8ee0f9bd9bda4de5cd78e284ed62f8bc09d3831ef",
+    "sourceFingerprint": "ddd491429e369b6e2b79609882a5b4edc5a08ed36947ac6994b13dfc68f9281a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_15",
+      "rationale": "Only omissions per decision address the question. Speech, outbursts and hands won can vary independently of adherence.",
+      "policyChecksum": "76f0335f29e15ad02b63d25bfb7fce392588c36999f9ac6a2ccb3c3d0b285aa1",
+      "contentChecksum": "644250aca352b2aa92172cc8ed6e9297ff8f4eb71777eaf9ca266133e74854ea",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-16-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_16",
+    "status": "approved",
+    "questionFingerprint": "6c5b0047a3af7b2de34051c0862882fcec400202f82c55200ee816948e1f727d",
+    "solutionFingerprint": "fbd2e342dd434a53b34a2f27f7d86ad2c23198c6ed0dd190bb0d33b759547a16",
+    "sourceFingerprint": "0ce492ed3114b3027323f3a01158c807fbc046498310d9a055186579d02d0425",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_16",
+      "rationale": "An inclusive threshold is reached at 7. Six is too early, eight is late and a second reading above seven is neither required nor present.",
+      "policyChecksum": "784f47287d2027b149a028157a78b44bef5b14464f776966574a32826879dcf9",
+      "contentChecksum": "74cd43ef373f276ecedda979d16e22c14e6745cc280bb87bf7043a6a1d1b240e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-17-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_17",
+    "status": "approved",
+    "questionFingerprint": "4f683771f1d84796afcdf610c22e055fca001bf1de9df2a59e4d23f5da1a797a",
+    "solutionFingerprint": "9fefdbd029a4e70601d6afd48115aeae115a5ef84a453a1b25467dba9959e82e",
+    "sourceFingerprint": "a0944c4725eda17ebe5f18be1e14af56d0c1da77698f4d638405485af4602eee",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_17",
+      "rationale": "The one-to-three table change is stated. Stakes, opponent behavior and planned length are unspecified. The exercise warns against attributing errors to one cause.",
+      "policyChecksum": "698bbc5c1fe4df336df50f44bfb8e1cad0f20a644df72da158cebf008306c9a8",
+      "contentChecksum": "8a53bebc747cbe5b1d08a782a140205655710fd44ab86f8ef145c691ab1c379a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-18-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_18",
+    "status": "approved",
+    "questionFingerprint": "d9c0c17e2a9c7f64b0ef314e2c6564e224f349d9b15adf60e04e1076d2f8b963",
+    "solutionFingerprint": "2278237bb4127e71e94282e1ecd267682c193ca47757a6b5d96ce8a79b14dd61",
+    "sourceFingerprint": "5f46df96d736d4390c9ab464931dec6b3b5f188e36145dd6e1ef59e25df9379a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_18",
+      "rationale": "Every alternative adds play beyond the stated end time. The answer follows an unambiguous commitment without prescribing a universal schedule.",
+      "policyChecksum": "a219bafebad15dbaa9d5b60ed65dbc1cdbd216fa240006050c431ae7bbaa9249",
+      "contentChecksum": "fdfbbd5c6ba41c680a96c5362b3482a83822b6b94b912ca8ebb402e5277f07da",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-19-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_19",
+    "status": "approved",
+    "questionFingerprint": "4765c77e72339e7ea8ee148078c986bd511f123f38c4078fb0fcd020a4d3988e",
+    "solutionFingerprint": "9e6bf9dde62866a673c8131d514a7adadec54794164c970110793f05d8a2014e",
+    "sourceFingerprint": "140f56e317aee8d1d740201d6ddd0b153edde2109e8e095411b68302ccdbe582",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_19",
+      "rationale": "The first complaint is observable before the omission. The other choices use end-of-session data or reverse the observed sequence.",
+      "policyChecksum": "d7e6a4b750c96e0be6c9f98c47e06805aa2a136fc03b9e8dece41e917234588b",
+      "contentChecksum": "9fce5d290d84b88822aed36afe2c43a4c8c308cfdb1e8ca778dfc92342276c0c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-2-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_2",
+    "status": "approved",
+    "questionFingerprint": "6a10368d3e1e9f4cb43263c67643eb23e00bcf62020f311fb4bfd98a91c75c15",
+    "solutionFingerprint": "eb731798d19a1b51453431bdc3fbaf9f9687618d1307e63d7f8552e6ae756a5b",
+    "sourceFingerprint": "50f7b15d5ba8ba5a56ff34d811697153598b7ae02ff469be59178fd722eb2f05",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_2",
+      "rationale": "The supplied observation order establishes 8 PM before 8:05. The missed check itself and both later events fail the before condition. The cue is personal, with no causal claim.",
+      "policyChecksum": "c0f8c96b55df58bf8671c7edde1ef58ac2eab9077639ee05aa6a1002fd98f257",
+      "contentChecksum": "4023dd2488291099bb69cbe0ec24520fe5d419fbaefab85ac77a82cde15eda6f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-20-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_20",
+    "status": "approved",
+    "questionFingerprint": "f388e37e7e98d353f1cd274cba8b05b089c4679459f6c0403b9c745eac5bb044",
+    "solutionFingerprint": "a0a1d9a4e10378db51afed118b32869760bd31b1096e7dbf50ae25241ac5d08a",
+    "sourceFingerprint": "7ef3b57024c77bba40c9a399ed29a4ccc50de932a7d17dea58c6ff197c9f3e3b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_20",
+      "rationale": "The prior decisions are explicitly unexamined. The other three alternatives simply restate the net result or recollection.",
+      "policyChecksum": "5eab54f6a0531f0f7aba2bab51607354529bff6b43f7fe0a1a3bfe15fff77ec5",
+      "contentChecksum": "be66cbacd1931740b24a5a687c6a586f0411e759c95a97c96efb458bccae722c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-21-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_21",
+    "status": "approved",
+    "questionFingerprint": "28e1765ec56223469461b27103769623bbbcdfdca6b7dae93f3def2e091e9c03",
+    "solutionFingerprint": "e9aa31f714fac06dccba2c242d9f459e9efe53e7772b687cc3b81af8528f66f2",
+    "sourceFingerprint": "d4d5114944717f46d326c69523d95478fabeb2196dbd51c1883034e2867a4fea",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_21",
+      "rationale": "Two test cases with verified totals test the required skill. Elapsed time, session recall and balance checks do not supply either correct pot count.",
+      "policyChecksum": "053f61dc3fc2d7b9b9126198376bae62c8d9715bec1b3749a07282c022be7678",
+      "contentChecksum": "b4b4de57a38b1a540a3fa1ec5a7f58e263104f88aeaeb770349bb4b831129975",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-22-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_22",
+    "status": "approved",
+    "questionFingerprint": "faeb4fc34455ace67066679be9a3b858a9d14a06998261c32e0109212300697f",
+    "solutionFingerprint": "945967ce6479965223db77189f64d9315ec0105e1ca6e64a0fe349de0f2321ef",
+    "sourceFingerprint": "a05a9aa9e36d27471375efe35d410268c761255105db203364ae36e1ffccd6ea",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_22",
+      "rationale": "Only the selected comparison respects timing, measures errors and uses comparable tasks. Large wins, net chips and post-result mood do not answer the claim.",
+      "policyChecksum": "7285af36ccea5dcef246ede938f22c8ace86bb69ea29a38e876b273db2c032d1",
+      "contentChecksum": "32a3b721efdbc149900044a3f81a5971799138502fa345380cbd11c01249c1f3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-23-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_23",
+    "status": "approved",
+    "questionFingerprint": "73fb5dd9255a2d8ef9defa3723979da75f42a8b6be24cc837b54f7600a05b0e6",
+    "solutionFingerprint": "1e8905937c2dd135991e1f5b54c740961459f996cfc10c6857046d5d865608e5",
+    "sourceFingerprint": "ca97a786c0f136e836a3ba0b4a3e0077618d7dcf99c80253b1388f959b497326",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_23",
+      "rationale": "The selected statement names a controllable check. The other three make unsupported predictions about recovery, cards or an opponent.",
+      "policyChecksum": "b6088e4f73a3f677550e828b9bc17ba4b3f3aa44cdf8cdee90be269b0f423f24",
+      "contentChecksum": "e9b6b03967ee675e3f93b71f29ed73323fd5d354774796816446dee78e52ba8c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-24-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_24",
+    "status": "approved",
+    "questionFingerprint": "ec50abcafc57cd88231f72a03ba55e51ac927807e743890ea80294a5f603ee1f",
+    "solutionFingerprint": "ea1c542ea7f00c16926e7f00f8e7459b7cf385c9d15557354d395c6853ff73f4",
+    "sourceFingerprint": "2eb8a9344b2ab08c4c525fb620991bc6d2db005be55d93f2adb5840ad44a368e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_24",
+      "rationale": "Adding ten minutes to 8:54 gives 9:04. Six or nine minutes fall short and twenty minutes is later than the first permissible reassessment.",
+      "policyChecksum": "2d686cd16a79b11f3e656d8def15985a7d822423318c7cf17ea77a6fff3c2640",
+      "contentChecksum": "ff4d6950c75a32a3a7c1f9ce4e0a9a24d382c935a85205a8c7140237f83a6e3a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-25-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_25",
+    "status": "approved",
+    "questionFingerprint": "ae96d2788380a06851b66db2d87281db13f961c0161f8bad00e463c4e608c943",
+    "solutionFingerprint": "e597653059ce35e0662723024b20647abb054f852f217d144053d844e560c46b",
+    "sourceFingerprint": "f9e14c0d4d4038178b2e9124627c0d6d406fc9ab0bde8d279d0d856bfa4a172b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_25",
+      "rationale": "The first event precedes an omission at decision one. Three or two completed checks exclude a miss in the window, and four decisions exceed it.",
+      "policyChecksum": "d8378377ef6e002f2bb2661cccd44e9358bdb9868ddf44bb13065bba036fe80e",
+      "contentChecksum": "32015892825b1d3e244b96f3fab15e4eb6a762869b37e6ff2cc1eb81c88204fa",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-26-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_26",
+    "status": "approved",
+    "questionFingerprint": "21b0409c27e133badd82494d6d93f3607cc4f69e5ba034d28a417d3461182f70",
+    "solutionFingerprint": "4796913cf09d39d80b141e61f8f4575e07af2fed78832a313c39619befa60d6f",
+    "sourceFingerprint": "7aa6f55a8e2ad90f029dd4e98f29404f8f91f561cd182989ef626878b1832ed2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_26",
+      "rationale": "The explicit mistake concerns total versus increment. Runouts, opponent results and net session performance do not practice that distinction.",
+      "policyChecksum": "16f6338f22b803fb54dd3fcf02b9864dedf8349759dd27c9fa415029d98927f9",
+      "contentChecksum": "b9fa5ac2284b053d2b6c9014d9ba7da4fa36f2f2b8cf1b811a564d8eac5addf1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-27-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_27",
+    "status": "approved",
+    "questionFingerprint": "10e8543c7acc1ee0fcebaa5d122afaf336c738dc11d7d29cb33d57fc508c7a9b",
+    "solutionFingerprint": "62c01efb60ef6954b2236abeee60e63d3fdf4651d298896950223e5206e8bd54",
+    "sourceFingerprint": "5e5fe0eee6f7fb2e46049c05237236e6b6dabd5831209a79d73d7a8317b554bf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_27",
+      "rationale": "The ratio is 6/12. Neither a doubled error rate nor EV loss nor opponent recognition follows from a timing measurement.",
+      "policyChecksum": "6959ad0bd5c5045ce669ec8246b8b62e1aff959dcefa968293f02abfc47aded8",
+      "contentChecksum": "ac72750d007c082bda648a8741a94de2567fe9b353ef0f06f9bcd5443d41338b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-28-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_28",
+    "status": "approved",
+    "questionFingerprint": "e7310a5262e4a64c2c6e0ab14f8a34f56a8a5dd5b6d7b2031c4ddcb4eaa40ce9",
+    "solutionFingerprint": "816092ae5980d9d619892e884588c92f3e861dd907104c73e85c62211771404e",
+    "sourceFingerprint": "4d0389d36f78cb64047e5b7da12f9416576c1c56b5f26f6bef0156a3af5cb136",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_28",
+      "rationale": "The 7 PM rating precedes the 7:10 comment and is nonzero. Full attribution and inferred intent are unsupported, and a zero baseline contradicts the log.",
+      "policyChecksum": "45bf76e6ba210de47fc49b48d1c61ed3c7f22258942c579d77763c5d1114a22d",
+      "contentChecksum": "fb9ac1787a1ac8db77dabc5b7264c925b6e29e63a6dbde06658d0f6f2c6acf68",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-29-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_29",
+    "status": "approved",
+    "questionFingerprint": "0966a59439fb89d9d524767cd7c6f61c4f12e82dfe4bc02e3e367fa6723f6fa0",
+    "solutionFingerprint": "f888dadc0479ff4fc75e0391ed40fbe7fc7ba6d82e3117b416d4279ee75642da",
+    "sourceFingerprint": "cd898790b30029c2f00c64c782ca0d6fe2cf624c69b60e85b02b60818688a556",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_29",
+      "rationale": "The goal is timely use per warning. Session profitability, showdown frequency and departure order measure unrelated outcomes. The explanation avoids division by zero.",
+      "policyChecksum": "69a36041286df7a354c982fac71825af8c340d4d238b116ba785d3bf8a409d4d",
+      "contentChecksum": "6bf84017dd22bf49b1adee388e93727f08f1dfba1c3dce967d44ada84bb344f3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-3-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_3",
+    "status": "approved",
+    "questionFingerprint": "123142341cc352e3b4b99a302f98024505bd0e03f52650886abf6ed87158747e",
+    "solutionFingerprint": "b2d4c74803866bd5d4164ff9d290817e034adb752a994b631a271c8f0d81baaf",
+    "sourceFingerprint": "7e81464eb67d46195ede4f1767687be987f82345fac763fa2215a07a32863831",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_3",
+      "rationale": "Only the selected motive aims to hurt the same opponent. Seat availability, stack depth and scheduling are unrelated reasons to move tables.",
+      "policyChecksum": "ef1f1a2185028271b90f0d10e218d02c3c42cae06e4451b6f2f4371ba66ce919",
+      "contentChecksum": "6a05238cbb180f1da717a208948fc27c07cb4a0cdf37e6c593354580b7ebccee",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-4-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_4",
+    "status": "approved",
+    "questionFingerprint": "4a101bc5ba8b4036e0cc2b9ca6b1cd5954199e6bc762da8b3814a1e7bc2aee5a",
+    "solutionFingerprint": "a21a93d3000e615f9966426fbae14ca4286083edaf99208ecaffb61a47760483",
+    "sourceFingerprint": "374343725b2fe183baca0fd9516414b816dcb8411edc2d5dad229f52e793e203",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_4",
+      "rationale": "Reaching the stipulated threshold determines the planned stop. The rule says nothing about emotional response, causes of losses or time to recovery.",
+      "policyChecksum": "a5faadc4df3929d5dc17041847391dd8621f3390b8a170af5086e4411b8a247c",
+      "contentChecksum": "ebe201adb85f0890438e65017a4b4569242d5839cf9d8362a576c972335c9dc4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-5-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_5",
+    "status": "approved",
+    "questionFingerprint": "6153a3a4fbffbc620e6a3c31defbebb8ae3cc5635a9b32e0cad22e615b6f7248",
+    "solutionFingerprint": "add88a214cd876742996984ced539348dd38bb3570b0149c05ddfb9d8a441d73",
+    "sourceFingerprint": "ea387f491f489fa5320c16e913be52263f3e67b549cbe43207f377d4837befdf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_5",
+      "rationale": "The replay checks the specified capability. Past results, elapsed time and player presence do not test recall. No general psychological inference is required.",
+      "policyChecksum": "dc92e59903a145a2c622d33899c4d8de099ce9a31c557a96e431971b9a35b04d",
+      "contentChecksum": "8482b64f44b0f76d3713aac6328d6d0d689878a91ebfdcc60e612973a3653fc8",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-6-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_6",
+    "status": "approved",
+    "questionFingerprint": "23bffd595031e604a6a1e897238183e3e52868ca416970c0b1675b60b37e5c02",
+    "solutionFingerprint": "3b4221cf1c41bbf89b326c03cdda7e70e70b39432f2912db169471b9f4ea5296",
+    "sourceFingerprint": "10cc0be07e9e45e918bf15fe63b9bca3430c88f4ffe8312b48c1e8f860f28d39",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_6",
+      "rationale": "The observed change is opening outside the planned range and the recorded motive is recovery. A tighter table, different sizing and fewer hands conflict with or exceed the evidence.",
+      "policyChecksum": "54ef5372ee03ea9860a386538bb1b8d6c4f85d9fa848daaddcb8641bf0bba269",
+      "contentChecksum": "50e8384470b8f2dc64af254ab46046038b37b095a196163f5a1d6c4290871d04",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-7-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_7",
+    "status": "approved",
+    "questionFingerprint": "7dd814f703ba7fab2aaefbbb83f6895034447f49c1a2052e0c2af3b71f37314c",
+    "solutionFingerprint": "b27e7f8c457f461f60cff9c16d2a046acb5633fec52be33efc941a93658ca1cf",
+    "sourceFingerprint": "3850cdd5701fb7119d8d3a8366dd12234c234d29dffc766313f0441166306ec7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_7",
+      "rationale": "Logging the pause per eligible decision directly measures adherence. Outcome, pot size and later mood do not identify whether the pause occurred.",
+      "policyChecksum": "d1101d082832c7656c340dfbbeb009499cc6f92e7087521d56cc1429bde99702",
+      "contentChecksum": "2e90e61aa87b9f181cecc9de6e17a6c6111b2e44f3b897fe3d0d164464191580",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-8-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_8",
+    "status": "approved",
+    "questionFingerprint": "ddebc117f4dfcdda308ae2a078624cb1f6461a50fb544cd9eee26c29f384b55a",
+    "solutionFingerprint": "3d4968c34f1bd70d87be109b5030d5c320f20f0f15509201d79bd8cd5300e131",
+    "sourceFingerprint": "c5f2f0c39fd1bc875e9ccf8256e70e74f5c0492d49c340720088e09189786cb6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_8",
+      "rationale": "The selected thought asserts an earned right to the pot. Wanting notes, expressing frustration and arranging practice do not claim an entitlement.",
+      "policyChecksum": "dcec336d486ad62ce667ed2c60ece1b903ecc2a387c8fc213adec79fbd03dba6",
+      "contentChecksum": "3f811afb5cbebe62c34cd1ebecb7270c8dec412f7280d3653cc343a8c74b9e08",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-tilt-control-9-v1",
+    "gameId": "psy-001",
+    "questionId": "psych_psy-001_9",
+    "status": "approved",
+    "questionFingerprint": "4a2c534f7b78406d28e1fba4946c9ded4337f9007da979a231041bff7d759441",
+    "solutionFingerprint": "5423d48514a2fdd570ba4a7327f43e7ace77e8d48335b0a9b2ddaec0d070d675",
+    "sourceFingerprint": "750824780cf4c0e295eadcb1811c357920c2f02273a9f43c922263a7822887e1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:07:50.323Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-tilt-control.json#psych_psy-001_9",
+      "rationale": "Skipping a check is observable conduct in the decision process. The three alternatives name feelings without describing a changed action.",
+      "policyChecksum": "c14f2c52c784565d63c1bb5fb50a99deb6fd890be43c7d74622101d068f56066",
+      "contentChecksum": "8322712e3b18d65f6334a4315b74b2b7ae4d3ddcbf4d858d789026d7b912946b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-0-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_0_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "0649be84edb4ebea8f2b3a5dd9fd59ab3bba3e0e77bf3d4ec7f38ff72d4936bd",
+    "solutionFingerprint": "de345ef7909d9350a008bddb9afdbe6ccee8b486e6375d4fec5fa67abe9e9fac",
+    "sourceFingerprint": "5f735871b2845c12676d77e65bcd7c3a33f7c36464f5581978f8c371d84257c4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_0_combo_math_v3",
+      "rationale": "Kh and Kd leave only one king pair. Of six AK combinations only clubs match. Enumerating 1081 possible holdings leaves 10 matches. Only B gives this count.",
+      "policyChecksum": "9d3776d7c0c995e42db7b53c24c0c102a5e7a395461b5e3622cf3f23fd098b06",
+      "contentChecksum": "e29557dfb59ed1fe7c4bd457c7253920aa41c8d9c7b2f25a8e05cbbd89ab7f68",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-1-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_1_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "2884ac2c8139f6ce946a2998f4fca3f27cf4e6377261406cca872815a493810f",
+    "solutionFingerprint": "80e4e300802b16057e2870b6d06231a9c8ada42b7228cb53b3cefd2a0dfafc14",
+    "sourceFingerprint": "5cd348b5a4d812644b4628e0059b3fee5e91fc7476d1e73ed9afeb2fbaa4a432",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_1_combo_math_v3",
+      "rationale": "The two visible aces leave a single pair. Both surviving aces can make suited AK. Enumerating 1035 possible holdings leaves 9 matches. Only B gives this count.",
+      "policyChecksum": "26e779c860a9b87ebea60f0b5469307bfa5f8c77c62d59af07c30741474075b5",
+      "contentChecksum": "5579e6945b70fcad47b6721f309b240e64c03f882517c226ff9bab6315d97a4c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-2-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_2_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "f8527c5a82b9c553bbda2a5ea4dc6f566a015a382b9dd7f9027d9d2727d5a15b",
+    "solutionFingerprint": "63a74855d2c360dd322c67a99a292ce8d557c65da785b1de2f5f6711d015820e",
+    "sourceFingerprint": "1701cc6103b465d1fce7c7c144108ad4332f92170321e8d526ede20c46b4400c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_2_combo_math_v3",
+      "rationale": "Two queens leave one QQ. Jh removes the heart JTs while three suits remain. Enumerating 990 possible holdings leaves 10 matches. Only D gives this count.",
+      "policyChecksum": "44bccf36a826677c63faaf0272f9fdb7c9ab1a39aac90d40965ca8c9308e11fa",
+      "contentChecksum": "5303252b71d8b557250f9e252e0629847ecdc70799952972b3c310fdee1010d2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-3-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_3_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "fcf6d43afe0fd9bc1d8766c596a77725b82adee00045df88fbc3bd7fd52ea56c",
+    "solutionFingerprint": "aebd369f7dc0394b67c512575ac23563d39615b75af6ce2eb7ccab08a98aaea6",
+    "sourceFingerprint": "a037a207842ac74700ad3bca835c34f208efeff2464bd88ccb46b2ad1c4bd667",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_3_combo_math_v3",
+      "rationale": "Only hearts can still make JTs. Five of the six remaining JT combinations are offsuit. Enumerating 1081 possible holdings leaves 13 matches. Only B gives this count.",
+      "policyChecksum": "c3f64bc2c5a2ed5417e95ec89b6cd8d7e90a440321a090be637dac0f46eb5320",
+      "contentChecksum": "0b125c0a64812414d9d8ccc467e124e6d0956d52c1452747b9b6d910937770c8",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-4-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_4_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1e33f6cf34af85ad15fabfa2d2f703e8b9acb0f82d421d8e88442fdc7757c809",
+    "solutionFingerprint": "99f176701017c1befd7fc8deb4851de76253bd005c148e5036f97b558e2f3a86",
+    "sourceFingerprint": "2f48f5822edb836a051253c7fe42fb0bbd97f8916b43464e115df07dcde1015b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_4_combo_math_v3",
+      "rationale": "Ad and Qd remove the same suit. Nine AQ combinations less three suited gives six offsuit. Enumerating 1035 possible holdings leaves 18 matches. Only D gives this count.",
+      "policyChecksum": "864e23b1bf937a815e083c6e3227ddb65beca25483ddc14ec88570ffcab82294",
+      "contentChecksum": "405b3200555c13579810124543f42db1d4b98f31e965bf76e6b136bd9d9f2f54",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-5-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_5_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6e1c6618194e79ae544ff9301d8b349969ae97a28a96ea5b7463c33c84457df5",
+    "solutionFingerprint": "f503e379a6a68159e53f783571f2992a0f95f4339c7571ee5e0d171e64806568",
+    "sourceFingerprint": "004770c6a84142c94b5ff546908acef31d2f37b0f221674e64ea9dcee2f551f0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_5_combo_math_v3",
+      "rationale": "The exposed eights do not block either suited connector. Three pair classes each contribute three. Enumerating 990 possible holdings leaves 17 matches. Only B gives this count.",
+      "policyChecksum": "28c9305155814896974a5f1969ef04454c39ef9406a009a9c78a824af24d6ed7",
+      "contentChecksum": "bad924c447fa16f681870af15f449288ef8cb83d3829c7cf098eef26d254ba70",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-6-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_6_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "be801918f130b5f476e623e1f2e615084c87bb7bdb02403b1afe2df128ef0b60",
+    "solutionFingerprint": "93f22c2da5aa8b32d1c50450700c56f23aad9b2ced48a4cd7f3b6a3f9a04733e",
+    "sourceFingerprint": "0b331b3a08ba1d89437bbba7209ea7e371b3e5b6917f8db93b8d97d6b89f022b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_6_combo_math_v3",
+      "rationale": "With clubs, hearts and spades each blocking QJs, only diamonds survive for QJs. Enumerating 1081 possible holdings leaves 10 matches. Only C gives this count.",
+      "policyChecksum": "4982ae7e0ec0f1a413a32937d29b41fb2f37b1e736677d0adff7c2bb6c568b2d",
+      "contentChecksum": "8eebeb4c59025886e93aebedfc9abd01bd1c1989a268304589155afabd347644",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-7-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_7_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "9ca5ea498b8417e9a0d9b393feeb83436d716ef0d0931b2c747c04cc96e4ea82",
+    "solutionFingerprint": "26de0e3aa561aae665f079e255848a014b1e29de8220ddca5a5ed75c39f6bdcf",
+    "sourceFingerprint": "8fc25063e1f9cc9709bb734bbd1f42dae45887c0758e7d3e32fa00615308c334",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_7_combo_math_v3",
+      "rationale": "The heart blockers overlap for A9s. Hearts and clubs separately block K9s. Enumerating 1035 possible holdings leaves 14 matches. Only A gives this count.",
+      "policyChecksum": "738df462b953ebe782e378a840366bde575b8de97a99190e86ee816012c8ff37",
+      "contentChecksum": "2e41364a6db0304746c39e228c34d11528cadd19e153078f413f53c8403828b3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-8-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_8_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "d739f49b696ae60387eb812d4d38cbcf967abffd962e2bb33630f6694a2f28db",
+    "solutionFingerprint": "2ac139591f96e9ba6e2f13c8644ed73680f3529539be3ab0a45d7dfb1a7b6ecd",
+    "sourceFingerprint": "b50b0379ded9dd22e79f8511ac73d6ade55fd747b51e95c4efb85da16f6ca717",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_8_combo_math_v3",
+      "rationale": "The two eights leave one pair. Clubs block T7s and spades block 97s. Enumerating 1081 possible holdings leaves 13 matches. Only A gives this count.",
+      "policyChecksum": "605ef2baaccaab6a73e66cb951ccdd9bcab054a5219bd73cf5c09d212e6bb3ea",
+      "contentChecksum": "a7d84f9a309702127335c7ca12437f9aef4ff391c3beac3279c3397fe8f1d476",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-9-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_9_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a3b61f3db7d4052187d864f6970356e2a96a74bb72dcaf3e1e791d8f3d048afc",
+    "solutionFingerprint": "2ae89b85535f3c8ce70dfeb2208a43c60af1c19ac3c05a4cccb536593387bda6",
+    "sourceFingerprint": "9ff27ccc5bbfe4ab1c6a9155ef57eaf280aa8071675e8eab4e1317f7c3f9359b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_9_combo_math_v3",
+      "rationale": "Two aces and two jacks remain. Spades supply the sole suited AJ of four combinations. Enumerating 1035 possible holdings leaves 9 matches. Only A gives this count.",
+      "policyChecksum": "d6a38245d54075509bf70a37e40bcb5cf698fd52849e2daab84b9401450f74ea",
+      "contentChecksum": "c9409e49fd286ee066de857f704ee71d578110ccba4451d503d6cbbe7f1ded2a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-10-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_10_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "35874c982662eb006acb10252920647a1a01d4f99baf02c67c34ffe7b274de6b",
+    "solutionFingerprint": "a24e7d6aef9388fa3221e15b6bc2193325c8e30794baaded71d5ef93515de4b1",
+    "sourceFingerprint": "8b209d7f57f06ff640057194a441f3d4d484748d7ea9dd779c9c2370732d75d0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_10_combo_math_v3",
+      "rationale": "Only clubs survive for AKs. Spades and hearts block AQs, leaving two suits. Enumerating 1081 possible holdings leaves 7 matches. Only B gives this count.",
+      "policyChecksum": "cbbdd8ddfb265b315b18558d58aded6fb9e2bdfe081c0fbcfbaee1a0377b6262",
+      "contentChecksum": "6a8b38b0b72a53d7a5dcfba655e6edc90f56aa3c9897df54426bd6cb9b91cf96",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-11-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_11_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "dc8a7a5daeeb4e737d0b2b31811978b49c72399965c20688f7275ef0dc388f56",
+    "solutionFingerprint": "59ea38dfdf574e4134127cb1ae5de996c664376bc04836a923f8959ba8f41077",
+    "sourceFingerprint": "60930ed9c3898abfcdee48fe458cc3423e9bcf9132f76354a0ddea5e735c82e5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_11_combo_math_v3",
+      "rationale": "Only hearts and diamonds survive for each ace-high suited class. KK contributes three. Enumerating 1035 possible holdings leaves 8 matches. Only B gives this count.",
+      "policyChecksum": "eee62f966517b7eba9b881ee01d6d8bf7c3cb9cb400bbec8d7d7d1b478b1c7b6",
+      "contentChecksum": "e041dcdab3172b8c69893d77578ca4ed1e8278056acf49abaf0a7cb0219effcb",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-12-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_12_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1addb5d2d367b84f1e7a4a31a18f3cca0e92d1d86f15254153aeae7e2397c732",
+    "solutionFingerprint": "820abc71c34b2dbb09ac336611abbe484c5bd6c5b8c305cab80fe054a9971238",
+    "sourceFingerprint": "b39f2def70b0f224484fec5e8039a79cc377147495af4a3764bffa6be29d0450",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_12_combo_math_v3",
+      "rationale": "Ks takes one AKs away. Two different queens block two AQs while all six AA remain. Enumerating 990 possible holdings leaves 14 matches. Only C gives this count.",
+      "policyChecksum": "954571f5217265c05913904e12acf2d0586e27a07490469e79a9fb668af680df",
+      "contentChecksum": "4158e8f23b0c1fdba3e70acc770c91343a582357d7cde926ab834b66605da988",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-13-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_13_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "83ea52a344f4d89d6534bfc9f949298bb7a5635e7a5093e92fa9ae59ae66edbc",
+    "solutionFingerprint": "1b6a3e9698cfce70d30a49a9938404f0f73be6ca08d1c88f07433a1fa2105520",
+    "sourceFingerprint": "86ff743839c0c8ac000f4634fe08f8dfd9a4f67c2d4c1c1021ed912fa54c9984",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_13_combo_math_v3",
+      "rationale": "No ace, king or queen is exposed. Both pairs and both suited classes retain full counts. Enumerating 1081 possible holdings leaves 20 matches. Only C gives this count.",
+      "policyChecksum": "d118a55e6975c721ea6d4500ce3e15890fc2e3d64066d107e49f5061f145cfa5",
+      "contentChecksum": "43b90c0785e0b618290a7d796f222d224fc225498f9fb38ca939da0e33d78de0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-14-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_14_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "0c35f5cb7eb5eadd249c2566ecda269536218e36cf97e220ac185b40a23c5a73",
+    "solutionFingerprint": "4ac23239c8a804f169d38618d7e64af763659bc0238f35b3d2c5ce21187bcc2a",
+    "sourceFingerprint": "b2006720712bc052071b25bdeb0e1a67359138cb19504c3aa8190eb979dd5ceb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_14_combo_math_v3",
+      "rationale": "Every relevant blocker is a diamond. Both pair classes and both suited classes retain three each. Enumerating 1035 possible holdings leaves 12 matches. Only A gives this count.",
+      "policyChecksum": "8d68799d6ab501959329c26324ac80626ae67647dfdf8efdc984650d728288cc",
+      "contentChecksum": "2b252284c937a14ae64c6eb6d03512c1e83b9d5d36f6116e6c31af3d716e3303",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-15-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_15_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "3ad7d479b55ded020f27fe384f069604d554b0b8b4aab7a778bb2141d1b05fc3",
+    "solutionFingerprint": "1a535ac088c5e41d989d994386ae255cb4ea71d6d72aaf9c06870a58110b7f1d",
+    "sourceFingerprint": "a090f7fc9628dd21b4e95ca04ae4930d93ec0d00270ec94c17698497d45463a6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_15_combo_math_v3",
+      "rationale": "As is the only blocker to these classes. KK remains intact and all others contribute three. Enumerating 990 possible holdings leaves 15 matches. Only D gives this count.",
+      "policyChecksum": "2ebc250d06783b2c82324a240aa33c1bb0650a58ca2551b5fa0af7faa6b5f6dc",
+      "contentChecksum": "65b044ed9cf7cb45c02a41ca18bd1079f1ddf4d170dbe694661fe846486db461",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-16-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_16_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1c636fd31c85c954ebb87a94bfbb8e84dea76e36753f6083c00a5e6d6dcd4853",
+    "solutionFingerprint": "cb6a6a45b601389018641bd9fc9e3ade345e51e883e7ccd12cbc6758021fde77",
+    "sourceFingerprint": "0dc14ec6b9df6aabd512adc7638c5cd8eb7cee8e76138b77bc5e33c0db26e374",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_16_combo_math_v3",
+      "rationale": "Ks and Qc block different classes. AA is intact and both suited classes have three combinations. Enumerating 1081 possible holdings leaves 15 matches. Only A gives this count.",
+      "policyChecksum": "5806cc3065bfbb67bd233083819304e8ea6e4b1aeb857088e04d287bb5ba7247",
+      "contentChecksum": "96435160269573de5e6d925558e2171b9e6cf9ac951ff3790ad3f2802680171b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-17-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_17_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "75cdd62317bc78a36e3d06c90b717bdc101a0af3100d4e95311e4ecbe032b9c0",
+    "solutionFingerprint": "412851e5d3d8e7906d1da6eb5f0a20a0ba1cac5b014f9669ffe8aab8bb1dace1",
+    "sourceFingerprint": "6e96357c3209f3bfd15de821cf7893a8fb9128f86b32703335999f28b38ad30c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_17_combo_math_v3",
+      "rationale": "Ah and Kc leave only diamonds and spades for AKs. AQs also keeps clubs. Enumerating 1035 possible holdings leaves 11 matches. Only A gives this count.",
+      "policyChecksum": "d7482146b247321df2345277259d9289541d274beff3490a2c27b5e80a1e16a3",
+      "contentChecksum": "96dacab3eadfc62a31091ba0e59423ee9d211b21f9f4678bd0b6fe23d8a7fedd",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-18-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_18_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "36ccbeecc443b66293f799c6f76356bf2f72418b7084ce1900a814c76353fa2e",
+    "solutionFingerprint": "97d8f96430d063c650831d99d51fa687268ee28e1af0fc98040bbb3e05ba9551",
+    "sourceFingerprint": "df768137708582627b65a8d2d0e9f29322e70a10af2d84c1532dde9dd60213a5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_18_combo_math_v3",
+      "rationale": "No target rank is dealt. Six combinations per pocket pair and four per suited class remain. Enumerating 1081 possible holdings leaves 20 matches. Only C gives this count.",
+      "policyChecksum": "d34f46b7fcb319bb4ad3d905ad5317c52c503f52081ac37f7f27cfadb81901d3",
+      "contentChecksum": "01effb7811c3c34e14558a08f44477c639761d9cfccc66a9d45d1a9b0d5d0fa0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-19-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_19_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "4665ae6852b6993a11595625e5373a4087c5e27750c04ecf2b78901983ebbb78",
+    "solutionFingerprint": "80b9d4af1704f74305a13aa9581548109f4079f4926c1fe3bea53dfe9bcc1036",
+    "sourceFingerprint": "d9fb2ac569bebfdd6e4f86da17d4217ff910a1ea4fabdde1052406c0432a54d9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_19_combo_math_v3",
+      "rationale": "Clubs and diamonds remove two aces. The remaining two aces form one pair and two of each suited class. Enumerating 1035 possible holdings leaves 11 matches. Only C gives this count.",
+      "policyChecksum": "b96d00abedefa684a76f4cd257f39e2f6cfe3650e242929e9024bde7c6eeec85",
+      "contentChecksum": "557e318d67290b3000270e02870dc0d65dba1089a1879029a1a7b8c38cbc14b0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-20-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_20_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "4f128ad985fa13eda8df9926b6e92be98c0a09a012d84f06cf1157cbe15fc854",
+    "solutionFingerprint": "8d3fe393ae2a9878ef151f39a42b2523c91ec6df69cceea11172449757fa39ee",
+    "sourceFingerprint": "20f363feb348341121266c1722f3a7704952397d6e8c4ae032dbf9ff464247db",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_20_combo_math_v3",
+      "rationale": "Three aces times three queens give nine AQ. Only clubs and diamonds match, leaving seven offsuit. Enumerating 1081 possible holdings leaves 18 matches. Only B gives this count.",
+      "policyChecksum": "66ea7117fdf03faa135814910774ea8dac0049ce649188a24586208b73f39f4c",
+      "contentChecksum": "dc2a39f706400566d4119f691452faf789663dce128a9b8bc005d2611561233a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-21-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_21_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "17c0971f0bae3bbeefc851822b3fb370b80db9bd38a1a1fc63a64d6fb0bb5553",
+    "solutionFingerprint": "c554e75311918ab0e5c5e54e3cb7dd58e1de66bb36db43afcc9461f7827542e5",
+    "sourceFingerprint": "8353c93fc2719ea32e7ba11499ec44848be08b461481bdf1f030857bfdcfd624",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_21_combo_math_v3",
+      "rationale": "Two remaining aces each have three offsuit queens. Kc removes just the club KQs. Enumerating 1035 possible holdings leaves 18 matches. Only A gives this count.",
+      "policyChecksum": "d2448ca0dce527e99d73b9850ebfc31142a53e18bcae43cd91c3f4e78bc98118",
+      "contentChecksum": "eb6e1460e8a756a80756fb0849fc5664d93261044022be5a1f1501da2db4f756",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-22-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_22_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a503e278b00487a789655bb1ab0c240873b4b4b3851863283580026a624ab2d3",
+    "solutionFingerprint": "2513c851ccdcfe628ae1e2cf5aff4f3904a6ae1c0f9cc126e8179237f1d5caff",
+    "sourceFingerprint": "7e20c62f0f7e8fa8234b84a5626a8a10b158623f914a633d2696051cea3d8c09",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_22_combo_math_v3",
+      "rationale": "Only clubs remain for KQs. Two queens leave one pair and six offsuit AQ combinations. Enumerating 990 possible holdings leaves 11 matches. Only C gives this count.",
+      "policyChecksum": "bf8987b46fd9ccaf1e0fc8595f6fb8beb51c182c61397a05933273a2ffe10d71",
+      "contentChecksum": "095d66a110a90bc8ccd82f123d54c7fa022dfbab2e1d9bfb9e5fda114d1dd4aa",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-23-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_23_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "739021d386123f373c036d36125bd4f33454c4870e0600abc7c36458ed50f97f",
+    "solutionFingerprint": "015a854bbd29bc9469932c768a771c1d2161b654d6bfdd5ced0cec9751d64be2",
+    "sourceFingerprint": "95ace429a4e1cbdd3f277cab0efde118f6241563c7210ba4a99587417eeb244d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_23_combo_math_v3",
+      "rationale": "Jc alone blocks the target classes. JJ drops to three while AQo retains twelve. Enumerating 1081 possible holdings leaves 25 matches. Only D gives this count.",
+      "policyChecksum": "ed92c7fcad30e14a5194bffd6231dcee369a3def6b2a2decf9428ddd01c9014b",
+      "contentChecksum": "ce90a7e89c2f39bd7df40b8c5986c79257414a839b38f0b2542ce1d7f7ae9c4b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-24-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_24_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "1ff570869c4142d9ff9cc657affe0fe44e716aae20b208f64cc6023c056d6feb",
+    "solutionFingerprint": "6f764efb168a94d177792f20acb3c77a27ced4af15c3827d0feeffe211f6b53a",
+    "sourceFingerprint": "6e03a008008aa2d33a75e6e2984384c197b670b05b04cf2d111302e1a820778e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_24_combo_math_v3",
+      "rationale": "The same diamond suit is blocked on both AQ ranks. Three matching suits leave six offsuit. Enumerating 1035 possible holdings leaves 18 matches. Only D gives this count.",
+      "policyChecksum": "1f0381a742161489962e2ad9e790e5465d17509c182c664458e0c1cf26c65a71",
+      "contentChecksum": "2590d93efa1860175f4c4b6c0abbe97d34704b6025817a1c459dbd2deae7d21f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-25-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_25_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "717165d55b84db519acadbb45db812615b7055d6a5e7073e561002a69ea98a67",
+    "solutionFingerprint": "81a8ee1cff8258fea698b7d4a6b6eea19a0ead272f7593d3d3a2f1ea355fe668",
+    "sourceFingerprint": "9392425f358d8f6e62cf6b42438edd08dc87b69f580cae375c89e8fe52c3cb1a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_25_combo_math_v3",
+      "rationale": "As reduces AQo by three. Neither target pair nor the suited king-queen class is blocked. Enumerating 990 possible holdings leaves 25 matches. Only D gives this count.",
+      "policyChecksum": "fbbaa69ee7104a6eb89bd502267dfc38ceeb9562093410734902354d3a8fed6a",
+      "contentChecksum": "63393a6eedd56c24f49a3445ed5f0a118c9000659e87b28d889eae76f8afabea",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-26-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_26_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "51164c8f364b0269bc98444904e622a604cab99a3baae43d7d3757cd57ed99db",
+    "solutionFingerprint": "6f1dc9981b354acdcafc8b5cac16067573d266ebaf7f140eb0567ecd82c8f73a",
+    "sourceFingerprint": "39b25ec27f586071dc7793c4630104b86e6ce1ccf208bcab9d9e60a329c8f721",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_26_combo_math_v3",
+      "rationale": "Only two jacks remain for JJ. Ks and Qc leave hearts and diamonds for KQs. Enumerating 1081 possible holdings leaves 15 matches. Only A gives this count.",
+      "policyChecksum": "aad78774e4ab6f1379ade003c5458f7da4c44f82d80add7eb8153f7a122046cc",
+      "contentChecksum": "5b8fccc599fd1b586bb6bf55bcc6b4b8bd5fb0fdf3704ae5c36019ef539a1129",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-27-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_27_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "a4456b64a48208e067641a91fe818345389c2185b2e02322e55116ba9d4e156f",
+    "solutionFingerprint": "a0d2b2f342d8c7a149aead2d93e23e94981c5402a4441822d745c4a083e15523",
+    "sourceFingerprint": "c0ea24e05041828973fe667004c85e879e80433a2a9b66c6255088dba8bec6ae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_27_combo_math_v3",
+      "rationale": "Ah removes three AQo combinations. Kc removes one KQs. Both pairs are intact. Enumerating 1035 possible holdings leaves 24 matches. Only C gives this count.",
+      "policyChecksum": "ca21133ced239ff089cd943a0f1bf1874a0e8444f6d4f179f366f07feb9ae6af",
+      "contentChecksum": "65cafb5d0664a08c2a7fcd8233749e2b9d1282a8a8fef0abdf77aa0b51e5c890",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-28-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_28_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "c1e85e82dcc429aa22a3985e24072cbd1aea1f7fa192e6cf1537dce97f682ab3",
+    "solutionFingerprint": "303ecef50a093368434dd98ff5c25ed2019183172ddf26c3ed7bc463066b8690",
+    "sourceFingerprint": "518e52ef46a7f6aa45bd4b434b82a5d2959b9857952bfb28b300be86a38c7c22",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_28_combo_math_v3",
+      "rationale": "No relevant blockers are present. Both pairs, all twelve offsuit AQ and all four KQs remain. Enumerating 1081 possible holdings leaves 28 matches. Only C gives this count.",
+      "policyChecksum": "362eda309da266d6ce6ea4ad52a8ae95b64a87ca317064b41d7207bc976b7566",
+      "contentChecksum": "d9b8ec702a64dfcce3a4516bcd94a4003490a5e6e57bb778feb0b78b18080668",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-29-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_29_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "70ec66c7ef59677f1e01dd2eeffeb97c247716e26eb1f3e27001aeb35ed861ea",
+    "solutionFingerprint": "947b8aac81aca71b21aa6c24e8cf73bd7e2b8f1a6dfd7089ca45445070f974ae",
+    "sourceFingerprint": "1af2c13f13e51dfd336ab9f60ab046a299a962760702facba88f4e77ccf6d53f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_29_combo_math_v3",
+      "rationale": "Two exposed jacks leave one pair and the two remaining aces each allow three offsuit queens. Enumerating 1035 possible holdings leaves 17 matches. Only C gives this count.",
+      "policyChecksum": "1f1c115b48d1a95b92f8d5efc6c1c870e678802c153bc59de3d4e02fbb1f11fb",
+      "contentChecksum": "fb8da049c5281c01ab78191518753b85b98b527888d5dd32fdabc60bc4897969",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-30-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_30_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "4458263116566ee35788d6dfad847a0f6c280397a0c984cf4f8dbd8fb3daf05b",
+    "solutionFingerprint": "402ab05a350291afe2e3882c2ec6a34bd98fb9b8edf1b242e017c899318b2a9b",
+    "sourceFingerprint": "d63d867aeee52ad406c444984215167e74d56202b4134d935315d08d878721f6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_30_combo_math_v3",
+      "rationale": "No ten, nine or jack is exposed. Both pairs and both suited classes retain every combination. Enumerating 1081 possible holdings leaves 20 matches. Only D gives this count.",
+      "policyChecksum": "aef964f50eddc687224c723a34809f6f2d837c99a16ae0faa9037af623807b43",
+      "contentChecksum": "6faa874f95cfba5f28be4b3457d673da9c09f3ff4998591135645694807b7f80",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-31-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_31_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "e7aa861cc985c0181bf9ccb126912d063523d1aca60aa69b7008bb28ed347b8b",
+    "solutionFingerprint": "4b06adaab29c702949c53bd06474824c366327bf19ea0725f029fd5094ed76d4",
+    "sourceFingerprint": "042eea6432c2a3add69ac85f31874ba6c28988864e1e414b19b701ce1b0c1529",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_31_combo_math_v3",
+      "rationale": "Jd removes one suited JT. The nine and ten ranks are completely available. Enumerating 1035 possible holdings leaves 19 matches. Only C gives this count.",
+      "policyChecksum": "c46fead4945e1b57a77e02139c7bdb494eefd39c9e943406ee56570b5c0fd85e",
+      "contentChecksum": "711164cf14e32c6f067b36e84eda4efc36c0da78f7a18a0a291d80524a10b096",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-32-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_32_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "8e12f1cc7c088739198bc39a433802e0044020ddd93025b475a7536b3bae3c30",
+    "solutionFingerprint": "d1f2a8607698c54d367e2b0c8d5a1fcf58bfc1cf2dd38c2e2333a57d079e7160",
+    "sourceFingerprint": "2c6c1e61e6420691b799794c71783c48d6ef3c9caab5f61184dd74ce17a18c6f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_32_combo_math_v3",
+      "rationale": "Jh blocks one suited JT and 9s blocks one suited T9. Three nines remain for three pairs. Enumerating 990 possible holdings leaves 15 matches. Only D gives this count.",
+      "policyChecksum": "3d6d78d1d7041d39c650e36d5ad528490395ec4836d0950f1859dd359c87c823",
+      "contentChecksum": "66d693f644b6904e9b62aa4c71f105ee4fd84a1c1c166722579287f7f53996ef",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-33-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_33_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "574a48362b185edfeafd404fc81af3d1ea6d9b14cebb407ffc47ac8b73a482bb",
+    "solutionFingerprint": "fb0cc2c17081ee35f7bfb0623e504e45eb8fdee0fdf1345a4957c201ad924541",
+    "sourceFingerprint": "223461539395e38afb2938601d7ef5ca0893764f68f8d4c018c1f7c3e5c9c310",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_33_combo_math_v3",
+      "rationale": "The only JTs is hearts. T9s survives in clubs and hearts because spade blockers overlap. Enumerating 1081 possible holdings leaves 7 matches. Only A gives this count.",
+      "policyChecksum": "cce17bfaf991fceb4af4fcf190d24692ef53bbe2f7639c135700fb6780ef825c",
+      "contentChecksum": "d773af083538789b16aedfca6be8eb65cacf3239b1c0d1c94ecf4fac9b7e6497",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-34-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_34_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "57619c8f7725cb6128eebe8601c0a6390eb37e2d53510475843c7f7647482a30",
+    "solutionFingerprint": "7383296c25c2574b14237a22824a328e6fae8253815eb3595811149807b0b68a",
+    "sourceFingerprint": "57319cd254ec53dd0c5eca3ac9dd8ef75ae8b587644afe825720023e6e54c6e7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_34_combo_math_v3",
+      "rationale": "Td removes three TT pairs and one from each suited class. All six 99 survive. Enumerating 1035 possible holdings leaves 15 matches. Only C gives this count.",
+      "policyChecksum": "8f9f15c64502916813f9ad9603a447ea62136da175259e18f0d7b043f2295c15",
+      "contentChecksum": "de0b48e1abfcdb65a1371bca015e0feb1e35ee41f5016a4a0fa3c7d146eb233f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-35-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_35_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "511c14d1e92886ead13f19a566dd759ff997cc165e254eeadf516b2b80a6ac61",
+    "solutionFingerprint": "477fd3efe67d722020bed6c1a79309e9e9e275dcec6ba4792216e2d6c59d8036",
+    "sourceFingerprint": "a4229e3b6c102bae9e58f8fa277d20fd9f688b7607371ff997cf12f6a2df2e75",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_35_combo_math_v3",
+      "rationale": "None of the seven exposed cards removes a jack, ten or nine. Both suited classes retain four. Enumerating 990 possible holdings leaves 20 matches. Only B gives this count.",
+      "policyChecksum": "68050cca09add8cc670ff26e113cf32571c1bd955476136bccc6f822c358e517",
+      "contentChecksum": "738acdf9e7858d3ab8e3b8b35b1b82105048c2253aa7de0885ecd28c608376fe",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-36-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_36_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "c059d58d7a9c40bf5633c6d3dd6a4c2a07682cb3f18066d9028005fdecfc4025",
+    "solutionFingerprint": "85cbb9ffa3d0403a721ca330a709533f60901ffdfcc5b5f3f09c6c4377bd8ec4",
+    "sourceFingerprint": "a4c98910f36c6bd9c97fb80f32edf5f0c98a52fc3fe446eb635615e4a9891faa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_36_combo_math_v3",
+      "rationale": "Js and Jh leave clubs and diamonds for JTs. Neither pair nor T9s loses a combination. Enumerating 1081 possible holdings leaves 18 matches. Only C gives this count.",
+      "policyChecksum": "ecc23cf0e6165cf613a22e6686ca384c75b0b7899f7f1376cd40783073a41477",
+      "contentChecksum": "d853fa8ca6c925a3b86098db3b3973ee27835267dc031c8d0b28b652dda819e2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-37-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_37_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "7d66b3bff1c32a39c57c38e3da9addbc7ff0c3c65aeb00ecc67415d34a06eee0",
+    "solutionFingerprint": "111967b48d03706680b3309de2f56f9c8ee0d5e569e29966b9d72a6003d8f317",
+    "sourceFingerprint": "02d575023fbde9cb7662e05232c11156715fd79d77a204e8068412d6173f27df",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_37_combo_math_v3",
+      "rationale": "The lone 9h cuts 99 to three combinations and T9s to three without blocking JTs. Enumerating 1035 possible holdings leaves 16 matches. Only A gives this count.",
+      "policyChecksum": "6b7257619e103904a5179e57870b83e422a737eb231352e61f26f71486b2b54c",
+      "contentChecksum": "18ff834f27610f84d4c023d7f4675e6c2a2c58ebcd176f02c1d1a8053e5609ef",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-38-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_38_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "5c95394985f8c49fff3c195da412e9946e3a3e2cc7ee729933d899bb2d5aa496",
+    "solutionFingerprint": "d4c0a9c5812cba7f3e5dcd73a754d3b779d8c99adcb38a7d614f1910f131b2fa",
+    "sourceFingerprint": "4e54d4f7e69bc40542085ac56be1a111deb05cdd5df2a0147951eb7a14a70285",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_38_combo_math_v3",
+      "rationale": "Tc and 9s remove different T9s suits. Three pairs remain for each blocked rank. Enumerating 1081 possible holdings leaves 11 matches. Only D gives this count.",
+      "policyChecksum": "f9b7079b1195e7ba3028b93ad9315da10464fc44734440ded98b2630556ca366",
+      "contentChecksum": "22ccd5874bfbdf5b12ec235af39b49a4218168b4be6bca0d9e05191f4fab7d59",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-39-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_39_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "45666197206888cea2cb2b1507fe47b98bb7336595812c81b85b24c5140d742c",
+    "solutionFingerprint": "11d94a8b376932c92637a5e8a461717f154cd73ce49f4e1b46ea244347b04b4f",
+    "sourceFingerprint": "43209f794dd5d3f8b856601de995ce810e55217e248156e57d92cc91b8c1e639",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_39_combo_math_v3",
+      "rationale": "Td and Jd block the same JTs suit while Jh blocks another. Three suited T9 remain. Enumerating 1035 possible holdings leaves 14 matches. Only C gives this count.",
+      "policyChecksum": "7cce5e04e42bec02e53296590c4dedd3a121556528d4543ea1ce2a96ebd5310e",
+      "contentChecksum": "b9a0e26d7e500efeebc2d762e168ae4b4367eabbe45940c863ebc490d5a93cda",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-40-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_40_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "001979bc7ce40c8ca4bd4f797be7c52816dc06257e1843fff38a77f555bb0aac",
+    "solutionFingerprint": "7a9521560542d6233148ca1f6b2977edd0185d5e1787d1800e437bdc5a8b4103",
+    "sourceFingerprint": "5f0fd6af1a29fb898dd8be5eb53be3135a551599e23b99f62477908dec7751db",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_40_combo_math_v3",
+      "rationale": "Two kings remain and four jacks are free. Two of eight KJ combinations are suited. Enumerating 1081 possible holdings leaves 15 matches. Only B gives this count.",
+      "policyChecksum": "7b8352fc78b7c8dfe3ba5b6f97927b5c62b795f3ba1c9527b2d897711c6a2fbc",
+      "contentChecksum": "a8d251a13cd4d149b561270f99c16fc964c3b2bfc6de725952cbfd2edb7f2a3e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-41-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_41_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "038e36e02828b0e462950e284ec77a688a73d2cd07e75f6ab1e6795f888a1fb5",
+    "solutionFingerprint": "135e19d36766807b2eda23aa654a406a5f6c7bcc6440df6c0056aa0af50cbccf",
+    "sourceFingerprint": "317a8f31319182810b7174ca13a105ad988f58a37664480f4088b5797177e1db",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_41_combo_math_v3",
+      "rationale": "Kc and Jd leave nine KJ combinations. Only hearts and spades match, leaving seven offsuit. Enumerating 1035 possible holdings leaves 18 matches. Only D gives this count.",
+      "policyChecksum": "612479d215deed9d21e8db9c4b1c9d441f3cbb8afe6f7103264737b0ee93f7a7",
+      "contentChecksum": "4e830fab13c42a40ff9f56fbb3114eec92f1bc91c9338f8ec2afbd8f737f31e1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-42-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_42_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "fb6ed4fab3dd1d7ca364c91531a2f1e5d999eada95f16ed4a433369cc1ecf682",
+    "solutionFingerprint": "a1e0fd4648c83e2033a64e13b0ae24d94043e562daf101c58c3edf9f9b730520",
+    "sourceFingerprint": "775326d99ebe5983034b43450cae9c9c38d80d190da1701d0516dfab56472fbe",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_42_combo_math_v3",
+      "rationale": "Ks and Jh leave diamonds and clubs for KJs. The other seven of nine KJ combinations are offsuit. Enumerating 990 possible holdings leaves 18 matches. Only D gives this count.",
+      "policyChecksum": "13a58e922fb7007dfe5484d90b2f4bde0a8ff741bca2126e93f14c2ded190d28",
+      "contentChecksum": "bf6267c6c75d94edb1fe7403b17b23e460baca65abf6a5c5039c798414effcab",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-43-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_43_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6a3f4a43124bc4142715d91c0678180dfa57634e17ec3518087d366c3e9dcbed",
+    "solutionFingerprint": "23689befff521ad867011c24f19b3add39274dead594758e360b4976c54143f8",
+    "sourceFingerprint": "394e93047010b5cf7af3b529f1a9ec9c4b812cb9deac3dd0d239a709972b7ec2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_43_combo_math_v3",
+      "rationale": "Two tens leave just one pair. Jc still allows twelve combinations of KJ across both classes. Enumerating 1081 possible holdings leaves 19 matches. Only B gives this count.",
+      "policyChecksum": "3976bb2ca00fa16ebdc9f67b660f1fb6b7ab3269ad5a32471c23768ff7ea9b2b",
+      "contentChecksum": "8b1eb6bf036a9d1d2bdd40342383764152dba40c6afe588ea85df7722ec4f966",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-44-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_44_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "b79ae500c3da13b81de97ba81f47fef880d967a8ffea67aee54c92d53dce7df1",
+    "solutionFingerprint": "719854035a7c4db9951835150d3d5b2953ef9e95217cf8df45a579315fca81f5",
+    "sourceFingerprint": "b812ddf6a2cacf7b9196809387b643a23a9ce5426981c492cee13485c66a2b8f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_44_combo_math_v3",
+      "rationale": "A diamond is missing from each pair class. Three kings and four jacks make twelve KJ combinations. Enumerating 1035 possible holdings leaves 18 matches. Only D gives this count.",
+      "policyChecksum": "d29cf6c293d055784239f41e198e54a1fd5f84f50af9f4b4bd71062878f5c267",
+      "contentChecksum": "4f64e92fa659514568abcf2d92c2afeffe676b3d2d183e74e4c4e96d5dad12c2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-45-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_45_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6cb2bbde8a6904e7d7f2b3edc4ecca590d8a789e133d6b87b00fba4c681c9a5a",
+    "solutionFingerprint": "41a0f327d6d5ea2b3679d48eca666a4aa1067edc04e204bac2641ac0f7cdf379",
+    "sourceFingerprint": "6e7ab96d7c7b75352e4a4a2b8e84843f582d6300da01a55004ea64552214de1e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_45_combo_math_v3",
+      "rationale": "No king, ten or jack is exposed. The two pair classes add twelve to sixteen possible KJ. Enumerating 990 possible holdings leaves 28 matches. Only B gives this count.",
+      "policyChecksum": "36092f5514400977da36015eb0e972c645e03d887f47f1bb9baca8ddd51d206c",
+      "contentChecksum": "982890897a59b5f4b7ddd6dac0e67053672861334712149eafed795581aff340",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-46-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_46_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "d85d31bf9c27d4de4c74ca63bee2ed4d138a187a718eb7351e63ba24099c3462",
+    "solutionFingerprint": "87c69f7bc9be9a3530cc572904b0bf874d826e2e5880a0246e62495758f733c8",
+    "sourceFingerprint": "e9f9ce3c827d530e1ff92f6415e036eda4ae531c305873fee70e9db1b5d3b17f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_46_combo_math_v3",
+      "rationale": "Js and Jh leave two jacks. With three kings this gives six KJ, including two suited. Enumerating 1081 possible holdings leaves 15 matches. Only B gives this count.",
+      "policyChecksum": "d4815a09fea470bcf6a6fa0557909b9cec749540a442396e5bdc4099bc99e8eb",
+      "contentChecksum": "0bbc4ce79fb17c6f64c63d60468858d7e824d2378fbe300d97f1efff450837f9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-47-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_47_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "03df08f54caa6c462cb1a0d3ded0b9fa5aff326c9cf5710df1d966afee5c5e31",
+    "solutionFingerprint": "c66c1b5f9bee58693d689dd5c4f3e3a331b9204a18556fd775445f56e81c839c",
+    "sourceFingerprint": "340f389963d11e4db0e304b32a0194618a55f5330c58f74d273f34c05358f6e0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_47_combo_math_v3",
+      "rationale": "Kc is the only relevant blocker. Six TT, three KK and twelve KJ survive. Enumerating 1035 possible holdings leaves 21 matches. Only A gives this count.",
+      "policyChecksum": "4bb480e7416e57561dbf793ef05ceab6f6c4174e8679c433d27892200743e6ca",
+      "contentChecksum": "9b0607712a6f5275cba9464d91eb8479bbfe123cb5a5becce06d45580fded116",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-48-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_48_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "794420bcf88718d1c23d8a6b8bf7f6131d95fba7c1c42eee5548106e3904a95e",
+    "solutionFingerprint": "eb512bff6a6241aa755454075095dcf7452b1afef6f967654edc862b3e770962",
+    "sourceFingerprint": "40cc808d8f1fac21110a66cc0f95159d3068a0663f5408320fdbd8aea6ede62b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_48_combo_math_v3",
+      "rationale": "Tc cuts TT to three. All sixteen KJ combinations and six KK remain. Enumerating 1081 possible holdings leaves 25 matches. Only D gives this count.",
+      "policyChecksum": "2017d4f633e256327cf256eb58516aa271dd50133cc680d3fc6110db4e6a159b",
+      "contentChecksum": "a702865e2926d1c474e4ea4d201e76f09cd67c622f60b0bab43ada97a5f2c509",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-49-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_49_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "9e37b5536b91fcafa678652337d961a80b1c26d165857e9995f1b0f6a6d7aa83",
+    "solutionFingerprint": "26d1e042726b883ee53c42d54df5c258f0a1bc1508e2ff7c7740a6211372bcff",
+    "sourceFingerprint": "ac36905f938a6621310bc0e97070edf5c3747fb3e1e27e5ac1fc726277e0088e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_49_combo_math_v3",
+      "rationale": "Jh and Jd leave eight KJ combinations. Td leaves three TT alongside six KK. Enumerating 1035 possible holdings leaves 17 matches. Only D gives this count.",
+      "policyChecksum": "3c2462a4130f888d77561ab952dcdc78b40412ce8b0d40d158946321863460e9",
+      "contentChecksum": "9ccd06519444477231cc41100d70609d00a47a08b30c4602c8154298feaf16f8",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-50-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_50_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "26552b0943965222943a84d9566f1e1869e7d140f1ed866414dfc8c5d321c5c1",
+    "solutionFingerprint": "b52d146f71be4356ce0c4a09bcdf7068a64ae0c7d7d52a1abd45d0a921c7856e",
+    "sourceFingerprint": "c9c53b0aa49db574a700ec2f1a96d830643bb89800a74c2ea977738fc42b2de4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_50_combo_math_v3",
+      "rationale": "Only 7c affects the range. It removes three pocket sevens and one club 87s. Enumerating 1081 possible holdings leaves 20 matches. Only C gives this count.",
+      "policyChecksum": "b99ed45b02fab963ceb359392f2f600af21ed12e7b57d581cdb937ae961f854f",
+      "contentChecksum": "dc504e8067bc834006072210948a4b61c9517c23c861dc04698127d9fcf46a77",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-51-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_51_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "16e34c21e2c22a8a9bdd67c9d711952021ae047dbdaac5322f6a4859117d6de3",
+    "solutionFingerprint": "1af5df6cdf2f5246615c8bc475cb9898140629026863a9ff813a139d8c52c42f",
+    "sourceFingerprint": "beed5ba7d750707b2b7822faaf6fcbd94e2047de2bd7b42aee97f19575933095",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_51_combo_math_v3",
+      "rationale": "The 8s removes three pairs of eights and one combination from each suited class containing an eight. Enumerating 1035 possible holdings leaves 19 matches. Only A gives this count.",
+      "policyChecksum": "439c50f56ca7f377f6cc327a3cad99be3e6042bd3dc6a8cbd463ac818697ebbb",
+      "contentChecksum": "aa6871ca804f13317175d647c8456302b1130b42afb9b24583b2b00ae63ff432",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-52-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_52_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "ad15206cbcb3d144e44e96f2eaab41a458030e71f3c72a99f3755d735f04b521",
+    "solutionFingerprint": "10ee4007298845626bf463f2609905bb95f4e7a92334817642c71c21717c62ed",
+    "sourceFingerprint": "c48f8cdf45a6f840880cf2441ab367b00cf58e40a3ddb8a45dd55bad3219ef1e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_52_combo_math_v3",
+      "rationale": "Only 9s matters. It blocks one combination of T9s and one of 98s while both pairs remain intact. Enumerating 990 possible holdings leaves 22 matches. Only B gives this count.",
+      "policyChecksum": "938f5cdb6b3d14f602fd270c03b16da24e93bdf868abe7ff42b394662833958b",
+      "contentChecksum": "e1dd6e9e91b63bdd15a4afb6f4f48df9e3112c486a3cfe2d6bbb69d9570e718d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-53-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_53_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "84fe78c65b90ff2e67f1f0484c089fef8cace1e105acf4b140269364f9d85f83",
+    "solutionFingerprint": "999b48af9899cc34c24ba14ad629c843658f8e2beb37314ec71c4c69e3b75011",
+    "sourceFingerprint": "2c7dcadba1f081eeb84e7768a7cf891869172f8c108ddc1a60540cb94e92f60c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_53_combo_math_v3",
+      "rationale": "The two tens and 9s block just two suits for T9s. Only spades are blocked for 98s. Enumerating 1081 possible holdings leaves 21 matches. Only B gives this count.",
+      "policyChecksum": "9dd41759c7d743632601bf21780bf55abe78d392d270fe14c362812b195d716a",
+      "contentChecksum": "b5303aa360fb42c1de59e02aeed31c5db439d9c3695814df6560e4955f3f603d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-54-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_54_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "6a4e1287307756032c6516be9403044307dc6916a9ee4d4fb06e12f561f1e608",
+    "solutionFingerprint": "d6b346cc5ac1cff96c99e884ce6d5efa5a838720f742c416d13040eab9f98328",
+    "sourceFingerprint": "15695335c97951dcafc8e22b3e5bdd44ad05686a24102b60f175645a468574b3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_54_combo_math_v3",
+      "rationale": "Td is the only target blocker. Both pairs retain six each and only T9s loses a suit. Enumerating 1035 possible holdings leaves 23 matches. Only B gives this count.",
+      "policyChecksum": "c44fcabe8a63fb5897bc64323c3d631a423a6e802a001da3c4f75ab9f1421a78",
+      "contentChecksum": "ea3bb1e57ac1c149ccab52c8c131fb90f5d7edce9420dce54d4e94d7e8fa2e63",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-55-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_55_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "e9495f5a54a6521c26465da09a3ddf673c7a601d925cc61ea557a7faec3e4447",
+    "solutionFingerprint": "1c34570b4eeec44045e5be22c726c5c531d89b98749e99916696a386f982ee35",
+    "sourceFingerprint": "3dc40915c2862ef2e9188dd2a5615f3358e1545a15f6d65cb294b60d8b9a60b3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_55_combo_math_v3",
+      "rationale": "Only 8s remains. It makes no pair and can form one each of 98s and 87s. Three 77 and four T9s remain. Enumerating 990 possible holdings leaves 9 matches. Only A gives this count.",
+      "policyChecksum": "63ce9315587a6707641b02abe46a2cec4ac331ab56946945fba5330cfb20a14f",
+      "contentChecksum": "d79be151549ee962dad8d928bcc9cdb0137b8bef208f5dc0c1147df216e52d23",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-56-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_56_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "b25ef28e6159f83d6b220d3caff37507c83860d669b59b82f1a47897026ca7fc",
+    "solutionFingerprint": "7e1866c6292a77be298cd78c05d4f682b1b93cb08cd563aa53469557718ac9e2",
+    "sourceFingerprint": "4c99d167a9b4bc9da7a38e1ff15933deab28f37ac8021b6687dbc68f15db8055",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_56_combo_math_v3",
+      "rationale": "No seven, eight, nine or ten is exposed. Twelve pairs and twelve suited hands survive. Enumerating 1081 possible holdings leaves 24 matches. Only A gives this count.",
+      "policyChecksum": "35945a8764bd59b67518a293d83722c2f616ecaf95cd4b3c7cf78714a5868fea",
+      "contentChecksum": "66e25cdb6e43718cb98f892f382da2f46123f33ad141a571ad137fec22d754e4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-57-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_57_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "3aaff889a592eb827dee5095647b691ac2f870a4ac3ca6fca4d9e1f5012581ff",
+    "solutionFingerprint": "106558123a59d768d0d365415e5ded7646dbcf11a77773e3974c2b9305965dc9",
+    "sourceFingerprint": "136d5ed23c30162a578ee80321db1efed1659239d002c8592d16d11ea3ac0d24",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_57_combo_math_v3",
+      "rationale": "The sole relevant blocker 9h removes one combination from each suited class containing a nine. Enumerating 1035 possible holdings leaves 22 matches. Only D gives this count.",
+      "policyChecksum": "015f2a86c7ad986cedf140abfe0fc411b9cafb29d909e202ecfc08368614bf0d",
+      "contentChecksum": "56f95ee8d7d0c74a4754c26fde1c1800f71569721210c5807321f82426c0191e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-58-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_58_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "29e4c98d11aa1f7d3b47867078022c35b9ce914ecb2ee4a06f2217a6feb91fb7",
+    "solutionFingerprint": "488cd8fe98373708e1b20bad2f616cac8c294b2a6c518f9aa8e2686572837c8a",
+    "sourceFingerprint": "399b29669c40e8d35e0ef9ec95a4a8c84cc7ecf65a3ce6a64dbc9c1007a6882d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_58_combo_math_v3",
+      "rationale": "Clubs alone survive for 98s. Two eights leave one pair and two suits for 87s. Enumerating 1081 possible holdings leaves 12 matches. Only C gives this count.",
+      "policyChecksum": "785c1891cd9bd22484548657e1125bbe3a1d0e82751c497d1ac307a3d037771d",
+      "contentChecksum": "740bd15c480d9a117415ff1190e586f4876169a45d553ce26e965834b6c6ee04",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-combo-counting-59-v3",
+    "gameId": "adv-013",
+    "questionId": "curated_adv-013_L1_math_59_combo_math_v3",
+    "status": "approved",
+    "questionFingerprint": "204cd8c96da6f9de56b487a99c0c0562001013f48e8e15e15af241a71b48b5d6",
+    "solutionFingerprint": "ba7f2214d5902b4f1e4cfca1b9fc0c5765265edf19370940786c621d9f3456bf",
+    "sourceFingerprint": "33445d9d9f484ecfe73949b5c87fa483dc1539228e55916a19cd05e4421286ae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT arithmetic review agent"
+    },
+    "reviewedAt": "2026-12-13T11:28:15.159Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-combo-counting.json#curated_adv-013_L1_math_59_combo_math_v3",
+      "rationale": "Td removes one T9s. All sevens, eights and nines remain, keeping the other four classes intact. Enumerating 1035 possible holdings leaves 23 matches. Only A gives this count.",
+      "policyChecksum": "aa71636410576819b775df74f5e2bcbde9bbf62c7484541a1ca0aa33a9e9be2b",
+      "contentChecksum": "346f86880b27ce69ab63c00e1bd83786042956a2c82b141f3fab4e559f4c1550",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-0-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_0",
+    "status": "approved",
+    "questionFingerprint": "1f2807d676cf4a4bc0d77f9a3141ac5061e30a77387678fd23c18c4df6319447",
+    "solutionFingerprint": "bd1892fd30367f1ff4b4dca9e02754550c57377444b950f0173c27b2c8d0bc8c",
+    "sourceFingerprint": "0fa8b8641391c22fd5bbabc267d0fdf88b0788517c052eba4072daee74aa9ad4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_0",
+      "rationale": "Only the first behavior omits the required comparison. Matching actions alone do not establish inattention.",
+      "policyChecksum": "c27e151e96f3049664e3412957dc0a30837731e0c0d50f7abcfabb14d6cdbc1a",
+      "contentChecksum": "005455638b20078c1469ad577310157eb1fa0842c708563b6ccaa530b0987089",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-1-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_1",
+    "status": "approved",
+    "questionFingerprint": "a11fa1c068562c9726884dd65488484ec095a98830b4e7d27ee63b795f649330",
+    "solutionFingerprint": "61aaa129f03afe64a413ed50851a02eb62047ed779222c770a4c5aae03b707d7",
+    "sourceFingerprint": "b635081c0109e0c32bad54bd2b9a7717aa4d9a3d32687c35fc0083f8f8305f6c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_1",
+      "rationale": "The deal is the only listed cue present in each hand before voluntary decisions.",
+      "policyChecksum": "f0576576d8282494c9ee7c5bc587929073431fd179a9349bfb6460b32e6a80da",
+      "contentChecksum": "92a47fd492461fa2474ad185b5197eecf041810afdcf98ed525fd656042464b4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-2-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_2",
+    "status": "approved",
+    "questionFingerprint": "264b4dcf909a5657e8b34ca0b2b5fffcf9b258120f93d04b3938f06e97c8b7c1",
+    "solutionFingerprint": "8a11f614c05e01be8b6a3547a9fcffcacd4d4c7854d720366fc103d6e58343c0",
+    "sourceFingerprint": "a8dd4fe2ef436253b076f6a5f3b8fc5d549d86227a5c9688b40b9028ba4b3556",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_2",
+      "rationale": "Current seat information answers the question. The venue and previous results cannot identify changed players.",
+      "policyChecksum": "5d3cc776ef23e5676e2826a93c113beee7a71b63dbb897e0321a1848c8823d28",
+      "contentChecksum": "23254d5f6d1b0d85314427f55e511d4ad211e1634fb64bbada51b65f71e5aa4f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-3-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_3",
+    "status": "approved",
+    "questionFingerprint": "b276b1a970b1cc1d138d9062deb213cbdb6293cfefa6a64c3ae01b2bb9a2bd59",
+    "solutionFingerprint": "65edb848020d77dfd32dc0b70869072c2540a8506761028528649c3ac6eb41c0",
+    "sourceFingerprint": "9984ef9f1fb588da8f5b80df54d8eefebeceb13fb7cc789fda715aff22ed165d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_3",
+      "rationale": "Only comparison of the recalled and recorded sequence tests tracking directly. No diagnosis follows from a missed detail.",
+      "policyChecksum": "f84908a3b33f293c46e8ae87ee153bcdb68ec1f4f7a2251969ad8fe90d532005",
+      "contentChecksum": "334af867a476318f078029fd678a7a440642383aeff3d89adb698a1198f31248",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-4-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_4",
+    "status": "approved",
+    "questionFingerprint": "468dc90d4dadfdb9c35cd3cf629d49fc86ece092c3d070d74259870ccbf27028",
+    "solutionFingerprint": "d86df37fe895b92bafa3849349e81f8ef0c2e7b035394ad36580b5cfc59cb4e6",
+    "sourceFingerprint": "c6a43ea61bc738a1bde9b43d595af7ffbf733788cc1471c118936f4c47c4e596",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_4",
+      "rationale": "The facts establish a changed input. No strategy conclusion or solver authority follows without further evaluation.",
+      "policyChecksum": "60dcc24ea8d2085edfeef66390defe6c0cfc4f225bb1da80f234f370192ccb31",
+      "contentChecksum": "4bbe832bd2dfdb3aafe8358579c7db6359878f2e1b6d310b60d3eb098cd5eccd",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-5-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_5",
+    "status": "approved",
+    "questionFingerprint": "08c27fa82f2ff7060db036cbbad59a2356da5a54c0a56e80414a6bcab96e8f1a",
+    "solutionFingerprint": "131e1f9bb2b503779e9aea8f63d000b3ae709da5f5b994a4f99b2d23d43035fd",
+    "sourceFingerprint": "1d08746ed57580a886e307182b8713b0644c8161572e9f198f34ea1630fc35b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_5",
+      "rationale": "Only the opening-position log combines a table observation task with no need to enter a pot.",
+      "policyChecksum": "5e153aa590b4c6731964046a226f97247abae95085735f8f79482f72f3b4ee96",
+      "contentChecksum": "c2dfa537045d62c765d9ec5f61995aedde8e7247eb75153d3a0478f6e2855450",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-6-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_6",
+    "status": "approved",
+    "questionFingerprint": "80de19900de75c06ae1f6e4b49dddb52f8d68a05829d40694062e3aa5da6be99",
+    "solutionFingerprint": "4863eaef47a0c2faea8d791646dce6f7aff3ac4b5ddcc91d34f79a7ba186b3b2",
+    "sourceFingerprint": "a9e33f6d1c42cdc7333231d8bea515ec35cf70d82b912bbfa04c2a7cc005881d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_6",
+      "rationale": "Pausing the replay restores missing information. None of the alternatives reconstructs the current decision.",
+      "policyChecksum": "6ab674e18b9c3ab972d3c3347e0bad90f29f2ec4e45ecf483402d9fd360ed2e1",
+      "contentChecksum": "9ef72e23c165d73632ddf207284df16d8918cd87266da592ae2a60e3014209e7",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-7-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_7",
+    "status": "approved",
+    "questionFingerprint": "d2c5c6cbe6f089c64c9bbb38d2d5a03dea2b4ae415ccee93f2db4fcaa610a9a5",
+    "solutionFingerprint": "f63787df699d3878040589c5fede55d7ad76dee161d2c1790d0efdac4f928948",
+    "sourceFingerprint": "0fedc8cc72fd22da9ae70ecddd42dac6a5dad7c21c015aca66a157cbcd9eca3e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_7",
+      "rationale": "The evidence concerns the skipped step. Neither the cost of folding nor an optimal strategy has been established.",
+      "policyChecksum": "14ce1b66f99c546e7b4aa29bc5abea5e068574459cb64734e8bd35e1f58fdc98",
+      "contentChecksum": "dcedc609d142e703594a7cbd26846fe9503624f00c0dd3f5f53f501937ac330f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-8-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_8",
+    "status": "approved",
+    "questionFingerprint": "f4f3797af1685434e407946584cab8cd3825a3d42adf89f6569609694f46fb38",
+    "solutionFingerprint": "e2b1a5711ba90eedf3ba976c903ab8ae96fd5f54df11d12766499773193b357a",
+    "sourceFingerprint": "e12a01b9b73142481664f3fa1075c63bed08f92f391929006f3652a115518f21",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_8",
+      "rationale": "Exactly one list covers all four specified elements. No action recommendation is implied.",
+      "policyChecksum": "cfbfa1be7fba3ee26f08ffc1172b552a5001f05ae3871609523c18b211741e6e",
+      "contentChecksum": "dc7e7ecf17ed91690c9bb06d401b4f943f4539698b522dad35061f5844d0cf23",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-9-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_9",
+    "status": "approved",
+    "questionFingerprint": "9c570088e323a41f96e2418a1103995a8422c73e1e802521718559dab89ee6fd",
+    "solutionFingerprint": "48b35a13f8196912bdc8f8f4715fdfeff49edbc606030a7626bce8f190ce6c4a",
+    "sourceFingerprint": "088e695ddde74478e83cdbdbbe44956752ae500496ec07678d24f4befb814a38",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_9",
+      "rationale": "The answer combines both specified actions. Silence alone and tracking alone are partial responses.",
+      "policyChecksum": "b0394e0dfdd86af99a8dce47ca002925833770f8a60c17dd6580d1fbdfcfed13",
+      "contentChecksum": "6ecc56a67aac0e7a5efe038c6db7a621bee72d8abb1c04dfb165c20edcebb578",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-10-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_10",
+    "status": "approved",
+    "questionFingerprint": "e11d127deafcb2b578b2e87520aee79d3c89757aa3a84fc0df5d14390dbc9521",
+    "solutionFingerprint": "1d9d724ac0fdab18f1d8996374018cf6739a9dea248c895e72dff7f215047f7a",
+    "sourceFingerprint": "643a20efaa85337abfef174d3bdd0cfe0148e185fb42e5d3fb445e320f342d35",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_10",
+      "rationale": "The decision turns on a declared tracking rule, not a prediction of mental capacity.",
+      "policyChecksum": "324141b82d2d079aebfbf0f53be4d9a67d34213d2cf2db3597b274a3b8bfc0d2",
+      "contentChecksum": "d39824555a2d003a3552f50b8be9be074cb9f8e44dc0c1006c02865541f2fb00",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-11-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_11",
+    "status": "approved",
+    "questionFingerprint": "a3a07d95b36e7de7ddaff3a7fe8d8bfa265fb1214998d24f79c6b39595211e8a",
+    "solutionFingerprint": "e7f389df88440437f6e23e1697b0c1cabd781bc89015ac820337d8c6c69ae4dd",
+    "sourceFingerprint": "9d025fd31a64c71f66b02fac507f87c35133783f9cec6e4c336795a494fa3aec",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_11",
+      "rationale": "The preselected signal is present despite the win. The exercise makes no inference about future cards.",
+      "policyChecksum": "2da3f6d4165f582185031c0478a6053b490a7bca329ce520e4adbc424a17c371",
+      "contentChecksum": "efe87792225c28c6077b99491b61f5a0b6a27a8d6b4dfa8e78130b931532a17e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-12-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_12",
+    "status": "approved",
+    "questionFingerprint": "47de863d5bc7bba5d2ce785154ab0aacb001bf61c54d6f7632585c6e4a6dbe16",
+    "solutionFingerprint": "1592873edb1a7380fb4537b8a3015f684ec6f2789e881ed1fb128333e1e8fa0a",
+    "sourceFingerprint": "afad5d5a0444d9c397e55c615b0994898e133bd89a6dfa7004091ddeb87fe575",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_12",
+      "rationale": "Only logging a witnessed action directly measures observation work.",
+      "policyChecksum": "d3ad4b34b1341218b9865dfeae47d9155abb54e12b5a1006097ac077b6d29a77",
+      "contentChecksum": "30827c6a147959c7124f5f0fb4f01314a6c22df6c00bf5256a87c9928b0a5d5e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-13-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_13",
+    "status": "approved",
+    "questionFingerprint": "69a56f7c16851275ed87bdcaaa90db31181955eed7ace0950db1c047b1ec888f",
+    "solutionFingerprint": "5b679b0c2c65d7bc15935d7ef5931a68b1a0663aeed76610794fe393b2534023",
+    "sourceFingerprint": "1ae0ec6740694faa33fcd8766d878f4060c2049937aeff32aee47323429ddbaa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_13",
+      "rationale": "The stop signal is observed twice. Neither another attempt nor a pot result is required.",
+      "policyChecksum": "27d2fc89ccd0a3e4b36383138036f45c01a90b2781eb83c8d3867d168136a746",
+      "contentChecksum": "63573876bd64d4c015b08306c79406704d87794de731475622522cb77084608d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-14-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_14",
+    "status": "approved",
+    "questionFingerprint": "fa621b90266c64f173c9c644b340b72584ebe331c74dbc6c7ba1f9f4d2541969",
+    "solutionFingerprint": "845231470473f5f2bf31ac2a16b3cc96147c3420f14cf865125a180ac48f0405",
+    "sourceFingerprint": "02b70aa4479550a0eafcaf58d6add801059bc35dfa092a77b2e56ef2ebd27033",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_14",
+      "rationale": "The selected note preserves the two reported events in sequence. It does not infer causation.",
+      "policyChecksum": "de0af2102c4e020215220212b2e5def89fa72efab99785112cfa97cd81f28967",
+      "contentChecksum": "de692d3192712af37c05d0ef205701af19c47ab675e2a5dd235a53eceba62c04",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-15-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_15",
+    "status": "approved",
+    "questionFingerprint": "9d4961c46b055340b223f995607be16061a9680104daaa292ae887e802712f1d",
+    "solutionFingerprint": "d49b4876010d2efcca3b9701755b76582b4790ccd48042944a746ed9f2099e2c",
+    "sourceFingerprint": "e43bb705e5b564aaab7a116b05e284040889cbf3ae93df4f686b0d66db5c2464",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_15",
+      "rationale": "The same observed sizing can follow different reasoning. The omitted evaluation is diagnostic of the defined habit.",
+      "policyChecksum": "aac3de2995a60be2ded5ddc75c48591a1e6aa388a7d96b4aecca196341a1d232",
+      "contentChecksum": "5c9a9dfad6125103409e0a3fa9f4f55bf5d8a9855b4875ad48d3b3445ddfd70d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-16-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_16",
+    "status": "approved",
+    "questionFingerprint": "f5cfb3cc79b953f1ca2b45c6bd0cad13ba3cfbb23185259ea61090cac0d41d00",
+    "solutionFingerprint": "3a26160853cde54fdebf146ed9d2d6017484d16b6050b77ef87415b2eb90565c",
+    "sourceFingerprint": "d6ce3b9551a76a88bfd4906618f71fe38a1698fcdaaa149802442d327a0b6ae8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_16",
+      "rationale": "The missing details concern betting and actors. The exercise avoids attributing a memory gap to a particular mental state.",
+      "policyChecksum": "6a28e238d1c1f0027a1fa5f206654fe1eef9be45ce0af6a2498dc11bf65c69d7",
+      "contentChecksum": "28c8580279b6b2204c2abfbb2f7e7f2aa1ff1f51048a58e2df18e9f8f3cac9e0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-17-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_17",
+    "status": "approved",
+    "questionFingerprint": "2de6c62e3c05916f44e882bdce5e2c83272ec5e033d53ca7d30851e37cda74b5",
+    "solutionFingerprint": "271883981be1b52618f2999024f51f4b409bb454675ce7849c099c017482c72a",
+    "sourceFingerprint": "f7d35e0588876b69b305be380331fe312300a39d8890a4e89a72eae075b9b454",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_17",
+      "rationale": "The break excludes screens and analysis. Only the walk satisfies both without claiming a medical effect.",
+      "policyChecksum": "8550894b3fa0c1ef2da3dbe08fcf07eec8d1544450783126fb4d9a8830aed507",
+      "contentChecksum": "10611e0d709fd19beb621b497e4e3e1026fbb6200bcb01dc7151ca6ea3d46ecc",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-18-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_18",
+    "status": "approved",
+    "questionFingerprint": "ea4c285ac663e42089551c3babb99503970a4a6ea53676f102975314a881aa73",
+    "solutionFingerprint": "5fd4955d25613bbade1abaf4e980c264d443e116523704a85d848ac992505c93",
+    "sourceFingerprint": "f71842dfe556fd4f5502824c34af629d5e709a71e06fce410bf892b72edf9198",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_18",
+      "rationale": "A failed check establishes the trigger alone. Neither proposed underlying cause is identified.",
+      "policyChecksum": "e976e18c9d157b844be17138f213b62b33d69387c0008aef9d496d9394a705c3",
+      "contentChecksum": "56235532418ebf7766525f4b2aea72b1f91407cb7c457702134501dea7b57d88",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-19-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_19",
+    "status": "approved",
+    "questionFingerprint": "807267f03e97b0cf678cb11e615cf3cc19e8d425049667f2160bd9f083f30404",
+    "solutionFingerprint": "8573c2ec1a41b5aa806f43a9a62fb5c3c01a3853557fbfd48dcbb13e9ff8a6ab",
+    "sourceFingerprint": "ff266611365e6c5b62b4d1809add3a2ae98d3ad22347d165e81c2e42b2716116",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_19",
+      "rationale": "The check tests relevance. It neither solves the decision nor predicts an outcome.",
+      "policyChecksum": "6badf1d53c326bc600da642572656fa77a251cca52eaa508998729b5fc15184c",
+      "contentChecksum": "6480575d01a9244097fd5eea26f450cfd8dfa8c4218bb02484e12b06882e2688",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-20-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_20",
+    "status": "approved",
+    "questionFingerprint": "c6392cb752702fd14710d107801d5e793a35d8024e57a3a74fb5a56f6f7257f1",
+    "solutionFingerprint": "1f5f65c7f874d447024c485eb7ff744dfb96d3b957b0ec5e7fa7f91acf089314",
+    "sourceFingerprint": "1b9bc33c394ef0ec3546e2121aaa52e22904da98c20e59482817d595541efa13",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_20",
+      "rationale": "Only the pre-click check occurs before the identified irreversible step.",
+      "policyChecksum": "c6518778a3226e7e8b92fdfb6e1a75134341e349e0c31603a2c7c029128ae032",
+      "contentChecksum": "041fd91ff477d328ce836a5f0e24360412984acdf3690ad7c7f97bf73d1ab42b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-21-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_21",
+    "status": "approved",
+    "questionFingerprint": "18b8a88c197973eaacfbad3b4c18833fff83a45106e89470f18b3a025cc57bd8",
+    "solutionFingerprint": "568929106576c35c629152b8d0507638aabb0df007250c61a65598f0f3e5cc3b",
+    "sourceFingerprint": "98b7c69040c74cc7a9595a270715941a283311a47b197f3299f5bc59adaa9794",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_21",
+      "rationale": "One changed variable is explicitly given. The selected answer compares it rather than inferring a specific new strategy.",
+      "policyChecksum": "357da26d0db1d5c9d78531e1c1ad2734dbb28edb01132e58f74406b0d7a3f11f",
+      "contentChecksum": "b0c7c9d210b606d3acde5866abc46445c69cd4c2c02b7f2e27a01b03ceed028e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-22-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_22",
+    "status": "approved",
+    "questionFingerprint": "1265098b728c70df970debe6f0fea5709a003645315f819dede53fcaef518af3",
+    "solutionFingerprint": "93f59abc3b8c4f98a7f044b154763e8ee32a5fb6b9c9d4052e67b5e170c2889a",
+    "sourceFingerprint": "b6f60c9323844787dea6726e95905dd714d0d96c891489695441ba3d69ff22fd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_22",
+      "rationale": "The requested routine preserves both checks before the input is submitted.",
+      "policyChecksum": "560838f4e4a7e144abe4b241d8f3a58e4e5646180b30fc21e3b220833ed4fc60",
+      "contentChecksum": "5a22f6b3e944364463b5fd391803389348cbbc9088b41a8b4b5cbd20e529fa83",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-23-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_23",
+    "status": "approved",
+    "questionFingerprint": "b64469e4088824d47356f6fcaf6c8d2b7d9a30e57b4f4a6b8f51b8482d6231ad",
+    "solutionFingerprint": "4dec848554e369d44fb599dec8871a26b4d777555273598c324a393fb7d7e042",
+    "sourceFingerprint": "63db8877a8a7d1de9b8ca6f3b4da68f86f17d126617f4c0ac91a714201a0a637",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_23",
+      "rationale": "Only eighty is scheduled before ninety. The timing comes from this player's records, not a universal duration recommendation.",
+      "policyChecksum": "6750b706ad72abeb80edeb54ddbeedafbc2e92805a6deccc3cd138deeda49a57",
+      "contentChecksum": "4793765cbf08b19e33788dfd853412b1a4a044417ea262fa38a378c60f9348b4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-24-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_24",
+    "status": "approved",
+    "questionFingerprint": "14075585d468ee02b8b38151ddfe1902fd5508c40706822a4042eb53780477f9",
+    "solutionFingerprint": "831a2d80198577cbd9f5e9191e1db29a3ab01a39018dfc9c38ad3a7820beeab4",
+    "sourceFingerprint": "47cad3c8ca55f5e4a3dc90c5247d93ca7b47dcc94c466b1c2d05346b04fbad9c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_24",
+      "rationale": "The prompt asks for a comparison. Applying or reversing the old label uncritically skips that step.",
+      "policyChecksum": "dbf06305fce8c4cf147a8ac61d91d611eb7f0d828534e5af27384005cd21b989",
+      "contentChecksum": "84b56a9f53b9bde41b35da04cc7e1164f786076507d677e60ac2ee47db3eb489",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-25-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_25",
+    "status": "approved",
+    "questionFingerprint": "cb672630a04245678fa1fa8c254308f5dfc203ee25f513679e5e37209d4f71e5",
+    "solutionFingerprint": "c74da9f2f46431c010abf654adb8a08d6a57bf6dd4a4a884e715ec22a13e80e8",
+    "sourceFingerprint": "8bed1e872026c46049f8d9bc0f6acf2cf8a80c2722f9202999d24949bc2b544d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_25",
+      "rationale": "Both changed variables are identified directly. The other choices carry stale information forward.",
+      "policyChecksum": "54a86823eb6a192e38ed209108737b479dddc8c3df40ecf2bb1684ea1447ba59",
+      "contentChecksum": "0a9694bbe770a1ff381488652928ee5369d52059a16ec92ec41decdfef757c2c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-26-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_26",
+    "status": "approved",
+    "questionFingerprint": "abfed7a743cbca6dc1937afdc6b750edff80ba80398a053d37b912deb0bff537",
+    "solutionFingerprint": "b5d1329aaba8b88d6eadfc3b64094d5cba47db4bd3d9d85a25efe258c75003b4",
+    "sourceFingerprint": "f38b6b433a999679fde57478aa4e0598a68869a4a3e46f42384dffa3d8eaaff4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_26",
+      "rationale": "The requested interval uses the two observed timestamps. Profit and total volume do not identify it.",
+      "policyChecksum": "8163b9725710f41e58a0be3ccce831682ffb51a00700aaf3f259b1cb7a6cc7f9",
+      "contentChecksum": "d73eacaa92043eb6145b7dda6d456f53233b25dca77c53fe0d8502eb3ea56588",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-27-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_27",
+    "status": "approved",
+    "questionFingerprint": "5a6abd694c02174fc197ed05414cc781248ff144c77c4e9f10302a51af3b7c7b",
+    "solutionFingerprint": "c9fc6d870d312a699eeb585d8c5ca1a838c5a2f3cd87a233f27efc90f5b2f705",
+    "sourceFingerprint": "b70c7036ce2ba7d39ec84b0749785f51ec3067ca0b6a3e81167491f5070c271f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_27",
+      "rationale": "The prompt documents both positive results and an omission. The former cannot erase the latter.",
+      "policyChecksum": "8e34fc3c91917fd9d4406e11106c4ba3c25bd331976d00aa9d0911af6e8b16ab",
+      "contentChecksum": "ed5dc40c9896c0f889d1acc171242b44c7e4003f475a7168819c85503d9c15c4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-28-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_28",
+    "status": "approved",
+    "questionFingerprint": "a8b6713c1b3707f6ab91a73ffdab775f42add8e00ddc7a6d93028cb9ccad1a5d",
+    "solutionFingerprint": "00edbb734517964a1fd9395a5ffe94e60d55baaec5a37cc1e84f41edd381ccde",
+    "sourceFingerprint": "d1ee7d44b3d46c0025e967bf19aa9ff12ae86b851c9eb83acb0d3b6ff0f7c922",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_28",
+      "rationale": "The selected response addresses the skipped input and preserves the example without asserting the original action was wrong.",
+      "policyChecksum": "0fdae8990c8c3e76fa207fd1f509455d85c21170c55a43f58ff67086668a39aa",
+      "contentChecksum": "9ddf15fd572e3c706cc02eef34b962efb8bafdf070e3c2439f2885044c2d6c15",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-29-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_29",
+    "status": "approved",
+    "questionFingerprint": "69928e296df14a79e5930960efeb9a2a4550ebc32d42d991d0fbc11b0d0f1566",
+    "solutionFingerprint": "dada566b1c3192b154cb517c9ea551cb16cdcbcf9b2629a782ada759bbd504b6",
+    "sourceFingerprint": "be97bb90386057a1ab4bd8f089f9c77c1e2b938ee07ebcb3934515c8f837cb24",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_29",
+      "rationale": "The stop condition is explicitly satisfied. No assertion about the profitability of continuing is needed.",
+      "policyChecksum": "8afa9205a99f4c8ecd3b2884b86eb85178bc7931029a02647cff2eb3b05f08fc",
+      "contentChecksum": "1ae8569958ddf57aa3888d10cbc1cc8257af204982ed6415d8080776946e2899",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-0-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_0",
+    "status": "approved",
+    "questionFingerprint": "036402a12149f514405fab73d7c83a7bd8463a466a81bbe67a3bd87177dfbbc5",
+    "solutionFingerprint": "ae0c2631475ed7a3e59ac927904ef9e4f391e7363be5adffa40d6dfb134a7ae6",
+    "sourceFingerprint": "acf6c537d48fffd7973f917686d9294b9d88c208ba96347f9292db9368bde65b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_0",
+      "rationale": "Only the timed drill observes the pause under the condition in which it fails.",
+      "policyChecksum": "828826ff7cff1e3bf89f5762a0ba62b766edad6766775d2c112beff1b3eb8f0f",
+      "contentChecksum": "c5ca67009b6cc131925cdfd29bab70028671185d3bdf34e692f38d87559fb753",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-1-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_1",
+    "status": "approved",
+    "questionFingerprint": "20fc8f4662b7878cfea7e83e8300920f86ecea57f565e7627b6e8cd82ffd4274",
+    "solutionFingerprint": "91fc880a57adb50fe379ef48535d8e13bfaff86ea70b320827faabb97c697de2",
+    "sourceFingerprint": "f099b346b62b25644cf51123d30ef8f2487214262d943a2ff577200cc1679bdc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_1",
+      "rationale": "Only the break and reassessment implements all steps without prescribing a return to play.",
+      "policyChecksum": "296a4e809a26eb5c5ed3a1b74577e7f6130e6c55078e5b101927a7c589ed7e60",
+      "contentChecksum": "5fe80b70ac8b473561c815f890a17d187c78db522f4909076bfeb6fa439ce306",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-2-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_2",
+    "status": "approved",
+    "questionFingerprint": "f1649dd410452aa4d8543f0d5bd7abd4419f8f4fd175433f9490934b5153521a",
+    "solutionFingerprint": "515345d2892bdda8fbf2f829e9a3812320faa7bde2a51bd47efc6e45b7467f09",
+    "sourceFingerprint": "0ee2842832735d4c318785c5c1904b63c137d3381eea76c1379a5c274610d522",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_2",
+      "rationale": "The rushed calls are documented in C sessions. The other tasks leave that behavior alone.",
+      "policyChecksum": "6341cf0b7207489df16552971add9ff2237ad11db2df6dead3c626e7b032e586",
+      "contentChecksum": "c7a23a3ac178af0358ddc06fcf6d285ed6bdc87d00491315bb42fab1d9cd801b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-3-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_3",
+    "status": "approved",
+    "questionFingerprint": "6925b4085b76228ab181fb9245ef9259875a407680b525ba401907b62a36985b",
+    "solutionFingerprint": "fdb94e8feb1faf51bf58ac9807fc25555832b6dff3ba6e16cd8eca4056d2b340",
+    "sourceFingerprint": "516eeb9551986c872ebed7e0a0d75a391812b4acce83c650e7a55e1c77e522a5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_3",
+      "rationale": "The profile already identifies the pattern. A matched response supplies the missing instruction.",
+      "policyChecksum": "ca352b9dca70b28d3083768b2667b20331036a4ea0d7956e2aeb22e7e31e64b2",
+      "contentChecksum": "28cb9e2006573b82ddaae4f8073156dbfdddfa07d054a3872e761b3f6c328915",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-4-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_4",
+    "status": "approved",
+    "questionFingerprint": "4b1e62e22debc8f6ffbb01f7d2b95230e09f315af24f26f851e02f27314870d3",
+    "solutionFingerprint": "79589e04bc0f48afe4c6607f5d44b7aa298ffa09cc2989350259548dbbfa5e49",
+    "sourceFingerprint": "8cd8d7e9a6ba59710f97f83b191c7f1dda8defd33929e2ef2a65fa2790006e27",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_4",
+      "rationale": "Only restored checklist use is observed. Emotion was present and later results are unspecified.",
+      "policyChecksum": "14df4cdb0ba242c8edeed02ef7782385649914f8ccac6998794dd5a6015b909b",
+      "contentChecksum": "34bd28a2b7886f507e75bdc049c9cf75fff9e2f4098c2597bf60823df8241ecd",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-5-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_5",
+    "status": "approved",
+    "questionFingerprint": "71a0e1be86f675fb33f604df0d3b4b28deb948efc7ca07778e5eec317aea26b7",
+    "solutionFingerprint": "13f1199f9239fa94076a0df284759985e37b48c94a7e3c8c3d2ead5225c5ba6d",
+    "sourceFingerprint": "acbb2513e69dc7c0bfaa4a4faf0f812c3436e106fc184d170b6c9945cb0e7e42",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_5",
+      "rationale": "Pairing entries makes overlap testable without assigning a cause to the emotion.",
+      "policyChecksum": "a6fc0817676d6626d3e75ce877ad02c6029108439f2ad68e0443ede6668112b3",
+      "contentChecksum": "df38d4c7834a2e8dc61199c0405c1779547de07d72896707c333157ea8b2e092",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-6-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_6",
+    "status": "approved",
+    "questionFingerprint": "6fac3ac54025fc173be064f08e1ff2937c40aa69dee854f73c4b295b7a554259",
+    "solutionFingerprint": "953a5a4193bd8baa0ca84c82e7bf1077d53aba3ba1b575b056d426048a6419b8",
+    "sourceFingerprint": "6f708633779ce60cba00c06b4d274dd8b85236d053e2aaa149df87a53e99cfdc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_6",
+      "rationale": "Only completion of planned review measures the stated commitment.",
+      "policyChecksum": "1773f0af625ec12a7a24c461491d94976bfe0b07b2d0c9d59c91b348b965117b",
+      "contentChecksum": "8ebf5bf61364de998112c12db555f9baf95a11b62530feb304bc151feb18717b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-7-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_7",
+    "status": "approved",
+    "questionFingerprint": "6cd47b5965fadb217fc36a8042509fcb7031ca4a1e0cf0a471a87e6c030a1cc5",
+    "solutionFingerprint": "26c64f29e0bcff594e42cd84fa574a51334782ef5acca4163e0a609a76863cd4",
+    "sourceFingerprint": "3d172aecde7c8f6902d2df219306337e83267fa48dcfef9b76f4a029904f4432",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_7",
+      "rationale": "The targeted rehearsal uses the recorded mistake. Filing, ignoring or replacing the evidence does not.",
+      "policyChecksum": "fb89660bd76b65cfac9183c3f075de2e9ec91921bf779bacc4da80d0ea0fa358",
+      "contentChecksum": "3276ebd65331a7196769cd38ff7acb5cff6e1ce2608fc911ec7e39bb06092242",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-8-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_8",
+    "status": "approved",
+    "questionFingerprint": "50d41592665ce45bfea49303a19591d48684b33159fd8f906fa4abd47c15943d",
+    "solutionFingerprint": "fdb9991168a059f6a3073eead89b90c6477d6347cf962bb3174a00480dd645c7",
+    "sourceFingerprint": "5ecf339e8696fb19b2fae4a4ae08490d075a2b07e33a9ad7af08b52282618922",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_8",
+      "rationale": "The stated stop condition overrides the scheduled duration and has already occurred.",
+      "policyChecksum": "eff9c101db2728762ba4dc331e9aac1c96afca783d8e215ee31335859d56fcc6",
+      "contentChecksum": "b3b7e53a4bd0b0f51b9ae357937d849bdae6d0ff687fe3bd9883d563c3e1b29e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-9-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_9",
+    "status": "approved",
+    "questionFingerprint": "ee28577c1beeaf9fb5a37cd46477cc46e9e27b2720dee622a06349b431c4252c",
+    "solutionFingerprint": "dd0f21e4b5c35f3f8743363e89746fdf8074928c251f41c19759604069efe00a",
+    "sourceFingerprint": "bc3818cfc61eb6aa49f20b3ebcef59966fe9c2012741d2d884a5c30e309bfec6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_9",
+      "rationale": "The selected plan covers both pace and technical study without prescribing play.",
+      "policyChecksum": "e77aef6a2d73755e03f854584fa721fcae6d935df95db7a9499565d61c59cf7b",
+      "contentChecksum": "76994dd85394b7ce580e2d64e3dc0bdc5ec881291ee623fbba77a788bb94968e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-10-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_10",
+    "status": "approved",
+    "questionFingerprint": "7c04b5df65fa35c3f3746e2305977830f760ea8f83f32e0a0419b8618a86edce",
+    "solutionFingerprint": "9af87fee00c78dd3f9d2d11d354f4c1059ef4d6c3aa8b2b2b3538066fd327523",
+    "sourceFingerprint": "2c61a23194a1a7b3ea52e2341974f42fd12a861ae80c2de9aea9606135abd91b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_10",
+      "rationale": "Only a simulated loss and pause tests the stated cue-response pair.",
+      "policyChecksum": "14d77a49be8424fc0b07b080ff425c4b54df2127dc48d361dfbbc9180ae4e882",
+      "contentChecksum": "cee8a8ad3f9fc387f195a27ee6d9d4742a0460f82c16d591989fe380d15a5275",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-11-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_11",
+    "status": "approved",
+    "questionFingerprint": "2aa0cc8b221ec45d31a544ee8eea37aa37985a539f73e03a127ad4a4f845367d",
+    "solutionFingerprint": "1e23510158849f16d2ea05ac8ba1611bd5bc38f53ae93b9323e5f24c5b1b39af",
+    "sourceFingerprint": "1fd453dbcf8f79b371423bbee54d3b0589947c8f98ba3ebe29921eb2e57f8c08",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_11",
+      "rationale": "Routine adherence was observed. The decision review is explicitly incomplete.",
+      "policyChecksum": "88e92e97260618f51d44a5ce335ddcdc1bc0220733462acb03ee84620262ca22",
+      "contentChecksum": "4ec136cbf76571e66ad5eabd7c039bc915fdd98d0f98ed4e927889ebcb0cc412",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-12-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_12",
+    "status": "approved",
+    "questionFingerprint": "f71c2ae12b21d63ffabde16d693bff449f5c08c5b63386b82120ab29f4aca29c",
+    "solutionFingerprint": "8caee134bf52977202f482b614a798c62a66bdc02ec63a5669fa053faaada5fe",
+    "sourceFingerprint": "277770487816f1efe590bad1270c5da3d2029ac58035b60d7f447e7ddbf87aa2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_12",
+      "rationale": "The exercise enforces an existing hard boundary. No emotional state or additional orbit can extend it.",
+      "policyChecksum": "1d8496fabddfd7958b8d84878dcf8e1229e33b5192c43b97196aea0ef2989b52",
+      "contentChecksum": "533edb4cdee3a5e1e43db35394961949072aee65f753af4ae52dce416a1cce17",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-13-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_13",
+    "status": "approved",
+    "questionFingerprint": "e280a80e7a6f0eb2d7504c6272ff60a7bc0fb98125616929daccd8efb58a4caf",
+    "solutionFingerprint": "2e1f14eb7c13df627456a008d21c19d593bbf72b873a7f0eac4567201653ca71",
+    "sourceFingerprint": "7e765bc5994a3a79a90ed57e2adc2ddd502e7f28b50a0968014756207e0ac5d9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_13",
+      "rationale": "Only review and rehearsal address the recurring issue beyond the immediate reset.",
+      "policyChecksum": "3b82efaf244ff4e99c44d30c0f2fc0accdffc182bbe4c53f58205c5c1c88b4c8",
+      "contentChecksum": "513fae051f7833678776f69926b5576a5b06b4804f634e3c585a8472e83c96d2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-14-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_14",
+    "status": "approved",
+    "questionFingerprint": "b07a9f2a26010eda48bd5388b44dd1e32a92bfec391e152635aca77553b83cd4",
+    "solutionFingerprint": "6b1eb10dd406585c2fe3eb5f0d6c515bf4cfed5275a7bed909dc6c7b1ed3fd0e",
+    "sourceFingerprint": "29d8c007b6cd639eee9206c7b53b4ba95f3cca99543a6e85367270b9e9e664e4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_14",
+      "rationale": "The question tests compliance with an existing rule and gives no advice to increase stakes.",
+      "policyChecksum": "71be4640db290b3d33e13acf4858db01a81f3489b621b343af5c0b56298fe970",
+      "contentChecksum": "624f673b07c09afd81c33f692844fe031e51f496f9e31ef670b145f0da045935",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-15-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_15",
+    "status": "approved",
+    "questionFingerprint": "7be3126b89a6fb3c00c4f963ec64210e5d1da4f7cec2193c41293d7dbf43fd9d",
+    "solutionFingerprint": "574bb503e42f7c2fee6b9cabbb9520180eea15800c94d5b17c867d624c428673",
+    "sourceFingerprint": "817ba53db3c0a2650df338a5e0ce9802825bd39fd5720270637d958d9bdf6a4e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_15",
+      "rationale": "The budget alone cannot satisfy the separate observed attention requirement.",
+      "policyChecksum": "2d53ba20ef50b5c85d9c1e1db923406c6629f79254ac26d5fee56696c5e66d92",
+      "contentChecksum": "29c87a9437f87ecab08d8f81d7a6ddcdf0d8b3159c42e5f94cc827268579d08d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-16-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_16",
+    "status": "approved",
+    "questionFingerprint": "63786ec075e894e7b50ef50b112b11c0d09abc327336befd1c0ab7d1080d59c8",
+    "solutionFingerprint": "dd7cada4f31ab6ae5300d4a8869d59ed5f88671d9f3249f33e47ce9c8a366b4b",
+    "sourceFingerprint": "0063303db62c03dfa3aaa560eb8d83e8ecfa3bf5f253e3b7ee21f482b91dc1b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_16",
+      "rationale": "Checking adherence separately from outcome supports revision without claiming the routine caused the result.",
+      "policyChecksum": "a0bbb647356ca83fb12e576adef9ae8552f66cf367c957aa3b75875a92371baa",
+      "contentChecksum": "4e3d99ebcdeaf121daade072a504338f078e573384225f979c42a766cfec09fc",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-17-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_17",
+    "status": "approved",
+    "questionFingerprint": "3627a27486a4017e383c97232324fdf6357453f1f5e528333225410b97c95145",
+    "solutionFingerprint": "9f2b43d04c6867b2f66610f0e850fc8f23672b33fc34dcb0ab206c0cc9e915eb",
+    "sourceFingerprint": "34d699267667a9451dbb70fd19df75387dfd4c144a8ce5eb1d90717823bd05c9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_17",
+      "rationale": "Only the event sequence permits comparison before and after the response.",
+      "policyChecksum": "bc9a69606c2e6c9bccab997f9a7c28b7c8b67a9b67bd862d48e2029abfd22d4a",
+      "contentChecksum": "62a9c010d3884869c6e0a3bdfc1d5c0e2d1c948cead012d494123abe10959001",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-18-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_18",
+    "status": "approved",
+    "questionFingerprint": "f65dd11aad07df47ccd3cdd096078c3adfc8c25188d2cec35e171387737e9f20",
+    "solutionFingerprint": "ddb74ea80a21ff650d968a8487b11e5af257e3d00d2b56379a69aa0d0955b16b",
+    "sourceFingerprint": "37306a3ef553693e705e0da7fa181c3c7207d30a73f53ba5e686203ec8034d44",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_18",
+      "rationale": "The selected response seeks criticism and evaluates it instead of deferring or filtering evidence.",
+      "policyChecksum": "168ca1be05921a6a44b7510e309549aced3cf2546b29a49bfe4a86c22b94e883",
+      "contentChecksum": "6349e26eb015693ee3ac012d0d4674dacfba1d07e5311416e249597a3264005e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-19-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_19",
+    "status": "approved",
+    "questionFingerprint": "5274944c721871d6523465dc472fcc56653346d0af78b5130586b80f7f7b0bb7",
+    "solutionFingerprint": "eb7e329524564c17673f946e2e77d0e1165b9b231ee9e20314acd0b0c0aa2aad",
+    "sourceFingerprint": "4ce3f4a4a1635b635ee71cae28ea74754122d3f7d4e521f640c80be6d51cb54a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_19",
+      "rationale": "The short time window cannot accommodate the longer analysis. Deferral preserves the review.",
+      "policyChecksum": "df2654c686c21805de8e30585e1ad7c05bdf85f18ccc8886724ca569dbb1c441",
+      "contentChecksum": "955c9d57757849839d3482e9776bb00c43c08ff7cd62714315b1fc83bf459550",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-20-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_20",
+    "status": "approved",
+    "questionFingerprint": "7b3977a4da7a9c16dd7bb63fdbeb88896ada6187072932cfc388a012e99c854f",
+    "solutionFingerprint": "24b573c8c8b2d7b8756d5ca468524382f3217ecbec51a35f694853424e6751f3",
+    "sourceFingerprint": "5f7c71e2e4eaa2875d7da31f5c750ea8d0fd5f41d63b2c559dcb98d0f1996f0d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_20",
+      "rationale": "This is a conjunction of three defined criteria. The alternatives lack frequency, cost or readiness respectively.",
+      "policyChecksum": "08defb908aa8d648751bfec082f2564db5d12a590f0bc275b2e80e114912af00",
+      "contentChecksum": "81c927414ed49ce819f507a915300b883f2307609cc035361ec3cc58912e4d60",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-21-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_21",
+    "status": "approved",
+    "questionFingerprint": "614836a38d9457093eef2218c9d5d33c42ac96521a5f7bc594c2c21aecefe30b",
+    "solutionFingerprint": "a9529df1ee9a532fa10e8bd21e6b1c58d518285a33a51ea7f4dc88ebd65d3c4f",
+    "sourceFingerprint": "e3cc6f0335f6589128fe847befecd4f3f7cad121aaea5f749063c01f691cfe35",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_21",
+      "rationale": "Only process evidence bears on recovery. Appearance and future outcomes leave it unknown.",
+      "policyChecksum": "9a3f87af74702b105f24dfc539b99bd33c191b366399e40a1e3fd318b2998a4e",
+      "contentChecksum": "4b47821bb6f80aa4d90acce284e0b9e2193f72cfc66994d83548639b02ef380a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-22-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_22",
+    "status": "approved",
+    "questionFingerprint": "9145d49eb29a9468de85bb288397e9c83ef4dd765290599c7fe8234e4322f6a6",
+    "solutionFingerprint": "1c01714dbea325dd9756ddd726845cddaca255813435d85de28c0dfc7a866bca",
+    "sourceFingerprint": "e2a9f1d7d46cfcb614911c9bd50499016f819f0d81e1c8d8b42a6e85a06babd0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_22",
+      "rationale": "The requested measure concerns the response, not emotion frequency, visible composure or pot outcomes.",
+      "policyChecksum": "bfab5d7a0ba3df2a753dac4c98f47d98c76c18285148fe9982390c7b19e6deaf",
+      "contentChecksum": "81db6e09ed8cdb8efa9b9965b6b91b2e7fc6a5198adadb455c81cf6c80bf6f6f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-23-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_23",
+    "status": "approved",
+    "questionFingerprint": "455334b99f08dd723d89fd3623af44a8114c390b04c8d62ac0ae7e1770548b49",
+    "solutionFingerprint": "f49caf49e7a7165f38e24c3be2b5d3b36fdbc49fceed2790c707e7b1aff606ac",
+    "sourceFingerprint": "ce2b572f0541adc8f052e54361e919a6584c4fb818acc3c8bd9c1b708ae26712",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_23",
+      "rationale": "Several observed counterexamples disprove a universal claim but do not justify the opposite universal claim.",
+      "policyChecksum": "5c5fe9cbb572cea02c3fb4963b5c8198835e0d0fb2e8f31b729d568bdbb80c7e",
+      "contentChecksum": "3732316ed1fc94cb518cc6cc00382535f38866b68c1e84e22b070ccec408ccd1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-24-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_24",
+    "status": "approved",
+    "questionFingerprint": "c5c8c26499dea1a57b45c7a8fefacee1efffc7174df4c4b41357bb6d466b35ed",
+    "solutionFingerprint": "993805f85ccd8b42e39e879af7af586c45bf2df25baf1825778b051884086710",
+    "sourceFingerprint": "6e2a8de1806d8061b3f26b87401905240f0c14289efe9c4a2763c226959071cd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_24",
+      "rationale": "Only silencing before the drill prevents the specified interruption across the entire interval.",
+      "policyChecksum": "6a19783541eb210a17324121c40936b2160dd14092fccc9acd2377a5bde8235e",
+      "contentChecksum": "3dcc941112e2a91772ba27200b47c199fc62bf6e0b3e63bc7c555ca00c2b8686",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-25-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_25",
+    "status": "approved",
+    "questionFingerprint": "d8a1144e16abd49e38623fb0802a7cf06f253f699ccfc5554a8ddc71bd6f75df",
+    "solutionFingerprint": "7ff0f5051a39556b95a67549a4541605780102594149b5e55b11263d23dea45d",
+    "sourceFingerprint": "b4a5a7d4cf5eae942ca8c8743a673f3507bcfd8e66feee8413a3a0a1ca74ad62",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_25",
+      "rationale": "The shorter cue is tested against the same condition that caused recall failures.",
+      "policyChecksum": "b72c77433bb38255c0ffc5f7097e6767a1f484202bd683d032272129043ec722",
+      "contentChecksum": "7e35520dfd3859ffb3d5f2b67f87dab77ebf82e3be48ab1a24bac91adcd122d2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-26-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_26",
+    "status": "approved",
+    "questionFingerprint": "75868ad600b6a63fbadfeef25e31f3c03d8f71856b1b69deddd0fa09fda58b82",
+    "solutionFingerprint": "87967f6df93ad2d880626a390f0c217996dc2bf623a3de945a2a679e6c2f7ba7",
+    "sourceFingerprint": "0911b5fd4d3e3ef2fd1071f3d50c336c342ee76de656b44bf9462d571bf0b4de",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_26",
+      "rationale": "Only comparable performance observations let the player check whether the error recurs.",
+      "policyChecksum": "1f8e5b87f64a3cc6b1fc5632f2c1ebead43ca1d3d5691ed1cbd6bcc0ab75b8ec",
+      "contentChecksum": "add077cabeb653aa2579292afd540a72b7129df0fa55e59e406e9b78a6fc14bb",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-27-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_27",
+    "status": "approved",
+    "questionFingerprint": "3ef5f4058bbda8be297e349fccbdc55c2a36d5a3193ab98a75566b59fe8eeae7",
+    "solutionFingerprint": "91faacd85429cd519509ba6d1e86e2b4e0f044c0bbcede40b4db350bdbb31c54",
+    "sourceFingerprint": "6b9f3353b14a4ff65eb7d07e8ea2dc66e98ec6998c8ddab65f6003c35fd385bf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_27",
+      "rationale": "No comparison or behavior data were collected. The observed profit change cannot identify an intervention effect.",
+      "policyChecksum": "32445141593a44fa8750aaa48b9b62913c844c82966f6b41c15a8d4b1866b04c",
+      "contentChecksum": "a7878ffff344dd4fed557bff6571bdbd92cb7c4c58f7f70f4d0169e68b5f8cae",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-28-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_28",
+    "status": "approved",
+    "questionFingerprint": "5668435f60c0bf607fa114e0375f03a3b79c63d7b5823545073a8ec0d3cef59b",
+    "solutionFingerprint": "771d7dea773fdcac39d3f4ff63d7236a716a9bbb2fd44448a18662d7c25cd314",
+    "sourceFingerprint": "9a600d3fdbe0848cc73fbaafdc293c24d8e87ddf3f12daa72170b2a343539a8b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_28",
+      "rationale": "The stated standard is the prior plan. Subsequent emotions and counterfactual pots do not establish compliance.",
+      "policyChecksum": "53d301b88bb88d7d487f2d312233b13017d6c4663d1cc61091a24d943a91d603",
+      "contentChecksum": "8219abd7a4b35cb8497b751de49bf936bfa6aae4e717b3d7c6472e63eaac8da6",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-29-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_29",
+    "status": "approved",
+    "questionFingerprint": "06ef73f84a8084d56460a35edc0d7a716cf28a196b8f5a88616a5f21e2863dcf",
+    "solutionFingerprint": "142b67ea2cff9b8740f0e4021ecdca2ad7012aeef04112abe3654ec836663314",
+    "sourceFingerprint": "7a669d3f18b3e7333ab71029f3ae439117f334eb964e3e38b6cb2b996b11e992",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_29",
+      "rationale": "The selected process observes current conditions, tests adjustments and checks results.",
+      "policyChecksum": "aa0385c7e15cbb4a87a222a874b100dbb02ae8692fcb7b852eea22c151b2e9b1",
+      "contentChecksum": "a2b07d5fa211743c88957142a2b49de76a59a60ffb147a6c6dfa76954a9566ff",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-0-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_0",
+    "status": "approved",
+    "questionFingerprint": "aa76c55e6112e6721322df8aa197ec0c634b02eddd7d219f8cc6059c7e1247c9",
+    "solutionFingerprint": "6593b1f7506e6088ea1ff3bd1f2dc801c5cc899ac29c15f29feb99848c9bf5cd",
+    "sourceFingerprint": "28de8ec20985265c365399633f90add0ba9bf3f4b020386e2a3c8c524b21beae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_0",
+      "rationale": "The two observed misses satisfy the trigger regardless of results.",
+      "policyChecksum": "60ca1d991ffcacd1214a44bf11aab3bb77c51a8b64635bdd5fe3e6636f7eb843",
+      "contentChecksum": "9261f1de90023b92285d20e5254c9c16391891f2f9cbb05ba681ab9f8de07ea7",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-1-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_1",
+    "status": "approved",
+    "questionFingerprint": "68c2e102fd4f1a25ab34a4f54a2b61d3fd6a84c17fe4bc764ffeb8fd416f5d53",
+    "solutionFingerprint": "af5edef7fd6bbaf6347f057fbacb8c3559f27bed09272896a54d472777d3acdf",
+    "sourceFingerprint": "ad7c9dfba48567ac28b9f139b7105cb1d1f08c4e0be9c8a82c4bf98376b2fd6f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_1",
+      "rationale": "The count is observed while all three causes are speculative.",
+      "policyChecksum": "a5384436eced34619af095b2bf3e139f2c14fed93ab0b456eb4f1a239bb71228",
+      "contentChecksum": "c9e4305a6a3839772d93e5b6dff321ac93438bc736a97f25eed83c739a4acb95",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-2-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_2",
+    "status": "approved",
+    "questionFingerprint": "1e19d4312449d4e51df32945f31934d8e0aee0f97e185eaf1d09d13233781528",
+    "solutionFingerprint": "fc9fa4367ed5b36d09f88d5fd05fab8e581d902f8d3d86867aea59a06dcfd1fb",
+    "sourceFingerprint": "f59dbcfe9a688b5599019f27dcc034a667d34cad88210eba75fb9cb4b011a5b4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_2",
+      "rationale": "Only the timed reminder paired with stopping fulfills both requirements.",
+      "policyChecksum": "bd04827662e409ac83ddf4e5f3819da5d0382882297c413d55827b7358c61321",
+      "contentChecksum": "e2cc0295dfe6170853d70b1999a1866acae6e066c29b10f9d23bc625307aa5a9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-3-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_3",
+    "status": "approved",
+    "questionFingerprint": "84f11474c64babbf1a6f17f69f880c26307a4e05213c977885ad4e434392b816",
+    "solutionFingerprint": "f4c8d3bf8f7bc8b0fc6bceba4d3c975f5928e53f21293b9e57e4eca95470ccf0",
+    "sourceFingerprint": "2a355295ffe4b2b56c9e2ad5f5d42e0072dba351fda6ae23560fe3f1246d7506",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_3",
+      "rationale": "The action log supplies independent ground truth for bet order.",
+      "policyChecksum": "8bf0962b8d5be30f5bc9df18bc08091afedd8ab84baeead9c1ea33ab327ae4e6",
+      "contentChecksum": "68e245857bce43daaddb066615b31eabd5f9cee7f2d1260424f97a189f96ea28",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-4-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_4",
+    "status": "approved",
+    "questionFingerprint": "45deda66345a24612a2f6ab445d002e3a3a7fc02ebe7d6348264ce4ce4dd3653",
+    "solutionFingerprint": "e46873b8d6bb447b87c62dd744c84751ebcaa56b7675f1c28861d96008920898",
+    "sourceFingerprint": "47e4b0e9b24b534933dac5df94625c3fbeab2b3af9347c40a82d8bcdeb96151e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_4",
+      "rationale": "Elapsed wall time includes the quarter hour exactly once.",
+      "policyChecksum": "e7cd9eb3427b0fa25e965e97b6099678d87c4fc1b65ebce0325ebdde8251bd52",
+      "contentChecksum": "65043ad8153ad996f0befbcfb67050c6a8037a97b0c961d147b35ba91edb5526",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-5-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_5",
+    "status": "approved",
+    "questionFingerprint": "eeb09b054c9430d575f2c495d2bc6e85e75e5760fb3df0c04157610412908b94",
+    "solutionFingerprint": "69d8e09f32cce1c7d4a017b7905bf3043381c6facefad359166cdd20b52c4098",
+    "sourceFingerprint": "ff547ba95895b4204718b97fc76f0c0a4e2e39a87bc3e232b52e00a0102b2a41",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_5",
+      "rationale": "The rates are 0.10 and 0.02. The sample establishes neither persistence nor cause.",
+      "policyChecksum": "fe9797c9afffdf8ffcf344a033d63d6457ed013e52d3ddbddd869c031244ca82",
+      "contentChecksum": "582e1d1ac0daeb7ac1e031b10c0b66174c4722bef6cc228603cbee46b9b1a5a5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-6-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_6",
+    "status": "approved",
+    "questionFingerprint": "cad8a961043ec692382ee40bc640df93941c106c31bad4beece21a7d8588a2ef",
+    "solutionFingerprint": "c129a0ca2460db30ec824fd3d48180a1e22b21ae3ea440a24c902b1c5fe24a67",
+    "sourceFingerprint": "d2f064b5203a6d9d706d9e803ddb0a74dff12e3a03b05ad65b96e8ffbc179066",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_6",
+      "rationale": "Only the visible alert is tested under the stated condition.",
+      "policyChecksum": "6dd380740299796441d8d016277b3cacaacb29d0f4d83ecde74f497ccd104aa4",
+      "contentChecksum": "6f28ea8f5ea09fb90edf8444dfc2964f89bf2e5cc55b999d3d7b6cb01d59286f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-7-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_7",
+    "status": "approved",
+    "questionFingerprint": "8a7ab19bc7679a33eaa68cf92ea2e6ba300bfb18a4cdf3b5d5d6d8b666ac8c80",
+    "solutionFingerprint": "7bc80f86cb434adb239dca26fbdc8dbea3e77efe5a0c20e82f9cd4080601cc19",
+    "sourceFingerprint": "86906186482025fbcbfc8c9c924fb9d6b86600d3ecd15e56f6e60ea64f7e9921",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_7",
+      "rationale": "The active interval is 60 minus 10 minutes.",
+      "policyChecksum": "0129a071cb930c1579fa7040c31ea46046685b9959a905377937afd28c3e9549",
+      "contentChecksum": "22e87a289938dc8fc61d5907a157d32d1a63407e02641e9bb26387d9bfd40e2c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-8-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_8",
+    "status": "approved",
+    "questionFingerprint": "6cf30d291815ea862f43797038068652438372147ea9350a8cde49a03b5ebdd7",
+    "solutionFingerprint": "d8886259ee4e190ff4225db20e4aa31d918021e27fcecef718c2c4c988120b71",
+    "sourceFingerprint": "411c047274bae7137982b27970c2e52d56428d3ef311f01811efdddf00ff7c41",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_8",
+      "rationale": "Nodding off matches the explicit stop signal on its first occurrence.",
+      "policyChecksum": "2437aea6ad4beec7815da0a6c6f6c288648e82217e09af7a8649d616a993c116",
+      "contentChecksum": "7fd479e06b89071367c8fc12a48ee8eca13bedb038537dd00881d3acdf8ad27f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-9-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_9",
+    "status": "approved",
+    "questionFingerprint": "41b19c3469bf23610e5680dbd974a08f3a2a496940b1ceb44e0d88aecc79e71f",
+    "solutionFingerprint": "15b4e957ea9b853dcebb5f90c7ff3fa1630ec9bade7d63d131d139a38fcbe935",
+    "sourceFingerprint": "1b1a07f0699390e9cb190ea1781102d9909b88457e98f9609dc63037ab1aaea1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_9",
+      "rationale": "Only the error cluster has a recurring timing relationship to the break.",
+      "policyChecksum": "67d7d4f53a58db87358b4952cecc93133036813c072cc5c687c11a7132847480",
+      "contentChecksum": "993ca097b5a62130538f49e158d83d8a07a8fab2f6246197f3c8c034b9c02ad9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-10-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_10",
+    "status": "approved",
+    "questionFingerprint": "ce23613208cac4431537d0cfbed435300437a219f93f2b85df6a2cee5b939b51",
+    "solutionFingerprint": "dbe00311387626108116b27ac7f4163f4814c6e5673a34459f006bffb019054a",
+    "sourceFingerprint": "abb4e4112062b0cf806605820dd97d853284c5bd55c734e09f8858839b602f3f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_10",
+      "rationale": "A single reported error lacks a comparative baseline or causal evidence.",
+      "policyChecksum": "cc9b30c8e0901008905a48d38685ff0f5b64dd686ce3b85fb2d17f2523e97f82",
+      "contentChecksum": "15ba7cbb02b2d914b6f6135877f16f4c9e573100a9a1b4e217404317c4168731",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-11-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_11",
+    "status": "approved",
+    "questionFingerprint": "d0b7d00bdf006e06e349b9e5347cf184da1cbb3487807ea2ffe8a26adc7762ca",
+    "solutionFingerprint": "0204b8fde0ce8a84b9b04ca064504bbaeed95defbd5acd29d4b1db31438f4e1b",
+    "sourceFingerprint": "705e2c0015cb6d9676c9bc3dbc2f31eab239b818e9233fec6fb1e51a1c5d5c5d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_11",
+      "rationale": "The other activities preserve game involvement excluded by the plan.",
+      "policyChecksum": "e2ecbc117da8eeb526a8e9a69f4593675eb2bd815930c7d979256059e86b59cd",
+      "contentChecksum": "7f6466a274e56b69cbd550180b31e49a69ca8059cee2b0df34eac952d81b2019",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-12-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_12",
+    "status": "approved",
+    "questionFingerprint": "321fcdde6f3d28889427cce629932cbda630fb04fdbb2987c1f1880668f67062",
+    "solutionFingerprint": "241a961fed9130308080865c319ebe02f638c2f5479ced020d76fc09072b248e",
+    "sourceFingerprint": "6b2c75911720857ec5f8becc5dd77903c5d71b3f22a44ebe365f6a3f459b6f5b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_12",
+      "rationale": "Only the two recorded event types bear directly on notification delivery.",
+      "policyChecksum": "1e3f15a1e112ff1546f69dfebfbdded1bce0ce02440a050762d8bd8a9f9c18d4",
+      "contentChecksum": "1d1575ba89e46bdbceffb22669660435161bf7842b3557412c6ba87739c39537",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-13-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_13",
+    "status": "approved",
+    "questionFingerprint": "4e876877818be0a3536d257b8d9d8e3a3cbf49cff7452cf32466acae2512cf4e",
+    "solutionFingerprint": "fd240f190e551afa5dd47a55e403f0e8cf09161b3a1a5911d37f530fe155972a",
+    "sourceFingerprint": "f3bdfad43037b305eeea17652e8e83208041eb67fb9a996507a213439d38b190",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_13",
+      "rationale": "The upper bound imposes no minimum duration.",
+      "policyChecksum": "edff0228b0399a41eb216e05f4186374caa6fb63d12a4625abffe4224977e7fa",
+      "contentChecksum": "326d02efb08956ff1a7b8e5f94889aed9a360b9057745b4a1759975e725d62f3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-14-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_14",
+    "status": "approved",
+    "questionFingerprint": "61079b68bf03241e2b99675f8724c4466d8a1b4f336518dce84e056883d4a39d",
+    "solutionFingerprint": "001abb58445a8bbd7fff6796fc5043ffe5420c370aaa5e07f364f6cc70622590",
+    "sourceFingerprint": "76fcfbf553c47a6c3a78c9a3d84363126027e8bed0f624053f052a457f48c1e8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_14",
+      "rationale": "Elapsed minutes align errors across sessions with different start times.",
+      "policyChecksum": "d6e1d4f82d8c3c6058dbb2cddfc1791fd8338aef20480171f74caf2702711a17",
+      "contentChecksum": "5bec3e23d14ee5d72026e5062296c08c3e42b3cb6251f703324253094d4a3011",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-15-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_15",
+    "status": "approved",
+    "questionFingerprint": "0bd117fed8a0599dc197b38029d2f0cf975c038993c4b221452732bb47ed435c",
+    "solutionFingerprint": "180fec69c7171575a6b58b6aab46de4faf02a9f6a309fe2d0a53832ba02d0efd",
+    "sourceFingerprint": "dec38b156d4e8f53cf5551359a5a2afd48c391fadacc400afe7dd3737f9c0cd3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_15",
+      "rationale": "The observed misses fail the defined return check.",
+      "policyChecksum": "9140e2afe61750946e93430cdcebec0b3fad41658736860b772ac38da9ee65bc",
+      "contentChecksum": "e79265e057362883e1b801eeba330423ded182c21358cd39d559df72d7e9ffa5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-16-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_16",
+    "status": "approved",
+    "questionFingerprint": "fb3b14992fc39e2c26e14a60819cfad5a9c2424b034380a3fc0ba94e7663dc49",
+    "solutionFingerprint": "6ff0abb4c534735f05ca3764f02453ff34e51762b2d30d6a23760da2ab00f8e5",
+    "sourceFingerprint": "cffec8007d61672d62d1ec70a6107e418d1456c546ef93ad86c9787035b0a6c5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_16",
+      "rationale": "The matched comparison reduces two confounders without implying causality.",
+      "policyChecksum": "26dc444efa312ca5a2a12f38191292e153ae47524008dca1fc6de9477da12f37",
+      "contentChecksum": "b82ceac4b98a1f9a1950f263495a0c8bc0dae17f867fc39e5a9e2c88dfb06e17",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-17-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_17",
+    "status": "approved",
+    "questionFingerprint": "2a3c2b544b0e541edf521eaaa640133609f893501af55f4dd38859f379c4502f",
+    "solutionFingerprint": "0f14695c2bd94d35cd7f69feb8037a90b6c97cbf198211d6bc5837d46121e95f",
+    "sourceFingerprint": "a54c79abc9f2651c368fdc1e9d8f460e1e3e77c255857589b444537ddbf2c01d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_17",
+      "rationale": "The alarm occurs between hands, so no unresolved action is assumed.",
+      "policyChecksum": "aed44863172dfa42ffb5ef64caaee8b2681c230f6b0f4c213012ccb57c997fd9",
+      "contentChecksum": "ef2c05d944155510c697dc08fb5c3f6fe1c995303ba7847128dfa61cbb4533f0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-18-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_18",
+    "status": "approved",
+    "questionFingerprint": "959ef0b07b63e8e1ceb6d7cf628bce707c57a8285df9fc24bc269186f56a2988",
+    "solutionFingerprint": "735a15f2ddf72c0981340d4a02f6fe49054e41fa68b05f34020984979cb06564",
+    "sourceFingerprint": "ec64644d93b9aa195fe9aa46982c6822e4447bac320cfc24fa3e6e64129f8d0e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_18",
+      "rationale": "Both numerator and denominator are necessary for each period.",
+      "policyChecksum": "3e855a7286cb2e252f422a0fce2a60da3c2f555887cbf645e0a76c771c9830ec",
+      "contentChecksum": "2032775a4d7debca7245deecff299657413b121d23d218cd8b9a776ecf3e5cf4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-19-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_19",
+    "status": "approved",
+    "questionFingerprint": "1a8e57f27be6e57da99d021685f25e3cc43074c06bb551b4b7f6ef80453262ba",
+    "solutionFingerprint": "49546f938d76a0fc44d98068e016bae958c9aed9b92f147ba93fcdd81167af67",
+    "sourceFingerprint": "2d74cde1f2303e32f52bf9c69fb3dbe41e75d4991f99461e38670b650e0ed58f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_19",
+      "rationale": "The event requires attendance beyond the agreed deadline.",
+      "policyChecksum": "58f08a22957836616d877cb78d2536a11afe820ed307bcd341650b54c4061de2",
+      "contentChecksum": "1869157297ccd9a8483b047e47cc50f1328074e1ad045364ad4446bf488671bf",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-20-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_20",
+    "status": "approved",
+    "questionFingerprint": "2a02e18bc9efa7cf7f58f7f99c35a7ca9f2f86c839de632448e1857a906a0c29",
+    "solutionFingerprint": "a11d203795b8a685f9d9183e5488ac5eb0a3e78f8d7d9d7f754c57d274020d95",
+    "sourceFingerprint": "726d6ec9bce91a95da4418fbd56a14941d2fe11751cfceac36165de32641c3ea",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_20",
+      "rationale": "Misreading measures task performance while the alternatives depend on outcomes.",
+      "policyChecksum": "94839fcfa962a1157ab8662831b1e58c26b390f980f22644eda16b8ce9e11ebd",
+      "contentChecksum": "b1bd5367ebdd23426ab480ebb07548ff00ff315184f0d45faed59cefc15d14ab",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-21-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_21",
+    "status": "approved",
+    "questionFingerprint": "a4be45a9d0f01f81b5f77c2990f50531f1c76838379b9bd7c8f56f0e23c45b5a",
+    "solutionFingerprint": "63030f77c0465f92add059f2f129dbdccf5f92a973dae49f802d427663c2536a",
+    "sourceFingerprint": "f23ed4369a89c2a14626c1a260180adcd93730740a6cc345439750956222faae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_21",
+      "rationale": "120 minus 90 minus 10 leaves 20 minutes of unknown activity.",
+      "policyChecksum": "02ffbb6b95adda0379ebc38ba43eb59f28d71cbf51bb993c760083dc0ae7f072",
+      "contentChecksum": "77a9c24a8beed584a144679adfa8dece478b4ff2fc30cec635bc41139022b244",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-22-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_22",
+    "status": "approved",
+    "questionFingerprint": "1344fe12ff9c94ed8b4887c1d168bc40190aeb854c3a561a9a70cf04ef59b6f1",
+    "solutionFingerprint": "98bd41272bd5d3eb74269b523e32677b7bb543809a9b130902db66efd0257dac",
+    "sourceFingerprint": "12e51e15bbb035a7eab53da552fbeafd0a7542f7c74c2075cc921ccb5fb8e542",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_22",
+      "rationale": "Only the clock has a specified endpoint independent of cards or outcome.",
+      "policyChecksum": "ce35c8f0ed8fb0c359b7146aa8921b2f8fb798333bf2808babb3c9000b1078b4",
+      "contentChecksum": "e565e06690cfff811794a5653bf467870bda8747e4476dafe082dcf17912be84",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-23-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_23",
+    "status": "approved",
+    "questionFingerprint": "d325e3c30f73da0216da97705aa64d8c4f8dec075cfb0dd7dfd23ec1a1b446d5",
+    "solutionFingerprint": "50ddc0b1597bd09b9432932bb2a7cc2b17a2f12e534c4a5b3e890c4a9078fdad",
+    "sourceFingerprint": "cda2f8f636bb13ee643aaaad729d842b608245ff2b49719e50ff0c80fe045888",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_23",
+      "rationale": "The observed check satisfies the criterion regardless of the result.",
+      "policyChecksum": "889637ccf0dc13de4b1eb5e1d35bddccca8ca96f104e5e1490fb9bbf7b4ee71a",
+      "contentChecksum": "c8954f0ec8928adc764c37cc1a2c9609a904c67c929b2f11230190a333c161b6",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-24-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_24",
+    "status": "approved",
+    "questionFingerprint": "667e0d39b609fb6154664c9f9d84789ffb4c1d18ef6f3ddfc6af5435c602071c",
+    "solutionFingerprint": "ae59639901191a046599f7bc2d37cb7ddf248a73ee6699026c7fcbd062f7a6c7",
+    "sourceFingerprint": "f7f9b9d21a163fa863b9263609074dddf8428f6a0d9400c3f5ddb0d3fe4fa72e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_24",
+      "rationale": "An early counterexample refutes the timing claim without diagnosing fatigue.",
+      "policyChecksum": "bb248794d3b741394d5080e114d5a6e151f2c90e3953485128c39776753ef8aa",
+      "contentChecksum": "e43f2ce54a2b0f4c2fb90bdce8f190fe53b13dc7bb4d503b62709263e62326e0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-25-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_25",
+    "status": "approved",
+    "questionFingerprint": "c899ded0dc31477f9f68befb83bb24db525ab3d98ca479019264eb3a3f700fae",
+    "solutionFingerprint": "df51eb60a5db319149fc56c6079e44a4985e7a4b5fa3fff7a93c5a930f8d7bd4",
+    "sourceFingerprint": "34ca4c61dbf741a0a48974d93a88536082035541e91b2d7b6adaf74300a4c170",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_25",
+      "rationale": "The hour boundary is the only fixed time in the options.",
+      "policyChecksum": "26bf8828375158a978f6471835c451075e950c0d34062ffac1e97d0df4523475",
+      "contentChecksum": "bef7c54bcf85e8938c729bec293ae52f3646b555ca024df2b1703db30ba0e91d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-26-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_26",
+    "status": "approved",
+    "questionFingerprint": "fb9283395da213add627a29b891c5eb3c1384f032b145caabdf59c3c65d68028",
+    "solutionFingerprint": "02b418baff3f2519a3395b12ebaf4d34d10ae65269a7cb677c45bac200dfdaa8",
+    "sourceFingerprint": "20f2f5881f351a50c1f52c3234cb3ff2b70d997b7a17220af2c4af53f04b565f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_26",
+      "rationale": "Only leaving on time preserves the deadline.",
+      "policyChecksum": "0fb5f239abb15aa4c522f315e5f241cb32801be7c54ac97235fc6b8f272daf91",
+      "contentChecksum": "8d19b5ffa5a31f61def70177f1c29bfc32bc43109333129c3c1d09ed179c8e1a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-27-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_27",
+    "status": "approved",
+    "questionFingerprint": "7f29b23e91547f439187bac8c00fd92cb818d80fe7b1833c8a937c2a19201054",
+    "solutionFingerprint": "665ca0512c16ceebcc9d4dff5e50e872a1fcd89a94f72abf1460af6e5a089838",
+    "sourceFingerprint": "508abe1431c35b0f5c01ff6c829a90c13507dd3334aa2c48be99007ed1f2bc13",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_27",
+      "rationale": "Both earlier events remain factual regardless of the last outcome.",
+      "policyChecksum": "95d69589e44d52bf07fa0991e4a53b30bea9e61b6c301237268cf9d07d6001e1",
+      "contentChecksum": "4c75a300158c9745f11d68d26ec70f2ac58c22a2dc7c1068d627402751605341",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-28-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_28",
+    "status": "approved",
+    "questionFingerprint": "a092e443776e0bd06b1bd5d96f1b9f0c4bfdddb61d8d7a7e04707f0383d9d5ae",
+    "solutionFingerprint": "1bf8d44eff442a3bc2c6c7d6c28b8adcbf843a5ac33e07e0e95ce691b097e6f2",
+    "sourceFingerprint": "da5d4706b47d9c72406e9f5485c492b5095d6d350e1095c3d70a49fa9d4d6ec4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_28",
+      "rationale": "Applying one definition avoids a classification change across sessions.",
+      "policyChecksum": "98921c1398d621e0c576c1ffe0e4f1111b88f1c22f6f30ac4b2365203d8532c3",
+      "contentChecksum": "f2e69c0e7277811b9ab1acbf7d85fe9fcf9aa4eba1fac21d47bbd38c05b459a4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-session-stamina-29-v1",
+    "gameId": "psy-011",
+    "questionId": "psych_psy-011_29",
+    "status": "approved",
+    "questionFingerprint": "aaf2a27f5c906eafd00e8f2178ce505614de50c65697c9ee77ec202e1e034705",
+    "solutionFingerprint": "d3bf7c98f515e899db5ea529e51f55a35d651f398844b00ea14590ac86a27fa3",
+    "sourceFingerprint": "2c2670981823175ea06910fd6f24dbad507e43c0c83fdd8615366ef41078d966",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-011_29",
+      "rationale": "The visible clock and tested alert address the occlusion and missed cue.",
+      "policyChecksum": "c464838eff7e0c3d48a25c5231b727900aec3663f9b60128b86f9070598aca63",
+      "contentChecksum": "05de9231d5dc3ccc7bf46cb4bd0e90c2eb9df3eeee40fa15fc614314e32d186c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-0-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_0",
+    "status": "approved",
+    "questionFingerprint": "6cb4f529de627b54cb1088ae7e5191e18319a7b430544180d8a4682b8cde1c64",
+    "solutionFingerprint": "a9226807b65bf7b6d29ce8cb6664837c81388c0888a9930790a3dd8d480cb333",
+    "sourceFingerprint": "3850f2046ffff72cba2dda697e58f407755964e6916d803d429377d8b80bcca9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_0",
+      "rationale": "The rent remark identifies the motive without grading the fold.",
+      "policyChecksum": "7092b66d40dd920f69f7504d116e29c86be9af6e207fe50c3850fd9a68fe115e",
+      "contentChecksum": "8b1dd8d6bfa415c5b7ef37c8fb05134a1cedf8d7e6d5b5476d49454324560a06",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-1-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_1",
+    "status": "approved",
+    "questionFingerprint": "c5867c67c71a04758f3139ac79c69e8869e4f5378cb87b14c5ff1b3b3ad4573f",
+    "solutionFingerprint": "f310f54d5b600db30aac150b25ba9a7bf6345ae86574dff0331b00a69dafb2be",
+    "sourceFingerprint": "2a6794c4b8f9a0b9949a920f2c6386d78224b5eb875f0eb84d38f1997c01aac0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_1",
+      "rationale": "40 plus 20 is 60. The loss of 10 answers a different question.",
+      "policyChecksum": "81776be060ebc21e282b26c4532d04c5d987b56fbc5eced47d2e977ceaf5fbd1",
+      "contentChecksum": "83bb7209cbffacd3bb67807320f9f76cc4c6a68e38d092a8be4eb59d316d65a5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-2-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_2",
+    "status": "approved",
+    "questionFingerprint": "e8fc393a1047ad8f540b062e7feddd9924ec223e6b187e79f42527beb3a052ff",
+    "solutionFingerprint": "37e73a3d92448ca6d63984d9f136fe0cd14cb05f3802e41800b4743b0aad4381",
+    "sourceFingerprint": "c7de3386d9204b290948e0b7ab7cf54cab83e131aeba3700a63bf7da529f691e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_2",
+      "rationale": "Only the grocery allocation is explicitly excluded here.",
+      "policyChecksum": "2891c833d82deba84955bd548c2a7aabf569ac5925704a76b2a1e54e28d9d333",
+      "contentChecksum": "7c902edd176f3b9dc7e0895353d444da9aab371874eed0acbb4b67ab0aecd99d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-3-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_3",
+    "status": "approved",
+    "questionFingerprint": "429e84f38b35d94f0f2c0e0699558c31522a299ed3bc75c5223396b93a3c8920",
+    "solutionFingerprint": "c259d4cc751221ab664115caf11c5cecffb454d845f27ece0705fabb66c94e1d",
+    "sourceFingerprint": "161f6ba350d1367c2aaeaefd7eb8c580aaad11b68fe1b6523c268e6dc9afdc00",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_3",
+      "rationale": "The stop and refusal both follow from the already exhausted allowance.",
+      "policyChecksum": "7d954915ba2225f8a98b3e97bb8550ee72a276f0010c3cb5c0749f940e14d33d",
+      "contentChecksum": "55363443da3fdb43812ae73ef7de0a6d3232db5fa630be31ac2eb86ad1ee8f0c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-4-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_4",
+    "status": "approved",
+    "questionFingerprint": "06876e5d3baedde3ea98e7d5b80d8e0098e2801319a2d383e56355c2fa08fca3",
+    "solutionFingerprint": "d7a3a5c714cf1675605912d4bdfe42bac65e0faba7c3de3082f104dd9a3dceba",
+    "sourceFingerprint": "542e04459dfea124db69e22d20a3a7822d97565d44cf5e1f0095a08108985d16",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_4",
+      "rationale": "Gross inflow remains 30 independent of the outflow.",
+      "policyChecksum": "cfa34f278afc69ed71a27f3c0801ca805555047c654c4e205230578965295ed1",
+      "contentChecksum": "35e6b6bd1020687722282affa3a43703f5f1d93d50434f0c35cf43f628b8a116",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-5-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_5",
+    "status": "approved",
+    "questionFingerprint": "352d71816e20826bafe6924ed53c5c741ce036916f9c87792391355d44abf784",
+    "solutionFingerprint": "13c54789653551e6b045444647c41081ba4cd1b525569c03ed15a28c1e9c3926",
+    "sourceFingerprint": "5c7c7726a24632959e47320d6c898809c60edfa02e4494b524dc6c84a853d872",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_5",
+      "rationale": "The reload includes an explicit recovery motive missing from the other notes.",
+      "policyChecksum": "277de2fb3b3778658c8fc71cbe0d2c07d54836e0c7af715b24aeb3e7247eff14",
+      "contentChecksum": "d89e9e4f117650e157b94df7556009aae017c2413b8eb7308956f86daad10e6f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-6-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_6",
+    "status": "approved",
+    "questionFingerprint": "05c6f5e34ef08880d766c96558e94472db8499b6e0918c62c315ff7cf5c6fc8a",
+    "solutionFingerprint": "3fccfdfac0ccc4f389a5ec7ae728e45be8f31e299e72146ff45f94192d8c5147",
+    "sourceFingerprint": "2b9d2a7722895eca63b07e6b0b9913bc803fa210c87a4da78cebe7f241a9a423",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_6",
+      "rationale": "45 plus 5 exceeds 48. The entry and fee share a cap.",
+      "policyChecksum": "6853fbf95007b252c731cadf4447a77778a191d7fe0c4af3645c6706764454c6",
+      "contentChecksum": "98d922efa5073889876c3ed6c35a50d678e6f5716f745427a66be23726118aa4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-7-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_7",
+    "status": "approved",
+    "questionFingerprint": "fe574c883a9300e0fea43c716e78f2531b60bd047b4fae5089b568a1ccdf25da",
+    "solutionFingerprint": "af3bf48db4ce5a5acbdc1599296680c62753f17246ed76ebf005f0dd70beb956",
+    "sourceFingerprint": "27ab7f5fa2847c80d566d0a42847863fdbedc6cccb95e9473feb42fd9244e58c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_7",
+      "rationale": "Changing venues cannot reset a combined daily maximum.",
+      "policyChecksum": "b50cbb9d1fe3c4a92040023498afa4d8cc395a852759069779a15bfc90abb25c",
+      "contentChecksum": "101e0be2cd37dd3de2680820c8f88ffea650d92994d23cad7bd650c04cd833cc",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-8-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_8",
+    "status": "approved",
+    "questionFingerprint": "00da030511aecd4de704f289c92fb6621e0fdd52e9be9712e18c9a80bf0f3858",
+    "solutionFingerprint": "7b00230ae76518b599998955bbcb22022bfb19e13059576bb6bba7d2b25b8a1b",
+    "sourceFingerprint": "8351d086066fd67b15f278458f157e368793e6a562dc83ab0b16cd85db4263e3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_8",
+      "rationale": "An account transfer changes neither the existing bill nor its reservation.",
+      "policyChecksum": "bf4bb35773a0cd2046845a8d289431b4cea5ee51b6782467795f211936b5e610",
+      "contentChecksum": "dfa5a74c45fc8fd27c1884ec8ec816729b8832ea3c873347d79e33da997780e6",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-9-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_9",
+    "status": "approved",
+    "questionFingerprint": "bdd80247719b4bbc642d9570ef95b312022cea1f8dd11fc89cd3253e15990b5c",
+    "solutionFingerprint": "26e3dc291f0cb9e19dd943b2e1d2f630851ff5fcdb0ef83f768e52d119988ce7",
+    "sourceFingerprint": "bc8c29c52b9be9153b0e346ddc59ed3177e989d32c61cf4dcb2e638cb6a2ac45",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_9",
+      "rationale": "This tests only the definition in the prompt.",
+      "policyChecksum": "cb7daf02a1a60ddef174f210d084b1416b528f83e32df48621a2b8ea941ffb90",
+      "contentChecksum": "2d55d62babc6b977a1698b1ba9f62640fd73237696b330b24977e9df3b952369",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-10-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_10",
+    "status": "approved",
+    "questionFingerprint": "3b553360f0f0175ce27003f7c4f7e67140442c9c6cf88a13d99084cbb3c33159",
+    "solutionFingerprint": "6d2846c33f8e20e1e59ef07d2812ca0065fd589caebfcfc2cdeb6fa1bcdf517b",
+    "sourceFingerprint": "c4e78aabfffdc9aa883904ec60f7ce97df5160d862535cb9ccc5cf3c8f458829",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_10",
+      "rationale": "Borrowing, deferral and moving next month forward each create spending.",
+      "policyChecksum": "9165f2ca2ffc1a3f17413a76b8cd1b5fd9a19e38c08c27747f17cb2f89609362",
+      "contentChecksum": "caed198464bb52af478312f894d61424440de00ba87419e1ae83ed1cb33afe1a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-11-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_11",
+    "status": "approved",
+    "questionFingerprint": "346f6722743c09dc590dd9ec6e028d17ef6ea55da6f423e5fd32c9290cd1a359",
+    "solutionFingerprint": "f8293229a7e29fa15037998b6f4b0f19f862076747bef44ec5bee0f7761355c1",
+    "sourceFingerprint": "8f73040a7bd5ea0011b995c412702c4fcbc0f78334a93126924c2b1a154f34b2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_11",
+      "rationale": "The loss threshold has already triggered the stop, independent of remaining time.",
+      "policyChecksum": "f6f78a65f5e5ac63b6143a32eaf61bb597969517d43b69d237df269531986553",
+      "contentChecksum": "68fa838b6c3e8ae156314a7272663e166ddfb75ebce715b56ecfc526c0dd3572",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-12-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_12",
+    "status": "approved",
+    "questionFingerprint": "e8ba91f20ca4317ff45503b64ea129ec2cae521a9607bd1a7f599579d6c8602b",
+    "solutionFingerprint": "5695f921f5d63d96f7ca59e0ff3a24177e9c93135c5a3613346df3d5f1a72479",
+    "sourceFingerprint": "d27d414f30aced123fd330b656f4f9464695a218110811f97ecaf3704b48921e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_12",
+      "rationale": "Only the reentry is another paid entry in the receipt.",
+      "policyChecksum": "f7611f8536efc084a1382a1e61cc9482249369d1bcdf6d8f20c839c0eb689afe",
+      "contentChecksum": "00b42a299c991e44dc638ad9652432a2a06b93ca464164099b51eb89f4897dad",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-13-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_13",
+    "status": "approved",
+    "questionFingerprint": "2e2af9a8e100cd56ef0caf1c2d6c5ad48ec61b5d43ac2ea757e18d2537eb4cbf",
+    "solutionFingerprint": "c7ac0a8e92cac24d8f8a56dafc17027a8763e2bf9853d6ff6decfa34cd6860a9",
+    "sourceFingerprint": "6be8b0abb97334482365aba5ffda6377019ab08ec8faf938b78f543ff2713715",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_13",
+      "rationale": "All three exclusions silently modify the rule.",
+      "policyChecksum": "5ecb559515f3a34ec392e274e2973514c96116c6b0f7dea77f44a5e228af30c1",
+      "contentChecksum": "ea4f95c88ac0cd2ea970549de401e6dbd39df03086253777fd18148a11a25afb",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-14-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_14",
+    "status": "approved",
+    "questionFingerprint": "bc2bb960db917238b545e42b28729dc41ba4c7873c1b85d9ea019448fb04653f",
+    "solutionFingerprint": "c1182ccb6051726b50995f527773e09180d8d1eee75fe8dae8b239bd5b2ecc46",
+    "sourceFingerprint": "89978215eceb5bfbc07154828bc1cc2344e41d6c0a33a3d9c6d00a27a3da607e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_14",
+      "rationale": "The named unit is the big blind and not the sum or spread.",
+      "policyChecksum": "9dbdd680592ce1bf197961d5d7278750cd8535a7fabe98f461bd30ef48b251b1",
+      "contentChecksum": "a1c23eff6ef35ceb5afd09ae5cf133740e71f0aded07a3c1b631b800deb28b00",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-15-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_15",
+    "status": "approved",
+    "questionFingerprint": "4652b12830d11c5df1f4857a5c67549ec83f479ee779e14cfd05ab35fa9e037d",
+    "solutionFingerprint": "cfa30759c299ac3318289b562826fb8d85e5b5d13e1060d43565e42b339698bc",
+    "sourceFingerprint": "1d3bb2afd89cd180c9b72c87c66f068977d32c0b9b008663e1bf274577b061af",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_15",
+      "rationale": "The result accounts for the add-on once and subtracts the cash out once.",
+      "policyChecksum": "8e3ce23c74edfd692c3d179b4d792962018368f94d39cc3a8956f732fea83f7f",
+      "contentChecksum": "b3c95bbc633d86f0619f932e74d0898d86cfea61f4777405a3cfc88d83b9ed25",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-16-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_16",
+    "status": "approved",
+    "questionFingerprint": "d1131170a275bb9343a2db571d5601c68654e8af57dc0ee6647dbeaeb2453f13",
+    "solutionFingerprint": "839726e71562526ffa0637a86008deb1227727c33aa9e4bfeb628c9934680dbd",
+    "sourceFingerprint": "3c008d315041d5c6efdd50d3ca283867c9465b98cc0887d75bad352600714f91",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_16",
+      "rationale": "Only the late departure names recovery as the reason.",
+      "policyChecksum": "f40f4e02a8c8ef336286b29ba5f86086bdb59e3cfc816e2eae44db5c8728ce69",
+      "contentChecksum": "d7644e2151b692b63aca01c5c801f45414d2f796fab208e5d70194ff8bb57cd9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-17-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_17",
+    "status": "approved",
+    "questionFingerprint": "a8b2949a5f18bdd3665da69e13ac3a78d1b611258b4ce2095f722c5e06914d07",
+    "solutionFingerprint": "f9cd96065c523137e2c87a978cbfe93ed3b0e9fa5cdf1fb39add7422bca42f61",
+    "sourceFingerprint": "81c807e3053d991d2301922dde5c63f5f766fb1d0e1619d177b0947fac6b8797",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_17",
+      "rationale": "Each alternative draws on the protected account.",
+      "policyChecksum": "87f9684b89bcc951b086a8aa7ef46e0ae7d535ab5e8dc8a470621d5713b28ee8",
+      "contentChecksum": "3bb1f1c47b59cf491cd8e5813934cad46f9fb3b7e4117ec13ae9e6e8cfc3acbe",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-18-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_18",
+    "status": "approved",
+    "questionFingerprint": "e112d234c70e7f8864c6c1e82cf09d6d521e4ad8b088ce6ce70a792834a27b46",
+    "solutionFingerprint": "4c661b804f56b92f1fddde21b8e01a2b9a48cd853979863d0180dcc6b8ec5663",
+    "sourceFingerprint": "8c783130e3df0efbd298946521eaeb63b32b1ac56801b62185783fecb4602c8c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_18",
+      "rationale": "The wording defines a bound without creating a spending target.",
+      "policyChecksum": "b46005f86b8401ed8cd6eb7964ec54a8f9e8788c331f880159f1d63ff195e5c8",
+      "contentChecksum": "2e14db33e7905b229a97ab646706f214f5485780c34686eaa6be829e71ec5440",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-19-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_19",
+    "status": "approved",
+    "questionFingerprint": "0e78fd2a9df32dba518e4ed75a6f55ec4a2aaf12eab160dbec0e0a35f873fe10",
+    "solutionFingerprint": "caaf74931736aa9162b4a6dfa2327121dea7e95b0a9ec4c3628eac7d9a3b36b8",
+    "sourceFingerprint": "4df75ce2ca11ddd0d7b61055dd6286cca5833ddccb29e23693a21c2a11e56ea6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_19",
+      "rationale": "The tracking period stays the same when the app changes.",
+      "policyChecksum": "53ca586acd5bc551cfdda32e780ef4ff26a393ffb2d6f0c1d168ad87d310102d",
+      "contentChecksum": "63416c65b6790165e615d137464425a30ea891396378f6ba3f553bd61add54cd",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-20-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_20",
+    "status": "approved",
+    "questionFingerprint": "c7fd1b49dd80afeec1354d66d897eb5a60bf7dbd35991add3fe03bf114426b2d",
+    "solutionFingerprint": "131582cd29afecf9fbbfa71ee4d2688c6115473be86cf478115f0e6a75fd5ea8",
+    "sourceFingerprint": "3780f17c4e9584963a66d788f055e2c7b4a6a46b80ea375fe5b67cd2746f0fc6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_20",
+      "rationale": "Signed results sum to minus 20. This is retrospective arithmetic only.",
+      "policyChecksum": "99e12e0a3e45e5cf8b9b9c631e4d86e5fb0db552058a487dd6a1a5322f57450e",
+      "contentChecksum": "082f63719ee1aeb472e56720f849e718eb3e2d4549d9d67fb4545c2967e77617",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-21-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_21",
+    "status": "approved",
+    "questionFingerprint": "23cdaf8c3fd31b5c55871c3ad0e2696f941c69b27745dd9a57c26c958f3e94b9",
+    "solutionFingerprint": "541e8e5dd665385d68927a13f637843367d92d45028ba4fabe99ce2f1c51f610",
+    "sourceFingerprint": "627757d516d0ad72dcf77593c6708075bee45f4ebcd303370f960e3ca9499bdb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_21",
+      "rationale": "Neither picking nor averaging conflicting evidence verifies it.",
+      "policyChecksum": "0224e29bd0182a364f5619c5a03cdcb4549b45bddd732add7cf322a52d359644",
+      "contentChecksum": "eeeb9f1d4f2b57fd38675454a3613a13f0a0d5da271ee2361f31dc87d42be5ab",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-22-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_22",
+    "status": "approved",
+    "questionFingerprint": "b248136abb2333ed40b2062bee61508c33a99868b4aa34216959aebd2471815e",
+    "solutionFingerprint": "70483373da740865e41cc3dab168328a3b3a7027cf15a01e517f6ba603102f94",
+    "sourceFingerprint": "428fd6ac614d232a7055173a37739832f078a2eeb762bff7e33bdc3f54b5e1d9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_22",
+      "rationale": "The entire allocation is now committed to the bill.",
+      "policyChecksum": "618fda0fd0fbe66898aed095b68ee2dc6e52b95d5a5714d3724449797660b7b7",
+      "contentChecksum": "6b91fc5a4daacf99c5a0301e1a079479cca65001102f295b2ec847325bb00683",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-23-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_23",
+    "status": "approved",
+    "questionFingerprint": "82ceb178c437e297607808c8199d1607f03414b0f42d77002cd718b30db6bdf6",
+    "solutionFingerprint": "2ce7876d497df0d5e14044e1bb5ca7b9bac9fd5dfd3852921dd5b2b63deebfef",
+    "sourceFingerprint": "c0fae5d2bf95212cb3eb091b1fcd8ada3adec318a44f3ef29909d8072cb27833",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_23",
+      "rationale": "Only the entry loan creates a debt to fund play.",
+      "policyChecksum": "0224bc102debd8ec9cd53a06a05043cbd5f9f257b5c525fd8d00eebb0c149568",
+      "contentChecksum": "510f243956e87080aa9f6591ca1d28b87303812a3c0875208ecdcc980c461225",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-24-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_24",
+    "status": "approved",
+    "questionFingerprint": "0db14248cda9c24a84bd4736c7dd8688dbe04e72800a3bd281eee87922b0c703",
+    "solutionFingerprint": "c7d1b43ecc68b67469e6def96c35277bc9848df7651b0a17fa680fd3274f7956",
+    "sourceFingerprint": "d4c2432c1f4de8d40d02a15964259b1775aca31bd43667ec357fc2ac0b35fdbd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_24",
+      "rationale": "The event is the same and the rule counts entries rather than prices.",
+      "policyChecksum": "75da1e949b340930be0a895d0934b706bc756b853e2da4e7db5d6d05f1ce8390",
+      "contentChecksum": "2f647295f3cac656a11123b30c56e964f861b23878718fc9cc3745ab9e060c39",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-25-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_25",
+    "status": "approved",
+    "questionFingerprint": "f3e4037302f6c1a3546eb5f5e715716a43bcb7b467cfc000caac79c3cc1044fc",
+    "solutionFingerprint": "1eaa745777429338d918b5566ae68e8df7a7b806a3507ad7164df68e33b6e4c3",
+    "sourceFingerprint": "04ef1a81b1f6846d289462bcfa1748ef30a006c4cefb439095ac33acb68ee5b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_25",
+      "rationale": "The recovery question targets motivation rather than logistics.",
+      "policyChecksum": "5c633588238650bd240a12ab7056bbeb221e57fe75d968eb0237aaca7f05c2d8",
+      "contentChecksum": "38b835320316fc3bf2afe760671d894c5ff6e1f149a87d3b626dae7bc435f3eb",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-26-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_26",
+    "status": "approved",
+    "questionFingerprint": "9ecd5f116816bb8f10c4e3b16933cfe427a66db525d239f94060e4f519a03869",
+    "solutionFingerprint": "cd4cadd5d287e74eeeac845e7b90865ce978af86110789424ae4615483137bb8",
+    "sourceFingerprint": "32e366eaeeab96ca5744b07e79b47ef1c2603a0e51bfbf2b4eb967383a6e7fa2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_26",
+      "rationale": "One plus one reaches the daily count regardless of venue or table.",
+      "policyChecksum": "d437896068f65f4e84db6f048d5bd588ace96fdfa77356253c4bb40aa0b99a66",
+      "contentChecksum": "29ff187df70c46194c7ef9b94702613904ceae588ab5af80c1da04026cb526d9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-27-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_27",
+    "status": "approved",
+    "questionFingerprint": "729c08079bba407076232c409dda9f94beafa4f67bc9c24bce768ca64418433f",
+    "solutionFingerprint": "0ec4c7c959f243df6685aca47f4cb0d4db4e9c16f11b7274d8a7142faddfdcc1",
+    "sourceFingerprint": "ad44bc3150b39e29b40861e438a28d4f2495ab016f476ff6942ab2f9637b5e00",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_27",
+      "rationale": "Only half past eight lies beyond the stated cutoff.",
+      "policyChecksum": "028e5055ad0f494fd83ce4f4a563ddb55724cd9b4e976db35e47c4eb03896e75",
+      "contentChecksum": "4a5b7644bc91e06e09784b5a2defcbedd7fdcee46b2fb70fd1d5266fec3a4987",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-28-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_28",
+    "status": "approved",
+    "questionFingerprint": "198a7f70bd648ffd877c46ddcbcf29940bebda6b8aab9efc8970eb1257f65d42",
+    "solutionFingerprint": "167a2d797a9a612e1dcf2f7e0c741af18b587a269bfa86334c1c8cc87fcafed2",
+    "sourceFingerprint": "9a917a9302fa893a77ddd9ae06ca0bacb6dd7b576bd2ddb485b92618020c7d25",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_28",
+      "rationale": "The timeline tests the action at the trigger on losing days.",
+      "policyChecksum": "90354a7e4881004fbadf72ad0c7b6641441302c2f0518dc71da322adb7664903",
+      "contentChecksum": "bf8317d5e9619b5e792038fa7e1b6d5292a38855b497e774c20970d1cb05ecca",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-bankroll-mind-29-v1",
+    "gameId": "psy-014",
+    "questionId": "psych_psy-014_29",
+    "status": "approved",
+    "questionFingerprint": "85d5e5d9ab8fa571fa2ba2b2140043c8c4a74c7c90330b3c395d914d90a7a38c",
+    "solutionFingerprint": "53b67e239cfa3a245b6b7ad4c1386312a2702c3363c39878ac65d97c45eee55b",
+    "sourceFingerprint": "bde05b78d0a24eb099faccd1d448e8ab258e26556294a55d5fd1eeadc4280e24",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-014_29",
+      "rationale": "The original cap resists all three proposed extensions without estimating risk.",
+      "policyChecksum": "6e2c40d9b2edf1b77fd3d05008f6905b58c638e8b368e79685153459fcddf058",
+      "contentChecksum": "7711eda56044ef3469a3b78265c64ebabdd79d65a278e7e5b2f46d6f051c1f7a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-0-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_0",
+    "status": "approved",
+    "questionFingerprint": "2753eaed5957b547a2137b36a4858b02755341d3144672781f8a901c76f1c5ac",
+    "solutionFingerprint": "8b2b57acb546708956c28611527610e319425325ad6a2b958a60249a49048655",
+    "sourceFingerprint": "a726d7d2b85ed76f7b5d1847574d6ae2c27580534e28f2874a2da3da99c9e8df",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_0",
+      "rationale": "The note ties a skipped step directly to the score.",
+      "policyChecksum": "49a4785706c6c070e8264cf2c51bac447aebac31d74f2f1691961feefd0e365f",
+      "contentChecksum": "88cfcf150456df86a41d95d13f4d79307556e72e559d72c9db9c13257be732cb",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-1-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_1",
+    "status": "approved",
+    "questionFingerprint": "04260754799c88051135b8da46bb6ea6a77d638c4583df421a3778a7bc757a6b",
+    "solutionFingerprint": "9d4a965be27712a5245c872613419162b052e3477c3d4d81459e6d21a53ae7ca",
+    "sourceFingerprint": "46452ed3acafef52c7b1e1fc79f694b06cc91e61ffeb205af38fb5db20fa23e0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_1",
+      "rationale": "A streak alone supplies outcomes and no decision evidence.",
+      "policyChecksum": "d085113ad18b057940e1a1fe5092d61f06fd233e4fa59a0ab441e8ac7439d0f2",
+      "contentChecksum": "4089d5f3986c7c92fba3e8a41179098314990be296149a15a37e604f6c6d070f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-2-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_2",
+    "status": "approved",
+    "questionFingerprint": "06717bd4ed2a4f9143634a3e4ef8f4ad54ad9c1f057dbc6194ba213d132af958",
+    "solutionFingerprint": "c7801fcbe6c80af1d85302f7bf0b2fb5c8db4dc774712deb6e2be2e22f10d142",
+    "sourceFingerprint": "902f5c6efbcfa237371178ed174cd6b6e434383620828dcd6aaf94a3ecc9bcc6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_2",
+      "rationale": "Under the explicitly independent deal neither a streak nor a reversal is due.",
+      "policyChecksum": "7ab18ca6f69f5f354b524e52f379bb86d626a74d9827091baeb7d5ab2ee7c177",
+      "contentChecksum": "4fefedc2fce3ebcfefc183f82248f2a04965a8846f9d56b6e7a0bea2776febd5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-3-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_3",
+    "status": "approved",
+    "questionFingerprint": "f1a8342c6726373e197bfe01082866cad84f2b896cdb84fe0835c85335c7d138",
+    "solutionFingerprint": "0842f25aa70a7d0880b9b6d7d6fb71a5e5d406f5cdcd2b9aa1970545c32684c0",
+    "sourceFingerprint": "bfef23d154f2441c7a4ed440f55cf41651063979e3f951dc334d07399d99e615",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_3",
+      "rationale": "Only one statement assigns zero cost to surrendering a real gain.",
+      "policyChecksum": "2b5796804ac6e579b6667dafafce56b37a3d9fbe9bd987ade58bdea2dafc9f7e",
+      "contentChecksum": "5908ddbb13d844cb47b2e46e641ecfff3d617592e2a18f58a6435dd777105860",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-4-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_4",
+    "status": "approved",
+    "questionFingerprint": "713c76fb094455e0986e13c088f425c52cb14a214796b97b3b3067b3bd25c277",
+    "solutionFingerprint": "b73a409df8ccd0c5e2bb322427f0ea985d2bec1ce8c66d17b9bdbf2ebec6c5c2",
+    "sourceFingerprint": "1a808a3d8f93fb19d0a089d2a033754ab78615196525eb699af2921e3ec354bc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_4",
+      "rationale": "The checklist measures the stated behavior directly.",
+      "policyChecksum": "5ec0fb7d62abcc2978849c4f8e54a16283167cf91d2cf34c7e0713627a2b2b60",
+      "contentChecksum": "16817f6a7114dfa62ab443b6f1050cada698bd122864c02a8e94937d85a0e83d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-5-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_5",
+    "status": "approved",
+    "questionFingerprint": "4797452321dbbf602ca4063b44bcf48411e3e4a14ecf04e1a4f5699ae3ae4e26",
+    "solutionFingerprint": "0f7cd87ab5fa0f83405026d314a0df0743ab45b7dc7b7c9499235f031638eb57",
+    "sourceFingerprint": "f8994d9e69feaa8325dd357c13034ab9d683a03d49413520bbf76231bb02ce10",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_5",
+      "rationale": "Only declining respects the daily ceiling without creating an exception.",
+      "policyChecksum": "f3b72f76579dcd3240cba98b11d9e7ad6442014cfcafe8e059331e40189bb728",
+      "contentChecksum": "2599cfca459b917b8bdb23bb4d19350ed3123229f6e69880c952ecca36597d8c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-6-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_6",
+    "status": "approved",
+    "questionFingerprint": "d81b52ac58e046eaeb2717c68ed056b85f026e7a85a0b4f824951bf08e64e2c4",
+    "solutionFingerprint": "db16c25e29433e6625bc7c6697d47c8f626dd2516064ff5d7165c3999b8c0382",
+    "sourceFingerprint": "94386621d061e5360b13af7cc5d8e21df8f54092f8dcc102616fd1fb89488c4e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_6",
+      "rationale": "Only the sequence of call and check is directly reviewable.",
+      "policyChecksum": "30950f46049db8da43e17dc1e048232303043078abb1de0bb31261d5e8b420b7",
+      "contentChecksum": "c78562d7724b8bb55aa1aea731460e329f2dbbe8210fc6bfd1e34975ed338e11",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-7-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_7",
+    "status": "approved",
+    "questionFingerprint": "8694f88685e8f3dac14a512539265188cfd17ebaef21b8b97d59acb0b33a93a4",
+    "solutionFingerprint": "eef1dbcfa5b49eafce1831267d803062ca10f49d0c4a0edcb52d315187b9a91c",
+    "sourceFingerprint": "1b8583b11e4b9df19199722edb9b95f6b0665f3aa941e6f38aaa0903c35951d8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_7",
+      "rationale": "An explicit deadline between hands leaves no unfinished action.",
+      "policyChecksum": "a11a7c2f19fc37162ed616a6b51b6f8e62834d3c4f06c8dbc8a82935e0297719",
+      "contentChecksum": "f78dc09e40f65cd4fd0c622dbfa069accd62a5e7a784d1c5d86b4fa344cea9db",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-8-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_8",
+    "status": "approved",
+    "questionFingerprint": "2cbe6cdb1a9724d722e2cdcfadb8d13c5c02e319a297e94f6a7a022497abb8c5",
+    "solutionFingerprint": "7d4bdc620cffa098679d0ddff918d17fc6bff81bcaebae9c9e43725c12295cfe",
+    "sourceFingerprint": "480d14e5391a8dcc2635191f115da52c2f25878189e9959caf48fd3859664433",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_8",
+      "rationale": "Only acting first reverses the required order.",
+      "policyChecksum": "faf7184b3d555ee96135a8abfc024b3b9e7a034beb3abd2dee301dc66174d8bd",
+      "contentChecksum": "fa09993e475905c0e9f99136d36408257e59ce021f8fd3c0b34f7673b0172ce6",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-9-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_9",
+    "status": "approved",
+    "questionFingerprint": "e6ef8f113fe7d981ace8f250a85aa12c77e35d5d46d9bc8d071e4d24de906e6a",
+    "solutionFingerprint": "5744f39f56b65253e04f8ae313f2950295dace3036b01b9f996fcc4e8e87fa80",
+    "sourceFingerprint": "d09af9ac8e7dcf5c9c11cc1b595837522fe074cfe6dbbf287d4c0d22e580eb6c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_9",
+      "rationale": "Winning alone cannot eliminate the possibility of error or reconstruct hidden information.",
+      "policyChecksum": "a79078f498bc5c3da48aad487c1764bed3f6eed03a25dad75228bdbf4cc86584",
+      "contentChecksum": "d2506d3c83a3961556b86f256ec589496f68b5aa99864c031fed613e12b09c58",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-10-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_10",
+    "status": "approved",
+    "questionFingerprint": "943449f0c5b6fcb01e250ab50584a5ac47ef260e18a1b7d167d2c90db2eb3767",
+    "solutionFingerprint": "93782747be682abc31091318469f478a50cb4968c27887d2b2e174a17952dadd",
+    "sourceFingerprint": "7a7dba6777ce3d3314c545faec664587f0c9b4bbc2ffa3ec84a5be4bfb372a6e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_10",
+      "rationale": "One occupied seat already exhausts the concurrent allowance.",
+      "policyChecksum": "0b631f1dd623f8edae20fec431fc10c063dbcbbe5bcf2cb03ca61bfb9ddc1755",
+      "contentChecksum": "92c1be1346759f73fb385697a2c12d497a70064e62e7eb1a23a16c3358b980d5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-11-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_11",
+    "status": "approved",
+    "questionFingerprint": "692aeaf06378f1e5125973b326196a97fbf76fc5118209879b26e88fb86611a6",
+    "solutionFingerprint": "f52cc64edeb1cd659884b153754b76d88908c5c0ba55fb65f2ccd24c3d26bde5",
+    "sourceFingerprint": "0233434b79b6b936a52be9aab5640a5d7bcce2d207a57b0eabdc5360115b63f2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_11",
+      "rationale": "Only the missed raise describes a lapse by the learner.",
+      "policyChecksum": "1458e9c7ffd703071123fb27eeb4a56103cf8db1acf31e491b5c8b9a74b5309c",
+      "contentChecksum": "0917b7fda542b649811cef221e941c0fa30c29fa14fd176e67f49ec8eec988e5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-12-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_12",
+    "status": "approved",
+    "questionFingerprint": "7255fdf927065f01d5d30da27ac41277d94adef362dd01676294e110535d1e7c",
+    "solutionFingerprint": "159b77f6d05d4e495e2171c0fcfe2a63c41ca5a47eec8d3f5ffbb2826e15605a",
+    "sourceFingerprint": "5cb238aa8934ff2640a35eaf76c46d517d74d16e099576102729c690f370f160",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_12",
+      "rationale": "A later call supplies a counterexample to the specific claim about bets.",
+      "policyChecksum": "527ced005026404c14e5d92ff0e91dfeb18b7257ef7e7527488c4487b81a129e",
+      "contentChecksum": "5d1bf994d4a5b91602f9b0e90a504fd08836b919da00e439ed32d1d93f9971f9",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-13-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_13",
+    "status": "approved",
+    "questionFingerprint": "ed0d109f495fcc4ea41000b59486cf120857fd486e923b71e751561b8f206a64",
+    "solutionFingerprint": "922b868bdfe8530663f69ad69b4f3717c31fe319ffb35b059923bdc35bfa5544",
+    "sourceFingerprint": "8c0fa2666f6927cb9e7d23c8db34e27655b67dd20282dc2542738eb6a6f10e84",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_13",
+      "rationale": "Within-group rates address unequal numbers of wins and losses without asserting why a difference arose.",
+      "policyChecksum": "6056509a66e8627d2b75d18e3b679a2529648bbf514a766c9904cfa8ae76c319",
+      "contentChecksum": "0a0f5fd67fa426dda653925dc2ba44b42a99deb26a68d9b898b23f69371b4c3c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-14-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_14",
+    "status": "approved",
+    "questionFingerprint": "99e8ca1992c1a713362f49f3621775c18d3800b8d98f8323267d762d45c6e7db",
+    "solutionFingerprint": "bf10a7a581b26411900ad2cd1ca36a9683ca0d5fe0dbf58193762c267aa268b1",
+    "sourceFingerprint": "d18bf35eb1d95d9da110e5d3087483dc9ecc3c37e357e3e5b4e2dd944cd5a9ea",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_14",
+      "rationale": "50 minus 20 is positive 30. The last result is distinct from the combined result.",
+      "policyChecksum": "f9d847285e383f51ddeeead7dd5d05d595bbcd098a7af466e965051605f56146",
+      "contentChecksum": "7bd0588fb4705cadd96e64a935debea3b7677e69047e3a2279b2f5b20509b173",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-15-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_15",
+    "status": "approved",
+    "questionFingerprint": "a7a362a867062f36d01a91f2ca45eb5bf1897fb521d59ddae787e82168b5942b",
+    "solutionFingerprint": "f4517cb531b3c6867804edd78829aa1b4145dd279838711afe0518a73b95c0ab",
+    "sourceFingerprint": "3e22691d78031525960dd0953110936876673d9dd49aa78e64409b315ad44848",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_15",
+      "rationale": "Only the new bet changes the current pot total.",
+      "policyChecksum": "e6a59dc9c7c9665597010d8f34e60165f22cf8d5fbe6c6040f5305deb4d21d82",
+      "contentChecksum": "90a817850b8d03d0c7ce814d659685645d6e79037b26f41cc1adb1f7d2d43fb1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-16-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_16",
+    "status": "approved",
+    "questionFingerprint": "45c58748df273d046d20cdd807e16a270b7c3c15588f470da27e1d1294f7d80c",
+    "solutionFingerprint": "9c27dcc06b0fd74120044144dda43374c634fa04ecf933e3c633226f28bc3f71",
+    "sourceFingerprint": "9df244acda370fd5802edd2aa0b8dbbf26c2d3a0271d90b2ee6bc90cb390c38c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_16",
+      "rationale": "The three factual statements are given and optimal play remains unproved.",
+      "policyChecksum": "4b642347b6b146da69be9d3d0e455c2cb06ccec448940271a68063f7a5a2360f",
+      "contentChecksum": "20bbb7bb2fb740c8d795250de155e5136134c3389ddb165e34cd31ce31f1794f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-17-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_17",
+    "status": "approved",
+    "questionFingerprint": "0bb167107e8cbc65c2b9e92698d32b6fde263f31b834c6e497fdcea337094297",
+    "solutionFingerprint": "ca179b5f5bc543b87bdcb65e2fdc1f30ef70b5ba22a7d31f670beb354ff53a3d",
+    "sourceFingerprint": "72eecd364fe519c48b27c44980ba242cc7f460adf3e03a96cba0925a0484e5fa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_17",
+      "rationale": "Only the decision point excludes later cards and payout information.",
+      "policyChecksum": "0b26dc06ddf6a88effe69722ba225a8876ee10771eae421ce737e6bf59fe695e",
+      "contentChecksum": "76a05d9f0802fe1a7c998c8527026c74667ac312e2755afea10c7764639ab54e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-18-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_18",
+    "status": "approved",
+    "questionFingerprint": "7f9a8dc686b95ddd38ad1823e18573434b8ab018c16ae8b1796283ac4779adb8",
+    "solutionFingerprint": "48583e2cf081adc7e2a76818c7b28e611cbbbf71969738ea1a0f3220dfe96fe7",
+    "sourceFingerprint": "3efa6908da6ee1c0543c923c569b276e08055c67c84d0618acfa19621f8d1eb3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_18",
+      "rationale": "The requirement to restore a peak makes leaving conditional on a result.",
+      "policyChecksum": "99184628c128864914903ce90efd06090919e7c0b87a63bcc3da53df62988fc8",
+      "contentChecksum": "01039fa0cadadeac7177f13482b6d4272625c8c0972e68b9686a9005f0eecfc1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-19-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_19",
+    "status": "approved",
+    "questionFingerprint": "1c324c9a9dcc3fdea1823036c95f2b2f95fb696cba320d07ac83a875a0b98668",
+    "solutionFingerprint": "7b35ddae897b2f103cfc8a92fc4fb82399cab23118a6b5e19fef4254ad0af818",
+    "sourceFingerprint": "0a4bba39647ebb6248acd0cc5c1abea3b67e5eb957dda5321935c527d21dcf1d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_19",
+      "rationale": "Response times directly measure the trait in the question.",
+      "policyChecksum": "897bb07117597053e8bc3a5ce36ca0b1c005b6dadb00cbb7e12d540c32730262",
+      "contentChecksum": "dbff7501db5bd3057ad15a1d27f906f608b26dd6cc8a552192c8ba5403cdc698",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-20-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_20",
+    "status": "approved",
+    "questionFingerprint": "428c071a154456da3dd17fdf099515ff805ce0542b2e97e27a91dd510be38b7b",
+    "solutionFingerprint": "ef98ec902a73ebebad0f6c7f69e098144303c4266479b144c2f3dcf7a60ef9ff",
+    "sourceFingerprint": "899dfdaeb47560f3d7f55544fe7cc5d65af91ab4baf62995cdd6135f064d4ffe",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_20",
+      "rationale": "The folds are visible while the alternatives infer private information.",
+      "policyChecksum": "026fae3118305b068df9acf1f6a6031fe94c93634d793ba2c683c5f5423e3778",
+      "contentChecksum": "9069dec0bcff2a106d17aeb88d7dd15c237f77ac3c1f7d84e41fe0700c5a5c52",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-21-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_21",
+    "status": "approved",
+    "questionFingerprint": "50a39f8fee7bc85bdf3f24a0c895d7cd4185462b624fa719f14b209cdc4b13b9",
+    "solutionFingerprint": "4f1c3f912b27294f0a216c90faeaadad3d66b5d3cb1ade773c77b552a05c8599",
+    "sourceFingerprint": "531e1f368a3f952907a3465f0324578fcb4bfa4488a75d4c81bb76630adb724e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_21",
+      "rationale": "Preselection rules out direct outcome filtering here without promising representativeness.",
+      "policyChecksum": "2e49c97dc039ba248680fa9aff52941e0f0f0878e7132f1e9ed2d4fc83be5330",
+      "contentChecksum": "039f556f3dcd1ae7218bd8c670db35466cc97db71ba7cc647c19c64ed4c93378",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-22-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_22",
+    "status": "approved",
+    "questionFingerprint": "0ad81d1aa0549a849919a78f486200c072dfdad739953d019ee7ea2a32f1aa7c",
+    "solutionFingerprint": "ea0bda972bd05d57900d0dccc6907bdf581ca14a7c496211887a3e5974889aea",
+    "sourceFingerprint": "f14ae16e8c36b55c78aa7cb5dbc2d2be4f98b5411989d8264e05660def45910a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_22",
+      "rationale": "Missing documentation is compatible with either checking or forgetting.",
+      "policyChecksum": "4c35cba7bb6bd72eb5071db974e809396a38acd77fc4b9e3d3a9a69ecc862dfe",
+      "contentChecksum": "49eaa60694b0b86477ab13d5104e65367924acd675e875108729d59ae711c10a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-23-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_23",
+    "status": "approved",
+    "questionFingerprint": "da199fb1b9665e4e535c3931c8a0a03415647287eceec129dd176e149e85e79b",
+    "solutionFingerprint": "e5c90d2df7fc029245954fb416cb877d1771cae6668695c816168187f6927cd1",
+    "sourceFingerprint": "53c7b1ee57792162014990b458ab259425bcdb67fbbd5e7b963e68422e3c14a4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_23",
+      "rationale": "Only the firm refusal retains the stated boundary.",
+      "policyChecksum": "2ba63097ad2cd13a386eaf70410eb1b2dbc0d9e6b2fa5bd4cd61975e208e192b",
+      "contentChecksum": "f6f91ad7447a76f61056973949ce35c2da527e199a1d3c825aed3ea649e6ab8b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-24-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_24",
+    "status": "approved",
+    "questionFingerprint": "98350e4196f0023f6ce5bba32ba841cb82c5ad3911954426d5c0167a2b234cf4",
+    "solutionFingerprint": "fe4908ee281a4c00e81be37bc225cca4218eda77de14ab4b2725fe37391cfe13",
+    "sourceFingerprint": "a257ba7b36f93079ca740ea022fcff3026f9053d437f51830c6d8e3163c2bf51",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_24",
+      "rationale": "Closing the replay removes the specified distraction without claiming to restore attention by itself.",
+      "policyChecksum": "e269aa779ffca4a2366c0d6b09fc433de32612c91bde818e0d7f20ac0fbd2e4d",
+      "contentChecksum": "e38aec1a24c5f58be56bfa658d8d787eb5e7a3bdc5b8eb5ebb490c195ce0416a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-25-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_25",
+    "status": "approved",
+    "questionFingerprint": "beeb8f1846c0b95f1b74483b9c7cbe5d3cff4f7db1be3d041c2a2bb5a74ad0ed",
+    "solutionFingerprint": "c7d6278822d73fc527a553a8e773d6f1053651887bb3fb4edd6cd4d6ea4eb923",
+    "sourceFingerprint": "56e9c2df8a553f1a637bdafad7d1fa467956efe1f14c1bbd6de4f8107a56f0e8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_25",
+      "rationale": "Every other option introduces play during the reserved day.",
+      "policyChecksum": "163ba0253d627ea4e33dec325d8258f0fc5cb74297fb0543f423b0fc574473d9",
+      "contentChecksum": "c908e1c45bdb4e05afdf4498da9a3f51d12a9ee02d7f59f1edcb131d71a12df5",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-26-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_26",
+    "status": "approved",
+    "questionFingerprint": "bdf97133c75ef86ee45383be457ab43d4091fb14d5b869b586467ba8433b7aa4",
+    "solutionFingerprint": "146d6b9ec7c18865eacc1b77b10acf3d95b4cf9b7a21d27d26e720ef77b6267b",
+    "sourceFingerprint": "af08f59caf0f0fafb784d5a1ce740165fcf79616e5d985f50e7367786dd5bda0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_26",
+      "rationale": "The prompt specifies the omission before the result.",
+      "policyChecksum": "62831ca622d3d58fcb8fb64462daa085f663bdf0b005a382b51bcbc1b2438081",
+      "contentChecksum": "751706cedfd726e1f9973b66850d760e17678b3df352f1007bd9a4571568b41e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-27-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_27",
+    "status": "approved",
+    "questionFingerprint": "45e51b8520b8db7a197094f9fbffa2b78cfed225afe0467a80d320f29ebe165f",
+    "solutionFingerprint": "fbd8e45ecc77c15aecaa81cdf255c62bd8ad6a556c85b7379e7d04095b2daf89",
+    "sourceFingerprint": "e72ecf0df033f22a6c5ba2baa96a9ec096afce5e3f905415fd53629dec39f952",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_27",
+      "rationale": "Only the unqualified claim of correctness treats the result as sufficient evidence.",
+      "policyChecksum": "b9b6483a4e40594eac5c811ad5a5e12e38859e41eeee609f32da740b3ece4f1c",
+      "contentChecksum": "b58cbbc07b34b31e39392abdb36bbd42ea814ee6ceb71522fd45c60fab90bc9f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-28-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_28",
+    "status": "approved",
+    "questionFingerprint": "e1a4b5aac112d30e1d4cd50c96f1dd0df39cc0e3b7b7c3b83781d6be90c58140",
+    "solutionFingerprint": "38e611454302e123a673c5fc0c9dc53ddf24d2b8b667168f544e985427d4c108",
+    "sourceFingerprint": "9863c7f0f7ae17c67d441506bd3d748f23dc89bef66624284dac4949ea4c5919",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_28",
+      "rationale": "Both fractions reduce to four fifths. The denominators matter.",
+      "policyChecksum": "17337d632305d065c8e66dfcef9b3fd1d51a802ea356ea93abbcc28a96072b64",
+      "contentChecksum": "450e2b15dcc6c65da18820b0c22f4c53c3fc4a9527f4e9f1d50acba03678a70f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-winners-tilt-29-v1",
+    "gameId": "psy-015",
+    "questionId": "psych_psy-015_29",
+    "status": "approved",
+    "questionFingerprint": "a3de0dafbaa843d7794237add2a95efbc5f8acb382d7f92a29499742144b68ae",
+    "solutionFingerprint": "42d7049e9953fc0bb5e2617dcc1d5817b30a8eca9e6afe6caec6b86d02e89924",
+    "sourceFingerprint": "38bbe8b15a86ec33abdefebcfa08b5fffd18d98931ffa27da414f052c57741ac",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:48:34.841Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-session-limits.json#psych_psy-015_29",
+      "rationale": "The replay supplies the reference for each street label.",
+      "policyChecksum": "06f6a3f00729021d2b842d7e39a5e1cf6938fb33b51fe20457d72aeaef757d3e",
+      "contentChecksum": "c6def45640619477047b06ae49dbd958a4254c0c922374498c5f01f951f2c969",
       "checks": {
         "choices": true,
         "answer": true,

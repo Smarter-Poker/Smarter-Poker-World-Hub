@@ -11,6 +11,7 @@ import {
 } from '../src/lib/training/questionReviewContract.mjs';
 import {
   assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions,
+  reviewedCacheLevel, reviewedCacheScope, preferReviewedLevel,
   TrainingQuestionReviewError, trainingQuestionReviewUnavailableBody,
   reviewedTrainingQuestionCandidateIds, createTrainingReviewedCandidateReader,
   readReviewedTrainingQuestionCandidates,
@@ -21,7 +22,7 @@ import {
 } from '../src/lib/training/gradingReceipt.mjs';
 import { buildTrainingQuestionSnapshot, createTrainingAttemptDeliveryService, prepareTrainingAttemptDelivery } from '../src/lib/training/trainingAttemptDelivery.mjs';
 import { enforceTrainingQuestionContract } from '../src/lib/training/questionContract.mjs';
-import { candidateReviewPackage } from '../scripts/training-question-review.mjs';
+import { candidateReviewPackage, runReviewCommand, validateReviewPackage } from '../scripts/training-question-review.mjs';
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from '../src/lib/training/approvedQuestionReviews.mjs';
 import { getPsychologyQuestions } from '../src/data/psychologyQuestionBank.js';
 import { SolverPolicyService } from '../src/services/SolverPolicyService.js';
@@ -477,7 +478,7 @@ function currentCoolerCageQuestions() {
 
 test('the rewritten Cooler Cage bank matches each actual individual review and persisted receipt fingerprint', () => {
   const reviewed = currentCoolerCageQuestions().filter(({ review }) => review);
-  assert.equal(reviewed.length, 20);
+  assert.equal(reviewed.length, 30);
   assert.equal(trainingGameHasReviewedQuestions('psy-003'), true);
   for (const { question, row, review } of reviewed) {
     assert.equal(question.solverPolicy.kind, 'curated');
@@ -499,12 +500,12 @@ test('the rewritten Cooler Cage bank matches each actual individual review and p
   assert.equal(validateReviewedRoundVariety(reviewed.map(({ question }) => question)).eligible, true);
 });
 
-test('the real runtime reviewer signs and verifies all twenty exact authored questions at every difficulty', () => {
+test('the real runtime reviewer signs and verifies all thirty exact authored questions at every difficulty', () => {
   const questions = currentCoolerCageQuestions().filter(({ review }) => review).map(({ question }) => question);
   for (const [index, question] of questions.entries()) {
-    const snapshot = buildTrainingQuestionSnapshot({ canonicalQuestion: question, gameId: question.gameId, level: 1 });
+    const snapshot = buildTrainingQuestionSnapshot({ canonicalQuestion: question, gameId: question.gameId, level: 12 });
     for (const difficultyMode of ['simple', 'grouped', 'exact']) {
-      const input = { ...signingInput(question), difficultyMode, handOrdinal: index + 1, snapshotKey: snapshot.snapshot_key };
+      const input = { ...signingInput(question), level: 12, sessionTargetHands: questions.length, difficultyMode, handOrdinal: index + 1, snapshotKey: snapshot.snapshot_key };
       const served = prepareTrainingQuestionForDelivery(input);
       const verified = verifyTrainingGradingReceipt(served._gradingContext.receipt, {
         userId: input.userId, canonicalQuestion: question, secret: input.secret,
@@ -535,8 +536,97 @@ test('actual authored approvals refuse altered explanations, choices, answer key
     assert.throws(() => assertTrainingQuestionReviewed(changed), errorIsReview);
     assert.throws(() => prepareTrainingQuestionForDelivery(signingInput(changed)), errorIsReview);
   }
-  const unreviewed = currentCoolerCageQuestions().filter(({ review }) => !review);
-  assert.equal(unreviewed.length, 10);
-  for (const { question: legacy } of unreviewed) assert.throws(() => assertTrainingQuestionReviewed(legacy), errorIsReview);
-  assert.equal(trainingGameHasReviewedQuestions('mtt-003'), false);
+  for (const { question: legacy } of currentCoolerCageQuestions()) {
+    legacy.id += '_unreviewed';
+    assert.throws(() => assertTrainingQuestionReviewed(legacy), errorIsReview);
+  }
+});
+
+test('review CLI handles prompt strings and validates the submitted evidence independently', () => {
+  const { question, review } = currentCoolerCageQuestions().find(entry => entry.review);
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'review-canonical-'));
+  try {
+    const file = path.join(dir, 'question.json');
+    for (const input of [question, { question }]) {
+      fs.writeFileSync(file, JSON.stringify(input));
+      const { output } = runReviewCommand(['candidate', file]);
+      assert.equal(output.review.questionFingerprint, review.questionFingerprint);
+      assert.equal(output.review.status, 'pending');
+      assert.equal(validateReviewPackage(output).eligible, false);
+    }
+    assert.equal(validateReviewPackage({ question, review }).eligible, true);
+    assert.equal(validateReviewPackage({ question, review: { ...review, reviewer: {} } }).eligible, false);
+    assert.equal(validateReviewPackage({ question, review: { ...review, gameId: 'psy-001' } }).eligible, false);
+  } finally {
+    fs.unlinkSync(path.join(dir, 'question.json'));
+    fs.rmdirSync(dir);
+  }
+});
+
+test('authored cache pools reviewed concepts without moving rows or widening hand queries', () => {
+  const calls = [];
+  const query = {
+    eq(...args) { calls.push(['eq', ...args]); return this; },
+    gte(...args) { calls.push(['gte', ...args]); return this; },
+    order(...args) { calls.push(['order', ...args]); return this; },
+  };
+  reviewedCacheScope(query, 'SCENARIO', 12);
+  reviewedCacheScope(query, 'CHART', 2);
+  reviewedCacheScope(query, 'PIO', 4, true);
+  assert.deepEqual(calls, [
+    ['eq', 'question_kind', 'SCENARIO'], ['eq', 'source_classification', 'CURATED'],
+    ['eq', 'level', 2], ['gte', 'level', 4], ['order', 'level', { ascending: false }],
+  ]);
+  const rows = currentCoolerCageQuestions().map(({row}, index) => ({...row, level: index < 22 ? 1 : 2}));
+  for (const level of [1, 2, 12]) {
+    const ordered = preferReviewedLevel([...rows], 'SCENARIO', level);
+    assert.equal(new Set(ordered.map(row => row.question_id)).size, 30);
+    if (level < 3) assert.equal(ordered[0].level, level);
+    for (const row of ordered) {
+      assert.equal(reviewedCacheLevel('SCENARIO', row, level), row.level);
+      assert.equal(reviewedCacheLevel('PIO', row, level), level);
+      const concept = cacheQuestionFromRow(row);
+      assertTrainingQuestionReviewed({ ...concept, level });
+    }
+  }
+});
+
+test('every advertised reviewed count matches the server and active banks cannot silently disappear', async () => {
+  const { reviewedQuestionCount } = await import('../src/lib/training/trainingReviewCoverage.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const ids = new Set(TRAINING_LIBRARY.map(game => game.id));
+  assert.equal(ids.size, TRAINING_LIBRARY.length);
+  for (const gameId of ['psy-001', 'psy-003', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
+    assert.ok(ids.has(gameId));
+    assert.ok(reviewedQuestionCount(gameId) >= 30, gameId);
+  }
+  for (const gameId of ids) {
+    const candidates = reviewedTrainingQuestionCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, gameId);
+    assert.equal(reviewedQuestionCount(gameId), candidates.length, gameId);
+  }
+  assert.equal(reviewedQuestionCount('constructor'), 0);
+});
+
+for (const gameId of ['psy-001', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) test(gameId + ' source, recorded checksums and all reviewed choices agree', () => {
+  const service = new SolverPolicyService();
+  const reviews = new Map(APPROVED_TRAINING_QUESTION_REVIEWS.reviews
+    .filter(entry => entry.gameId === gameId && entry.status === 'approved')
+    .map(entry => [entry.questionId, entry]));
+  const questions = getPsychologyQuestions(gameId, 1, 30, []).map(raw => {
+    const candidate = alignQuestionToCanonicalPolicy(service.attachToQuestion(raw, 'get-question'));
+    reconcileAnswerKey(candidate);
+    const canonical = enforceTrainingQuestionContract(enforceSolverClaimHonesty(candidate));
+    const row = buildTrainingCacheRow({
+      question: canonical, questionId: canonical.id, gameId, questionKind: 'SCENARIO', gameType: 'cash', level: 1,
+    });
+    const review = reviews.get(canonical.id);
+    assert.ok(review, canonical.id);
+    row.policy_checksum = review.evidence.policyChecksum;
+    const question = cacheQuestionFromRow(row);
+    assertTrainingQuestionReviewed(question);
+    assert.equal(validateReviewPackage({ question, review }).eligible, true, question.id);
+    return question;
+  });
+  assert.equal(new Set(questions.map(q => q.id)).size, 30);
+  assert.equal(validateReviewedRoundVariety(questions).eligible, true);
 });

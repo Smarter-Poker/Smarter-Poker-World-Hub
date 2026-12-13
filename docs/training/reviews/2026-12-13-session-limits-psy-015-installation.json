@@ -1,0 +1,72 @@
+{
+  "status": "installed_and_independently_verified",
+  "project": "kuklfnapbkmacvwxktbh",
+  "operation": "psy-015-thirty-previously-unreviewed-20261213",
+  "owner": "/root/inventory",
+  "observedAt": "2026-12-13 11:51:14 UTC",
+  "questionIds": [
+    "psych_psy-015_0",
+    "psych_psy-015_1",
+    "psych_psy-015_10",
+    "psych_psy-015_11",
+    "psych_psy-015_12",
+    "psych_psy-015_13",
+    "psych_psy-015_14",
+    "psych_psy-015_15",
+    "psych_psy-015_16",
+    "psych_psy-015_17",
+    "psych_psy-015_18",
+    "psych_psy-015_19",
+    "psych_psy-015_2",
+    "psych_psy-015_20",
+    "psych_psy-015_21",
+    "psych_psy-015_22",
+    "psych_psy-015_23",
+    "psych_psy-015_24",
+    "psych_psy-015_25",
+    "psych_psy-015_26",
+    "psych_psy-015_27",
+    "psych_psy-015_28",
+    "psych_psy-015_29",
+    "psych_psy-015_3",
+    "psych_psy-015_4",
+    "psych_psy-015_5",
+    "psych_psy-015_6",
+    "psych_psy-015_7",
+    "psych_psy-015_8",
+    "psych_psy-015_9"
+  ],
+  "replacedRows": 30,
+  "levelsPreserved": true,
+  "uuidPreserved": true,
+  "historyBeforeAndAfter": [
+    {
+      "kind": "attempt_hands",
+      "row_count": 240,
+      "rows_checksum": "2bd3c52c8f88f049dda44cc1b17ccca38a8cedb440e8f5905327bc4594fa327f"
+    },
+    {
+      "kind": "events",
+      "row_count": 603,
+      "rows_checksum": "e0a692a162b2c9b9a540a3da63ad8a293309bc6d7bcd3d649ef4b67181e9efd7"
+    },
+    {
+      "kind": "snapshots",
+      "row_count": 60,
+      "rows_checksum": "9d4d1cbdbf9b9cef77b52a25a78b2329c270972bfb44ca05334bda0a55a7d64e"
+    }
+  ],
+  "rehearsedAt": "2026-12-13 11:47:57.485043+00",
+  "lastTriggerStamp": "2026-12-13 11:51:06.791438+00",
+  "mutationAttempts": 1,
+  "gradesChecked": 360,
+  "ledgerBindingsChecked": 180,
+  "sqlFile": "docs/training/reviews/2026-12-13-session-limits-psy-015-content-repair.sql",
+  "sqlSHA256": "33fa4c23f1f81c1949ad18608fbfe5e86f31331b0ec190d2a3e3aca9bb0c4b39",
+  "rollbackSQLSHA256": "f9d795540c4ca063473b57e5d913de129d3e37845a0a5fd5680f303677193a0e",
+  "proposalSHA256": "66d6b249b46f8e34bca7f275c3450c2613f68a8ca94b0e23cdd6e3d9fee08c44",
+  "ledgerSHA256": "f54db1dbac54f3afd16e2be406fafea78f64a6233f5c11fae6cf12e537daa6c5",
+  "reviewPacketsSHA256": "37d9a26fe116a650be989aaa0b1833f90027620c471c19c2f992479f7d8e7c5d",
+  "installedRowsSHA256": "300911f81cecf704bafd7dfe0060f3eac28472c663c47fdb39c412cebfb13915",
+  "boundaries": "Independent database readback and candidate ledger validation. Production publication and player verification remain separate. Do not replay."
+}
