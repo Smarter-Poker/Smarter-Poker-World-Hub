@@ -1,3 +1,4 @@
+import { isFixedFlopPractice, FLOP_PRACTICE_DATASET, validFixedFlopEvidence } from './fixedFlopPractice.mjs';
 import { createHash } from 'node:crypto';
 import { validateQuestionBeforePublicServe } from './questionContract.mjs';
 
@@ -243,6 +244,8 @@ export function evaluateTrainingQuestionReview(question, ledger, gameId = questi
     || !text(convergence?.unit)
     || !number(evidence.pathProbability) || evidence.pathProbability < MIN_REVIEWED_PATH_PROBABILITY || evidence.pathProbability > 1
     || text(evidence.pathReview).length < 40) return fail('solver_review_evidence_incomplete');
+  if (String(policy.sourceArtifact.scenarioHash || '').startsWith('v31:' + FLOP_PRACTICE_DATASET + ':')
+    && !validFixedFlopEvidence(question, evidence)) return fail('fixed_flop_review_evidence_mismatch');
   return result(true, 'individually_reviewed_solver_question');
 }
 
@@ -256,6 +259,8 @@ export function trainingReviewedScenarioIdentity(question) {
 export function validateReviewedRoundVariety(questions) {
   const scenarios = new Set();
   const depths = new Set();
+  const fixedFlop = questions.length > 0 && questions.every(isFixedFlopPractice);
+  const flops = new Set();
   for (const question of questions) {
     const identity = trainingReviewedScenarioIdentity(question);
     if (scenarios.has(identity)) return result(false, 'reviewed_scenario_repeated');
@@ -264,7 +269,12 @@ export function validateReviewedRoundVariety(questions) {
     const key = question?.solverPolicy?.key;
     const hero = key?.stackVector?.find((seat) => seat.position === key.positions?.hero);
     const depth = hero?.stackChips / key?.blinds?.bigBlind;
-    if (!number(depth) || depths.has(depth)) return result(false, 'reviewed_stack_depth_repeated');
+    if (fixedFlop) {
+      const board = [...key.board].sort().join('');
+      if (flops.has(board)) return result(false, 'reviewed_scenario_repeated');
+      flops.add(board);
+    }
+    if (!number(depth) || (!fixedFlop && depths.has(depth))) return result(false, 'reviewed_stack_depth_repeated');
     depths.add(depth);
   }
   return result(true, 'reviewed_round_varied');
