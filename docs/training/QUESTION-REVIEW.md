@@ -138,3 +138,18 @@ Complete the revoking reviewer identity and timestamp, then append the resulting
 ## Verification
 
 Focused tests are in __tests__/training-question-review.test.mjs. Existing receipt cryptography and persistence protocol tests use explicitly bound fixture services, isolated from the runtime static ledger. Runtime exports always bind the actual reviewer. There is no test mode or request-controlled bypass.
+
+## Suit comparison source scope
+
+Only the 38 ordered pairs in suitComparison.mjs are eligible for the adv-002
+comparison lesson. Their 76 holdings use the M1 dataset above on 34 boards.
+The comparison asks which holding checks back more frequently after a check.
+Both positive frequencies being equal and both being zero are separate answers.
+The authored preflop ranges and fixed no-rake model limit each observation to
+that solve. A change in frequency alone cannot establish its cause.
+
+The phase 6 authority test pins the projection to the replay digest. To verify
+the original inputs on a machine with the licensed archive, run
+`node __tests__/training-suit-comparisons.test.mjs --m1-archive PATH`.
+This scope permits no action grading, new model use or holdout access.
+Every comparison still requires its own reviewed prompt, choices and feedback.
