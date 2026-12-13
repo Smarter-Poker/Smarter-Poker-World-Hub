@@ -202,6 +202,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-pio-recorded-stacks',
     'training-standalone-concept-delivery',
     'training-ev-arithmetic',
+    'training-suit-comparisons',
     'training-combo-arithmetic',
     'training-batch-preload-level-is-the-unlocked-level-wh-e1',
     'training-wave16-master.law',
