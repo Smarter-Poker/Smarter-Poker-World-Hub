@@ -1079,7 +1079,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? await safeQuery(() =>
                   supabase
                       .from('commander_tournament_entries')
-                      .select('id, tournament_id, player_id, member_id, player_name, table_number, seat_number, current_chips, status')
+                      .select('id, tournament_id, player_id, player_name, table_number, seat_number, current_chips, status')
                       // in-list: bounded by active tournaments (<= 50)
                       .in('tournament_id', activeTournamentIds.slice(0, 50))
                       .in('status', ['registered', 'seated', 'active'])
@@ -1091,10 +1091,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
 
     // Batch-hydrate player photos/avatars for BOTH Commander cash sessions AND tournament entries (zero N+1)
     const cmdMemberIds = [
-        ...new Set([
-            ...(cmdSessions || []).map((s) => s?.member_id).filter(Boolean),
-            ...(cmdTournamentEntries || []).map((e) => e?.member_id).filter(Boolean),
-        ]),
+        ...new Set((cmdSessions || []).map((s) => s?.member_id).filter(Boolean)),
     ];
     const cmdMemberPhotoMap = new Map();
     const cmdMemberUserMap = new Map();
@@ -1481,7 +1478,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                 seat_number: e.seat_number != null ? Number(e.seat_number) : null,
                 player_name: e.player_name ? (showPlayerNames ? redactName(e.player_name) : 'Seated Player') : 'Seated Player',
                 player_id: null,
-                avatar_url: resolveCmdAvatar(e.member_id, e.player_id),
+                avatar_url: resolveCmdAvatar(null, e.player_id),
                 current_chips: Number.isFinite(chipsNum) && chipsNum > 0 ? Math.round(chipsNum) : null,
                 status: e.status || 'seated',
             };

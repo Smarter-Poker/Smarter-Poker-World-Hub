@@ -75,8 +75,8 @@ test('fetchLiveClubFloorDetail hydrates Commander cash avatars, club_logo_url, a
       { id: 'tr-1', venue_id: 77, name: 'Sunday Deepstack', tournament_type: 'NLH', buyin_amount: 150, status: 'running', broadcast_to_smarter: true, current_entries: 42, players_remaining: 18, current_level: 7 },
     ],
     commander_tournament_entries: [
-      { id: 'e1', tournament_id: 'tr-1', player_id: 'u-t1', member_id: 'm3', player_name: 'Sarah Chen', table_number: 4, seat_number: 1, current_chips: 45200, status: 'seated' },
-      { id: 'e2', tournament_id: 'tr-1', player_id: null, member_id: null, player_name: 'Marcus Bell', table_number: 4, seat_number: 3, current_chips: null, status: 'active' },
+      { id: 'e1', tournament_id: 'tr-1', player_id: 'u-t1', player_name: 'Sarah Chen', table_number: 4, seat_number: 1, current_chips: 45200, status: 'seated' },
+      { id: 'e2', tournament_id: 'tr-1', player_id: null, player_name: 'Marcus Bell', table_number: 4, seat_number: 3, current_chips: null, status: 'active' },
     ],
     commander_members: [
       { id: 'm1', user_id: 'u1', photo_url: 'https://cdn.smarter.poker/photos/emily.jpg' },
