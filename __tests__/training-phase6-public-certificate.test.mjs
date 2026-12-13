@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
+import { verifyCatalogConcept, assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
@@ -635,4 +635,20 @@ test('browser timing starts on trusted pointer or keyboard activation, survives 
   assert.deepEqual(Object.keys(summary), ['sampleCount', 'playToFirstVisibleDecisionMs', 'finalActivationToVisibleResultsMs']);
   assert.equal(summary.sampleCount, 2);
   for (const field of Object.keys(samples[0])) assert.equal(Object.values(summary[field]).reduce((a, b) => a + b, 0), 2);
+});
+
+
+test('live catalog compares the signed grade and rendered concept coaching to reviewed source', () => {
+  const question = { id: 'q', gameId: 'psy-003', options: [{ id: 'a' }, { id: 'b' }], correctAnswer: 'b', explanation: 'Known answer' };
+  const request = { gameId: question.gameId, questionId: 'q', selectedAnswer: 'a' };
+  const feedback = { correctAnswer: 'b', explanation: question.explanation };
+  const evidence = { isCorrect: false, solverVerified: false, evLossMeasured: false };
+  const check = (selection = request, grade = evidence, shown = question.explanation, reply = feedback) =>
+    verifyCatalogConcept(question, selection, { evidence: grade, feedback: reply }, shown);
+  check();
+  check({ ...request, selectedAnswer: 'b' }, { ...evidence, isCorrect: true });
+  for (const key of Object.keys(evidence)) assert.throws(() => check(request, { ...evidence, [key]: true }));
+  for (const key of Object.keys(request)) assert.throws(() => check({ ...request, [key]: 'wrong' }));
+  assert.throws(() => check(request, evidence, 'stale'));
+  for (const key of Object.keys(feedback)) assert.throws(() => check(request, evidence, question.explanation, { ...feedback, [key]: 'stale' }));
 });
