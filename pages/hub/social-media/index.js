@@ -5369,7 +5369,10 @@ function SocialMediaPage() {
           },
           body: JSON.stringify({ ids: unreadIds }),
         });
-        if (!res.ok) throw new Error(`mark-read HTTP ${res.status}`);
+        const receipt = await res.json().catch(() => null);
+        if (!res.ok || receipt?.success !== true) {
+          throw new Error(receipt?.error || `mark-read HTTP ${res.status}`);
+        }
         const markedSet = new Set(unreadIds);
         setNotifications((prev) =>
           prev.map((n) => (markedSet.has(n.id) ? { ...n, read: true, is_read: true } : n))
@@ -5383,7 +5386,9 @@ function SocialMediaPage() {
         );
         busEmit.dataMutated('notifications');
       } catch (e) {
+        markReadFiredRef.current = false;
         console.warn('[Social] Notification mark-read failed:', e);
+        toast.error('Could Not Mark Notifications Read. Please Try Again.');
       }
     })();
   }, [showNotifications, notifications.length, user]);

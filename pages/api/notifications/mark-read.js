@@ -6,6 +6,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { invalidateFeedCache } from './feed';
 import { invalidateUnreadCache } from './unread-count';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
+import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
 
 
 let _supabase = null;
@@ -67,8 +68,9 @@ export default async function handler(req, res) {
           return res.status(404).json({ success: false, updated: 0, error: 'Notification could not be marked read' });
         }
       } else {
-        // AUDIT-FIX: capture { data, error } on mark-all update
-        const { data: allRows, error: allErr } = await callerSupabase(req)
+        // AUDIT-FIX: capture { data, error } on mark-all update and verify 0 visible unread remain
+        const callerDb = callerSupabase(req);
+        const { data: allRows, error: allErr } = await callerDb
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('user_id', user.id)
@@ -76,6 +78,23 @@ export default async function handler(req, res) {
           .select('id');
         if (allErr) throw new Error('[mark-read] mark-all update failed: ' + allErr.message);
         updatedCount = allRows?.length ?? 0;
+
+        const { count: remainingUnread, error: verifyErr } = await callerDb
+          .from('personal_notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .or(FEED_VISIBLE_TYPE_OR_FILTER)
+          .not('read', 'is', true)
+          .not('is_read', 'is', true);
+        if (verifyErr) throw new Error('[mark-read] mark-all verify failed: ' + verifyErr.message);
+        if ((remainingUnread || 0) > 0) {
+          return res.status(500).json({
+            success: false,
+            updated: updatedCount,
+            remainingUnread,
+            error: 'Some notifications could not be marked read',
+          });
+        }
       }
 
       // Invalidate server-side feed cache so next fetch reflects updated read state

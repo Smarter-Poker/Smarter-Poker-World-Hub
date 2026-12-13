@@ -204,3 +204,29 @@ test('root-cause hardening: delete and mark-read refuse silent 0-row outcomes an
     assert.match(feed, /typeof data\?\.deleted === 'number' && data\.deleted === 0/);
     assert.match(feed, /toast\.error\('Notification Could Not Be Dismissed\. Please Try Again\.'\)/);
 });
+
+
+test('root-cause hardening: all notification readers share callerSupabase RLS boundary with writers and mark-all verifies 0 remaining unread', () => {
+    for (const file of [
+        'pages/api/notifications/feed.js',
+        'pages/api/notifications/list.js',
+        'pages/api/user/get-header-stats.js',
+    ]) {
+        const src = read(file);
+        assert.match(src, /import\s+\{\s*callerSupabase\s*\}\s+from\s+['"][^'"]+server\/callerSupabase['"]/, `${file} must import callerSupabase`);
+        assert.match(src, /callerSupabase\(req\)\s*\.from\('personal_notifications'\)/, `${file} must read personal_notifications through callerSupabase(req)`);
+    }
+
+    const markRead = read('pages/api/notifications/mark-read.js');
+    assert.match(markRead, /from\('personal_notifications'\)[\s\S]*?remainingUnread/);
+    assert.match(markRead, /if \(\(remainingUnread \|\| 0\) > 0\)[\s\S]*?status\(500\)[\s\S]*?success:\s*false/);
+
+    const bell = read('src/components/club-arena/NotificationBell.js');
+    assert.match(bell, /setMuteError\('Could Not Mark Notifications Read\. Please Try Again\.'\)/);
+    assert.match(bell, /const markItemRead = async/);
+    assert.match(bell, /persistNotificationReads\(\[notif\.id\], token\)/);
+
+    const social = read('pages/hub/social-media/index.js');
+    assert.match(social, /receipt\?\.success !== true/);
+    assert.match(social, /markReadFiredRef\.current = false;[\s\S]*?toast\.error\('Could Not Mark Notifications Read\. Please Try Again\.'\)/);
+});

@@ -8,7 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
-import { persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
+import { persistMarkAllNotificationsRead, persistNotificationReads } from '../../lib/notificationReads.mjs';
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
@@ -221,9 +221,13 @@ export default function NotificationBell({ userId }) {
   }, [open, menuNotifId]);
 
   const markAllRead = async () => {
+    setMuteError(null);
     try {
       const token = getAccessToken();
-      if (!token) return;
+      if (!token) {
+        setMuteError('Sign In Again To Mark Notifications Read.');
+        return;
+      }
       await persistMarkAllNotificationsRead(token);
       if (!mountedRef.current) return;
       setNotifications(prev => prev.map(n => ({ ...n, read: true, is_read: true })));
@@ -236,7 +240,34 @@ export default function NotificationBell({ userId }) {
         localStorage.setItem('sp-notif-count', '0');
       } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
       setUnreadCount(0);
-    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    } catch (err) {
+      console.warn('[NotificationBell] markAllRead failed:', err?.message || err);
+      if (mountedRef.current) setMuteError('Could Not Mark Notifications Read. Please Try Again.');
+    }
+  };
+
+  const markItemRead = async (notif) => {
+    if (!notif?.id || notif.read || notif.is_read) return;
+    setMuteError(null);
+    try {
+      const token = getAccessToken();
+      if (!token) {
+        setMuteError('Sign In Again To Mark Notifications Read.');
+        return;
+      }
+      await persistNotificationReads([notif.id], token);
+      if (!mountedRef.current) return;
+      setNotifications(prev => prev.map(item => (item.id === notif.id ? { ...item, read: true, is_read: true } : item)));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+      try {
+        const { eventBus, EventType } = require('../../engine/EventBus');
+        broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });
+        eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1, allRead: false }, 'NotificationBell');
+      } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+    } catch (err) {
+      console.warn('[NotificationBell] markItemRead failed:', err?.message || err);
+      if (mountedRef.current) setMuteError('Could Not Mark Notification Read. Please Try Again.');
+    }
   };
 
   return (
@@ -395,6 +426,9 @@ export default function NotificationBell({ userId }) {
               return (
               <div
                 key={n.id}
+                onClick={() => {
+                  if (!n.read && !n.is_read) void markItemRead(n);
+                }}
                 onContextMenu={(e) => {
                   if (!muteTarget) return;
                   e.preventDefault();
@@ -428,7 +462,7 @@ export default function NotificationBell({ userId }) {
                   padding: '10px 16px',
                   borderBottom: `1px solid ${FB.border}20`,
                   background: n.read ? 'transparent' : 'rgba(35,116,225,0.06)',
-                  cursor: 'default',
+                  cursor: n.read ? 'default' : 'pointer',
                 }}
               >
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
