@@ -6,6 +6,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -59,8 +60,8 @@ export default async function handler(req, res) {
               ? [...new Set(blockedParam.split(',').map(t => t.trim()).filter(t => VALID_NOTIFICATION_TYPES.has(t)))]
               : [];
 
-          // Fetch notifications
-          let query = getSupabase()
+          // Fetch notifications through callerSupabase so list matches mark-read/delete RLS
+          let query = callerSupabase(req)
               .from('personal_notifications')
               .select('*')
               .eq('user_id', userId)
