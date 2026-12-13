@@ -1230,7 +1230,7 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
                 id: 'cbet-q1',
                 question: 'As the button preflop raiser vs big blind call on K♠ 7♦ 2♣, which continuation bet strategy aligns closest with solver output?',
                 options: [
-                    'Bet mainly large with a narrow range of sets and low-equity bluffs',
+                    'Bet 80% pot with a narrow range of sets and low-equity bluffs',
                     'High-frequency small c-bet of 25% to 33% pot across most combos',
                     'Check back most strong kings to keep the big blind from folding',
                     'Use a pot-sized bet broadly to charge the available straight draws',
@@ -1254,7 +1254,7 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
                 id: 'cbet-q3',
                 question: 'On a monotone flop such as Q♣ 8♣ 3♣ as the in-position preflop raiser, which sizing is preferred when you do c-bet?',
                 options: [
-                    'Use large bets broadly to deny equity to made flushes',
+                    'Use 80% pot broadly to pressure hands with a single club',
                     'Use frequent pot bets because low suited hands miss this board',
                     'Small 25% to 33% sizing selectively since flushes cap swings',
                     'Bet half pot broadly because a fourth club changes little',
@@ -1976,9 +1976,9 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
                 id: 'eqr-q4',
                 question: 'When effective stacks drop to 12bb in a tournament, how does equity realization shift between offsuit broadways (like KTo) and small suited connectors (like 65s)?',
                 options: [
-                    '65s becomes far stronger than KTo at 12bb due to deep implied odds',
-                    'Both KTo and 65s should always fold preflop at 12bb effective stacks',
-                    'Raw high-card equity stops mattering whenever stacks go all-in preflop',
+                    'Shorter stacks increase the implied odds of 65s relative to KTo',
+                    'KTo loses 50% of its raw equity when stacks go in before the flop',
+                    'More preflop all-ins give 65s more chances to bluff on later streets',
                     'Preflop all-ins let high-card hands realize nearly 100% of raw equity',
                 ],
                 correctIndex: 3,

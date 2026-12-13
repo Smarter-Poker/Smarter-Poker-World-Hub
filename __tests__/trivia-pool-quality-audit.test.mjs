@@ -668,3 +668,15 @@ test('public answers keep hand domination and random bounty payouts accurate', a
     assert.doesNotMatch(keys.get('pf-q2'), /dominate weaker Ace/i);
     assert.match(keys.get('bty-q4'), /expectation/);
 });
+
+test('Review isolated notation and missing assumptions before approval', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const flags = (prompt, choices = ['Call', 'Raise', 'Fold', 'Check']) => answerClues(prompt, choices, 0);
+    assert.ok(flags('Equity?', ['25%', 'Half', 'None', 'All']).includes('unique_answer_notation'));
+    assert.ok(flags('Ratio?', ['s/(s+1)', 'Half', 'None', 'All']).includes('unique_answer_notation'));
+    assert.ok(!flags('Equity?', ['25%', '50%', '75%', '100%']).includes('unique_answer_notation'));
+    assert.ok(flags('Multiple chips go in. Does the 50% rule apply?').includes('unspecified_chip_breakdown'));
+    assert.ok(!flags('Multiple chips, each worth 500. Does the 50% rule apply?').includes('unspecified_chip_breakdown'));
+    assert.ok(flags('What hands should you typically open raise?').includes('unspecified_opening_model'));
+    assert.ok(flags('What happens?', ['Call', 'Award double chips for folding']).includes('implausible_fold_reward'));
+});
