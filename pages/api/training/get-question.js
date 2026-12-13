@@ -363,7 +363,7 @@ export default async function handler(req, res) {
             : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
           gameType: String(gameId).startsWith('mtt-') ? 'tournament'
             : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
-          level: gameId === 'adv-013' && sourceRow?.question_data?.scenario?.isExactArithmetic ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
+          level: gameId === 'cash-002' || (gameId === 'adv-013' && sourceRow?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
           generatedAt: sourceRow?.generated_at || new Date().toISOString(),
           id: sourceRow?.id || null,
         });
@@ -557,7 +557,7 @@ export default async function handler(req, res) {
               .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
               .eq('game_id', gameId)
               .in('quality_status', ['active', 'active_fallback']);
-            query = reviewedCacheScope(query, conceptEngine, gameId === 'adv-013' && mathRevision ? 1 : level);
+            query = reviewedCacheScope(query, conceptEngine, gameId === 'cash-002' || (gameId === 'adv-013' && mathRevision) ? 1 : level);
             // Same rule as batch-preload: a validated Pio catalog game reads
             // its solver spots, and an ICMIZER chart game reads its audited
             // chart rows newest-first so older legacy/curated rows cannot crowd them out.

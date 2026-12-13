@@ -98,7 +98,7 @@ export const TRAINING_LIBRARY = [
     // CASH GAMES (25)
     // ═══════════════════════════════════════════════════════════════════════
     { id: 'cash-001', name: 'Preflop Blueprint', focus: 'Choose which hands to open from each six-max position', category: 'CASH', difficulty: 2, icon: '♠', tags: ['gto'] },
-    { id: 'cash-002', name: 'C-Bet Academy', focus: 'Choose when and how much to bet after raising preflop', category: 'CASH', difficulty: 2, icon: '▲', tags: ['gto'] },
+    { id: 'cash-002', name: 'C-Bet Academy', focus: 'Choose a flop check or bet size at 80 BB effective after the blind checks', category: 'CASH', difficulty: 2, icon: '▲', tags: ['gto'] },
     { id: 'cash-003', name: 'Defense Matrix', focus: 'Choose your action when betting continues across streets', category: 'CASH', difficulty: 3, icon: '■', tags: ['gto'] },
     { id: 'cash-004', name: 'Value Extractor', focus: 'Decide which river hands can get called by worse hands', category: 'CASH', difficulty: 3, icon: '◆', tags: ['gto', 'exploitative'] },
     { id: 'cash-005', name: 'PLO Cash Decisions', focus: 'Size pot-limit Omaha raises and count straight outs in cash games', category: 'CASH', difficulty: 4, icon: '◇', tags: ['exploitative'] },

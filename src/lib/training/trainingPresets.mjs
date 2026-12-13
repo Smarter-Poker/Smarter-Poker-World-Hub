@@ -607,6 +607,8 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
     basePreset = TRAINING_PRESETS.mtt_short_push_fold;
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
     basePreset = TRAINING_PRESETS.mtt_nlh_icm;
+  } else if (gameId === 'cash-002') {
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: 'Flop C-Bets' };
   } else if (gameId === 'cash-009') {
     basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 200, title: "Deep Stack Hold'em Cash (200 BB)" };
   } else if (gameId === 'cash-010') {
@@ -632,6 +634,15 @@ export function resolveArenaPresetForGame(gameOrId) {
     ? TRAINING_LIBRARY.find(item => item.id === gameOrId)
     : gameOrId;
   const preset = resolvePresetForGame(gameOrId);
+  // The reviewed bank spans several openers and both blinds. Default seat
+  // filters would silently exclude most of the reviewed boards.
+  if (game?.id === 'cash-002') return Object.freeze({
+    id: 'cash-002_flop', title: game.name, variant: 'nlh', format: 'cash',
+    bettingStructure: 'no_limit', stackDepthBb: 80,
+    difficulty: preset.difficulty, timer: preset.timer,
+    scope: 'full', gameMode: 'full', tables: '1', handSelection: 'all',
+    coachingTiming: preset.coachingTiming, walletMutationAllowed: false,
+  });
   if (game?.category !== 'PSYCHOLOGY' && game?.id !== 'adv-013') return preset;
   return Object.freeze({
     id: `${game.id}_concept`, title: game.name,

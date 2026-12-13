@@ -291,6 +291,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
 
     if (f.variant !== 'ALL') {
+      if (game.id === 'cash-002' && f.variant !== 'nlh') continue;
       const omahaPreset = meta.preset?.variant.startsWith('plo');
       if (f.variant === 'nlh' && omahaPreset) continue;
       if (f.variant !== 'nlh' && !omahaPreset && meta.category !== 'CASH') continue;

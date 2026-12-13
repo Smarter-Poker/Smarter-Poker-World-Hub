@@ -574,6 +574,7 @@ const SOLVER_GAMES = [
   { gameId: 'mtt-019', tableSizes: [9] },
   { gameId: 'spins-002', tableSizes: [3] },
   { gameId: 'adv-003', tableSizes: [6] },
+  { gameId: 'cash-002', tableSizes: [6] },
 ];
 const ACTIVE_SOLVER_GAMES = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
   ? PIO_V31_CATALOG_GAME_IDS.map(gameId => SOLVER_GAMES.find(game => game.gameId === gameId) || { gameId })
@@ -587,9 +588,10 @@ const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:
 
 for (const game of ACTIVE_SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
-    const guard = await guardPage(page);
+    const fixedFlop = game.gameId === 'cash-002';
+    const guard = await guardPage(page, undefined, fixedFlop);
     const deals = observePublicTrainingDeals(page);
-    const arenaPath = `/hub/training/arena/${game.gameId}`;
+    const arenaPath = `/hub/training/arena/${game.gameId}` + (fixedFlop ? '?level=1&start=1' : '');
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
       await page.goto(arenaPath, { waitUntil: 'domcontentloaded' });
@@ -636,9 +638,30 @@ for (const game of ACTIVE_SOLVER_GAMES) {
       if (question.sizingPresets.length) problems.push(`sizing presets are on the table: ${question.sizingPresets.join(', ')}`);
       expect(problems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
 
-      const first = answers.nth(question.actions.findIndex((action) => action.visible));
+      const packet = fixedFlop ? JSON.parse(fs.readFileSync(
+        path.resolve(__dirname, '../docs/training/reviews/2026-12-13-flop.json'), 'utf8'
+      )).packets.find((entry: any) => entry.question.id === questionId) : null;
+      if (fixedFlop) {
+        expect(packet?.question?.id).toBe(questionId);
+        expect(question.prompt).toMatch(/80 BB effective on the flop/i);
+        expect(shown.map(a => a.optionId).sort()).toEqual(packet.question.options.map((a: any) => a.id).sort());
+      }
+      const chosenIndex = question.actions.findIndex(a => a.visible && (!fixedFlop || a.optionId === packet.question.correctAnswer));
+      expect(chosenIndex).toBeGreaterThanOrEqual(0);
+      const first = answers.nth(chosenIndex);
       await expect(first).toBeEnabled({ timeout: 15_000 });
+      const acknowledgment = fixedFlop ? page.waitForResponse(r =>
+        r.url() === APP_ORIGIN + '/api/training/record-question' && r.request().method() === 'POST'
+      ) : null;
       await first.click();
+      if (acknowledgment) {
+        const response = await acknowledgment;
+        expect(response.ok()).toBe(true);
+        expect(response.request().postDataJSON()).toMatchObject({ questionId, selectedAnswer: packet.question.correctAnswer });
+        const payload = await response.json();
+        expect(payload.evidence).toMatchObject({ isCorrect: true, solverVerified: true, evLossMeasured: true });
+        receipt.verifiedGrade = true;
+      }
       const result = page.locator('[data-training-result-popup][data-training-feedback="verdict"]').first();
       const saveError = page.locator('[data-testid="training-answer-save-error"], [data-testid="training-transition-error"]').first();
       await expect(result.or(saveError).first(), `no result appeared after answering. On screen: ${await describePage(page)} Requests: ${context(guard)}`).toBeVisible({ timeout: 90_000 });
@@ -658,6 +681,16 @@ for (const game of ACTIVE_SOLVER_GAMES) {
       expect(graded.verdict, `${game.gameId}: no Correct or Incorrect verdict. Found: ${JSON.stringify(graded)}`).toMatch(/^(?:Correct|Incorrect)$/i);
       expect(graded.explanation, `${game.gameId}: the explanation is not the solver's strategy for the hand. Found: ${JSON.stringify(graded)}`).toMatch(/solver/i);
 
+      if (fixedFlop) {
+        expect(graded.verdict).toMatch(/^correct$/i);
+        await result.locator('[data-training-next-decision]').click();
+        await expect.poll(async () => {
+          const id = await table.getAttribute('data-training-question-id');
+          return Boolean(id && id !== questionId && deals.has(id));
+        }).toBe(true);
+        expect(guard.trainingPlay.filter(line => line.endsWith('/api/training/record-question'))).toHaveLength(1);
+        receipt.advanced = true;
+      }
       expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
       expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);
       expect(guard.outsideWrites, `${game.gameId} attempted a write outside training play (blocked). ${context(guard)}`).toEqual([]);

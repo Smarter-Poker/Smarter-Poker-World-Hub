@@ -43,7 +43,7 @@ export const GAME_CONFIGS = {
     // CASH GAMES (25) - Ring Game Format
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'cash-001': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // RFI ranges
-    'cash-002': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // C-bet sizing
+    'cash-002': { players: 6, format: '6-Max Cash', stackDepth: '80BB', gameType: 'cash', engine: 'PIO' }, // C-bet sizing
     'cash-003': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Defense
     'cash-004': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Value betting
     'cash-005': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Bluff catching
