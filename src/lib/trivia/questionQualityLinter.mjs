@@ -347,6 +347,23 @@ export function answerClues(prompt, options, index, explanation = '') {
             && options.some(s => /can muck/i.test(s)) && !/to (win|claim)/i.test(question))) {
         issues.push('ambiguous_obligation');
     }
+    // Heads-up the button is also the small blind. Three-handed the
+    // button is UTG. Without the table size, several labels can fit.
+    if (/\b(?:acts? first|first to act)\b/i.test(question)
+        && /\b(?:pre[- ]?flop|before the flop)\b/i.test(question)
+        && !/heads?[- ]up|handed|\b(?:players|seats|straddle)\b/i.test(question)
+        && options.some(s => /under the gun|\bUTG\b/i.test(s))
+        && options.some(s => /button|small blind/i.test(s))) {
+        issues.push('unspecified_table_size');
+    }
+    if (/\b(?:best known for|most popular|most iconic)\b/i.test(question)
+        && !/according to|as ranked by|by (?:entries|volume|attendance)/i.test(question)) {
+        issues.push('unqualified_superlative');
+    }
+    if (/\bMDF\b/i.test(question) && /calls? down/i.test(question)
+        && !/no rais|cannot raise|never rais|only calls?|call[- ]or[- ]fold/i.test(question)) {
+        issues.push('defense_not_call_frequency');
+    }
     issues.push(...omahaDefects(question, correct, explanation));
     const others = options.filter((_, i) => i !== index);
     if (hasLongParenthetical(correct) && others.every(o => !hasAnyParentheses(o))) {

@@ -62,3 +62,16 @@ test('the proof waits for the next question, never for a disabled state, after e
     assert.match(proof, /return now !== prev \|\| !document\.querySelector\('\.tt-options button:not\(\[disabled\]\)'\);/);
     assert.doesNotMatch(proof, /return disabled > 0 \|\| enabled === 0 \|\| n === 0;/);
 });
+
+test('live PvP handles terminal screens, requires an affordable idle quote and waits for the race', () => {
+    const pvp = proof.slice(proof.indexOf('async function playPvp'));
+    const click = pvp.indexOf('await join.first().click()');
+    assert.ok(click > 0);
+    const entry = pvp.slice(0, click);
+    assert.ok(entry.includes("['result', 'search_ended'].includes(report.initialState)"));
+    assert.ok(entry.includes("'Play Again' : 'New Search'"));
+    assert.ok(entry.includes('[data-pvp-state="idle"]'));
+    assert.ok(entry.includes("getAttribute('data-affordable'), 'true'"));
+    assert.ok(entry.includes("getAttribute('aria-checked'), 'true'"));
+    assert.ok(pvp.slice(click, pvp.indexOf('await option.click()')).includes('[data-phase="race"] [role="timer"]'));
+});

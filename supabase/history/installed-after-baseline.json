@@ -1363,6 +1363,12 @@
       "sha256": "53adbda8a0ab1424f854e81c05cb9a3a6acea0ac29f61da94dde90b90f04aeed",
       "installedVersion": "20261213172141",
       "installedName": "trivia_answer_integrity_review"
+    },
+    {
+      "path": "supabase/migrations/20261213180000_trivia_context_review.sql",
+      "sha256": "e7b1f0236ec22e74bc8e22be87e4e373d31d4ce10808a4b94b6ccbdb190d694f",
+      "installedVersion": "20261213180136",
+      "installedName": "trivia_context_review"
     }
   ]
 }
