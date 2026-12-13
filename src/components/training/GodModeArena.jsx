@@ -3216,7 +3216,7 @@ function GodModeArenaInner({
               <div className="sp-arena-review__classification" style={styles.classBreakdown}>
                 <div style={styles.sectionTitle}>Move Breakdown</div>
                 {frequencyLabels && (
-                  <p>Regular answers earn credit at 5% frequency. Rare means below 1%. Rare vs. 80%+ means another play reached 80%. Randomizer answers follow the assigned roll. EV loss is measured separately.</p>
+                  <p>Regular Answers Earn Credit At 5% Frequency. Rare Means Below 1%. Rare Vs. 80%+ Means Another Play Reached 80%. Randomizer Answers Follow The Assigned Roll. EV Loss Is Measured Separately.</p>
                 )}
                 <div style={styles.classGrid}>
                   {Object.entries(CLASSIFICATION_CONFIG || {}).map(([key, config]) => (
