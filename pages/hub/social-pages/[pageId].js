@@ -1031,6 +1031,16 @@ function SocialPageHead({ page, floorData = null }) {
     );
 }
 
+// Neither page ID exists on the first server render. Two missing IDs must
+// never count as a match, including during a route change or failed request.
+function currentClubSchedule(pageId, schedule) {
+    if (!pageId || schedule?.pageId !== pageId) return { tournaments: [], recentTournaments: [] };
+    return {
+        tournaments: Array.isArray(schedule.data) ? schedule.data : [],
+        recentTournaments: Array.isArray(schedule.recent) ? schedule.recent : [],
+    };
+}
+
 export default function SocialPageDetail({ seoPage = null } = {}) {
     // State hooks BEFORE useRouter — prevents SWC minifier TDZ collision
     // (SWC was naming both the function and its first let binding 'k')
@@ -1354,8 +1364,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
     const [scheduleError, setScheduleError] = useState(false);
     const scheduleRequest = useRef(null);
     const schedulePage = page?.id;
-    const tournaments = schedule?.pageId === schedulePage ? schedule.data : [];
-    const recentTournaments = schedule?.pageId === schedulePage ? schedule.recent : [];
+    const { tournaments, recentTournaments } = currentClubSchedule(schedulePage, schedule);
     const fetchTournaments = useCallback(async (silent = false) => {
         if (!schedulePage) return;
         if (silent && scheduleRequest.current) return;
