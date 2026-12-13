@@ -21,7 +21,9 @@ const packets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/202
 const additions = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-cooler-cage.json', import.meta.url))).packets;
 const tiltPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-tilt-control.json', import.meta.url))).packets;
 const comboPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-combo-counting.json', import.meta.url))).packets;
-const allRows = [...packets, ...additions, ...tiltPackets, ...comboPackets].map(({ question, review }, index) => {
+const mindPackets = ['autopilot-escape', 'mind-master'].flatMap(slug =>
+  JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
+const allRows = [...packets, ...additions, ...tiltPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
     question: structuredClone(question), questionId: question.id, gameId: question.gameId,
@@ -232,10 +234,11 @@ for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive se
   assert.equal(db.attemptStarts.length, 0);
 });
 
-for (const gameId of ['psy-003', 'psy-001', 'adv-013']) for (const [route, invoke] of routes) {
+const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-013': 0, 'psy-019': 24, 'psy-020': 21 };
+for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] of routes) {
   test(gameId + ' ' + route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
     const seed = structuredClone(allRows.filter(row => row.game_id === gameId));
-    assert.equal(seed.filter(row => row.level === 2).length, gameId === 'psy-003' ? 8 : gameId === 'adv-013' ? 0 : 23);
+    assert.equal(seed.filter(row => row.level === 2).length, levelTwoRowCounts[gameId]);
     const db = database(seed);
     db.tables.set('training_progress', [{ user_id: userId, game_id: gameId, authority_level: 12 }]);
     const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId, level: '12', count: '30' };

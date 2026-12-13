@@ -9,7 +9,7 @@ import { countLabel } from '../../lib/format/countLabel.mjs';
 import dialogStyles from './lobby/TrainingLobby.module.css';
 import styles from './TrainingFinder.module.css';
 
-const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, children }) {
   const [query, setQuery] = useState('');
@@ -73,8 +73,8 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
         {!searching && (
           <>
             <p className={styles.categoryHint}>{available.length ? countLabel(available.length, 'Game') + ' Ready To Play' : 'Choose A Category To See Every Game'}</p>
-            <div className={styles.availableGames}>
-              {available.length ? available.slice(0, 3).map(game => (
+            <div className={styles.availableGames} role="group" aria-label="Ready To Play">
+              {available.length ? available.map(game => (
                 <button type="button" key={game.id} data-reviewed-game={game.id} onClick={() => onGame(game)}>
                   {game.name} <ChevronRight size={16} aria-hidden="true" />
                 </button>

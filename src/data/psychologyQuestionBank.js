@@ -7223,792 +7223,790 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-019': [
         {
-            q: 'What is "autopilot" in poker, and why is it dangerous even for strong players?',
-            s: 'A veteran realizes he has played two full orbits with no memory of any decision he made.',
-            o: [
-                'A useful energy-saving mode with no real cost',
-                'Habitual actions without evaluating the current situation',
-                'A technical term for playing too tight',
-                'A problem only beginners experience',
+            "q": "Which Action Shows Autopilot In This Drill?",
+            "s": "You Are Practicing The Habit Of Checking Current Conditions Before Acting. One Decision Uses A Familiar Pattern Without A Fresh Check.",
+            "o": [
+                "Choosing The Same Action After Comparing Both Spots",
+                "Copying An Earlier Action Without Reviewing This Spot",
+                "Checking The Current Stacks Before Repeating A Size",
+                "Recalling A Similar Hand And Checking What Changed"
             ],
-            c: 1,
-            e: 'Autopilot runs on cached defaults, which by definition ignore what is specific about the current table, opponents, and dynamics. Strong players suffer it worst in familiar games precisely because their habits are good enough to hide the decay; the cost is every exploit they no longer notice.',
-            d: 1,
+            "c": 1,
+            "e": "The Missing Step Is Checking The Current Situation. Repeating An Action After A Fresh Evaluation Can Still Be Deliberate.",
+            "d": 1
         },
         {
-            q: 'Which moment is the most effective anchor for snapping back to full presence each hand?',
-            s: 'A coach wants a built-in mindfulness trigger that occurs every single hand.',
-            o: [
-                'Whenever you win a pot',
-                'Use the deal as a cue for a brief position-and-table scan',
-                'Only at the start of each new dealer',
-                'Whenever you feel like it, to keep things natural',
+            "q": "Which Cue Occurs At The Start Of Each Hand?",
+            "s": "You Want A Reliable Reminder To Scan The Table Once Per Hand, Before Your First Voluntary Decision.",
+            "o": [
+                "The First Pot You Win Each Orbit",
+                "A New Staff Dealer Taking Over",
+                "The New Deal At Your Table",
+                "An Opponent Showing A Bluff"
             ],
-            c: 1,
-            e: 'Presence fades continuously, so it must be re-established on a schedule, and the deal is the perfect metronome because it precedes every decision. Anchoring a brief ritual to it converts an abstract intention ("stay present") into an automatic behavior with dozens of daily reps.',
-            d: 2,
+            "c": 2,
+            "e": "A New Deal Marks Each Hand. Wins, Dealer Changes And Shown Bluffs Do Not Occur Once Per Hand.",
+            "d": 2
         },
         {
-            q: 'Why do familiar environments (home game, regular casino, usual site) accelerate autopilot?',
-            s: 'A player is razor-sharp in new card rooms but sleepy in his Tuesday home game.',
-            o: [
-                'Familiar environments have worse lighting',
-                'Familiarity suppresses novelty, so alertness must be deliberate',
-                'Home games are objectively easier so focus is unnecessary',
-                'Friends are distracting, which is the entire effect',
+            "q": "How Can You Check A Familiar Table For Changes?",
+            "s": "You Recognize Most Players And Almost Reuse Last Week’s Notes Without Looking. Today Two Seats Have Changed.",
+            "o": [
+                "Copy The Prior Lineup Into Today’s Record",
+                "Compare Today’s Lineup With The Notes",
+                "Check Only The Name Of The Card Room",
+                "Use Your Last Result To Estimate The Lineup"
             ],
-            c: 1,
-            e: 'Attention is budgeted by predicted information gain, and a familiar room predicts none, regardless of how much money is moving. The fix is manufacturing novelty internally, fresh observation goals, seat-by-seat re-reads, session challenges, because the environment has stopped doing it for you.',
-            d: 3,
+            "c": 1,
+            "e": "Look For The Two Changed Seats And Treat The New Occupants As Separate Players. Familiar Surroundings Do Not Establish The Current Lineup.",
+            "d": 3
         },
         {
-            q: 'What is the best in-game test of whether you are actually present versus autopiloting?',
-            s: 'A player wants a quick self-check he can run at any moment.',
-            o: [
-                'Checking whether you are winning',
-                'Recall recent action and current reads',
-                'Checking your posture only',
-                'Asking whether you feel relaxed',
+            "q": "Which Check Tests Whether You Tracked The Action?",
+            "s": "You Want To Know What You Remember From The Most Recent Practice Hand Before Opening Its Replay.",
+            "o": [
+                "Compare Your Final Stack With Your Starting Stack",
+                "Rate How Focused You Felt During The Hand",
+                "List The Actions In Order And Check The Replay",
+                "Recall The Board Without Reviewing The Bets"
             ],
-            c: 1,
-            e: 'Presence produces retrievable detail; autopilot produces a fog where hands blur together. The reconstruction test is objective and immediate, and failing it is not a verdict but a cue to run your reset routine and rebuild the table model from live observation.',
-            d: 2,
+            "c": 2,
+            "e": "Compare Your Recollection With The Recorded Sequence. A Mismatch Identifies A Detail To Recheck Without Establishing Why You Missed It.",
+            "d": 2
         },
         {
-            q: 'A player says: "My defaults are solver-approved, so autopilot is fine for me." What is the flaw?',
-            s: 'His baseline strategy is genuinely strong and studied.',
-            o: [
-                'Nothing; strong defaults make presence unnecessary',
-                'Autopilot forfeits exploits and misses changing conditions',
-                'Solver strategies expire weekly, which is the real problem',
-                'Autopilot is fine online but not live',
+            "q": "Why Should You Recheck A Studied Default?",
+            "s": "A Training Example Assumed Equal Stacks. In The Current Exercise One Stack Is Much Shorter. You Are About To Copy The Example.",
+            "o": [
+                "The Shorter Stack Proves A New Action Is Best",
+                "The Original Example Has Become Invalid",
+                "The Same Cards Require The Same Play",
+                "The Stack Assumption Has Changed"
             ],
-            c: 1,
-            e: 'A solver baseline is designed to be unexploitable, not maximally exploitative; against imperfect humans the profit peak lies in targeted deviations. Deviations require noticing, and noticing is precisely the faculty autopilot switches off, so his ceiling quietly drops to baseline-only EV.',
-            d: 4,
+            "c": 3,
+            "e": "A Different Stack Can Change The Decisions Available. Recheck The Assumptions Before Applying The Example. The Change Alone Does Not Identify A Best Action.",
+            "d": 4
         },
         {
-            q: 'Boredom during a slow session tempts you to play a junk hand "just to be involved." What is the mindful alternative?',
-            s: 'Hours of folding have made the session feel like a waiting room.',
-            o: [
-                'Playing the junk hand; engagement has value',
-                'Give folded hands a specific opponent-observation task',
-                'Leaving every slow session immediately',
-                'Playing a phone game to pass the folds',
+            "q": "What Can You Track While You Are Out Of A Hand?",
+            "s": "You Feel Bored After Several Folds. You Want A Specific Observation Task That Does Not Require Entering Another Pot.",
+            "o": [
+                "Enter A Pot To See How The Players Respond",
+                "Record The Positions Of The Opening Raises",
+                "Switch To A Different App Until You Play",
+                "Review The Week’s Profit Instead Of The Table"
             ],
-            c: 1,
-            e: 'Boredom is unallocated attention, and it will spend itself on bad hands or distractions unless given a job. Structured observation converts dead time into read equity that pays off in later pots, and the engagement itself dissolves the boredom that was pushing you toward junk.',
-            d: 2,
-            m: { tiltLevel: 'Low', emotionalState: 'Bored', triggerType: 'Slow Game' },
+            "c": 1,
+            "e": "Opening Positions Are Visible While You Are Out Of The Hand. Recording Them Gives You An Observation Task Without Changing Your Entry Decisions.",
+            "d": 2
         },
         {
-            q: 'How does mindfulness meditation transfer to fewer autopilot episodes at the table?',
-            s: 'A skeptic asks why sitting with his breath should change his poker.',
-            o: [
-                'It does not transfer; meditation is relaxation only',
-                'It trains earlier detection of drift and faster return',
-                'It transfers only if practiced at the table itself',
-                'It transfers mainly by reducing heart rate, which directly improves every close decision',
+            "q": "How Can You Practice Returning After A Distraction?",
+            "s": "In A Practice Replay You Notice Your Attention Has Wandered. Your Goal Is To Rejoin The Current Decision Accurately.",
+            "o": [
+                "Skip To The Result And Grade The Pot Size",
+                "Repeat The Previous Hand From Memory",
+                "Pause And Reconstruct The Action You Missed",
+                "Resume From The Next Hand Without Checking"
             ],
-            c: 1,
-            e: 'The core rep of meditation is detecting that attention wandered and returning it, which is exactly the anti-autopilot skill. Trained daily, the detection latency drops, and at the table that difference is measured in how many hands pass before you notice you have gone dim.',
-            d: 3,
+            "c": 2,
+            "e": "Use The Replay To Recover The Missing Actions Before You Continue. This Exercise Tests Reconstruction Without Assuming Why Attention Shifted.",
+            "d": 3
         },
         {
-            q: 'You catch yourself having auto-folded a hand that deserved real consideration. What is the highest-value response?',
-            s: 'The fold is done and irreversible; the button has moved on.',
-            o: [
-                'Ruminate on the mistake for the next several orbits',
-                'Use it as a reset cue, note the trigger, and rejoin the current hand',
-                'Play the next hand regardless of holding to compensate',
-                'Record the miss for later and avoid an in-session adjustment that might interrupt confidence',
+            "q": "What Can You Learn From An Automatic Fold?",
+            "s": "You Folded Without Reading The Prior Action. The Decision Is Final And You Have No Analysis Of The Alternatives.",
+            "o": [
+                "Mark The Missed Step And Reset For The Next Hand",
+                "Assign The Fold A Loss Of One Big Blind",
+                "Compensate By Playing The Next Hand",
+                "Assume The Fold Was Correct Because You Saved Chips"
             ],
-            c: 1,
-            e: 'The auto-fold cost a fraction of a big blind; rumination or compensation plays would cost far more. Mistakes noticed in real time are gifts, live evidence of the drift and its trigger, and the professional response is a fast reset that converts the alarm into renewed presence.',
-            d: 3,
+            "c": 0,
+            "e": "The Skipped Check Is Known. The Value Of A Different Action Is Unknown. Mark The Hand For Review And Avoid Carrying A Guess Into The Next Decision.",
+            "d": 3
         },
         {
-            q: 'Which pre-action routine best interrupts autopilot without slowing the game?',
-            s: 'You want a repeatable checkpoint before every meaningful decision.',
-            o: [
-                'Name position, stacks, prior action, and the current decision',
-                'Count to thirty before every fold',
-                'Repeat your lifetime win rate silently',
-                'Use the same action you took in the previous similar pot',
+            "q": "Which Scan Covers The Current Decision?",
+            "s": "Your Practice Checklist Requires Position, Stacks, Prior Action And The Choice You Face. You Want One Brief Check Before Acting.",
+            "o": [
+                "Name The Seat, Board, Result And Session Length",
+                "Recall The Last Hand And Your Usual Response",
+                "Name The Seat, Stacks, Action And Decision",
+                "Check The Pot, Your Mood And The Clock"
             ],
-            c: 0,
-            e: 'A short factual scan restores the variables that habit tends to skip. It is fast enough for real play and forces the current hand, rather than a remembered template, into working memory.',
-            d: 2,
+            "c": 2,
+            "e": "Verify All Four Items Against The Current Hand. A Prior Example Or A Partial List Can Leave Out Information The Checklist Requires.",
+            "d": 2
         },
         {
-            q: 'Your phone keeps pulling your eyes away between hands. What is the most effective correction?',
-            s: 'You repeatedly return to the table after action has already developed.',
-            o: [
-                'Check it only when the dealer is shuffling',
-                'Turn up notification volume so important alerts stand out',
-                'Silence and remove the phone; assign an observation task',
-                'Hold the phone below the rail so opponents cannot see it',
+            "q": "Which Change Addresses Both Phone Interruptions And Idle Time?",
+            "s": "You Keep Missing Opening Actions While Checking Your Phone. You Want Fewer Alerts And A Table Task Between Decisions.",
+            "o": [
+                "Silence The Phone And Review Your Message History",
+                "Silence The Phone And Track Opening Positions",
+                "Track Opening Positions With Alerts Still On",
+                "Leave The Phone Visible And Check Each Alert"
             ],
-            c: 2,
-            e: 'Attention is easier to protect by changing the environment than by winning the same willpower fight every orbit. An explicit observation task also replaces the stimulation the phone had been providing.',
-            d: 2,
+            "c": 1,
+            "e": "Silencing Addresses Alerts. Tracking Openers Gives You A Table Task. Each Other Choice Leaves At Least One Goal Unmet.",
+            "d": 2
         },
         {
-            q: 'What is the clearest sign that adding another online table would create autopilot?',
-            s: 'You currently play three tables and are considering a fourth.',
-            o: [
-                'You have empty screen space',
-                'Your bankroll supports the stake',
-                'The software can display four tables',
-                'You already miss actions or rush close decisions',
+            "q": "Which Observation Argues Against Adding A Table?",
+            "s": "You Set A Rule To Add A Practice Table Only When You Can Follow The Action On All Current Tables.",
+            "o": [
+                "You Missed Several Raises On A Current Table",
+                "You Have An Empty Space On Your Screen",
+                "The Practice App Supports More Tables",
+                "Your Last Three Practice Hands Were Winners"
             ],
-            c: 3,
-            e: 'Capacity is measured by decision quality and retained information, not screen geometry. Existing missed inputs show that attention is already saturated, so another table would convert more decisions into unexamined defaults.',
-            d: 3,
+            "c": 0,
+            "e": "Missing Raises Fails The Tracking Requirement. Screen Space And Recent Results Cannot Establish That You Followed The Action.",
+            "d": 3
         },
         {
-            q: 'After a large pot, why should you use a deliberate one-hand reset even when you won?',
-            s: 'Adrenaline remains high while the next hand is dealt.',
-            o: [
-                'Winning can also carry attention away; reset before the next hand',
-                'Winning proves the prior process should be repeated unchanged',
-                'The reset helps opponents forget the pot',
-                'Only losing pots affect attention',
+            "q": "Why Use A Reset After Winning A Large Pot?",
+            "s": "You Are Still Counting The Chips You Won And Miss Who Opened The Next Hand. Your Routine Calls For A Reset After A Missed Action.",
+            "o": [
+                "The Missed Action Triggers Your Routine",
+                "Winning Changes The Rules For The Next Hand",
+                "The Size Of The Win Predicts The Next Deal",
+                "The Previous Result Proves Your Process Was Sound"
             ],
-            c: 0,
-            e: 'Emotional carryover is not limited to negative emotion. Excitement, relief, and stack-counting can all occupy the attention needed for the next decision, so the same return-to-baseline routine applies.',
-            d: 3,
+            "c": 0,
+            "e": "The Trigger Is The Missed Action. Shift Attention To The Current Hand And Confirm The Sequence Before Deciding.",
+            "d": 3
         },
         {
-            q: 'How can a session goal reduce autopilot without becoming results-oriented?',
-            s: 'You want a target that keeps attention active for several hours.',
-            o: [
-                'Set a profit target for every hour',
-                'Require yourself to win one showdown per orbit',
-                'Choose a process target, such as one updated read per orbit',
-                'Promise to play every suited connector you receive',
+            "q": "Which Goal Measures Your Own Observation Work?",
+            "s": "You Want A Goal For Each Orbit That You Can Meet Without Winning A Pot Or Being Dealt A Particular Hand.",
+            "o": [
+                "Win One Pot During Each Orbit",
+                "Reach One Showdown During Each Orbit",
+                "Receive A Suited Connector Each Orbit",
+                "Log One Observed Action Per Orbit"
             ],
-            c: 2,
-            e: 'A process goal directs attention toward observable work you control. Profit and card-distribution targets invite forced play, while a decision or observation target keeps the mind engaged regardless of results.',
-            d: 2,
+            "c": 3,
+            "e": "An Observation Can Be Recorded While You Are Out Of A Pot. The Other Goals Depend On Results, Participation Or The Cards You Receive.",
+            "d": 2
         },
         {
-            q: 'What should you do when your usual reset routine stops restoring attention?',
-            s: 'Two breaths and a posture check worked earlier, but you immediately drift again.',
-            o: [
-                'Repeat it indefinitely while continuing to play',
-                'Increase your bet sizes to create excitement',
-                'Ignore the drift because the routine was completed',
-                'Take a real break or quit when repeated resets fail',
+            "q": "When Does Your Break Rule Apply?",
+            "s": "You Precommitted To Sit Out After Two Failed Resets. You Tried Twice And Still Cannot Follow The Action.",
+            "o": [
+                "Wait For A Third Failed Reset To Confirm",
+                "Play Until The Next Change Of Dealer",
+                "Use The Next Pot Result As The Deciding Factor",
+                "Sit Out Now And Reassess Before Returning"
             ],
-            c: 3,
-            e: 'A reset is a diagnostic as well as an intervention. When attention repeatedly collapses after a correctly executed routine, continuing treats a capacity problem as a motivation problem and exposes more decisions to autopilot.',
-            d: 4,
+            "c": 3,
+            "e": "Two Failed Resets Meet Your Rule. Take The Break And Stop If You Still Cannot Follow The Action.",
+            "d": 4
         },
         {
-            q: 'What is the highest-value use of a brief written note after catching autopilot?',
-            s: 'You have returned to full attention and want to prevent recurrence.',
-            o: [
-                'Record the trigger and earliest sign, then re-engage',
-                'Write a full session review while hands continue',
-                'Document only whether the missed decision won money',
-                'List every mistake you have ever made',
+            "q": "What Should A Brief Note Capture?",
+            "s": "You Noticed Yourself Rushing After A Phone Alert. You Want To Preserve The Trigger And The First Observable Change For Later Review.",
+            "o": [
+                "Final Session Result And Number Of Hands",
+                "A List Of Every Player Who Was Present",
+                "Phone Alert Followed By Faster Decisions",
+                "The Size Of Your Biggest Winning Pot"
             ],
-            c: 0,
-            e: 'A compact trigger-and-signal note preserves actionable data without creating a new distraction. Later review can reveal patterns in time, fatigue, boredom, or emotional carryover and improve the prevention plan.',
-            d: 2,
+            "c": 2,
+            "e": "Record The Alert And The Change In Pace. Their Order Gives You A Pattern To Check Again Without Proving That The Alert Caused It.",
+            "d": 2
         },
         {
-            q: 'Why can taking identical bet-sizing shortcuts be evidence of autopilot?',
-            s: 'You notice that every flop bet has been the same size for an hour.',
-            o: [
-                'Any repeated size is automatically wrong',
-                'Solvers rarely repeat sizes',
-                'It may reveal that you stopped evaluating the spot',
-                'Uniform sizing reveals your hole cards directly',
+            "q": "What Would Make Repeated Bet Sizes Evidence Of Autopilot?",
+            "s": "You Used The Same Flop Size In Several Practice Hands. You Want To Distinguish A Deliberate Pattern From An Unchecked Habit.",
+            "o": [
+                "The Replays Show Identical Sizes In Several Hands",
+                "Two Different Opponents Called The Same Size",
+                "You Copied The Size Without Evaluating Each Spot",
+                "The Same Size Won Pots On Different Boards"
             ],
-            c: 2,
-            e: 'Consistency can be sound, so the size alone is not proof. The diagnostic question is whether current variables were evaluated; an action produced without that evaluation is autopilot even when it accidentally matches a good baseline.',
-            d: 3,
+            "c": 2,
+            "e": "Identical Sizes Alone Do Not Tell You How The Decisions Were Made. Skipping Evaluation Is Direct Evidence Of The Habit Being Tested.",
+            "d": 3
         },
         {
-            q: 'You can recall every board but none of the opponents\' actions. What does that indicate?',
-            s: 'Your memory test is detailed in one dimension and blank in another.',
-            o: [
-                'Perfect presence, because cards are the only relevant input',
-                'A harmless visual-memory preference',
-                'That opponents took no meaningful actions',
-                'Selective autopilot: cards tracked, actions and players missed',
+            "q": "Which Part Of Your Recall Needs Checking?",
+            "s": "You Correctly Reconstruct Each Board But Cannot Recall Who Acted Or Which Bets Were Made.",
+            "o": [
+                "The Betting Sequence And The Players Involved",
+                "The Suit And Rank Of Every Community Card",
+                "The Number Of Cards In A Standard Deck",
+                "The Final Profit For The Whole Session"
             ],
-            c: 3,
-            e: 'Presence is not binary. A player can remain engaged with cards while defaulting through betting context, and the missing action history identifies exactly which part of the decision process needs to be restored.',
-            d: 3,
+            "c": 0,
+            "e": "The Gap Concerns Actions And Actors. Compare Them With The Record Before Drawing Any Conclusion About The Cause Of The Gap.",
+            "d": 3
         },
         {
-            q: 'Which break is most likely to restore presence during a long session?',
-            s: 'You have ten minutes away from the table after noticing mental fog.',
-            o: [
-                'Move, hydrate, and avoid replacing poker with another screen',
-                'Replay the last bad beat repeatedly',
-                'Scroll fast-moving social media until the timer ends',
-                'Study a difficult solver tree throughout the break',
+            "q": "Which Break Matches Your Plan?",
+            "s": "You Set Aside Ten Minutes Away From Screens And Poker Analysis After A Long Practice Block.",
+            "o": [
+                "Review A Hand History On Your Phone",
+                "Step Away From The Screen And Take A Short Walk",
+                "Watch A Strategy Clip Without Taking Notes",
+                "Study A Printed Chart Of Opening Ranges"
             ],
-            c: 0,
-            e: 'A restorative break changes state and reduces cognitive input. More screen stimulation or immediate technical work keeps the same attentional systems loaded and often returns the player to the table just as depleted.',
-            d: 2,
+            "c": 1,
+            "e": "A Walk Away From The Screen Meets Both Conditions. The Printed Chart Avoids A Screen But Continues The Poker Study.",
+            "d": 2
         },
         {
-            q: 'How should you distinguish boredom-driven autopilot from fatigue-driven autopilot?',
-            s: 'Both feel like disengagement, but they require different responses.',
-            o: [
-                'There is no useful distinction',
-                'Boredom usually occurs early and fatigue usually occurs late',
-                'Boredom may improve with a task; fatigue persists after one',
-                'Use bigger pots to cure both',
+            "q": "How Should You Respond To The Failed Check?",
+            "s": "You Tried An Observation Task And Still Lost Track Of The Action. Your Rule Is To Pause When Tracking Fails.",
+            "o": [
+                "Conclude That Fatigue Was The Cause",
+                "Pause Because The Tracking Check Failed",
+                "Conclude That Boredom Was The Cause",
+                "Continue Until You Can Identify The Cause"
             ],
-            c: 2,
-            e: 'Bored attention may be under-assigned; tired attention may be unavailable. A structured task is a safe diagnostic, and failure to recover is evidence to take a break or quit rather than manufacture excitement through loose play.',
-            d: 4,
+            "c": 1,
+            "e": "The Check Shows That Tracking Still Failed. It Does Not Distinguish Fatigue From Boredom. You Can Follow Your Pause Rule Without Diagnosing The Cause.",
+            "d": 4
         },
         {
-            q: 'What is the purpose of saying a close decision in one sentence before acting?',
-            s: 'Time permits a short internal explanation but not a full calculation.',
-            o: [
-                'It gives the player a polished explanation to defend after the hand',
-                'It makes opponents think you are uncertain',
-                'It replaces all range work with intuition',
-                'It tests whether a current reason exists before acting',
+            "q": "What Does A Brief Reason Test?",
+            "s": "You Ask Yourself To State One Current Fact Supporting Your Choice Before Acting. You Can Do So Without Delaying The Game.",
+            "o": [
+                "Whether You Can Connect The Choice To This Spot",
+                "Whether The Choice Has The Highest Expected Value",
+                "Whether Your Opponent Will Agree With Your Reason",
+                "Whether The Next Card Will Reward Your Choice"
             ],
-            c: 3,
-            e: 'A concise rationale is a presence check, not proof of correctness. It forces the choice to connect to this hand\'s evidence and makes unsupported habitual actions easier to catch before they become final.',
-            d: 3,
+            "c": 0,
+            "e": "Naming A Relevant Fact Checks Whether Your Reason Refers To This Situation. One Reason Alone Cannot Establish The Best Play.",
+            "d": 3
         },
         {
-            q: 'You notice autopilot only after reviewing marked hands at night. What should change first?',
-            s: 'The review clearly shows repeated automatic calls, but no in-session alarms fired.',
-            o: [
-                'Attach a reset to the repeated pattern\'s earliest cue',
-                'Stop reviewing because it creates negativity',
-                'Memorize the correct actions without changing detection',
-                'Assume the problem will disappear once understood',
+            "q": "Which Cue Could Interrupt A Repeated Error Earlier?",
+            "s": "Replay Shows That You Click Call Before Reading The Raise Size. You Usually Notice The Omission After The Result.",
+            "o": [
+                "Check The Pot Only After Seeing The Result",
+                "Count The Missed Sizes At The End Of The Week",
+                "Check The Raise Size Before Clicking Call",
+                "Review Your Final Stack After The Session"
             ],
-            c: 0,
-            e: 'Post-session insight becomes useful when translated into an in-session trigger. Identifying the first observable behavior in the chain lets the player intervene before the automatic action rather than merely explain it later.',
-            d: 4,
+            "c": 2,
+            "e": "Put The Check Before The Click That Finalizes The Decision. Later Counts Can Help Review But Cannot Interrupt That Click.",
+            "d": 4
         },
         {
-            q: 'Why is "I have seen this spot before" a useful warning phrase?',
-            s: 'Familiarity produces an immediate urge to act without reconstructing ranges.',
-            o: [
-                'Repeated spots usually have different correct answers',
-                'Memory is rarely useful in poker',
-                'Familiarity should trigger comparison, not instant copying',
-                'Only live poker spots can repeat',
+            "q": "What Should A Familiar Board Prompt You To Compare?",
+            "s": "A Replay Shows The Same Flop As Yesterday’s Drill But A Different Sequence Of Bets Before The Flop.",
+            "o": [
+                "Copy Yesterday’s Response Because The Flop Matches",
+                "Compare The Prior Actions Before Using The Example",
+                "Assume Both Players Have The Same Range As Before",
+                "Discard The Current Action And Study Only The Board"
             ],
-            c: 2,
-            e: 'Pattern recognition is valuable when it retrieves a model and then checks fit. Autopilot skips the fit test, treating superficial similarity as identity and overlooking the variable that changes the decision.',
-            d: 3,
+            "c": 1,
+            "e": "The Board Matches And The Earlier Actions Differ. Check Whether The Earlier Example Still Applies Before Using It.",
+            "d": 3
         },
         {
-            q: 'What is a safe rule for using hotkeys without encouraging autopilot?',
-            s: 'Fast controls save time but also make unexamined actions effortless.',
-            o: [
-                'Disable hotkeys during sessions until autopilot errors disappear from review',
-                'Use hotkeys only for raises',
-                'Bind each hotkey to a different emotional state',
-                'Use hotkeys only after the same factual decision scan',
+            "q": "Which Hotkey Routine Keeps Your Decision Check?",
+            "s": "Your Practice Goal Is To Use A Shortcut Without Skipping The Step Of Confirming The Action And Amount.",
+            "o": [
+                "Press The Key And Check The Amount In Replay",
+                "Confirm The Amount But Ignore The Action Label",
+                "Choose The Key From The Previous Hand’s Layout",
+                "Confirm The Action And Amount Before The Keypress"
             ],
-            c: 3,
-            e: 'The tool is not the problem; skipping evaluation is. Separating mechanical speed from cognitive speed preserves usability while preventing convenience from becoming a substitute for current-hand reasoning.',
-            d: 3,
+            "c": 3,
+            "e": "A Shortcut Changes How You Enter A Decision. Verify Both The Action And The Amount Before Committing It.",
+            "d": 3
         },
         {
-            q: 'At the start of a session, which plan best prevents predictable late-session autopilot?',
-            s: 'Your records show attention reliably declines after ninety minutes.',
-            o: [
-                'Schedule a break before the usual decline and define stop signals',
-                'Wait until a major mistake proves you are tired',
-                'Play more hands early to build a cushion',
-                'Drink caffeine only after attention has collapsed',
+            "q": "When Should You Schedule A Preventive Break?",
+            "s": "Your Recent Logs Show Missed Actions Starting Around Minute Ninety. You Want A Break Before That Usual Point.",
+            "o": [
+                "At Minute Eighty Of The Session",
+                "At Minute Ninety Of The Session",
+                "At Minute One Hundred Of The Session",
+                "After The First Missed Action Is Recorded"
             ],
-            c: 0,
-            e: 'Prevention should occur before impaired judgment is responsible for diagnosing itself. A precommitted break and stop criteria use stable evidence from prior sessions instead of asking depleted attention to negotiate for more play.',
-            d: 3,
+            "c": 0,
+            "e": "Minute Eighty Is Before The Recorded Onset. The Other Timed Options Are At Or After It. Waiting For A Miss Is Reactive.",
+            "d": 3
         },
         {
-            q: 'How can opponent-note review become autopilot rather than prevent it?',
-            s: 'You read old labels before each decision and stop watching current behavior.',
-            o: [
-                'Notes are usually more accurate than live evidence',
-                'It cannot; reading is an active behavior',
-                'Treat notes as priors and update them with current actions',
-                'Treat the existing notes as expired at the start of a session and rebuild from the opening orbit',
+            "q": "How Can You Avoid Using Old Notes On Autopilot?",
+            "s": "A Note Calls An Opponent Passive. Today You Have Observed Several Raises. You Want To Check The Label Against Current Evidence.",
+            "o": [
+                "Apply The Old Label Without Checking",
+                "Replace The Label With A Firm Opposite Read",
+                "Ignore The Observed Raises Until You Lose A Pot",
+                "Compare Today’s Actions With The Old Note"
             ],
-            c: 2,
-            e: 'External memory helps only when treated as a prior, not a verdict. Automatically applying a stale label is another form of cached decision-making, and presence requires checking whether today\'s player matches yesterday\'s note.',
-            d: 4,
+            "c": 3,
+            "e": "Use The Old Note As A Starting Point And Record What Has Changed. A Few Raises Warrant A Check Without Establishing A New Permanent Label.",
+            "d": 4
         },
         {
-            q: 'What should happen immediately after moving to a new table?',
-            s: 'The seat and stake are unchanged, but every opponent and stack configuration is new.',
-            o: [
-                'Carry over the old table model for the first orbit',
-                'Use your last hand as the template',
-                'Relax until you receive a premium hand',
-                'Re-scan seats, stacks, tendencies, and dynamics',
+            "q": "What Should You Check After Moving Tables?",
+            "s": "Your Seat Number And Stakes Stay The Same. The Opponents And Their Stacks Are Different.",
+            "o": [
+                "Apply The Prior Lineup For One More Orbit",
+                "Use The Old Stack Sizes Until Showdown",
+                "Copy The Last Hand From The Previous Table",
+                "Review The New Lineup And Current Stacks"
             ],
-            c: 3,
-            e: 'A table move is a context boundary and therefore a strong reset cue. Rebuilding the model prevents habits optimized for the previous lineup from silently governing decisions in a different game.',
-            d: 2,
+            "c": 3,
+            "e": "The New Players And Stack Sizes Are Current Inputs. A Matching Seat Number Does Not Transfer The Old Table State.",
+            "d": 2
         },
         {
-            q: 'Which metric best shows that anti-autopilot training is working?',
-            s: 'You want to evaluate progress across several weeks.',
-            o: [
-                'Drift is detected earlier, lasts less, and affects fewer decisions',
-                'Every session ends with a profit',
-                'You rarely feel bored again',
-                'Your sessions become longer regardless of quality',
+            "q": "Which Measure Tracks Recovery From Drift?",
+            "s": "You Record When You First Miss An Action And When You Resume Accurate Tracking. You Want To Compare Recovery Across Practice Blocks.",
+            "o": [
+                "Time From The First Miss To Accurate Tracking",
+                "Total Money Won During Each Practice Block",
+                "Number Of Hands Dealt During The Block",
+                "Time From The Start To The First Winning Hand"
             ],
-            c: 0,
-            e: 'Presence training improves detection and recovery before it eliminates triggers. Shorter episodes and fewer affected decisions measure the trained response directly, unlike profit, mood, or session duration.',
-            d: 3,
+            "c": 0,
+            "e": "Subtract The Time Of The First Miss From The Time Accurate Tracking Resumes. That Interval Measures Recovery As Defined In Your Log.",
+            "d": 3
         },
         {
-            q: 'Why can a winning streak conceal autopilot?',
-            s: 'Your graph is rising while hand review shows shallow, repetitive decisions.',
-            o: [
-                'Winning automatically sharpens attention',
-                'Autopilot affects only losing players',
-                'Good outcomes can hide weak process and attention loss',
-                'Hand review is invalid during heaters',
+            "q": "How Can A Winning Streak Hide A Skipped Check?",
+            "s": "Your Results Improve, But The Replays Show Repeated Decisions Made Before Reading The Bet Amount.",
+            "o": [
+                "Winning Shows The Amount Was Unnecessary",
+                "The Replays Lose Their Value When You Win",
+                "The Missing Check Matters Only In Losing Pots",
+                "The Results Can Look Good Despite The Omission"
             ],
-            c: 2,
-            e: 'Outcome bias can certify automatic play when cards cooperate. Process review is therefore essential during heaters: the absence of financial pain does not mean the decision system remained engaged.',
-            d: 4,
+            "c": 3,
+            "e": "A Favorable Result And A Missed Step Can Occur In The Same Hand. Review The Sequence Even When The Pot Was Won.",
+            "d": 4
         },
         {
-            q: 'A regular makes an unusual size, but you instantly execute your standard response. What is the best recovery?',
-            s: 'The action is complete and cannot be reversed.',
-            o: [
-                'Change the next decision to compensate',
-                'Confront the opponent about the sizing',
-                'Ignore it because standards are usually correct',
-                'Mark it, reset, and make the skipped cue a future alarm',
+            "q": "How Can You Turn A Missed Detail Into A Future Cue?",
+            "s": "You Used A Default Response Before Noticing An Unusual Bet Size. The Action Is Final.",
+            "o": [
+                "Change The Next Decision To Compensate For This One",
+                "Mark The Hand And Check Future Sizes Before Acting",
+                "Wait For The Same Opponent To Win Before Reviewing",
+                "Treat The Miss As A Reason To Ignore Future Sizes"
             ],
-            c: 3,
-            e: 'The goal is not to chase an irreversible action but to harvest its diagnostic value. Linking the missed anomaly to a future attention trigger improves the system while a compensation play would simply extend the error.',
-            d: 4,
+            "c": 1,
+            "e": "Save The Example For Review And Add A Size Check Before Your Next Decision. No Compensating Play Can Change The Completed Action.",
+            "d": 4
         },
         {
-            q: 'What is the strongest reason to end a session for autopilot even when the game is excellent?',
-            s: 'The lineup is profitable, but repeated resets no longer restore accurate action tracking.',
-            o: [
-                'A soft game has value only while you can execute your edge',
-                'Leaving teaches opponents that you are afraid',
-                'Excellent games usually remain excellent tomorrow',
-                'Autopilot is harmless against weak opponents',
+            "q": "Should A Favorable Lineup Override Your Stop Rule?",
+            "s": "You Planned To Stop If You Could No Longer Track The Action After A Break. The Check Failed Even Though You Like The Table.",
+            "o": [
+                "Stop Because The Tracking Condition Was Met",
+                "Continue Until The Table Becomes Less Appealing",
+                "Wait For A Losing Hand Before Applying The Rule",
+                "Ignore The Tracking Check While You Are Ahead"
             ],
-            c: 0,
-            e: 'Game quality multiplies the edge a player can actually deploy. When attention is unavailable, the assumed edge may shrink or reverse, and disciplined quitting protects both bankroll and the quality standard that creates long-run profit.',
-            d: 5,
+            "c": 0,
+            "e": "The Plan Makes Tracking A Requirement For Continuing. A Favorable Impression Of The Table Cannot Substitute For The Failed Check.",
+            "d": 5
         },
     ],
 
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-    // psy-020: MIND MASTER — Full mental game (VIP capstone)
+    // psy-020: MIND MASTER — Full mental game
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-020': [
         {
-            q: 'In Tendler\'s adult learning model, what separates "conceptual understanding" from "unconscious competence" in a mental-game skill?',
-            s: 'A student can lecture about tilt theory yet still blows up under pressure.',
-            o: [
-                'Nothing; understanding a skill is possessing it',
-                'Train the skill under pressure until it becomes automatic',
-                'Unconscious competence depends mostly on natural pattern-recognition speed',
-                'The difference is vocabulary size',
+            "q": "Which Test Measures Execution Under Pressure?",
+            "s": "You Can Describe Your Pause Routine In Detail. You Still Skip It When A Practice Clock Is Running.",
+            "o": [
+                "Recite The Steps Without A Clock",
+                "Define Each Term In The Routine",
+                "Explain The Routine To A Partner",
+                "Track Whether You Pause In Timed Drills"
             ],
-            c: 1,
-            e: 'Under emotional load, the brain sheds its newest, least-practiced layers first, which is why theory evaporates mid-blowup. The learning model demands taking each skill through staged repetition, from effortful to automatic, because only what is automatic survives the moment it is needed most.',
-            d: 4,
+            "c": 3,
+            "e": "Timed Drills Test The Missing Behavior. Explaining A Skill Shows What You Know But Does Not Demonstrate That You Use It.",
+            "d": 4
         },
         {
-            q: 'What is the correct integrated response to a session containing a cooler, a needling opponent, and a rising urge to chase losses?',
-            s: 'All three stressors have landed within 20 minutes and you feel the composite pressure building.',
-            o: [
-                'Handle them after the session; mid-game is for poker only',
-                'Reset the body, apply prepared logic, then check capacity',
-                'Pick the strongest stressor and ignore the others',
-                'Treat the combination itself as sufficient evidence that current capacity is exhausted',
+            "q": "Which Response Covers All Three Warning Signs?",
+            "s": "After A Cooler, A Taunt And An Urge To Chase, Your Plan Calls For A Break, A Trigger Review And A Readiness Check.",
+            "o": [
+                "Check Only Whether The Last Hand Was Correct",
+                "Wait For The Taunting Player To Leave",
+                "Decide Whether To Stay From The Last Result",
+                "Step Away, Identify Each Trigger And Reassess"
             ],
-            c: 1,
-            e: 'Compound tilt requires a sequence, not a single trick: calm the body so thinking is possible, apply the specific rehearsed reframes each trigger needs, then make a truthful assessment of remaining capacity. Elite mental game is knowing that quitting well is itself an advanced skill, and so is continuing well.',
-            d: 5,
-            m: { tiltLevel: 'High', emotionalState: 'Overloaded', triggerType: 'Compound Stressors' },
+            "c": 3,
+            "e": "Check Each Trigger During The Break. Stop If You Still Feel Driven To Chase Or Cannot Follow Your Limits.",
+            "d": 5
         },
         {
-            q: 'How do A-game, B-game, and C-game function in a serious improvement plan?',
-            s: 'A player maps his range of play quality from inspired to disastrous.',
-            o: [
-                'Only A-game matters; the plan is maximizing brilliance',
-                'Raise the floor by removing frequent C-game errors',
-                'B-game should be ignored as an average artifact',
-                'C-game cannot change; it is your fixed baseline',
+            "q": "Which Practice Target Addresses Your Weakest Play?",
+            "s": "You Classify Your Best Sessions As A, Typical Ones As B And Weakest Ones As C. In Your C Sessions You Repeatedly Skip The Pre-Call Check And Rush Your Calls.",
+            "o": [
+                "Find Another Example Of Your Best Bluff",
+                "Study A New Opening From Your A Sessions",
+                "Practice A Decision Check Before Those Calls",
+                "Extend A Typical B Session By One Orbit"
             ],
-            c: 1,
-            e: 'Tendler\'s range model observes that money flows disproportionately through your worst moments, since tilt and big pots correlate. Systematically deleting your most common C-game errors, the back end of your range, is the highest-leverage work in the entire mental game.',
-            d: 4,
+            "c": 2,
+            "e": "A Pre-Call Check Addresses The Repeated Omission In The C Sessions. The Grades Describe Your Observations And Do Not Measure Money Lost.",
+            "d": 4
         },
         {
-            q: 'What does a complete personal tilt profile contain, and why must it be written?',
-            s: 'A coach assigns a formal document rather than a mental note.',
-            o: [
-                'A list of hated opponents; memory suffices for the rest',
-                'Triggers, early signs, escalation, costs, and matched responses',
-                'Only a maximum-loss number for stop-losses',
-                'Aspirational statements about staying calm',
+            "q": "What Is Missing From This Tilt Profile?",
+            "s": "Your Written Profile Lists The Trigger, The First Sign, How It Escalates And What You Missed. It Gives No Instructions For The Next Incident.",
+            "o": [
+                "A Second Description Of The Trigger",
+                "A Response Matched To The First Sign",
+                "The Names Of Everyone At The Table",
+                "Another Estimate Of Past Session Costs"
             ],
-            c: 1,
-            e: 'The document is an emergency manual authored by your rational self for use by your compromised self, and the compromised self cannot write it on demand. Mapping stages to interventions converts vague self-knowledge into an executable protocol that works when working memory is flooded.',
-            d: 5,
+            "c": 1,
+            "e": "Pair An Observable Cue With A Specific Response. For Example, If You Start Rushing Decisions, Sit Out And Review Your Readiness.",
+            "d": 5
         },
         {
-            q: 'A world-class player still feels a flash of anger at a brutal beat, then plays the next hand perfectly. What does this reveal about the end-state of mental game mastery?',
-            s: 'A student expected masters to feel nothing at all.',
-            o: [
-                'The player is secretly not world-class',
-                'Mastery means fast recovery, not absence of emotion',
-                'True masters have surgically removed all emotion',
-                'The flash proves emotions are strategically useful and should be amplified',
+            "q": "Which Observation Shows Recovery After A Bad Beat?",
+            "s": "You Feel Angry, Take A Break And Return Only After You Can Follow Your Decision Checklist Again.",
+            "o": [
+                "You Avoid Feeling Any Anger In The First Place",
+                "You Win The Next Pot After Returning",
+                "You Hide All Visible Signs From Opponents",
+                "You Regain The Ability To Follow The Checklist"
             ],
-            c: 1,
-            e: 'The goal of mental-game training is not emotional deletion, which is impossible, but a recovery gap so short that emotion never reaches the controls. Measuring progress by shrinking recovery time, rather than by absence of feeling, sets a standard humans can actually attain.',
-            d: 4,
+            "c": 3,
+            "e": "Here Recovery Is Defined By Restoring The Decision Process. A Future Win Or A Calm Appearance Cannot Show Whether The Checklist Was Used.",
+            "d": 4
         },
         {
-            q: 'How should mental game and technical study be integrated rather than treated as separate subjects?',
-            s: 'A player keeps psychology in one notebook and strategy in another, and neither improves the other.',
-            o: [
-                'They are unrelated domains and should stay separate',
-                'Use emotional flashpoints to locate technical uncertainty',
-                'Mental game replaces technical study after a certain level',
-                'Technical mastery automatically produces emotional mastery',
+            "q": "How Can You Link Two Study Logs?",
+            "s": "Your Emotion Log Flags Tension In Large River Pots. Your Strategy Log Records Uncertainty About Bet Sizes In Some Of Those Hands.",
+            "o": [
+                "Compare The Entries For The Same Hands",
+                "Treat Tension As Proof Of A Strategy Error",
+                "Erase The Emotion Notes After Each Session",
+                "Compare Only The Total Winnings Each Week"
             ],
-            c: 1,
-            e: 'Much of what presents as tilt is actually unresolved strategic confusion, anger and anxiety flourish where you secretly do not know what is correct. Auditing emotional flashpoints for hidden technical gaps, and vice versa, makes each notebook a diagnostic tool for the other.',
-            d: 5,
+            "c": 0,
+            "e": "Matching Hand Records Lets You Check Where Tension And Uncertainty Overlap. An Overlap Alone Cannot Identify A Cause Or Establish A Strategy Error.",
+            "d": 5
         },
         {
-            q: 'What is the master-level understanding of the relationship between self-worth and poker results?',
-            s: 'After fifteen years, a professional describes how he survived the swings intact.',
-            o: [
-                'Sustained winning stabilizes self-worth by proving the player can handle variance',
-                'Anchor identity in values and process, not results',
-                'Reduce commitment to poker until results stop influencing identity',
-                'Self-worth should track the yearly graph, just not the daily one',
+            "q": "Which Self-Assessment Uses A Controllable Standard?",
+            "s": "You Want To Assess Your Commitment To Careful Review Separately From The Money You Won Or Lost.",
+            "o": [
+                "My Last Session Ended In Profit",
+                "My Graph Reached A New High Today",
+                "I Won More Showdowns Than Yesterday",
+                "I Reviewed All Five Hands I Marked"
             ],
-            c: 1,
-            e: 'Any coupling of worth to results, at any timescale, hands your psychological stability to variance. Careers survive on identities anchored in controllables, the quality of decisions and the integrity of the work, which no river card can confiscate.',
-            d: 5,
+            "c": 3,
+            "e": "The Number Of Marked Hands Reviewed Measures Follow-Through. Results Also Depend On Factors Outside Your Control And Do Not Measure Your Worth.",
+            "d": 5
         },
         {
-            q: 'Design question: what does a complete daily mental-game practice look like for a full-time player?',
-            s: 'A newly professional player asks for the full structure, not fragments.',
-            o: [
-                'Play whenever motivated and address problems as they explode',
-                'Warm up, monitor, cool down, review, and feed learning forward',
-                'One long meditation each morning covers everything',
-                'Weekly reflection is sufficient; daily structure causes burnout',
+            "q": "How Do You Close The Daily Practice Loop?",
+            "s": "You Set A Goal, Track It During Play And Review Your Notes Afterward. A Recurring Mistake Emerges.",
+            "o": [
+                "Practice A Correction In The Next Warm-Up",
+                "File The Notes Without Acting On Them",
+                "Repeat The Same Goal Without Reading The Notes",
+                "Base The Next Practice Topic On Your Winnings"
             ],
-            c: 1,
-            e: 'The professional structure is a feedback loop where each phase supplies the next: warm-ups prime what reviews revealed, in-session tools capture live data, and cool-downs process residue before it accumulates. Fragmented practices leak at the joints; the loop is what makes improvement compound.',
-            d: 5,
+            "c": 0,
+            "e": "Bring The Specific Mistake Into Your Next Warm-Up And Rehearse A Better Response. That Connects Yesterday’s Evidence To Today’s Work.",
+            "d": 5
         },
         {
-            q: 'What is the master-level response when discipline and current capacity point in opposite directions?',
-            s: 'You planned a long session, but your decision quality has objectively deteriorated.',
-            o: [
-                'Honor the quality threshold and stop when capacity fails',
-                'Finish the planned hours to avoid teaching yourself that discomfort is a valid stop signal',
-                'Move down in stakes and continue indefinitely',
-                'Let the last pot decide whether to stay',
+            "q": "Which Rule Takes Priority In Your Plan?",
+            "s": "You Scheduled Two Hours Of Play But Agreed To Stop Early If You Twice Lost Track Of The Action. That Has Happened Twice.",
+            "o": [
+                "Stay Until The Two Hours Are Finished",
+                "Wait For A Losing Pot Before Stopping",
+                "End The Session At The Agreed Signal",
+                "Count Only Missed Actions In Large Pots"
             ],
-            c: 0,
-            e: 'A plan is designed to protect high-quality work, not to overrule live evidence that the capacity for that work is gone. Mature discipline includes stopping on a defined signal even when ego calls that choice weakness.',
-            d: 4,
+            "c": 2,
+            "e": "The Two Hours Were A Schedule. The Earlier Stop Condition Has Already Been Met, Regardless Of The Pot Sizes Or Outcomes.",
+            "d": 4
         },
         {
-            q: 'Your review finds that fear appears only in large river pots where ranges are unclear. What is the best integrated intervention?',
-            s: 'Breathing helps briefly, but the same anxiety returns in the same technical family.',
-            o: [
-                'Use relaxation alone until fear disappears',
-                'Avoid all large river pots',
-                'Drill the uncertain river nodes and keep an in-game reset',
-                'Increase stakes so the fear becomes normal faster',
+            "q": "Which Plan Addresses Both Problems?",
+            "s": "You Rush River Decisions When Ranges Are Unclear. A Brief Pause Helps With The Rush, But Range Construction Still Needs Work.",
+            "o": [
+                "Keep The Pause And Practice Range Construction",
+                "Rely On The Pause To Teach Range Construction",
+                "Study Only The Pots You Won On The River",
+                "Drop The Pause And Record Only Your Results"
             ],
-            c: 2,
-            e: 'The emotion is partly carrying technical information. Resolving the strategic gap reduces the source of uncertainty, while the reset addresses the human arousal that can remain even after the knowledge improves.',
-            d: 5,
+            "c": 0,
+            "e": "The Pause Addresses Pace. Separate Study Addresses The Unclear Ranges. Neither Observation Identifies A Specific Correct River Action.",
+            "d": 5
         },
         {
-            q: 'Which warm-up best reflects a closed-loop mental-game system?',
-            s: 'Yesterday\'s review identified rushed calls after losing medium pots.',
-            o: [
-                'Read a generic motivational quote',
-                'Review only hands that you won',
-                'Promise yourself that today will be different',
-                'Rehearse yesterday\'s trigger, signal, and pause response',
+            "q": "What Should Your Next Warm-Up Rehearse?",
+            "s": "Yesterday You Noticed Rushed Calls After Losing Medium Pots. You Want To Practice A Pause At That Specific Cue.",
+            "o": [
+                "A Review Of Only Your Winning Showdowns",
+                "A Simulated Loss Followed By The Pause",
+                "An Unrelated Drill On Starting Hand Names",
+                "A Goal To Win The First Medium Pot Today"
             ],
-            c: 3,
-            e: 'A closed loop carries a measured weakness into the next preparation cycle. Specific rehearsal makes the desired response available at the exact trigger, unlike inspiration or an untrained intention.',
-            d: 4,
+            "c": 1,
+            "e": "Recreate The Trigger In Practice And Perform The Intended Response. You Can Then Check Whether The Pause Occurred.",
+            "d": 4
         },
         {
-            q: 'How should a serious player score a session that lost heavily but met every decision and mental-game standard?',
-            s: 'The cards were poor, yet the process remained stable from start to finish.',
-            o: [
-                'A process success that still deserves technical review',
-                'As a failure because money is the only objective measure',
-                'As irrelevant because losing sessions contain no useful evidence',
-                'As perfect, so no hands need review',
+            "q": "How Should You Score The Process?",
+            "s": "You Lost Money But Followed Every Planned Mental Routine. Several Technical Decisions Still Need Review.",
+            "o": [
+                "Record Routine Success And Review The Decisions",
+                "Declare Every Decision Correct And Skip Review",
+                "Record Routine Failure Because You Lost",
+                "Treat The Session As Having No Useful Data"
             ],
-            c: 0,
-            e: 'Process grading protects learning from variance without declaring every disciplined choice correct. The session can be a mental-game success and still contain technical questions worth reviewing.',
-            d: 3,
+            "c": 0,
+            "e": "The Routine Was Followed. Technical Accuracy Remains A Separate Question That The Session Result Cannot Answer On Its Own.",
+            "d": 3
         },
         {
-            q: 'What makes an emergency stop-loss psychologically sound rather than superstitious?',
-            s: 'You want a rule for leaving before severe C-game takes control.',
-            o: [
-                'It must be the same dollar amount for every game',
-                'Set the cap from the largest loss you can tolerate emotionally and quit when it is hit',
-                'Tie it to capacity signals, using money only as one warning',
-                'It activates whenever two hands in a row lose',
+            "q": "What Does Your Hard Stop Require?",
+            "s": "You Set A Firm Loss Limit Before Play. You Have Reached It And Feel Calm Enough To Continue.",
+            "o": [
+                "Raise The Limit Because You Still Feel Calm",
+                "Wait Until You Also Notice A Tilt Trigger",
+                "End The Session Without Raising The Limit",
+                "Play Another Orbit To Confirm Your Readiness"
             ],
-            c: 2,
-            e: 'Cards do not know the stop number, so loss alone cannot predict the next hand. A sound rule uses accumulated losses because they can strain capacity, then confirms the decision with actual signs of degraded play or emotional control.',
-            d: 5,
+            "c": 2,
+            "e": "The Hard Limit Applies Even When You Feel Calm. A Readiness Check Can Prompt An Earlier Exit But Does Not Cancel A Firm Stop.",
+            "d": 5
         },
         {
-            q: 'A player has excellent in-session control but avoids post-session review of painful mistakes. What is missing?',
-            s: 'He can recover at the table, yet the same triggers return every week.',
-            o: [
-                'Nothing; recovery is the only mental-game skill',
-                'More volume, which will erase the patterns',
-                'A larger bankroll',
-                'Regulate now, then review and retrain the underlying pattern',
+            "q": "What Is Missing After Successful Resets?",
+            "s": "You Often Recover From The Same Trigger At The Table. You Never Examine Why It Recurs Or Practice A Different Response.",
+            "o": [
+                "Count Only How Many Pots You Won Afterward",
+                "Assume Recovery Removed The Underlying Issue",
+                "Review The Pattern And Rehearse A Response",
+                "Log The Final Score Instead Of The Trigger"
             ],
-            c: 3,
-            e: 'Coping and correction are different layers. A reset keeps one session intact; review converts repeated incidents into trigger maps, technical work, and rehearsed responses that reduce future incidence.',
-            d: 4,
+            "c": 2,
+            "e": "A Reset Addresses The Immediate Episode. Reviewing Repeated Incidents Can Identify A Pattern To Practice Without Promising It Will Disappear.",
+            "d": 4
         },
         {
-            q: 'What is the best use of confidence after a sustained period of strong results?',
-            s: 'You feel capable and are considering a more demanding game.',
-            o: [
-                'Follow the pre-defined shot plan and unchanged stop criteria',
-                'Treat the results as proof that variance no longer applies',
-                'Skip preparation while confidence is high',
-                'Use the hot streak as evidence to establish the largest stake the bankroll permits',
+            "q": "Which Choice Preserves Your Existing Limits?",
+            "s": "You Feel Confident After A Winning Week. Your Written Plan Requires A Separate Review Before Any Change Of Stakes.",
+            "o": [
+                "Treat The Week As The Required Review",
+                "Leave The Limits In Place Pending Review",
+                "Waive The Review For A Single Session",
+                "Replace The Plan With A Confidence Rating"
             ],
-            c: 0,
-            e: 'Healthy confidence supports execution inside a tested system. It does not replace bankroll constraints or erase uncertainty, so advancement remains planned, bounded, and reversible.',
-            d: 4,
+            "c": 1,
+            "e": "The Review Has Not Taken Place. Confidence And Recent Results Do Not Authorize An Exception To Your Written Plan.",
+            "d": 4
         },
         {
-            q: 'Why should bankroll policy and mental-game policy be designed together?',
-            s: 'A technically adequate bankroll still produces intense fear during normal downswings.',
-            o: [
-                'Bankroll rules matter only to accountants',
-                'Mental skills can make any bankroll safe',
-                'The bankroll must fit both risk of ruin and decision capacity',
-                'The larger bankroll should usually dictate higher stakes',
+            "q": "Why Include Decision Quality In A Risk Plan?",
+            "s": "A Session Is Within Your Financial Limits, But Worry Has Made You Miss Several Actions. Your Plan Requires Both Affordable Risk And Attentive Play.",
+            "o": [
+                "Being Within Budget Satisfies Both Conditions",
+                "The Attention Requirement Is Also Binding",
+                "Missed Actions Matter Only After A Loss",
+                "Confidence Alone Determines Affordable Risk"
             ],
-            c: 2,
-            e: 'A mathematically tolerable risk can still destroy execution if its swings overwhelm the player. The practical policy respects risk of ruin and the human system responsible for realizing the edge.',
-            d: 5,
+            "c": 1,
+            "e": "The Plan Requires Both Conditions. Stop When Attention Fails Even If The Financial Limit Has Not Been Reached.",
+            "d": 5
         },
         {
-            q: 'What does a master do when a trusted routine produces no improvement for several weeks?',
-            s: 'The routine is performed faithfully, but the measured leak is unchanged.',
-            o: [
-                'Perform it harder without changing the measurement',
-                'Abandon all structured practice',
-                'Assume the leak is permanent',
-                'Recheck the cause, seek contrary evidence, and redesign the routine',
+            "q": "How Should You Evaluate A Routine That Has Stalled?",
+            "s": "You Consistently Perform The Routine, Yet The Rate Of Rushed Decisions Has Not Improved Over Several Weeks.",
+            "o": [
+                "Declare Success From Consistent Use Alone",
+                "Treat The Error Rate As A Fixed Trait",
+                "Recheck The Measure And Test A Revised Routine",
+                "Discard The Records And Trust Your Impression"
             ],
-            c: 3,
-            e: 'Routines are hypotheses about change, not sacred objects. Mastery includes testing their effect and revising them when the data shows that compliance is not producing the intended behavior.',
-            d: 5,
+            "c": 2,
+            "e": "Consistent Use Measures Adherence. The Target Behavior Has Not Improved In These Records, So Check Your Measure And The Assumptions Behind The Routine.",
+            "d": 5
         },
         {
-            q: 'Which post-session entry provides the best data for long-term mental-game improvement?',
-            s: 'You have five minutes to record the most useful information.',
-            o: [
-                'Trigger, early sign, effect, response, recovery, next step',
-                'Only the final profit or loss',
-                'A general rating of whether the session felt lucky',
-                'A list of opponents you disliked',
+            "q": "Which Note Makes A Reset Easier To Review?",
+            "s": "You Have Five Minutes To Document An Episode. Tomorrow You Want To Know What Happened Before And After The Reset.",
+            "o": [
+                "Trigger, First Sign, Response And Recovery",
+                "Final Profit, Largest Pot And Session Length",
+                "A General Rating Of Your Luck And Mood",
+                "A List Of Players At The Table That Day"
             ],
-            c: 0,
-            e: 'This chain captures cause, detection, consequence, response, and next work. Repeated entries become a measurable profile; a result or mood label cannot show where to intervene.',
-            d: 3,
+            "c": 0,
+            "e": "Record The Sequence And Describe What Changed After The Reset. The Sequence Can Guide A Follow-Up Question Without Proving Causation.",
+            "d": 3
         },
         {
-            q: 'How should accountability be used without outsourcing responsibility?',
-            s: 'A player shares goals and reviews with a coach or study partner.',
-            o: [
-                'The partner should make all quit decisions in real time',
-                'Accountability replaces the need for personal records',
-                'Use a partner to challenge evidence while retaining ownership',
-                'Report only successful sessions to preserve confidence',
+            "q": "How Can You Get Feedback And Keep Responsibility?",
+            "s": "A Study Partner Offers To Review Your Decisions After A Practice Session. You Want To Check Your Reasoning Independently.",
+            "o": [
+                "Adopt Every Suggestion Without Checking It",
+                "Show Only Hands That Support Your Opinion",
+                "Let The Partner Decide Which Limits To Ignore",
+                "Ask For Objections And Test Them Yourself"
             ],
-            c: 2,
-            e: 'External review is valuable because it exposes blind spots and convenient stories. It becomes dependency when the player gives away observation, judgment, or execution instead of using feedback to strengthen those abilities.',
-            d: 4,
+            "c": 3,
+            "e": "A Partner Can Point Out Gaps. Checking The Evidence Yourself Preserves Responsibility For Your Conclusions And Your Limits.",
+            "d": 4
         },
         {
-            q: 'What is the correct hierarchy when emotion spikes during a time-sensitive decision?',
-            s: 'You have seconds to act and cannot complete a full reflection.',
-            o: [
-                'Solve the entire life history behind the emotion',
-                'Choose the most aggressive action to avoid appearing afraid',
-                'Ignore all physical signals until the session ends',
-                'Stabilize, use the rehearsed cue, decide, then review later',
+            "q": "Which Review Belongs After The Timed Drill?",
+            "s": "You Have Seconds Left In A Practice Decision. Your Short Reset Is Complete, But Understanding The Trigger Requires A Longer Review.",
+            "o": [
+                "Use The Remaining Seconds For A Full Debrief",
+                "Save The Full Trigger Analysis For Later",
+                "Treat The Time Limit As Proof Of A Mistake",
+                "Skip All Follow-Up Because You Used The Reset"
             ],
-            c: 3,
-            e: 'Real-time tools must fit real-time constraints. Immediate regulation protects the current choice; deeper diagnosis belongs after the hand, where time and working memory are available.',
-            d: 5,
+            "c": 1,
+            "e": "Finish The Timed Exercise Within Its Rules. Mark The Trigger For A Separate Debrief Where You Can Examine The Sequence Carefully.",
+            "d": 5
         },
         {
-            q: 'A downswing exposes three different leaks. How should the improvement plan prioritize them?',
-            s: 'You cannot train all three effectively at once.',
-            o: [
-                'Start with the frequent, costly, trainable C-game leak',
-                'Work on whichever leak feels most embarrassing',
-                'Split every session equally among all three',
-                'Wait for results to improve before choosing',
+            "q": "Which Practice Target Meets All Three Criteria?",
+            "s": "Your Plan Prioritizes Problems That Are Frequent, Costly In Review Points And Ready To Drill. Only One Fits All Three.",
+            "o": [
+                "A Rare High-Cost Error With A Ready Drill",
+                "Repeated High-Cost Errors With A Ready Drill",
+                "Frequent Low-Cost Errors With A Ready Drill",
+                "Frequent High-Cost Errors With No Drill Yet"
             ],
-            c: 0,
-            e: 'Focused repetition moves a skill toward automatic competence. Cost, frequency, and trainability produce a rational first target, while sequencing prevents attention from being diluted across an unmanageable list.',
-            d: 4,
+            "c": 1,
+            "e": "Check Frequency, Cost And Readiness Separately. Each Alternative Misses One Of The Three Requirements In This Practice Plan.",
+            "d": 4
         },
         {
-            q: 'What is the difference between resilience and emotional suppression?',
-            s: 'Two players both continue after a painful hand, but only one processes the reaction.',
-            o: [
-                'There is no difference if both keep playing',
-                'Suppression is usually calmer than resilience',
-                'Resilience acknowledges, regulates, and returns to action',
-                'Resilience means feeling no emotion',
+            "q": "What Distinguishes Recovery From Hiding A Reaction?",
+            "s": "Two Players Appear Calm. One Can Describe The Trigger, The Reset And How They Restored Their Decision Process.",
+            "o": [
+                "The Absence Of A Visible Facial Reaction",
+                "An Opponent Saying Both Players Look Relaxed",
+                "The Size Of The Pot Each Player Won Next",
+                "Evidence That The Decision Process Returned"
             ],
-            c: 2,
-            e: 'Recovery requires contact with what is happening, not a performance of calm. Unacknowledged emotion can continue narrowing attention and then emerge in later decisions even when outward behavior looks controlled.',
-            d: 4,
+            "c": 3,
+            "e": "Appearance Alone Cannot Distinguish The Two Cases. The Report Describes A Return To The Task, While The Other Observations Do Not Address It.",
+            "d": 4
         },
         {
-            q: 'Why is perfect emotional control a harmful mastery target?',
-            s: 'A player labels every moment of frustration as failure.',
-            o: [
-                'Some arousal is necessary to execute aggressive decisions with confidence',
-                'Frustration tends to sharpen memory for strategic mistakes',
-                'Seasoned players should manage visible emotion rather than the feeling itself',
-                'The unattainable target adds tilt; mastery is detection and recovery',
+            "q": "Which Progress Measure Allows For Frustration?",
+            "s": "Your Current Score Counts Any Moment Of Frustration As A Failed Session. You Want To Track How You Respond Instead.",
+            "o": [
+                "How Often You Recognize The Cue And Reset",
+                "How Often You Feel No Frustration At All",
+                "How Often You Conceal Your Frustration",
+                "How Often A Frustrating Hand Ends In A Win"
             ],
-            c: 3,
-            e: 'Judging the existence of emotion adds a second problem to the first. Progress is visible in what the player does with the reaction and how little decision quality it disrupts.',
-            d: 4,
+            "c": 0,
+            "e": "Record The Response When Frustration Occurs. A Session With A Feeling Can Still Include A Successful Reset.",
+            "d": 4
         },
         {
-            q: 'How should a player respond when data contradicts a cherished story about a mental-game strength?',
-            s: 'He believes he handles pressure well, but reviews show repeated rushed decisions in large pots.',
-            o: [
-                'Update the self-model; train the behavior shown by evidence',
-                'Discard the data to protect confidence',
-                'Blame the sample until the story becomes true',
-                'Stop reviewing high-pressure hands',
+            "q": "How Should You Handle Conflicting Evidence?",
+            "s": "You Believe You Never Rush Under Pressure. A Review Shows Several Rushed Decisions In Large Pots.",
+            "o": [
+                "Discard Large Pots To Preserve Your Claim",
+                "Assume The Same Pattern In Every Small Pot",
+                "Stop Reviewing Hands That Challenge The Claim",
+                "Revise The Claim And Practice Those Spots"
             ],
-            c: 0,
-            e: 'Accurate self-knowledge is more useful than a flattering identity. Treating contradiction as calibration creates a trainable target and protects confidence from dependence on denial.',
-            d: 5,
+            "c": 3,
+            "e": "Verified Counterexamples Refute The Word Never. They Identify Practice Spots Without Showing That Every Decision Is Rushed.",
+            "d": 5
         },
         {
-            q: 'What is the role of environment design in elite mental performance?',
-            s: 'A player relies on willpower while sleeping poorly, keeping notifications active, and starting without food.',
-            o: [
-                'Environment matters only to beginners',
-                'Willpower should overcome every condition',
-                'Remove predictable load and preserve control for complex decisions',
-                'A perfect environment makes mental skills unnecessary',
+            "q": "Which Change Removes A Predictable Distraction?",
+            "s": "Your Notes Show That Each Incoming Alert Interrupts Your Practice. You Need To Complete A Short Drill Without Notifications.",
+            "o": [
+                "Check Every Alert As Soon As It Arrives",
+                "Silence Alerts Before Starting The Drill",
+                "Keep The Alerts On And Count Interruptions",
+                "Wait For A Mistake Before Silencing Alerts"
             ],
-            c: 2,
-            e: 'Mastery is systems engineering as well as inner skill. Removing preventable load raises the baseline, while practiced tools remain necessary because poker will always contain uncertainty and emotional shocks.',
-            d: 4,
+            "c": 1,
+            "e": "Silencing Alerts Removes The Named Interruption For The Drill. Counting The Interruptions Would Measure A Different Goal.",
+            "d": 4
         },
         {
-            q: 'When should a mental-game protocol be simplified?',
-            s: 'Your six-step in-session reset is too complex to remember under pressure.',
-            o: [
-                'Preserve the full protocol because complexity protects against skipping important steps',
-                'Only after winning a major tournament',
-                'Replace it with no protocol at all',
-                'Simplify when overload blocks retrieval',
+            "q": "How Can You Test A Simpler Reset?",
+            "s": "You Can Recall Your Six Steps During Review But Repeatedly Forget Them Under A Practice Clock.",
+            "o": [
+                "Add More Steps To Cover More Situations",
+                "Practice Only Without A Time Limit",
+                "Test A Shorter Cue Under The Same Clock",
+                "Judge The Routine By The Next Pot Result"
             ],
-            c: 3,
-            e: 'A protocol that cannot be retrieved under its target conditions is not operational. Simplifying based on observed failure improves reliability without abandoning the deeper analysis used in preparation and review.',
-            d: 5,
+            "c": 2,
+            "e": "The Difficulty Appears Under Time Pressure. Testing A Shorter Version Under The Same Constraint Checks Whether You Can Use It There.",
+            "d": 5
         },
         {
-            q: 'What is a sound way to rebuild confidence after discovering a major leak?',
-            s: 'The finding is accurate and has reduced trust in your game.',
-            o: [
-                'Use study and practice to create execution evidence',
-                'Delete the review that exposed the leak',
-                'Move up in stakes to prove courage',
-                'Repeat affirmations until doubt disappears',
+            "q": "What Would Provide Evidence Of Improvement?",
+            "s": "You Found A Repeated Error And Want To Rebuild Trust In Your Ability To Handle That Situation.",
+            "o": [
+                "Track Performance On Comparable Practice Spots",
+                "Repeat A Reassuring Statement Each Morning",
+                "Ignore The Review That Identified The Error",
+                "Measure Confidence Without Testing The Skill"
             ],
-            c: 0,
-            e: 'Durable confidence follows credible preparation and demonstrated behavior. A leak is a defined path for work, and each successful repetition supplies stronger evidence than reassurance without action.',
-            d: 4,
+            "c": 0,
+            "e": "Comparable Exercises Give You Evidence About Execution. Reassurance Or Confidence Ratings Alone Cannot Show Whether The Error Rate Changed.",
+            "d": 4
         },
         {
-            q: 'How should a master evaluate whether a mental-game change caused better results?',
-            s: 'Profit improved after a new warm-up, but the sample is small.',
-            o: [
-                'Profit alone proves the warm-up worked',
-                'Any winning week validates every recent change',
-                'Measure target behavior; treat profit as noisy',
-                'Causation cannot reliably be evaluated in poker',
+            "q": "What Can You Conclude About A New Warm-Up?",
+            "s": "You Used It For A Week. Profit Rose, But You Did Not Measure The Behavior You Wanted To Change Or Run A Comparison.",
+            "o": [
+                "The Profit Change Alone Cannot Prove An Effect",
+                "The Warm-Up Caused All Of The Extra Profit",
+                "The Intended Behavior Must Have Improved",
+                "Future Weeks Will Produce The Same Result"
             ],
-            c: 2,
-            e: 'Variance obscures short-term financial outcomes. Behavioral measures sit closer to the intervention and can show whether the trained process changed before a win-rate sample becomes meaningful.',
-            d: 5,
+            "c": 0,
+            "e": "Record The Target Behavior And Plan A Comparison. A Short Profit Record Alone Does Not Establish What Caused The Change.",
+            "d": 5
         },
         {
-            q: 'You execute your stop protocol correctly but feel ashamed for leaving a great game. What is the next training target?',
-            s: 'The behavior was disciplined, yet the emotional aftermath may undermine future compliance.',
-            o: [
-                'Reverse the decision and return immediately',
-                'Remove all stop rules to avoid shame',
-                'Judge the session only by what happened after you left',
-                'Reframe the exit as protection of decision quality',
+            "q": "What Should You Review After A Disciplined Exit?",
+            "s": "You Followed A Stop Rule But Feel Ashamed For Leaving. You Want To Assess Your Decision Against The Plan.",
+            "o": [
+                "Judge The Exit By The Next Pot You Missed",
+                "Ask Whether Opponents Approved Of Leaving",
+                "Compare The Observed Signal With The Rule",
+                "Treat Regret As Proof That The Exit Was Wrong"
             ],
-            c: 3,
-            e: 'Correct behavior can precede emotional agreement. Consolidating the reason after the session helps the new skill move from effortful compliance toward an automatic professional standard.',
-            d: 4,
+            "c": 2,
+            "e": "Check Whether The Recorded Signal Met The Stop Condition. Regret And Missed Outcomes Do Not Change What The Plan Required.",
+            "d": 4
         },
         {
-            q: 'What is the final meta-skill that keeps a mental-game system effective over years?',
-            s: 'Games, life conditions, and personal triggers continue changing.',
-            o: [
-                'Observe, test, measure, and revise the system continuously',
-                'Standardize one routine and revise it only after a major failure',
-                'Avoiding all situations that create emotion',
-                'Relying on experience instead of records',
+            "q": "How Can A Practice Plan Adapt Over Time?",
+            "s": "Your Schedule And Recurring Triggers Have Changed. You Want To Know Whether Your Current Routine Still Fits.",
+            "o": [
+                "Keep The Routine Unchanged Regardless Of Fit",
+                "Track New Triggers, Test Changes And Review",
+                "Choose A New Routine Based On Popularity",
+                "Wait For A Major Failure Before Reviewing"
             ],
-            c: 0,
-            e: 'No static protocol can anticipate every future pressure. A repeatable observe-test-review cycle lets the system evolve without surrendering standards or confusing tradition with evidence.',
-            d: 5,
+            "c": 1,
+            "e": "Record What Changed And Test A Specific Adjustment. Reviewing The Target Behavior Gives You Evidence For Keeping Or Revising The Plan.",
+            "d": 5
         },
     ],
 
@@ -8453,7 +8451,10 @@ function formatQuestion(raw, idx, gameId, level) {
     // order remains immutable, while every 30-question bank distributes its
     // correct slots 7/8 per a-d instead of teaching an answer-position tell.
     // Level, count, selection order and seenIds never affect this mapping.
-    const correctIndex = (idx + stableGameSeed(gameId)) % OPTION_IDS.length;
+    // These reviewed banks already have balanced, independently shuffled answer slots.
+    // Preserve the authored order and keep legacy fingerprints unchanged elsewhere.
+    const correctIndex = gameId === 'psy-019' || gameId === 'psy-020'
+        ? raw.c : (idx + stableGameSeed(gameId)) % OPTION_IDS.length;
     const distractors = raw.o.filter((_, rawIndex) => rawIndex !== raw.c);
     const displayOptions = new Array(OPTION_IDS.length);
     displayOptions[correctIndex] = raw.o[raw.c];

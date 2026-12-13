@@ -150,8 +150,24 @@
 }
 .search input::placeholder {color: #c4d2df; opacity: 1;}
 .count {margin: 5px 0 10px; color: #c5deec; font-size: 15px;}
-.availableGames { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--sd-ice, #86daff); }
-.availableGames button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid var(--sd-silver, #bdd0e2); background: linear-gradient(#087cfa, #0044ac, #002b68); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.availableGames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; color: var(--sd-ice, #86daff); }
+.availableGames button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 8px; min-height: 44px; border-radius: 10px; border: 1px solid var(--sd-silver, #bdd0e2); background: linear-gradient(#087cfa, #0044ac, #002b68); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.availableGames button svg { flex: none; }
+.availableGames > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.grid[data-finder-view="categories"] > .tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.grid[data-finder-view="categories"] > .tile:last-child:nth-child(odd) .cover {
+  height: 100%;
+  border-bottom: 0;
+  border-right: 1px solid #567080;
+}
+@media (min-width: 760px) {
+  .availableGames { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .availableGames > :last-child:nth-child(odd) { grid-column: auto; }
+}
 .categoryHint {margin: 0 0 12px; color: var(--sd-silver, #bdd0e2); font-size: 14px; line-height: 1.4;}
 .grid {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(8px,2vw,14px);}
 .tile {

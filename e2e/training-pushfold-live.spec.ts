@@ -31,7 +31,7 @@
  * Run only through playwright.training-pushfold-live.config.ts (the
  * `training-pushfold-live` suite of .github/workflows/e2e-tests.yml). The
  * default config ignores it.
- * The explicit concepts-only mode checks the reviewed Cooler Cage, Tilt Control and Combo Counting banks,
+ * The explicit concepts-only mode checks the five reviewed concept banks,
  * records one answer and advances once. It never completes a round.
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -680,20 +680,32 @@ test('adv-013: reviewed Combo Counting concepts save one answer and advance once
   await verifyConceptRound(page, testInfo, 'adv-013');
 });
 
-async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: 'psy-003' | 'psy-001' | 'adv-013') {
+test('psy-019: reviewed Autopilot Escape concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-019');
+});
+
+test('psy-020: reviewed Mind Master concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-020');
+});
+
+const conceptSlugs = {
+  'psy-003': 'cooler-cage', 'psy-001': 'tilt-control', 'adv-013': 'combo-counting',
+  'psy-019': 'autopilot-escape', 'psy-020': 'mind-master',
+} as const;
+
+async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: keyof typeof conceptSlugs) {
   const guard = await guardPage(page, undefined, true);
   const deliveryResponses: Record<string, unknown>[] = [];
   const deals = observePublicTrainingDeals(page, deliveryResponses);
   // Read the maintained review evidence only for this explicit live mode. It
   // contains the exact authored packet, not a replacement production approval.
-  const reviewedBank = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8'));
-  const additions = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-13-cooler-cage.json'), 'utf8'));
-  const packets = gameId === 'psy-003' ? [...reviewedBank.packets, ...additions.packets]
-    : gameId === 'adv-013' ? JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-13-combo-counting.json'), 'utf8')).packets
-    : JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-13-tilt-control.json'), 'utf8')).packets;
+  const slug = conceptSlugs[gameId];
+  const current = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../docs/training/reviews/2026-12-13-${slug}.json`), 'utf8'));
+  const packets = gameId === 'psy-003'
+    ? [...JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8')).packets, ...current.packets]
+    : current.packets;
   const reviewed = new Map<string, any>(packets.map((packet: any) => [packet.question.id, packet.question]));
   const arenaPath = `/hub/training/arena/${gameId}`;
-  const slug = gameId === 'psy-003' ? 'cooler-cage' : gameId === 'adv-013' ? 'combo-counting' : 'tilt-control';
   const receipt: Record<string, unknown> = { check: `${slug}-concepts`, expectedSha: EXPECTED_SHA, health: startingHealth, viewport: page.viewportSize() };
   const screen = page.locator('[data-training-ui="psychology-scenario"]');
   const answers = screen.locator('[data-training-answer-option="true"]');

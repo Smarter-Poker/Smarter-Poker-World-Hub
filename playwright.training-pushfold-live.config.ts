@@ -12,12 +12,12 @@ import { defineConfig, devices } from '@playwright/test';
  * sign-in is the shared e2e/00-auth.setup.ts (TEST_USER_EMAIL, the platform
  * service account; it refuses to guess an account). No trace or video: they
  * would carry the session.
- * TRAINING_CONCEPTS_ONLY=1 selects one answer in each of the three reviewed concept banks;
+ * TRAINING_CONCEPTS_ONLY=1 selects one answer in each of the five reviewed concept banks;
  * the full and Safari scrolling modes retain their existing selections.
  */
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
 const verifyConceptsOnly = process.env.TRAINING_CONCEPTS_ONLY === '1';
-const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting) concepts save one answer and advance once$/;
+const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master) concepts save one answer and advance once$/;
 if (verifyConceptsOnly && verifySafariScroll) {
   throw new Error('Select either concepts-only or scrolling-only verification, not both.');
 }

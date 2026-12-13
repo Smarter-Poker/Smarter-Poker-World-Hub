@@ -69,9 +69,9 @@ const AUDITED_NON_HINT_DISTRACTORS = {
   'psych_psy-006_29': 'Extending each uninterrupted focus block until breaks in attention become rare',
   'psych_psy-008_25': 'By avoiding that opponent until a winning session against softer players restores the feeling',
   'psych_psy-013_20': 'Online reads are too noisy to justify deviations, so stay near baseline strategy',
-  'psych_psy-019_24': 'Treat the existing notes as expired at the start of a session and rebuild from the opening orbit',
-  'psych_psy-020_0': 'Unconscious competence depends mostly on natural pattern-recognition speed',
-  'psych_psy-020_22': 'Seasoned players should manage visible emotion rather than the feeling itself',
+  'psych_psy-019_24': 'Apply The Old Label Without Checking',
+  'psych_psy-020_0': 'Recite The Steps Without A Clock',
+  'psych_psy-020_22': 'How Often You Conceal Your Frustration',
   'psych_cash-020_29': 'Match more of his aggression across marginal spots to deny him table control before his growing stack pressures the lineup',
 };
 
@@ -287,5 +287,16 @@ test('option text, ids and grading stay stable across level, repetition and seen
       `${gameId}: level drift`);
     assert.deepEqual(mapping(getPsychologyQuestions(gameId, 12, 30, seenIds)), mapping(baseline),
       `${gameId}: seen-id drift`);
+  }
+});
+
+test('reviewed attention banks cannot disclose a fixed answer cycle through their slot numbers', () => {
+  for (const gameId of ['psy-019', 'psy-020']) {
+    const questions = getPsychologyQuestions(gameId, 1, 30);
+    const keys = Array.from({ length: 30 }, (_, i) =>
+      questions.find(question => question.id === 'psych_' + gameId + '_' + i).correctAnswer);
+    for (let period = 1; period <= 8; period++) {
+      assert.ok(keys.some((key, index) => keys[index % period] !== key), gameId + ' answer cycle ' + period);
+    }
   }
 });

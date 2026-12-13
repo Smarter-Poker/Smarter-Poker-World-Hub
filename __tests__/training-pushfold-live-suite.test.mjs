@@ -894,7 +894,7 @@ test('concept acknowledgments refuse changed verdicts, explanations and solver o
   assert.ok(conceptAnswerProblems(payload, null, reviewed).length > 0);
 });
 
-test('concept-only dispatch reuses the service account and selects exactly three reviewed concept tests', () => {
+test('concept-only dispatch reuses the service account and selects exactly five reviewed concept tests', () => {
   const workflow = read('.github/workflows/e2e-tests.yml');
   const config = read('playwright.training-pushfold-live.config.ts');
   const job = workflow.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
@@ -902,7 +902,7 @@ test('concept-only dispatch reuses the service account and selects exactly three
   assert.match(job, /TRAINING_CONCEPTS_ONLY: \$\{\{ inputs\.training_concepts_only && '1' \|\| '0' \}\}/);
   assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
-  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting) concepts save one answer and advance once$/'));
+  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master) concepts save one answer and advance once$/'));
   assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
@@ -935,7 +935,9 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.ok(concept.includes('[...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId)'));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-001')"));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-003')"));
-  assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'adv-013')"));
+  for (const id of ['adv-013', 'psy-019', 'psy-020']) {
+    assert.ok(concept.includes(`await verifyConceptRound(page, testInfo, '${id}')`));
+  }
   assert.match(concept, /toBe\(source\.correctAnswer\)/);
   assert.match(concept, /exactBinding: true/);
   assert.match(concept, /toContainText\('Question 2\/20'\)/);

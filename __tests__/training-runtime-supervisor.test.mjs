@@ -240,7 +240,18 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     packageJson.scripts['test:training:phase6-authority'],
   ].flatMap((command) => [...command.matchAll(/__tests__\/[^ ]+\.test\.mjs/g)]
     .map(([testPath]) => `/${testPath}`));
+  // The handler tests read the signed-review inputs through fs, outside
+  // static import tracing. Every included bank must survive the upload.
+  const reviewPackets = [
+    '2026-12-09-cooler-cage', '2026-12-13-cooler-cage', '2026-12-13-tilt-control',
+    '2026-12-13-combo-counting', '2026-12-13-autopilot-escape', '2026-12-13-mind-master',
+  ].map(name => '/docs/training/reviews/' + name + '.json');
+  for (const file of reviewPackets) {
+    const { packets } = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
+    assert.ok(Array.isArray(packets) && packets.length, file + ' must supply reviewed questions');
+  }
   const phase6TransitiveInputs = [
+    ...reviewPackets,
     '/__tests__/solver-matrix-trust-runtime-probe.cjs',
     '/e2e/03-training-gto.spec.ts',
     '/tests/helpers/canonicalTrainingPolicyFixture.mjs',

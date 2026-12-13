@@ -20,7 +20,12 @@ independent verifier enumerates unordered pairs in the remaining deck and
 checks every class, the four choices, the answer and the explanation. Run
 `node --test __tests__/training-combo-arithmetic.test.mjs` to reproduce it.
 The older v2 cache entries include unrelated betting metadata and remain
-outside this approval. None of these three banks supplies solver action advice.
+outside this approval. [Autopilot Escape](reviews/2026-12-13-autopilot-escape.json) and
+[Mind Master](reviews/2026-12-13-mind-master.json) each add thirty reviewed
+mental-game exercises. Their option IDs are balanced across independently
+ordered slots. Each signed submission determines the visible order without
+changing the ID used to grade the answer. None of these five banks supplies
+solver action advice.
 
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with

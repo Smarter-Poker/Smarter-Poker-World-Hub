@@ -1,5 +1,5 @@
 // Trusted editorial ledger, maintained through normal protected source review.
-// Cooler Cage and Tilt Control each have thirty concepts. Combo Counting has sixty arithmetic exercises.
+// Four mental-game banks each have thirty concepts. Combo Counting has sixty arithmetic exercises.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
 // This is authored-content approval, not solver certification of the legacy catalog.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
@@ -3238,6 +3238,1626 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
       "rationale": "Td removes one T9s. All sevens, eights and nines remain, keeping the other four classes intact. Enumerating 1035 possible holdings leaves 23 matches. Only A gives this count.",
       "policyChecksum": "aa71636410576819b775df74f5e2bcbde9bbf62c7484541a1ca0aa33a9e9be2b",
       "contentChecksum": "346f86880b27ce69ab63c00e1bd83786042956a2c82b141f3fab4e559f4c1550",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-0-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_0",
+    "status": "approved",
+    "questionFingerprint": "1f2807d676cf4a4bc0d77f9a3141ac5061e30a77387678fd23c18c4df6319447",
+    "solutionFingerprint": "bd1892fd30367f1ff4b4dca9e02754550c57377444b950f0173c27b2c8d0bc8c",
+    "sourceFingerprint": "0fa8b8641391c22fd5bbabc267d0fdf88b0788517c052eba4072daee74aa9ad4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_0",
+      "rationale": "Only the first behavior omits the required comparison. Matching actions alone do not establish inattention.",
+      "policyChecksum": "c27e151e96f3049664e3412957dc0a30837731e0c0d50f7abcfabb14d6cdbc1a",
+      "contentChecksum": "005455638b20078c1469ad577310157eb1fa0842c708563b6ccaa530b0987089",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-1-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_1",
+    "status": "approved",
+    "questionFingerprint": "a11fa1c068562c9726884dd65488484ec095a98830b4e7d27ee63b795f649330",
+    "solutionFingerprint": "61aaa129f03afe64a413ed50851a02eb62047ed779222c770a4c5aae03b707d7",
+    "sourceFingerprint": "b635081c0109e0c32bad54bd2b9a7717aa4d9a3d32687c35fc0083f8f8305f6c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_1",
+      "rationale": "The deal is the only listed cue present in each hand before voluntary decisions.",
+      "policyChecksum": "f0576576d8282494c9ee7c5bc587929073431fd179a9349bfb6460b32e6a80da",
+      "contentChecksum": "92a47fd492461fa2474ad185b5197eecf041810afdcf98ed525fd656042464b4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-2-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_2",
+    "status": "approved",
+    "questionFingerprint": "264b4dcf909a5657e8b34ca0b2b5fffcf9b258120f93d04b3938f06e97c8b7c1",
+    "solutionFingerprint": "8a11f614c05e01be8b6a3547a9fcffcacd4d4c7854d720366fc103d6e58343c0",
+    "sourceFingerprint": "a8dd4fe2ef436253b076f6a5f3b8fc5d549d86227a5c9688b40b9028ba4b3556",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_2",
+      "rationale": "Current seat information answers the question. The venue and previous results cannot identify changed players.",
+      "policyChecksum": "5d3cc776ef23e5676e2826a93c113beee7a71b63dbb897e0321a1848c8823d28",
+      "contentChecksum": "23254d5f6d1b0d85314427f55e511d4ad211e1634fb64bbada51b65f71e5aa4f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-3-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_3",
+    "status": "approved",
+    "questionFingerprint": "b276b1a970b1cc1d138d9062deb213cbdb6293cfefa6a64c3ae01b2bb9a2bd59",
+    "solutionFingerprint": "65edb848020d77dfd32dc0b70869072c2540a8506761028528649c3ac6eb41c0",
+    "sourceFingerprint": "9984ef9f1fb588da8f5b80df54d8eefebeceb13fb7cc789fda715aff22ed165d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_3",
+      "rationale": "Only comparison of the recalled and recorded sequence tests tracking directly. No diagnosis follows from a missed detail.",
+      "policyChecksum": "f84908a3b33f293c46e8ae87ee153bcdb68ec1f4f7a2251969ad8fe90d532005",
+      "contentChecksum": "334af867a476318f078029fd678a7a440642383aeff3d89adb698a1198f31248",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-4-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_4",
+    "status": "approved",
+    "questionFingerprint": "468dc90d4dadfdb9c35cd3cf629d49fc86ece092c3d070d74259870ccbf27028",
+    "solutionFingerprint": "d86df37fe895b92bafa3849349e81f8ef0c2e7b035394ad36580b5cfc59cb4e6",
+    "sourceFingerprint": "c6a43ea61bc738a1bde9b43d595af7ffbf733788cc1471c118936f4c47c4e596",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_4",
+      "rationale": "The facts establish a changed input. No strategy conclusion or solver authority follows without further evaluation.",
+      "policyChecksum": "60dcc24ea8d2085edfeef66390defe6c0cfc4f225bb1da80f234f370192ccb31",
+      "contentChecksum": "4bbe832bd2dfdb3aafe8358579c7db6359878f2e1b6d310b60d3eb098cd5eccd",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-5-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_5",
+    "status": "approved",
+    "questionFingerprint": "08c27fa82f2ff7060db036cbbad59a2356da5a54c0a56e80414a6bcab96e8f1a",
+    "solutionFingerprint": "131e1f9bb2b503779e9aea8f63d000b3ae709da5f5b994a4f99b2d23d43035fd",
+    "sourceFingerprint": "1d08746ed57580a886e307182b8713b0644c8161572e9f198f34ea1630fc35b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_5",
+      "rationale": "Only the opening-position log combines a table observation task with no need to enter a pot.",
+      "policyChecksum": "5e153aa590b4c6731964046a226f97247abae95085735f8f79482f72f3b4ee96",
+      "contentChecksum": "c2dfa537045d62c765d9ec5f61995aedde8e7247eb75153d3a0478f6e2855450",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-6-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_6",
+    "status": "approved",
+    "questionFingerprint": "80de19900de75c06ae1f6e4b49dddb52f8d68a05829d40694062e3aa5da6be99",
+    "solutionFingerprint": "4863eaef47a0c2faea8d791646dce6f7aff3ac4b5ddcc91d34f79a7ba186b3b2",
+    "sourceFingerprint": "a9e33f6d1c42cdc7333231d8bea515ec35cf70d82b912bbfa04c2a7cc005881d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_6",
+      "rationale": "Pausing the replay restores missing information. None of the alternatives reconstructs the current decision.",
+      "policyChecksum": "6ab674e18b9c3ab972d3c3347e0bad90f29f2ec4e45ecf483402d9fd360ed2e1",
+      "contentChecksum": "9ef72e23c165d73632ddf207284df16d8918cd87266da592ae2a60e3014209e7",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-7-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_7",
+    "status": "approved",
+    "questionFingerprint": "d2c5c6cbe6f089c64c9bbb38d2d5a03dea2b4ae415ccee93f2db4fcaa610a9a5",
+    "solutionFingerprint": "f63787df699d3878040589c5fede55d7ad76dee161d2c1790d0efdac4f928948",
+    "sourceFingerprint": "0fedc8cc72fd22da9ae70ecddd42dac6a5dad7c21c015aca66a157cbcd9eca3e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_7",
+      "rationale": "The evidence concerns the skipped step. Neither the cost of folding nor an optimal strategy has been established.",
+      "policyChecksum": "14ce1b66f99c546e7b4aa29bc5abea5e068574459cb64734e8bd35e1f58fdc98",
+      "contentChecksum": "dcedc609d142e703594a7cbd26846fe9503624f00c0dd3f5f53f501937ac330f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-8-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_8",
+    "status": "approved",
+    "questionFingerprint": "f4f3797af1685434e407946584cab8cd3825a3d42adf89f6569609694f46fb38",
+    "solutionFingerprint": "e2b1a5711ba90eedf3ba976c903ab8ae96fd5f54df11d12766499773193b357a",
+    "sourceFingerprint": "e12a01b9b73142481664f3fa1075c63bed08f92f391929006f3652a115518f21",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_8",
+      "rationale": "Exactly one list covers all four specified elements. No action recommendation is implied.",
+      "policyChecksum": "cfbfa1be7fba3ee26f08ffc1172b552a5001f05ae3871609523c18b211741e6e",
+      "contentChecksum": "dc7e7ecf17ed91690c9bb06d401b4f943f4539698b522dad35061f5844d0cf23",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-9-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_9",
+    "status": "approved",
+    "questionFingerprint": "9c570088e323a41f96e2418a1103995a8422c73e1e802521718559dab89ee6fd",
+    "solutionFingerprint": "48b35a13f8196912bdc8f8f4715fdfeff49edbc606030a7626bce8f190ce6c4a",
+    "sourceFingerprint": "088e695ddde74478e83cdbdbbe44956752ae500496ec07678d24f4befb814a38",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_9",
+      "rationale": "The answer combines both specified actions. Silence alone and tracking alone are partial responses.",
+      "policyChecksum": "b0394e0dfdd86af99a8dce47ca002925833770f8a60c17dd6580d1fbdfcfed13",
+      "contentChecksum": "6ecc56a67aac0e7a5efe038c6db7a621bee72d8abb1c04dfb165c20edcebb578",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-10-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_10",
+    "status": "approved",
+    "questionFingerprint": "e11d127deafcb2b578b2e87520aee79d3c89757aa3a84fc0df5d14390dbc9521",
+    "solutionFingerprint": "1d9d724ac0fdab18f1d8996374018cf6739a9dea248c895e72dff7f215047f7a",
+    "sourceFingerprint": "643a20efaa85337abfef174d3bdd0cfe0148e185fb42e5d3fb445e320f342d35",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_10",
+      "rationale": "The decision turns on a declared tracking rule, not a prediction of mental capacity.",
+      "policyChecksum": "324141b82d2d079aebfbf0f53be4d9a67d34213d2cf2db3597b274a3b8bfc0d2",
+      "contentChecksum": "d39824555a2d003a3552f50b8be9be074cb9f8e44dc0c1006c02865541f2fb00",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-11-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_11",
+    "status": "approved",
+    "questionFingerprint": "a3a07d95b36e7de7ddaff3a7fe8d8bfa265fb1214998d24f79c6b39595211e8a",
+    "solutionFingerprint": "e7f389df88440437f6e23e1697b0c1cabd781bc89015ac820337d8c6c69ae4dd",
+    "sourceFingerprint": "9d025fd31a64c71f66b02fac507f87c35133783f9cec6e4c336795a494fa3aec",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_11",
+      "rationale": "The preselected signal is present despite the win. The exercise makes no inference about future cards.",
+      "policyChecksum": "2da3f6d4165f582185031c0478a6053b490a7bca329ce520e4adbc424a17c371",
+      "contentChecksum": "efe87792225c28c6077b99491b61f5a0b6a27a8d6b4dfa8e78130b931532a17e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-12-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_12",
+    "status": "approved",
+    "questionFingerprint": "47de863d5bc7bba5d2ce785154ab0aacb001bf61c54d6f7632585c6e4a6dbe16",
+    "solutionFingerprint": "1592873edb1a7380fb4537b8a3015f684ec6f2789e881ed1fb128333e1e8fa0a",
+    "sourceFingerprint": "afad5d5a0444d9c397e55c615b0994898e133bd89a6dfa7004091ddeb87fe575",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_12",
+      "rationale": "Only logging a witnessed action directly measures observation work.",
+      "policyChecksum": "d3ad4b34b1341218b9865dfeae47d9155abb54e12b5a1006097ac077b6d29a77",
+      "contentChecksum": "30827c6a147959c7124f5f0fb4f01314a6c22df6c00bf5256a87c9928b0a5d5e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-13-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_13",
+    "status": "approved",
+    "questionFingerprint": "69a56f7c16851275ed87bdcaaa90db31181955eed7ace0950db1c047b1ec888f",
+    "solutionFingerprint": "5b679b0c2c65d7bc15935d7ef5931a68b1a0663aeed76610794fe393b2534023",
+    "sourceFingerprint": "1ae0ec6740694faa33fcd8766d878f4060c2049937aeff32aee47323429ddbaa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_13",
+      "rationale": "The stop signal is observed twice. Neither another attempt nor a pot result is required.",
+      "policyChecksum": "27d2fc89ccd0a3e4b36383138036f45c01a90b2781eb83c8d3867d168136a746",
+      "contentChecksum": "63573876bd64d4c015b08306c79406704d87794de731475622522cb77084608d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-14-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_14",
+    "status": "approved",
+    "questionFingerprint": "fa621b90266c64f173c9c644b340b72584ebe331c74dbc6c7ba1f9f4d2541969",
+    "solutionFingerprint": "845231470473f5f2bf31ac2a16b3cc96147c3420f14cf865125a180ac48f0405",
+    "sourceFingerprint": "02b70aa4479550a0eafcaf58d6add801059bc35dfa092a77b2e56ef2ebd27033",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_14",
+      "rationale": "The selected note preserves the two reported events in sequence. It does not infer causation.",
+      "policyChecksum": "de0af2102c4e020215220212b2e5def89fa72efab99785112cfa97cd81f28967",
+      "contentChecksum": "de692d3192712af37c05d0ef205701af19c47ab675e2a5dd235a53eceba62c04",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-15-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_15",
+    "status": "approved",
+    "questionFingerprint": "9d4961c46b055340b223f995607be16061a9680104daaa292ae887e802712f1d",
+    "solutionFingerprint": "d49b4876010d2efcca3b9701755b76582b4790ccd48042944a746ed9f2099e2c",
+    "sourceFingerprint": "e43bb705e5b564aaab7a116b05e284040889cbf3ae93df4f686b0d66db5c2464",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_15",
+      "rationale": "The same observed sizing can follow different reasoning. The omitted evaluation is diagnostic of the defined habit.",
+      "policyChecksum": "aac3de2995a60be2ded5ddc75c48591a1e6aa388a7d96b4aecca196341a1d232",
+      "contentChecksum": "5c9a9dfad6125103409e0a3fa9f4f55bf5d8a9855b4875ad48d3b3445ddfd70d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-16-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_16",
+    "status": "approved",
+    "questionFingerprint": "f5cfb3cc79b953f1ca2b45c6bd0cad13ba3cfbb23185259ea61090cac0d41d00",
+    "solutionFingerprint": "3a26160853cde54fdebf146ed9d2d6017484d16b6050b77ef87415b2eb90565c",
+    "sourceFingerprint": "d6ce3b9551a76a88bfd4906618f71fe38a1698fcdaaa149802442d327a0b6ae8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_16",
+      "rationale": "The missing details concern betting and actors. The exercise avoids attributing a memory gap to a particular mental state.",
+      "policyChecksum": "6a28e238d1c1f0027a1fa5f206654fe1eef9be45ce0af6a2498dc11bf65c69d7",
+      "contentChecksum": "28c8580279b6b2204c2abfbb2f7e7f2aa1ff1f51048a58e2df18e9f8f3cac9e0",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-17-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_17",
+    "status": "approved",
+    "questionFingerprint": "2de6c62e3c05916f44e882bdce5e2c83272ec5e033d53ca7d30851e37cda74b5",
+    "solutionFingerprint": "271883981be1b52618f2999024f51f4b409bb454675ce7849c099c017482c72a",
+    "sourceFingerprint": "f7d35e0588876b69b305be380331fe312300a39d8890a4e89a72eae075b9b454",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_17",
+      "rationale": "The break excludes screens and analysis. Only the walk satisfies both without claiming a medical effect.",
+      "policyChecksum": "8550894b3fa0c1ef2da3dbe08fcf07eec8d1544450783126fb4d9a8830aed507",
+      "contentChecksum": "10611e0d709fd19beb621b497e4e3e1026fbb6200bcb01dc7151ca6ea3d46ecc",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-18-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_18",
+    "status": "approved",
+    "questionFingerprint": "ea4c285ac663e42089551c3babb99503970a4a6ea53676f102975314a881aa73",
+    "solutionFingerprint": "5fd4955d25613bbade1abaf4e980c264d443e116523704a85d848ac992505c93",
+    "sourceFingerprint": "f71842dfe556fd4f5502824c34af629d5e709a71e06fce410bf892b72edf9198",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_18",
+      "rationale": "A failed check establishes the trigger alone. Neither proposed underlying cause is identified.",
+      "policyChecksum": "e976e18c9d157b844be17138f213b62b33d69387c0008aef9d496d9394a705c3",
+      "contentChecksum": "56235532418ebf7766525f4b2aea72b1f91407cb7c457702134501dea7b57d88",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-19-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_19",
+    "status": "approved",
+    "questionFingerprint": "807267f03e97b0cf678cb11e615cf3cc19e8d425049667f2160bd9f083f30404",
+    "solutionFingerprint": "8573c2ec1a41b5aa806f43a9a62fb5c3c01a3853557fbfd48dcbb13e9ff8a6ab",
+    "sourceFingerprint": "ff266611365e6c5b62b4d1809add3a2ae98d3ad22347d165e81c2e42b2716116",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_19",
+      "rationale": "The check tests relevance. It neither solves the decision nor predicts an outcome.",
+      "policyChecksum": "6badf1d53c326bc600da642572656fa77a251cca52eaa508998729b5fc15184c",
+      "contentChecksum": "6480575d01a9244097fd5eea26f450cfd8dfa8c4218bb02484e12b06882e2688",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-20-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_20",
+    "status": "approved",
+    "questionFingerprint": "c6392cb752702fd14710d107801d5e793a35d8024e57a3a74fb5a56f6f7257f1",
+    "solutionFingerprint": "1f5f65c7f874d447024c485eb7ff744dfb96d3b957b0ec5e7fa7f91acf089314",
+    "sourceFingerprint": "1b9bc33c394ef0ec3546e2121aaa52e22904da98c20e59482817d595541efa13",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_20",
+      "rationale": "Only the pre-click check occurs before the identified irreversible step.",
+      "policyChecksum": "c6518778a3226e7e8b92fdfb6e1a75134341e349e0c31603a2c7c029128ae032",
+      "contentChecksum": "041fd91ff477d328ce836a5f0e24360412984acdf3690ad7c7f97bf73d1ab42b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-21-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_21",
+    "status": "approved",
+    "questionFingerprint": "18b8a88c197973eaacfbad3b4c18833fff83a45106e89470f18b3a025cc57bd8",
+    "solutionFingerprint": "568929106576c35c629152b8d0507638aabb0df007250c61a65598f0f3e5cc3b",
+    "sourceFingerprint": "98b7c69040c74cc7a9595a270715941a283311a47b197f3299f5bc59adaa9794",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_21",
+      "rationale": "One changed variable is explicitly given. The selected answer compares it rather than inferring a specific new strategy.",
+      "policyChecksum": "357da26d0db1d5c9d78531e1c1ad2734dbb28edb01132e58f74406b0d7a3f11f",
+      "contentChecksum": "b0c7c9d210b606d3acde5866abc46445c69cd4c2c02b7f2e27a01b03ceed028e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-22-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_22",
+    "status": "approved",
+    "questionFingerprint": "1265098b728c70df970debe6f0fea5709a003645315f819dede53fcaef518af3",
+    "solutionFingerprint": "93f59abc3b8c4f98a7f044b154763e8ee32a5fb6b9c9d4052e67b5e170c2889a",
+    "sourceFingerprint": "b6f60c9323844787dea6726e95905dd714d0d96c891489695441ba3d69ff22fd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_22",
+      "rationale": "The requested routine preserves both checks before the input is submitted.",
+      "policyChecksum": "560838f4e4a7e144abe4b241d8f3a58e4e5646180b30fc21e3b220833ed4fc60",
+      "contentChecksum": "5a22f6b3e944364463b5fd391803389348cbbc9088b41a8b4b5cbd20e529fa83",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-23-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_23",
+    "status": "approved",
+    "questionFingerprint": "b64469e4088824d47356f6fcaf6c8d2b7d9a30e57b4f4a6b8f51b8482d6231ad",
+    "solutionFingerprint": "4dec848554e369d44fb599dec8871a26b4d777555273598c324a393fb7d7e042",
+    "sourceFingerprint": "63db8877a8a7d1de9b8ca6f3b4da68f86f17d126617f4c0ac91a714201a0a637",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_23",
+      "rationale": "Only eighty is scheduled before ninety. The timing comes from this player's records, not a universal duration recommendation.",
+      "policyChecksum": "6750b706ad72abeb80edeb54ddbeedafbc2e92805a6deccc3cd138deeda49a57",
+      "contentChecksum": "4793765cbf08b19e33788dfd853412b1a4a044417ea262fa38a378c60f9348b4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-24-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_24",
+    "status": "approved",
+    "questionFingerprint": "14075585d468ee02b8b38151ddfe1902fd5508c40706822a4042eb53780477f9",
+    "solutionFingerprint": "831a2d80198577cbd9f5e9191e1db29a3ab01a39018dfc9c38ad3a7820beeab4",
+    "sourceFingerprint": "47cad3c8ca55f5e4a3dc90c5247d93ca7b47dcc94c466b1c2d05346b04fbad9c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_24",
+      "rationale": "The prompt asks for a comparison. Applying or reversing the old label uncritically skips that step.",
+      "policyChecksum": "dbf06305fce8c4cf147a8ac61d91d611eb7f0d828534e5af27384005cd21b989",
+      "contentChecksum": "84b56a9f53b9bde41b35da04cc7e1164f786076507d677e60ac2ee47db3eb489",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-25-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_25",
+    "status": "approved",
+    "questionFingerprint": "cb672630a04245678fa1fa8c254308f5dfc203ee25f513679e5e37209d4f71e5",
+    "solutionFingerprint": "c74da9f2f46431c010abf654adb8a08d6a57bf6dd4a4a884e715ec22a13e80e8",
+    "sourceFingerprint": "8bed1e872026c46049f8d9bc0f6acf2cf8a80c2722f9202999d24949bc2b544d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_25",
+      "rationale": "Both changed variables are identified directly. The other choices carry stale information forward.",
+      "policyChecksum": "54a86823eb6a192e38ed209108737b479dddc8c3df40ecf2bb1684ea1447ba59",
+      "contentChecksum": "0a9694bbe770a1ff381488652928ee5369d52059a16ec92ec41decdfef757c2c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-26-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_26",
+    "status": "approved",
+    "questionFingerprint": "abfed7a743cbca6dc1937afdc6b750edff80ba80398a053d37b912deb0bff537",
+    "solutionFingerprint": "b5d1329aaba8b88d6eadfc3b64094d5cba47db4bd3d9d85a25efe258c75003b4",
+    "sourceFingerprint": "f38b6b433a999679fde57478aa4e0598a68869a4a3e46f42384dffa3d8eaaff4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_26",
+      "rationale": "The requested interval uses the two observed timestamps. Profit and total volume do not identify it.",
+      "policyChecksum": "8163b9725710f41e58a0be3ccce831682ffb51a00700aaf3f259b1cb7a6cc7f9",
+      "contentChecksum": "d73eacaa92043eb6145b7dda6d456f53233b25dca77c53fe0d8502eb3ea56588",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-27-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_27",
+    "status": "approved",
+    "questionFingerprint": "5a6abd694c02174fc197ed05414cc781248ff144c77c4e9f10302a51af3b7c7b",
+    "solutionFingerprint": "c9fc6d870d312a699eeb585d8c5ca1a838c5a2f3cd87a233f27efc90f5b2f705",
+    "sourceFingerprint": "b70c7036ce2ba7d39ec84b0749785f51ec3067ca0b6a3e81167491f5070c271f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_27",
+      "rationale": "The prompt documents both positive results and an omission. The former cannot erase the latter.",
+      "policyChecksum": "8e34fc3c91917fd9d4406e11106c4ba3c25bd331976d00aa9d0911af6e8b16ab",
+      "contentChecksum": "ed5dc40c9896c0f889d1acc171242b44c7e4003f475a7168819c85503d9c15c4",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-28-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_28",
+    "status": "approved",
+    "questionFingerprint": "a8b6713c1b3707f6ab91a73ffdab775f42add8e00ddc7a6d93028cb9ccad1a5d",
+    "solutionFingerprint": "00edbb734517964a1fd9395a5ffe94e60d55baaec5a37cc1e84f41edd381ccde",
+    "sourceFingerprint": "d1ee7d44b3d46c0025e967bf19aa9ff12ae86b851c9eb83acb0d3b6ff0f7c922",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_28",
+      "rationale": "The selected response addresses the skipped input and preserves the example without asserting the original action was wrong.",
+      "policyChecksum": "0fdae8990c8c3e76fa207fd1f509455d85c21170c55a43f58ff67086668a39aa",
+      "contentChecksum": "9ddf15fd572e3c706cc02eef34b962efb8bafdf070e3c2439f2885044c2d6c15",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-autopilot-escape-29-v1",
+    "gameId": "psy-019",
+    "questionId": "psych_psy-019_29",
+    "status": "approved",
+    "questionFingerprint": "69928e296df14a79e5930960efeb9a2a4550ebc32d42d991d0fbc11b0d0f1566",
+    "solutionFingerprint": "dada566b1c3192b154cb517c9ea551cb16cdcbcf9b2629a782ada759bbd504b6",
+    "sourceFingerprint": "be97bb90386057a1ab4bd8f089f9c77c1e2b938ee07ebcb3934515c8f837cb24",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.344Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-autopilot-escape.json#psych_psy-019_29",
+      "rationale": "The stop condition is explicitly satisfied. No assertion about the profitability of continuing is needed.",
+      "policyChecksum": "8afa9205a99f4c8ecd3b2884b86eb85178bc7931029a02647cff2eb3b05f08fc",
+      "contentChecksum": "1ae8569958ddf57aa3888d10cbc1cc8257af204982ed6415d8080776946e2899",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-0-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_0",
+    "status": "approved",
+    "questionFingerprint": "036402a12149f514405fab73d7c83a7bd8463a466a81bbe67a3bd87177dfbbc5",
+    "solutionFingerprint": "ae0c2631475ed7a3e59ac927904ef9e4f391e7363be5adffa40d6dfb134a7ae6",
+    "sourceFingerprint": "acf6c537d48fffd7973f917686d9294b9d88c208ba96347f9292db9368bde65b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_0",
+      "rationale": "Only the timed drill observes the pause under the condition in which it fails.",
+      "policyChecksum": "828826ff7cff1e3bf89f5762a0ba62b766edad6766775d2c112beff1b3eb8f0f",
+      "contentChecksum": "c5ca67009b6cc131925cdfd29bab70028671185d3bdf34e692f38d87559fb753",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-1-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_1",
+    "status": "approved",
+    "questionFingerprint": "20fc8f4662b7878cfea7e83e8300920f86ecea57f565e7627b6e8cd82ffd4274",
+    "solutionFingerprint": "91fc880a57adb50fe379ef48535d8e13bfaff86ea70b320827faabb97c697de2",
+    "sourceFingerprint": "f099b346b62b25644cf51123d30ef8f2487214262d943a2ff577200cc1679bdc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_1",
+      "rationale": "Only the break and reassessment implements all steps without prescribing a return to play.",
+      "policyChecksum": "296a4e809a26eb5c5ed3a1b74577e7f6130e6c55078e5b101927a7c589ed7e60",
+      "contentChecksum": "5fe80b70ac8b473561c815f890a17d187c78db522f4909076bfeb6fa439ce306",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-2-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_2",
+    "status": "approved",
+    "questionFingerprint": "f1649dd410452aa4d8543f0d5bd7abd4419f8f4fd175433f9490934b5153521a",
+    "solutionFingerprint": "515345d2892bdda8fbf2f829e9a3812320faa7bde2a51bd47efc6e45b7467f09",
+    "sourceFingerprint": "0ee2842832735d4c318785c5c1904b63c137d3381eea76c1379a5c274610d522",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_2",
+      "rationale": "The rushed calls are documented in C sessions. The other tasks leave that behavior alone.",
+      "policyChecksum": "6341cf0b7207489df16552971add9ff2237ad11db2df6dead3c626e7b032e586",
+      "contentChecksum": "c7a23a3ac178af0358ddc06fcf6d285ed6bdc87d00491315bb42fab1d9cd801b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-3-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_3",
+    "status": "approved",
+    "questionFingerprint": "6925b4085b76228ab181fb9245ef9259875a407680b525ba401907b62a36985b",
+    "solutionFingerprint": "fdb94e8feb1faf51bf58ac9807fc25555832b6dff3ba6e16cd8eca4056d2b340",
+    "sourceFingerprint": "516eeb9551986c872ebed7e0a0d75a391812b4acce83c650e7a55e1c77e522a5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_3",
+      "rationale": "The profile already identifies the pattern. A matched response supplies the missing instruction.",
+      "policyChecksum": "ca352b9dca70b28d3083768b2667b20331036a4ea0d7956e2aeb22e7e31e64b2",
+      "contentChecksum": "28cb9e2006573b82ddaae4f8073156dbfdddfa07d054a3872e761b3f6c328915",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-4-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_4",
+    "status": "approved",
+    "questionFingerprint": "4b1e62e22debc8f6ffbb01f7d2b95230e09f315af24f26f851e02f27314870d3",
+    "solutionFingerprint": "79589e04bc0f48afe4c6607f5d44b7aa298ffa09cc2989350259548dbbfa5e49",
+    "sourceFingerprint": "8cd8d7e9a6ba59710f97f83b191c7f1dda8defd33929e2ef2a65fa2790006e27",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_4",
+      "rationale": "Only restored checklist use is observed. Emotion was present and later results are unspecified.",
+      "policyChecksum": "14df4cdb0ba242c8edeed02ef7782385649914f8ccac6998794dd5a6015b909b",
+      "contentChecksum": "34bd28a2b7886f507e75bdc049c9cf75fff9e2f4098c2597bf60823df8241ecd",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-5-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_5",
+    "status": "approved",
+    "questionFingerprint": "71a0e1be86f675fb33f604df0d3b4b28deb948efc7ca07778e5eec317aea26b7",
+    "solutionFingerprint": "13f1199f9239fa94076a0df284759985e37b48c94a7e3c8c3d2ead5225c5ba6d",
+    "sourceFingerprint": "acbb2513e69dc7c0bfaa4a4faf0f812c3436e106fc184d170b6c9945cb0e7e42",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_5",
+      "rationale": "Pairing entries makes overlap testable without assigning a cause to the emotion.",
+      "policyChecksum": "a6fc0817676d6626d3e75ce877ad02c6029108439f2ad68e0443ede6668112b3",
+      "contentChecksum": "df38d4c7834a2e8dc61199c0405c1779547de07d72896707c333157ea8b2e092",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-6-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_6",
+    "status": "approved",
+    "questionFingerprint": "6fac3ac54025fc173be064f08e1ff2937c40aa69dee854f73c4b295b7a554259",
+    "solutionFingerprint": "953a5a4193bd8baa0ca84c82e7bf1077d53aba3ba1b575b056d426048a6419b8",
+    "sourceFingerprint": "6f708633779ce60cba00c06b4d274dd8b85236d053e2aaa149df87a53e99cfdc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_6",
+      "rationale": "Only completion of planned review measures the stated commitment.",
+      "policyChecksum": "1773f0af625ec12a7a24c461491d94976bfe0b07b2d0c9d59c91b348b965117b",
+      "contentChecksum": "8ebf5bf61364de998112c12db555f9baf95a11b62530feb304bc151feb18717b",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-7-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_7",
+    "status": "approved",
+    "questionFingerprint": "6cd47b5965fadb217fc36a8042509fcb7031ca4a1e0cf0a471a87e6c030a1cc5",
+    "solutionFingerprint": "26c64f29e0bcff594e42cd84fa574a51334782ef5acca4163e0a609a76863cd4",
+    "sourceFingerprint": "3d172aecde7c8f6902d2df219306337e83267fa48dcfef9b76f4a029904f4432",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_7",
+      "rationale": "The targeted rehearsal uses the recorded mistake. Filing, ignoring or replacing the evidence does not.",
+      "policyChecksum": "fb89660bd76b65cfac9183c3f075de2e9ec91921bf779bacc4da80d0ea0fa358",
+      "contentChecksum": "3276ebd65331a7196769cd38ff7acb5cff6e1ce2608fc911ec7e39bb06092242",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-8-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_8",
+    "status": "approved",
+    "questionFingerprint": "50d41592665ce45bfea49303a19591d48684b33159fd8f906fa4abd47c15943d",
+    "solutionFingerprint": "fdb9991168a059f6a3073eead89b90c6477d6347cf962bb3174a00480dd645c7",
+    "sourceFingerprint": "5ecf339e8696fb19b2fae4a4ae08490d075a2b07e33a9ad7af08b52282618922",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_8",
+      "rationale": "The stated stop condition overrides the scheduled duration and has already occurred.",
+      "policyChecksum": "eff9c101db2728762ba4dc331e9aac1c96afca783d8e215ee31335859d56fcc6",
+      "contentChecksum": "b3b7e53a4bd0b0f51b9ae357937d849bdae6d0ff687fe3bd9883d563c3e1b29e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-9-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_9",
+    "status": "approved",
+    "questionFingerprint": "ee28577c1beeaf9fb5a37cd46477cc46e9e27b2720dee622a06349b431c4252c",
+    "solutionFingerprint": "dd0f21e4b5c35f3f8743363e89746fdf8074928c251f41c19759604069efe00a",
+    "sourceFingerprint": "bc3818cfc61eb6aa49f20b3ebcef59966fe9c2012741d2d884a5c30e309bfec6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_9",
+      "rationale": "The selected plan covers both pace and technical study without prescribing play.",
+      "policyChecksum": "e77aef6a2d73755e03f854584fa721fcae6d935df95db7a9499565d61c59cf7b",
+      "contentChecksum": "76994dd85394b7ce580e2d64e3dc0bdc5ec881291ee623fbba77a788bb94968e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-10-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_10",
+    "status": "approved",
+    "questionFingerprint": "7c04b5df65fa35c3f3746e2305977830f760ea8f83f32e0a0419b8618a86edce",
+    "solutionFingerprint": "9af87fee00c78dd3f9d2d11d354f4c1059ef4d6c3aa8b2b2b3538066fd327523",
+    "sourceFingerprint": "2c61a23194a1a7b3ea52e2341974f42fd12a861ae80c2de9aea9606135abd91b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_10",
+      "rationale": "Only a simulated loss and pause tests the stated cue-response pair.",
+      "policyChecksum": "14d77a49be8424fc0b07b080ff425c4b54df2127dc48d361dfbbc9180ae4e882",
+      "contentChecksum": "cee8a8ad3f9fc387f195a27ee6d9d4742a0460f82c16d591989fe380d15a5275",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-11-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_11",
+    "status": "approved",
+    "questionFingerprint": "2aa0cc8b221ec45d31a544ee8eea37aa37985a539f73e03a127ad4a4f845367d",
+    "solutionFingerprint": "1e23510158849f16d2ea05ac8ba1611bd5bc38f53ae93b9323e5f24c5b1b39af",
+    "sourceFingerprint": "1fd453dbcf8f79b371423bbee54d3b0589947c8f98ba3ebe29921eb2e57f8c08",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_11",
+      "rationale": "Routine adherence was observed. The decision review is explicitly incomplete.",
+      "policyChecksum": "88e92e97260618f51d44a5ce335ddcdc1bc0220733462acb03ee84620262ca22",
+      "contentChecksum": "4ec136cbf76571e66ad5eabd7c039bc915fdd98d0f98ed4e927889ebcb0cc412",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-12-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_12",
+    "status": "approved",
+    "questionFingerprint": "f71c2ae12b21d63ffabde16d693bff449f5c08c5b63386b82120ab29f4aca29c",
+    "solutionFingerprint": "8caee134bf52977202f482b614a798c62a66bdc02ec63a5669fa053faaada5fe",
+    "sourceFingerprint": "277770487816f1efe590bad1270c5da3d2029ac58035b60d7f447e7ddbf87aa2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_12",
+      "rationale": "The exercise enforces an existing hard boundary. No emotional state or additional orbit can extend it.",
+      "policyChecksum": "1d8496fabddfd7958b8d84878dcf8e1229e33b5192c43b97196aea0ef2989b52",
+      "contentChecksum": "533edb4cdee3a5e1e43db35394961949072aee65f753af4ae52dce416a1cce17",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-13-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_13",
+    "status": "approved",
+    "questionFingerprint": "e280a80e7a6f0eb2d7504c6272ff60a7bc0fb98125616929daccd8efb58a4caf",
+    "solutionFingerprint": "2e1f14eb7c13df627456a008d21c19d593bbf72b873a7f0eac4567201653ca71",
+    "sourceFingerprint": "7e765bc5994a3a79a90ed57e2adc2ddd502e7f28b50a0968014756207e0ac5d9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_13",
+      "rationale": "Only review and rehearsal address the recurring issue beyond the immediate reset.",
+      "policyChecksum": "3b82efaf244ff4e99c44d30c0f2fc0accdffc182bbe4c53f58205c5c1c88b4c8",
+      "contentChecksum": "513fae051f7833678776f69926b5576a5b06b4804f634e3c585a8472e83c96d2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-14-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_14",
+    "status": "approved",
+    "questionFingerprint": "b07a9f2a26010eda48bd5388b44dd1e32a92bfec391e152635aca77553b83cd4",
+    "solutionFingerprint": "6b1eb10dd406585c2fe3eb5f0d6c515bf4cfed5275a7bed909dc6c7b1ed3fd0e",
+    "sourceFingerprint": "29d8c007b6cd639eee9206c7b53b4ba95f3cca99543a6e85367270b9e9e664e4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_14",
+      "rationale": "The question tests compliance with an existing rule and gives no advice to increase stakes.",
+      "policyChecksum": "71be4640db290b3d33e13acf4858db01a81f3489b621b343af5c0b56298fe970",
+      "contentChecksum": "624f673b07c09afd81c33f692844fe031e51f496f9e31ef670b145f0da045935",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-15-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_15",
+    "status": "approved",
+    "questionFingerprint": "7be3126b89a6fb3c00c4f963ec64210e5d1da4f7cec2193c41293d7dbf43fd9d",
+    "solutionFingerprint": "574bb503e42f7c2fee6b9cabbb9520180eea15800c94d5b17c867d624c428673",
+    "sourceFingerprint": "817ba53db3c0a2650df338a5e0ce9802825bd39fd5720270637d958d9bdf6a4e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_15",
+      "rationale": "The budget alone cannot satisfy the separate observed attention requirement.",
+      "policyChecksum": "2d53ba20ef50b5c85d9c1e1db923406c6629f79254ac26d5fee56696c5e66d92",
+      "contentChecksum": "29c87a9437f87ecab08d8f81d7a6ddcdf0d8b3159c42e5f94cc827268579d08d",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-16-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_16",
+    "status": "approved",
+    "questionFingerprint": "63786ec075e894e7b50ef50b112b11c0d09abc327336befd1c0ab7d1080d59c8",
+    "solutionFingerprint": "dd7cada4f31ab6ae5300d4a8869d59ed5f88671d9f3249f33e47ce9c8a366b4b",
+    "sourceFingerprint": "0063303db62c03dfa3aaa560eb8d83e8ecfa3bf5f253e3b7ee21f482b91dc1b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_16",
+      "rationale": "Checking adherence separately from outcome supports revision without claiming the routine caused the result.",
+      "policyChecksum": "a0bbb647356ca83fb12e576adef9ae8552f66cf367c957aa3b75875a92371baa",
+      "contentChecksum": "4e3d99ebcdeaf121daade072a504338f078e573384225f979c42a766cfec09fc",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-17-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_17",
+    "status": "approved",
+    "questionFingerprint": "3627a27486a4017e383c97232324fdf6357453f1f5e528333225410b97c95145",
+    "solutionFingerprint": "9f2b43d04c6867b2f66610f0e850fc8f23672b33fc34dcb0ab206c0cc9e915eb",
+    "sourceFingerprint": "34d699267667a9451dbb70fd19df75387dfd4c144a8ce5eb1d90717823bd05c9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_17",
+      "rationale": "Only the event sequence permits comparison before and after the response.",
+      "policyChecksum": "bc9a69606c2e6c9bccab997f9a7c28b7c8b67a9b67bd862d48e2029abfd22d4a",
+      "contentChecksum": "62a9c010d3884869c6e0a3bdfc1d5c0e2d1c948cead012d494123abe10959001",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-18-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_18",
+    "status": "approved",
+    "questionFingerprint": "f65dd11aad07df47ccd3cdd096078c3adfc8c25188d2cec35e171387737e9f20",
+    "solutionFingerprint": "ddb74ea80a21ff650d968a8487b11e5af257e3d00d2b56379a69aa0d0955b16b",
+    "sourceFingerprint": "37306a3ef553693e705e0da7fa181c3c7207d30a73f53ba5e686203ec8034d44",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_18",
+      "rationale": "The selected response seeks criticism and evaluates it instead of deferring or filtering evidence.",
+      "policyChecksum": "168ca1be05921a6a44b7510e309549aced3cf2546b29a49bfe4a86c22b94e883",
+      "contentChecksum": "6349e26eb015693ee3ac012d0d4674dacfba1d07e5311416e249597a3264005e",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-19-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_19",
+    "status": "approved",
+    "questionFingerprint": "5274944c721871d6523465dc472fcc56653346d0af78b5130586b80f7f7b0bb7",
+    "solutionFingerprint": "eb7e329524564c17673f946e2e77d0e1165b9b231ee9e20314acd0b0c0aa2aad",
+    "sourceFingerprint": "4ce3f4a4a1635b635ee71cae28ea74754122d3f7d4e521f640c80be6d51cb54a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_19",
+      "rationale": "The short time window cannot accommodate the longer analysis. Deferral preserves the review.",
+      "policyChecksum": "df2654c686c21805de8e30585e1ad7c05bdf85f18ccc8886724ca569dbb1c441",
+      "contentChecksum": "955c9d57757849839d3482e9776bb00c43c08ff7cd62714315b1fc83bf459550",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-20-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_20",
+    "status": "approved",
+    "questionFingerprint": "7b3977a4da7a9c16dd7bb63fdbeb88896ada6187072932cfc388a012e99c854f",
+    "solutionFingerprint": "24b573c8c8b2d7b8756d5ca468524382f3217ecbec51a35f694853424e6751f3",
+    "sourceFingerprint": "5f7c71e2e4eaa2875d7da31f5c750ea8d0fd5f41d63b2c559dcb98d0f1996f0d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_20",
+      "rationale": "This is a conjunction of three defined criteria. The alternatives lack frequency, cost or readiness respectively.",
+      "policyChecksum": "08defb908aa8d648751bfec082f2564db5d12a590f0bc275b2e80e114912af00",
+      "contentChecksum": "81c927414ed49ce819f507a915300b883f2307609cc035361ec3cc58912e4d60",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-21-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_21",
+    "status": "approved",
+    "questionFingerprint": "614836a38d9457093eef2218c9d5d33c42ac96521a5f7bc594c2c21aecefe30b",
+    "solutionFingerprint": "a9529df1ee9a532fa10e8bd21e6b1c58d518285a33a51ea7f4dc88ebd65d3c4f",
+    "sourceFingerprint": "e3cc6f0335f6589128fe847befecd4f3f7cad121aaea5f749063c01f691cfe35",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_21",
+      "rationale": "Only process evidence bears on recovery. Appearance and future outcomes leave it unknown.",
+      "policyChecksum": "9a3f87af74702b105f24dfc539b99bd33c191b366399e40a1e3fd318b2998a4e",
+      "contentChecksum": "4b47821bb6f80aa4d90acce284e0b9e2193f72cfc66994d83548639b02ef380a",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-22-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_22",
+    "status": "approved",
+    "questionFingerprint": "9145d49eb29a9468de85bb288397e9c83ef4dd765290599c7fe8234e4322f6a6",
+    "solutionFingerprint": "1c01714dbea325dd9756ddd726845cddaca255813435d85de28c0dfc7a866bca",
+    "sourceFingerprint": "e2a9f1d7d46cfcb614911c9bd50499016f819f0d81e1c8d8b42a6e85a06babd0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_22",
+      "rationale": "The requested measure concerns the response, not emotion frequency, visible composure or pot outcomes.",
+      "policyChecksum": "bfab5d7a0ba3df2a753dac4c98f47d98c76c18285148fe9982390c7b19e6deaf",
+      "contentChecksum": "81db6e09ed8cdb8efa9b9965b6b91b2e7fc6a5198adadb455c81cf6c80bf6f6f",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-23-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_23",
+    "status": "approved",
+    "questionFingerprint": "455334b99f08dd723d89fd3623af44a8114c390b04c8d62ac0ae7e1770548b49",
+    "solutionFingerprint": "f49caf49e7a7165f38e24c3be2b5d3b36fdbc49fceed2790c707e7b1aff606ac",
+    "sourceFingerprint": "ce2b572f0541adc8f052e54361e919a6584c4fb818acc3c8bd9c1b708ae26712",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_23",
+      "rationale": "Several observed counterexamples disprove a universal claim but do not justify the opposite universal claim.",
+      "policyChecksum": "5c5fe9cbb572cea02c3fb4963b5c8198835e0d0fb2e8f31b729d568bdbb80c7e",
+      "contentChecksum": "3732316ed1fc94cb518cc6cc00382535f38866b68c1e84e22b070ccec408ccd1",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-24-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_24",
+    "status": "approved",
+    "questionFingerprint": "c5c8c26499dea1a57b45c7a8fefacee1efffc7174df4c4b41357bb6d466b35ed",
+    "solutionFingerprint": "993805f85ccd8b42e39e879af7af586c45bf2df25baf1825778b051884086710",
+    "sourceFingerprint": "6e2a8de1806d8061b3f26b87401905240f0c14289efe9c4a2763c226959071cd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_24",
+      "rationale": "Only silencing before the drill prevents the specified interruption across the entire interval.",
+      "policyChecksum": "6a19783541eb210a17324121c40936b2160dd14092fccc9acd2377a5bde8235e",
+      "contentChecksum": "3dcc941112e2a91772ba27200b47c199fc62bf6e0b3e63bc7c555ca00c2b8686",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-25-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_25",
+    "status": "approved",
+    "questionFingerprint": "d8a1144e16abd49e38623fb0802a7cf06f253f699ccfc5554a8ddc71bd6f75df",
+    "solutionFingerprint": "7ff0f5051a39556b95a67549a4541605780102594149b5e55b11263d23dea45d",
+    "sourceFingerprint": "b4a5a7d4cf5eae942ca8c8743a673f3507bcfd8e66feee8413a3a0a1ca74ad62",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_25",
+      "rationale": "The shorter cue is tested against the same condition that caused recall failures.",
+      "policyChecksum": "b72c77433bb38255c0ffc5f7097e6767a1f484202bd683d032272129043ec722",
+      "contentChecksum": "7e35520dfd3859ffb3d5f2b67f87dab77ebf82e3be48ab1a24bac91adcd122d2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-26-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_26",
+    "status": "approved",
+    "questionFingerprint": "75868ad600b6a63fbadfeef25e31f3c03d8f71856b1b69deddd0fa09fda58b82",
+    "solutionFingerprint": "87967f6df93ad2d880626a390f0c217996dc2bf623a3de945a2a679e6c2f7ba7",
+    "sourceFingerprint": "0911b5fd4d3e3ef2fd1071f3d50c336c342ee76de656b44bf9462d571bf0b4de",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_26",
+      "rationale": "Only comparable performance observations let the player check whether the error recurs.",
+      "policyChecksum": "1f8e5b87f64a3cc6b1fc5632f2c1ebead43ca1d3d5691ed1cbd6bcc0ab75b8ec",
+      "contentChecksum": "add077cabeb653aa2579292afd540a72b7129df0fa55e59e406e9b78a6fc14bb",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-27-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_27",
+    "status": "approved",
+    "questionFingerprint": "3ef5f4058bbda8be297e349fccbdc55c2a36d5a3193ab98a75566b59fe8eeae7",
+    "solutionFingerprint": "91faacd85429cd519509ba6d1e86e2b4e0f044c0bbcede40b4db350bdbb31c54",
+    "sourceFingerprint": "6b9f3353b14a4ff65eb7d07e8ea2dc66e98ec6998c8ddab65f6003c35fd385bf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_27",
+      "rationale": "No comparison or behavior data were collected. The observed profit change cannot identify an intervention effect.",
+      "policyChecksum": "32445141593a44fa8750aaa48b9b62913c844c82966f6b41c15a8d4b1866b04c",
+      "contentChecksum": "a7878ffff344dd4fed557bff6571bdbd92cb7c4c58f7f70f4d0169e68b5f8cae",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-28-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_28",
+    "status": "approved",
+    "questionFingerprint": "5668435f60c0bf607fa114e0375f03a3b79c63d7b5823545073a8ec0d3cef59b",
+    "solutionFingerprint": "771d7dea773fdcac39d3f4ff63d7236a716a9bbb2fd44448a18662d7c25cd314",
+    "sourceFingerprint": "9a600d3fdbe0848cc73fbaafdc293c24d8e87ddf3f12daa72170b2a343539a8b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_28",
+      "rationale": "The stated standard is the prior plan. Subsequent emotions and counterfactual pots do not establish compliance.",
+      "policyChecksum": "53d301b88bb88d7d487f2d312233b13017d6c4663d1cc61091a24d943a91d603",
+      "contentChecksum": "8219abd7a4b35cb8497b751de49bf936bfa6aae4e717b3d7c6472e63eaac8da6",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mind-master-29-v1",
+    "gameId": "psy-020",
+    "questionId": "psych_psy-020_29",
+    "status": "approved",
+    "questionFingerprint": "06ef73f84a8084d56460a35edc0d7a716cf28a196b8f5a88616a5f21e2863dcf",
+    "solutionFingerprint": "142b67ea2cff9b8740f0e4021ecdca2ad7012aeef04112abe3654ec836663314",
+    "sourceFingerprint": "7a669d3f18b3e7333ab71029f3ae439117f334eb964e3e38b6cb2b996b11e992",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:38:32.563Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mind-master.json#psych_psy-020_29",
+      "rationale": "The selected process observes current conditions, tests adjustments and checks results.",
+      "policyChecksum": "aa0385c7e15cbb4a87a222a874b100dbb02ae8692fcb7b852eea22c151b2e9b1",
+      "contentChecksum": "a2b07d5fa211743c88957142a2b49de76a59a60ffb147a6c6dfa76954a9566ff",
       "checks": {
         "choices": true,
         "answer": true,

@@ -384,7 +384,7 @@ const Home = component('TrainingFinderHome.js', {
   '../../lib/training/trainingLobbyFilter.mjs': lobbyFilters,
 });
 const Nav = component('TrainingFinderNav.js');
-const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 function renderFinder(t, games = TRAINING_LIBRARY) {
   const handlers = Object.fromEntries(['onBrowse', 'onWarmup', 'onGame', 'onTab'].map(key => [key, t.mock.fn()]));
@@ -410,6 +410,22 @@ function tiles(root) {
 function categoryTiles(root) {
   return root.findAll(node => node.type === 'a' && node.props['data-finder-category']);
 }
+
+test('Finder exposes every reviewed bank once, including the two new lessons, and launches its own preview', t => {
+  const { root, handlers } = renderFinder(t);
+  const ready = root.findAll(node => node.type === 'button' && node.props['data-reviewed-game']);
+  const ids = ready.map(node => node.props['data-reviewed-game']);
+  assert.deepEqual(ids, TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame).map(game => game.id));
+  assert.equal(new Set(ids).size, ready.length);
+  for (const id of ['psy-019', 'psy-020', 'adv-013', 'psy-001', 'psy-003']) {
+    const button = ready.find(node => node.props['data-reviewed-game'] === id);
+    assert.ok(button, id);
+    act(() => button.props.onClick());
+    assert.equal(handlers.onGame.mock.calls.at(-1).arguments[0].id, id);
+  }
+  assert.equal(TRAINING_LIBRARY.find(game => game.id === 'psy-020').vipOnly, undefined);
+  assert.equal(TRAINING_LIBRARY.find(game => game.id === 'adv-020').vipOnly, true);
+});
 
 test('Finder opens complete categories rather than a featured game, preserving catalog, warmup and Leak Finder', t => {
   const { root, handlers } = renderFinder(t);
