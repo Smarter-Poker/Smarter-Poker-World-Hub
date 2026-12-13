@@ -81,12 +81,21 @@ function getSupabase() {
          },
       });
       // Keep the Realtime WebSocket authenticated on initial session and every
-      // token refresh so RLS-protected subscriptions (e.g. public.notifications)
-      // never silently drop events as anon.
+      // token refresh, and explicitly clear Realtime auth on SIGNED_OUT so
+      // a signed-out socket never retains the prior user's JWT.
       if (typeof window !== 'undefined' && typeof _supabase.auth?.onAuthStateChange === 'function') {
          try {
-            _supabase.auth.onAuthStateChange((_event: string, session: { access_token?: string } | null) => {
-               if (session?.access_token && typeof _supabase.realtime?.setAuth === 'function') {
+            _supabase.auth.onAuthStateChange((event: string, session: { access_token?: string } | null) => {
+               if (event === 'SIGNED_OUT' || !session?.access_token) {
+                  if (typeof _supabase.realtime?.setAuth === 'function') {
+                     _supabase.realtime.setAuth(null);
+                  }
+                  if (event === 'SIGNED_OUT' && typeof _supabase.removeAllChannels === 'function') {
+                     void _supabase.removeAllChannels().catch(() => {});
+                  }
+                  return;
+               }
+               if (typeof _supabase.realtime?.setAuth === 'function') {
                   _supabase.realtime.setAuth(session.access_token);
                }
             });

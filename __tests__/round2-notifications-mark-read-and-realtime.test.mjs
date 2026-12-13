@@ -373,4 +373,8 @@ test('mega-hardening: UI badge sync, Escape isolation, Social Media visibility, 
     const commanderNotif = read('pages/hub/commander/notifications/index.js');
     assert.match(commanderNotif, /supabase\.realtime\.setAuth\(token\)/);
     assert.match(commanderNotif, /filter: `player_id=eq\.\$\{user\.id\}`/);
+
+    const supabaseClient = read('src/lib/supabase.ts');
+    assert.match(supabaseClient, /event === 'SIGNED_OUT' \|\| !session\?\.access_token/);
+    assert.match(supabaseClient, /_supabase\.realtime\.setAuth\(null\)/);
 });
