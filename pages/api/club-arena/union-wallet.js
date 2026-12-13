@@ -18,6 +18,34 @@ import { validateUnionWallet } from '../../../src/contracts/orb4_syndicate';
 const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena/idempotency');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { refuseWhileFrozen } from '../../../src/lib/club-arena/platformFreeze';
+
+function formatChipText(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return String(amount);
+  return n.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function classifyUnionRpcStatus(msg) {
+  const s = String(msg || '').toLowerCase();
+  if (s.includes('not found') || s.includes('no active bbj pool')) return 404;
+  if (
+    s.includes('insufficient') ||
+    s.includes('not in this union') ||
+    s.includes('must be') ||
+    s.includes('hundredths') ||
+    s.includes('exceeds') ||
+    s.includes('required') ||
+    s.includes('retired') ||
+    s.includes('split percentages')
+  ) {
+    return 400;
+  }
+  return 500;
+}
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -236,6 +264,13 @@ export default async function handler(req, res) {
       // presents the second factor (2026-12-10, lane W3-B).
       if (auth.isPlatformAdmin && !(await requirePlatformAuthoritySecondFactor(req, res, auth.user.id))) return;
 
+      // Platform maintenance freeze: union-wallet mutations run under service_role
+      // (exempt from Postgres zz_freeze_guard triggers), so check fn_platform_frozen
+      // explicitly before any money movement. Read-only detail actions stay available.
+      if (mutationActions.includes(action)) {
+        if (await refuseWhileFrozen(supabaseAdmin, res, { route: 'union-wallet' })) return;
+      }
+
       // MONEY-OPS HARDENING 2026-07-21: every transfer below is a single atomic
       // RPC (debit + credit + ledgers in one transaction) with DB-level replay
       // protection. The client's X-Idempotency-Key header doubles as the stable
@@ -248,7 +283,7 @@ export default async function handler(req, res) {
       if (action === 'send_to_club') {
         const { clubId, amount, notes } = payload;
         if (!clubId) return res.status(400).json({ success: false, error: 'clubId required' });
-        const amt = amount; // Already validated as positive integer <= 1B by Zod
+        const amt = amount; // Validated as exact-cent positive number <= 1B by Zod
 
         const { data: club } = await supabaseAdmin
           .from('clubs')
@@ -276,19 +311,16 @@ export default async function handler(req, res) {
           if (sendRes?.duplicate) {
             return res
               .status(409)
-              .json({ success: false, error: 'This transfer was already processed' });
+              .json({ success: false, duplicate: true, error: 'This transfer was already processed' });
           }
           console.warn('[union-wallet] send_to_club failed:', msg);
-          const status =
-            String(msg).includes('insufficient') || String(msg).includes('not in this union')
-              ? 400
-              : 500;
+          const status = classifyUnionRpcStatus(msg);
           return res.status(status).json({ success: false, error: msg });
         }
 
         return res.json({
           success: true,
-          message: `${amt.toLocaleString()} chips sent to ${club.name}`,
+          message: `${formatChipText(amt)} chips sent to ${club.name}`,
           amount: amt,
           clubName: club.name,
           unionBalanceAfter: sendRes.union_balance_after,
@@ -301,7 +333,7 @@ export default async function handler(req, res) {
         const amt = amount; // Validated by Zod
 
         const txNote = (
-          notes?.trim() || `Moved ${amt.toLocaleString()} from rake wallet to chip balance`
+          notes?.trim() || `Moved ${formatChipText(amt)} from rake wallet to chip balance`
         )
           .slice(0, 500)
           .replace(/[;'"\\]/g, '');
@@ -320,10 +352,10 @@ export default async function handler(req, res) {
           if (moveRes?.duplicate) {
             return res
               .status(409)
-              .json({ success: false, error: 'This move was already processed' });
+              .json({ success: false, duplicate: true, error: 'This move was already processed' });
           }
           console.warn('[union-wallet] move_rake_to_chips failed:', msg);
-          const status = String(msg).includes('insufficient') ? 400 : 500;
+          const status = classifyUnionRpcStatus(msg);
           return res.status(status).json({ success: false, error: msg });
         }
 
@@ -419,13 +451,13 @@ export default async function handler(req, res) {
           if (fundRes?.duplicate) {
             return res
               .status(409)
-              .json({ success: false, error: 'This funding was already processed' });
+              .json({ success: false, duplicate: true, error: 'This funding was already processed' });
           }
           const reason = fundErr?.message || fundRes?.reason || 'Spin reserve funding failed';
           if (reason === 'insufficient_union_funds') {
             return res.status(400).json({
               success: false,
-              error: `Not enough in ${fundRes?.wallet || fromWallet}: ${Number(fundRes?.available || 0).toLocaleString()} available, ${Number(fundRes?.requested || amount).toLocaleString()} requested`,
+              error: `Not enough in ${fundRes?.wallet || fromWallet}: ${formatChipText(fundRes?.available || 0)} available, ${formatChipText(fundRes?.requested || amount)} requested`,
             });
           }
           console.warn('[union-wallet] fund_spin_reserve failed:', reason);
@@ -480,16 +512,16 @@ export default async function handler(req, res) {
           if (fundRes?.duplicate) {
             return res
               .status(409)
-              .json({ success: false, error: 'This funding was already processed' });
+              .json({ success: false, duplicate: true, error: 'This funding was already processed' });
           }
           console.warn('[union-wallet] fund_bbj_pool failed:', msg);
-          const status = String(msg).includes('insufficient') ? 400 : 500;
+          const status = classifyUnionRpcStatus(msg);
           return res.status(status).json({ success: false, error: msg });
         }
 
         return res.json({
           success: true,
-          message: `${Number(amount).toLocaleString()} chips moved to the shared BBJ pool`,
+          message: `${formatChipText(amount)} chips moved to the shared BBJ pool`,
           allocation: { main: fundRes.main, backup: fundRes.backup, promo: fundRes.promo },
           unionBalanceAfter: fundRes.union_balance_after,
         });
@@ -527,18 +559,18 @@ export default async function handler(req, res) {
           if (xfer?.duplicate) {
             return res
               .status(409)
-              .json({ success: false, error: 'This transfer was already processed' });
+              .json({ success: false, duplicate: true, error: 'This transfer was already processed' });
           }
           console.warn('[union-wallet] bbj_backup_transfer failed:', msg);
-          const status = String(msg).includes('insufficient') ? 400 : 500;
+          const status = classifyUnionRpcStatus(msg);
           return res.status(status).json({ success: false, error: msg, available: xfer?.available });
         }
         return res.json({
           success: true,
           message:
             destination === 'main'
-              ? `${Number(amount).toLocaleString()} moved from backup to the main jackpot`
-              : `${Number(amount).toLocaleString()} moved from backup to the promo wallet`,
+              ? `${formatChipText(amount)} moved from backup to the main jackpot`
+              : `${formatChipText(amount)} moved from backup to the promo wallet`,
           destination,
           amount: xfer.amount,
           backupAfter: xfer.backup_after,
@@ -580,21 +612,18 @@ export default async function handler(req, res) {
           if (sent?.duplicate) {
             return res
               .status(409)
-              .json({ success: false, error: 'This transfer was already processed' });
+              .json({ success: false, duplicate: true, error: 'This transfer was already processed' });
           }
           console.warn('[union-wallet] promo_send failed:', msg);
-          const status =
-            String(msg).includes('insufficient') || String(msg).includes('not in this union')
-              ? 400
-              : 500;
+          const status = classifyUnionRpcStatus(msg);
           return res.status(status).json({ success: false, error: msg, available: sent?.available });
         }
         return res.json({
           success: true,
           message:
             destination === 'club'
-              ? `${Number(amount).toLocaleString()} sent to the club promo wallet`
-              : `${Number(amount).toLocaleString()} sent to the main jackpot`,
+              ? `${formatChipText(amount)} sent to the club promo wallet`
+              : `${formatChipText(amount)} sent to the main jackpot`,
           destination,
           amount: Number(amount),
           promoAfter: sent.promo_after,
