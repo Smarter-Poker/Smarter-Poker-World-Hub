@@ -609,3 +609,20 @@ test('public wrap explanation agrees with the rank enumeration', async () => {
     assert.deepEqual(wrap.options.filter(o => o.includes(total + ' total straight outs')), [wrap.options[wrap.correctIndex]]);
     assert.ok(wrap.explanation.includes(nuts + ' outs to the nut straight'));
 });
+
+test('preflop action questions distinguish overlapping seat names', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const check = context => answerClues(context + ', which seat acts first pre-flop?',
+        ['The small blind', 'The big blind', 'The button', 'Under the gun'], 3);
+    assert.ok(check('In Texas hold’em with blinds').includes('unspecified_table_size'));
+    assert.deepEqual(check('At a nine-handed table with no straddle'), []);
+});
+
+test('popularity needs a metric and MDF includes raises', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const check = q => answerClues(q, ['10%', '20%', '30%', '40%'], 1);
+    assert.ok(check('Which is the most popular?').includes('unqualified_superlative'));
+    assert.deepEqual(check('Which is the most popular by entries?'), []);
+    assert.ok(check('At MDF what fraction calls down?').includes('defense_not_call_frequency'));
+    assert.deepEqual(check('At MDF with no raises what fraction calls down?'), []);
+});
