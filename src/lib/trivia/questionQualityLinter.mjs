@@ -408,6 +408,24 @@ export function answerClues(prompt, options, index, explanation = '') {
         && !/no rais|cannot raise|never rais|only calls?|call[- ]or[- ]fold/i.test(question)) {
         issues.push('defense_not_call_frequency');
     }
+    // A unique unit or equation can identify the key without any poker reasoning.
+    for (const pattern of [/\d\s*%/, /\b[a-z]\s*\/\s*\([a-z]\s*[+-]\s*\d/i]) {
+        if (pattern.test(correct) && options.filter(o => pattern.test(o)).length === 1) {
+            issues.push('unique_answer_notation');
+            break;
+        }
+    }
+    if (/multiple chips/i.test(question) && /50\s*%/.test(question)
+        && !/denominations?|smallest chip|remov(?:e|ing)|chips? of|each worth|\d+\s*[x×]\s*\d+/i.test(question)) {
+        issues.push('unspecified_chip_breakdown');
+    }
+    if (/what hands should you (?:typically )?open[- ]raise/i.test(question)
+        && !/chart|range from|according to|solver/i.test(question)) {
+        issues.push('unspecified_opening_model');
+    }
+    if (options.some(o => /award double chips for folding/i.test(o))) {
+        issues.push('implausible_fold_reward');
+    }
     issues.push(...contextClues(question, options, index));
     issues.push(...omahaDefects(question, correct, explanation));
     const others = options.filter((_, i) => i !== index);
