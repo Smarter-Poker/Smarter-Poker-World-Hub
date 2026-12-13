@@ -476,9 +476,12 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
                 body: JSON.stringify({ id: notifId })
             });
-            // [Audit#2] Re-fetch on API failure instead of manual rollback
-            if (!resp.ok && mounted.current) {
-                console.warn('[Delete Notif] API error, syncing state from server');
+            const data = await resp.json().catch(() => null);
+            const deleteRefused = !resp.ok || data?.success === false || (typeof data?.deleted === 'number' && data.deleted === 0);
+            // [Audit#2] Re-fetch and notify user on API refusal instead of silent failure
+            if (deleteRefused && mounted.current) {
+                console.warn('[Delete Notif] API refused deletion, syncing state from server');
+                toast.error('Notification Could Not Be Dismissed. Please Try Again.');
                 fetchNotifications();
                 setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
                 // [Pass4-Fix] Trigger header re-fetch to restore badge count we decremented
@@ -487,6 +490,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 }
             }
         } catch (err) { console.warn('[App] Handled exception:', err?.message || err);
+            if (mounted.current) toast.error('Notification Could Not Be Dismissed. Please Try Again.');
             // [Pass4-Fix] Trigger header re-fetch to restore badge count we decremented
             if (wasUnread) {
                 broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });

@@ -187,3 +187,20 @@ test('TODO upgrades: poker notifications mark_all paginates past 100 rows with n
     assert.match(social, /data-testid="social-muted-manager-panel"/);
     assert.match(social, /if \(cancelled\) return;[\s\S]*?setNotifications/);
 });
+
+
+test('root-cause hardening: delete and mark-read refuse silent 0-row outcomes and HubNotificationsFeed surfaces delete refusals', () => {
+    const deleteApi = read('pages/api/notifications/delete.js');
+    assert.match(deleteApi, /Cache-Control['"],\s*['"]private, no-store['"]/);
+    assert.match(deleteApi, /if \(deletedCount === 0\)[\s\S]*?status\(404\)[\s\S]*?success:\s*false/);
+
+    const markReadApi = read('pages/api/notifications/mark-read.js');
+    assert.match(markReadApi, /batchRows[\s\S]*?\.select\('id'\)/);
+    assert.match(markReadApi, /singleRows[\s\S]*?\.select\('id'\)/);
+    assert.match(markReadApi, /allRows[\s\S]*?\.select\('id'\)/);
+    assert.match(markReadApi, /if \(updatedCount === 0\)[\s\S]*?status\(404\)[\s\S]*?success:\s*false/);
+
+    const feed = read('src/components/notifications/HubNotificationsFeed.jsx');
+    assert.match(feed, /typeof data\?\.deleted === 'number' && data\.deleted === 0/);
+    assert.match(feed, /toast\.error\('Notification Could Not Be Dismissed\. Please Try Again\.'\)/);
+});
