@@ -1670,7 +1670,8 @@ const nextConfig = {
           },
         ],
       },
-      // Club Commander member pass tokens and QR registration pre-fill links
+      // Club Commander member pass tokens, QR registration pre-fill links,
+      // counter iPad companion displays, and Apple/Google Wallet pass endpoints
       // carry private member/venue context and must never be indexed.
       {
         source: '/commander/pass/:path*',
@@ -1683,6 +1684,24 @@ const nextConfig = {
       },
       {
         source: '/commander/prefill',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      {
+        source: '/commander/desk-display',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      {
+        source: '/api/commander/public/member-pass-wallet',
         headers: [
           {
             key: 'X-Robots-Tag',
