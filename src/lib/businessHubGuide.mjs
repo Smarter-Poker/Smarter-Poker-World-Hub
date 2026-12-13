@@ -11,7 +11,7 @@ export const GUIDE_COPY = {
     title: 'Find Your Next Step', intro: 'Choose The Tool For Your Goal. Free To Play, For Adults 18+. Feature Access And Eligibility Are Shown In Each Official Flow.',
     comparison: 'Which Tool Should I Use?', goal: 'Your Goal', tool: 'Official Tool', next: 'Next Step',
     tools: [
-      ['training', 'training', 'Study Poker Decisions', 'GTO Training', 'Choose A Format And Practice A Scenario. Training Does Not Guarantee Results.'],
+      ['training', 'training', 'Study Poker Decisions', 'GTO Training', 'Choose A Game Marked Ready To Play. Games Under Review Are Unavailable. Training Does Not Guarantee Results.'],
       ['poker_near_me', 'poker_near_me', 'Find A Live Poker Room', 'Poker Near Me', 'Search By Location. Confirm Schedules, Seats And Entry Rules With The Venue.'],
       ['bankroll', 'bankroll', 'Track Your Sessions', 'Bankroll Manager', 'Sign In And Add Your Own Session Records. This Is A Ledger, Not A Bank Or Cash-Out Service.'],
       ['clubs', 'club_arena', 'Play With A Private Club', 'Poker Arena', 'Sign In And Follow Your Club Invitation Or Application. Club Approval And Game Availability Apply.'],
@@ -43,7 +43,7 @@ export const GUIDE_COPY = {
     title: 'Encuentra Tu Próximo Paso', intro: 'Elige La Herramienta Para Tu Objetivo. Juego Gratuito Para Mayores De 18 Años. Cada Flujo Oficial Indica Sus Requisitos De Acceso Y Elegibilidad.',
     comparison: '¿Qué Herramienta Debo Usar?', goal: 'Tu Objetivo', tool: 'Herramienta Oficial', next: 'Próximo Paso',
     tools: [
-      ['training', 'training', 'Estudiar Decisiones De Póker', 'GTO Training', 'Elige Un Formato Y Practica Un Escenario. El Entrenamiento No Garantiza Resultados.'],
+      ['training', 'training', 'Estudiar Decisiones De Póker', 'GTO Training', 'Elige Un Juego Disponible. Los Juegos En Revisión No Están Disponibles. El Entrenamiento No Garantiza Resultados.'],
       ['poker_near_me', 'poker_near_me', 'Encontrar Una Sala Presencial', 'Poker Near Me', 'Busca Por Ubicación. Confirma Horarios, Asientos Y Requisitos Con El Local.'],
       ['bankroll', 'bankroll', 'Registrar Tus Sesiones', 'Bankroll Manager', 'Inicia Sesión Y Añade Tus Propios Registros. Es Un Registro, No Un Banco Ni Un Servicio De Retiro.'],
       ['clubs', 'club_arena', 'Jugar En Un Club Privado', 'Poker Arena', 'Inicia Sesión Y Sigue La Invitación O Solicitud Del Club. Se Aplican Su Aprobación Y La Disponibilidad De Juegos.'],
