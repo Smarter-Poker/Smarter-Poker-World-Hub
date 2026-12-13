@@ -72,13 +72,13 @@ test('every loading directive names Club Commander on /commander pages', async (
   assert.ok(policies.some((p) => p.key === 'Content-Security-Policy'), 'an enforced policy applies');
   const seen = new Set();
   for (const { d } of policies) {
-    for (const name of ['script-src', 'style-src', 'font-src', 'img-src', 'connect-src']) {
+    for (const name of ['script-src', 'style-src', 'font-src', 'img-src', 'connect-src', 'media-src']) {
       if (!d.has(name)) continue;
       seen.add(name);
       assert.ok(allows(d.get(name), COMMANDER), `${name} must allow ${COMMANDER} for the proxied Commander pages`);
     }
   }
-  for (const name of ['script-src', 'style-src', 'font-src', 'img-src', 'connect-src']) {
+  for (const name of ['script-src', 'style-src', 'font-src', 'img-src', 'connect-src', 'media-src']) {
     assert.ok(seen.has(name), `${name} is declared for /commander pages`);
   }
 });
