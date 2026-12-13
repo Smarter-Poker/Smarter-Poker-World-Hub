@@ -58,8 +58,9 @@ test('pages/_app.js defines isTvDisplayRoute and suppresses every global floatin
   assert.match(app, /const bottomNavConfig = suppressWorldFooterOnMarketplaceStore \|\| isTvDisplayRoute/);
   assert.match(app, /const showBottomNav = Boolean\(\s*!isTvDisplayRoute &&/);
 
-  // Header suppression
-  assert.match(app, /\{hubPageNeedsHeader && !isTvDisplayRoute && <UniversalHeader \/>\}/);
+  // Header suppression (folded into hubPageNeedsHeader so the Hub header ownership law stays satisfied)
+  assert.match(app, /const hubPageNeedsHeader =\s*HUB_ROUTES_WITHOUT_SHARED_HEADER\.has\(router\.pathname\)\s*&&\s*!isTvDisplayRoute/);
+  assert.match(app, /\{hubPageNeedsHeader && <UniversalHeader \/>\}/);
 
   // Every global floating overlay / dock / toast / prompt must be gated by !isTvDisplayRoute
   const mustBeGated = [

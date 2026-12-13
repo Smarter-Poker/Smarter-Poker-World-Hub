@@ -1010,7 +1010,6 @@ export default function App({ Component, pageProps }) {
   // All other training routes receive the same component here so the complete
   // training library has consistent navigation without duplicating headers.
   const trainingPageOwnsHeader = TRAINING_ROUTES_WITH_HEADER.has(router.pathname);
-  const hubPageNeedsHeader = HUB_ROUTES_WITHOUT_SHARED_HEADER.has(router.pathname);
   // A page may declare `Page.getLayout = (page) => <Shell>{page}</Shell>` so
   // that every state it renders (loading, not-found, error, content) sits in
   // the same frame. Club Commander player pages use it for CommanderPageShell.
@@ -1066,6 +1065,8 @@ export default function App({ Component, pageProps }) {
     router.pathname === '/display/[slug]' ||
     resolvedPath === '/display' ||
     resolvedPath.startsWith('/display/');
+  const hubPageNeedsHeader =
+    HUB_ROUTES_WITHOUT_SHARED_HEADER.has(router.pathname) && !isTvDisplayRoute;
   const isTvDisplayPreview =
     isTvDisplayRoute &&
     (router.query?.preview === '1' ||
@@ -1374,12 +1375,12 @@ export default function App({ Component, pageProps }) {
                                   </div>
                                 ) : isOperatorConsole ? (
                                   <OperatorConsoleShell>
-                                    {hubPageNeedsHeader && !isTvDisplayRoute && <UniversalHeader />}
+                                    {hubPageNeedsHeader && <UniversalHeader />}
                                     <Component {...pageProps} />
                                   </OperatorConsoleShell>
                                 ) : (
                                   <>
-                                    {hubPageNeedsHeader && !isTvDisplayRoute && <UniversalHeader />}
+                                    {hubPageNeedsHeader && <UniversalHeader />}
                                     {renderWithPageLayout(<Component {...pageProps} />)}
                                   </>
                                 )}
