@@ -705,9 +705,9 @@ test('concept delivery refuses absent signatures, a different reviewed source an
   const problems = (change, source = reviewed) => conceptDeliveryProblems({ ...deal, ...change }, source, 1).join(' ');
   assert.match(conceptDeliveryProblems(null, reviewed, 1).join(' '), /missing signed concept/);
   assert.match(problems({ signedDelivery: false }), /missing signed concept/);
-  assert.match(problems({}, null), /reviewed Cooler Cage bank/);
-  assert.match(problems({}, { ...reviewed, id: 'another-question' }), /reviewed Cooler Cage bank/);
-  assert.match(problems({}, { ...reviewed, gameId: 'psy-004' }), /reviewed Cooler Cage bank/);
+  assert.match(problems({}, null), /reviewed concept bank/);
+  assert.match(problems({}, { ...reviewed, id: 'another-question' }), /reviewed concept bank/);
+  assert.match(problems({}, { ...reviewed, gameId: 'psy-004' }), /reviewed concept bank/);
   for (const changed of [
     { gameId: 'psy-004' }, { level: 2 }, { source: 'SOLVER' },
     { sourceClassification: 'SOLVER_EXACT' }, { solverEvidenceAvailable: true },
@@ -752,7 +752,7 @@ test('the concept screen refuses fabricated hand presentation and solver claims'
     assert.match(conceptQuestionProblems({ ...facts, text: facts.text + ' ' + claim }, deal, reviewed).join(' '), /solver claim/, claim);
   }
   for (const changed of [{ gameId: 'psy-004' }, { kind: 'recorded-hand' }]) {
-    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /not a standalone Cooler Cage/);
+    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /not a standalone reviewed/);
   }
 });
 
@@ -894,7 +894,7 @@ test('concept acknowledgments refuse changed verdicts, explanations and solver o
   assert.ok(conceptAnswerProblems(payload, null, reviewed).length > 0);
 });
 
-test('concept-only dispatch reuses the service account and selects exactly the dedicated live test', () => {
+test('concept-only dispatch reuses the service account and selects exactly both reviewed concept tests', () => {
   const workflow = read('.github/workflows/e2e-tests.yml');
   const config = read('playwright.training-pushfold-live.config.ts');
   const job = workflow.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
@@ -902,7 +902,7 @@ test('concept-only dispatch reuses the service account and selects exactly the d
   assert.match(job, /TRAINING_CONCEPTS_ONLY: \$\{\{ inputs\.training_concepts_only && '1' \|\| '0' \}\}/);
   assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
-  assert.match(config, /const conceptTitle = \/psy-003: reviewed Cooler Cage concepts save one answer and advance once\$\//);
+  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control) concepts save one answer and advance once$/'));
   assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
@@ -932,7 +932,9 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(concept, /conceptQuestionProblems\(nextQuestion, nextDeal, reviewed\.get\(nextDeal\.questionId\), 2\)/);
   assert.match(concept, /conceptAnswerProblems\(payload, submission, source\)/);
   assert.match(concept, /toBe\(20\)/);
-  assert.match(concept, /toEqual\(\[\.\.\.reviewed\.keys\(\)\]\.sort\(\)\)/);
+  assert.ok(concept.includes('[...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId)'));
+  assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-001')"));
+  assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-003')"));
   assert.match(concept, /toBe\(source\.correctAnswer\)/);
   assert.match(concept, /exactBinding: true/);
   assert.match(concept, /toContainText\('Question 2\/20'\)/);
@@ -943,7 +945,7 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(concept, /process\.env\.TEST_USER_EMAIL \|\| ''/);
   assert.match(concept, /!\s*aliases\.some/);
   assert.match(concept, /receipt\.designatedIdentity = true/);
-  assert.match(concept, /writeReceipt\('cooler-cage-concepts'/);
+  assert.ok(concept.includes('writeReceipt(`${slug}-concepts`'));
   assert.equal((concept.match(/\.click\(\)/g) || []).length, 3, 'only optional Start, one answer, and one Next');
   for (const selector of ['data-training-ui="psychology-scenario"', 'data-training-answer-option="true"',
     'data-training-scenario-context="true"', 'data-training-question-kind', 'data-training-option-id',

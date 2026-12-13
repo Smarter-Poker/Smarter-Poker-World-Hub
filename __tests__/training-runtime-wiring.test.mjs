@@ -955,7 +955,7 @@ test('training hub keeps its signed-out primary action live and uses canonical l
   assert.doesNotMatch(surface, /pathname: '\/login'|query: \{ next: '\/hub\/training' \}/);
   assert.match(header, /onClick=\{\(\) => onPlayGame\(primaryGame/);
   assert.match(hub, /onPlayGame=\{playGame\}/);
-  assert.match(hub, /const heroGame = jarvisPick \|\| TRAINING_LIBRARY\[0\]/);
+  assert.match(hub, /const heroGame = canStartTrainingGame\(jarvisPick\) \? jarvisPick : TRAINING_LIBRARY\.find\(canStartTrainingGame\)/);
   const arena = fs.readFileSync(path.join(ROOT, 'pages/hub/training/arena/[gameId].js'), 'utf8');
   assert.match(hub, /pathname: '\/hub\/training\/arena\/\[gameId\]'/);
   assert.match(arena, /router\.replace\(`\/auth\/login\?redirect=\$\{encodeURIComponent\(router\.asPath\)\}`\)/);

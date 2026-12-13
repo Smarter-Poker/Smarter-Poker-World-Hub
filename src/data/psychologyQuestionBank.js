@@ -44,408 +44,395 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-001': [
         {
-            q: 'What is the most effective FIRST response the moment you notice anger rising mid-session?',
-            s: 'You just lost a 200BB pot when a short stack jammed 72o into your aces and rivered trips. Your next hand is being dealt and you feel heat in your chest.',
-            o: [
-                'Take a deep breath, name the emotion',
-                'Tighten up to only premium hands until the feeling passes on its own',
-                'Play the next few hands faster to get past the bad memory quickly',
-                'Move up one stake to rebuild confidence against a more predictable player pool',
+            "q": "Which First Step Follows Your Reset Routine?",
+            "s": "You Notice Anger After Losing A Pot. Your Routine Starts With One Deliberate Breath And A Word For What You Feel.",
+            "o": [
+                "Take A Slow Breath And Name The Feeling",
+                "Restrict Your Next Few Hands To Premium Pairs",
+                "Play Faster To Get Past The Lost Pot",
+                "Change Stakes To Try To Restore Confidence"
             ],
-            c: 0,
-            e: 'Recognizing and labeling the emotion interrupts the automatic tilt spiral, and a rehearsed reset routine (breath, posture, strategic reminder) restores logical control. Tightening up is a passive band-aid that does not address the emotion, and speeding up or moving up stakes lets tilt drive your decisions.',
-            d: 1,
-            m: { tiltLevel: 'High', emotionalState: 'Angry', triggerType: 'Bad Beat' },
+            "c": 0,
+            "e": "Your Routine Begins With Recognizing Your Reaction. Changing Speed, Stakes Or Starting Hands Skips That Step. Check Whether You Are Ready To Continue Before Playing Again.",
+            "d": 1
         },
         {
-            q: 'According to the injecting-logic approach to tilt, why does simply "trying to stay calm" usually fail?',
-            s: 'A student keeps telling himself "just do not tilt" before sessions, yet still blows up whenever he takes two bad beats in a row.',
-            o: [
-                'Because emotional control depends more on temperament than on rehearsed responses',
-                'Because under emotional pressure the brain reverts to trained habits',
-                'Because tilt can only be removed by winning sessions that restore confidence',
-                'Because leaving after the first bad beat prevents the emotional response from taking hold',
+            "q": "What Is Missing From This Reset Plan?",
+            "s": "Your Note Says To Stay Calm After Losing Two Pots In A Row. A Practice Partner Wants To Rehearse The Plan With You.",
+            "o": [
+                "A Specific Action To Practice When The Trigger Occurs",
+                "A Prediction Of The Size Of The Next Lost Pot",
+                "A Minimum Number Of Wins To Restore Confidence",
+                "A List Of Hands That Would Have Won Both Pots"
             ],
-            c: 1,
-            e: 'When emotion spikes, higher reasoning degrades and you fall back on whatever responses are actually trained. Vague intentions are not trained habits; rehearsed, specific logic statements ("variance is the price of my edge") are available under pressure because they were practiced in advance.',
-            d: 3,
+            "c": 0,
+            "e": "The Trigger Is Clear But The Response Is Vague. An Action Such As Marking The Hand And Checking Your Focus Gives You Something Concrete To Rehearse.",
+            "d": 1
         },
         {
-            q: 'Which of these is the clearest EARLY warning sign of tilt, before your play visibly degrades?',
-            s: 'You want to build a personal tilt profile so you can intervene before losing a big pot to emotion.',
-            o: [
-                'Your win rate over the last 10,000 hands has dropped',
-                'You start feeling physical cues',
-                'You lose three buy-ins in one session',
-                'Opponents begin raising you more often',
+            "q": "Which Cue Appeared Before The First Missed Decision Check?",
+            "s": "Your Notes Show A Tight Grip On The Chips At 8 PM, A Skipped Pot Count At 8:05 PM, A Rushed Call At 8:10 PM And An Argument At 8:15 PM.",
+            "o": [
+                "The Change In Your Grip On The Chips",
+                "The First Time You Skipped Counting The Pot",
+                "The Call You Made In A Hurry",
+                "The Argument That Followed The Hand"
             ],
-            c: 1,
-            e: 'Tilt begins in the body and in self-talk before it appears in your decisions. Mapping your personal early signals lets you intervene at the cheapest point, long before results or stack sizes reveal the damage.',
-            d: 2,
-            m: { tiltLevel: 'Low', emotionalState: 'Tense', triggerType: 'Accumulated Frustration' },
+            "c": 0,
+            "e": "In This Record The Grip Changed Five Minutes Before The First Skipped Check. You Can Use It As A Personal Reminder Without Assuming The Same Cue Has The Same Meaning For Other Players.",
+            "d": 1
         },
         {
-            q: 'You catch yourself wanting to punish a specific opponent who sucked out on you. Which tilt type is this, and what is the correct counter?',
-            s: 'A recreational player check-raised your flop bet with a gutshot and hit. You now want to 3-bet him every single hand.',
-            o: [
-                'Entitlement tilt; counter it by moving to a different table',
-                'Injustice tilt; counter it by showing him your folds',
-                'Revenge tilt; choose the highest-EV action against his range',
-                'Desperation tilt; counter it by doubling your buy-in to intimidate him',
+            "q": "Which Thought Shows A Revenge Motive?",
+            "s": "A Player Who Just Beat You Joins Another Table. You Are Trying To Identify Why You Want To Follow.",
+            "o": [
+                "I Want That Player To Feel The Loss I Felt",
+                "I Want A Table With More Seats Available",
+                "I Want To Practice Playing With Deeper Stacks",
+                "I Want A Game That Fits My Planned Schedule"
             ],
-            c: 2,
-            e: 'Wanting to target a specific player for personal payback is revenge tilt, and it destroys EV because your decisions optimize for punishment instead of profit. The counter is to depersonalize the situation: he is simply a range making mistakes you can exploit with disciplined, standard play.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Vengeful', triggerType: 'Suckout' },
+            "c": 0,
+            "e": "The Wish To Make A Specific Opponent Suffer Describes Retaliation. If You Notice That Motive, Pause And Reconsider Why You Want To Play Before Choosing A Table.",
+            "d": 1
         },
         {
-            q: 'What is the primary purpose of a written stop-loss rule in tilt management?',
-            s: 'You are deciding whether to add "quit after losing 3 buy-ins" to your session rules.',
-            o: [
-                'It keeps the player from feeling the loss because the maximum amount is known in advance',
-                'Precommit the quit decision while judgment is clear',
-                'It signals to opponents that you are disciplined',
-                'It reduces the rake you pay in losing sessions',
+            "q": "What Does The Written Limit Decide?",
+            "s": "You Decide Before Playing To End The Session At A Net Loss Of 100 Chips. You Have Reached That Loss And Still Feel Upset.",
+            "o": [
+                "When To Stop Under Your Existing Plan",
+                "How Strongly You Will React To A Loss",
+                "Which Earlier Call Caused The Session Loss",
+                "When You Will Recover The Lost Chips"
             ],
-            c: 1,
-            e: 'When you are stuck and emotional, you are the worst-qualified version of yourself to judge whether you should keep playing. A pre-committed stop-loss makes the decision in advance, while you are rational, so tilt never gets a vote.',
-            d: 2,
+            "c": 0,
+            "e": "The Rule Sets A Stopping Point. It Cannot Determine Your Feelings, Diagnose A Past Decision Or Predict Future Results. The Amount Is Specific To This Example.",
+            "d": 1
         },
         {
-            q: 'Which statement about tilt accumulation across sessions is accurate?',
-            s: 'A player claims he "never carries anything over" even though he ended yesterday furious after a downswing and skipped his usual wind-down routine.',
-            o: [
-                'Emotion resets automatically after a night of sleep, so carryover is a myth',
-                'Unprocessed frustration lowers the future tilt threshold',
-                'Carryover tilt only affects live players, not online players',
-                'Accumulated tilt is beneficial because it keeps you alert',
+            "q": "Which Check Applies At The Start Of This Session?",
+            "s": "You Ended Yesterday's Session Distracted. Today You Plan To Start Only If You Can Follow A Practice Hand And Recall The Action.",
+            "o": [
+                "Replay A Practice Hand And Reconstruct The Betting",
+                "Use Yesterday's Final Result As The Readiness Test",
+                "Use The Hours Since Your Last Session As Proof",
+                "Check Whether The Previous Opponent Is Still Playing"
             ],
-            c: 1,
-            e: 'Tendler describes accumulated emotion as water rising behind a dam: each unprocessed frustration raises the baseline, so a smaller trigger causes tomorrow\'s blowup. Deliberate post-session review and emotional processing drain the reservoir and restore a normal tilt threshold.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Frustrated', triggerType: 'Carryover' },
+            "c": 0,
+            "e": "Your Starting Condition Is About Following The Action Today. A Practice Hand Tests That Condition Directly. Time Elapsed And The Previous Result Do Not Measure It.",
+            "d": 2
         },
         {
-            q: 'During a session you notice you have started open-raising hands you would normally fold, "to get unstuck." What is the correct classification and response?',
-            s: 'You are down two buy-ins with 40 minutes left in your planned session and your VPIP has crept from 24 to 38.',
-            o: [
-                'This is a creative adjustment; keep the wider range since your image is loose anyway',
-                'Desperation tilt; restore standard ranges immediately or quit',
-                'This is table-image leveraging; it is fine if you win the next pot',
-                'This is standard variance; changing ranges is irrelevant to results',
+            "q": "Which Note Identifies Both The Change And Its Motive?",
+            "s": "You Record Three Opens Outside Your Planned Range. Your Note At The Time Says You Wanted To Get Even Before Leaving.",
+            "o": [
+                "I Opened Outside My Range To Chase The Session Loss",
+                "I Opened Outside My Range Because The Table Got Tighter",
+                "I Used Larger Sizes To Discourage Three-Bets",
+                "I Played Fewer Hands To Protect My Remaining Chips"
             ],
-            c: 1,
-            e: 'Loosening your ranges specifically to recover losses is desperation or "get even" tilt, one of the most expensive tilt patterns because it compounds losses with bad fundamentals. The only two acceptable responses are an immediate return to your proven strategy or quitting the session.',
-            d: 3,
-            m: { tiltLevel: 'High', emotionalState: 'Desperate', triggerType: 'Being Stuck' },
+            "c": 0,
+            "e": "The Record Identifies Opens Outside Your Range And A Wish To Recover Losses. A Shift In Table Conditions Or Bet Sizing Is Not Documented. Review The Decisions Separately Before Judging Their Value.",
+            "d": 2
         },
         {
-            q: 'Why is a between-hands breathing routine (for example, one slow exhale after every showdown loss) effective against tilt?',
-            s: 'A coach assigns a player a physical routine to run after every lost pot, win or lose the session.',
-            o: [
-                'Slow exhalation activates the parasympathetic nervous system, lowering arousal',
-                'It wastes time so opponents get bored and play worse',
-                'It shifts attention away from the lost pot long enough for the next hand to begin',
-                'It signals confidence, which makes opponents fold more often',
+            "q": "How Can You Check Whether You Used The Pause?",
+            "s": "Your Goal Is To Count To Three Before Each Practice Decision After A Marked Loss. You Want To Track Whether You Followed Through.",
+            "o": [
+                "Log Each Eligible Decision And Whether You Paused",
+                "Count How Often Your Next Hand Won The Pot",
+                "Measure The Average Size Of The Next Pot",
+                "Rate How Calm You Felt At The End Of The Day"
             ],
-            c: 0,
-            e: 'Tilt is a physiological arousal state as much as a mental one; controlled slow breathing directly downregulates the stress response. Running the routine after every lost pot, not just big ones, keeps arousal from stacking up across the session.',
-            d: 3,
+            "c": 0,
+            "e": "Track The Behavior You Planned To Practice. A Win, A Smaller Pot Or A Calm Evening Does Not Establish Whether You Paused At Each Decision.",
+            "d": 2
         },
         {
-            q: 'What distinguishes entitlement tilt from other tilt types?',
-            s: 'A strong regular fumes: "I am clearly the best player at this table, I DESERVE to win tonight," after losing several pots to weaker players.',
-            o: [
-                'It comes from believing skill should exempt you from short-term variance',
-                'It only occurs when playing above your bankroll',
-                'It is triggered primarily by slow play from opponents',
-                'It is the healthiest tilt type because it reflects real skill',
+            "q": "Which Thought Treats Study As A Claim On This Pot?",
+            "s": "A Player Has Studied For Weeks And Feels Frustrated After Being Outdrawn. You Are Looking For A Belief That Effort Entitles Someone To Win.",
+            "o": [
+                "I Studied Harder So This Pot Should Be Mine",
+                "I Studied This Spot And Want To Check My Notes",
+                "I Feel Frustrated Even After All That Practice",
+                "I Want To Practice This Decision Again Tomorrow"
             ],
-            c: 0,
-            e: 'Entitlement tilt stems from the false belief that being better means you should win now, when in reality skill only shifts long-run probabilities. The correction is internalizing that worse players must win often enough to keep playing; their bad calls are the source of your income, not an injustice.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Indignant', triggerType: 'Losing To Weaker Players' },
+            "c": 0,
+            "e": "Effort Can Be Part Of Preparation. It Does Not Determine The Runout. Feeling Frustrated Or Wanting To Study Again Does Not By Itself Express Entitlement.",
+            "d": 1
         },
         // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
         {
-            q: 'What is the practical difference between tilt and simple frustration at the table?',
-            s: 'You feel annoyed after losing a medium pot, but your next three decisions are exactly what your strategy calls for.',
-            o: [
-                'There is no difference, because any negative emotion at the table is tilt and should be treated as an emergency that ends the session',
-                'Tilt is frustration that has started to change your decisions',
-                'Frustration is worse than tilt because it lasts longer and cannot be trained away',
-                'Tilt only refers to anger, while frustration covers every other emotion a player can feel during a session',
+            "q": "Which Entry Shows A Decision Process Changed?",
+            "s": "Your Tilt Log Uses Two Columns, Feelings And Changes In How You Play. You Need An Entry For The Second Column.",
+            "o": [
+                "I Skipped My Usual Check Of The Effective Stack",
+                "I Felt Disappointed When The River Arrived",
+                "I Was Annoyed By How Long The Hand Took",
+                "I Felt Nervous About Meeting My Study Partner"
             ],
-            c: 1,
-            e: 'Emotion by itself is not the problem; the problem starts when emotion begins steering decisions. Noticing frustration while still executing your strategy is a sign of a working mental game, and treating every feeling as an emergency would make the game unplayable.',
-            d: 1,
-            m: { tiltLevel: 'Low', emotionalState: 'Frustrated', triggerType: 'Medium Loss' },
+            "c": 0,
+            "e": "Skipping A Check Is A Change In Behavior. The Other Entries Describe Feelings. Record Both When Relevant Without Assuming One Caused The Other.",
+            "d": 1
         },
         {
-            q: 'Which description best captures revenge tilt?',
-            s: 'A specific opponent has cracked your big hands twice tonight and you notice you are now playing every pot he enters.',
-            o: [
-                'Playing tighter than usual against one opponent because you no longer trust your reads on him after he has beaten you twice',
-                'A fixation on beating one particular player',
-                'A general loss of energy after a run of bad results against the whole table',
-                'The habit of berating an opponent verbally without changing the way you play against him',
+            "q": "Which Question Tests Whether Identity Is Driving Your Choice?",
+            "s": "You Want To Call A Bet After Losing A Pot To The Same Opponent. You Want To Isolate Your Urge To Settle A Score While Holding All Strategic Reads Fixed.",
+            "o": [
+                "Would I Choose This Against An Identical Unnamed Opponent?",
+                "Would I Choose This If The Bet Were Much Smaller?",
+                "Would I Choose This If I Held A Stronger Hand?",
+                "Would I Choose This With Another Player Still To Act?"
             ],
-            c: 1,
-            e: 'Revenge tilt narrows the whole game down to one person, and the desire to beat that person replaces the desire to make good decisions. The cure is to notice the fixation and return to evaluating each pot on its own merits, regardless of who is in it.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Vengeful', triggerType: 'Repeated Losses To One Opponent' },
+            "c": 0,
+            "e": "Keep The Cards, Price, Action And Opponent Tendencies Fixed. Changing Just The Personal Identity Can Help You Examine A Grudge. Changing The Bet Or The Cards Tests A Different Question.",
+            "d": 3
         },
         {
-            q: 'How does injustice tilt typically express itself in a player\'s thinking?',
-            s: 'After losing a flip, a player says: "This always happens to me, other people never lose these."',
-            o: [
-                'As a calm recognition that variance affects every player equally over a large enough sample of hands',
-                'As a belief that the outcomes are personally unfair',
-                'As an urge to move up in stakes immediately to recover the money that was lost',
-                'As a sudden interest in studying the mathematics of the specific hand that was lost',
+            "q": "Which Statement Adds An Unsupported Claim About Fairness?",
+            "s": "Your Log Shows Three Consecutive Hands You Lost To The Same Opponent. It Contains No Information About The Shuffle.",
+            "o": [
+                "The Cards Were Arranged To Punish Me",
+                "My Opponent Won All Three Recorded Hands",
+                "I Lost Three Consecutive Hands In This Log",
+                "I Need More Evidence To Evaluate The Deal"
             ],
-            c: 1,
-            e: 'Injustice tilt is built on a false comparison: the belief that your bad luck is special. Reframing losses as ordinary outcomes of known probabilities removes the sense of violation, and tracking your all-in equity over time shows how ordinary your results really are.',
-            d: 2,
-            m: { tiltLevel: 'Medium', emotionalState: 'Resentful', triggerType: 'Lost Flip' },
+            "c": 0,
+            "e": "The Log Shows The Results. It Does Not Establish Deliberate Targeting. A Concern About The Deal Requires Evidence Beyond A Short Sequence Of Losses.",
+            "d": 1
         },
         {
-            q: 'What is the most useful thing to write down immediately after a tilted session?',
-            s: 'You blew two buy-ins after a bad beat and want to make sure you learn something from tonight.',
-            o: [
-                'A detailed account of how unlucky the specific hands were so you can show them to friends later',
-                'The trigger, the first warning sign you noticed, and the first decision that changed',
-                'A list of the opponents who benefited from your mistakes and how much each of them won',
-                'A commitment to end the session whenever you notice any anger',
+            "q": "Which Entry Gives You A Sequence You Can Reconstruct?",
+            "s": "You Want Tomorrow's Review To Capture A Trigger, Your Reaction And The Next Action You Took, In That Order.",
+            "o": [
+                "Lost A Pot, Felt Angry, Then Skipped My Checklist",
+                "Lost A Pot, Lost Another, Then Finished Down",
+                "Felt Angry, Frustrated And Tired At The Table",
+                "Skipped A Check, Rushed A Bet And Missed A Raise"
             ],
-            c: 1,
-            e: 'The trigger, the earliest warning sign, and the first affected decision are the three facts that let you intervene earlier next time. Bad beat narratives and blanket promises change nothing, and a list of who benefited only feeds the resentment that caused the problem.',
-            d: 2,
+            "c": 0,
+            "e": "The Selected Note Connects A Specific Event, A Feeling And A Behavior In Time. This Gives You A Sequence To Examine Without Assuming That One Event Caused The Next.",
+            "d": 2
         },
         {
-            q: 'Why does tilt tend to make a player call more often rather than fold more often?',
-            s: 'A coach reviewing your tilted sessions notices that almost every extra mistake was a call you would normally not make.',
-            o: [
-                'Because tilted players become more disciplined about folding and only make mistakes in the largest pots',
-                'Because emotional arousal raises the desire to see outcomes now, and calling keeps you in the hand',
-                'Because folding is physically harder to do when your hands are shaking',
-                'Because opponents bet more often against tilted players, which forces more calling decisions',
+            "q": "What Does This Record Say About Your Calling Rate?",
+            "s": "In A Practice Drill You Called 6 Of 20 Decisions Before A Distraction And 4 Of 10 Afterward. Compare The Observed Rates.",
+            "o": [
+                "It Rose From 30% To 40%",
+                "It Fell From 60% To 40%",
+                "It Fell From 30% To 20%",
+                "It Rose From 30% To 44%"
             ],
-            c: 1,
-            e: 'Tilt creates urgency: the emotional brain wants resolution and a chance to win the money back, and calling delivers both. Understanding this pattern lets you install a specific check on marginal calls whenever you know you are emotionally activated.',
-            d: 3,
+            "c": 0,
+            "e": "Divide Calls By Decisions In Each Period. Six Divided By Twenty Is 30% And Four Divided By Ten Is 40%. The Change Alone Cannot Establish A Cause Or Whether Those Calls Were Correct.",
+            "d": 3
         },
         {
-            q: 'What is the role of a "strategic reminder" in the reset routine between hands?',
-            s: 'Your coach asks you to write one sentence you will read to yourself after every significant loss.',
-            o: [
-                'To distract you from the loss by focusing on something unrelated to poker until the emotion fades',
-                'To reconnect your attention to the long-run logic of the game before the next decision',
-                'To remind you of how much money you have lost tonight so you play more carefully',
-                'To provide a script you can repeat aloud to opponents so they know you are not tilted',
+            "q": "Which Reminder Restores The Step You Missed?",
+            "s": "During A Frustrating Drill You Checked Your Cards And Position But Kept Acting Before Counting The Pot. You Want A Short Reminder For That Specific Omission.",
+            "o": [
+                "Count The Pot Before Choosing An Action",
+                "Identify Your Seat Before Looking At The Cards",
+                "Recall The Last Showdown Before Betting",
+                "Review The Opponent's Name Before Acting"
             ],
-            c: 1,
-            e: 'The reminder is a bridge back to logic: a short statement such as "each decision is a bet on the long run" reorients thinking before the next hand starts. Distraction just delays the emotion, and focusing on the loss amount pulls attention toward exactly the wrong thing.',
-            d: 2,
+            "c": 0,
+            "e": "The Missing Step Was Counting The Pot. A Useful Reminder Names That Step And When To Take It. The Reminder Does Not Prescribe An Action Or A Bet Size.",
+            "d": 1
         },
         {
-            q: 'A player never blows up but plays visibly worse for an hour after any big loss. What kind of tilt is this?',
-            s: 'You notice a friend goes quiet and starts limping and checking after every lost pot over 100 big blinds.',
-            o: [
-                'It is not tilt at all, because tilt requires visible anger and reckless aggression at the table',
-                'Passive tilt, where the reaction shows up as fear and shutdown',
-                'Winner\'s tilt, because the player is trying to protect the chips he still has left in front of him',
-                'Entitlement tilt, because the player believes he deserves to win back the money he lost',
+            "q": "Which Evidence Would Reveal A Change In Quiet Play?",
+            "s": "You Remain Silent At The Table Even When Upset. Your Study Partner Wants To Check Whether You Skip More Decision Steps After A Loss.",
+            "o": [
+                "Compare Checklist Omissions Per Decision Before And After Losses",
+                "Count The Number Of Outbursts During Losing Sessions",
+                "Compare The Number Of Hands Won By Quiet Players",
+                "Track The Number Of Words You Use After Each Pot"
             ],
-            c: 1,
-            e: 'Tilt does not have to look like rage. A withdrawn, fearful, passive reaction to losing is just as costly and often harder to detect because it looks like caution. Naming it as tilt is what lets the player apply the same reset tools he would use for anger.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Withdrawn', triggerType: 'Big Loss' },
+            "c": 0,
+            "e": "Count Missed Steps Relative To The Number Of Decisions In Each Period. Speech And Pot Results Do Not Measure Whether You Used Your Checklist.",
+            "d": 2
         },
         {
-            q: 'What is the strongest argument for leaving a session when your tilt reaches a level you have defined in advance?',
-            s: 'Your written plan says you quit at tilt level eight out of ten, and you have just rated yourself an eight.',
-            o: [
-                'Because reaching the limit means the current downswing is statistically likely to continue',
-                'Because you made the rule while thinking clearly, and the tilted version of you cannot overrule it',
-                'Because leaving punishes the opponents who took your chips by denying them more action',
-                'Because tilt is contagious and staying would tilt the other players at the table',
+            "q": "At Which Rating Does This Stop Rule First Apply?",
+            "s": "Your Plan Says To End The Session When Your Own Frustration Rating Reaches 7 Out Of 10 Or More. Your Recorded Ratings In Order Are 3, 6, 7 And 8.",
+            "o": [
+                "At The First Rating Of 7",
+                "At The First Rating Of 6",
+                "At The First Rating Of 8",
+                "At The Second Rating Above 7"
             ],
-            c: 1,
-            e: 'A pre-committed rule exists precisely because judgment is compromised in the moment it is needed. Honouring it is the whole point; renegotiating it while tilted defeats the purpose of having written it down in the first place.',
-            d: 2,
+            "c": 0,
+            "e": "The Rule Includes 7. A Rating Of 6 Is Below The Threshold And Waiting For 8 Would Delay The Planned Stop. This Is A Personal Rule For This Exercise.",
+            "d": 1
         },
         {
-            q: 'Which statement about tilt and physical state is accurate?',
-            s: 'You tilted badly last night after playing eight hours on four hours of sleep and skipping dinner.',
-            o: [
-                'Physical state has no bearing on tilt because tilt is purely a matter of mental discipline and character',
-                'Fatigue, hunger, and dehydration lower the threshold at which emotion overrides logic',
-                'Being tired actually reduces tilt because a fatigued player does not have the energy to get angry',
-                'Physical preparation matters only for live tournaments and has no effect in online cash sessions',
+            "q": "Which Factor Changed Alongside Your Frustration?",
+            "s": "During The First Half Of Practice You Played One Table And Felt Calm. During The Second Half You Played Three Tables And Felt Frustrated. Errors Increased.",
+            "o": [
+                "The Number Of Tables Also Increased",
+                "The Stakes Also Increased During Practice",
+                "The Opponents Also Became More Aggressive",
+                "The Planned Session Length Also Doubled"
             ],
-            c: 1,
-            e: 'Self-regulation is a physical process that depends on the body having resources. Poor sleep and no food do not cause tilt directly, but they remove the buffer that normally keeps a bad beat from turning into bad decisions.',
-            d: 1,
+            "c": 0,
+            "e": "The Table Count Changed At The Same Time As Your Mood. The Record Does Not Isolate The Effect Of Either Change On Your Errors.",
+            "d": 2
         },
         {
-            q: 'How should you respond when you notice the thought "I need to get even before I quit"?',
-            s: 'You are stuck two buy-ins with fifteen minutes left in your planned session and the urge to keep playing is strong.',
-            o: [
-                'Extend the session until you are back to even, because leaving while losing reinforces a losing habit',
-                'Recognize the thought as a tilt symptom and keep to the plan',
-                'Move up one stake for the final fifteen minutes so a single pot can restore the balance',
-                'Play only premium hands for the rest of the session so you can leave without risk',
+            "q": "Which Decision Keeps The Time Limit Intact?",
+            "s": "You Set A Firm End Time Of 9 PM. The Last Hand Has Finished At 9 PM And You Are Down 40 Chips. You Want To Keep Playing Until You Break Even.",
+            "o": [
+                "End The Session At The Planned Time",
+                "Extend Play Until You Recover Half The Loss",
+                "Add A Short Session At A Different Table",
+                "Play One More Orbit Before Deciding Again"
             ],
-            c: 1,
-            e: 'The need to get even is one of the clearest tilt signals because it ties the decision to quit to a number rather than to the quality of the game or your play. Recognizing it as a symptom lets you follow the plan you made with a clear head.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Desperate', triggerType: 'Stuck Session' },
+            "c": 0,
+            "e": "The Agreed End Time Has Arrived And No Hand Is In Progress. Extending Play To Recover Chips Or Changing Tables Would Override The Same Limit.",
+            "d": 1
         },
         {
-            q: 'What does it mean to build a tilt profile, and why is it valuable?',
-            s: 'Your coach asks you to spend two weeks documenting every emotional spike at the table.',
-            o: [
-                'A tilt profile is a list of opponents who tilt you, and it lets you avoid playing at their tables',
-                'A written map of your triggers, early signs, thoughts, and typical mistakes that lets you intervene early',
-                'A tilt profile is a rating from one to ten of how badly you tilt, and it lets you compare yourself with other players',
-                'A tilt profile is a summary of your biggest losing sessions, and it lets you calculate how much tilt has cost you',
+            "q": "What Would Turn This Pattern Into A Personal Warning Sign?",
+            "s": "On Four Occasions You Started Complaining About Luck Just Before Skipping Your Usual Range Review. You Want A Cue You Can Notice Before The Next Omission.",
+            "o": [
+                "Use The First Complaint As A Reminder To Check Your Process",
+                "Wait For The Final Session Total Before Checking Your Process",
+                "Use A Missed Range Review To Predict The Previous Complaint",
+                "Wait Until You Have Counted Every Mistake After The Session"
             ],
-            c: 1,
-            e: 'Knowing your own pattern is what turns tilt control from guesswork into a procedure. When you can recognize the first sign from your own documented history, you can apply your reset before the damage reaches your decisions.',
-            d: 3,
+            "c": 0,
+            "e": "The Complaint Appeared Before Each Recorded Omission. It Can Serve As A Cue To Test In Future Practice. The Four Observations Do Not Prove That Complaining Caused A Mistake.",
+            "d": 2
         },
         {
-            q: 'Why is "I played well, I just ran bad" a dangerous conclusion to reach automatically after every losing session?',
-            s: 'A player has written this exact sentence in his session notes for the last nine losing sessions in a row.',
-            o: [
-                'Because nine losing sessions are enough to treat bad variance as an unlikely explanation',
-                'Because the sentence prevents honest review, and tilt mistakes hide behind a variance story',
-                'Because saying it out loud invites more bad luck according to most experienced players',
-                'Because repeated losing sessions are stronger evidence about strategy than individual hand review',
+            "q": "What Is Still Unknown After Checking Your Results?",
+            "s": "Your Session Ended Down 50 Chips. You Remember An Unlucky River But Have Not Examined Your Earlier Decisions.",
+            "o": [
+                "Whether Your Earlier Decisions Were Sound",
+                "Whether Your Session Ended With A Net Loss",
+                "Whether You Remember A Difficult River",
+                "Whether The Session Cost You 50 Chips"
             ],
-            c: 1,
-            e: 'Variance is real, but it is also the perfect hiding place for tilt mistakes. Honest review means checking each losing session for decisions that changed under emotion before crediting the result to luck.',
-            d: 3,
+            "c": 0,
+            "e": "The Net Result And Your Memory Of A River Are Given. Evaluating Earlier Decisions Requires Their Own Context, Including The Choices Available At The Time.",
+            "d": 1
         },
         {
-            q: 'What is the most effective way to use a break when you feel tilt building but have not yet made a mistake?',
-            s: 'You sense irritation growing after two coolers, and your play is still fine for the moment.',
-            o: [
-                'Skip the break because taking one would admit weakness to the other players at the table',
-                'Take a short physical break with deliberate breathing and return once you can describe your state calmly',
-                'Take a break only after the first clear mistake so that the break has a concrete reason behind it',
-                'Use the break to review the hands that upset you in detail so the anger can be fully processed',
+            "q": "Which Exercise Tests Your Readiness To Resume This Drill?",
+            "s": "You Paused Because You Kept Losing Track Of The Pot. Your Practice Plan Requires Two Correct Pot Counts In A Row Before Resuming.",
+            "o": [
+                "Reconstruct Two Test Pots And Check Both Totals",
+                "Wait Five Minutes Without Checking A Pot",
+                "Recall How Many Chips You Lost In The Session",
+                "Check Your Account Balance Twice Before Returning"
             ],
-            c: 1,
-            e: 'The cheapest intervention is the earliest one. A short break with physical movement and deliberate breathing lowers arousal, and the test of readiness is whether you can describe your emotional state in a calm sentence. Reliving the hands during the break usually raises arousal rather than lowering it.',
-            d: 2,
+            "c": 0,
+            "e": "The Plan Requires Two Consecutive Correct Counts. Rebuild Each Test Pot And Compare It With The Answer Key. A Delay Or An Account Check Does Not Test The Skill.",
+            "d": 2
         },
         {
-            q: 'A player says he plays his best poker when he is a little angry. How should this claim be evaluated?',
-            s: 'A regular insists that a mild edge of anger sharpens his focus and makes him more aggressive in good ways.',
-            o: [
-                'It is often useful because anger supplies energy that can sharpen aggression',
-                'It may hold at very low intensity, but it should be tested against reviewed hands rather than accepted',
-                'Judge it from session profit rather than hand review, because aggregate results capture the effect',
-                'It is correct only for tournament players, because cash games reward calm and tournaments reward aggression',
+            "q": "Which Comparison Tests This Claim More Directly?",
+            "s": "You Think You Make Fewer Errors When Angry. You Have Mood Ratings Recorded Before Each Drill And Results For Matched Sets Of Equal Difficulty.",
+            "o": [
+                "Compare Errors Per Decision Across The Recorded Mood Groups",
+                "Compare Your Largest Wins On Days You Remember Being Angry",
+                "Compare The Total Chips Won In Sessions Of Different Lengths",
+                "Compare Your Mood After Winning With Your Mood After Losing"
             ],
-            c: 1,
-            e: 'Mild arousal can improve attention, but players routinely mistake tilt for sharpness. The honest test is a review of hands played in that state compared with hands played calmly; the story a player tells about his anger is not evidence.',
-            d: 4,
+            "c": 0,
+            "e": "Use The Ratings Recorded Before Practice And Compare Error Rates On Matched Tasks. That Tests An Association In These Records. It Cannot Establish That Anger Improves Play.",
+            "d": 3
         },
         {
-            q: 'Which self-talk statement best defuses the urge to punish a table that has been sucking out on you all night?',
-            s: 'Three different opponents have hit two-outers against you and you notice a desire to "show them" with a big bluff.',
-            o: [
-                'They have been lucky so far, which means the odds are now in my favour for the next big pot',
-                'Their calls were mistakes, and mistakes are what pay me over time, so nothing needs correcting',
-                'I am going to keep playing until every one of them has given the money back to me',
-                'If I bluff the biggest stack now, the whole table will stop playing back at me for the rest of the night',
+            "q": "Which Statement Avoids A Prediction About The Next Deal?",
+            "s": "You Just Lost Three Pots And Want A Reminder That Directs Attention Back To A Decision You Can Control.",
+            "o": [
+                "I Can Check The Price Before I Act",
+                "My Next Hand Is Likely To Recover The Loss",
+                "The Next Board Will Favor My Range",
+                "The Next Opponent Will Fold To My Raise"
             ],
-            c: 1,
-            e: 'The urge to punish comes from feeling that something must be corrected. Reminding yourself that opponent mistakes are your income, not an offence, removes the need for correction and returns your attention to making the next decision well.',
-            d: 3,
-            m: { tiltLevel: 'High', emotionalState: 'Angry', triggerType: 'Multiple Suckouts' },
+            "c": 0,
+            "e": "Checking The Price Is A Step You Can Take. The Results Of The Next Hand, Board And Opponent Response Are Unknown In This Scenario.",
+            "d": 1
         },
         {
-            q: 'How should the ten-minute rule for emotional decisions be applied after a huge lost pot?',
-            s: 'You just lost your entire stack in a cooler and immediately want to rebuy for the maximum and continue.',
-            o: [
-                'Rebuy for the usual amount right away to preserve table continuity, then reassess later',
-                'Delay any significant decision, including the rebuy, until ten minutes have passed',
-                'End the session after losing a full stack because that loss is a reliable capacity signal',
-                'Rebuy for the minimum so that any further mistakes cost less while you calm down',
+            "q": "When Can You First Reassess Under This Rule?",
+            "s": "At 8:54 PM You Start A Ten-Minute Break. Your Rule Says To Wait The Full Break Before Deciding Whether To Return.",
+            "o": [
+                "At 9:04 PM, After Ten Minutes",
+                "At 9:00 PM, After Six Minutes",
+                "At 9:03 PM, After Nine Minutes",
+                "At 9:14 PM, After Twenty Minutes"
             ],
-            c: 1,
-            e: 'The minutes right after a big loss are when the urge to act is strongest and the judgment is weakest. A short mandatory delay before any major decision, including whether to rebuy, prevents the emotion from making the choice for you.',
-            d: 2,
+            "c": 0,
+            "e": "Six Minutes Take You To 9 PM And Four More Complete The Break. Reaching 9:04 PM Allows Reassessment. You Do Not Have To Resume Play.",
+            "d": 1
         },
         {
-            q: 'What separates a genuine tilt trigger from an ordinary annoyance?',
-            s: 'You are trying to decide which items belong on your written list of triggers.',
-            o: [
-                'A trigger is anything that makes you feel bad, and every item that has ever bothered you belongs on the list',
-                'A trigger is an event that reliably changes your decisions, confirmed in your hand histories',
-                'A trigger is any event involving money, because money is the main thing that can produce real tilt',
-                'A trigger is something an opponent does deliberately, since accidental events cannot cause tilt',
+            "q": "Which Event Meets Your Definition Of A Trigger?",
+            "s": "For This Exercise A Trigger Is An Event Followed Within Two Decisions By A Missed Check. You Recorded Four Separate Sequences.",
+            "o": [
+                "A Taunt Followed By A Missed Check On The Next Decision",
+                "A Long Wait Followed By Three Completed Checks",
+                "A Lost Pot Followed By A Missed Check Four Decisions Later",
+                "A Loud Noise Followed By Two Completed Checks"
             ],
-            c: 1,
-            e: 'A list of everything that annoys you is too long to be useful. A real trigger earns its place by producing evidence: decisions in your hand histories that changed after the event. That evidence is also what tells you which reset tool to prepare.',
-            d: 3,
+            "c": 0,
+            "e": "The Taunt Is Followed By A Missed Check Within The Specified Window. This Exercise Uses A Timing Rule To Flag Events For Review. It Does Not Establish Causation.",
+            "d": 2
         },
         {
-            q: 'Why does tilt from mistakes, rather than from bad luck, deserve a separate strategy?',
-            s: 'You feel far angrier after misreading a hand and losing than after losing a flip you played correctly.',
-            o: [
-                'Because mistake tilt is best controlled by accepting it as a predictable cost of serious play',
-                'Because mistake tilt attacks your self-image, so the reset must defer the review instead of judging yourself now',
-                'Because correcting the technical mistake during the next hand is the fastest way to remove the emotion',
-                'Because mistake tilt only happens to beginners and disappears once a player becomes a winner',
+            "q": "What Should You Practice To Address This Specific Mistake?",
+            "s": "A Replay Confirms You Misread A Raise To 60 As A Raise By 60. You Are Upset And Want To Practice The Distinction Away From The Table.",
+            "o": [
+                "Compare The New Street Total With The Increase Over The Prior Bet",
+                "Review Only Hands Where The Final Board Improved Your Hand",
+                "Practice Recognizing Which Opponent Won The Most Pots",
+                "Repeat The Session Until You Reach The Same Net Result"
             ],
-            c: 1,
-            e: 'Anger at yourself carries a judgment about who you are, which is heavier than anger at the cards. Deferring the review to a scheduled time removes the need to settle the judgment at the table, which is where it does the most damage.',
-            d: 3,
+            "c": 0,
+            "e": "A Raise To An Amount Names The New Total For That Street. A Raise By An Amount Names The Increase Over The Previous Bet. Comparing Both On Examples Addresses The Documented Confusion.",
+            "d": 2
         },
         {
-            q: 'What is the correct interpretation when you notice your betting has become faster and larger after a bad beat?',
-            s: 'Within two orbits of a cooler you have made three pot-sized bets in spots where you normally bet half pot.',
-            o: [
-                'Your instincts have sharpened and you are correctly exploiting a table that has become scared of you',
-                'Your action pattern has changed in response to emotion, which is a tilt symptom whether or not the bets worked',
-                'You are playing your A-game because larger bets usually maximize value against loose opponents',
-                'You have simply been dealt stronger hands than usual and the sizing reflects their strength',
+            "q": "What Can You Conclude From These Timing Records?",
+            "s": "Your Recorded Decision Times Fell From An Average Of 12 Seconds To 6 Seconds After An Argument. No Decision Has Been Graded Yet.",
+            "o": [
+                "Your Average Decision Time Was Cut In Half",
+                "Your Decision Error Rate Doubled After The Argument",
+                "Your Faster Decisions Were Worth Fewer Chips",
+                "Your Opponents Could Identify Every Rushed Decision"
             ],
-            c: 1,
-            e: 'A change in tempo and sizing after an emotional event is a behavioural fingerprint of tilt. Whether the bets won or lost is irrelevant to the diagnosis; the fact that the pattern changed without a strategic reason is what matters.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Agitated', triggerType: 'Bad Beat' },
+            "c": 0,
+            "e": "Six Seconds Is Half Of Twelve. Timing Alone Does Not Reveal Accuracy, Expected Value Or What An Opponent Noticed. Review The Decisions Before Drawing Strategic Conclusions.",
+            "d": 2
         },
         {
-            q: 'How does the concept of "accumulated emotion" explain why a small event can cause a huge blowup?',
-            s: 'A player who handled three coolers calmly suddenly explodes over a minor misclick.',
-            o: [
-                'The misclick was the real trigger all along, and the earlier coolers had no effect on the player\'s state',
-                'Each unresolved emotional event leaves residue, and the small event pushes the total past the threshold',
-                'Small events are more tilting than large ones because they feel more preventable to the player',
-                'The blowup is random and unrelated to anything that happened earlier in the session',
+            "q": "Which Entry Separates A Recent Event From Earlier Frustration?",
+            "s": "At 7 PM You Rated Your Frustration At 6 Out Of 10. A Comment At 7:10 PM Was Followed By A Rating Of 8. You Want To Describe The Timeline Accurately.",
+            "o": [
+                "Frustration Was Already At 6 Before The Comment",
+                "The Comment Accounted For All Eight Points",
+                "The Earlier Rating Was Zero Before The Comment",
+                "The Higher Rating Proves The Comment Was Intentional"
             ],
-            c: 1,
-            e: 'Emotion that is suppressed rather than resolved does not disappear; it accumulates. The final trigger looks disproportionate only because the earlier load is invisible, which is why between-hand resets matter even when you feel like you are coping.',
-            d: 4,
+            "c": 0,
+            "e": "The First Rating Shows That Frustration Was Present Before The Comment. The Later Increase Does Not Establish What Caused It Or What The Speaker Intended.",
+            "d": 2
         },
         {
-            q: 'What is the mature long-term goal of tilt training?',
-            s: 'A student asks whether the goal is to never feel anything at the table.',
-            o: [
-                'To keep emotion private so opponents cannot use it, even if it still affects decisions',
-                'To recover faster from emotion while keeping it from reaching your actions',
-                'To learn to hide emotion from opponents so well that they can rarely read your state',
-                'To win enough money that bad beats stop mattering emotionally, because financial security is the only durable cure for tilt',
+            "q": "Which Measure Tracks Progress Toward Your Stated Goal?",
+            "s": "Your Goal Is To Notice A Warning Sign And Use Your Reset Routine Before The Next Decision. You Record Each Warning Sign And Whether You Used The Routine In Time.",
+            "o": [
+                "The Share Of Warning Signs Followed By A Timely Reset",
+                "The Share Of Sessions That Finished With A Profit",
+                "The Share Of Hands That Reached A Showdown",
+                "The Share Of Opponents Who Left Before You Did"
             ],
-            c: 1,
-            e: 'Emotion is part of being a person who cares about the result, and removing it is neither possible nor desirable. Mastery means recovering faster and keeping the feeling from steering the decision, not pretending the feeling is absent.',
-            d: 4,
+            "c": 0,
+            "e": "Divide The Number Of Timely Resets By The Number Of Recorded Warning Signs When At Least One Sign Occurs. This Measures Follow-Through. It Does Not Measure Profit Or Prove That You Felt Calm.",
+            "d": 2
         },
     ],
 

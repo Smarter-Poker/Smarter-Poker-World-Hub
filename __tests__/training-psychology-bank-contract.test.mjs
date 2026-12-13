@@ -13,7 +13,7 @@ const DEDICATED_SCENARIO_GAMES = [
 ];
 
 const AUDITED_COMPOUND_ANSWERS = {
-  'psych_psy-001_6': 'Desperation tilt; restore standard ranges immediately or quit',
+  'psych_psy-001_6': 'I Opened Outside My Range To Chase The Session Loss',
   'psych_psy-003_4': 'Compare The Complete Records With The Relevant Probabilities',
   'psych_psy-004_0': 'Cash-value thinking; refocus on big blinds and decision quality',
   'psych_psy-005_7': 'Fatigue is eroding standards; use written ranges or end the session',
@@ -61,10 +61,10 @@ const GIVEAWAY_OPTION_PATTERNS = [
 ];
 
 const AUDITED_NON_HINT_DISTRACTORS = {
-  'psych_psy-001_0': 'Move up one stake to rebuild confidence against a more predictable player pool',
-  'psych_psy-001_1': 'Because emotional control depends more on temperament than on rehearsed responses',
-  'psych_psy-001_4': 'It keeps the player from feeling the loss because the maximum amount is known in advance',
-  'psych_psy-001_7': 'It shifts attention away from the lost pot long enough for the next hand to begin',
+  'psych_psy-001_0': 'Change Stakes To Try To Restore Confidence',
+  'psych_psy-001_1': 'A Prediction Of The Size Of The Next Lost Pot',
+  'psych_psy-001_4': 'How Strongly You Will React To A Loss',
+  'psych_psy-001_7': 'Count How Often Your Next Hand Won The Pot',
   'psych_psy-004_10': 'It lets you memorize an emotional script that can replace live analysis under pressure',
   'psych_psy-006_29': 'Extending each uninterrupted focus block until breaks in attention become rare',
   'psych_psy-008_25': 'By avoiding that opponent until a winning session against softer players restores the feeling',
@@ -164,10 +164,10 @@ test('the canonical mapping for psych_psy-001_0 remains pinned', () => {
   }, {
     id: 'psych_psy-001_0',
     options: [
-      { id: 'a', text: 'Tighten up to only premium hands until the feeling passes on its own' },
-      { id: 'b', text: 'Take a deep breath, name the emotion' },
-      { id: 'c', text: 'Play the next few hands faster to get past the bad memory quickly' },
-      { id: 'd', text: 'Move up one stake to rebuild confidence against a more predictable player pool' },
+      { id: 'a', text: 'Restrict Your Next Few Hands To Premium Pairs' },
+      { id: 'b', text: 'Take A Slow Breath And Name The Feeling' },
+      { id: 'c', text: 'Play Faster To Get Past The Lost Pot' },
+      { id: 'd', text: 'Change Stakes To Try To Restore Confidence' },
     ],
     correctAnswer: 'b',
     gtoFrequencies: { a: 0, b: 100, c: 0, d: 0 },

@@ -8,6 +8,18 @@
 
 import { resolvePresetForGame, VARIANT_METADATA } from './trainingPresets.mjs';
 
+import { reviewedQuestionCount } from './trainingReviewCoverage.mjs';
+import { trainingMasteryMinimum } from './sessionAttemptContract.mjs';
+
+// This is a catalog check only. The server still validates each delivered question.
+export function canStartTrainingGame(game) {
+  return Boolean(game?.id) && reviewedQuestionCount(game.id) >= trainingMasteryMinimum(1);
+}
+
+export function reviewedFirst(items) {
+  return [...items].sort((a, b) => Number(canStartTrainingGame(b.game)) - Number(canStartTrainingGame(a.game)));
+}
+
 export const LOBBY_GROUPS = Object.freeze({
   ALL: Object.freeze({ id: 'ALL', label: 'All Games', categories: ['MTT', 'CASH', 'SPINS', 'ADVANCED', 'PSYCHOLOGY'] }),
   DRILLS: Object.freeze({ id: 'DRILLS', label: 'Game Drills', categories: ['MTT', 'CASH', 'SPINS'] }),

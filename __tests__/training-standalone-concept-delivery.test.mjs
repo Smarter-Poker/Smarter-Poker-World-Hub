@@ -19,10 +19,11 @@ const { createInMemorySupabase, createEditorialReviewTestServices, invokeBatchPr
 const editorialServices = await createEditorialReviewTestServices(APPROVED_TRAINING_QUESTION_REVIEWS);
 const packets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-09-cooler-cage.json', import.meta.url))).packets;
 const additions = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-cooler-cage.json', import.meta.url))).packets;
-const completeBank = [...packets, ...additions].map(({ question, review }, index) => {
+const tiltPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-tilt-control.json', import.meta.url))).packets;
+const allRows = [...packets, ...additions, ...tiltPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
-    question: structuredClone(question), questionId: question.id, gameId: 'psy-003',
+    question: structuredClone(question), questionId: question.id, gameId: question.gameId,
     questionKind: 'SCENARIO', gameType: 'cash', level: question.level,
     id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
     generatedAt: '2026-12-09T19:47:49.760Z',
@@ -33,10 +34,11 @@ const completeBank = [...packets, ...additions].map(({ question, review }, index
   runtimeGate.assertTrainingQuestionReviewed(cacheQuestionFromRow(row));
   return row;
 });
+const completeBank = allRows.filter(row => row.game_id === 'psy-003');
 assert.equal(completeBank.length, 30);
 const rows = completeBank.slice(0, 20);
 assert.equal(rows.length, 20);
-const sourceRows = new Map(completeBank.map(row => [row.question_id, row]));
+const sourceRows = new Map(allRows.map(row => [row.question_id, row]));
 const secret = randomBytes(32).toString('hex');
 const userId = '22222222-2222-4222-8222-222222222222';
 const priorFetch = globalThis.fetch;
@@ -229,18 +231,19 @@ for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive se
   assert.equal(db.attemptStarts.length, 0);
 });
 
-for (const [route, invoke] of routes) {
-  test(route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
-    const seed = structuredClone(completeBank);
-    assert.equal(seed.filter(row => row.level === 2).length, 8);
+for (const gameId of ['psy-003', 'psy-001']) for (const [route, invoke] of routes) {
+  test(gameId + ' ' + route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
+    const seed = structuredClone(allRows.filter(row => row.game_id === gameId));
+    assert.equal(seed.filter(row => row.level === 2).length, gameId === 'psy-003' ? 8 : 23);
     const db = database(seed);
-    db.tables.set('training_progress', [{ user_id: userId, game_id: 'psy-003', authority_level: 12 }]);
-    const query = { ...browserQuery(resolveArenaPresetForGame('psy-003')), level: '12', count: '30' };
+    db.tables.set('training_progress', [{ user_id: userId, game_id: gameId, authority_level: 12 }]);
+    const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId, level: '12', count: '30' };
     const { response, serverLog } = await invoke({ db, query, authUserId: userId, editorialServices,
       env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
     assert.equal(response.statusCode, 200, JSON.stringify({ body: response.body, serverLog }));
     const delivered = response.body.questions || [response.body.question];
     assert.equal(new Set(delivered.map(q => q.id)).size, route === 'batch-preload' ? 30 : 1);
+    for (const hand of delivered) assert.equal(hand.level, 12);
     for (const row of db.tables.get('training_question_cache')) {
       assert.equal(row.level, sourceRows.get(row.question_id).level);
     }

@@ -418,8 +418,8 @@ export function trainingChoiceProblems(facts, deal) {
 export function conceptDeliveryProblems(deal, reviewed, handOrdinal) {
   const problems = [];
   if (!deal?.signedDelivery) return ['missing signed concept delivery'];
-  if (!reviewed || reviewed.id !== deal.questionId || reviewed.gameId !== 'psy-003') return ['concept is not in the reviewed Cooler Cage bank'];
-  if (deal.gameId !== 'psy-003' || Number(deal.level) !== 1 || deal.source !== 'PSYCHOLOGY_BANK'
+  if (!reviewed || reviewed.id !== deal.questionId || !['psy-003', 'psy-001'].includes(reviewed.gameId)) return ['concept is not in the reviewed concept bank'];
+  if (deal.gameId !== reviewed.gameId || Number(deal.level) !== 1 || deal.source !== 'PSYCHOLOGY_BANK'
     || deal.sourceClassification !== 'CURATED' || deal.solverEvidenceAvailable !== false) problems.push('concept delivery has the wrong game, level or authored source');
   if (deal.handOrdinal !== handOrdinal || deal.decisionOrdinal !== 1 || deal.targetHands !== 20) problems.push('concept delivery is not the expected opening hand in a twenty-question round');
   if (deal.hasHandData || deal.privateGradingExposed) problems.push('standalone concept exposed hand data or private grading');
@@ -437,7 +437,7 @@ export function conceptQuestionProblems(facts, deal, reviewed, handOrdinal = 1) 
   const problems = conceptDeliveryProblems(deal, reviewed, handOrdinal);
   if (!deal?.signedDelivery || !reviewed) return problems;
   const options = Array.isArray(deal.options) ? deal.options : [];
-  if (facts?.gameId !== 'psy-003' || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone Cooler Cage concept');
+  if (facts?.gameId !== reviewed.gameId || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone reviewed concept');
   if (choiceText(facts?.prompt) !== deal.prompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
   const text = choiceText(facts?.text);
   for (const value of [deal.prompt, deal.description]) {
@@ -464,7 +464,7 @@ export function conceptAnswerProblems(payload, submission, reviewed) {
   for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
     if (!submission?.[key] || payload?.[key] !== submission[key]) problems.push(`answer acknowledgment has a different ${key}`);
   }
-  if (submission?.gameId !== 'psy-003' || submission?.questionId !== reviewed?.id
+  if (!['psy-003', 'psy-001'].includes(reviewed?.gameId) || submission?.gameId !== reviewed.gameId || submission?.questionId !== reviewed?.id
     || submission?.sessionTargetHands !== 20 || submission?.handOrdinal !== 1 || submission?.decisionOrdinal !== 1
     || payload?.handOrdinal !== 1 || payload?.decisionOrdinal !== 1
     || submission?.countsTowardCompletion !== true || payload?.countsTowardCompletion !== true

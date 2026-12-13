@@ -31,7 +31,7 @@
  * Run only through playwright.training-pushfold-live.config.ts (the
  * `training-pushfold-live` suite of .github/workflows/e2e-tests.yml). The
  * default config ignores it.
- * The explicit concepts-only mode checks the reviewed Cooler Cage bank,
+ * The explicit concepts-only mode checks the reviewed Cooler Cage and Tilt Control banks,
  * records one answer and advances once. It never completes a round.
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -669,6 +669,14 @@ for (const game of ACTIVE_SOLVER_GAMES) {
 }
 
 test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-003');
+});
+
+test('psy-001: reviewed Tilt Control concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-001');
+});
+
+async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: 'psy-003' | 'psy-001') {
   const guard = await guardPage(page, undefined, true);
   const deliveryResponses: Record<string, unknown>[] = [];
   const deals = observePublicTrainingDeals(page, deliveryResponses);
@@ -676,9 +684,12 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
   // contains the exact authored packet, not a replacement production approval.
   const reviewedBank = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8'));
   const additions = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-13-cooler-cage.json'), 'utf8'));
-  const reviewed = new Map<string, any>([...reviewedBank.packets, ...additions.packets].map((packet: any) => [packet.question.id, packet.question]));
-  const arenaPath = '/hub/training/arena/psy-003';
-  const receipt: Record<string, unknown> = { check: 'cooler-cage-concepts', expectedSha: EXPECTED_SHA, health: startingHealth, viewport: page.viewportSize() };
+  const packets = gameId === 'psy-003' ? [...reviewedBank.packets, ...additions.packets]
+    : JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-13-tilt-control.json'), 'utf8')).packets;
+  const reviewed = new Map<string, any>(packets.map((packet: any) => [packet.question.id, packet.question]));
+  const arenaPath = `/hub/training/arena/${gameId}`;
+  const slug = gameId === 'psy-003' ? 'cooler-cage' : 'tilt-control';
+  const receipt: Record<string, unknown> = { check: `${slug}-concepts`, expectedSha: EXPECTED_SHA, health: startingHealth, viewport: page.viewportSize() };
   const screen = page.locator('[data-training-ui="psychology-scenario"]');
   const answers = screen.locator('[data-training-answer-option="true"]');
   const progress = screen.getByRole('progressbar', { name: 'Round Completion' });
@@ -742,7 +753,8 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     await expect(answers).toHaveCount(4);
     await expect(answers.first()).toBeEnabled();
     await expect.poll(() => deals.size, { message: 'waiting for the twenty signed reviewed concepts' }).toBe(20);
-    expect([...deals.keys()].sort(), 'the live round must contain exactly the reviewed source IDs').toEqual([...reviewed.keys()].sort());
+    expect([...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId),
+      'every signed question must belong to this reviewed bank').toEqual([]);
     expect([...deals.values()].map(deal => deal.handOrdinal).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
     for (const deal of deals.values()) {
       expect(conceptDeliveryProblems(deal, reviewed.get(deal.questionId), deal.handOrdinal), `reviewed concept ${deal.questionId}`).toEqual([]);
@@ -758,7 +770,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     await expect(page.locator('[data-play-full-hand-pio]')).toHaveCount(0);
     receipt.question = { questionId: delivered.questionId, ...question };
     receipt.deliveredQuestionIds = [...deals.keys()];
-    receipt.questionScreenshot = await saveViewport(page, testInfo, 'cooler-cage-question');
+    receipt.questionScreenshot = await saveViewport(page, testInfo, `${slug}-question`);
 
     const acknowledged = page.waitForResponse(response => {
       const url = new URL(response.url());
@@ -788,7 +800,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     await expect(screen.getByText('5% Complete', { exact: true })).toBeVisible();
     await expect(page.locator('[data-play-full-hand-pio]')).toHaveCount(0);
     receipt.result = { verdict: 'Correct', explanation: await explanation.innerText(), completedPercent: 5 };
-    receipt.resultScreenshot = await saveViewport(page, testInfo, 'cooler-cage-result');
+    receipt.resultScreenshot = await saveViewport(page, testInfo, `${slug}-result`);
 
     const next = result.locator('[data-training-next-decision]');
     await expect(next).toHaveText('Next Question');
@@ -805,7 +817,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     expect(conceptQuestionProblems(nextQuestion, nextDeal, reviewed.get(nextDeal.questionId), 2), 'Next must show the next reviewed four-choice concept at 5% completion').toEqual([]);
     await expect(page.locator('[data-play-full-hand-pio]')).toHaveCount(0);
     receipt.next = { questionId: nextDeal.questionId, ...nextQuestion };
-    receipt.nextScreenshot = await saveViewport(page, testInfo, 'cooler-cage-next');
+    receipt.nextScreenshot = await saveViewport(page, testInfo, `${slug}-next`);
 
     // Exercise the other side of admission after the approved concept: the
     // reported Bubble Pressure bank still has no individually approved hands.
@@ -813,6 +825,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     const beforeWithheld = deliveryResponses.length;
     await page.goto('/hub/training/arena/mtt-003?level=1&hands=20&start=1', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toHaveCSS('color', 'rgb(242, 247, 255)');
     await expect(page.locator('[data-training-answer-option="true"]')).toHaveCount(0);
     await expect.poll(() => deliveryResponses.slice(beforeWithheld).some(response =>
       response.status === 422 && response.code === 'TRAINING_QUESTION_REVIEW_REQUIRED'), {
@@ -825,6 +838,6 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     expect(guard.outsideWrites, context(guard)).toEqual([]);
     receipt.passed = true;
   } finally {
-    writeReceipt('cooler-cage-concepts', { ...receipt, deliveryResponses, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
+    writeReceipt(`${slug}-concepts`, { ...receipt, deliveryResponses, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
   }
-});
+}

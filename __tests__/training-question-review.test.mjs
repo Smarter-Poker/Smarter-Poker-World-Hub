@@ -590,3 +590,44 @@ test('authored cache pools reviewed concepts without moving rows or widening han
     }
   }
 });
+
+test('every advertised reviewed count matches the server and active banks cannot silently disappear', async () => {
+  const { reviewedQuestionCount } = await import('../src/lib/training/trainingReviewCoverage.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const ids = new Set(TRAINING_LIBRARY.map(game => game.id));
+  assert.equal(ids.size, TRAINING_LIBRARY.length);
+  for (const gameId of ['psy-001', 'psy-003']) {
+    assert.ok(ids.has(gameId));
+    assert.ok(reviewedQuestionCount(gameId) >= 30, gameId);
+  }
+  for (const gameId of ids) {
+    const candidates = reviewedTrainingQuestionCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, gameId);
+    assert.equal(reviewedQuestionCount(gameId), candidates.length, gameId);
+  }
+  assert.equal(reviewedQuestionCount('constructor'), 0);
+});
+
+test('Tilt Control source, recorded checksums and all reviewed choices agree', () => {
+  const service = new SolverPolicyService();
+  const gameId = 'psy-001';
+  const reviews = new Map(APPROVED_TRAINING_QUESTION_REVIEWS.reviews
+    .filter(entry => entry.gameId === gameId && entry.status === 'approved')
+    .map(entry => [entry.questionId, entry]));
+  const questions = getPsychologyQuestions(gameId, 1, 30, []).map(raw => {
+    const candidate = alignQuestionToCanonicalPolicy(service.attachToQuestion(raw, 'get-question'));
+    reconcileAnswerKey(candidate);
+    const canonical = enforceTrainingQuestionContract(enforceSolverClaimHonesty(candidate));
+    const row = buildTrainingCacheRow({
+      question: canonical, questionId: canonical.id, gameId, questionKind: 'SCENARIO', gameType: 'cash', level: 1,
+    });
+    const review = reviews.get(canonical.id);
+    assert.ok(review, canonical.id);
+    row.policy_checksum = review.evidence.policyChecksum;
+    const question = cacheQuestionFromRow(row);
+    assertTrainingQuestionReviewed(question);
+    assert.equal(validateReviewPackage({ question, review }).eligible, true, question.id);
+    return question;
+  });
+  assert.equal(new Set(questions.map(q => q.id)).size, 30);
+  assert.equal(validateReviewedRoundVariety(questions).eligible, true);
+});

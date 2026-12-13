@@ -253,6 +253,7 @@ _legacy_sql/
 /docs/training/reviews/*
 !/docs/training/reviews/2026-12-09-cooler-cage.json
 !/docs/training/reviews/2026-12-13-cooler-cage.json
+!/docs/training/reviews/2026-12-13-tilt-control.json
 
 # ── Heavy asset directories not needed by Next.js runtime ─────
 /pokerbrain-assets/

@@ -1,3 +1,4 @@
+import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Play, RotateCcw, SlidersHorizontal, Sparkles, Wand2, X } from 'lucide-react';
 import {
@@ -148,6 +149,7 @@ export default function TrainingGameWizardModal({
       ) : (
         <div className={styles.wizardResults} data-wizard-results="true">
           {recommendations.map((rec, idx) => {
+            const available = canStartTrainingGame(rec.game);
             const isTop = idx === 0;
             return (
               <article
@@ -159,8 +161,10 @@ export default function TrainingGameWizardModal({
                   type="button"
                   className={styles.wizardMatchArtWrap}
                   data-training-raw-control="true"
-                  aria-label={`Play ${rec.game.name}`}
+                  disabled={!available}
+                  aria-label={available ? `Play ${rec.game.name}` : `${rec.game.name} Under Review`}
                   onClick={() => {
+                    if (!available) return;
                     handleClose();
                     onPlayGame?.(rec.game);
                   }}
@@ -188,13 +192,15 @@ export default function TrainingGameWizardModal({
                     <button
                       type="button"
                       className={`${styles.chromeButton} ${styles.primaryButton}`}
-                      data-wizard-play-game={rec.game.id}
+                      disabled={!available}
+                      data-wizard-play-game={available ? rec.game.id : undefined}
                       onClick={() => {
+                        if (!available) return;
                         handleClose();
                         onPlayGame?.(rec.game);
                       }}
                     >
-                      <Play size={18} aria-hidden="true" /><span>Play Now</span>
+                      {available ? <><Play size={18} aria-hidden="true" /><span>Play Now</span></> : <span>Under Review</span>}
                     </button>
                     {onConfigureGame && (
                       <button

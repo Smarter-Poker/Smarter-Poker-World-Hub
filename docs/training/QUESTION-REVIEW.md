@@ -13,6 +13,9 @@ solver certificate. The record follows inspection of every question, each of
 its four alternatives, the selected answer and its explanation; mechanical
 validation alone did not create an approval.
 
+Tilt Control (`psy-001`) has thirty additional [individually reviewed concepts](reviews/2026-12-13-tilt-control.json).
+Both banks teach authored exercises and arithmetic. Neither supplies solver action advice.
+
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
 code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting

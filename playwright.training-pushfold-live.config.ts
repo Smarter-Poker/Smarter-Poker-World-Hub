@@ -17,7 +17,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
 const verifyConceptsOnly = process.env.TRAINING_CONCEPTS_ONLY === '1';
-const conceptTitle = /psy-003: reviewed Cooler Cage concepts save one answer and advance once$/;
+const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control) concepts save one answer and advance once$/;
 if (verifyConceptsOnly && verifySafariScroll) {
   throw new Error('Select either concepts-only or scrolling-only verification, not both.');
 }

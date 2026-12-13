@@ -1451,7 +1451,7 @@ function GodModeArenaInner({
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: 48, marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', fontSize: 48, marginBottom: 16 }}>
             {isAuthError ? (
               <svg
                 width="48"
@@ -1483,7 +1483,7 @@ function GodModeArenaInner({
               </svg>
             )}
           </div>
-          <h2
+          <h2 className="training-delivery-heading"
             style={{
               color: '#f2f7ff',
               fontSize: 22,
