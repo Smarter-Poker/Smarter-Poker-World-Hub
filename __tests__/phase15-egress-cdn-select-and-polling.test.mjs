@@ -93,6 +93,25 @@ test('vercel.json adds Phase 15 AI/ICS edge cache overrides and _rt guard safely
   assert.ok(hasBlank(headers[eventsCalIdx], 'Pragma'));
   assert.ok(hasBlank(headers[eventsCalIdx], 'Expires'));
 
+  // /api/poker/activity must bypass public CDN cache when ?feed or Authorization is present
+  const activityIdx = headers.findIndex((e) => e.source === '/api/poker/activity');
+  assert.ok(activityIdx > apiBlanketIdx, '/api/poker/activity must sit AFTER /api/(.*)');
+  assert.deepEqual(
+    headers[activityIdx].missing,
+    [
+      { type: 'query', key: 'feed' },
+      { type: 'header', key: 'authorization' },
+    ],
+    '/api/poker/activity must carry missing guards for both query:feed and header:authorization',
+  );
+  assert.equal(
+    cacheOf(headers[activityIdx]),
+    'public, s-maxage=60, stale-while-revalidate=300',
+    '/api/poker/activity must preserve public CDN caching for anonymous public page activity reads',
+  );
+  assert.ok(hasBlank(headers[activityIdx], 'Pragma'));
+  assert.ok(hasBlank(headers[activityIdx], 'Expires'));
+
   // Newly added public GET-only .ics calendar feeds must be un-clobbered after /api/(.*)
   const expectedIcs = {
     '/api/calendar/daily-tournaments.ics': 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400',
@@ -331,6 +350,25 @@ test('pages/api/geeves/ask.js uses explicit projection on geeves_knowledge_cache
     src,
     /\.select\('id'\)\s*\.maybeSingle\(\)/,
     'saveToCache must project only id on insert',
+  );
+});
+
+test('pages/api/poker/activity.js never sets public Cache-Control when feed or authorization is present', () => {
+  const src = read('pages/api/poker/activity.js');
+  assert.doesNotMatch(
+    src,
+    /if\s*\(\s*req\.method === 'GET'\s*\)\s*\{\s*res\.setHeader\('Cache-Control',\s*'public,/,
+    'activity.js must not unconditionally set public Cache-Control on every GET request',
+  );
+  assert.match(
+    src,
+    /if\s*\(req\.method === 'GET' && !hasFeedParam && !req\.headers\?\.authorization\)\s*\{\s*res\.setHeader\('Cache-Control',\s*'public, s-maxage=60, stale-while-revalidate=300'\);\s*\}\s*else\s*\{\s*res\.setHeader\('Cache-Control',\s*'private, no-store'\);\s*\}/,
+    'activity.js must gate public Cache-Control on !hasFeedParam && !req.headers?.authorization and emit private, no-store otherwise',
+  );
+  assert.match(
+    src,
+    /const hasFeedParam = Boolean\(req\.query\?\.feed\) \|\| Boolean\(req\.query && Object\.prototype\.hasOwnProperty\.call\(req\.query, 'feed'\)\)/,
+    'activity.js must treat any feed query param presence as personalized / non-public',
   );
 });
 

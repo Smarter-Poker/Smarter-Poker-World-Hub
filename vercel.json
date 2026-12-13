@@ -510,6 +510,10 @@
     },
     {
       "source": "/api/poker/activity",
+      "missing": [
+        { "type": "query", "key": "feed" },
+        { "type": "header", "key": "authorization" }
+      ],
       "headers": [
         { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
         { "key": "Pragma", "value": "" },
