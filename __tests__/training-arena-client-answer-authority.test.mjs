@@ -930,3 +930,32 @@ test('submitted concept choices stay stable on refresh but vary across signed at
     assert.ok(orders.size >= 4, gameId + ' varies first-question layout across sessions');
   }
 });
+
+test('Suit & Blocker Lab shows the signed flop and two alternatives with numeric keys and submits only the chosen id', async t => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { buildSuitComparisonQuestion } = await import('../src/lib/training/suitComparison.mjs');
+  const submitted = [];
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  for (const slot of [0, 8, 29]) {
+    const { correctAnswer, correctAnswerText, explanation, ...question } = buildSuitComparisonQuestion(slot);
+    question._gradingContext = { submissionId: 'comparison-' + slot };
+    const element = React.createElement(Router, {
+      gameId: question.gameId, question, level: 1, questionNumber: slot + 1, totalQuestions: 30,
+      onAnswer: id => submitted.push(id),
+    });
+    act(() => { if (view) view.update(element); else view = create(element); });
+    const groups = view.root.findAll(n => Boolean(n.props['data-comparison-cards']));
+    assert.deepEqual(groups.map(n => n.props['data-comparison-cards']),
+      [question.scenario.flopText, question.scenario.holdingA, question.scenario.holdingB]);
+    assert.deepEqual(groups.map(n => n.findAllByType('img').length), [3,2,2]);
+    assert.equal(view.root.findByProps({'data-training-question-text':'true'}).children[0], question.question);
+    assert.ok(!renderedText(view.toJSON()).includes(explanation));
+    const buttons = view.root.findAllByProps({'data-training-answer-option':'true'});
+    assert.equal(buttons.length, 4);
+    buttons.forEach((button,i) => assert.ok(renderedText(button).startsWith(String(i + 1))));
+    const selected = buttons.find(node => renderedText(node).includes(correctAnswerText));
+    act(() => selected.props.onClick());
+    assert.equal(submitted.at(-1), correctAnswer);
+  }
+});

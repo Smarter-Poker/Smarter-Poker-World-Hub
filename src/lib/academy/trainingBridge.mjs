@@ -410,7 +410,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'bluff-candidate': buildBridge({
     gameId: 'adv-002',
-    gameName: 'Blocker Logic',
+    gameName: 'Suit & Blocker Lab',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'semi-bluffs-blockers-and-river-reads',

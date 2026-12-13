@@ -26,11 +26,12 @@ const mindPackets = ['autopilot-escape', 'mind-master', 'session-limits'].flatMa
   JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
 const flopPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-flop.json', import.meta.url))).packets;
 const mixedPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-mixed-strategies.json', import.meta.url))).packets;
-const allRows = [...mixedPackets, ...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
+const suitPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-suit-comparisons.json', import.meta.url))).packets;
+const allRows = [...suitPackets, ...mixedPackets, ...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
     question: structuredClone(question), questionId: question.id, gameId: question.gameId,
-    questionKind: ['adv-006', 'adv-013', 'cash-002', 'cash-021'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: ['cash-002', 'cash-021'].includes(question.gameId) ? 1 : question.level,
+    questionKind: ['adv-002', 'adv-006', 'adv-013', 'cash-002', 'cash-021'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: ['cash-002', 'cash-021'].includes(question.gameId) ? 1 : question.level,
     id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
     generatedAt: '2026-12-09T19:47:49.760Z',
   });
@@ -237,7 +238,7 @@ for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive se
   assert.equal(db.attemptStarts.length, 0);
 });
 
-const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-006': 0, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
+const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-002': 0, 'adv-006': 0, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
 for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] of routes) {
   test(gameId + ' ' + route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
     const seed = structuredClone(allRows.filter(row => row.game_id === gameId));
@@ -257,10 +258,10 @@ for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] 
   });
 }
 
-for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes) {
-  test(route + ': ' + gameId + ' preserves exact arithmetic without manufacturing solver evidence', async () => {
+for (const gameId of ['adv-002','adv-006','adv-013']) for (const [route, invoke] of routes) {
+  test(route + ': ' + gameId + ' preserves exact exercises without manufacturing solver evidence', async () => {
     const bank = allRows.filter(row => row.game_id === gameId);
-    assert.equal(bank.length, 60);
+    assert.equal(bank.length, gameId === 'adv-002' ? 38 : 60);
     const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId };
     const db = database(structuredClone(bank));
     const { response } = await invoke({ db, query, authUserId: userId, editorialServices,
@@ -268,7 +269,12 @@ for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes
     assert.equal(response.statusCode, 200);
     for (const q of response.body.questions || [response.body.question]) {
       assert.equal(q._gradingContext.solverEvidenceAvailable, false);
-      assert.equal(q.scenario.isExactArithmetic, true);
+      if (gameId === 'adv-002') {
+        const original = sourceRows.get(q.id).question_data;
+        assert.equal(q.scenario.isSuitComparison, true);
+        for (const key of ['flopText','holdingA','holdingB']) assert.equal(q.scenario[key], original.scenario[key]);
+        assert.equal(q.question, original.question);
+      } else assert.equal(q.scenario.isExactArithmetic, true);
       for (const field of ['heroCards', 'boardCards', 'correctAnswer', 'explanation', 'gtoFrequencies']) {
         assert.equal(q[field], undefined, field);
       }
@@ -318,7 +324,7 @@ test('study games use recent completed counts, never placeholder readiness or an
   const { canStartTrainingGame } = await import('../src/lib/training/trainingLobbyFilter.mjs');
   const eligible = TRAINING_LIBRARY.filter(canStartTrainingGame);
   const fresh = reviewedStudyChoices(eligible, null);
-  assert.equal(fresh.length, 11);
+  assert.equal(fresh.length, 12);
   assert.equal(new Set(fresh.slice(0, 3).map(({ game }) => game.category)).size, 3);
   assert.ok(fresh.every(choice => choice.score === null));
   const choices = reviewedStudyChoices(eligible, [
@@ -365,4 +371,22 @@ test('Mixed Strategies reuses signed boards with new holdings and grades the ful
   }
   assert.equal(boards.size, 34);
   assert.equal(differentModal, 11);
+});
+
+test('each signed comparison matches the pinned pair and has exactly one correct grade without measured action EV', async () => {
+  const { suitComparisonEvidence } = await import('../src/lib/training/suitComparison.mjs');
+  const { gradeCanonicalPolicyDecision } = await import('../src/lib/training/cacheTruthContract.mjs');
+  const slots = new Set();
+  for (const { question, automatedChecks } of suitPackets) {
+    const slot = Number(/_suit_(\d+)_/.exec(question.id)[1]);
+    slots.add(slot);
+    assert.deepEqual(automatedChecks.suitComparison, suitComparisonEvidence(slot));
+    assert.equal(question.solverPolicy.chipEv.measuredByAction, false);
+    const correct = question.options.filter(o => gradeCanonicalPolicyDecision(question.solverPolicy, o.id).isCorrect);
+    assert.deepEqual(correct.map(o => o.id), [question.correctAnswer]);
+    const swapped = structuredClone(question);
+    swapped.scenario.holdingA = swapped.scenario.holdingB;
+    assert.equal(runtimeAttempts.trainingQuestionCampaignEligibility(swapped).eligible, false);
+  }
+  assert.equal(slots.size, 38);
 });

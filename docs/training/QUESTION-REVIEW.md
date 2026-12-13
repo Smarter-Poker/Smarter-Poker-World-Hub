@@ -153,3 +153,13 @@ the original inputs on a machine with the licensed archive, run
 `node __tests__/training-suit-comparisons.test.mjs --m1-archive PATH`.
 This scope permits no action grading, new model use or holdout access.
 Every comparison still requires its own reviewed prompt, choices and feedback.
+
+[Suit & Blocker Lab](reviews/2026-12-13-suit-comparisons.json) uses 30 pairs
+with a difference of at least 48 percentage points, four pairs that always
+check and four pairs that never check in the recorded solution. The two
+hands are alternatives. They may share a card with each other, never with
+the flop. Each answer compares the recorded rates before display rounding.
+The signed level uses the same reviewed bank at each unlocked level.
+The cache stores conceptual answer keys separately from the evidence used
+to derive them. The UI labels the holdings A and B and numbers the shuffled
+answers to avoid confusing an answer shortcut with a holding.

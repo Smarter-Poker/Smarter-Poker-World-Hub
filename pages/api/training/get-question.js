@@ -30,7 +30,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
   DISTINCT_MATH_CURRICULUM_SIZE,
   distinctMathCurriculumSuffix,
-  fixedMathSeatError,
+  fixedMathSeatError, suitComparisonSelectionError,
   conceptFitsPokerRules,
   isStandalonePsychologyQuestion,
   matchesFiniteMathCampaign,
@@ -364,7 +364,7 @@ export default async function handler(req, res) {
             : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
           gameType: String(gameId).startsWith('mtt-') ? 'tournament'
             : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
-          level: isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && sourceRow?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
+          level: gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && sourceRow?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
           generatedAt: sourceRow?.generated_at || new Date().toISOString(),
           id: sourceRow?.id || null,
         });
@@ -466,7 +466,7 @@ export default async function handler(req, res) {
       // and pre-validated (Phase 82 integrity audit: 0 issues across 27,413 rows).
       // Fresh-from-solver regeneration loses all of that pedagogical work, so
       // we try cache FIRST and fall back to engines only on cache miss.
-      const seatError = !requestedArtifactId && fixedMathSeatError(mathRevision, targetPositions);
+      const seatError = gameId === 'adv-002' ? suitComparisonSelectionError(attemptSelection, targetPositions) : !requestedArtifactId && fixedMathSeatError(mathRevision, targetPositions);
       if (seatError) {
         return res.status(422).json({ success: false, code: 'TRAINING_ATTEMPT_SELECTION_INVALID', error: seatError });
       }
@@ -558,7 +558,7 @@ export default async function handler(req, res) {
               .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
               .eq('game_id', gameId)
               .in('quality_status', ['active', 'active_fallback']);
-            query = reviewedCacheScope(query, conceptEngine, isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : level);
+            query = reviewedCacheScope(query, conceptEngine, gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : level);
             // Same rule as batch-preload: a validated Pio catalog game reads
             // its solver spots, and an ICMIZER chart game reads its audited
             // chart rows newest-first so older legacy/curated rows cannot crowd them out.
@@ -633,7 +633,7 @@ export default async function handler(req, res) {
             const heroPos = String(q.scenario?.heroPosition || q.scenario?.position || '').toUpperCase();
             if (heroPos && !targetPositions.includes(heroPos)) return false;
           }
-          if (expectedHoleCardCount !== null && !((standalonePsychology || (['adv-006', 'adv-013'].includes(gameId) && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
+          if (expectedHoleCardCount !== null && !((standalonePsychology || (gameId === 'adv-002' && q.scenario?.isSuitComparison) || (['adv-006', 'adv-013'].includes(gameId) && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
             const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
             if (cards.length !== expectedHoleCardCount) return false;
             // A sealed exact solver question states its variant in its key.

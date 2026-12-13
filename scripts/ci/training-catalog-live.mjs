@@ -297,6 +297,7 @@ const reviewedFiles = new Map([
   ['cash-021', ['2026-12-13-mixed-strategies']],
   ['psy-003', ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']],
   ['psy-001', ['2026-12-13-tilt-control']],
+  ['adv-002', ['2026-12-13-suit-comparisons']],
   ['adv-006', ['2026-12-13-ev-calculations']],
   ['adv-013', ['2026-12-13-combo-counting']],
   ['psy-019', ['2026-12-13-autopilot-escape']],
@@ -610,6 +611,11 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
 
     // Capture the visible prompt before clicking. The later grading receipt
     // independently binds this observation to the question actually answered.
+    const comparison = game.id === 'adv-002' && reviewed ? {
+      prompt: await surface.locator('[data-training-question-text]:visible').textContent({ timeout: ANSWER_TIMEOUT }),
+      cards: await surface.locator('[data-comparison-cards]:visible').evaluateAll(
+        nodes => nodes.map(node => node.getAttribute('data-comparison-cards'))),
+    } : null;
     let displayedMath;
     if (mathHands) {
       entry.stage = 'curriculum-prompt';
@@ -723,6 +729,12 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
       } else {
         assert.equal(key, receipt.feedback?.correctAnswer);
         assert.equal(selected, request.selectedAnswer);
+        if (comparison) {
+          const { flopText, holdingA, holdingB } = packet.question.scenario;
+          assert.equal(comparison.prompt, packet.question.question, 'comparison prompt mismatch');
+          assert.deepEqual(comparison.cards, [flopText, holdingA, holdingB], 'comparison cards mismatch');
+          entry.comparisonsVerified = (entry.comparisonsVerified || 0) + 1;
+        }
         verifyCatalogConcept(packet?.question, request, receipt, await coaching.textContent({ timeout: ANSWER_TIMEOUT }));
       }
       entry.reviewedDecisions = (entry.reviewedDecisions || 0) + 1;

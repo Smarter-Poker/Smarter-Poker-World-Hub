@@ -61,7 +61,7 @@ export default function TrainingGameEntry({
   const config = GAME_CONFIGS[gameId] || GAME_CONFIGS[hrefGameId] || null;
   const category = game ? Object.values(CATEGORIES).find((c) => c.id === String(game.category).toLowerCase()) : null;
   const difficulty = Math.max(0, Math.min(5, Number(game?.difficulty) || 0));
-  const facts = ['adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
+  const facts = ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
     config?.format && { label: 'Table Format', value: config.format },
     config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
   ].filter(Boolean);
@@ -135,7 +135,10 @@ export default function TrainingGameEntry({
           <section className={`sd-panel ${s.panel}`} aria-labelledby="training-game-how">
             <h2 id="training-game-how" className={s.sectionTitle}>How It Works</h2>
             <ol className={s.steps}>
-              {hrefGameId === 'adv-006' ? <>
+              {hrefGameId === 'adv-002' ? <>
+                <li><span><strong>Compare The Suits.</strong> Both Holdings Have The Same Ranks And Face The Same Check.</span></li>
+                <li><span><strong>Compare Check Rates.</strong> Choose The Higher Rate, An Equal Positive Rate Or Two Zero Rates.</span></li>
+              </> : hrefGameId === 'adv-006' ? <>
                 <li><span><strong>Read The Pot.</strong> Start With The Amount Before The Bet. Add The Bet And Your Call.</span></li>
                 <li><span><strong>Check Your Math.</strong> Choose The Break-Even Equity Or Call EV And Review The Calculation.</span></li>
               </> : <>

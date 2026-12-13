@@ -361,13 +361,6 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     acceptsSpot: (spot) => spot.objective === 'icm' && ['final_table', 'in_money', 'ladder'].includes(spot.icmStage),
   }),
   // ---- Advanced strategy & labs (solver-measured) ----
-  'adv-002': Object.freeze({
-    title: 'Blocker Logic',
-    acceptsSpot: (spot) => spot.dataset === R8 && ['turn', 'river'].includes(spot.street),
-    // Solver-measured card removal: suit combos of the exact same hand class
-    // diverge in strategy frequency by at least 25 percentage points.
-    acceptsBlocker: (blocker) => blocker.swing >= 0.25,
-  }),
   'adv-004': Object.freeze({
     title: 'Range Construction',
     acceptsSpot: (spot) => spot.dataset === R8 && !spot.facing && ['flop', 'turn'].includes(spot.street),

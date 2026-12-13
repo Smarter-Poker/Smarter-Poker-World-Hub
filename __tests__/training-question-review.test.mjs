@@ -596,7 +596,7 @@ test('every advertised reviewed count matches the server and active banks cannot
   const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
   const ids = new Set(TRAINING_LIBRARY.map(game => game.id));
   assert.equal(ids.size, TRAINING_LIBRARY.length);
-  for (const gameId of ['psy-001', 'psy-003', 'adv-006', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'cash-002', 'cash-021']) {
+  for (const gameId of ['psy-001', 'psy-003', 'adv-002', 'adv-006', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'cash-002', 'cash-021']) {
     assert.ok(ids.has(gameId));
     assert.ok(reviewedQuestionCount(gameId) >= 30, gameId);
   }
