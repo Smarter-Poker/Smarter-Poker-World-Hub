@@ -359,9 +359,8 @@ export const MENU_CONFIGS = {
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(new Event('hub-open-customizer'));
                 }
-            })
-            // 'Install App' is rendered directly at the top of every drawer under the
-            // search bar by HamburgerMenu.jsx (Dan, 2026-12-12).
+            }),
+            createMenuItem.navigation('Install App', '/hub/install')
         ],
         bottomLinks: [
             { label: 'Help and Support', href: '/hub/help', icon: MenuIcons.help },
@@ -1033,7 +1032,8 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Work Schedule & Dealer Downs', '/hub/toke-tracker', MenuIcons.schedule),
             createMenuItem.navigation('Link to a Venue', '/hub/my-venues', MenuIcons.mapPin),
             createMenuItem.divider(),
-            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus }
+            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus },
+            createMenuItem.navigation('Install App', '/hub/install', MenuIcons.install)
         ],
         bottomLinks: [
             { label: 'Settings', href: '/hub/settings?section=account', icon: MenuIcons.settings }
@@ -1069,7 +1069,8 @@ export const MENU_CONFIGS = {
                 ? []
                 : [createMenuItem.navigation('Browse Club Pages', '/hub/social-media?view=club-pages', MenuIcons.grid)]),
             createMenuItem.divider(),
-            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus }
+            { type: 'action', id: 'invite-friends', label: 'Invite Friends', openInviteModal: true, closeOnClick: false, icon: MenuIcons.userPlus },
+            createMenuItem.navigation('Install App', '/hub/install', MenuIcons.install)
         ],
         bottomLinks: [
             { label: 'Settings', href: '/hub/settings?section=account', icon: MenuIcons.settings }

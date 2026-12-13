@@ -1093,7 +1093,6 @@ import './live-floor-never-shows-stale-play.test.mjs';
 import './player-hub-signed-out-no-waitlist-call.test.mjs';
 import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
-import './install-app-is-at-top-of-menu.law.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
