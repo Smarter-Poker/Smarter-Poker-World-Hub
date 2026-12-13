@@ -96,10 +96,15 @@ test('1. enforced CSP promotes connect-src, img-src, frame-src, media-src, font-
     assert.ok(enforced.has(name), `enforced CSP must declare ${name}`);
   }
 
-  // Reconciled live production hosts
-  for (const host of ['https://api.pwnedpasswords.com', 'https://server.arcgisonline.com', 'blob:', 'data:']) {
+  // Reconciled live production hosts + Club Commander Desktop localhost print bridge
+  for (const host of ['https://api.pwnedpasswords.com', 'https://server.arcgisonline.com', 'http://127.0.0.1:18100', 'blob:', 'data:']) {
     assert.ok(enforced.get('connect-src').includes(host), `enforced connect-src must include ${host}`);
   }
+  assert.deepEqual(
+    enforced.get('connect-src').filter((v) => /^http:/i.test(v)),
+    ['http://127.0.0.1:18100'],
+    'enforced connect-src must strictly pin plaintext http: to http://127.0.0.1:18100 only',
+  );
   assert.ok(enforced.get('img-src').includes('https://connect.facebook.net'), 'enforced img-src must include connect.facebook.net');
   assert.ok(enforced.get('img-src').includes('https://www.facebook.com'), 'enforced img-src must include www.facebook.com');
   assert.ok(enforced.get('frame-src').includes('https://www.facebook.com'), 'enforced frame-src must include www.facebook.com');
