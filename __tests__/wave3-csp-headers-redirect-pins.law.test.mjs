@@ -110,6 +110,42 @@ test('1. enforced CSP promotes connect-src, img-src, frame-src, media-src, font-
   assert.ok(enforced.get('frame-src').includes('https://www.facebook.com'), 'enforced frame-src must include www.facebook.com');
   assert.ok(enforced.get('font-src').includes('https://fonts.gstatic.com'), 'enforced font-src must include fonts.gstatic.com');
   assert.ok(enforced.get('media-src').includes('blob:'), 'enforced media-src must include blob:');
+  assert.ok(
+    enforced.get('media-src').includes('https://commander.smarter.poker'),
+    'enforced media-src must allow https://commander.smarter.poker for proxied Commander announcements'
+  );
+
+  // Commander announcement audio proxy rewrite & origin-owned Cache-Control pin
+  const vercelCfg = JSON.parse(read('vercel.json'));
+  const rewrites = Array.isArray(vercelCfg.rewrites) ? vercelCfg.rewrites : [];
+  assert.ok(
+    rewrites.some(
+      (r) => r.source === '/audio/announcements/:path*'
+        && r.destination === 'https://commander.smarter.poker/audio/announcements/:path*'
+    ),
+    'vercel.json must proxy /audio/announcements/:path* to commander.smarter.poker'
+  );
+  assert.ok(
+    !rewrites.some((r) => r.source === '/audio/:path*'),
+    'vercel.json must not shadow World Hub local /audio/* files'
+  );
+  const vercelHeaders = Array.isArray(vercelCfg.headers) ? vercelCfg.headers : [];
+  assert.ok(
+    !vercelHeaders.some((h) => h.source === '/audio/(.*)'),
+    'vercel.json must exclude /audio/announcements/ from the status-blind 30-day /audio/ Cache-Control override'
+  );
+  assert.ok(
+    vercelHeaders.some((h) => h.source === '/audio/((?!announcements/).*)'),
+    'vercel.json must scope the 30-day audio Cache-Control header to non-announcement local audio'
+  );
+
+  // Service worker must stay out of .mp3 range requests so 206 Partial Content audio never breaks
+  const nextCfgSrc = read('next.config.js');
+  assert.match(nextCfgSrc, /extendDefaultRuntimeCaching:\s*false/);
+  const staticAssetsMatch = nextCfgSrc.match(/static-assets[\s\S]{0,400}/);
+  assert.ok(!staticAssetsMatch || !/mp3/i.test(staticAssetsMatch[0]), 'static-assets CacheFirst rule must not intercept .mp3 audio');
+  const workerSrc = read('worker/index.js');
+  assert.ok(!workerSrc.includes('/audio/announcements'), 'worker/index.js must not intercept /audio/announcements/*');
 
   // form-action is path-scoped to Meta Pixel /tr only (never bare facebook.com or wildcard)
   assert.deepEqual(enforced.get('form-action'), [

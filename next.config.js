@@ -557,6 +557,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
     '!images/**/*',
     '!avatars/**/*',
     '!videos/**/*',
+    '!audio/**/*',
     '!cards/**/*',
     '!hub/club-arena/**/*',
     '!gto-panels/**/*',
