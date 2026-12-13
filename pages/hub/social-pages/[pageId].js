@@ -1348,10 +1348,65 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         return () => { cancelled = true; };
     }, [user, floorData?.venue_id, page?.linked_venue_id, page?.metadata?.linked_venue_id]);
 
+    // Keep the public schedule on the existing live-floor refresh path.
+    const [schedule, setSchedule] = useState(null);
+    const [tournamentsLoading, setTournamentsLoading] = useState(false);
+    const [scheduleError, setScheduleError] = useState(false);
+    const scheduleRequest = useRef(null);
+    const schedulePage = page?.id;
+    const tournaments = schedule?.pageId === schedulePage ? schedule.data : [];
+    const recentTournaments = schedule?.pageId === schedulePage ? schedule.recent : [];
+    const fetchTournaments = useCallback(async (silent = false) => {
+        if (!schedulePage) return;
+        if (silent && scheduleRequest.current) return;
+        scheduleRequest.current?.abort();
+        const request = new AbortController();
+        scheduleRequest.current = request;
+        if (!silent) setTournamentsLoading(true);
+        try {
+            const res = await fetch(`/api/social/pages/schedule?page_id=${encodeURIComponent(schedulePage)}`, {
+                signal: request.signal, cache: 'no-store'
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success || !Array.isArray(json.data)) throw new Error('Schedule Unavailable');
+            if (scheduleRequest.current !== request) return;
+            setSchedule({ pageId: schedulePage, data: json.data, recent: json.recent || [] });
+            setScheduleError(false);
+        } catch (err) {
+            if (scheduleRequest.current !== request || err?.name === 'AbortError') return;
+            setScheduleError(true);
+            setSchedule(null);
+        } finally {
+            if (scheduleRequest.current === request) {
+                scheduleRequest.current = null;
+                setTournamentsLoading(false);
+            }
+        }
+    }, [schedulePage]);
+    useEffect(() => {
+        if (activeTab !== 'schedule') return undefined;
+        fetchTournaments();
+        return () => {
+            scheduleRequest.current?.abort();
+            scheduleRequest.current = null;
+        };
+    }, [fetchTournaments, activeTab]);
+    const targetEvent = typeof router.query.event === 'string' ? router.query.event : '';
+    const targetVisible = tournaments.some(t => t.id === targetEvent);
+    useEffect(() => {
+        if (targetVisible && !tournamentsLoading && activeTab === 'schedule') {
+            document.getElementById(`club-event-${targetEvent}`)?.scrollIntoView({ block: 'center' });
+        }
+    }, [targetVisible, targetEvent, tournamentsLoading, activeTab]);
+
     // Supabase Realtime subscription for live Commander floor, waitlists, tournaments & social games
     useEffect(() => {
         if (!page?.id) return;
         const vid = floorData?.venue_id || page?.linked_venue_id || page?.metadata?.linked_venue_id;
+        const refreshClub = () => {
+            fetchGames({ silent: true });
+            if (activeTab === 'schedule') fetchTournaments(true);
+        };
         let dirtyWhileHidden = false;
         const scheduleRefresh = () => {
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -1369,7 +1424,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     dirtyWhileHidden = true;
                     return;
                 }
-                fetchGames({ silent: true });
+                refreshClub();
             }, 600);
         };
         let hiddenAt = 0;
@@ -1387,7 +1442,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     clearTimeout(floorDebounceRef.current);
                     floorDebounceRef.current = null;
                 }
-                fetchGames({ silent: true });
+                refreshClub();
             }
         };
         const onPageShow = (e) => {
@@ -1398,7 +1453,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                     clearTimeout(floorDebounceRef.current);
                     floorDebounceRef.current = null;
                 }
-                fetchGames({ silent: true });
+                refreshClub();
             }
         };
         let ch = supabase
@@ -1419,7 +1474,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                 dirtyWhileHidden = true;
                 return;
             }
-            fetchGames({ silent: true });
+            refreshClub();
         }, 25000);
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1441,7 +1496,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
             }
             supabase.removeChannel(ch);
         };
-    }, [page?.id, floorData?.venue_id, page?.linked_venue_id, page?.metadata?.linked_venue_id, fetchGames]);
+    }, [page?.id, floorData?.venue_id, page?.linked_venue_id, page?.metadata?.linked_venue_id, fetchGames, activeTab, fetchTournaments]);
 
     // Cross-tab sync: refresh data when other tabs mutate social-pages
     useEffect(() => {
@@ -1491,27 +1546,6 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         }
         setSubmittingReview(false);
     };
-
-    // Tournament schedule state (#F1 - Commander bridge)
-    const [tournaments, setTournaments] = useState([]);
-    const [tournamentsLoading, setTournamentsLoading] = useState(false);
-    const [recentTournaments, setRecentTournaments] = useState([]);
-    const fetchTournaments = useCallback(async () => {
-        if (!page?.id) return;
-        setTournamentsLoading(true);
-        try {
-            const res = await fetch(`/api/social/pages/schedule?page_id=${page.id}`);
-            if (res.ok) {
-                const json = await res.json();
-                if (json.success) {
-                    setTournaments(json.data || []);
-                    setRecentTournaments(json.recent || []);
-                }
-            }
-        } catch (e) { console.warn('Fetch tournaments error:', e); }
-        setTournamentsLoading(false);
-    }, [page?.id]);
-    useEffect(() => { if (page?.id && activeTab === 'schedule') fetchTournaments(); }, [fetchTournaments, page?.id, activeTab]);
 
     // Fetch venue check-ins (resolves integer venue_id from page data)
     const fetchVenueCheckins = useCallback(async () => {
@@ -3204,7 +3238,9 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                         Tournament Schedule {tournaments.length > 0 && `(${tournaments.length})`}
                                     </h2>
 
-                                    {tournamentsLoading ? (
+                                    {scheduleError && !tournamentsLoading ? (
+                                        <div role="alert">Schedule Unavailable. <button type="button" onClick={() => fetchTournaments()}>Try Again</button></div>
+                                    ) : tournamentsLoading ? (
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                                             {[1,2,3].map(i => (
                                                 <div key={i} style={{ padding: 16, background: C.bg, borderRadius: 12, border: `1px solid ${C.border}` }}>
@@ -3241,11 +3277,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                     satellite: 'Satellite', shootout: 'Shootout', turbo: 'Turbo', hyper: 'Hyper-Turbo',
                                                 };
                                                 return (
-                                                    <div key={t.id} style={{
+                                                    <div key={t.id} id={`club-event-${t.id}`} style={{
                                                         padding: 16, background: C.bg, borderRadius: 12,
+                                                        outline: targetEvent === t.id ? '2px solid #2374e1' : undefined,
                                                         border: `1px solid ${isToday ? '#2374e1' : C.border}`,
                                                         position: 'relative', overflow: 'hidden',
                                                     }}>
+                                                        {t.cover_url && <img alt="" src={t.cover_url} loading="lazy" style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 9, marginBottom: 12 }} />}
                                                         {/* Status ribbon */}
                                                         {(t.status === 'running' || t.status === 'registration') && (
                                                             <div style={{
@@ -3324,6 +3362,14 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                         </div>
                                                         {t.description && (
                                                             <p style={{ fontSize: 12, color: C.textSec, marginTop: 8, marginBottom: 0, lineHeight: 1.4 }}>{t.description}</p>
+                                                        )}
+                                                        {startDate && !isPast && (
+                                                            <a style={{ display: 'inline-block', marginTop: 10, fontWeight: 600, fontSize: 13, color: C.primary || '#2374e1' }}
+                                                                href={`https://calendar.google.com/calendar/render?${new URLSearchParams({
+                                                                    action: 'TEMPLATE', text: t.name,
+                                                                    dates: [startDate, new Date(startDate.getTime() + 3600000)].map(date => date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z').join('/'),
+                                                                    details: `https://smarter.poker/hub/social-pages/${page.id}?tab=schedule&event=${t.id}`
+                                                                })}`} target="_blank" rel="noopener noreferrer">Add Start To Google Calendar</a>
                                                         )}
                                                     </div>
                                                 );

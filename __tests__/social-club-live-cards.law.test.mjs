@@ -184,7 +184,8 @@ test('fetchLiveSnapshotsForPages batches across multiple clubs with zero N+1, re
       { id: 'w3', venue_id: 101, game_type: 'PLO', stakes: '2/5', player_name: 'Toni Kukoc', status: 'called', signup_method: 'kiosk', created_at: '2026-12-03T17:50:00Z' },
     ],
     commander_tournaments: [
-      { id: 'tr1', venue_id: 101, name: 'Nightly Freezeout', status: 'running', buyin_amount: 150 },
+      { id: 'tr1', venue_id: 101, broadcast_to_smarter: true, name: 'Nightly Freezeout', status: 'running', buyin_amount: 150 },
+      { id: 'hidden', venue_id: 101, broadcast_to_smarter: false, name: 'Internal', status: 'running' },
     ],
     commander_high_hands: [
       { id: 'hh1', venue_id: 101, player_name: 'Steve Kerr', hand_description: 'Quad Aces', prize_amount: 500, created_at: '2026-12-03T17:00:00Z' },
