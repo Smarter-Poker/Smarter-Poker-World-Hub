@@ -1,7 +1,7 @@
 // Trusted editorial ledger, maintained through normal protected source review.
 // Seven mental-game banks each have thirty concepts. Combo Counting and EV Calculations each have sixty arithmetic exercises.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
-// C-Bet Academy covers 35 reviewed, fixed-depth cash flops only.
+// C-Bet Academy and Mixed Strategies cover 35 and 34 reviewed fixed-depth cash flops respectively.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
 export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
   contractVersion: 'training-question-review.1',
@@ -10524,6 +10524,1604 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
         "explanation": true,
         "source": true
       }
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Ac8s2h-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:868070a4-9ea1-5056-9171-0b73c2670a6d:Kc7c",
+    "status": "approved",
+    "questionFingerprint": "f04199c87d8d7f88e2f9ff3748c6f67cec354b8dade27e92cc2bef4f04fb816a",
+    "solutionFingerprint": "f24b4ba411ddd7ef5498fb4ee403d21688bc9e605c8d3bd7899315a7d7ce7086",
+    "sourceFingerprint": "0e5f455b7060e9c4efe5ec275bb398ec0aa5b7a28f0a85d92b755f34641c8889",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Ac8s2h-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 7cKc on Ac8s2h maps to combo 966. At least 5%: Check 52.444741%, Bet 1.5 BB (25% Pot) 47.555259%. Highest measured EV: Bet 1.5 BB (25% Pot) (2.008252 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "e4796bf00e99a9d1316ab1a87a888fc8e4683f79198bb107f92fdf2c603c314b",
+      "recordedStateFingerprint": "c0d39d2a429290854949ca13783b1474b028f024e8f099bca139090d5cca9c4d",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.44649999999999995,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997907052116244,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ac 8s 2h (6 BB pot): the Big Blind checks. You hold 7c Kc (K7s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 470.97770000854507,
+        "oopCompatibleAfterCheck": 470.87912683049217
+      },
+      "policyChecksum": "118055ec3d313e0d918711953101d0853890c8e74ff8e928a6275ecf8691e6a1",
+      "contentChecksum": "dfc360394285b48f4d16d6a3605906c026a22332ceffa515ef7c587f44a1ca2b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Ad9h4c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:1d9e53c5-54b2-5641-988c-c494f153ecfa:7c7s",
+    "status": "approved",
+    "questionFingerprint": "720c99182e705fd20154b3e03bc4421a3bf6bc05c2772a1fdcc01657dc12b6ed",
+    "solutionFingerprint": "1646a7609bf544707771630b6c74c31838d2f556ceb9654828b748e75c352327",
+    "sourceFingerprint": "f01f3d51774073077d5ea72fabba97a6fc7a3152b2c0f460b1eb9eeb4ced6f55",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Ad9h4c-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 7c7s on Ad9h4c maps to combo 273. At least 5%: Bet 1.5 BB (25% Pot) 73.379209%, Check 26.620791%. Highest measured EV: Bet 1.5 BB (25% Pot) (2.897133 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "ff6ea5ac7defcdeeec0a467835d33ee1eaaf5ef764260b78873ee789a395dc28",
+      "recordedStateFingerprint": "3e3eda1955f412e3176a775a4e90fff4c341e87444e071fdd147c97a6ac6d432",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.45733333333333337,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997186391470635,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ad 9h 4c (6 BB pot): the Big Blind checks. You hold 7c 7s (77). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 472.8487002598122,
+        "oopCompatibleAfterCheck": 472.71565914619714
+      },
+      "policyChecksum": "3ed840d36c00290924732b3cb091b4e550bb7c032fc6c3b760bf05ed70ff35e3",
+      "contentChecksum": "444a4d2ec7db6073f333d4090ba8e81dbeac18e1baccd7f431c92aa5eb21d7ed"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-AhJd3c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:6b4553df-1f25-520f-acb4-104e9ccd1860:Qs3s",
+    "status": "approved",
+    "questionFingerprint": "155a9392b25fb63d0a55fee4a3636221f920b84d8ce5182a9ec3a1f5a00e176f",
+    "solutionFingerprint": "b2969663e57a70bd39e073a8f0e372fad2e31703ed83943c10cea7e5b58b0900",
+    "sourceFingerprint": "aa048fd2042a63148b6c9b041b6f3db5bc9f041825e2bfd33e352bae734ff101",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-AhJd3c-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 3sQs on AhJd3c maps to combo 910. At least 5%: Bet 4.5 BB (75% Pot) 58.251512%, Bet 1.5 BB (25% Pot) 41.748488%. Highest measured EV: Bet 1.5 BB (25% Pot) (3.183464 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "8524b2085f02ab71b352047fbd852b4aa5e3aa6ea7bb1d90bca419e114e548b3",
+      "recordedStateFingerprint": "040018d3b00fd383bb4f5da4ca1a5452e8ef042bb719dec7f039dee8dd0e4147",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4078333333333333,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9996064508924776,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ah Jd 3c (6 BB pot): the Big Blind checks. You hold 3s Qs (Q3s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 491.2781998687424,
+        "oopCompatibleAfterCheck": 491.0848577716388
+      },
+      "policyChecksum": "e6908363a906ed5b10ed12a1897a9f02147dfa3d27b9ec18ab1beab116d77744",
+      "contentChecksum": "e774cc093ecf3a3625869e2dd687aa2dca319a2a51484110927cfd0a45380816"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-AdKs8c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:cde41c1a-7c85-5471-bd14-4ba94f0f11b2:Js7s",
+    "status": "approved",
+    "questionFingerprint": "a65b3e937f2a6a34a811dad4e88841eaf32a0d2e2eaa9d9be390e920bd5b5ceb",
+    "solutionFingerprint": "a36d966f1585b5e77a833c7869949f861da3fdce2e630f3159cdd0e99cbbf8cd",
+    "sourceFingerprint": "330dd4bce2681ff81f6da3e85534ad444b6caaf4d1eecd4c714cc72314f9ab7b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-AdKs8c-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 7sJs on AdKs8c maps to combo 764. At least 5%: Check 66.963319%, Bet 4.5 BB (75% Pot) 33.036681%. Highest measured EV: Check (1.633893 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "7067c5800e7a45b75e2a85230d72ce251af525e16d1316dfbb14b0c5eda89531",
+      "recordedStateFingerprint": "b920da4739986a05bf8eeb7c3bc5ce11992ea4523b05c56c7f0709e38b0d3176",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.3348333333333333,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999967792451241,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ad Ks 8c (6 BB pot): the Big Blind checks. You hold 7s Js (J7s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 457.9969000159763,
+        "oopCompatibleAfterCheck": 457.9954249202274
+      },
+      "policyChecksum": "24787172300e6f243db229fdc01e6d2db17242c10282f09cf6ec385a088ceacd",
+      "contentChecksum": "8e797b68409069ffe770dedbc662311d46530acf55efb12d3f6fee1e5fb077e8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-AsKd5c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:b7916857-7e01-57a7-bb6a-eaf806d1ab2c:Ad9c",
+    "status": "approved",
+    "questionFingerprint": "54a7517424a63116bb0804bbff661a673b782ca7fc7eacc93d91b04dd47a8d20",
+    "solutionFingerprint": "bd15cd2f3039b6d036935df7ec2a0609806d8174a19cc8c3b729661c6b3efdb6",
+    "sourceFingerprint": "fde93cd39c42680c054e45ceb7511456a2df115c5339431826945caf1745b80d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-AsKd5c-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 9cAd on AsKd5c maps to combo 1204. At least 5%: Bet 4.5 BB (75% Pot) 52.688983%, Check 47.311017%. Highest measured EV: Bet 4.5 BB (75% Pot) (6.514435 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "5181bf4eba407a0fb1e77b3391cab32daadac08435e1965e7bc7b0e178b33523",
+      "recordedStateFingerprint": "92490d3d04bcff6c9882af06c0d41ec6322f88ef8bbb96dadcf9d8250f9f0ad3",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.36533333333333334,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9979334759577349,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop As Kd 5c (6 BB pot): the Big Blind checks. You hold 9c Ad (A9o). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 451.2645998788066,
+        "oopCompatibleAfterCheck": 450.3320507337339
+      },
+      "policyChecksum": "4ac6b735cd80135d07bb3d9e0658581038f2f23fc4461ee05933b1a17a46241c",
+      "contentChecksum": "ca6f13e89e7de97cd86e3e51ff87fb15c4bf24c918d22d9372ea9de84b7ccbab"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-AcQd6s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:3d45916a-3985-52d6-ba45-84572ca923a4:Jh7h",
+    "status": "approved",
+    "questionFingerprint": "958bc561359877637b7c71b36cf89e411016aa6c5c5ce94eeeaf3450141a5601",
+    "solutionFingerprint": "e49dcc5061c7dfc3222c88e0c6e083a699e7605c2c7b0df41a1f101251b15e65",
+    "sourceFingerprint": "93dea62eeb0ab70881680d9b14615cf7e910940cac86b781defd359daba163db",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-AcQd6s-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 7hJh on AcQd6s maps to combo 725. At least 5%: Bet 1.5 BB (25% Pot) 72.020546%, Check 27.979454%. Highest measured EV: Bet 1.5 BB (25% Pot) (1.321899 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "023f58d9188786c5f1f1535f74a785cc7187fed5df99cc5b883a5751b03d5fc4",
+      "recordedStateFingerprint": "600cedbb630fca10823cdbfd996dbae8a227f73af126cb48d3b30b4f2e1bcfb2",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.49483333333333335,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999580079959609,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ac Qd 6s (6 BB pot): the Big Blind checks. You hold 7h Jh (J7s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 469.069999915082,
+        "oopCompatibleAfterCheck": 469.05030272575095
+      },
+      "policyChecksum": "6394c5f3725ed2390ecc4e6b599d1ce966fd2a1e7f5e1a753d34ad0ae8d5baf9",
+      "contentChecksum": "1b00c05042d5740f888a57f6233e661205ab2ef6d45e54f0bd94a538380596e3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Ah8c3s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:37cd7e26-1ea7-50ae-9a07-fa614f495dfc:Ks6s",
+    "status": "approved",
+    "questionFingerprint": "b76ab7c24270522789d415ee8120ef6a746738954dca27d3ce48243047756f7c",
+    "solutionFingerprint": "b25bfe935574796700aa373e998f6616092df204771cb77174abda4fbf966539",
+    "sourceFingerprint": "010d2fce05b086a118dff3ab1c4b06bc31446030b45e577488f967ca5d6ce1a0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Ah8c3s-v1",
+      "rationale": "BTN opens to 2.75 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6 BB, with 80 BB effective. 6sKs on Ah8c3s maps to combo 1100. At least 5%: Check 58.943486%, Bet 1.5 BB (25% Pot) 41.056514%. Highest measured EV: Bet 1.5 BB (25% Pot) (1.865472 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "4049c1756b99e023c812ceaee27f0f27ec8e6995d7ee5075967aa86860f879e7",
+      "recordedStateFingerprint": "8408936da73db7dad86c959775445b7cb45b5a187a7f7f4c47eb0dc4ee617867",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.41733333333333333,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998034376826924,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ah 8c 3s (6 BB pot): the Big Blind checks. You hold 6s Ks (K6s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 470.8483998258598,
+        "oopCompatibleAfterCheck": 470.7558487732895
+      },
+      "policyChecksum": "96535b737b497300c19761f544d2c3abc607c75a272212dbb168f7ece4c90d27",
+      "contentChecksum": "4955bbf7496f8fc3851f9a3d5e8ca3b86e3e3267d7ab54ca508235b6e2882ba7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-KsJh9s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:701ee680-809f-57cc-8faa-89593087d758:KhQc",
+    "status": "approved",
+    "questionFingerprint": "f52495d343232de29092950d523d0b49347d081916a6e6779a22ec54fe99d68d",
+    "solutionFingerprint": "91794735479161667f118e57ec8226cafb709f7ae5cb28d350c17d4bb8999559",
+    "sourceFingerprint": "28981463fcf2035668d8fb462288647749d2cacecd1ef29bc095c95b0dacb7b4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-KsJh9s-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. QcKh on KsJh9s maps to combo 1075. At least 5%: Bet 1.62 BB (25% Pot) 65.99685%, Check 34.00315%. Highest measured EV: Bet 1.62 BB (25% Pot) (5.548959 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "0052be4f5cb73be7d7b6f7b077210e23ae31c5fad227946885445e0e63b69707",
+      "recordedStateFingerprint": "13c4468966e547b57f41baee66612b540ec8c8794adb21a162c802136755522d",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4250769230769231,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9907208541450193,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Ks Jh 9s (6.5 BB pot): the Big Blind checks. You hold Qc Kh (KQo). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 341.0274009220302,
+        "oopCompatibleAfterCheck": 337.8629579283297
+      },
+      "policyChecksum": "5cfb312ba1df0f97dacf7c106eba0fe0e04701ac0958287565a07c766ec58069",
+      "contentChecksum": "f6fe24c6de643d019672b0d2a74bab9069b57cb26abd01dc0c957e0e51e2d2e0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-QhTh8s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:140e2fd8-8611-5680-9d8c-4b8b74c431ca:AhKh",
+    "status": "approved",
+    "questionFingerprint": "a6e1cbbf801c69957f37a4b33d8f0318380220aac7d9572c694f13e2d5824312",
+    "solutionFingerprint": "b87b7fd5c2c032675ff170dc2b12ad1032c562bb1b0ea5ccb83de38bbea79c00",
+    "sourceFingerprint": "6b3bfa7939f492d9c3236428c38defbd5cb4b5b38ec12c799d533bff3f88c7ba",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-QhTh8s-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. KhAh on QhTh8s maps to combo 1271. At least 5%: Bet 4.88 BB (75% Pot) 55.084538%, Bet 1.62 BB (25% Pot) 35.971993%, Bet 3.25 BB (50% Pot) 7.105359%. Highest measured EV: Bet 1.62 BB (25% Pot) (8.155637 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "8782bf362a1ee809559054f86d0d1bfa18d5744807b753abc4d02fd34bb8c11d",
+      "recordedStateFingerprint": "514044fba2e619d55de2e670171008f8b73aeb35ba73c0951a1b01b27f0c3674",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.372,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999514801638234,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qh Th 8s (6.5 BB pot): the Big Blind checks. You hold Kh Ah (AKs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 326.05460057780147,
+        "oopCompatibleAfterCheck": 326.0387804619968
+      },
+      "policyChecksum": "42b9275b276feddd5cd50b72e114a9433362927dc71dca8f1c106d28026faff8",
+      "contentChecksum": "c97cc32487847f69438620ee835e0a9cfa4f28719851e0434aea9a710890bcdb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-KdQd9s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:1b2e043d-0991-5985-911a-7e80c4492406:8s7s",
+    "status": "approved",
+    "questionFingerprint": "291ae4bf1a2fb2fa4729bdeaf7c41d54efd02c8f0e20c544075ec4f47248d6af",
+    "solutionFingerprint": "5e2c91738c9186f59b780f6d8d61fe588a76d3a41f44567f051876811e95ae10",
+    "sourceFingerprint": "b8bfc9e2b9705a7bd903f7bc40d99385b6381824dce16bcc5e67df0dbd513679",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-KdQd9s-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. 7s8s on KdQd9s maps to combo 374. At least 5%: Bet 1.62 BB (25% Pot) 74.566152%, Check 25.433848%. Highest measured EV: Bet 1.62 BB (25% Pot) (1.856619 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "da1524b56c0ff97d37b0d31761a18b87d74a2b31303d47febe8837a0c2eecd56",
+      "recordedStateFingerprint": "87804161c38b9d3037481951fe4a1c7bd23b8046fd60ee5b529b6f75539225fe",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4904615384615385,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9959070014552532,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kd Qd 9s (6.5 BB pot): the Big Blind checks. You hold 7s 8s (87s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 350.18090075440705,
+        "oopCompatibleAfterCheck": 348.74761083722115
+      },
+      "policyChecksum": "f36c23172d09168de4d5a2027f87b93dc24fdd06ffe5db6588daabe358096009",
+      "contentChecksum": "2a0554c24531123126e020c02b2cd1efd7d5bdc3252f4850c317a27f166b57ec"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-QcJs8s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:0e0ff8e3-548f-5e23-9526-d35926271ac4:AcJc",
+    "status": "approved",
+    "questionFingerprint": "7476aa42c6a59bbd8add4899b815a18cfde0aabb451535289fe97c927681f46b",
+    "solutionFingerprint": "8ab3f73c0bd7f690f1a74f0d2fdeefabb535ab407f7f92f3b88d11b519ceaa35",
+    "sourceFingerprint": "78c95d3166bec316f1ffedeb063ff5a8cf09dd6bd6c3413fa46aa2e3077408c1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-QcJs8s-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. JcAc on QcJs8s maps to combo 1164. At least 5%: Bet 1.62 BB (25% Pot) 59.133739%, Check 34.637812%, Bet 3.25 BB (50% Pot) 6.228449%. Highest measured EV: Check (4.158776 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "81630e9beb606ec42a8ea6722cff15c4691a392f1c0806960d1ab13b57708073",
+      "recordedStateFingerprint": "afd067c01b500dc09acfa9eaaa6f45f7b86e219d114b5a33b41bff189a7a7a00",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.43123076923076925,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9824737967593652,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qc Js 8s (6.5 BB pot): the Big Blind checks. You hold Jc Ac (AJs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 326.3510007355362,
+        "oopCompatibleAfterCheck": 320.63130676886067
+      },
+      "policyChecksum": "a788c7dee636f2844dcdc28b0ef0f99391f87440f2e0717dc7b5cc7c84afc46a",
+      "contentChecksum": "ce96328702121aecd783631a065d16e653266cbba2ada26f3c5d9f995b8adf67"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-KhQdJh-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:5ed946fb-f0cb-5893-be03-ae14842dbf5c:8c8d",
+    "status": "approved",
+    "questionFingerprint": "0f086261582202c15dd80f8843dc06529c17144a914c4c90cf9a144aefadd71c",
+    "solutionFingerprint": "2660703ac8fd4eaec7e4c9c09bafa8e406dc9ce4d15dae758629458325aa32fd",
+    "sourceFingerprint": "1ea3817c7519f2c5ac37fec4eea120d5050d44abb2b5eeea157f722e1821b574",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-KhQdJh-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. 8c8d on KhQdJh maps to combo 324. At least 5%: Check 66.384866%, Bet 1.62 BB (25% Pot) 33.615134%. Highest measured EV: Bet 1.62 BB (25% Pot) (1.795188 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "add8660234911120078f4cef6cab05d4d244b6a70cc1414f6ed4c40f9c10c70f",
+      "recordedStateFingerprint": "712dcbaa05592c1f000038baf9c6e329f910940ce5394e289a46f021bc94c41a",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.42107692307692307,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999819933731404,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kh Qd Jh (6.5 BB pot): the Big Blind checks. You hold 8c 8d (88). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 347.05190089531243,
+        "oopCompatibleAfterCheck": 347.0456516612321
+      },
+      "policyChecksum": "9a8ca8caefeaf8379d5427d3d69efa0f808210cba89ce90b8031dbedff4a1069",
+      "contentChecksum": "419d79a27e6790bb6b498ec30e97e885f191f37c3cbc7fd71fac0169d2ce53b4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-KcQcTs-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:46457938-3f74-5ee1-886b-2539273a9a10:AsJs",
+    "status": "approved",
+    "questionFingerprint": "4b6a5fcde8d1677c8a8e51068392e52609548762ce9d72176531a2a502772b5b",
+    "solutionFingerprint": "b7eb93db14b2d693481be1eaf1019ef5685adbda5383f13b5835207b3826e038",
+    "sourceFingerprint": "49d2e446fd1f59fcf06e1042f3bab0785219b7058a17041f91357aca8ed23fae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-KcQcTs-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. JsAs on KcQcTs maps to combo 1314. At least 5%: Bet 3.25 BB (50% Pot) 57.324719%, Bet 1.62 BB (25% Pot) 34.794006%, Bet 4.88 BB (75% Pot) 7.881275%. Highest measured EV: Bet 3.25 BB (50% Pot) (10.315409 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "079e65627c73f9eb2e6bb22c43ff5d5ce8c70dbd81f5dab14967ba14e11b37e7",
+      "recordedStateFingerprint": "49c73e582d504c77f5984ffe7a7a25752a0f500cf2a0dc38033e688db9cde132",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.33015384615384613,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999781666014274,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kc Qc Ts (6.5 BB pot): the Big Blind checks. You hold Js As (AJs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 322.90970068238676,
+        "oopCompatibleAfterCheck": 322.9026504661888
+      },
+      "policyChecksum": "1f620b7f010f101a9d2b84939fc48f1a1ed29f6605c5aaba1caf41ccf188b718",
+      "contentChecksum": "1fd3593d7e143012b20595c3c579450c2a595368ff2291299697a93bf2868b7f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-QcTc9s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:2ca909b6-e9d1-5c89-877b-bcf09044fc1c:As8s",
+    "status": "approved",
+    "questionFingerprint": "554d5d775d09742b492993f3c593f9a54ddb9d392037a33578dc78268e00d986",
+    "solutionFingerprint": "71b3d035d286c777d01830d47861615e3576b52d0486e7e6fd9f562648fd89d9",
+    "sourceFingerprint": "caf1a312bb9d484bbf17170e9093a1ae18973c23a2194b8d0c4f50eaf679e091",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-QcTc9s-v1",
+      "rationale": "HJ opens to 3 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.5 BB, with 80 BB effective. 8sAs on QcTc9s maps to combo 1302. At least 5%: Bet 3.25 BB (50% Pot) 62.492301%, Check 34.741089%. Highest measured EV: Bet 3.25 BB (50% Pot) (2.376407 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "3c75b904c7f30c7bf845903bd3172b9920f9d258fedc6d0ca51b35ad3ad9f5a5",
+      "recordedStateFingerprint": "fa78f0c458442993417c56340d299d4cffd47e2ed46284e64d4291e8b078f71f",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4452307692307693,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9981598685496919,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qc Tc 9s (6.5 BB pot): the Big Blind checks. You hold 8s As (A8s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 330.9825004581362,
+        "oopCompatibleAfterCheck": 330.37344914954156
+      },
+      "policyChecksum": "f6f3de916d2bc934183d6ec0a23eac4a1004dad2e644dcbb29901da550e556bc",
+      "contentChecksum": "4ad28b80c162a25a0808f6725de579ca99afe35f9fc054d2a3f80d0c25d27737"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Kh7c7d-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:ba19e271-c2cc-5445-a8f3-711bcb4135a7:AcJs",
+    "status": "approved",
+    "questionFingerprint": "ad769493fad4350e81b0e7e3b9cde9e6c55a463bce59630422a1c7076d2540fa",
+    "solutionFingerprint": "f0c7283a68d91939a886e04a31a5c50c4f98e1ed188db7233b4f0c632ff899b5",
+    "sourceFingerprint": "5f7dd140f9c2ef00e182ccfe7d646239a7c0a20305264e22a190bab2e3eb2dc4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Kh7c7d-v1",
+      "rationale": "UTG opens to 3.15 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.8 BB, with 80 BB effective. JsAc on Kh7c7d maps to combo 1167. At least 5%: Bet 1.7 BB (25% Pot) 61.345623%, Check 38.654377%. Highest measured EV: Bet 1.7 BB (25% Pot) (2.313764 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "35b8cb548dcb846eb07648754cf5980ce2478b9dd0a098924cd3ccd87293fa23",
+      "recordedStateFingerprint": "51b621464a70076c35b13f9073dd3ec5daa2ae94051d555b89a7d513e02bbfb9",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.45632352941176474,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997812681749193,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kh 7c 7d (6.8 BB pot): the Big Blind checks. You hold Js Ac (AJo). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 237.03609960433096,
+        "oopCompatibleAfterCheck": 236.9842522656545
+      },
+      "policyChecksum": "a91b328170734e4ddf9ddc53ed1276f76d3760d993839cbfb714552029408bbe",
+      "contentChecksum": "7503be75b39d6e8ae989de367067e5688ef12454540b418ae3223b1bf893fdba"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Qh4d4c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:22b75d3b-ccbf-5714-ac38-a3db4b417849:KhKs",
+    "status": "approved",
+    "questionFingerprint": "3739cdd80345b1bef5dded51839757a53e1b995ab611081cd5a7a90b03e490f9",
+    "solutionFingerprint": "9259c1bc8d3e490c2ed9202a1692744f56d47b8ffc8b63cb8ac13c1ea5c31400",
+    "sourceFingerprint": "e0f4ca0b398e08f5392e00e693510b506a4e27969ac226653de4f6521d8039cb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Qh4d4c-v1",
+      "rationale": "UTG opens to 3.15 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.8 BB, with 80 BB effective. KhKs on Qh4d4c maps to combo 1127. At least 5%: Bet 1.7 BB (25% Pot) 67.001908%, Bet 5.1 BB (75% Pot) 22.082742%, Bet 3.4 BB (50% Pot) 10.91535%. Highest measured EV: Bet 1.7 BB (25% Pot) (10.950936 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "85467a3bd4f99e525b1a01f39a63f1e2fcc3bd09517a9b940ce9fe68c3be7ed1",
+      "recordedStateFingerprint": "49182d6721d66a780601adc4f3bdfd0932c8f049cb51192bbfa90994c010abf1",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.45882352941176474,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9996595944733508,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qh 4d 4c (6.8 BB pot): the Big Blind checks. You hold Kh Ks (KK). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 249.63819971866906,
+        "oopCompatibleAfterCheck": 249.55322149582207
+      },
+      "policyChecksum": "1cfbb4da82020817686cb6d9602666eafcad1842a814cb5e132a0107bac94686",
+      "contentChecksum": "d800f749e37fd1f08a062c036ac7c8fadab76aeb0e31110bab66b73093f29c55"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-QsQd6h-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:34ebc029-f814-5a81-ad7e-5f7caa579cd1:AcTc",
+    "status": "approved",
+    "questionFingerprint": "98d8d720692a38bb3e39816c224a387b0f4ee82fed5242ed85a923f18d1b33b8",
+    "solutionFingerprint": "289286cd247986706e0e51c6f795174f5a2aa6349c240ce0021d1eea6df1dd8e",
+    "sourceFingerprint": "1d7eef817ec1b4af828251739927508871d5ebeef6202032ae9bfd948f4e61e5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-QsQd6h-v1",
+      "rationale": "UTG opens to 3.15 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.8 BB, with 80 BB effective. TcAc on QsQd6h maps to combo 1160. At least 5%: Bet 1.7 BB (25% Pot) 76.983873%, Check 23.016127%. Highest measured EV: Bet 1.7 BB (25% Pot) (2.162514 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "e46a4229b6b212f6b171fdd6a9fb3408878a1cc421222663e6552e2cbf3ca611",
+      "recordedStateFingerprint": "0090641746f2db824594f5d88f05fe291a4c948b774750c306a26bcbe0f6da20",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4158823529411764,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9996633608682869,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qs Qd 6h (6.8 BB pot): the Big Blind checks. You hold Tc Ac (ATs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 233.68129955325276,
+        "oopCompatibleAfterCheck": 233.60263328347355
+      },
+      "policyChecksum": "2438151036d911648106103d788b27de7c14edcd1303da7f96cfeaf8f84b9db4",
+      "contentChecksum": "70bea197a91350a730c7e09cbc30a7a407ef0b9191a2068628b9dcbc51e7e6fd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-QdQh3c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:232137a9-1759-57bf-87aa-18acc67453af:TcTh",
+    "status": "approved",
+    "questionFingerprint": "0b43c9ddead4251c79ed6feaa211c7f049e22576b9fe02f5e4fbb69ae66e9e14",
+    "solutionFingerprint": "ff998be162e9f081504e234ba9061706eb98cc4da71821e1886d5f11e99c1658",
+    "sourceFingerprint": "bdd7c6cf107d0a4873e48ef0763ecb02400c0ef9e8dc8fa6d1c6a112243964c8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-QdQh3c-v1",
+      "rationale": "UTG opens to 3.15 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.8 BB, with 80 BB effective. TcTh on QdQh3c maps to combo 593. At least 5%: Bet 1.7 BB (25% Pot) 72.637198%, Check 27.362802%. Highest measured EV: Bet 1.7 BB (25% Pot) (5.443044 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "7adb300788b6c983f896b416370d764aa8411d8ed17a22a2215f24f81e664a86",
+      "recordedStateFingerprint": "89418ead0e2723fb20ab43a69dafab14ea0c1dc89e74f66d6004e7fed911bbd8",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.426764705882353,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9992170844432108,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qd Qh 3c (6.8 BB pot): the Big Blind checks. You hold Tc Th (TT). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 239.63129956647754,
+        "oopCompatibleAfterCheck": 239.44368849415332
+      },
+      "policyChecksum": "66888894afb21f6452319b13d455e4392d49adcced3bfc8f3249afc7aa4e0e81",
+      "contentChecksum": "250f5cc33665eef16d093104ee10a1dc5407b4f8002f48dcfca0493d9ce05687"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-KcKs7d-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:e48f80e7-7771-5aac-986a-b0862c28d2b2:AhTh",
+    "status": "approved",
+    "questionFingerprint": "faaa386ada4ce3d61bfdaf93a673d30d1431daff787cc2811714c6dcbab6143d",
+    "solutionFingerprint": "ff2a2b6f078ea2a777696a7a0377c96699c4a5b15773ef4076195b0507dae550",
+    "sourceFingerprint": "6f45d412fc861e424c3b7dc745b731439ac81f4d3408be6de1eb5f9e8edb0e2e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-KcKs7d-v1",
+      "rationale": "UTG opens to 3.15 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.8 BB, with 80 BB effective. ThAh on KcKs7d maps to combo 1259. At least 5%: Bet 1.7 BB (25% Pot) 73.502096%, Bet 3.4 BB (50% Pot) 25.093566%. Highest measured EV: Bet 1.7 BB (25% Pot) (2.282837 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "b542019316492eb174b44f5a7542d5516a8476aada5273b3beab47461c1b5fc8",
+      "recordedStateFingerprint": "292ca624257c24b3ce467d58e5947cbd0bf8c7775049ff5245bdb3accc482b7b",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.43529411764705883,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.997953399681104,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kc Ks 7d (6.8 BB pot): the Big Blind checks. You hold Th Ah (ATs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 229.4094995940104,
+        "oopCompatibleAfterCheck": 228.93999003898352
+      },
+      "policyChecksum": "10e6e2a42576349ddbc65c73767b11cc8734bcbaf1cae4f2ef2ab5611769abe5",
+      "contentChecksum": "442b6fe5f7f38b6cc6fa4d9d1135770219110fc22d0ccfddcb6c6ed7a0989779"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Qs5h5c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:29a2a126-d8c5-584c-ae3f-f97cc3e8d228:As2s",
+    "status": "approved",
+    "questionFingerprint": "a89ae41ef8d63167dd719dca3cbe6269fcdcb757fd207c9a176637585c37b1c4",
+    "solutionFingerprint": "4c222373d533bee517c1decfcb8b7edee49a064a30b4e634f00920ba36c1e62c",
+    "sourceFingerprint": "afd52b1dfd31abc5b197493b73998889eac78ce967a8fabcf9ac481def8ade50",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Qs5h5c-v1",
+      "rationale": "UTG opens to 3.15 BB. BB calls and checks. The folded blind adds 0.5 BB to make 6.8 BB, with 80 BB effective. 2sAs on Qs5h5c maps to combo 1278. At least 5%: Bet 1.7 BB (25% Pot) 68.175247%, Bet 3.4 BB (50% Pot) 30.568622%. Highest measured EV: Bet 1.7 BB (25% Pot) (2.479337 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "dfd9ccd9b25acb8c5cc2062a891298200e23d657cae2c2d4cf9d13211808d29b",
+      "recordedStateFingerprint": "e53eb3b4b249e8b0bc736ff314a6c88d86af8d27192eefd13c3577834ee7f307",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4661764705882353,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998036549344855,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qs 5h 5c (6.8 BB pot): the Big Blind checks. You hold 2s As (A2s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.9302999973297119,
+        "oopCompatibleOnBoard": 254.26489960495383,
+        "oopCompatibleAfterCheck": 254.21497594658285
+      },
+      "policyChecksum": "38858aa966dc4c6230593dedd675feab58b6d2138858bdce56b3686cac79021b",
+      "contentChecksum": "1c012e692f303bab8a092737cd9f485687bfc7ee71576f9bd42d342043bf6d81"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-8c6c4h-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:b55a4aef-5263-524f-bd7d-d770ff74936b:Ts9d",
+    "status": "approved",
+    "questionFingerprint": "086fdf3ef068e4f19b4a2f5d92d37190f7cf86965b66f08d268a0ee3883b2d85",
+    "solutionFingerprint": "5c54d7f72ac2e9015a2ed05a6cd6013e2a00065d49b156e3c5c32e809c80a177",
+    "sourceFingerprint": "bc3e84b8e320d479b854c25bdf4f92228a164c9e5970a25cc05c56e7d21bcf2e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-8c6c4h-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. 9dTs on 8c6c4h maps to combo 624. At least 5%: Bet 1.62 BB (25% Pot) 52.838911%, Check 46.745719%. Highest measured EV: Check (2.673981 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "beaae49a7ac2dac1a2027e136c56c62dbecaae1f9ee9aecab1654f29af1eedf2",
+      "recordedStateFingerprint": "edbd68f1c0d7eef46a57a4c263687223bf8e70665806ca513b4da79e5d3e4c56",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.37538461538461537,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9737689002257617,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8c 6c 4h (6.5 BB pot): the Small Blind checks. You hold 9d Ts (T9o). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 52.8401999976486,
+        "oopCompatibleAfterCheck": 51.45414343941957
+      },
+      "policyChecksum": "3c1ab5485a07b3bfc280e84ee3457556e7a5842e771dd3705814320ae0c6fa8d",
+      "contentChecksum": "6474bf1efc2e6ef2a027b0c25f65aab05a184c6b54926202422d6adfcba04482"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-7h6d5d-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:2d2a80e1-1111-5ad6-bb88-2d6385784d14:AsKd",
+    "status": "approved",
+    "questionFingerprint": "9c4e4afdfcfa1df0587e2bccc27d2caa570164ded5b5e72fa903addd5d6d0c6e",
+    "solutionFingerprint": "ee10153a1b7a68665e3dc626e734e9b96cf49e53ea11ee88b33a8fe163b5fa80",
+    "sourceFingerprint": "d3e06d4a19413e9133e364b6379e9cbc1dc3dda6f5c0c6adcc3170e66a402d57",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-7h6d5d-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. KdAs on 7h6d5d maps to combo 1320. At least 5%: Bet 1.62 BB (25% Pot) 72.848531%, Check 27.151469%. Highest measured EV: Bet 1.62 BB (25% Pot) (3.904627 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "93c50e9fbf95c4b366386c71e19be55dfc6c0aab013850e271c9c5ea86152611",
+      "recordedStateFingerprint": "e330c6bee104e0ae0abf2ee732e4bc6497b984fe0eab539dea5c95c3e7958250",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.39984615384615385,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997882934371406,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 7h 6d 5d (6.5 BB pot): the Small Blind checks. You hold Kd As (AKo). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 48.43410003231838,
+        "oopCompatibleAfterCheck": 48.42384621547535
+      },
+      "policyChecksum": "e218eb9ac23ec0dfcee348089956fdb78efe90743279a9c97a5e32db5cf0b7d7",
+      "contentChecksum": "3d643d75ab6608c35267130516bb61d34d7f0be348a5713b63c04b5eeb85d009"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-8h7s5h-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:8a1d1d81-6c53-5bb5-87ce-b909677e40a7:AdQh",
+    "status": "approved",
+    "questionFingerprint": "f13f59c98463d1260bfb124d32566aa71b45f2a47eff5faf329565a45dbc9e45",
+    "solutionFingerprint": "abfb9a2a72586136db53f68d6d979cfe91761d8fb6cffe01425f0e9127a81111",
+    "sourceFingerprint": "7ab151765d0a42f129943a204c5708a1ace2f187788fb2eb51ae6178b55caad2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-8h7s5h-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. QhAd on 8h7s5h maps to combo 1218. At least 5%: Check 59.417609%, Bet 1.62 BB (25% Pot) 40.582391%. Highest measured EV: Bet 1.62 BB (25% Pot) (3.668828 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "1e3f6d15a3930f97481da5dae2e222576f7ed3b3994c1d970d7c50f33deb0e13",
+      "recordedStateFingerprint": "6d5a4dfae765039da03708177f6a13dff07669b410b93b11403a15ab18db1736",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4666153846153846,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9845300683523537,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8h 7s 5h (6.5 BB pot): the Small Blind checks. You hold Qh Ad (AQo). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 45.94579999381676,
+        "oopCompatibleAfterCheck": 45.23502160841599
+      },
+      "policyChecksum": "134c2360073cf1386d26766f5507de0b3b26d7f3ad03c369689ffbc1037d0610",
+      "contentChecksum": "0eeb049def0ab7ffea6d4076859c2115a951d97d48460930f379e038e1ca7cea"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-7d5s3s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:48461580-e1db-5ff1-916b-7e72b123b0a8:As9s",
+    "status": "approved",
+    "questionFingerprint": "caed8ef8d5d298df36de7a4ccb9a1bc465a788b2d158e3ddb0ef624137e831f7",
+    "solutionFingerprint": "2ad301a9364a2e7449f7862fd9ac2e90e17d5a65872fac2b06253b077cd27bfc",
+    "sourceFingerprint": "8b5eb250d094c28d6e5f738f0a06c7c2b765cfcc42557e341067a25022b5e117",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-7d5s3s-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. 9sAs on 7d5s3s maps to combo 1306. At least 5%: Bet 4.88 BB (75% Pot) 68.561906%, Bet 3.25 BB (50% Pot) 31.438094%. Highest measured EV: Bet 3.25 BB (50% Pot) (9.46835 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "42117b6282d556ef823cfeb0847a17445c41e68841945318563c762bc29d77b0",
+      "recordedStateFingerprint": "7773d797b11be58cfdfaf18c518ed63db76a52bd6c342084cd006f312f201679",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.38123076923076926,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999347070790692,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 7d 5s 3s (6.5 BB pot): the Small Blind checks. You hold 9s As (A9s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 54.48300001118332,
+        "oopCompatibleAfterCheck": 54.479442656971514
+      },
+      "policyChecksum": "e8aa5e56c3c124ef18da40de8b1ac441c80479521adc1932ce1524b8f35fca5c",
+      "contentChecksum": "01a5953fd84f88eab3a397940c5ea17c1177c7a78b69f66c5389fbc1d2310095"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-8s7c4c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:dedeaa84-657a-56e2-ad19-cf3a6c990e76:QcJc",
+    "status": "approved",
+    "questionFingerprint": "043cbf1cc805e1cc2914dabf7a0e2d208afd53bbd62b1f9940d1ff3566fe63b2",
+    "solutionFingerprint": "d252eaff00217cd984f63fc5e18c4880ce8a5cedd3632a616aec6e5d1ecba3aa",
+    "sourceFingerprint": "06dce7ddd222a3be0bfa7fe1a946833de08934f7af9bcebec3e43375e9fd3282",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-8s7c4c-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. JcQc on 8s7c4c maps to combo 816. At least 5%: Bet 1.62 BB (25% Pot) 52.912316%, Check 47.087684%. Highest measured EV: Bet 1.62 BB (25% Pot) (5.169572 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "e7e4601c1360573bc18443af7c7d93344248edebc7766814cf2a3267d6b8e358",
+      "recordedStateFingerprint": "a4398ff0496edd8a14a19ae6e79d334efe45bdafd98d039292c35db03402e886",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.42461538461538456,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9291787199109933,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8s 7c 4c (6.5 BB pot): the Small Blind checks. You hold Jc Qc (QJs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 47.424300007056445,
+        "oopCompatibleAfterCheck": 44.06565037323162
+      },
+      "policyChecksum": "2dca5e66d0c61d81747332f35bda9e9f2d24e3ed5fe77d06e2999f9725b6e7c1",
+      "contentChecksum": "ade30df9e57e203abfa68870beb73e7c7f5083ba3ae4f7789a49bc387f3590f8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-7c6c4d-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:0f7f39df-6e74-5fe7-b034-dea72421a37a:Jc9h",
+    "status": "approved",
+    "questionFingerprint": "8a6324a2136ce3aeb3e17e86cac97ffe582b49e5b6c4940d14d437bc09d3a270",
+    "solutionFingerprint": "be6b1ba3ff76daa0b18d618061abed0ca1bdaa358db35a63a1f250f265548846",
+    "sourceFingerprint": "f74e4a17ba0e1db1a47016ed1ae26da834e4606b2201edd1216ce6902039a98e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-7c6c4d-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. 9hJc on 7c6c4d maps to combo 660. At least 5%: Bet 3.25 BB (50% Pot) 75.733422%, Bet 1.62 BB (25% Pot) 22.651391%. Highest measured EV: Bet 3.25 BB (50% Pot) (2.25937 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "9dd3a112b07c9611677c58c7ad826fc833a3511ab2506c499785fc210d1fd958",
+      "recordedStateFingerprint": "926567f717d578969d267adc1d52a6e93ff113f2d6ab71eeac3990e2851d3372",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.28415384615384615,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998038955124895,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 7c 6c 4d (6.5 BB pot): the Small Blind checks. You hold 9h Jc (J9o). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.9265000224113464,
+        "oopCompatibleOnBoard": 53.79690002463758,
+        "oopCompatibleAfterCheck": 53.78635021112859
+      },
+      "policyChecksum": "c88300a4c07cc6757907156cf79788b83c4caed453ee21c0792baa3883144aa6",
+      "contentChecksum": "6937ca92b12fbcae6a63c28fc0cffe5c8f885eaf7372bee626cbed162dfd65cb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-8c6d5d-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:5fb2656c-6b0f-5eb7-82f5-117e38f84184:KdQd",
+    "status": "approved",
+    "questionFingerprint": "b6dd4a23ea81726096b74585781cbf3259a0c11bc442122b8b15dcbfb5ecf8a7",
+    "solutionFingerprint": "647cab4075846664c47ec2932501bd79459fd2bb679958cec8829431fd4bd012",
+    "sourceFingerprint": "9f14ab11e512b70b2bf5470f6bde965f569624c48563efb5a4102a0734373b34",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-8c6d5d-v1",
+      "rationale": "BTN opens to 2.75 BB. SB calls and checks. The folded blind adds 1 BB to make 6.5 BB, with 80 BB effective. QdKd on 8c6d5d maps to combo 1031. At least 5%: Check 60.18247%, Bet 1.62 BB (25% Pot) 39.81753%. Highest measured EV: Check (6.236567 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "249baca281d12305dc90a3584e4146a061f275924c445739764426a811d6ed77",
+      "recordedStateFingerprint": "6799e58f414d4358f04e3cf9d64b8bdb6bf938d14130148f040079c10bccabc2",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.2244615384615385,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997117036331398,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8c 6d 5d (6.5 BB pot): the Small Blind checks. You hold Qd Kd (KQs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 46.27439999068156,
+        "oopCompatibleAfterCheck": 46.26105924928561
+      },
+      "policyChecksum": "d5bf1309fc1adedb78fadb170bf0f154d974959d1bb8d12de52b12dba6680968",
+      "contentChecksum": "057ff55c9f7ce5b48f2da4a34ac1af6679b42014c3f8113f6e6f1ed4c298ac8b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Jh7h4h-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:161a5600-e2f5-577d-b218-8e6e0756a817:6d6s",
+    "status": "approved",
+    "questionFingerprint": "85abb34c86885aa3aa28f4d0bd56d94bd8ff9d44215b731415291b5cf3fa8ca2",
+    "solutionFingerprint": "68a6504b096541d846a2218cc7e9aa996bb1ba1286a551964516e0ad77d12ed9",
+    "sourceFingerprint": "619f4c96bf903facb3d22fa6cf2eb0099fe7916660bf69ec1e111eb5acfbeae9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Jh7h4h-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. 6d6s on Jh7h4h maps to combo 188. At least 5%: Bet 5.25 BB (75% Pot) 67.373728%, Bet 3.5 BB (50% Pot) 32.546883%. Highest measured EV: Bet 5.25 BB (75% Pot) (1.415251 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "cb576a3a08a1e793e779b720ed9c82c8982826eb63ab69907fc67f920ec57097",
+      "recordedStateFingerprint": "268fb9eb1cbe3f218017fb4afb0dde2db2597a9360c8bb77044fd0373317e8eb",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.48771428571428577,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 1,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Jh 7h 4h (7 BB pot): the Small Blind checks. You hold 6d 6s (66). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 22.12999977171421,
+        "oopCompatibleAfterCheck": 22.12999977171421
+      },
+      "policyChecksum": "4de32605b71291a4cd0ab9f87e62d987c525cd12b7f7d2efe72f659f2790f656",
+      "contentChecksum": "3d41f7033af06faeb243f671476eb80a8701f406bc3d2d9d1fabdc310ce2d970"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Ts6s3s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:d56d3ef4-61dd-5d28-b1ff-415feef95290:9d8d",
+    "status": "approved",
+    "questionFingerprint": "00743b2070184242da9e84469a11af8e248799fd4ea24c353947f6b616577a4e",
+    "solutionFingerprint": "d1b7da4618b65230e22bf7ad944a6ddb83d2e4961adacf6b274338be4b935dc7",
+    "sourceFingerprint": "6f5b2ba6c010800a12d56afd66b64e3af4074ee088c9c75c292de58b733fb3ca",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Ts6s3s-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. 8d9d on Ts6s3s maps to combo 431. At least 5%: Bet 1.75 BB (25% Pot) 53.195767%, Bet 3.5 BB (50% Pot) 46.804233%. Highest measured EV: Bet 3.5 BB (50% Pot) (2.009878 BB). It earns credit but is not the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "374f0bbadf7ac52d73dcec7ba5372eed3dfebd43893f12a740b0352b2e166cb3",
+      "recordedStateFingerprint": "71801e6fa4130623c95502139cb0794fc081dc5382974b7fcf606be973e0dc50",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4854285714285715,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999676804810492,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Ts 6s 3s (7 BB pot): the Small Blind checks. You hold 8d 9d (98s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 19.163399826735258,
+        "oopCompatibleAfterCheck": 19.162780474871397
+      },
+      "policyChecksum": "d106d263b08ed529bb9b72a4f5dc113108f587f658263f9eb9c7e44d9acaa562",
+      "contentChecksum": "411b2548f72d526e09794d93c6dc6d80944bd86454ae1c1cdf39d098082345d2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Jc8c2c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:64ec4fa0-f9d1-5655-838e-3afb5c6e1089:KcQc",
+    "status": "approved",
+    "questionFingerprint": "0c164e36b82e78e3a5e7f29fab7c4ed7e8c9596c1d41d9ee9becbaf1c753e63f",
+    "solutionFingerprint": "17d44ea1b78dea0a62a3acfcc512da2e17d21c801f26180b2bba69ac4c1b1ef8",
+    "sourceFingerprint": "091ffbece38113cf66eae091f221a4c7dc97525846f947693f8c453eef51deb6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Jc8c2c-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. QcKc on Jc8c2c maps to combo 986. At least 5%: Bet 5.25 BB (75% Pot) 75.284843%, Bet 3.5 BB (50% Pot) 21.687563%. Highest measured EV: Bet 5.25 BB (75% Pot) (13.54079 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "08b744638f29ddc8f41c28369a4fbfff740dea15014aeb71792a1ed2297c5186",
+      "recordedStateFingerprint": "4e468f63a346d05a1071c33acaa8f60ca917539d815cba216e82c788ad040620",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.372,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997935759334544,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Jc 8c 2c (7 BB pot): the Small Blind checks. You hold Qc Kc (KQs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 18.40049976669252,
+        "oopCompatibleAfterCheck": 18.396701460704207
+      },
+      "policyChecksum": "a9ce72385996092e2afaa9d917309a47554bc8ea367d22b75b191064f6f38442",
+      "contentChecksum": "5c227329ffb8fecfa7b5ee7d3cf06da3aabf37c6056c5e9d844327fe3ab04b8f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-9h7h3h-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:be4f6b4c-a43e-59a5-b493-208ff980bb80:AhKc",
+    "status": "approved",
+    "questionFingerprint": "bf919a617ab5632f349db7770071cd53c4a3c71f1be8fb110863ecde74b33985",
+    "solutionFingerprint": "81dcab93cdbb0c7d7707d73e05508952c1ab991a1f9f0de442d4ae5211ce1fc2",
+    "sourceFingerprint": "38cffc1eca053e3e3779a848693bc60cc2478a2a2ebd9a8a3409437b73eab4da",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-9h7h3h-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. KcAh on 9h7h3h maps to combo 1269. At least 5%: Bet 1.75 BB (25% Pot) 58.841617%, Check 36.527542%. Highest measured EV: Bet 1.75 BB (25% Pot) (6.285081 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "bd5e94ffa63dcdd8b5cf0b7f2745bc9ef271bf89f1c603092db3c694cb4b61b9",
+      "recordedStateFingerprint": "788b125961b09611439664ab469ed4a6505da42ed19009f9efdd0398b5378961",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4278571428571428,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.4772460227410765,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop 9h 7h 3h (7 BB pot): the Small Blind checks. You hold Kc Ah (AKo). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 16.921199886128306,
+        "oopCompatibleAfterCheck": 8.075575345661491
+      },
+      "policyChecksum": "57248893db8989fee853e5735ad24affb9046863287eb29e4a5cfff67f94a245",
+      "contentChecksum": "2caba53f62c1fb3c24989db43d285bea4d28ca15be12055a83e565631627a015"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Jd6d4d-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:c0532ccc-939a-5dd7-8de1-b6057f9ea927:Js9s",
+    "status": "approved",
+    "questionFingerprint": "a440a2b8413023ba2ac3c5efb9d59cbef10f9a273d0b4c718d8084b38d5b5fd0",
+    "solutionFingerprint": "11b51dcf3c724e7465728480520d2f66a5e7426534cff66be40c32cf31f9f9d1",
+    "sourceFingerprint": "54f0afc4c376c7d760e84cc04c2ca19f975f5c746fa46661893beb1e61bec6ec",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Jd6d4d-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. 9sJs on Jd6d4d maps to combo 772. At least 5%: Bet 3.5 BB (50% Pot) 64.602633%, Check 35.397367%. Highest measured EV: Bet 3.5 BB (50% Pot) (3.33355 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "df23df0eccc9507cf8ad6e1f4217af66e3c0019f9c4cf80424ef1c42cb009ee3",
+      "recordedStateFingerprint": "c6632211a3e83ab367f7661ae463b7a878bb7325b1a092a0d78d15f8798a2bf2",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.42014285714285715,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 1,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Jd 6d 4d (7 BB pot): the Small Blind checks. You hold 9s Js (J9s). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.88919997215271,
+        "oopCompatibleOnBoard": 17.89419986307621,
+        "oopCompatibleAfterCheck": 17.89419986307621
+      },
+      "policyChecksum": "d55d258e012841bb4042b42354594411095b24de1df0a9d198e6581e56bb69a2",
+      "contentChecksum": "b27ea9a81bbfb6796b581d21721f7d8d730e962b1dff0ec33da8dfbe6168e701"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-Tc7c2c-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:f1d30573-ce56-54cc-9dbd-0af0e3d17997:KhTh",
+    "status": "approved",
+    "questionFingerprint": "f4ec04987c5e6080e44bcfb30f085254519bf994bb9c6b2779de234bf76f68b1",
+    "solutionFingerprint": "e68b7e0853a900232f5b834985e597432a7afd017804147bbbc4c61b786defc2",
+    "sourceFingerprint": "3eaebf39676528c5eaaf763f754353c2ed306d0a577085a224c7edac799afb86",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-Tc7c2c-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. ThKh on Tc7c2c maps to combo 1069. At least 5%: Bet 3.5 BB (50% Pot) 58.358333%, Bet 1.75 BB (25% Pot) 39.061452%. Highest measured EV: Bet 5.25 BB (75% Pot) (4.200664 BB). Below 5%, it misses regular credit despite zero EV loss.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "1d43493d470b8a9b4618a227e8f1996f3a2dccd61337c31f0b370d25e15d3f88",
+      "recordedStateFingerprint": "dc3bd579d405974dbc294f697e52d421a0fa09b89ab3fdb5c53b3c1a092d8494",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4411428571428571,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999824818471378,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Tc 7c 2c (7 BB pot): the Small Blind checks. You hold Th Kh (KTs). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 21.244899785146117,
+        "oopCompatibleAfterCheck": 21.24452761374414
+      },
+      "policyChecksum": "8dcc370a5837a66ef04c2bc9ac5b39910ca40094ba5d881fb88a69e7b84dc16b",
+      "contentChecksum": "e3741611d60aedbd253658c7d9235f1dae428e9adb7a616ed95e1be9a9ba46d0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mixed-9s6s3s-v1",
+    "gameId": "cash-021",
+    "questionId": "pio31:cash-021:1d6c6b7f-a95d-5da6-9809-cf1bff546ad3:AsKh",
+    "status": "approved",
+    "questionFingerprint": "e592c0928d0e5725b5e76d650d476ce043bad7de2f5328f209076d9917b03984",
+    "solutionFingerprint": "67afbf58bb677d288ce2f7be80c3ccb3f5ca713f3f2e9dd122195759b6a2d13b",
+    "sourceFingerprint": "cf4a5f289ac0d10fb856a999a7cfb7db7518832c9bc45f2396c6a7473bc4c129",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT poker review agent"
+    },
+    "reviewedAt": "2026-12-13T20:37:43.152Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-mixed-strategies.json#review-20261213-mixed-9s6s3s-v1",
+      "rationale": "HJ opens to 3 BB. SB calls and checks. The folded blind adds 1 BB to make 7 BB, with 80 BB effective. KhAs on 9s6s3s maps to combo 1321. At least 5%: Bet 1.75 BB (25% Pot) 57.109589%, Check 39.193216%. Highest measured EV: Bet 1.75 BB (25% Pot) (6.308258 BB). It is also the most frequent play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "4df4f23a5d0056395edf88cbbc4a2e1a5e0a75ebad77b182aac45f9b460a5a71",
+      "recordedStateFingerprint": "676d46b021f546643f872206dbcccc4a12380bc907300cf754da2707d0bee133",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.44599999999999995,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.5101760219711993,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop 9s 6s 3s (7 BB pot): the Small Blind checks. You hold Kh As (AKo). The in-position opener acts after the caller checks. Given the holding and flop, compatible checked range weight divided by compatible original defending weight gives the conditional check probability.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 16.921199886128306,
+        "oopCompatibleAfterCheck": 8.63279044488445
+      },
+      "policyChecksum": "040750e3e9e712eac40e7e563974f3c90cf82006ba73d797eac44ca78fdfd472",
+      "contentChecksum": "8c6e2b04bae166fe0df515fa2f0b1a69b8bd9fdf288d0f3b9376357291f6ca4a"
     }
   }
 ]),

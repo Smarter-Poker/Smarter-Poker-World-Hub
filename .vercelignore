@@ -260,6 +260,7 @@ _legacy_sql/
 !/docs/training/reviews/2026-12-13-mind-master.json
 !/docs/training/reviews/2026-12-13-session-limits.json
 !/docs/training/reviews/2026-12-13-flop.json
+!/docs/training/reviews/2026-12-13-mixed-strategies.json
 
 # ── Heavy asset directories not needed by Next.js runtime ─────
 /pokerbrain-assets/
