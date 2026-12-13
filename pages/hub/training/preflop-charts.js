@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import RangeGrid from '../../../src/components/training/RangeGrid';
 import PreflopChartStats from '../../../src/components/training/PreflopChartStats';
 import ChartStudyProgress from '../../../src/components/training/ChartStudyProgress';
+import { chartReferenceMatrix, chartJamOpenerSeat } from '../../../src/lib/training/chartHandMix.mjs';
 import { chartKeyFor } from '../../../src/lib/training/chartStudy';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
@@ -268,10 +269,14 @@ export default function PreflopCharts() {
   useEffect(() => {
     const controller = new AbortController();
     setAuditedChartsLoading(true);
+    setAuditedCharts([]);
+    setSelectedAuditedChartId(null);
     authedFetch(`/api/training/pushfold-chart-library?gameType=${encodeURIComponent(auditedChartFamily)}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.success && Array.isArray(data.charts)) {
+        if (controller.signal.aborted) return;
+        if (data?.success && data.authority === 'CHART_AUDITED' && data.gameType === auditedChartFamily &&
+            Array.isArray(data.charts) && data.charts.every(row => row?.game_type === auditedChartFamily)) {
           setAuditedCharts(data.charts);
           setSelectedAuditedChartId(data.charts[0]?.chart_id || null);
         } else {
@@ -279,8 +284,8 @@ export default function PreflopCharts() {
           setSelectedAuditedChartId(null);
         }
       })
-      .catch(() => { /* non-blocking audited chart library preview */ })
-      .finally(() => setAuditedChartsLoading(false));
+      .catch(() => { if (!controller.signal.aborted) setAuditedCharts([]); })
+      .finally(() => { if (!controller.signal.aborted) setAuditedChartsLoading(false); });
     return () => controller.abort();
   }, [auditedChartFamily]);
 
@@ -291,38 +296,14 @@ export default function PreflopCharts() {
 
   const auditedChartSummary = useMemo(() => {
     if (!selectedAuditedChart) return null;
-    const rawMatrix = selectedAuditedChart.hand_matrix;
-    const pushHands = [];
-    const callHands = [];
-    if (Array.isArray(rawMatrix)) {
-      rawMatrix.forEach((h) => {
-        if (typeof h === 'string') pushHands.push(h);
-        else if (h && typeof h === 'object' && h.hand) pushHands.push(h.hand);
-      });
-    } else if (rawMatrix && typeof rawMatrix === 'object') {
-      if (Array.isArray(rawMatrix.push)) pushHands.push(...rawMatrix.push);
-      else if (Array.isArray(rawMatrix.shove)) pushHands.push(...rawMatrix.shove);
-      else {
-        Object.entries(rawMatrix).forEach(([hand, val]) => {
-          if (typeof val === 'number' && val > 0) {
-            pushHands.push(hand);
-          } else if (typeof val === 'string') {
-            if (/push|shove|all|jam|raise/i.test(val)) pushHands.push(hand);
-            else if (/call/i.test(val)) callHands.push(hand);
-          } else if (val && typeof val === 'object') {
-            const pFreq = Number(val.push ?? val.shove ?? val.allin ?? val.raise ?? val.freq ?? 0);
-            const cFreq = Number(val.call ?? 0);
-            if (pFreq > 0) pushHands.push(hand);
-            else if (cFreq > 0) callHands.push(hand);
-          }
-        });
-      }
-    }
-    return {
-      pushHands,
-      callHands,
-      totalActive: pushHands.length + callHands.length,
-    };
+    const facingJam = chartJamOpenerSeat(selectedAuditedChart.villain_action) !== null;
+    const matrix = chartReferenceMatrix(selectedAuditedChart.hand_matrix, facingJam, selectedAuditedChart.game_type);
+    if (!matrix) return null;
+    const hands = Object.keys(matrix).filter(hand => {
+      const entry = matrix[hand];
+      return !entry.withheld && (facingJam ? entry.call : (entry.push ?? entry.shove)) === 1;
+    });
+    return { hands, action: facingJam ? 'Call' : 'Shove' };
   }, [selectedAuditedChart]);
 
   // Horse Brain Calibration Panel state
@@ -902,13 +883,13 @@ export default function PreflopCharts() {
               ))}
             </div>
             {auditedChartsLoading ? (
-              <p className={at.copy}>Loading Audited Nash Charts From Live Database...</p>
+              <p className={at.copy}>Loading Tournament Charts...</p>
             ) : auditedCharts.length === 0 ? (
               <p className={at.copy}>No Audited Push/Fold Charts Available For {auditedChartFamily}.</p>
             ) : (
               <div style={{ display: 'grid', gap: 12 }}>
                 <p className={at.small} style={{ margin: 0 }}>
-                  Select A Live Nash Equilibrium Chart ({auditedCharts.length} Verified Spots In <strong>{auditedChartFamily}</strong>):
+                  Select A Tournament Chart ({countLabel(auditedCharts.length, 'Spot')} In <strong>{auditedChartFamily}</strong>):
                 </p>
                 <div
                   role="group"
@@ -953,14 +934,13 @@ export default function PreflopCharts() {
                         {selectedAuditedChart.villain_action ? ` (${selectedAuditedChart.villain_action})` : ''}
                       </strong>
                       <span className={at.tag}>
-                        {auditedChartSummary.pushHands.length} Push Hands
-                        {auditedChartSummary.callHands.length > 0 ? ` | ${auditedChartSummary.callHands.length} Call Hands` : ''}
+                        {countLabel(auditedChartSummary.hands.length, `Pure ${auditedChartSummary.action} Hand`)}
                       </span>
                     </div>
                     <p className={at.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.5 }}>
-                      {auditedChartSummary.pushHands.length > 0
-                        ? `Shove Range Preview: ${auditedChartSummary.pushHands.slice(0, 24).join(', ')}${auditedChartSummary.pushHands.length > 24 ? ` (+${auditedChartSummary.pushHands.length - 24} More)` : ''}`
-                        : 'Verified Chart Metadata Loaded. Open Full Spot Matrix For Detailed Combos.'}
+                      {auditedChartSummary.hands.length > 0 &&
+                        `${auditedChartSummary.action} Range Preview: ${auditedChartSummary.hands.slice(0, 24).join(', ')}${auditedChartSummary.hands.length > 24 ? ` (+${auditedChartSummary.hands.length - 24} More)` : ''}. `}
+                      Mixed And Uncertain Hands Are Excluded. An Omitted Hand Does Not Imply A Fold.
                     </p>
                   </div>
                 )}

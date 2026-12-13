@@ -6,6 +6,7 @@
  * Public read-only reference library (same chart for every viewer).
  */
 
+import { chartReferenceMatrix, chartJamOpenerSeat } from '../../../src/lib/training/chartHandMix.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
@@ -85,7 +86,10 @@ export default async function handler(req, res) {
       gameType,
       supportedGameTypes: AUDITED_TOURNAMENT_CHART_GAME_TYPES,
       count: (data || []).length,
-      charts: data || [],
+      charts: (data || []).map(row => ({
+        ...row,
+        hand_matrix: chartReferenceMatrix(row.hand_matrix, chartJamOpenerSeat(row.villain_action) !== null, row.game_type),
+      })),
     });
   } catch (err) {
     reportApiError(err, req);
