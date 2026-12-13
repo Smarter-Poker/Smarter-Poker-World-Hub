@@ -51,6 +51,18 @@ const ISSUE_PENALTIES = Object.freeze({
 
 export const QUALITY_ISSUE_LABELS = Object.freeze({
     correct_option_parenthetical_leak: 'Only The Answer Includes An Explanation',
+    equivalent_choices: 'Equivalent Answer Choices',
+    absolute_distractors: 'Distractors Give Away The Qualified Answer',
+    ambiguous_obligation: 'Required Action Needs More Context',
+    grading_label: 'Grading Label In Answer',
+    position_dependent_answer: 'Answer Depends On Option Order',
+    length_giveaway: 'Answer Stands Out By Length',
+    missing_top_pair: 'Top Pair Missing',
+    wrong_wrap_count: 'Incorrect Straight Out Count',
+    missed_quads: 'Four Of A Kind Missed',
+    impossible_flush_draw: 'Flush Draw Impossible',
+    not_a_wrap: 'Not A Wrap Draw',
+    made_straight_as_bluff: 'Made Straight Described As A Miss',
     repeated_card_review: 'Card Dealt Twice',
     answer_disclosed: 'Answer Printed In Question',
     short_question: 'Short Question',
@@ -195,7 +207,7 @@ export function auditTriviaQuestionStructure(row, { eligiblePromptHashes } = {})
     }
 
     if (Array.isArray(rawOptions) && rawOptions.every(o => typeof o === 'string')) {
-        issues.push(...answerClues(safeRow.question, rawOptions, rawCorrectIndex));
+        issues.push(...answerClues(safeRow.question, rawOptions, rawCorrectIndex, safeRow.explanation));
     }
 
     // 4. Explanation length >= 30 chars (and no placeholders)
