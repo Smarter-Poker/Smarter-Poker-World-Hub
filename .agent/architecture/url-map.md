@@ -1,6 +1,6 @@
 # Smarter.Poker URL → Repo → Push-path Map
 
-**Source of truth.** Maintained 2026-04-27. Updated by `~/Documents/SMARTER-POKER-PLATFORM-CONSOLIDATION.md` Phase 6 + Club Arena deep-verification 2026-04-27. **Club Arena rows corrected 2026-09-03** to match `Smarter-Poker-Club-Arena/CLAUDE.md` section 1.1: the Vite bundle is published by `publish-club-arena.yml` to its own static origin (`ca-static.smarter.poker`, Caddy on the estate runner); this repo carries ONE rewrite to it and nothing is committed here. There is no `vercel --prod` step anywhere in Club Arena's path any more.
+**Source of truth.** Maintained 2026-04-27. Updated by `~/Documents/SMARTER-POKER-PLATFORM-CONSOLIDATION.md` Phase 6 + Club Arena deep-verification 2026-04-27. **Club Arena rows corrected 2026-09-03** to match `Smarter-Poker-Club-Arena/CLAUDE.md` section 1.1: the Vite bundle is published by `publish-club-arena.yml` to its own static origin (`ca-static.smarter.poker`, Caddy on `ca-static-origin-cpx11`, `5.161.121.210`); this repo carries ONE rewrite to it and nothing is committed here. There is no `vercel --prod` step anywhere in Club Arena's path any more.
 
 This file answers exactly one question: **"I want to change behavior at URL X — which repo do I edit, and where does my push end up?"**
 

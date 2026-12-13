@@ -27,6 +27,18 @@ const SAFE_PAGE_TYPE = /^[A-Za-z0-9_]{1,32}$/;
 // page_activity.user_id is `uuid NOT NULL`.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Live-verified schema columns for public.page_activity (explicit projection; no SELECT *).
+const PAGE_ACTIVITY_SELECT = [
+  'id',
+  'page_type',
+  'page_id',
+  'user_id',
+  'content',
+  'activity_type',
+  'created_at',
+  'likes_count',
+].join(', ');
+
 /** Helper: extract verified user ID from JWT, or null */
 async function getVerifiedUserId(req) {
   const token = req.headers.authorization?.replace('Bearer ', '');
@@ -40,9 +52,9 @@ export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
 try {
     // CDN cache: fresh for 60s, serve stale up to 300s for anonymous public reads only.
-    // Never mark personalized (?feed=...) or authenticated requests as publicly cacheable.
+    // Never mark personalized (?feed=...), authenticated, or admin-secret requests as publicly cacheable.
     const hasFeedParam = Boolean(req.query?.feed) || Boolean(req.query && Object.prototype.hasOwnProperty.call(req.query, 'feed'));
-    if (req.method === 'GET' && !hasFeedParam && !req.headers?.authorization) {
+    if (req.method === 'GET' && !hasFeedParam && !req.headers?.authorization && !req.headers?.['x-admin-secret']) {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     } else {
       res.setHeader('Cache-Control', 'private, no-store');
@@ -112,7 +124,7 @@ try {
             created_at: new Date().toISOString(),
             likes_count: 0,
           })
-          .select()
+          .select(PAGE_ACTIVITY_SELECT)
           .maybeSingle();
 
         if (error) {
@@ -184,7 +196,7 @@ try {
 
           const { data, error } = await getSupabase()
             .from('page_activity')
-            .select('*')
+            .select(PAGE_ACTIVITY_SELECT)
             .or(orConditions)
             .order('created_at', { ascending: false })
             .range(offsetNum, offsetNum + limitNum - 1);
@@ -201,7 +213,7 @@ try {
         if (page_type && page_id) {
           const { data, error } = await getSupabase()
             .from('page_activity')
-            .select('*')
+            .select(PAGE_ACTIVITY_SELECT)
             .eq('page_type', page_type)
             .eq('page_id', page_id)
             .order('created_at', { ascending: false })
