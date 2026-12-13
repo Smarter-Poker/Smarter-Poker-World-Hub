@@ -659,12 +659,12 @@ function HamburgerMenuContent({
   // NOTE: the 'light' and 'dark' objects are consumed by other worlds — do not
   // change them. 'pa' is the Neon Slate branch (PA_DESIGN_SPEC v1 §1).
   const colors = useMemo(() => {
-    if (theme === 'light' || isFacebookMenu || (!globalIsDark && theme !== 'pa')) {
+    if (theme === 'light' || isFacebookMenu || !globalIsDark) {
       return {
-        bg: '#FFFFFF', text: '#050505', textSec: '#65676B', border: '#DADDE1',
-        blue: worldAccent, blueHover: activeWorld?.menuPalette?.accentPressed || '#166FE5',
-        cardBg: '#F0F2F5', hoverBg: '#E7F3FF',
-        tileBg: '#FFFFFF', inputBg: '#F0F2F5', danger: '#D93025',
+        bg: '#FFFFFF', text: '#0B1C2E', textSec: '#334D68', border: '#C2D3E4',
+        blue: worldAccent, blueHover: activeWorld?.menuPalette?.accentPressed || '#0C4796',
+        cardBg: '#EDF3F9', hoverBg: '#E4EFFB',
+        tileBg: '#FFFFFF', inputBg: '#EDF3F9', danger: '#B91C1C',
       };
     }
     if (theme === 'pa' && !activeWorld) {
@@ -2318,6 +2318,82 @@ function HamburgerMenuContent({
         @media (hover: hover) {
           .sp-drawer[data-world-command-menu='social-media'] .sp-menu-row:hover {
             background: #e7f3ff !important;
+          }
+        }
+        /* Global Light Mode World Command Drawer (strictly gated on html[data-sd-theme="light"]
+           so default Dark Mode world drawers keep 100% pixel-identical baselines). */
+        html[data-sd-theme="light"] .sp-drawer,
+        html[data-sd-theme="light"] .sp-drawer[data-world-menu-texture] {
+          --world-canvas: #f3f7fc;
+          --world-canvas-raised: #ffffff;
+          --world-panel: #f7fafd;
+          --world-rail: #ffffff;
+          --world-tile: #ffffff;
+          --world-tile-active: #e4effb;
+          --world-text: #0b1c2e;
+          --world-muted: #334d68;
+          --world-border: #c2d3e4;
+          --world-accent: #1054ae;
+          --world-focus: #1054ae;
+          --world-glow: rgba(16, 84, 174, 0.14);
+          background:
+            linear-gradient(90deg, rgba(16, 84, 174, 0.06), transparent 2px),
+            linear-gradient(180deg, #ffffff, #f2f6fb) !important;
+          color: #0b1c2e !important;
+          box-shadow: 14px 0 44px rgba(11, 28, 46, 0.22), inset -1px 0 #c2d3e4 !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-command-utility-rail {
+          background: linear-gradient(180deg, #ffffff 74%, rgba(247, 250, 253, 0.94)) !important;
+          border-bottom-color: #c2d3e4 !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-command-grid-mark {
+          border-color: #b4c7da !important;
+          background: linear-gradient(145deg, #ffffff, #e6f0fb) !important;
+          box-shadow: inset 0 1px #ffffff, 0 0 10px rgba(16, 84, 174, 0.16) !important;
+          color: #1054ae !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-command-eyebrow,
+        html[data-sd-theme="light"] .sp-drawer .sp-command-context p,
+        html[data-sd-theme="light"] .sp-drawer .sp-command-status {
+          color: #334d68 !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-command-title {
+          color: #0b1c2e !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-command-context {
+          border-color: #b8cde2 !important;
+          background: linear-gradient(145deg, #f8fbff, #eaf2fb) !important;
+          box-shadow: inset 0 1px #ffffff !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-command-utility-button {
+          background: #edf3f9 !important;
+          border-color: #c2d3e4 !important;
+          color: #0b1c2e !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-menu-row {
+          background: linear-gradient(90deg, #ffffff, #f2f6fb) !important;
+          border-color: #d6e2ee !important;
+          color: #0b1c2e !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-menu-row[aria-current='page'] {
+          border-color: #1054ae !important;
+          background: #e6f0fb !important;
+          box-shadow: inset 3px 0 #1054ae, 0 2px 8px rgba(16, 84, 174, 0.12) !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-grid-tile {
+          color: #0b1c2e !important;
+          border-color: #c2d3e4 !important;
+          background: #ffffff !important;
+          box-shadow: 0 2px 8px rgba(11, 28, 46, 0.08) !important;
+        }
+        html[data-sd-theme="light"] .sp-drawer .sp-grid-tile[aria-current='page'] {
+          border-color: #1054ae !important;
+          background: #e6f0fb !important;
+          box-shadow: inset 3px 0 #1054ae, 0 2px 10px rgba(16, 84, 174, 0.14) !important;
+        }
+        @media (hover: hover) {
+          html[data-sd-theme="light"] .sp-drawer .sp-menu-row:hover {
+            background: #e6f0fb !important;
           }
         }
         .sp-menu-row:active,

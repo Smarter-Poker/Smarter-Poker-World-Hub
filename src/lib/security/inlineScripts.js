@@ -172,19 +172,21 @@ const MAGAZINE_FULL_CSS_LOADER_SCRIPT =
     "}catch(e){}})();";
 
 // SHARED THEME BOOTSTRAP (2026-12-13). Reads the cross-subdomain sp_theme
-// cookie first (synced with Club Commander), falls back to smarter-poker-theme
-// localStorage, honors ?theme=reset, and defaults unset visitors to dark so
-// existing World Hub pages paint with zero FOUC and zero dark-mode regressions.
+// cookie first (synced with Club Commander, including the sp_theme=reset
+// sentinel that purges stale sibling-origin localStorage), falls back to
+// smarter-poker-theme localStorage, honors ?theme=reset, and defaults unset
+// visitors to dark so existing World Hub pages paint with zero FOUC and zero
+// dark-mode regressions.
 const THEME_BOOTSTRAP_SCRIPT =
     "(function(){try{var sp=new URLSearchParams(location.search);var q=(sp.get('theme')||'').toLowerCase();" +
     "if(q==='reset'){try{localStorage.removeItem('smarter-poker-theme');}catch(e){}" +
     "try{var h=location.hostname||'',sd=h==='smarter.poker'||h.slice(-14)==='.smarter.poker',sc=location.protocol==='https:'?'; Secure':'';" +
-    "document.cookie='sp_theme=; Path=/; Max-Age=0; SameSite=Lax'+sc;" +
-    "if(sd)document.cookie='sp_theme=; Path=/; Max-Age=0; SameSite=Lax; Domain=.smarter.poker'+sc;}catch(e){}" +
+    "if(sd)document.cookie='sp_theme=; Path=/; Max-Age=0; SameSite=Lax'+sc;" +
+    "document.cookie='sp_theme=reset; Path=/; Max-Age=86400; SameSite=Lax'+(sd?'; Domain=.smarter.poker':'')+sc;}catch(e){}" +
     "try{sp.delete('theme');var ns=sp.toString();history.replaceState(null,'',location.pathname+(ns?'?'+ns:'')+(location.hash||''));}catch(e){}q='';}" +
-    "var m=null;var c=document.cookie.match(/(?:^|;\\s*)sp_theme=(light|dark|auto)(?:;|$)/);" +
-    "if(c){m=c[1];try{if(localStorage.getItem('smarter-poker-theme')!==m)localStorage.setItem('smarter-poker-theme',m);}catch(e){}}" +
-    "if(!m){try{var ls=localStorage.getItem('smarter-poker-theme');if(ls==='light'||ls==='dark'||ls==='auto')m=ls;}catch(e){}}" +
+    "var m=null,cr=false;var c=document.cookie.match(/(?:^|;\\s*)sp_theme=(light|dark|auto|reset)(?:;|$)/);" +
+    "if(c){if(c[1]==='reset'){cr=true;try{localStorage.removeItem('smarter-poker-theme');}catch(e){}}else{m=c[1];try{if(localStorage.getItem('smarter-poker-theme')!==m)localStorage.setItem('smarter-poker-theme',m);}catch(e){}}}" +
+    "if(!m&&!cr){try{var ls=localStorage.getItem('smarter-poker-theme');if(ls==='light'||ls==='dark'||ls==='auto')m=ls;}catch(e){}}" +
     "var os=false;try{os=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;}catch(e){}" +
     "var t='dark';if(q==='light'||q==='dark'){t=q;}else if(m==='light'||m==='dark'){t=m;}else if(m==='auto'){t=os?'light':'dark';}" +
     "var r=document.documentElement;r.dataset.sdTheme=t;r.dataset.sdThemeMode=m||t;r.style.colorScheme=t;" +

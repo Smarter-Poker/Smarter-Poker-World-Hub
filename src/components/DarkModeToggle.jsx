@@ -5,78 +5,57 @@
 import { useTheme } from '../providers/ThemeProvider';
 
 export function DarkModeToggle({ size = 'medium' }) {
-    const { isDark, toggleTheme } = useTheme();
-
-    const sizes = {
-        small: { width: 44, height: 24, knob: 18 },
-        medium: { width: 56, height: 28, knob: 22 },
-        large: { width: 68, height: 34, knob: 28 },
-    };
-
-    const s = sizes[size] || sizes.medium;
-    const knobOffset = isDark ? s.width - s.knob - 3 : 3;
+    const { isDark, mode, setTheme } = useTheme();
+    const activeMode = mode === 'light' || mode === 'auto' ? mode : 'dark';
+    const minH = size === 'small' ? 36 : size === 'large' ? 48 : 44;
 
     return (
-        <button
-            onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        <div
+            role="group"
+            aria-label="Appearance Mode"
+            data-settings-theme-toggle=""
             style={{
-                width: s.width,
-                height: s.height,
-                borderRadius: s.height / 2,
-                border: 'none',
-                cursor: 'pointer',
-                position: 'relative',
-                transition: 'background 0.3s ease',
-                background: isDark
-                    ? 'linear-gradient(135deg, #1a1a3e 0%, #2d2d5a 100%)'
-                    : 'linear-gradient(135deg, #87CEEB 0%, #FFD700 100%)',
-                boxShadow: isDark
-                    ? 'inset 0 2px 4px rgba(0,0,0,0.3)'
-                    : 'inset 0 2px 4px rgba(0,0,0,0.1)',
+                display: 'inline-grid',
+                gridTemplateColumns: 'repeat(3, minmax(64px, 1fr))',
+                gap: 6,
+                padding: 4,
+                borderRadius: 10,
+                border: isDark ? '1px solid rgba(255,255,255,0.16)' : '1px solid #b4c7da',
+                background: isDark ? 'rgba(4, 13, 24, 0.78)' : '#e7eff7',
             }}
         >
-            {/* Stars (visible in dark mode) */}
-            <span style={{
-                position: 'absolute',
-                top: 4,
-                left: 6,
-                fontSize: s.knob * 0.4,
-                opacity: isDark ? 1 : 0,
-                transition: 'opacity 0.3s ease',
-            }}>✨</span>
-
-            {/* Cloud (visible in light mode) */}
-            <span style={{
-                position: 'absolute',
-                top: 3,
-                right: 6,
-                fontSize: s.knob * 0.45,
-                opacity: isDark ? 0 : 1,
-                transition: 'opacity 0.3s ease',
-            }}>☁️</span>
-
-            {/* Knob with sun/moon */}
-            <span style={{
-                position: 'absolute',
-                top: 3,
-                left: knobOffset,
-                width: s.knob,
-                height: s.knob,
-                borderRadius: '50%',
-                background: isDark ? '#E8E8E8' : '#FFD700',
-                boxShadow: isDark
-                    ? '0 2px 4px rgba(0,0,0,0.3)'
-                    : '0 2px 4px rgba(0,0,0,0.2), 0 0 8px rgba(255,215,0,0.4)',
-                transition: 'left 0.3s ease, background 0.3s ease, box-shadow 0.3s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: s.knob * 0.6,
-            }}>
-                {isDark ? '🌙' : '☀️'}
-            </span>
-        </button>
+            {[
+                { id: 'dark', label: 'Dark' },
+                { id: 'light', label: 'Light' },
+                { id: 'auto', label: 'Auto' },
+            ].map((opt) => {
+                const active = activeMode === opt.id;
+                return (
+                    <button
+                        key={opt.id}
+                        type="button"
+                        data-settings-theme-option={opt.id}
+                        aria-pressed={active}
+                        onClick={() => setTheme(opt.id)}
+                        style={{
+                            minHeight: minH,
+                            padding: '0 12px',
+                            borderRadius: 8,
+                            border: active ? '1px solid #1054AE' : '1px solid transparent',
+                            background: active ? '#1054AE' : 'transparent',
+                            color: active ? '#FFFFFF' : (isDark ? '#DCE7F3' : '#0B1C2E'),
+                            fontSize: 13,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            touchAction: 'manipulation',
+                            transition: 'background 0.16s ease, color 0.16s ease',
+                        }}
+                    >
+                        {opt.label}
+                    </button>
+                );
+            })}
+        </div>
     );
 }
 
