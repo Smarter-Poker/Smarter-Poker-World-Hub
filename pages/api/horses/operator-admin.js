@@ -913,10 +913,14 @@ async function setPolicy(db, op, req, body) {
   // window is closed and all the fallback could do was turn ANY RPC error - a
   // statement timeout, a pooler hiccup, a RAISE - into a row write with no
   // lockout guard in front of it. An RPC error is now the error it is.
+  // Supabase PostgrestFilterBuilder is PromiseLike (only .then(), no .catch()).
   const rpc = await db.rpc('fn_ca_operator_set_policy', {
     p_patch: patch,
     p_updated_by: op.user.id,
-  }).catch((err) => ({ data: null, error: err }));
+  }).then(
+    (res) => res,
+    (err) => ({ data: null, error: err })
+  );
 
   if (rpc?.error) {
     throw mapDbError(rpc.error, 'The Operator Policy', { route: 'horses.operator-admin' });

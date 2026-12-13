@@ -25,7 +25,7 @@ async function runMigration() {
         console.log('🚀 Executing SQL...\n');
 
         // Execute migration
-        const { data, error } = await supabase.rpc('exec_sql', { sql_query: sql }).catch(async () => {
+        const { data, error } = await supabase.rpc('exec_sql', { sql_query: sql }).then((res) => res, async () => {
             // Fallback: execute via REST API
             const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/exec_sql`, {
                 method: 'POST',
