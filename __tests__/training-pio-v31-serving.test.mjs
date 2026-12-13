@@ -1087,3 +1087,51 @@ test('renormalizing 70/20/8/2 at the cache boundary preserves the reviewed packe
   cached.solverPolicy.distribution.check = 0.699;
   assert.equal(reconcileAnswerKey(cached).answerKeyReconciled, true);
 });
+
+test('Mixed Strategies requires the exact second-purpose M1 holding and two substantive frequencies', async () => {
+  const { matchesMixedFlopScope } = await import('../src/lib/training/fixedFlopPractice.mjs');
+  const { resolveArenaPresetForGame } = await import('../src/lib/training/trainingPresets.mjs');
+  const { flopFrequencyFeedback } = await import('../src/lib/training/reviewedHandPresentation.mjs');
+  const gameId = 'cash-021';
+  const artifactId = '868070a4-9ea1-5056-9171-0b73c2670a6d';
+  const fixture = {
+    gameId, id: 'pio31:cash-021:' + artifactId + ':Kc7c', heroCards: ['7c', 'Kc'],
+    solverPolicy: {
+      key: { holding: ['Kc', '7c'] },
+      sourceArtifact: {
+        artifactId, machineId: 'M1',
+        manifestChecksum: '2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525',
+        sourceArtifactChecksum: 'e4796bf00e99a9d1316ab1a87a888fc8e4683f79198bb107f92fdf2c603c314b',
+      },
+      actions: [0.8, 0.2, 0, 0].map(frequency => ({ frequency })),
+    },
+  };
+  assert.equal(matchesMixedFlopScope(fixture), true);
+  for (const change of [
+    q => { q.gameId = 'cash-022'; },
+    q => { q.id += ':copy'; },
+    q => { q.heroCards = ['9d', 'Kd']; },
+    q => { q.solverPolicy.key.holding = ['Kd', '9d']; },
+    q => { q.solverPolicy.sourceArtifact.machineId = 'M2'; },
+    q => { q.solverPolicy.sourceArtifact.artifactId = 'another'; },
+    q => { q.solverPolicy.sourceArtifact.manifestChecksum = '0'.repeat(64); },
+    q => { q.solverPolicy.sourceArtifact.sourceArtifactChecksum = '0'.repeat(64); },
+    q => { q.solverPolicy.actions[0].frequency = 0.800001; },
+    q => { q.solverPolicy.actions[1].frequency = 0.199999; },
+  ]) {
+    const q = structuredClone(fixture);
+    change(q);
+    assert.equal(matchesMixedFlopScope(q), false);
+  }
+  const spot = { ...pioV31SpotMeta(recordedFlopFixture('Ks7c7d')), id: artifactId };
+  assert.deepEqual(pioV31GamesForSpot(spot), ['cash-002', gameId]);
+  assert.equal(buildPioV31Question(recordedFlopFixture('Ks7c7d'), HERO, { gameId }).ok, false);
+  const preset = resolveArenaPresetForGame(gameId);
+  assert.equal(preset.stackDepthBb, 80);
+  assert.equal(preset.variant, 'nlh');
+  assert.equal(preset.heroPosition, undefined);
+  assert.equal(flopFrequencyFeedback(gameId, {
+    frequencyGrade: { mode: 'rng-adherence', assignedAction: 'check', isCorrect: true },
+    options: [{ id: 'check' }],
+  }).target, 'check');
+});

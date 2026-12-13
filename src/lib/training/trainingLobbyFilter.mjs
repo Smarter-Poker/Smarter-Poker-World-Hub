@@ -6,6 +6,7 @@
  * Training Games lobby without mutating canonical catalog records.
  */
 
+import { isFixedFlopGame } from './pioV31GameIds.mjs';
 import { resolvePresetForGame, VARIANT_METADATA } from './trainingPresets.mjs';
 
 import { reviewedGameId } from './trainingReviewCoverage.mjs';
@@ -290,7 +291,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
 
     if (f.variant !== 'ALL') {
-      if (game.id === 'cash-002' && f.variant !== 'nlh') continue;
+      if (isFixedFlopGame(game.id) && f.variant !== 'nlh') continue;
       const omahaPreset = meta.preset?.variant.startsWith('plo');
       if (f.variant === 'nlh' && omahaPreset) continue;
       if (f.variant !== 'nlh' && !omahaPreset && meta.category !== 'CASH') continue;

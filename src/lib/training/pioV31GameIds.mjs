@@ -50,3 +50,9 @@ export function trainThisHandHref(hand, { source = null } = {}) {
   const query = [`level=1`, ...(source ? [`source=${encodeURIComponent(source)}`] : []), `syncedHandId=${encodeURIComponent(String(hand?.id ?? ''))}`];
   return `/hub/training/arena/${gameId}?${query.join('&')}`;
 }
+
+// Fixed, level-independent postflop banks. This selects presentation and
+// query scope only. Individual review and exact source checks remain mandatory.
+export function isFixedFlopGame(gameId) {
+  return gameId === 'cash-002' || gameId === 'cash-021';
+}

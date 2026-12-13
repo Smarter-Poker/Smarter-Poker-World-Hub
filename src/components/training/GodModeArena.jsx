@@ -9,6 +9,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
+import { isFixedFlopGame } from '../../lib/training/pioV31GameIds.mjs';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import dynamic from 'next/dynamic';
@@ -403,7 +404,7 @@ function GodModeArenaInner({
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
   const engineType = getEngineType(gameId);
-  const frequencyLabels = gameId === 'cash-002' ? FLOP_FREQUENCY_LABELS : null;
+  const frequencyLabels = isFixedFlopGame(gameId) ? FLOP_FREQUENCY_LABELS : null;
 
   // Resolve every entry path (Hub setup, multi-table, direct Arena, and old
   // saved aliases) once through the same vocabulary before the question hook
@@ -673,7 +674,7 @@ function GodModeArenaInner({
 
         const areas = [];
         if (cc.blunder > 0)
-          areas.push(gameId === 'cash-002'
+          areas.push(isFixedFlopGame(gameId)
             ? `Review ${cc.blunder} decision${cc.blunder === 1 ? '' : 's'} below 1% frequency against a play used at least 80% of the time.`
             : `${cc.blunder} blunder${cc.blunder > 1 ? 's' : ''} - review these hands`);
         if (weakSpots.length > 0) {

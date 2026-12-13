@@ -117,7 +117,7 @@ export const TRAINING_LIBRARY = [
     { id: 'cash-018', name: 'Blind vs Blind', focus: 'Play hands between the small and big blinds', category: 'CASH', difficulty: 3, icon: '»', tags: ['gto'] },
     { id: 'cash-019', name: 'Straddle Games', focus: 'Adjust to the extra blind in straddled pots', category: 'CASH', difficulty: 3, icon: '●', tags: ['exploitative'] },
     { id: 'cash-020', name: 'Table Selection', focus: 'Choose tables using lineup and game conditions', category: 'CASH', difficulty: 2, icon: '◆', tags: ['exploitative'] },
-    { id: 'cash-021', name: 'Mixed Strategies', focus: 'Practice splitting your decisions between actions', category: 'CASH', difficulty: 4, icon: '◆', tags: ['gto', 'math'] },
+    { id: 'cash-021', name: 'Mixed Strategies', focus: 'Practice mixing flop checks and bet sizes at 80 BB effective after the blind checks', category: 'CASH', difficulty: 4, icon: '◆', tags: ['gto', 'math'] },
     { id: 'cash-022', name: 'Texture Reading', focus: 'Read how flop and turn cards change the hand', category: 'CASH', difficulty: 3, icon: '○', tags: ['gto'] },
     { id: 'cash-023', name: 'Equity Denial', focus: 'Use bets to deny opponents a chance to improve', category: 'CASH', difficulty: 3, icon: '✕', tags: ['gto'] },
     { id: 'cash-024', name: 'Pot Control', focus: 'Manage pot size with medium-strength hands', category: 'CASH', difficulty: 3, icon: '◇', tags: ['gto'] },

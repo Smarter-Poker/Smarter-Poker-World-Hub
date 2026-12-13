@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from '../../../lib/training/pioV31GameIds.mjs';
 import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import { useEffect, useState } from 'react';
 import { X, Play, Star, Layers } from 'lucide-react';
@@ -28,7 +29,7 @@ export default function TrainingGamePreviewSheet({
   const game = item?.game || null;
   const meta = item?.meta || null;
   const available = canStartTrainingGame(game);
-  const supportsVariants = available && meta?.category !== 'PSYCHOLOGY' && !['adv-006', 'adv-013'].includes(game?.id) && game?.id !== 'cash-002';
+  const supportsVariants = available && meta?.category !== 'PSYCHOLOGY' && !['adv-006', 'adv-013'].includes(game?.id) && !isFixedFlopGame(game?.id);
 
   useEffect(() => {
     if (!item) return;
@@ -80,8 +81,8 @@ export default function TrainingGamePreviewSheet({
             {!available && <p className={styles.previewSummary}>Questions Under Review. You Can Save This Game To Favorites.</p>}
             {available && game.id === 'adv-006' && <p className={styles.previewSummary}>Calculate Break-Even Equity Or The Value Of Calling A River Bet. Each Question Gives The Pot Before The Bet And Assumes No Rake.</p>}
             {available && game.id === 'adv-013' && <p className={styles.previewSummary}>Remove The Visible Cards, Then Count Each Possible Two-Card Holding Once. Review The Breakdown By Hand Class After Each Answer.</p>}
-            {available && game.id === 'cash-002' && <p className={styles.previewSummary}>Six-Handed Hold’em, No Rake. The Solver Uses Specified Preflop Ranges. Choose Any Action Played At Least 5% Of The Time. EV Loss Is Shown Separately.</p>}
-            {available && game.id !== 'cash-002' && !['adv-006', 'adv-013'].includes(game.id) && meta.preset?.summary && <p className={styles.previewSummary}>{meta.preset.summary}</p>}
+            {available && isFixedFlopGame(game.id) && <p className={styles.previewSummary}>Six-Handed Hold’em, No Rake. The Solver Uses Specified Preflop Ranges. Choose Any Action Played At Least 5% Of The Time. EV Loss Is Shown Separately.</p>}
+            {available && !isFixedFlopGame(game.id) && !['adv-006', 'adv-013'].includes(game.id) && meta.preset?.summary && <p className={styles.previewSummary}>{meta.preset.summary}</p>}
             {supportsVariants && (
               <>
                 <fieldset className={styles.filterGroup}>

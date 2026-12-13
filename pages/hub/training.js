@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from '../../src/lib/training/pioV31GameIds.mjs';
 /**
  * pages/hub/training.js · REDESIGNED
  * ─────────────────────────────────────────────────────────────────────────────
@@ -147,7 +148,7 @@ const CATEGORY_META = {
   ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
 };
 
-const usesFixedPracticeBank = game => game?.category === 'PSYCHOLOGY' || ['adv-006', 'adv-013'].includes(game?.id) || game?.id === 'cash-002';
+const usesFixedPracticeBank = game => game?.category === 'PSYCHOLOGY' || ['adv-006', 'adv-013'].includes(game?.id) || isFixedFlopGame(game?.id);
 const CATEGORY_ORDER = ['MTT', 'CASH', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 const WEEKLY_STATS_NUMERIC_FIELDS = Object.freeze([

@@ -7,6 +7,7 @@
  * #SMARTERDESIGN layout, strict Title Case, zero em/en dashes.
  */
 
+import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
 import { reviewedGameId } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
 import Link from 'next/link';
@@ -198,7 +199,7 @@ export async function getServerSideProps({ params, res }) {
   }
 
   // Concept and arithmetic exercises have no solver strategy or effective stack.
-  if (game.id !== 'cash-002') {
+  if (!isFixedFlopGame(game.id)) {
     return { redirect: { destination: `/hub/training/play/${game.id}`, permanent: false } };
   }
 

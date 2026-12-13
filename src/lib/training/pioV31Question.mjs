@@ -29,7 +29,7 @@
  * PIO_V31_SERVABLE_DATASETS are refused. Pure: no database, no network.
  */
 
-import { FLOP_PRACTICE_DATASET, FLOP_PRACTICE_TERMS } from './fixedFlopPractice.mjs';
+import { FLOP_PRACTICE_DATASET, FLOP_PRACTICE_TERMS, matchesMixedFlopScope } from './fixedFlopPractice.mjs';
 import { PIO_V31_RECORDED_LINE_SCHEMA } from './pioV31RecordedSource.mjs';
 import { createHash } from 'node:crypto';
 import {
@@ -757,7 +757,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const { spot, node } = read;
   const state = node.complete_public_state;
   const fixedFlop = dataset === FLOP_PRACTICE_DATASET;
-  if (fixedFlop && (gameId !== 'cash-002' || row.machine_id !== 'M1'
+  if (fixedFlop && (!['cash-002', 'cash-021'].includes(gameId) || row.machine_id !== 'M1'
     || Number(row.stack_depth) !== 80 || node.line_proof?.preflop_aggressor_solver_player !== 1
     || state.public_history?.[0]?.solver_player !== 0 || state.to_call_chips !== 0
     || node.line_proof?.schema !== PIO_V31_RECORDED_LINE_SCHEMA
@@ -1134,6 +1134,9 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const fieldStacksBb = isIcm ? icmSnap.fieldStacksChips.map((chips) => +(chips / cpb).toFixed(2)) : null;
   const explanation = [
     `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
+    ...(fixedFlop && gameId === 'cash-021'
+      ? [`The two most frequent plays are ${best.label} and ${ranked[1].label}. Both earn full regular credit. Use their individual frequencies when practicing the mix.`]
+      : []),
     `${best.label} has the highest frequency. For these exact choices, regular scoring uses unrounded frequencies. Best means the highest frequency or at least 20%. Other plays at 5% or higher also earn credit. A rarer play can miss credit even with zero EV loss. Randomizer mode scores the assigned roll.`,
     isIcm
       ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the highest measured EV is ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`
@@ -1159,7 +1162,9 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     source: 'DETERMINISTIC_SOLVER',
     generatorVersion: PIO_V31_GENERATOR_VERSION,
     ...(fixedFlop ? { gameId } : {}),
-    question: fixedFlop
+    question: fixedFlop && gameId === 'cash-021'
+      ? actionLine + ' The solver mixes actions here. Choose one play it uses at least 5% of the time.'
+      : fixedFlop
       ? actionLine + ' Which play does the solver use at least 5% of the time? Choose one.'
       : prompt,
     heroHand,
@@ -1291,6 +1296,9 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       isMixedStrategy: mixed,
     },
   };
+  if (fixedFlop && gameId === 'cash-021' && !matchesMixedFlopScope(question)) {
+    return fail('mixed_flop_scope_mismatch');
+  }
   const effectiveBehindBb = Math.min(startStreetBehind(actor), startStreetBehind(villain)) / cpb;
   const spr = startPotBb > 0 ? +(effectiveBehindBb / startPotBb).toFixed(2) : null;
   return {

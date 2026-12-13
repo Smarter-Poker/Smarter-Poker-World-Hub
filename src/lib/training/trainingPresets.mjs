@@ -13,6 +13,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { isFixedFlopGame } from './pioV31GameIds.mjs';
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 
 // Single canonical list of catalog games whose default variant is PLO4.
@@ -607,8 +608,8 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
     basePreset = TRAINING_PRESETS.mtt_short_push_fold;
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
     basePreset = TRAINING_PRESETS.mtt_nlh_icm;
-  } else if (gameId === 'cash-002') {
-    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: 'Flop C-Bets' };
+  } else if (isFixedFlopGame(gameId)) {
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: gameId === 'cash-021' ? 'Mixed Flop Strategies' : 'Flop C-Bets' };
   } else if (gameId === 'cash-009') {
     basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 200, title: "Deep Stack Hold'em Cash (200 BB)" };
   } else if (gameId === 'cash-010') {
@@ -636,8 +637,8 @@ export function resolveArenaPresetForGame(gameOrId) {
   const preset = resolvePresetForGame(gameOrId);
   // The reviewed bank spans several openers and both blinds. Default seat
   // filters would silently exclude most of the reviewed boards.
-  if (game?.id === 'cash-002') return Object.freeze({
-    id: 'cash-002_flop', title: game.name, variant: 'nlh', format: 'cash',
+  if (isFixedFlopGame(game?.id)) return Object.freeze({
+    id: `${game.id}_flop`, title: game.name, variant: 'nlh', format: 'cash',
     bettingStructure: 'no_limit', stackDepthBb: 80,
     difficulty: preset.difficulty, timer: preset.timer,
     scope: 'full', gameMode: 'full', tables: '1', handSelection: 'all',

@@ -45,6 +45,7 @@ function loadComponent(name) {
       ? React.createElement('dialog', { open: true, 'aria-labelledby': labelledBy }, children) : null };
     // The lobby's header help is the shared #SMARTERDESIGN chrome "?" icon.
     if (specifier === '../../smarterdesign/headerHelp') return { SD_HEADER_HELP_ICON: '/images/smarterdesign/header-help.webp' };
+    if (specifier.endsWith('/pioV31GameIds.mjs')) return require('../src/lib/training/pioV31GameIds.mjs');
     if (specifier.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
     if (specifier.endsWith('/gameAnswerSource.mjs')) return gameAnswerSource;
     if (specifier.endsWith('/trainingPresets.mjs')) return trainingPresets;
@@ -321,6 +322,7 @@ test('Configure changes variant and street before launching the same canonical g
   let launched;
   // Exercise the configurable hand path in isolation even while cash-005 is withheld.
   const HandPreview = component('lobby/TrainingGamePreviewSheet.jsx', {
+    '../../../lib/training/pioV31GameIds.mjs': require('../src/lib/training/pioV31GameIds.mjs'),
     '../../../lib/training/trainingLobbyFilter.mjs': { canStartTrainingGame: game => game?.id === item.game.id },
     '../../../lib/training/trainingPresets.mjs': trainingPresets,
     '../TrainingGameArt': { default: () => null },
@@ -556,6 +558,7 @@ test('arena deep links redirect hidden titles before login or session creation',
     if (id.endsWith('/authUtils') || id.endsWith('/authUtils.js')) return { getAuthUser };
     if (id.endsWith('/scrollLock')) return { clearBodyScrollLockIfUnheld() {} };
     if (id.endsWith('/TRAINING_LIBRARY')) return { getGameById: id => TRAINING_LIBRARY.find(game => game.id === id) };
+    if (id.endsWith('/pioV31GameIds.mjs')) return require('../src/lib/training/pioV31GameIds.mjs');
     if (id.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
     if (id.endsWith('/trainingPresets.mjs')) return trainingPresets;
     if (id.endsWith('/customTrainingLaunchContract.mjs')) return require('../src/lib/training/customTrainingLaunchContract.mjs');

@@ -8,6 +8,7 @@
  * Route: /hub/training/arena/[gameId]?level=X&session=Y
  */
 
+import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
@@ -316,7 +317,7 @@ function TrainingArenaSession({ router, game }) {
                     ? router.query.archetype.trim()
                     : (typeof router.query.exploit === 'string' ? router.query.exploit.trim() : ''));
             const exploitArchetype = rawExploitArchetype || null;
-            if (gameId === 'cash-002' && (exploitArchetype || exploitPreset)) {
+            if (isFixedFlopGame(gameId) && (exploitArchetype || exploitPreset)) {
                 return { config: null, error: 'This Flop Exercise Uses Fixed Ranges And Does Not Support Exploit Profiles.' };
             }
             const rawRitual = typeof router.query.ritual === 'string' ? router.query.ritual.trim().toLowerCase() : '';

@@ -83,7 +83,7 @@ test('catalog presets keep signed delivery and hand games retain their default o
       ...resolveArenaPresetForGame(game),
       configType: 'catalog-preset',
     });
-    if (game.id === 'cash-002') {
+    if (['cash-002', 'cash-021'].includes(game.id)) {
       assert.equal(config.heroPosition, undefined);
       assert.equal(config.villainPosition, undefined);
       assert.equal(config.variant, 'nlh');
