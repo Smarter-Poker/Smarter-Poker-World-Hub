@@ -115,7 +115,7 @@ export default function PsychologyTiltControlUI({
                 <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-white-ink)' }}>{gameName}</span>
                     {gameId === 'adv-013' && scenario.isExactArithmetic === true && (
-                        <span style={{ fontSize: 13, color: 'var(--sd-ice)' }}>s = Suited · o = Offsuit</span>
+                        <span style={{ fontSize: 13, color: 'var(--sd-ice)' }}>AKs = Suited · AKo = Offsuit</span>
                     )}
                     {tiltMeta.tiltLevel && (
                         <span data-psychology-tilt-badge="true" style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-ice)' }}>
