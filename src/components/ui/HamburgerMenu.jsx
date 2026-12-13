@@ -261,7 +261,7 @@ function HamburgerMenuContent({
   } = useActiveIdentity() || {};
   const { notifications = [] } = useAvatar() || {};
   const [globalThemeState, setGlobalThemeState] = useState(() => {
-    if (typeof window !== 'undefined' && window.__spThemeBridge?.getState) {
+    if (typeof window !== 'undefined' && typeof window.__spThemeBridge?.getState === 'function') {
       return window.__spThemeBridge.getState();
     }
     if (typeof document !== 'undefined') {
@@ -273,7 +273,7 @@ function HamburgerMenuContent({
   });
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    if (window.__spThemeBridge?.getState) {
+    if (typeof window.__spThemeBridge?.getState === 'function') {
       setGlobalThemeState(window.__spThemeBridge.getState());
     }
     const onThemeState = (ev) => {
@@ -288,7 +288,7 @@ function HamburgerMenuContent({
   const globalIsDark = globalThemeState.isDark;
   const globalThemeMode = globalThemeState.mode;
   const setGlobalTheme = useCallback((nextMode) => {
-    if (typeof window !== 'undefined' && window.__spThemeBridge?.setTheme) {
+    if (typeof window !== 'undefined' && typeof window.__spThemeBridge?.setTheme === 'function') {
       window.__spThemeBridge.setTheme(nextMode);
     }
   }, []);
@@ -1532,57 +1532,6 @@ function HamburgerMenuContent({
             <div role="group" aria-label="Notifications" data-menu-top="notifications">
               {renderNavigation(NOTIFICATIONS_MENU_ROW, 'notifications-top')}
             </div>
-            {/* ── SHARED APPEARANCE MODE (Synced With Club Commander via sp_theme) ── */}
-            <div
-              role="group"
-              aria-label="Appearance Mode"
-              data-hub-theme-toggle=""
-              style={{ padding: '4px 16px 12px' }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: colors.textSec, marginBottom: 6 }}>
-                Appearance
-              </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: 6,
-                  padding: 4,
-                  borderRadius: 10,
-                  border: `1px solid ${colors.border}`,
-                  background: colors.inputBg,
-                }}
-              >
-                {[
-                  { id: 'dark', label: 'Dark' },
-                  { id: 'light', label: 'Light' },
-                  { id: 'auto', label: 'Auto' },
-                ].map((opt) => {
-                  const active = globalThemeMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-hub-theme-option={opt.id}
-                      aria-pressed={active}
-                      onClick={() => setGlobalTheme(opt.id)}
-                      style={{
-                        minHeight: 40,
-                        borderRadius: 8,
-                        border: active ? '1px solid #46627d' : '1px solid transparent',
-                        background: active ? '#1054AE' : 'transparent',
-                        color: active ? '#FFFFFF' : colors.text,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
             {/* ── POKER ACADEMY SETTINGS — Academy pages only, under Notifications ── */}
             {isAcademyRoute(currentPath) && <AcademyHeaderSettings colors={colors} />}
             {/* ── YOUR SHORTCUTS — directly under Notifications ── */}
@@ -1936,6 +1885,61 @@ function HamburgerMenuContent({
 
             </div>
           </>
+        )}
+
+        {/* ── SHARED APPEARANCE MODE (Synced With Club Commander via sp_theme) ── */}
+        {!searching && (
+          <div
+            role="group"
+            aria-label="Appearance Mode"
+            data-hub-theme-toggle=""
+            style={{ padding: '12px 16px', borderTop: `1px solid ${colors.border}` }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: colors.textSec, marginBottom: 8 }}>
+              Appearance
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 8,
+                padding: 4,
+                borderRadius: 10,
+                border: `1px solid ${colors.border}`,
+                background: colors.inputBg,
+              }}
+            >
+              {[
+                { id: 'dark', label: 'Dark' },
+                { id: 'light', label: 'Light' },
+                { id: 'auto', label: 'Auto' },
+              ].map((opt) => {
+                const active = globalThemeMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-hub-theme-option={opt.id}
+                    aria-pressed={active}
+                    onClick={() => setGlobalTheme(opt.id)}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      borderRadius: 8,
+                      border: active ? '1px solid #46627d' : '1px solid transparent',
+                      background: active ? '#1054AE' : 'transparent',
+                      color: active ? '#FFFFFF' : colors.text,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
 
         {/* Geeves AI Help + Report Bug — mounted only after the first open, and

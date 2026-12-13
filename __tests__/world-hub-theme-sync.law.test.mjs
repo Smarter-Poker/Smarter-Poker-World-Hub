@@ -82,6 +82,9 @@ test('World Hub ThemeProvider, HamburgerMenu, and CSS wire shared sp_theme parit
   const menu = read('src/components/ui/HamburgerMenu.jsx');
   assert.match(menu, /data-hub-theme-toggle/);
   assert.ok(menu.indexOf('data-hub-theme-toggle') > menu.indexOf('data-menu-top="notifications"'));
+  // Touch target floor: every Appearance mode button stays >= 44x44px (PA_DESIGN_SPEC v1)
+  assert.match(menu, /data-hub-theme-option=\{opt\.id\}[\s\S]{0,400}minHeight:\s*44/);
+  assert.match(menu, /data-hub-theme-option=\{opt\.id\}[\s\S]{0,400}minWidth:\s*44/);
 
   const sdCss = read('styles/smarterdesign.css');
   assert.match(sdCss, /html\[data-sd-theme="light"\]/);
