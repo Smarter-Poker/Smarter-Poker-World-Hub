@@ -104,10 +104,23 @@ async function playPvp(page, crashes) {
     await page.goto(`${base}/hub/trivia/pvp`, { waitUntil: 'domcontentloaded' });
     const root = page.locator('[data-pvp-state]');
     await root.first().waitFor({ timeout: 45_000 });
+    report.initialState = await root.first().getAttribute('data-pvp-state');
+    await shot(page, 'pvp-entry-390');
+    // A prior settled match or expired search survives signing out.
+    // Return to the quote without accepting a rematch or duplicating a join.
+    if (['result', 'search_ended'].includes(report.initialState)) {
+        const label = report.initialState === 'result' ? 'Play Again' : 'New Search';
+        await root.getByRole('button', { name: label, exact: true }).click();
+    }
+    await page.locator('[data-pvp-state="idle"]').waitFor({ timeout: 15_000 });
     const join = page.getByRole('button', { name: /^Join For / });
     await join.first().waitFor({ timeout: 45_000 });
     await shot(page, 'pvp-idle-390');
     await noOverflow(page);
+    const stakes = page.locator('.trivia-pvp-stake');
+    assert.equal(await stakes.first().getAttribute('aria-checked'), 'true', 'Expected default first stake');
+    assert.equal(await stakes.first().getAttribute('data-affordable'), 'true', 'Test identity cannot afford entry');
+    assert(await join.first().isEnabled(), 'Server quote unavailable for entry');
     await join.first().click();
     pass('Joined a 1v1 through the real button');
     const deadline = Date.now() + 8 * 60_000;
@@ -117,7 +130,7 @@ async function playPvp(page, crashes) {
         state = await root.first().getAttribute('data-pvp-state').catch(() => '');
         if (state === 'result') break;
         const option = page.locator('button.trivia-pvp-answer:not([disabled])').first();
-        if (state === 'playing' && await option.count()) {
+        if (state === 'playing' && await root.locator('[data-phase="race"] [role="timer"]').isVisible() && await option.count()) {
             await option.click();
             answered += 1;
             await sleep(1500);
@@ -128,6 +141,7 @@ async function playPvp(page, crashes) {
     await shot(page, 'pvp-result-390');
     assert.equal(state, 'result', `1v1 ended in state ${state}`);
     assert(answered > 0, 'no 1v1 question was answered');
+    assert(await root.getByRole('button', { name: 'Play Again', exact: true }).isVisible());
     assert.deepEqual(crashes, []);
     pass('A full 1v1 was played by tapping and reached a settled result', { answered });
 }
