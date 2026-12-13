@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { verifyCatalogConcept, assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
+import { readFlopExplanation, verifyCatalogFlop, verifyCatalogConcept, assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
@@ -569,6 +569,21 @@ test('browser timing starts on trusted pointer or keyboard activation, survives 
   const { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } = await import('../scripts/ci/training-catalog-timing.mjs');
   const browser = await chromium.launch();
   t.after(() => browser.close());
+  await t.test('flop explanation retains visible card identity and accessible names', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.route('https://cards.test/**', route => route.fulfill({
+        contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="30"/>',
+      }));
+      await page.setContent(`<div>With <span><img alt="Ace of spades" src="https://cards.test/hub/club-arena/cards/4color/spades_a.webp"><img alt="King of diamonds" src="https://cards.test/hub/club-arena/cards/4color/diamonds_k.png"></span>check.</div>`);
+      const reveal = () => readFlopExplanation(page.locator('div'), { heroCards: ['As', 'Kd'] });
+      assert.equal(await reveal(), 'With As Kd check.');
+      await page.locator('img').first().evaluate(img => { img.alt = 'Ace of clubs'; });
+      assert.equal(await reveal(), '');
+    } finally {
+      await page.close();
+    }
+  });
   const origin = 'http://timing.test';
   const options = { origin, gameId: 'fixture', decisionSelector: 'button[data-training-answer-option]' };
   const samples = [];
@@ -651,4 +666,68 @@ test('live catalog compares the signed grade and rendered concept coaching to re
   for (const key of Object.keys(request)) assert.throws(() => check({ ...request, [key]: 'wrong' }));
   assert.throws(() => check(request, evidence, 'stale'));
   for (const key of Object.keys(feedback)) assert.throws(() => check(request, evidence, question.explanation, { ...feedback, [key]: 'stale' }));
+});
+
+test('flop certificate binds the signed policy, measured EV, coaching and displayed decisions', async () => {
+  const { randomBytes } = await import('node:crypto');
+  const { sealCanonicalTrainingQuestion } = await import('../tests/helpers/canonicalTrainingPolicyFixture.mjs');
+  const { createTrainingGradingReceiptService } = await import('../src/lib/training/gradingReceipt.mjs');
+  const { coachingForServedAnswer } = await import('../src/lib/training/decisionCoaching.mjs');
+  const actionEVs = { check: 1.2, b25: 1.25, b50: 1.23, b75: 1.1 };
+  const question = sealCanonicalTrainingQuestion({
+    id: 'four-action-flop', gameId: 'cash-002', generatorVersion: 'training-pio-v31-question.1',
+    question: 'Which play is used at least 5% of the time?', source: 'PIO',
+    heroCards: ['As', 'Kd'], boardCards: ['Qs', 'Jh', '2c'],
+    scenario: { street: 'flop', heroPosition: 'BTN', villainPosition: 'BB', nodeType: 'checked_to_hero', pot: 10, stackDepth: 100 },
+    options: ['Check', 'Bet 25% Pot', 'Bet 50% Pot', 'Bet 75% Pot'].map((text, i) => ({ id: Object.keys(actionEVs)[i], text })),
+    correctAnswer: 'b50', gtoFrequencies: { check: 5, b25: 0.5, b50: 94.5, b75: 0 },
+    evData: { actionEVs, actionEVsMeasured: true, unit: 'big_blinds' }, actionEVs,
+    explanation: 'The quarter-pot bet has the highest EV but falls below the 5% threshold.',
+  }, { measuredActionEv: true, sourceArtifactSystem: 'solved_spots_gold_v2' });
+  const { artifactId, scenarioHash } = question.solverPolicy.sourceArtifact;
+  question.solverProvenance = { artifactId, scenarioHash };
+  const packet = { question, review: { evidence: { policyChecksum: question.policyChecksum } } };
+  const { prepareTrainingQuestionForDelivery } = createTrainingGradingReceiptService({
+    assertQuestionReviewed: q => assert.equal(q.id, question.id),
+  });
+  const identity = { attemptId: 'attempt', sessionId: 'session', snapshotKey: 'snapshot', handOrdinal: 1, decisionOrdinal: 1 };
+  const delivered = prepareTrainingQuestionForDelivery({ ...identity, gameId: question.gameId, userId: 'fixture',
+    canonicalQuestion: question, level: 1, sessionTargetHands: 20, difficultyMode: 'exact', secret: randomBytes(32).toString('hex') });
+  const { receipt: gradingReceipt, submissionId } = delivered._gradingContext;
+  const request = { ...identity, gameId: question.gameId, questionId: question.id, policyChecksum: delivered.policyChecksum,
+    selectedAnswer: 'b25', gradingMode: 'exact', gradingReceipt, submissionId };
+  const coach = q => coachingForServedAnswer(q, true, q.gtoFrequencies);
+  assert.equal(coach(question).explanation, question.explanation);
+  for (const change of [{ gameId: 'cash-003' }, { generatorVersion: 'legacy' }]) {
+    assert.match(coach({ ...question, ...change }).explanation, /^The solver uses/);
+  }
+  const feedback = { ...coach(question), solverVerified: true, correctAnswer: 'b50', artifactId, scenarioHash,
+    frequencies: question.frequencies, gtoFrequencies: question.gtoFrequencies, actionEVs, evData: question.evData };
+  const evidence = { solverVerified: true, evLossMeasured: true, evLoss: 0, selectedFrequency: 0.5, optimalFrequency: 94.5,
+    optimalAction: 'b50', classification: 'blunder', canonicalSolverClassification: 'blunder', isCorrect: false,
+    difficultyMode: 'exact', gradeMode: 'solver-decision' };
+  const receipt = { ...identity, success: true, submissionId, artifactId, scenarioHash, feedback, evidence };
+  const shown = { key: 'b50', selected: 'b25', result: 'Incorrect Answer Result', verdict: 'Most Frequent Bet 50% Pot',
+    options: Object.keys(actionEVs), explanation: question.explanation };
+  verifyCatalogFlop(packet, request, receipt, shown);
+  verifyCatalogFlop(packet, { ...request, selectedAnswer: 'check' }, { ...receipt, evidence: { ...evidence,
+    selectedFrequency: 5, isCorrect: true, classification: 'correct', canonicalSolverClassification: 'correct', evLoss: 0.05,
+  } }, { ...shown, result: 'Correct Answer Result', selected: 'check' });
+  const forged = structuredClone(packet);
+  forged.question.question = 'A different prompt';
+  assert.throws(() => verifyCatalogFlop(forged, request, receipt, shown), /signed decision/);
+  for (const subject of [request, identity, feedback, evidence, shown]) {
+    for (const key of Object.keys(subject)) {
+      const copy = structuredClone({ request, receipt, shown });
+      const target = subject === identity ? copy.receipt : subject === request ? copy.request : subject === shown
+        ? copy.shown : subject === evidence ? copy.receipt.evidence : copy.receipt.feedback;
+      delete target[key];
+      assert.throws(() => verifyCatalogFlop(packet, copy.request, copy.receipt, copy.shown), undefined, key);
+    }
+  }
+  assert.throws(() => verifyCatalogFlop(packet, request, { ...receipt, evidence: { ...evidence, evLoss: 0.02 } }, shown));
+  assert.throws(() => verifyCatalogFlop(packet, request, { ...receipt, feedback: {
+    ...feedback, actionEVs: { ...actionEVs, check: 0 },
+  } }, shown));
+  assert.throws(() => verifyCatalogFlop(packet, request, receipt, { ...shown, options: ['check', 'b25', 'b50', 'b50'] }));
 });

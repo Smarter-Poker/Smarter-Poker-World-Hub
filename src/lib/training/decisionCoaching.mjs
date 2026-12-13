@@ -83,6 +83,13 @@ export function coachingForServedAnswer(question, verified, mix) {
     };
   }
   if (verified && mix && correct) {
+    // This reviewed four-action drill explains both the frequency threshold
+    // and the independently measured EV, which can favor different actions.
+    if (question.gameId === 'cash-002' && question.generatorVersion === 'training-pio-v31-question.1'
+      && question.sourceClassification === 'SOLVER_EXACT' && question.evData?.actionEVsMeasured === true
+      && question.explanation) {
+      return { correctAnswerText: answer, explanation: question.explanation, structuredExplanation: null };
+    }
     const isChart = question.type === 'CHART' || question.sourceClassification === 'CHART_AUDITED';
     const chartSource = isChart ? chartAnswerSource(question) : null;
     // "Should you call?" is answered Yes/No; name the play in the sentence.
