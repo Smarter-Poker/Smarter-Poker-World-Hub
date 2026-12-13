@@ -36,6 +36,7 @@ body.world-trivia,
 .world-trivia,
 .trivia-page,
 [data-world="trivia"] {
+    color-scheme: dark;
     /* ── Legacy world tokens (kept: other worlds/layout chrome read these) ── */
     --world-primary: #00ccff;
     --world-primary-rgb: 0, 204, 255;

@@ -127,3 +127,14 @@ test('the Phase 8 scene set cannot collapse back into one reusable still-life', 
         }
     }
 });
+
+test('Trivia keeps dark surfaces, steel rims and readable answers under Light and Auto', () => {
+  assert.match(read('src/components/WorldThemeProvider.js').toString(), /'\/hub\/trivia': 'trivia'/);
+  assert.match(read('pages/_document.js').toString(), /<body className=\{this.props.worldBodyClass\}/);
+  const selectors = read('styles/smarterdesign.css').toString().match(/html\[data-sd-theme="light"\][^\n{]*/g);
+  assert.ok(selectors?.length);
+  for (const selector of selectors) {
+    assert.ok(selector.startsWith('html[data-sd-theme="light"] :where(body:not(.world-trivia)) '), selector);
+  }
+  assert.match(read('src/styles/worlds/trivia.css').toString(), /body\.world-trivia,[^{]+\{\s*color-scheme: dark;/);
+});
