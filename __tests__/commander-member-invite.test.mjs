@@ -28,8 +28,10 @@ import {
   COMMANDER_MEMBER_INVITE_STORAGE_KEY,
   claimPendingCommanderInvite,
   clearPendingCommanderInvite,
+  getPendingCommanderInvite,
   isCommanderInviteToken,
   readPendingCommanderInvite,
+  safeCommanderClubPath,
   safePostAuthInvitePath,
   savePendingCommanderInvite,
 } from '../src/lib/commanderMemberInvite.js';
@@ -124,9 +126,38 @@ test('claimPendingCommanderInvite sends Bearer token, clears on terminal statuse
   assert.equal(r503.httpStatus, 503);
   assert.equal(ls.has(COMMANDER_MEMBER_INVITE_STORAGE_KEY), true);
   assert.equal(calls[0].url, '/api/commander-invite/claim');
+  assert.equal(calls[0].init.credentials, 'include');
   assert.equal(calls[0].init.headers.Authorization, 'Bearer jwt-abc');
   assert.equal(calls[0].init.keepalive, true);
   assert.deepEqual(JSON.parse(calls[0].init.body), { token: VALID_TOKEN });
+
+  // 403 with requiresMfa: true is NOT terminal: must preserve both storages for post-MFA retry
+  const lsMfa = memoryStorage({ [COMMANDER_MEMBER_INVITE_STORAGE_KEY]: VALID_TOKEN });
+  const ssMfa = memoryStorage({ [COMMANDER_MEMBER_INVITE_STORAGE_KEY]: VALID_TOKEN });
+  const rMfa = await claimPendingCommanderInvite('jwt-abc', {
+    localStorage: lsMfa,
+    sessionStorage: ssMfa,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 403,
+      json: async () => ({ ok: false, requiresMfa: true, error: 'Multi-factor authentication verification required' }),
+    }),
+  });
+  assert.equal(rMfa.ok, false);
+  assert.equal(rMfa.httpStatus, 403);
+  assert.equal(rMfa.requiresMfa, true);
+  assert.equal(lsMfa.has(COMMANDER_MEMBER_INVITE_STORAGE_KEY), true, '403 requiresMfa must preserve localStorage');
+  assert.equal(ssMfa.has(COMMANDER_MEMBER_INVITE_STORAGE_KEY), true, '403 requiresMfa must preserve sessionStorage');
+  assert.equal(getPendingCommanderInvite({ localStorage: lsMfa, sessionStorage: ssMfa }), VALID_TOKEN);
+
+  // safeCommanderClubPath allows club/home-game/venue paths and rejects open redirects
+  assert.equal(safeCommanderClubPath('/hub/home-games/friday-game'), '/hub/home-games/friday-game');
+  assert.equal(safeCommanderClubPath('/hub/social-pages/lodge-club'), '/hub/social-pages/lodge-club');
+  assert.equal(safeCommanderClubPath('/hub/social-pages?tab=following'), '/hub/social-pages?tab=following');
+  assert.equal(safeCommanderClubPath('/hub/venues/99'), '/hub/venues/99');
+  for (const badClub of ['//evil.com/hub/social-pages/x', '/hub/home-games/../../settings', 'https://evil.com', '/hub/settings']) {
+    assert.equal(safeCommanderClubPath(badClub), null, `must block ${badClub}`);
+  }
 
   // Network throw never throws and preserves storage
   const rNet = await claimPendingCommanderInvite('jwt-abc', {
@@ -314,7 +345,7 @@ test('resolve API returns 503 SERVICE_ROLE_KEY_MISSING when server key is absent
 
 // ── 3. POST /api/commander-invite/claim ──────────────────────────────────────
 
-async function loadClaimRoute(db, authUserByToken = {}) {
+async function loadClaimRoute(db, authUserByToken = {}, { requireMfaIfEnrolled } = {}) {
   const client = {
     ...db,
     auth: {
@@ -332,6 +363,9 @@ async function loadClaimRoute(db, authUserByToken = {}) {
       supabaseServerClient: { createClient: () => client },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
       apiErrorHandler: { reportApiError: () => {} },
+      mfaGate: {
+        requireMfaIfEnrolled: requireMfaIfEnrolled || (async () => ({ ok: true, mfaUsed: false, trustedDevice: false })),
+      },
     },
   });
 }
@@ -436,9 +470,11 @@ test('claim API enforces auth, claims atomically, links member, follows all 3 ta
   assert.equal(r409.body.status, 'claimed');
 });
 
-test('claim API rejects expired unclaimed invites (410), respects venue user_id uniqueness, preserves existing birth_year, and supports linked_entity social page lookup', async () => {
+test('claim API rejects expired unclaimed invites (410), rejects venue user_id collision (409) without burning invite, preserves existing birth_year, and supports linked_entity social page lookup', async () => {
   const expiredToken = 'ExPiReD_ClAiM_ToKeN_12345678901234567890';
   const expiredHash = crypto.createHash('sha256').update(expiredToken, 'utf8').digest('hex');
+  const collisionToken = 'collision_token_fixture_1234567890123456';
+  const collisionHash = crypto.createHash('sha256').update(collisionToken, 'utf8').digest('hex');
   const activeToken = 'AcTiVe_ClAiM_ToKeN_123456789012345678901';
   const activeHash = crypto.createHash('sha256').update(activeToken, 'utf8').digest('hex');
 
@@ -455,9 +491,19 @@ test('claim API rejects expired unclaimed invites (410), respects venue user_id 
         claimed_by_user_id: null,
       },
       {
-        id: 'inv-ok',
+        id: 'inv-collision',
         venue_id: 50,
         member_id: 'mem-new',
+        email: 'a@example.com',
+        token_hash: collisionHash,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        claimed_at: null,
+        claimed_by_user_id: null,
+      },
+      {
+        id: 'inv-ok',
+        venue_id: 51,
+        member_id: 'mem-51',
         email: 'a@example.com',
         token_hash: activeHash,
         expires_at: new Date(Date.now() + 86_400_000).toISOString(),
@@ -468,9 +514,13 @@ test('claim API rejects expired unclaimed invites (410), respects venue user_id 
     commander_members: [
       { id: 'mem-existing', venue_id: 50, user_id: 'user-A', date_of_birth: null, first_name: 'Existing', last_name: 'Row' },
       { id: 'mem-new', venue_id: 50, user_id: null, date_of_birth: '1985-03-10', first_name: 'New', last_name: 'Row' },
+      { id: 'mem-51', venue_id: 51, user_id: null, date_of_birth: '1985-03-10', first_name: 'Clean', last_name: 'Row' },
     ],
-    poker_venues: [{ id: 50, name: 'Bayou Poker' }],
-    social_pages: [{ id: 'sp-50', slug: 'bayou-poker', linked_venue_id: null, linked_entity_type: 'venue', linked_entity_id: '50' }],
+    poker_venues: [
+      { id: 50, name: 'Bayou Poker' },
+      { id: 51, name: 'Delta Poker' },
+    ],
+    social_pages: [{ id: 'sp-51', slug: 'delta-poker', linked_venue_id: null, linked_entity_type: 'venue', linked_entity_id: '51' }],
     commander_venue_followers: [],
     page_followers: [],
     social_page_followers: [],
@@ -489,7 +539,22 @@ test('claim API rejects expired unclaimed invites (410), respects venue user_id 
   assert.equal(r410.statusCode, 410);
   assert.equal(r410.body.status, 'expired');
 
-  // Active -> 200, respects existing venue user_id uniqueness, preserves non-null birth_year, finds social_pages via linked_entity
+  // Existing user-A profile at venue 50 -> 409 ALREADY_LINKED_AT_VENUE WITHOUT burning inv-collision
+  const writesBeforeCollision = db.writes.length;
+  const rCollision = fakeRes();
+  await route.default({
+    method: 'POST',
+    headers: { authorization: 'Bearer token-A' },
+    body: { token: collisionToken },
+  }, rCollision);
+  assert.equal(rCollision.statusCode, 409);
+  assert.equal(rCollision.body.code, 'ALREADY_LINKED_AT_VENUE');
+  assert.equal(db.tables.commander_member_invites.find((i) => i.id === 'inv-collision').claimed_at, null, 'invite must NOT be burned on 409 ALREADY_LINKED_AT_VENUE');
+  assert.equal(db.tables.commander_member_invites.find((i) => i.id === 'inv-collision').claimed_by_user_id, null);
+  assert.equal(db.tables.commander_members.find((m) => m.id === 'mem-new').user_id, null);
+  assert.equal(db.writes.length, writesBeforeCollision, 'zero writes must occur on 409 ALREADY_LINKED_AT_VENUE');
+
+  // Active at venue 51 -> 200, preserves non-null birth_year, finds social_pages via linked_entity
   const rOk = fakeRes();
   await route.default({
     method: 'POST',
@@ -497,15 +562,14 @@ test('claim API rejects expired unclaimed invites (410), respects venue user_id 
     body: { token: activeToken },
   }, rOk);
   assert.equal(rOk.statusCode, 200);
-  assert.equal(rOk.body.club_page_slug, 'bayou-poker');
-  // mem-new must stay unlinked because mem-existing already links user-A at venue 50
-  assert.equal(db.tables.commander_members.find((m) => m.id === 'mem-new').user_id, null);
+  assert.equal(rOk.body.club_page_slug, 'delta-poker');
+  assert.equal(db.tables.commander_members.find((m) => m.id === 'mem-51').user_id, 'user-A');
   // Existing birth_year (1990) must NEVER be overwritten
   assert.equal(db.tables.profiles[0].birth_year, 1990);
   assert.equal(db.tables.profiles[0].birthday, null);
   // Linked social page was followed
   assert.equal(db.tables.social_page_followers.length, 1);
-  assert.equal(db.tables.social_page_followers[0].page_id, 'sp-50');
+  assert.equal(db.tables.social_page_followers[0].page_id, 'sp-51');
 });
 
 test('security hardening: rejects member linked to another account (409), banned/suspended (403), preserves rejected social follow, and skips writes on self-reclaim', async () => {
@@ -600,12 +664,12 @@ test('claim API falls back club_url/clubs_url to /hub/venues/<id> when no social
     ],
     poker_venues: [
       { id: 404, name: 'No Social Club', social_hub_page_id: null },
-      { id: 405, name: 'Hub Page Club', social_hub_page_id: 'sp-405' },
-      { id: 406, name: 'Poker Venue Club', social_hub_page_id: null },
+      { id: 405, name: 'Hub Page Club', social_hub_page_id: '11111111-1111-4111-8111-111111111405' },
+      { id: 406, name: 'Poker Venue Club', social_hub_page_id: 'not-a-valid-uuid' },
       { id: 407, name: 'Meta Linked Club', social_hub_page_id: null },
     ],
     social_pages: [
-      { id: 'sp-405', slug: 'hub-page-club', linked_venue_id: null, linked_entity_type: null, linked_entity_id: null, metadata: null, created_at: '2026-01-01T00:00:00Z' },
+      { id: '11111111-1111-4111-8111-111111111405', slug: 'hub-page-club', linked_venue_id: null, linked_entity_type: null, linked_entity_id: null, metadata: null, created_at: '2026-01-01T00:00:00Z' },
       { id: 'sp-406-new', slug: 'newer-pv-club', linked_venue_id: null, linked_entity_type: 'poker_venue', linked_entity_id: '406', metadata: null, created_at: '2026-06-01T00:00:00Z' },
       { id: 'sp-406-old', slug: 'oldest-pv-club', linked_venue_id: null, linked_entity_type: 'poker_venue', linked_entity_id: '406', metadata: null, created_at: '2026-02-01T00:00:00Z' },
       { id: 'sp-407-new', slug: 'newer-meta-club', linked_venue_id: null, linked_entity_type: null, linked_entity_id: null, metadata: { linked_venue_id: '407' }, created_at: '2026-05-01T00:00:00Z' },
@@ -677,7 +741,7 @@ test('claim API falls back club_url/clubs_url to /hub/venues/<id> when no social
   assert.equal(rHp.body.club_page_slug, 'hub-page-club');
   assert.equal(rHp.body.club_url, '/hub/social-pages/hub-page-club');
   assert.equal(rHp.body.clubs_url, '/hub/social-pages?tab=following');
-  assert.equal(baseDb.tables.social_page_followers.some((f) => f.page_id === 'sp-405' && f.user_id === 'u-1'), true);
+  assert.equal(baseDb.tables.social_page_followers.some((f) => f.page_id === '11111111-1111-4111-8111-111111111405' && f.user_id === 'u-1'), true);
 
   // 3. Venue linked via linked_entity_type='poker_venue' (deterministic oldest created_at)
   const rPv = fakeRes();
@@ -1168,4 +1232,474 @@ test('login.js claims pending commander invite after sign-in and routes to /hub/
   assert.deepEqual(withMfa.claimCalls, [], 'login.js must NEVER claim a pending invite before MFA challenge passes');
   assert.equal(withMfa.destinations.length, 1);
   assert.match(withMfa.destinations[0], /^\/auth\/mfa\?next=%2Fclub-invite%2F/);
+});
+
+// ── 5. Forensic Hardening Regression Suite (2026-12-13) ──────────────────────
+
+test('resolve API returns restricted status before signup for banned, suspended, self_excluded, and active [SELF_EXCLUSION:...] notes while allowing expired exclusions', async () => {
+  const h = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+  const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+  const toks = {
+    banned: 'ReSoLvE_BaNnEd_1234567890123456789012345',
+    suspended: 'ReSoLvE_SuSpEnDeD_1234567890123456789012',
+    selfExclStatus: 'ReSoLvE_SeLf_ExCl_1234567890123456789012',
+    selfExclPerm: 'ReSoLvE_NoTe_PeRm_1234567890123456789012',
+    selfExclFuture: 'ReSoLvE_NoTe_FuTuRe_12345678901234567890',
+    selfExclExpired: 'ReSoLvE_NoTe_ExPiReD_1234567890123456789',
+  };
+
+  const db = fakeDb({
+    commander_member_invites: Object.entries(toks).map(([k, tok]) => ({
+      id: `inv-${k}`,
+      venue_id: 91,
+      member_id: `m-${k}`,
+      email: `${k}@example.com`,
+      token_hash: h(tok),
+      expires_at: futureIso,
+      claimed_at: null,
+      claimed_by_user_id: null,
+    })),
+    poker_venues: [{ id: 91, name: 'Restricted Test Club', city: 'Austin', state: 'TX' }],
+    commander_members: [
+      { id: 'm-banned', venue_id: 91, first_name: 'Ban', email: 'banned@example.com', user_id: null, membership_status: 'BANNED', notes: null },
+      { id: 'm-suspended', venue_id: 91, first_name: 'Sus', email: 'suspended@example.com', user_id: null, membership_status: 'Suspended', notes: null },
+      { id: 'm-selfExclStatus', venue_id: 91, first_name: 'Se', email: 'selfExclStatus@example.com', user_id: null, membership_status: 'self_excluded', notes: null },
+      { id: 'm-selfExclPerm', venue_id: 91, first_name: 'Perm', email: 'selfExclPerm@example.com', user_id: null, membership_status: 'active', notes: 'Flagged [SELF_EXCLUSION:PERMANENT]' },
+      { id: 'm-selfExclFuture', venue_id: 91, first_name: 'Fut', email: 'selfExclFuture@example.com', user_id: null, membership_status: 'active', notes: '[SELF_EXCLUSION:2099-12-31]' },
+      { id: 'm-selfExclExpired', venue_id: 91, first_name: 'Exp', email: 'selfExclExpired@example.com', user_id: null, membership_status: 'active', notes: '[SELF_EXCLUSION:2020-01-01]' },
+    ],
+  });
+
+  const route = await loadResolveRoute(db);
+
+  for (const key of ['banned', 'suspended', 'selfExclStatus', 'selfExclPerm', 'selfExclFuture']) {
+    const res = fakeRes();
+    await route.default({ method: 'GET', query: { token: toks[key] }, headers: {} }, res);
+    assert.equal(res.statusCode, 200, `expected 200 for ${key}`);
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.status, 'restricted', `expected restricted status for ${key}`);
+    assert.equal('email' in res.body.member, false, `restricted preview for ${key} must omit raw email`);
+  }
+
+  const resExpired = fakeRes();
+  await route.default({ method: 'GET', query: { token: toks.selfExclExpired }, headers: {} }, resExpired);
+  assert.equal(resExpired.statusCode, 200);
+  assert.equal(resExpired.body.status, 'valid', 'expired self-exclusion note must not block valid invite');
+});
+
+test('claim API enforces MFA before touching invite, rejects 23505/DB link failures truthfully, handles home_game canonical URLs & membership, and guards social_page_followers pending->approved TOCTOU', async () => {
+  const h = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+  const futureIso = new Date(Date.now() + 86_400_000).toISOString();
+  const homeGroupUuid = '22222222-2222-4222-8222-222222222222';
+  const homePageUuid = '33333333-3333-4333-8333-333333333333';
+  const privatePageUuid = '44444444-4444-4444-8444-444444444444';
+
+  const tokMfa = 'mfa_enforced_token_fixture_1234567890123';
+  const tokHomeNew = 'home_game_new_token_fixture_123456789012';
+  const tokHomePending = 'HoMe_GaMe_PeNdInG_1234567890123456789012';
+  const tokHomeBanned = 'HoMe_GaMe_BaNnEd_12345678901234567890123';
+  const tokPrivate = 'private_page_token_fixture_1234567890123';
+  const tokLink23505 = 'link_23505_token_fixture_123456789012345';
+  const tokLinkErr = 'link_500_err_token_fixture_1234567890123';
+
+  const db = fakeDb({
+    commander_member_invites: [
+      { id: 'i-mfa', venue_id: 201, member_id: 'm-mfa', email: 'm@e.com', token_hash: h(tokMfa), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-hg-new', venue_id: 202, member_id: 'm-hg-new', email: 'h1@e.com', token_hash: h(tokHomeNew), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-hg-pend', venue_id: 202, member_id: 'm-hg-pend', email: 'h2@e.com', token_hash: h(tokHomePending), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-hg-ban', venue_id: 202, member_id: 'm-hg-ban', email: 'h3@e.com', token_hash: h(tokHomeBanned), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-priv', venue_id: 203, member_id: 'm-priv', email: 'p@e.com', token_hash: h(tokPrivate), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-23505', venue_id: 204, member_id: 'm-23505', email: 'c@e.com', token_hash: h(tokLink23505), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+      { id: 'i-500', venue_id: 205, member_id: 'm-500', email: 'e@e.com', token_hash: h(tokLinkErr), expires_at: futureIso, claimed_at: null, claimed_by_user_id: null },
+    ],
+    commander_members: [
+      { id: 'm-mfa', venue_id: 201, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'M', last_name: 'F' },
+      { id: 'm-hg-new', venue_id: 202, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'H1', last_name: 'G' },
+      { id: 'm-hg-pend', venue_id: 202, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'H2', last_name: 'G' },
+      { id: 'm-hg-ban', venue_id: 202, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'H3', last_name: 'G' },
+      { id: 'm-priv', venue_id: 203, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'P', last_name: 'R' },
+      { id: 'm-23505', venue_id: 204, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'C', last_name: '2' },
+      { id: 'm-500', venue_id: 205, user_id: null, membership_status: 'active', notes: null, date_of_birth: null, first_name: 'E', last_name: '5' },
+    ],
+    poker_venues: [
+      { id: 201, name: 'MFA Club', social_hub_page_id: null },
+      { id: 202, name: 'Friday Home Game', social_hub_page_id: homePageUuid },
+      { id: 203, name: 'Private Room', social_hub_page_id: privatePageUuid },
+      { id: 204, name: 'Race 23505 Club', social_hub_page_id: null },
+      { id: 205, name: 'DB Err Club', social_hub_page_id: null },
+    ],
+    social_pages: [
+      { id: homePageUuid, slug: 'friday-home-game', page_type: 'home_game', is_public: false, linked_venue_id: '202', linked_entity_type: 'home_group', linked_entity_id: homeGroupUuid },
+      { id: privatePageUuid, slug: 'private-room', page_type: 'club', is_public: false, linked_venue_id: '203', linked_entity_type: null, linked_entity_id: null },
+    ],
+    commander_home_members: [
+      { id: 'hm-pend', group_id: homeGroupUuid, user_id: 'user-hg-pend', role: 'member', status: 'pending', joined_at: null },
+      { id: 'hm-ban', group_id: homeGroupUuid, user_id: 'user-hg-ban', role: 'member', status: 'banned', joined_at: null },
+    ],
+    commander_venue_followers: [],
+    page_followers: [],
+    poker_near_me_favorites: [],
+    social_page_followers: [
+      { id: 'spf-pend', page_id: privatePageUuid, user_id: 'user-priv', role: 'follower', status: 'pending' },
+    ],
+    profiles: [],
+  });
+
+  // 1. MFA required (403) BEFORE touching commander_member_invites
+  const mfaRoute = await loadClaimRoute(
+    db,
+    { 'tok-mfa': { id: 'user-mfa' } },
+    { requireMfaIfEnrolled: async () => ({ ok: false, status: 403, requiresMfa: true, reason: 'MFA challenge required' }) },
+  );
+  const writesBeforeMfa = db.writes.length;
+  const rMfa = fakeRes();
+  await mfaRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-mfa' }, body: { token: tokMfa } }, rMfa);
+  assert.equal(rMfa.statusCode, 403);
+  assert.equal(rMfa.body.requiresMfa, true);
+  assert.equal(db.tables.commander_member_invites.find((i) => i.id === 'i-mfa').claimed_at, null);
+  assert.equal(db.writes.length, writesBeforeMfa, 'MFA 403 must not touch database');
+
+  // 2. Track eq() predicates on social_page_followers updates to prove .eq('status', 'pending') TOCTOU guard
+  const spfUpdateEqs = [];
+  const trackedDb = {
+    ...db,
+    from(table) {
+      const b = db.from(table);
+      if (table === 'social_page_followers') {
+        const origUpdate = b.update.bind(b);
+        const origEq = b.eq.bind(b);
+        let isUpdate = false;
+        const eqs = [];
+        b.update = (payload) => { isUpdate = true; return origUpdate(payload); };
+        b.eq = (col, val) => { if (isUpdate) eqs.push([col, val]); return origEq(col, val); };
+        const origThen = b.then.bind(b);
+        b.then = (resolve, reject) => {
+          if (isUpdate) spfUpdateEqs.push(eqs);
+          return origThen(resolve, reject);
+        };
+      }
+      return b;
+    },
+  };
+
+  const normalRoute = await loadClaimRoute(trackedDb, {
+    'tok-hg-new': { id: 'user-hg-new' },
+    'tok-hg-pend': { id: 'user-hg-pend' },
+    'tok-hg-ban': { id: 'user-hg-ban' },
+    'tok-priv': { id: 'user-priv' },
+  });
+
+  // 3. Home game claim -> /hub/home-games/<slug> for both club_url and clubs_url, inserts commander_home_members
+  const rHgNew = fakeRes();
+  await normalRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-hg-new' }, body: { token: tokHomeNew } }, rHgNew);
+  assert.equal(rHgNew.statusCode, 200);
+  assert.equal(rHgNew.body.club_url, '/hub/home-games/friday-home-game');
+  assert.equal(rHgNew.body.clubs_url, '/hub/home-games/friday-home-game');
+  const insertedHm = db.tables.commander_home_members.find((m) => m.group_id === homeGroupUuid && m.user_id === 'user-hg-new');
+  assert.ok(insertedHm, 'must insert commander_home_members row for home_game claim');
+  assert.equal(insertedHm.role, 'member');
+  assert.equal(insertedHm.status, 'approved');
+
+  // 4. Home game claim promotes pending commander_home_members -> approved, NEVER overwrites banned
+  const rHgPend = fakeRes();
+  await normalRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-hg-pend' }, body: { token: tokHomePending } }, rHgPend);
+  assert.equal(rHgPend.statusCode, 200);
+  assert.equal(db.tables.commander_home_members.find((m) => m.id === 'hm-pend').status, 'approved');
+
+  const rHgBan = fakeRes();
+  await normalRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-hg-ban' }, body: { token: tokHomeBanned } }, rHgBan);
+  assert.equal(rHgBan.statusCode, 200);
+  assert.equal(db.tables.commander_home_members.find((m) => m.id === 'hm-ban').status, 'banned', 'must NEVER overwrite banned home member');
+
+  // 5. Private club page sets clubs_url = club_url AND promotes pending social_page_followers with .eq('status', 'pending') guard
+  const rPriv = fakeRes();
+  await normalRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-priv' }, body: { token: tokPrivate } }, rPriv);
+  assert.equal(rPriv.statusCode, 200);
+  assert.equal(rPriv.body.club_url, '/hub/social-pages/private-room');
+  assert.equal(rPriv.body.clubs_url, '/hub/social-pages/private-room');
+  assert.equal(db.tables.social_page_followers.find((f) => f.id === 'spf-pend').status, 'approved');
+  assert.ok(
+    spfUpdateEqs.some((eqs) => eqs.some(([c, v]) => c === 'status' && v === 'pending')),
+    'social_page_followers pending->approved promotion must include .eq("status", "pending") TOCTOU guard',
+  );
+
+  // 6. commander_members UPDATE hitting 23505 -> 409 (not 200); transient error -> 500 (not 200)
+  const makeLinkErrorDb = (errObj) => ({
+    ...db,
+    from(table) {
+      const b = db.from(table);
+      if (table !== 'commander_members') return b;
+      const origUpdate = b.update.bind(b);
+      b.update = (payload) => {
+        origUpdate(payload);
+        b.then = (resolve, reject) => Promise.resolve({ data: null, error: errObj }).then(resolve, reject);
+        return b;
+      };
+      return b;
+    },
+  });
+
+  const route23505 = await loadClaimRoute(makeLinkErrorDb({ code: '23505', message: 'unique violation' }), { 'tok-c': { id: 'user-23505' } });
+  const r23505 = fakeRes();
+  await route23505.default({ method: 'POST', headers: { authorization: 'Bearer tok-c' }, body: { token: tokLink23505 } }, r23505);
+  assert.equal(r23505.statusCode, 409);
+  assert.equal(r23505.body.code, 'ALREADY_LINKED_AT_VENUE');
+
+  const route500 = await loadClaimRoute(makeLinkErrorDb({ code: '57014', message: 'statement timeout' }), { 'tok-e': { id: 'user-500' } });
+  const r500 = fakeRes();
+  await route500.default({ method: 'POST', headers: { authorization: 'Bearer tok-e' }, body: { token: tokLinkErr } }, r500);
+  assert.equal(r500.statusCode, 500);
+});
+
+test('check-slug and POST/PUT /api/social/pages reject club-jaqk/clubjaqk, and PUT Venue Auto-Sync syncs social_hub_page_url on slug change', async () => {
+  const checkSlugRoute = await loadRoute('pages/api/social/pages/check-slug.js', {
+    imports: {
+      supabaseServerClient: { createClient: () => fakeDb() },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+      apiErrorHandler: { reportApiError: () => {} },
+    },
+    globals: {
+      process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://db.invalid', SUPABASE_SERVICE_ROLE_KEY: 'test-only' } },
+    },
+  });
+
+  for (const reserved of ['club-jaqk', 'clubjaqk']) {
+    const v = checkSlugRoute.validateSlug(reserved);
+    assert.equal(v.valid, false, `${reserved} must be rejected by validateSlug`);
+    assert.match(v.error, /reserved/i);
+
+    const res = fakeRes();
+    await checkSlugRoute.default({ method: 'GET', query: { slug: reserved.toUpperCase() }, headers: {} }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.available, false);
+  }
+
+  const OWNER = 'a0000000-0000-4000-8000-000000000001';
+  const PAGE_ID = 'f0000000-0000-4000-8000-000000000099';
+  const db = fakeDb({
+    social_pages: [{
+      id: PAGE_ID,
+      owner_id: OWNER,
+      name: 'Sunset Card Room',
+      slug: 'sunset-card-room',
+      page_type: 'venue',
+      is_public: true,
+      linked_venue_id: '77',
+      metadata: { referral_code: 'sunset-1234' },
+    }],
+    slug_history: [],
+    poker_venues: [{ id: 77, name: 'Sunset Card Room', social_hub_page_url: '/hub/social-pages/sunset-card-room' }],
+    venue_managers: [{ id: 1, venue_id: 77, user_id: OWNER, is_active: true }],
+    commander_staff: [],
+    social_page_followers: [],
+  });
+
+  const pagesRoute = await loadRoute('pages/api/social/pages/index.js', {
+    imports: {
+      supabaseServerClient: { createClient: () => db },
+      'auth-middleware': { requireAuth: async () => ({ id: OWNER }), optionalAuth: async () => ({ id: OWNER }) },
+      'check-slug': { formatSlug: checkSlugRoute.formatSlug, validateSlug: checkSlugRoute.validateSlug },
+      apiErrorHandler: { reportApiError() {} },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
+      clubLiveSnapshot: {
+        fetchLiveSnapshotsForPages: async () => new Map(),
+        isSyntheticTestClub: () => false,
+        resolveCanonicalClubSlug: async () => null,
+      },
+    },
+    globals: {
+      process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://db.invalid', SUPABASE_SERVICE_ROLE_KEY: 'test-only', NEXT_PUBLIC_BASE_URL: 'https://hub.invalid' } },
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    },
+  });
+
+  // POST and PUT reject club-jaqk and clubjaqk with HTTP 400
+  for (const badSlug of ['club-jaqk', 'CLUB-JAQK', 'clubjaqk', 'ClubJAQK']) {
+    const rPost = fakeRes();
+    await pagesRoute.default({
+      method: 'POST',
+      headers: { authorization: 'Bearer test' },
+      body: { name: 'Attempt', page_type: 'club', slug: badSlug },
+      query: {},
+    }, rPost);
+    assert.equal(rPost.statusCode, 400, `POST must reject reserved slug ${badSlug}`);
+
+    const rPut = fakeRes();
+    await pagesRoute.default({
+      method: 'PUT',
+      headers: { authorization: 'Bearer test' },
+      body: { id: PAGE_ID, slug: badSlug },
+      query: {},
+    }, rPut);
+    assert.equal(rPut.statusCode, 400, `PUT must reject reserved slug ${badSlug}`);
+  }
+
+  // PUT slug rename on venue-linked page syncs poker_venues.social_hub_page_url
+  const rRename = fakeRes();
+  await pagesRoute.default({
+    method: 'PUT',
+    headers: { authorization: 'Bearer test' },
+    body: { id: PAGE_ID, slug: 'sunset-poker-club' },
+    query: {},
+  }, rRename);
+  assert.equal(rRename.statusCode, 200);
+  assert.equal(db.tables.poker_venues[0].social_hub_page_url, '/hub/social-pages/sunset-poker-club');
+});
+
+test('club-invite page, callback, mfa, reset-password, social-pages index, and stripe webhook contain hardened wiring', () => {
+  const invitePage = read('pages/club-invite/[token].js');
+  assert.match(invitePage, /claimed\?\.requiresMfa === true/);
+  assert.match(invitePage, /\/auth\/mfa\?redirect=/);
+  assert.match(invitePage, /Open Club Page/);
+  assert.match(invitePage, /Edit Profile Photo/);
+  assert.match(invitePage, /View My Clubs/);
+  assert.match(invitePage, /Sign Out & Switch Account/);
+  assert.match(invitePage, /Go To Smarter\.Poker Hub/);
+  assert.match(invitePage, /ALREADY_LINKED_AT_VENUE/);
+  // Verify the 409 claimedByOther branch does NOT link to profileEditUrl
+  const claimedSection = invitePage.slice(
+    invitePage.indexOf("{view === 'claimed'"),
+    invitePage.indexOf("{view === 'restricted'"),
+  );
+  assert.doesNotMatch(claimedSection, /profileEditUrl/, '409 conflict screen must NOT link to /hub/profile-edit?welcome=club');
+
+  const callback = read('pages/auth/callback.js');
+  assert.match(callback, /commanderInviteResult\?\.requiresMfa === true/);
+  assert.match(callback, /\/auth\/mfa\?redirect=/);
+
+  const mfa = read('pages/auth/mfa.js');
+  assert.match(mfa, /getPendingCommanderInvite/);
+  assert.match(mfa, /claimPendingCommanderInvite/);
+  assert.match(mfa, /resolvePostMfaDestination/);
+
+  const resetPw = read('pages/auth/reset-password.js');
+  assert.match(resetPw, /getPendingCommanderInvite/);
+  assert.match(resetPw, /claimPendingCommanderInvite/);
+  assert.match(resetPw, /claimResult\?\.requiresMfa === true/);
+
+  const socialPagesIndex = read('pages/hub/social-pages/index.js');
+  assert.match(socialPagesIndex, /rawQueryTab === 'following'/);
+  assert.match(socialPagesIndex, /setFilters\(\{\s*tab:\s*'following',\s*typeFilter:\s*'all'\s*\}\)/);
+  assert.match(socialPagesIndex, /setCategoryFilter\('all'\)/);
+
+  const stripeWebhook = read('pages/api/store/webhooks/stripe.js');
+  assert.match(stripeWebhook, /ensureCommanderVenueSocialPage/);
+  assert.match(stripeWebhook, /'club-jaqk',\s*'clubjaqk'/);
+  assert.match(stripeWebhook, /social_hub_page_id/);
+  assert.match(stripeWebhook, /social_hub_page_url/);
+});
+
+test('stripe webhook handleCommanderSubscriptionUpdate provisions social_pages avoiding reserved slugs, links poker_venues, and never throws on social_pages error', async () => {
+  const stripeSrc = read('pages/api/store/webhooks/stripe.js');
+  const start = stripeSrc.indexOf('const COMMANDER_SOCIAL_UUID_RE =');
+  const end = stripeSrc.indexOf('async function handleCommanderSubscriptionCanceled(', start);
+  assert.ok(start > -1 && end > start, 'Commander Stripe subscription handler snippet not found');
+  const snippet = stripeSrc.slice(start, end);
+
+  const OWNER_UUID = 'a0000000-0000-4000-8000-000000000111';
+  const db = fakeDb({
+    commander_subscriptions: [
+      { id: 'cs-1', stripe_subscription_id: 'sub_cmd_1', owner_id: OWNER_UUID, status: 'trialing', tier: 'club' },
+    ],
+    poker_venues: [
+      {
+        id: 501,
+        name: 'Club JAQK',
+        city: 'Austin',
+        state: 'TX',
+        phone: '555-0199',
+        website: 'https://example.invalid',
+        email: 'club@example.invalid',
+        logo_url: null,
+        profile_photo_url: null,
+        cover_photo_url: null,
+        about: 'Test club',
+        social_hub_page_id: null,
+        social_hub_page_url: null,
+        claimed_by: null,
+        primary_contact_id: null,
+        home_group_id: null,
+        commander_enabled: false,
+      },
+    ],
+    social_pages: [],
+    social_page_followers: [],
+  });
+
+  // Assign deterministic UUIDs on social_pages insert like Postgres default gen_random_uuid()
+  const provisionedId = '55555555-5555-4555-8555-555555555501';
+  const wrappedDb = {
+    ...db,
+    from(table) {
+      const b = db.from(table);
+      if (table === 'social_pages') {
+        const origInsert = b.insert.bind(b);
+        b.insert = (payload) => origInsert({ id: provisionedId, ...payload });
+        const origEq = b.eq.bind(b);
+        b.eq = (col, val) => {
+          if (col.includes('->>')) return b;
+          return origEq(col, val);
+        };
+      }
+      return b;
+    },
+  };
+
+  const ctx = {
+    getSupabase: () => wrappedDb,
+    console: { log() {}, warn() {}, error() {} },
+    Date,
+    Number,
+    String,
+    Object,
+    Set,
+    Error,
+    encodeURIComponent,
+  };
+  const { handleCommanderSubscriptionUpdate } = vm.runInNewContext(
+    `${snippet}; ({ handleCommanderSubscriptionUpdate })`,
+    ctx,
+  );
+
+  await handleCommanderSubscriptionUpdate({
+    id: 'sub_cmd_1',
+    status: 'active',
+    current_period_end: Math.floor(Date.now() / 1000) + 86400,
+    metadata: { venue_id: 501, tier: 'club' },
+  });
+
+  assert.equal(db.tables.poker_venues[0].commander_enabled, true);
+  assert.equal(db.tables.social_pages.length, 1, 'must provision a linked social_pages row');
+  const createdPage = db.tables.social_pages[0];
+  assert.notEqual(createdPage.slug, 'club-jaqk', 'must avoid reserved slug club-jaqk');
+  assert.notEqual(createdPage.slug, 'clubjaqk', 'must avoid reserved slug clubjaqk');
+  assert.equal(createdPage.slug, 'club-501');
+  assert.equal(createdPage.linked_venue_id, '501');
+  assert.equal(createdPage.owner_id, OWNER_UUID);
+  assert.equal(db.tables.poker_venues[0].social_hub_page_id, provisionedId);
+  assert.equal(db.tables.poker_venues[0].social_hub_page_url, '/hub/social-pages/club-501');
+  assert.equal(db.tables.social_page_followers.some((f) => f.page_id === provisionedId && f.user_id === OWNER_UUID), true);
+
+  // Social page lookup throwing must NEVER reject handleCommanderSubscriptionUpdate (webhook ack must survive)
+  const throwingSocialDb = {
+    ...db,
+    from(table) {
+      if (table === 'social_pages') {
+        throw new Error('simulated social_pages outage');
+      }
+      return db.from(table);
+    },
+  };
+  const { handleCommanderSubscriptionUpdate: runWithOutage } = vm.runInNewContext(
+    `${snippet}; ({ handleCommanderSubscriptionUpdate })`,
+    { ...ctx, getSupabase: () => throwingSocialDb },
+  );
+  await assert.doesNotReject(async () => {
+    await runWithOutage({
+      id: 'sub_cmd_1',
+      status: 'active',
+      current_period_end: Math.floor(Date.now() / 1000) + 86400,
+      metadata: { venue_id: 501, tier: 'club' },
+    });
+  });
 });

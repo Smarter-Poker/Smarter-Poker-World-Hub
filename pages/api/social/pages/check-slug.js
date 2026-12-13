@@ -17,12 +17,13 @@ function getSupabase() {
     return createClient(supabaseUrl, supabaseServiceKey);
 }
 
-// Reserved slugs that conflict with existing routes or system paths
-const RESERVED_SLUGS = new Set([
+// Reserved slugs that conflict with existing routes, legacy redirects, or system paths
+export const RESERVED_SLUGS = new Set([
     'create', 'index', 'manage', 'admin', 'settings', 'api',
     'new', 'edit', 'delete', 'search', 'explore', 'discover',
     'help', 'support', 'about', 'terms', 'privacy', 'login',
     'signup', 'register', 'logout', 'profile', 'null', 'undefined',
+    'club-jaqk', 'clubjaqk',
 ]);
 
 /**

@@ -2128,6 +2128,246 @@ async function handleRefund(charge) {
     }
 }
 
+const COMMANDER_SOCIAL_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COMMANDER_RESERVED_SOCIAL_SLUGS = new Set([
+    'create', 'index', 'manage', 'admin', 'settings', 'api',
+    'new', 'edit', 'delete', 'search', 'explore', 'discover',
+    'help', 'support', 'about', 'terms', 'privacy', 'login',
+    'signup', 'register', 'logout', 'profile', 'null', 'undefined',
+    'club-jaqk', 'clubjaqk',
+]);
+
+function formatCommanderSocialSlug(raw) {
+    if (typeof raw !== 'string') return '';
+    return raw
+        .toLowerCase()
+        .trim()
+        .replace(/[\s_]+/g, '-')
+        .replace(/[^a-z0-9-]/g, '')
+        .replace(/-{2,}/g, '-')
+        .replace(/^-|-$/g, '')
+        .substring(0, 60);
+}
+
+function isUsableCommanderSocialSlug(slug) {
+    if (!slug || slug.length < 3 || slug.length > 60) return false;
+    if (COMMANDER_RESERVED_SOCIAL_SLUGS.has(slug)) return false;
+    if (COMMANDER_SOCIAL_UUID_RE.test(slug)) return false;
+    return /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(slug) || /^[a-z0-9]{3,}$/.test(slug);
+}
+
+function canonicalSocialPageUrlFor(page) {
+    const slug = typeof page?.slug === 'string' ? page.slug.trim() : '';
+    if (!slug) return null;
+    return String(page?.page_type || '').trim().toLowerCase() === 'home_game'
+        ? `/hub/home-games/${encodeURIComponent(slug)}`
+        : `/hub/social-pages/${encodeURIComponent(slug)}`;
+}
+
+async function ensureCommanderVenueSocialPage(sb, venueRow, subscription) {
+    if (!sb || !venueRow?.id) return;
+    const venueIdStr = String(venueRow.id);
+    const selectCols = 'id, slug, page_type';
+    let linkedPage = null;
+
+    const rawHubPageId = typeof venueRow.social_hub_page_id === 'string'
+        ? venueRow.social_hub_page_id.trim()
+        : '';
+    if (rawHubPageId && COMMANDER_SOCIAL_UUID_RE.test(rawHubPageId)) {
+        const { data } = await sb
+            .from('social_pages')
+            .select(selectCols)
+            .eq('id', rawHubPageId)
+            .limit(1)
+            .maybeSingle();
+        if (data?.id) linkedPage = data;
+    }
+
+    if (!linkedPage) {
+        const { data } = await sb
+            .from('social_pages')
+            .select(selectCols)
+            .eq('linked_venue_id', venueIdStr)
+            .order('created_at', { ascending: true })
+            .limit(1)
+            .maybeSingle();
+        if (data?.id) linkedPage = data;
+    }
+
+    if (!linkedPage) {
+        const { data } = await sb
+            .from('social_pages')
+            .select(selectCols)
+            .in('linked_entity_type', ['venue', 'poker_venue'])
+            .eq('linked_entity_id', venueIdStr)
+            .order('created_at', { ascending: true })
+            .limit(1)
+            .maybeSingle();
+        if (data?.id) linkedPage = data;
+    }
+
+    if (!linkedPage && typeof venueRow.home_group_id === 'string' && COMMANDER_SOCIAL_UUID_RE.test(venueRow.home_group_id.trim())) {
+        const { data } = await sb
+            .from('social_pages')
+            .select(selectCols)
+            .eq('linked_entity_type', 'home_group')
+            .eq('linked_entity_id', venueRow.home_group_id.trim())
+            .order('created_at', { ascending: true })
+            .limit(1)
+            .maybeSingle();
+        if (data?.id) linkedPage = data;
+    }
+
+    if (!linkedPage) {
+        const { data } = await sb
+            .from('social_pages')
+            .select(selectCols)
+            .eq('metadata->>linked_venue_id', venueIdStr)
+            .order('created_at', { ascending: true })
+            .limit(1)
+            .maybeSingle();
+        if (data?.id) linkedPage = data;
+    }
+
+    if (linkedPage?.id) {
+        const canonicalUrl = canonicalSocialPageUrlFor(linkedPage);
+        const venuePatch = {};
+        if (venueRow.social_hub_page_id !== linkedPage.id) {
+            venuePatch.social_hub_page_id = linkedPage.id;
+        }
+        if (canonicalUrl && venueRow.social_hub_page_url !== canonicalUrl) {
+            venuePatch.social_hub_page_url = canonicalUrl;
+        }
+        if (Object.keys(venuePatch).length > 0) {
+            const { error: linkBackErr } = await sb
+                .from('poker_venues')
+                .update(venuePatch)
+                .eq('id', venueRow.id);
+            if (linkBackErr) {
+                console.warn('[stripe-webhook] Commander venue social link backfill warning:', linkBackErr.message);
+            }
+        }
+        return;
+    }
+
+    // No social page exists yet for this Commander-enabled venue: best-effort provision one.
+    let ownerId = null;
+    for (const candidate of [
+        subscription?.metadata?.owner_id,
+        subscription?.metadata?.user_id,
+        venueRow.claimed_by,
+        venueRow.primary_contact_id,
+    ]) {
+        if (typeof candidate === 'string' && COMMANDER_SOCIAL_UUID_RE.test(candidate.trim())) {
+            ownerId = candidate.trim();
+            break;
+        }
+    }
+    if (!ownerId && subscription?.id) {
+        const { data: subRow } = await sb
+            .from('commander_subscriptions')
+            .select('owner_id')
+            .eq('stripe_subscription_id', subscription.id)
+            .limit(1)
+            .maybeSingle();
+        if (typeof subRow?.owner_id === 'string' && COMMANDER_SOCIAL_UUID_RE.test(subRow.owner_id.trim())) {
+            ownerId = subRow.owner_id.trim();
+        }
+    }
+
+    const baseFromName = formatCommanderSocialSlug(venueRow.name || '');
+    const initialCandidate = isUsableCommanderSocialSlug(baseFromName)
+        ? baseFromName
+        : formatCommanderSocialSlug(`club-${venueIdStr}`);
+    let finalSlug = isUsableCommanderSocialSlug(initialCandidate)
+        ? initialCandidate
+        : `club-${venueIdStr}-${Date.now().toString(36)}`;
+
+    const { data: existingSlugRow } = await sb
+        .from('social_pages')
+        .select('id')
+        .eq('slug', finalSlug)
+        .limit(1)
+        .maybeSingle();
+    if (existingSlugRow?.id) {
+        const withVenueId = formatCommanderSocialSlug(`${finalSlug.slice(0, 48)}-${venueIdStr}`);
+        const { data: secondSlugRow } = await sb
+            .from('social_pages')
+            .select('id')
+            .eq('slug', withVenueId)
+            .limit(1)
+            .maybeSingle();
+        finalSlug = (!secondSlugRow?.id && isUsableCommanderSocialSlug(withVenueId))
+            ? withVenueId
+            : formatCommanderSocialSlug(`${finalSlug.slice(0, 42)}-${venueIdStr}-${Date.now().toString(36)}`);
+    }
+
+    const { data: createdPage, error: createErr } = await sb
+        .from('social_pages')
+        .insert({
+            owner_id: ownerId,
+            page_type: 'venue',
+            name: venueRow.name || `Poker Club ${venueIdStr}`,
+            slug: finalSlug,
+            description: venueRow.about || '',
+            avatar_url: venueRow.profile_photo_url || venueRow.logo_url || null,
+            cover_url: venueRow.cover_photo_url || null,
+            category: 'poker room',
+            website: venueRow.website || null,
+            contact_email: venueRow.email || null,
+            phone: venueRow.phone || null,
+            location_city: venueRow.city || null,
+            location_state: venueRow.state || null,
+            linked_venue_id: venueIdStr,
+            linked_entity_type: 'venue',
+            linked_entity_id: venueIdStr,
+            is_public: true,
+            allow_member_posts: true,
+            require_post_approval: false,
+            metadata: {
+                linked_venue_id: venueIdStr,
+                auto_provisioned: true,
+                auto_provisioned_source: 'stripe_commander_webhook',
+            },
+        })
+        .select(selectCols)
+        .maybeSingle();
+
+    if (createErr || !createdPage?.id) {
+        console.warn('[stripe-webhook] Commander social page auto-provision warning:', createErr?.message || 'insert returned empty');
+        return;
+    }
+
+    const canonicalUrl = canonicalSocialPageUrlFor(createdPage);
+    const { error: linkVenueErr } = await sb
+        .from('poker_venues')
+        .update({
+            social_hub_page_id: createdPage.id,
+            ...(canonicalUrl ? { social_hub_page_url: canonicalUrl } : {}),
+        })
+        .eq('id', venueRow.id);
+    if (linkVenueErr) {
+        console.warn('[stripe-webhook] Commander venue social link update warning:', linkVenueErr.message);
+    }
+
+    if (ownerId) {
+        const { error: ownerFollowErr } = await sb
+            .from('social_page_followers')
+            .upsert(
+                {
+                    page_id: createdPage.id,
+                    user_id: ownerId,
+                    role: 'owner',
+                    status: 'approved',
+                },
+                { onConflict: 'page_id,user_id', ignoreDuplicates: true }
+            );
+        if (ownerFollowErr && ownerFollowErr.code !== '23505') {
+            console.warn('[stripe-webhook] Commander social page owner follow warning:', ownerFollowErr.message);
+        }
+    }
+}
+
 async function handleCommanderSubscriptionUpdate(subscription) {
     const { id, status, metadata, current_period_end } = subscription;
     const venueId = metadata?.venue_id;
@@ -2178,7 +2418,7 @@ async function handleCommanderSubscriptionUpdate(subscription) {
                 commander_tier: metadata.tier || 'home_game'
             })
             .eq('id', venueId)
-            .select('id');
+            .select('id, name, city, state, phone, website, email, logo_url, profile_photo_url, cover_photo_url, about, social_hub_page_id, social_hub_page_url, claimed_by, primary_contact_id, home_group_id');
         if (err_poker_venues_egixx) {
             console.error('[stripe-webhook] Commander enable FAILED for venue', venueId, '- venue is billed but the feature is off:', err_poker_venues_egixx.message);
             throw err_poker_venues_egixx;
@@ -2187,6 +2427,15 @@ async function handleCommanderSubscriptionUpdate(subscription) {
             const msg = `[stripe-webhook] Commander enable MATCHED ZERO ROWS for venue ${venueId} - the venue is being billed and the feature was never switched on. Throwing so Stripe retries.`;
             console.error(msg);
             throw new Error(msg);
+        }
+
+        // Best-effort ensure the Commander-enabled venue has a linked social_pages row
+        // (and poker_venues.social_hub_page_id / social_hub_page_url) so member invites
+        // and club discovery never orphan onto missing pages. Never throws or breaks ack.
+        try {
+            await ensureCommanderVenueSocialPage(getSupabase(), enabledVenue[0], subscription);
+        } catch (socialErr) {
+            console.warn('[stripe-webhook] Commander social page provisioning failed (non-blocking):', socialErr?.message || socialErr);
         }
     }
 }

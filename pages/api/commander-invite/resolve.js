@@ -14,6 +14,44 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{24,128}$/;
+const RESTRICTED_MEMBER_STATUSES = new Set(['banned', 'suspended', 'self_excluded']);
+const SELF_EXCLUSION_TAG_RE = /\[SELF_EXCLUSION(?::([^\]]*))?\]/gi;
+const ISO_TIMESTAMP_RE = /(\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)/i;
+const ISO_DATE_RE = /(\d{4}-\d{2}-\d{2})/;
+
+export function hasActiveSelfExclusionNote(notes, nowMs = Date.now()) {
+  if (typeof notes !== 'string' || !notes) return false;
+  SELF_EXCLUSION_TAG_RE.lastIndex = 0;
+  let match;
+  while ((match = SELF_EXCLUSION_TAG_RE.exec(notes)) !== null) {
+    const raw = String(match[1] || '').trim();
+    if (!raw || /permanent|indefinite|active|lifetime/i.test(raw)) {
+      return true;
+    }
+    const tsMatch = ISO_TIMESTAMP_RE.exec(raw);
+    if (tsMatch) {
+      const tsMs = Date.parse(tsMatch[1]);
+      if (!Number.isFinite(tsMs) || tsMs > nowMs) return true;
+      continue;
+    }
+    const dateMatch = ISO_DATE_RE.exec(raw);
+    if (dateMatch) {
+      const endOfDayMs = Date.parse(`${dateMatch[1]}T23:59:59.999Z`);
+      if (!Number.isFinite(endOfDayMs) || endOfDayMs > nowMs) return true;
+      continue;
+    }
+    // Fail-safe: an unparseable [SELF_EXCLUSION:...] tag without a past date stays active.
+    return true;
+  }
+  return false;
+}
+
+export function isMemberRestricted(member, nowMs = Date.now()) {
+  if (!member || typeof member !== 'object') return false;
+  const status = String(member.membership_status || '').trim().toLowerCase();
+  if (RESTRICTED_MEMBER_STATUSES.has(status)) return true;
+  return hasActiveSelfExclusionNote(member.notes, nowMs);
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -84,7 +122,7 @@ export default async function handler(req, res) {
         .maybeSingle(),
       supabase
         .from('commander_members')
-        .select('first_name, email, user_id')
+        .select('first_name, email, user_id, membership_status, notes')
         .eq('id', invite.member_id)
         .maybeSingle(),
     ]);
@@ -95,10 +133,11 @@ export default async function handler(req, res) {
       return res.status(404).json({ ok: false, status: 'not_found' });
     }
 
+    const isRestricted = isMemberRestricted(member);
     const isClaimed = Boolean(invite.claimed_at || invite.claimed_by_user_id || member?.user_id);
     const expiresMs = invite.expires_at ? Date.parse(invite.expires_at) : NaN;
     const isExpired = !isClaimed && (!Number.isFinite(expiresMs) || expiresMs <= Date.now());
-    const status = isClaimed ? 'claimed' : isExpired ? 'expired' : 'valid';
+    const status = isRestricted ? 'restricted' : isClaimed ? 'claimed' : isExpired ? 'expired' : 'valid';
 
     const rawEmail = String(invite.email || member?.email || '').trim().toLowerCase() || null;
     const memberPayload = {

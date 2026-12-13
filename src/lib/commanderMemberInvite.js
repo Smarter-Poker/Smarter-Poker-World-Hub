@@ -17,6 +17,9 @@ export const COMMANDER_INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{24,128}$/;
 const CLUB_INVITE_PREFIX = '/club-invite/';
 const PROFILE_EDIT_PATH = '/hub/profile-edit';
 const CLUB_ARENA_PREFIX = '/hub/club-arena/';
+const SOCIAL_PAGES_PATH = '/hub/social-pages';
+const HOME_GAMES_PREFIX = '/hub/home-games/';
+const VENUES_PREFIX = '/hub/venues/';
 const DOT_SEGMENT_RE = /(^|\/)(\.|%2e){2}(\/|\?|#|$)/i;
 
 /**
@@ -58,6 +61,29 @@ export function safePostAuthInvitePath(raw) {
         return raw;
     }
     if (raw.startsWith(CLUB_ARENA_PREFIX)) {
+        return raw;
+    }
+    return null;
+}
+
+/**
+ * Strict open-redirect guard for club / home-game / venue destinations returned
+ * by POST /api/commander-invite/claim (`club_url` and `clubs_url`).
+ */
+export function safeCommanderClubPath(raw) {
+    if (typeof raw !== 'string') return null;
+    if (!isSafeRedirectPath(raw)) return null;
+    if (DOT_SEGMENT_RE.test(raw)) return null;
+
+    if (
+        raw === SOCIAL_PAGES_PATH
+        || raw.startsWith(`${SOCIAL_PAGES_PATH}/`)
+        || raw.startsWith(`${SOCIAL_PAGES_PATH}?`)
+        || raw.startsWith(`${SOCIAL_PAGES_PATH}#`)
+    ) {
+        return raw;
+    }
+    if (raw.startsWith(HOME_GAMES_PREFIX) || raw.startsWith(VENUES_PREFIX)) {
         return raw;
     }
     return null;
@@ -106,6 +132,9 @@ export function readPendingCommanderInvite(options = {}) {
     return normalizeCommanderInviteToken(raw);
 }
 
+/** Alias for readPendingCommanderInvite. */
+export const getPendingCommanderInvite = readPendingCommanderInvite;
+
 /**
  * Clears any pending commander member invite token from both storages.
  */
@@ -115,8 +144,15 @@ export function clearPendingCommanderInvite(options = {}) {
     try { ss?.removeItem(COMMANDER_MEMBER_INVITE_STORAGE_KEY); } catch { /* ignore */ }
 }
 
-/** Statuses that are final for a token and should clear browser storage. */
-function isTerminalClaimStatus(status) {
+/**
+ * Statuses that are final for a token and should clear browser storage.
+ * HTTP 403 with `requiresMfa === true` is NOT terminal: the token stays saved
+ * in storage so it claims immediately after the user finishes MFA.
+ */
+function isTerminalClaimStatus(status, data = null) {
+    if (status === 403 && data?.requiresMfa === true) {
+        return false;
+    }
     return (
         (status >= 200 && status < 300)
         || status === 400
@@ -129,10 +165,11 @@ function isTerminalClaimStatus(status) {
 
 /**
  * Claims any pending commander member invite for the signed-in user.
- * Calls POST /api/commander-invite/claim with Authorization: Bearer <accessToken>,
- * clears stored token on success or terminal 403/404/409/410 responses, and returns
- * the parsed result (or null when nothing is pending or the request fails).
- * Never throws.
+ * Calls POST /api/commander-invite/claim with Authorization: Bearer <accessToken>
+ * and credentials: 'include' (so MFA cookies travel with the request), clears
+ * stored token on success or terminal 403/404/409/410 responses (preserving
+ * storage on 403 requiresMfa), and returns the parsed result (or null when
+ * nothing is pending or the request fails). Never throws.
  */
 export async function claimPendingCommanderInvite(accessToken, options = {}) {
     const token = normalizeCommanderInviteToken(options.token) || readPendingCommanderInvite(options);
@@ -149,6 +186,7 @@ export async function claimPendingCommanderInvite(accessToken, options = {}) {
         }
         const requestPromise = fetchImpl('/api/commander-invite/claim', {
             method: 'POST',
+            credentials: 'include',
             keepalive: true,
             ...(controller ? { signal: controller.signal } : {}),
             headers: {
@@ -171,17 +209,24 @@ export async function claimPendingCommanderInvite(accessToken, options = {}) {
         if (!response) return null;
 
         const body = await response.json().catch(() => null);
-        if (isTerminalClaimStatus(response.status)) {
+        if (isTerminalClaimStatus(response.status, body)) {
             clearPendingCommanderInvite(options);
         }
 
         if (response.ok && body && typeof body === 'object') {
-            return { ...body, httpStatus: response.status };
+            return {
+                ...body,
+                httpStatus: response.status,
+                requiresMfa: false,
+                code: body.code || null,
+            };
         }
         return {
             ok: false,
             httpStatus: response.status,
             ...(body && typeof body === 'object' ? body : {}),
+            requiresMfa: Boolean(body?.requiresMfa),
+            code: body?.code || null,
         };
     } catch {
         return null;
