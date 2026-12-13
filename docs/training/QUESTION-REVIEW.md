@@ -56,6 +56,13 @@ This is a postflop solve and makes no claim about optimal preflop play.
 Regular credit starts at 5% unrounded frequency. Randomizer mode tests the
 assigned roll. EV loss is measured separately and can be zero on a miss.
 
+[Mixed Strategies](reviews/2026-12-13-mixed-strategies.json) uses 34 distinct
+approved boards from the same 80 BB source with a different holding on every
+board. At least two actions have 20% frequency or more. A regular answer
+earns credit at 5% or more. The most frequent action can differ from the
+highest EV action. The signed randomizer checks the assigned roll separately.
+This is a second use of existing sources and adds no new solves.
+
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
 code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting

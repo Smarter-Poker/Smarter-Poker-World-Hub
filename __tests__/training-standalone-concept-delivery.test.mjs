@@ -25,11 +25,12 @@ const comboPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/review
 const mindPackets = ['autopilot-escape', 'mind-master', 'session-limits'].flatMap(slug =>
   JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
 const flopPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-flop.json', import.meta.url))).packets;
-const allRows = [...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
+const mixedPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-mixed-strategies.json', import.meta.url))).packets;
+const allRows = [...mixedPackets, ...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
     question: structuredClone(question), questionId: question.id, gameId: question.gameId,
-    questionKind: ['adv-006', 'adv-013', 'cash-002'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: question.gameId === 'cash-002' ? 1 : question.level,
+    questionKind: ['adv-006', 'adv-013', 'cash-002', 'cash-021'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: ['cash-002', 'cash-021'].includes(question.gameId) ? 1 : question.level,
     id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
     generatedAt: '2026-12-09T19:47:49.760Z',
   });
@@ -285,11 +286,11 @@ for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes
   });
 }
 
+for (const [gameId, size] of [['cash-002', 35], ['cash-021', 34]])
 for (const [route, invoke] of routes) for (const [level, count] of [[1, 20], [12, 30]]) {
-  test(route + ' serves reviewed C-Bet Academy at level ' + level, async () => {
-    const gameId = 'cash-002';
+  test(route + ' serves reviewed ' + gameId + ' at level ' + level, async () => {
     const bank = allRows.filter(row => row.game_id === gameId);
-    assert.equal(bank.length, 35);
+    assert.equal(bank.length, size);
     const db = database(structuredClone(bank));
     db.tables.set('training_progress', [{ user_id: userId, game_id: gameId, authority_level: level }]);
     const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId, level: String(level), count: String(count) };
@@ -317,7 +318,7 @@ test('study games use recent completed counts, never placeholder readiness or an
   const { canStartTrainingGame } = await import('../src/lib/training/trainingLobbyFilter.mjs');
   const eligible = TRAINING_LIBRARY.filter(canStartTrainingGame);
   const fresh = reviewedStudyChoices(eligible, null);
-  assert.equal(fresh.length, 10);
+  assert.equal(fresh.length, 11);
   assert.equal(new Set(fresh.slice(0, 3).map(({ game }) => game.category)).size, 3);
   assert.ok(fresh.every(choice => choice.score === null));
   const choices = reviewedStudyChoices(eligible, [
@@ -334,4 +335,34 @@ test('study games use recent completed counts, never placeholder readiness or an
   assert.ok(choices.slice(2).every(choice => !choice.score));
   assert.ok(choices.every(({ game }) => game.id !== 'cash-001'));
   assert.deepEqual(reviewedStudyChoices([], []), []);
+});
+
+test('Mixed Strategies reuses signed boards with new holdings and grades the full frequency mix', async () => {
+  const { isFixedFlopPractice, matchesMixedFlopScope } = await import('../src/lib/training/fixedFlopPractice.mjs');
+  const { gradeCanonicalPolicyDecision } = await import('../src/lib/training/cacheTruthContract.mjs');
+  const prior = new Map(flopPackets.map(({ question: q }) => [q.solverPolicy.sourceArtifact.artifactId, q]));
+  const boards = new Set();
+  let differentModal = 0;
+  for (const { question: q } of mixedPackets) {
+    assert.ok(matchesMixedFlopScope(q) && isFixedFlopPractice(q));
+    const { sourceArtifact, actions } = q.solverPolicy;
+    const old = prior.get(sourceArtifact.artifactId);
+    assert.equal(sourceArtifact.sourceArtifactChecksum, old.solverPolicy.sourceArtifact.sourceArtifactChecksum);
+    assert.deepEqual(q.boardCards, old.boardCards);
+    assert.notDeepEqual([...q.heroCards].sort(), [...old.heroCards].sort());
+    boards.add([...q.boardCards].sort().join(''));
+    const ranked = [...actions].sort((a, b) => b.frequency - a.frequency);
+    assert.ok(ranked[1].frequency >= 0.2 && ranked[0].frequency <= 0.8);
+    assert.equal(ranked[0].id, q.correctAnswer);
+    const bestEV = Math.max(...actions.map(action => action.chipEvBb));
+    if (ranked[0].chipEvBb < bestEV) differentModal++;
+    for (const action of actions) {
+      assert.ok(q.explanation.includes(action.label));
+      const grade = gradeCanonicalPolicyDecision(q.solverPolicy, action.id);
+      assert.equal(grade.isCorrect, action.frequency >= 0.05);
+      assert.ok(Math.abs(grade.evLoss - (bestEV - action.chipEvBb)) <= 0.00051);
+    }
+  }
+  assert.equal(boards.size, 34);
+  assert.equal(differentModal, 11);
 });
