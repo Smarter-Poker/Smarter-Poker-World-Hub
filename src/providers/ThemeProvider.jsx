@@ -1,10 +1,66 @@
 /**
- * THEME PROVIDER — Dark Mode Support
- * Provides global theme context with localStorage persistence
+ * THEME PROVIDER — Dark / Light / Auto Mode Support
+ * Provides global theme context with cross-subdomain (.smarter.poker) sp_theme
+ * cookie, localStorage, BroadcastChannel, and account appSettingsSync parity
+ * with Club Commander. Defaults to Dark Mode when unset so existing pages keep
+ * identical first paint until a user explicitly switches to Light or Auto.
  */
 
 import { createContext, useContext, useState, useEffect } from 'react';
 import { saveAppSetting } from '../lib/appSettingsSync';
+
+const THEME_COOKIE_NAME = 'sp_theme';
+const THEME_STORAGE_KEY = 'smarter-poker-theme';
+const THEME_BROADCAST_CHANNEL = 'sp-commander-theme';
+
+function readThemeCookie() {
+    if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null;
+    const match = document.cookie.match(/(?:^|;\s*)sp_theme=(light|dark|auto)(?:;|$)/);
+    return match ? match[1] : null;
+}
+
+function writeThemeCookie(mode) {
+    if (typeof document === 'undefined') return;
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isSmarterDomain = host === 'smarter.poker' || host.endsWith('.smarter.poker');
+    const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    const attrs = [
+        `${THEME_COOKIE_NAME}=${encodeURIComponent(mode)}`,
+        'Path=/',
+        'Max-Age=31536000',
+        'SameSite=Lax',
+    ];
+    if (isSmarterDomain) attrs.push('Domain=.smarter.poker');
+    if (isHttps) attrs.push('Secure');
+    try {
+        document.cookie = attrs.join('; ');
+    } catch { /* ignore */ }
+}
+
+function resolveModeToDark(mode) {
+    if (mode === 'light') return false;
+    if (mode === 'auto') {
+        try {
+            if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+                return !window.matchMedia('(prefers-color-scheme: light)').matches;
+            }
+        } catch { /* ignore */ }
+        return true;
+    }
+    return true;
+}
+
+function readEffectivePreference() {
+    const cookieMode = readThemeCookie();
+    if (cookieMode) return cookieMode;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const saved = localStorage.getItem(THEME_STORAGE_KEY);
+            if (saved === 'dark' || saved === 'light' || saved === 'auto') return saved;
+        }
+    } catch { /* ignore */ }
+    return 'dark';
+}
 
 // Theme definitions
 export const themes = {
@@ -39,29 +95,66 @@ export const themes = {
 };
 
 const ThemeContext = createContext({
-    theme: themes.light,
-    isDark: false,
+    theme: themes.dark,
+    isDark: true,
+    mode: 'dark',
     toggleTheme: () => { },
     setTheme: () => { },
 });
 
 export function ThemeProvider({ children }) {
-    const [isDark, setIsDark] = useState(false);
+    const [mode, setMode] = useState('dark');
+    const [isDark, setIsDark] = useState(true);
     const [mounted, setMounted] = useState(false);
 
-    // Load preference from localStorage on mount
+    // Load preference from shared sp_theme cookie or localStorage on mount
     useEffect(() => {
         setMounted(true);
-        const saved = localStorage.getItem('smarter-poker-theme');
-        if (saved === 'dark') {
-            setIsDark(true);
-        } else if (saved === 'light') {
-            setIsDark(false);
-        } else {
-            // Check system preference
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            setIsDark(prefersDark);
-        }
+        const initialMode = readEffectivePreference();
+        setMode(initialMode);
+        setIsDark(resolveModeToDark(initialMode));
+
+        const syncFromExternal = () => {
+            const latestMode = readEffectivePreference();
+            setMode(latestMode);
+            setIsDark(resolveModeToDark(latestMode));
+        };
+        const onStorage = (e) => {
+            if (!e || e.key === null || e.key === THEME_STORAGE_KEY) syncFromExternal();
+        };
+        const onWindowFocus = () => syncFromExternal();
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('focus', onWindowFocus);
+        window.addEventListener('pageshow', onWindowFocus);
+
+        let bc = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                bc = new BroadcastChannel(THEME_BROADCAST_CHANNEL);
+                bc.onmessage = () => syncFromExternal();
+            }
+        } catch { /* ignore */ }
+
+        let mq = null;
+        const onMedia = () => syncFromExternal();
+        try {
+            if (typeof window.matchMedia === 'function') {
+                mq = window.matchMedia('(prefers-color-scheme: light)');
+                if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMedia);
+                else if (typeof mq.addListener === 'function') mq.addListener(onMedia);
+            }
+        } catch { /* ignore */ }
+
+        return () => {
+            window.removeEventListener('storage', onStorage);
+            window.removeEventListener('focus', onWindowFocus);
+            window.removeEventListener('pageshow', onWindowFocus);
+            try { bc?.close(); } catch { /* ignore */ }
+            if (mq) {
+                if (typeof mq.removeEventListener === 'function') mq.removeEventListener('change', onMedia);
+                else if (typeof mq.removeListener === 'function') mq.removeListener(onMedia);
+            }
+        };
     }, []);
 
     // Save preference when it changes
@@ -69,6 +162,7 @@ export function ThemeProvider({ children }) {
         if (mounted) {
             // Apply CSS variables to document root
             const theme = isDark ? themes.dark : themes.light;
+            const effective = isDark ? 'dark' : 'light';
             const root = document.documentElement;
             root.style.setProperty('--bg', theme.bg);
             root.style.setProperty('--card', theme.card);
@@ -77,47 +171,67 @@ export function ThemeProvider({ children }) {
             root.style.setProperty('--border', theme.border);
             root.style.setProperty('--blue', theme.blue);
             root.style.setProperty('--hover-bg', theme.hoverBg);
+            root.dataset.sdTheme = effective;
+            root.dataset.sdThemeMode = mode;
+            root.style.colorScheme = effective;
+            try {
+                const meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute('content', effective === 'light' ? '#E6EDF5' : '#0a0a15');
+            } catch { /* ignore */ }
 
             // Add class to body for global styling
             document.body.classList.toggle('dark-mode', isDark);
         }
-    }, [isDark, mounted]);
+    }, [isDark, mode, mounted]);
 
     // Hydration and route changes only apply the saved/system theme. Persist
     // cross-device settings exclusively after an explicit user choice; writing
     // the initial value here caused every signed-in page mount to PATCH the
     // profile even when the user had not changed anything.
     const persistThemeChoice = (themeName) => {
-        const nextTheme = themeName === 'dark' ? 'dark' : 'light';
-        setIsDark(nextTheme === 'dark');
+        const raw = typeof themeName === 'string' ? themeName.trim().toLowerCase() : '';
+        const nextTheme = raw === 'light' || raw === 'auto' ? raw : 'dark';
+        setMode(nextTheme);
+        setIsDark(resolveModeToDark(nextTheme));
+        writeThemeCookie(nextTheme);
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bc = new BroadcastChannel(THEME_BROADCAST_CHANNEL);
+                bc.postMessage({ type: 'theme-updated', mode: nextTheme, ts: Date.now() });
+                bc.close();
+            }
+        } catch { /* ignore */ }
         saveAppSetting('theme', nextTheme, 'smarter-poker-theme');
     };
 
     const toggleTheme = () => persistThemeChoice(isDark ? 'light' : 'dark');
     const setTheme = themeName => persistThemeChoice(themeName);
 
+    // Expose a lightweight window bridge so dynamically-loaded shell drawers
+    // (e.g. HamburgerMenu) can read/set theme without adding a static module
+    // edge into isolated surface dependency graphs (Training inventory).
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        window.__spThemeBridge = {
+            getState: () => ({ mode, isDark }),
+            setTheme: (next) => persistThemeChoice(next),
+        };
+        try {
+            window.dispatchEvent(new CustomEvent('sp-world-hub-theme-state', { detail: { mode, isDark } }));
+        } catch { /* ignore */ }
+        return undefined;
+    }, [mode, isDark]);
+
     const value = {
         theme: isDark ? themes.dark : themes.light,
         isDark,
+        mode,
         toggleTheme,
         setTheme,
     };
 
-    // ONE TREE ON EVERY RENDER (2026-10-16). This used to return
-    // <div style={{ visibility: 'hidden' }}>{children}</div> until the mount
-    // effect ran, then the Provider. That did two things to every page:
-    //   1. nothing the server rendered could paint until the whole app had
-    //      downloaded, parsed and hydrated, so first paint and Largest
-    //      Contentful Paint waited on JavaScript (mobile budget failures on
-    //      /hub/personal-assistant and /hub/news, Global Footer E2E
-    //      38847919432 and 38941797654);
-    //   2. the root element changed type from div to Provider on the first
-    //      effect, so React unmounted and remounted the entire application
-    //      below this point - every provider, the page, its effects and its
-    //      requests ran twice on every load.
-    // The "flash of wrong theme" it guarded against cannot happen: the
-    // variables and body class below are only applied after mount either way,
-    // and the first render on both server and client is the light default.
+    // ONE TREE ON EVERY RENDER (2026-10-16). Always return the Provider directly
+    // so server-rendered HTML paints immediately with zero layout remount.
     return (
         <ThemeContext.Provider value={value}>
             {children}

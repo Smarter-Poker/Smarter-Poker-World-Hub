@@ -55,6 +55,28 @@
   --world-transition: 0.3s ease;
 }
 
+/* Shared Light Mode world token overrides (approved global header stays #000) */
+@media screen {
+  html[data-sd-theme="light"] {
+    color-scheme: light;
+    --world-primary: #1054ae;
+    --world-primary-rgb: 16, 84, 174;
+    --world-primary-glow: rgba(16, 84, 174, 0.22);
+    --world-secondary: #0c4796;
+    --world-secondary-rgb: 12, 71, 150;
+    --world-bg-start: #e4ecf5;
+    --world-bg-mid: #f3f6fb;
+    --world-bg-end: #dce6f2;
+    --world-surface: rgba(255, 255, 255, 0.92);
+    --world-surface-elevated: #ffffff;
+    --world-border: rgba(16, 84, 174, 0.25);
+    --world-border-subtle: rgba(11, 28, 46, 0.12);
+    --world-text-primary: #0b1c2e;
+    --world-text-secondary: #334d68;
+    --world-text-muted: #4b6580;
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    THEMED UTILITY CLASSES
    Use these classes for elements that should adapt to the current world theme

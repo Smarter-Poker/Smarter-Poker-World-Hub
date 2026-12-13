@@ -260,6 +260,38 @@ function HamburgerMenuContent({
     ownedPages = [],
   } = useActiveIdentity() || {};
   const { notifications = [] } = useAvatar() || {};
+  const [globalThemeState, setGlobalThemeState] = useState(() => {
+    if (typeof window !== 'undefined' && typeof window.__spThemeBridge?.getState === 'function') {
+      return window.__spThemeBridge.getState();
+    }
+    if (typeof document !== 'undefined') {
+      const ds = document.documentElement?.dataset || {};
+      const m = ds.sdThemeMode === 'light' || ds.sdThemeMode === 'auto' ? ds.sdThemeMode : 'dark';
+      return { mode: m, isDark: ds.sdTheme !== 'light' };
+    }
+    return { mode: 'dark', isDark: true };
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    if (typeof window.__spThemeBridge?.getState === 'function') {
+      setGlobalThemeState(window.__spThemeBridge.getState());
+    }
+    const onThemeState = (ev) => {
+      const d = ev?.detail;
+      if (d && typeof d.isDark === 'boolean') {
+        setGlobalThemeState({ mode: d.mode || 'dark', isDark: d.isDark });
+      }
+    };
+    window.addEventListener('sp-world-hub-theme-state', onThemeState);
+    return () => window.removeEventListener('sp-world-hub-theme-state', onThemeState);
+  }, []);
+  const globalIsDark = globalThemeState.isDark;
+  const globalThemeMode = globalThemeState.mode;
+  const setGlobalTheme = useCallback((nextMode) => {
+    if (typeof window !== 'undefined' && typeof window.__spThemeBridge?.setTheme === 'function') {
+      window.__spThemeBridge.setTheme(nextMode);
+    }
+  }, []);
 
   const storeKey = menuKey || router?.pathname || 'default';
 
@@ -627,7 +659,7 @@ function HamburgerMenuContent({
   // NOTE: the 'light' and 'dark' objects are consumed by other worlds — do not
   // change them. 'pa' is the Neon Slate branch (PA_DESIGN_SPEC v1 §1).
   const colors = useMemo(() => {
-    if (theme === 'light' || isFacebookMenu) {
+    if (theme === 'light' || isFacebookMenu || (!globalIsDark && theme !== 'pa')) {
       return {
         bg: '#FFFFFF', text: '#050505', textSec: '#65676B', border: '#DADDE1',
         blue: worldAccent, blueHover: activeWorld?.menuPalette?.accentPressed || '#166FE5',
@@ -653,7 +685,7 @@ function HamburgerMenuContent({
       tileBg: palette?.tile || 'linear-gradient(145deg, rgba(25, 34, 43, 0.96), rgba(4, 8, 12, 0.98))',
       inputBg: palette?.canvasRaised || 'rgba(2, 6, 10, 0.94)', danger: '#ff697f',
     };
-  }, [theme, worldAccent, isFacebookMenu, activeWorld]);
+  }, [theme, worldAccent, isFacebookMenu, activeWorld, globalIsDark]);
 
   // ── Derived menu structure ────────────────────────────────────────────────
   const actionableCount = useMemo(() => countActionable(menuItems), [menuItems]);
@@ -1853,6 +1885,61 @@ function HamburgerMenuContent({
 
             </div>
           </>
+        )}
+
+        {/* ── SHARED APPEARANCE MODE (Synced With Club Commander via sp_theme) ── */}
+        {!searching && (
+          <div
+            role="group"
+            aria-label="Appearance Mode"
+            data-hub-theme-toggle=""
+            style={{ padding: '12px 16px', borderTop: `1px solid ${colors.border}` }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: colors.textSec, marginBottom: 8 }}>
+              Appearance
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: 8,
+                padding: 4,
+                borderRadius: 10,
+                border: `1px solid ${colors.border}`,
+                background: colors.inputBg,
+              }}
+            >
+              {[
+                { id: 'dark', label: 'Dark' },
+                { id: 'light', label: 'Light' },
+                { id: 'auto', label: 'Auto' },
+              ].map((opt) => {
+                const active = globalThemeMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-hub-theme-option={opt.id}
+                    aria-pressed={active}
+                    onClick={() => setGlobalTheme(opt.id)}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      borderRadius: 8,
+                      border: active ? '1px solid #46627d' : '1px solid transparent',
+                      background: active ? '#1054AE' : 'transparent',
+                      color: active ? '#FFFFFF' : colors.text,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
 
         {/* Geeves AI Help + Report Bug — mounted only after the first open, and
