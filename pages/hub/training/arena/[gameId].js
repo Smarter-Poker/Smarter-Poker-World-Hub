@@ -161,7 +161,7 @@ export default function TrainingArenaPage() {
             <main className="sp-training-state">
                 <section className="sd-panel" aria-labelledby="training-review-heading">
                     <h1 id="training-review-heading" className="sd-section-title">{game.name} Is Under Review</h1>
-                    <p>This game will open when enough questions pass review. You can play other reviewed games now.</p>
+                    <p>This Game Will Open When Enough Questions Pass Review. You Can Play Other Reviewed Games Now.</p>
                     <button type="button" className="sd-button sd-primary" onClick={() => router.replace('/hub/training')}>
                         Return To Training
                     </button>
