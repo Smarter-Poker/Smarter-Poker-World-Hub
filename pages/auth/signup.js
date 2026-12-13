@@ -44,6 +44,7 @@ import {
   safeClubArenaPath,
   resolveSignupClubPath,
 } from '../../src/lib/clubInvite';
+import { claimPendingCommanderInvite } from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import {
   cleanPromoTokenShape,
@@ -501,6 +502,9 @@ export default function SignUpPage() {
       }
       if (!response.ok || !result.success) throw new Error(result.error || 'Your Profile Could Not Be Saved. Please Try Again.');
       referralEntry.clearDraft();
+      if (typeof claimPendingCommanderInvite === 'function') {
+        await claimPendingCommanderInvite(token);
+      }
       const safeSocialDest = typeof safeRedirectPath === 'function'
         ? safeRedirectPath(result.next, socialNext)
         : (result.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(result.next) ? result.next : socialNext);
@@ -1107,6 +1111,9 @@ export default function SignUpPage() {
           ? Promise.all([
               redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id, skipReferral: Boolean(selectedReferral) }),
               redeemGrowthOffers({ accessToken: session.access_token, ...(selectedReferral ? { storage: null } : {}) }),
+              typeof claimPendingCommanderInvite === 'function'
+                ? claimPendingCommanderInvite(session.access_token)
+                : Promise.resolve(null),
             ])
           : Promise.resolve();
         const [, , clubNext] = await Promise.all([
@@ -1240,6 +1247,9 @@ export default function SignUpPage() {
         ? Promise.all([
             redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id }),
             redeemGrowthOffers({ accessToken: data.session.access_token, ...((data.user?.user_metadata?.referral_player_number || data.user?.user_metadata?.arena_invite_code) ? { storage: null } : {}) }),
+            typeof claimPendingCommanderInvite === 'function'
+              ? claimPendingCommanderInvite(data.session.access_token)
+              : Promise.resolve(null),
           ])
         : Promise.resolve();
       const rawVerifyRedirect = Array.isArray(router.query?.redirect)

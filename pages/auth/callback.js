@@ -32,6 +32,10 @@ import {
     readPendingInvite,
     safeClubArenaPath, isSafeRelativePath } from '../../src/lib/clubInvite';
 import {
+    claimPendingCommanderInvite,
+    safePostAuthInvitePath,
+} from '../../src/lib/commanderMemberInvite';
+import {
     AUTH_DETAIL_KEY,
     AUTH_ORIGIN_KEY,
     AUTH_ORIGINS,
@@ -472,6 +476,9 @@ export default function AuthCallback() {
                 const growthDone = session?.access_token
                     ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
+                const commanderInviteDone = session?.access_token && typeof claimPendingCommanderInvite === 'function'
+                    ? claimPendingCommanderInvite(session.access_token).catch(() => null)
+                    : Promise.resolve(null);
 
                 // ── 6.6 Claim the club invite this account came from ──
                 // Share & Invite (Dan 2026-10-15): the code rides in the
@@ -540,6 +547,10 @@ export default function AuthCallback() {
 
                 await redeemDone;
                 await growthDone;
+                const commanderInviteResult = await commanderInviteDone;
+                const commanderInviteDest = commanderInviteResult?.ok && typeof safePostAuthInvitePath === 'function'
+                    ? safePostAuthInvitePath(commanderInviteResult.profile_edit_url)
+                    : null;
 
                 // ── 7. Decide where to send the user ──
                 let isCommanderOrigin = false;
@@ -564,9 +575,12 @@ export default function AuthCallback() {
                 const rawCallbackUrl = Array.isArray(router.query.callbackUrl)
                     ? router.query.callbackUrl[0]
                     : router.query.callbackUrl;
-                const pickSafe = (v) => (typeof safeRedirectPath === 'function'
-                    ? safeRedirectPath(v, null)
-                    : (isSafeRelativePath(v) ? v : null));
+                const pickSafe = (v) => (
+                    (typeof safePostAuthInvitePath === 'function' && safePostAuthInvitePath(v))
+                    || (typeof safeRedirectPath === 'function'
+                        ? safeRedirectPath(v, null)
+                        : (isSafeRelativePath(v) ? v : null))
+                );
                 if (isSafeRelativePath(rawNext)) {
                     nextPath = rawNext;
                 } else if (isSafeRelativePath(rawRedirect)) {
@@ -596,6 +610,7 @@ export default function AuthCallback() {
                 const destination = nextPath
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
+                    || (typeof commanderInviteDest !== 'undefined' ? commanderInviteDest : null)
                     // A brand-new, unreferred account whose first touch was a
                     // paid training or learn campaign starts the Academy
                     // (2026-12-11), ahead of the Training hub rule below.
@@ -615,9 +630,10 @@ export default function AuthCallback() {
                     || ((typeof brandNewAcademyStart !== 'undefined' && brandNewAcademyStart) ? ACADEMY_SIGNUP_NEXT : null)
                     || '/hub';
                 const canForwardNext = destination !== '/hub' && (
-                    typeof isSafeRelativePath === 'function'
+                    (typeof safePostAuthInvitePath === 'function' && Boolean(safePostAuthInvitePath(destination)))
+                    || (typeof isSafeRelativePath === 'function'
                         ? isSafeRelativePath(destination)
-                        : Boolean(nextPath || safeClubArenaPath(destination))
+                        : Boolean(nextPath || safeClubArenaPath(destination)))
                 );
                 const dest = newPlayerNeedsPhone && !isCommanderOrigin
                     ? `/hub/verify-phone?welcome=1${canForwardNext ? `&next=${encodeURIComponent(destination)}` : ''}`

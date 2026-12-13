@@ -6,8 +6,8 @@
     "live-supabase-gen-types": "supabase gen types typescript --project-id kuklfnapbkmacvwxktbh --schema public",
     "supabase/migrations": "Unambiguous CREATE TABLE / ALTER TABLE definitions in World Hub supabase/migrations/"
   },
-  "tableCount": 609,
-  "liveVerifiedTableCount": 103,
+  "tableCount": 610,
+  "liveVerifiedTableCount": 104,
   "migrationDefinedTableCount": 506,
   "tables": {
     "abuse_logs": {
@@ -2204,6 +2204,21 @@
         "venue_id"
       ]
     },
+    "commander_member_invites": {
+      "source": "live-supabase-gen-types",
+      "columns": [
+        "claimed_at",
+        "claimed_by_user_id",
+        "created_at",
+        "email",
+        "expires_at",
+        "id",
+        "invited_by_staff_id",
+        "member_id",
+        "token_hash",
+        "venue_id"
+      ]
+    },
     "commander_members": {
       "source": "live-supabase-gen-types",
       "columns": [
@@ -2241,6 +2256,7 @@
         "total_hours_played",
         "total_visits",
         "updated_at",
+        "user_id",
         "venue_id"
       ]
     },
