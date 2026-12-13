@@ -1492,9 +1492,11 @@ export default function App({ Component, pageProps }) {
                                 <HubErrorBoundary name="Welcome Modal" fallback={<></>}>
                                   {!isTvDisplayRoute && !isPrintProofRoute && <WelcomeModalGate />}
                                 </HubErrorBoundary>
-                                <HubErrorBoundary name="Easter Egg Watcher" fallback={<></>}>
-                                  {!isTvDisplayRoute && automaticPlayerWrites && <EasterEggWatcher />}
-                                </HubErrorBoundary>
+                                {!isTvDisplayRoute && (
+                                  <HubErrorBoundary name="Easter Egg Watcher" fallback={<></>}>
+                                    {automaticPlayerWrites && <EasterEggWatcher />}
+                                  </HubErrorBoundary>
+                                )}
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
                                   {automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat />}
                                   {!isTvDisplayRoute && automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}

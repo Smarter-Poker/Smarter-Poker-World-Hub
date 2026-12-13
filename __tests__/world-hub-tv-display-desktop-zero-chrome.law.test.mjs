@@ -84,7 +84,7 @@ test('pages/_app.js defines isTvDisplayRoute and suppresses every global floatin
     { name: 'DeferredJarvisPanel', re: /!isTvDisplayRoute[\s\S]{0,180}<DeferredJarvisPanel\b/ },
     { name: 'GlobalPiPManager', re: /!isTvDisplayRoute[\s\S]{0,180}<GlobalPiPManager \/>/ },
     { name: 'WelcomeModalGate', re: /!isTvDisplayRoute[\s\S]{0,80}<WelcomeModalGate \/>/ },
-    { name: 'EasterEggWatcher', re: /!isTvDisplayRoute[\s\S]{0,80}<EasterEggWatcher \/>/ },
+    { name: 'EasterEggWatcher', re: /!isTvDisplayRoute[\s\S]{0,200}<EasterEggWatcher \/>/ },
     { name: 'PassportVisit', re: /!isTvDisplayRoute[\s\S]{0,160}<PassportVisit \/>/ },
   ];
 
