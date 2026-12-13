@@ -1,3 +1,4 @@
+import QuestionShow, { useQuestionRace } from '../QuestionShow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -1915,6 +1916,10 @@ export default function PvpCompetitiveExperience({
     const searchSeconds = pvpSecondsUntil(dto?.ticket?.searchExpiresAt, serverAnchor, clockNow);
     const matchSeconds = pvpSecondsUntil(dto?.match?.deadlineAt, serverAnchor, clockNow);
     const currentQuestion = questions[questionIndex] || null;
+    const race = useQuestionRace({
+        mode: 'pvp', question: currentQuestion, sessionId: dto?.match?.mySessionId,
+        active: effectiveState === 'playing' && matchSeconds !== 0, locked: answerState !== 'idle' || finishing,
+    });
     const pvpAnswerLocked = answerState === 'sending' || answerState === 'recorded' || finishing || matchSeconds === 0;
 
     const resultOutcome = dto?.result?.outcome || null;
@@ -2358,6 +2363,7 @@ export default function PvpCompetitiveExperience({
                                 outcomes={questions.map((q) => (q.state === 'answered' ? 'answered' : null))}
                                 label={`Question ${currentQuestion.position || questionIndex + 1} Of ${questions.length}`}
                             />
+                            <QuestionShow race={race} index={questionIndex} total={questions.length} />
                             <p
                                 className="trivia-pvp-question"
                                 data-copy-protected="true"

@@ -309,3 +309,28 @@ for (const [route, invoke] of routes) for (const [level, count] of [[1, 20], [12
     assert.ok(db.tables.get('training_question_cache').every(row => row.level === 1));
   });
 }
+
+test('study games use recent completed counts, never placeholder readiness or an unavailable drill', async () => {
+  const { reviewedStudyChoices } = await import('../src/lib/training/curriculumLite.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const { canStartTrainingGame } = await import('../src/lib/training/trainingLobbyFilter.mjs');
+  const eligible = TRAINING_LIBRARY.filter(canStartTrainingGame);
+  const fresh = reviewedStudyChoices(eligible, null);
+  assert.equal(fresh.length, 9);
+  assert.equal(new Set(fresh.slice(0, 3).map(({ game }) => game.category)).size, 3);
+  assert.ok(fresh.every(choice => choice.score === null));
+  const choices = reviewedStudyChoices(eligible, [
+    { game_id: 'cash-001', hands_played: 20, correct_count: 0 },
+    { game_id: 'cash-002', hands_played: 20, correct_count: 19 },
+    { game_id: 'psy-003', hands_played: 20, correct_count: 5 },
+    { game_id: 'psy-003', hands_played: 10, correct_count: 10 },
+    { game_id: 'adv-013', hands_played: 10, correct_count: 11 },
+    { game_id: 'psy-001', hands_played: 20, correct_count: null },
+  ]);
+  assert.equal(choices[0].game.id, 'psy-003');
+  assert.deepEqual(choices[0].score, { total: 30, correct: 15 });
+  assert.equal(choices[1].game.id, 'cash-002');
+  assert.ok(choices.slice(2).every(choice => !choice.score));
+  assert.ok(choices.every(({ game }) => game.id !== 'cash-001'));
+  assert.deepEqual(reviewedStudyChoices([], []), []);
+});

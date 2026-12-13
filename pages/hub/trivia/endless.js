@@ -11,6 +11,7 @@
  * correct answer - the client never receives an answer key.
  */
 
+import QuestionShow, { useQuestionRace } from '../../../src/components/trivia/QuestionShow';
 import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
 const VipUpgradePrompt = dynamic(
@@ -131,8 +132,13 @@ export default function EndlessModePage() {
     }, [gameState, questions, currentIndex]);
     const trivia = useTriviaQuestion(currentQuestion);
     // TRAIN-WIRE-TRIVIA-TIMER-4 — shared shot-clock hook (autoResumeOnVisible=false: explicit Resume UI)
+    const race = useQuestionRace({
+        mode: 'endless', question: questions[currentIndex],
+        active: gameState === 'playing' && !authLoading, external: true,
+        locked: trivia.showResult || trivia.selectedAnswer !== null,
+    });
     const timer = useTriviaTimer({
-        initialTime: 24,
+        initialTime: race.seconds, hold: race.reading,
         showResult: trivia.showResult,
         gameState,
         onTimeout: handleTimeOut,
@@ -1860,6 +1866,7 @@ export default function EndlessModePage() {
                                                 label={`Question ${currentIndex + 1} Of ${questions.length}`}
                                             />
                                         </div>
+                                        <QuestionShow race={race} remaining={timer.timeLeft} index={currentIndex} total={questions.length} streak={streak} outcome={verdict?.wasCorrect} />
                                         <h2 id="endless-question-title" className="trivia-challenge-question">
                                             <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />
                                         </h2>

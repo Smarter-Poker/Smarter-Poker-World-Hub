@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { flopFrequencyFeedback, FLOP_FREQUENCY_LABELS } from '../src/lib/training/reviewedHandPresentation.mjs';
+import { recordedRngFeedback } from '../src/lib/training/rngDecisionContract.mjs';
 import { trainingQuestionReviewUnavailableBody } from '../src/lib/training/questionReviewGate.mjs';
 
 const require = createRequire(import.meta.url);
@@ -293,6 +294,16 @@ for (const assigned of [false, true]) {
     assert.equal(evLossMeasured, true);
     assert.equal(evLoss, 0);
     const view = flopFrequencyFeedback('cash-002', currentQuestion);
+    const saved = recordedRngFeedback(currentQuestion);
+    if (assigned) {
+      assert.equal(saved.target.id, view.target);
+      assert.equal(saved.bandHit, true);
+      assert.equal(saved.roll, 100);
+      assert.equal(saved.expectedBandLabel, '100-100');
+      assert.equal(saved.polarity, 'low');
+    } else {
+      assert.equal(saved, null);
+    }
     assert.equal(view.heading, assigned ? 'Assigned Roll' : 'Most Frequent');
     assert.equal(view.target, assigned ? 'bet_340' : 'bet_170');
     assert.match(view.verdict, assigned ? /Matched the assigned roll/ : /Below the 5% frequency threshold/);

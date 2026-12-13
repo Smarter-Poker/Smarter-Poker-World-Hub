@@ -11,6 +11,7 @@
  * still charged.
  */
 
+import QuestionShow, { useQuestionRace } from './QuestionShow';
 import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -720,6 +721,13 @@ export default function StrategyTrivia({ mode }) {
         }
     }
 
+    const race = useQuestionRace({
+        mode, question: currentQuestion, sessionId: serverRun.sessionId,
+        active: gameState === 'playing' && currentQuestionIntegrity.ok && !hasAuthoritativeShotClock,
+        locked: showResult || selectedAnswer !== null || answerPending || Boolean(answerFailure),
+        onExpire: handleTimeout,
+    });
+
     function handleTimeout() {
         gradeAnswer(-1); // records the timeout server-side and reveals the answer
     }
@@ -1385,7 +1393,7 @@ export default function StrategyTrivia({ mode }) {
                                 </li>
                                 <li className="tc-row">
                                     <span className="tc-row__label">Decision Clock</span>
-                                    <span className="tc-row__value">Confirmed When Run Starts</span>
+                                    <span className="tc-row__value">{mode === 'icm' ? 30 : 25} Seconds After Reading</span>
                                 </li>
                                 <li className="tc-row">
                                     <span className="tc-row__label">Entry</span>
@@ -1457,6 +1465,7 @@ export default function StrategyTrivia({ mode }) {
                                 />
                             </div>
 
+                            <QuestionShow race={race} streak={streak} outcome={verdict?.wasCorrect} index={currentQuestionIndex} total={questions.length} />
                             <div className="question-content-area">
                                 <h2 ref={questionHeadingRef} className="question-text" tabIndex={-1}>
                                     <TriviaCardText
@@ -1496,7 +1505,7 @@ export default function StrategyTrivia({ mode }) {
 
                             {currentQuestionIntegrity.ok && (
                             <div className="bottom-actions-area" data-revealed={showResult ? 'true' : 'false'}>
-                                <div className="options">
+                                <div className="options" data-short-choices={currentQuestion.options.every(option => option.length <= 16)}>
                                     {/* Options are rendered in the server's display
                                         order, verbatim - reshuffling them would break
                                         the display-index mapping the grader uses. The

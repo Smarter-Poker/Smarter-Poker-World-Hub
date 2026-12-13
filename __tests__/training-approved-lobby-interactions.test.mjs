@@ -530,3 +530,54 @@ test('catalog returns and historical recommendation links still reach their cont
   assert.equal(resolveTrainingFinderTab({}, '#pro-labs-h'), 'tools');
   assert.equal(resolveTrainingFinderTab({}, '#stats-h'), 'progress');
 });
+
+test('arena deep links disclose under-review titles before login or session creation', t => {
+  const filename = fileURLToPath(new URL('../pages/hub/training/arena/[gameId].js', import.meta.url));
+  const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
+    fileName: filename,
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, allowJs: true },
+  });
+  const navigate = t.mock.fn(async () => true);
+  const getAuthUser = t.mock.fn(() => null);
+  const router = { replace: navigate, isReady: true, pathname: '/hub/training/arena/[gameId]' };
+  const module = { exports: {} };
+  const imports = id => {
+    if (id === 'react') return { ...React, default: React };
+    if (id === 'react/jsx-runtime') return require(id);
+    if (id === 'next/router') return { useRouter: () => router };
+    if (id === 'next/dynamic') return { default: () => () => assert.fail('unsigned arena mounted') };
+    if (id.endsWith('/useTrainingBus')) return { default: () => {} };
+    if (id.endsWith('/authUtils') || id.endsWith('/authUtils.js')) return { getAuthUser };
+    if (id.endsWith('/scrollLock')) return { clearBodyScrollLockIfUnheld() {} };
+    if (id.endsWith('/TRAINING_LIBRARY')) return { getGameById: id => TRAINING_LIBRARY.find(game => game.id === id) };
+    if (id.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
+    if (id.endsWith('/trainingPresets.mjs')) return trainingPresets;
+    if (id.endsWith('/customTrainingLaunchContract.mjs')) return require('../src/lib/training/customTrainingLaunchContract.mjs');
+    if (id === 'next/head' || /\/(ConnectionToast|ErrorBanner)$/.test(id)) return { default: () => null };
+    assert.fail('unexpected Arena dependency ' + id);
+  };
+  new Function('require', 'module', 'exports', outputText)(imports, module, module.exports);
+  for (const game of TRAINING_LIBRARY) {
+    const { id: gameId } = game;
+    router.query = { gameId, start: '1' };
+    router.asPath = '/hub/training/arena/' + gameId + '?start=1';
+    getAuthUser.mock.resetCalls();
+    navigate.mock.resetCalls();
+    let tree;
+    act(() => { tree = create(React.createElement(module.exports.default)); });
+    try {
+      if (lobbyFilters.canStartTrainingGame(game)) {
+        assert.equal(getAuthUser.mock.callCount(), 1);
+        assert.ok(navigate.mock.calls.some(({ arguments: [url] }) => url === '/auth/login?redirect=' + encodeURIComponent(router.asPath)));
+      } else {
+        assert.equal(getAuthUser.mock.callCount(), 0, gameId);
+        assert.equal(navigate.mock.callCount(), 0, gameId);
+        assert.equal(text(tree.root.findByType('h1')), game.name + ' Is Under Review');
+        act(() => button(tree, 'Return To Training').props.onClick());
+        assert.deepEqual(navigate.mock.calls[0].arguments, ['/hub/training']);
+      }
+    } finally {
+      act(() => tree.unmount());
+    }
+  }
+});

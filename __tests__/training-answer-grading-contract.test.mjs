@@ -7,7 +7,7 @@ import {
 } from '../src/lib/training/answerGradingContract.mjs';
 import { DIFFICULTY, simplifyActions } from '../src/engines/DifficultyEngine.js';
 import { applyDifficultyToQuestion } from '../src/lib/training/difficultyQuestionContract.mjs';
-import { buildRngRanges, resolveRngTarget } from '../src/lib/training/rngDecisionContract.mjs';
+import { buildRngRanges, resolveRngTarget, recordedRngFeedback } from '../src/lib/training/rngDecisionContract.mjs';
 import { validateTrainingQuestion } from '../src/lib/training/questionContract.mjs';
 import { sealCanonicalTrainingQuestion } from '../tests/helpers/canonicalTrainingPolicyFixture.mjs';
 
@@ -364,4 +364,56 @@ test('an exact solver EV loss at a decimal midpoint matches PostgreSQL', () => {
   });
   assert.equal(grade.evLossMeasured, true);
   assert.equal(grade.evLoss, 1.584);
+});
+
+test('signed feedback and strict mode preserve served order, endpoints and acknowledged polarity', () => {
+  const canonicalQuestion = checkedToHeroQuestion({
+    correctAnswer: 'b33',
+    frequencies: { x: 47.474117, b33: 48.690711, b75: 3.835172, b125: 0 },
+  });
+  for (const polarity of ['low', 'high']) {
+    for (let roll = 1; roll <= 100; roll += 1) {
+      const dial = polarity === 'high' ? 101 - roll : roll;
+      const expected = dial <= 47 ? 'x' : dial <= 96 ? 'b33' : 'b75';
+      const graded = gradeTrainingAnswer({
+        canonicalQuestion, selectedAnswer: 'x', difficultyMode: 'expert', rng: { roll, mode: polarity },
+      });
+      const frequencyGrade = {
+        mode: graded.gradeMode, polarity: graded.rng.mode, roll: graded.rng.roll,
+        assignedAction: graded.rng.targetActionId, isCorrect: graded.grade.isCorrect,
+      };
+      const revealed = {
+        ...graded.servedQuestion, selectedAnswer: 'x', frequencyGrade,
+        _gradingContext: { rngRolls: { low: roll, high: roll } },
+      };
+      const result = recordedRngFeedback(revealed);
+      assert.equal(result.target.id, expected);
+      assert.equal(result.bandHit, expected === 'x');
+      assert.equal(result.polarity, polarity);
+      assert.equal(result.roll, roll);
+      assert.equal(result.ranges.length, 3);
+      assert.equal(recordedRngFeedback({ ...revealed, frequencyGrade: { ...frequencyGrade, mode: 'solver-decision' } }), null);
+      assert.equal(recordedRngFeedback({ ...revealed, frequencyGrade: { ...frequencyGrade, assignedAction: 'b125' } }), null);
+      assert.equal(recordedRngFeedback({ ...revealed, frequencyGrade: { ...frequencyGrade, roll: 0 } }), null);
+      assert.equal(recordedRngFeedback({ ...revealed, _gradingContext: { rngRolls: { low: roll + 1, high: roll + 1 } } }), null);
+    }
+  }
+});
+
+test('equal solver masses preserve option order and round the cumulative half point once', () => {
+  const options = ['x', 'b33', 'b75', 'b125'];
+  for (const [polarity, roll, assignedAction, label] of [
+    ['low', 50, 'x', '1-50'], ['low', 51, 'b33', '51-99'],
+    ['high', 51, 'x', '51-100'], ['high', 50, 'b33', '2-50'],
+    ['high', 1, 'b75', '1-1'], ['low', 100, 'b75', '100-100'],
+  ]) {
+    const saved = recordedRngFeedback({
+      options, selectedAnswer: assignedAction,
+      gtoFrequencies: { b75: 1, b33: 49.5, x: 49.5, b125: 0 },
+      _gradingContext: { rngRolls: { [polarity]: roll } },
+      frequencyGrade: { mode: 'rng-adherence', polarity, roll, assignedAction, isCorrect: true },
+    });
+    assert.equal(saved.expectedBandLabel, label);
+    assert.equal(saved.target.id, assignedAction);
+  }
 });

@@ -42,6 +42,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
  */
 export default function useTriviaTimer({
   initialTime = 24,
+  hold = false,
   showResult,
   gameState,
   playingState = 'playing',
@@ -112,6 +113,13 @@ export default function useTriviaTimer({
 
   // Shot clock countdown — deadline based, no cumulative drift.
   useEffect(() => {
+    if (hold) {
+      // A newly dealt prompt reserves the entire window until speech ends.
+      deadlineRef.current = null;
+      remainingMsRef.current = initialTime * 1000;
+      setTimeLeft(initialTime);
+      return undefined;
+    }
     if (!isTimerRunning || showResult) {
       // Freeze the remainder so a later resume picks up exactly where we left.
       if (deadlineRef.current != null) {
@@ -175,7 +183,7 @@ export default function useTriviaTimer({
         timerRef.current = null;
       }
     };
-  }, [isTimerRunning, showResult]);
+  }, [isTimerRunning, showResult, hold, initialTime]);
 
   /**
    * Reset the clock to a given time (defaults to initialTime) and start it.
@@ -197,7 +205,7 @@ export default function useTriviaTimer({
   return {
     timeLeft,
     setTimeLeft: setTimeLeftAnchored,
-    isTimerRunning,
+    isTimerRunning: isTimerRunning && !hold,
     setIsTimerRunning,
     resetTimer,
     getPreciseTimeLeft,
