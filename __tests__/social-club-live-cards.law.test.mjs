@@ -6,6 +6,7 @@
  * contracts across all World Hub Social Media <-> Live Club surfaces.
  */
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -413,4 +414,19 @@ test('anti-regression: zero prohibited yellow, gold, amber, purple, violet, lave
     }
   }
   assert.deepEqual(offenders, [], `Prohibited hue(s) found:\n${offenders.join('\n')}`);
+});
+
+test('club schedule starts empty during SSR and never reuses another page or an invalid response', () => {
+  const source = read('pages/hub/social-pages/[pageId].js');
+  const helper = source.slice(source.indexOf('function currentClubSchedule('), source.indexOf('export default function SocialPageDetail'));
+  const select = runInNewContext('(' + helper.trim() + ')');
+  const currentClubSchedule = (...args) => structuredClone(select(...args));
+  const empty = { tournaments: [], recentTournaments: [] };
+  assert.deepEqual(currentClubSchedule(undefined, null), empty);
+  assert.deepEqual(currentClubSchedule('a', null), empty);
+  assert.deepEqual(currentClubSchedule('a', { pageId: 'a', data: {}, recent: true }), empty);
+  const schedule = { pageId: 'a', data: [{ id: 'next' }], recent: [{ id: 'last' }] };
+  assert.deepEqual(currentClubSchedule('b', schedule), empty);
+  assert.deepEqual(currentClubSchedule('a', schedule), { tournaments: schedule.data, recentTournaments: schedule.recent });
+  assert.match(read('pages/hub/social-pages/[pageId].js'), /currentClubSchedule\(schedulePage, schedule\)/);
 });
