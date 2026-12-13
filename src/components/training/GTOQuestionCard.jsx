@@ -419,6 +419,7 @@ export default function GTOQuestionCard({
     return (
         <div
             data-training-question-card="true"
+            data-training-question-id={question.id}
             data-training-option-count={shuffledOptions.length}
             style={{ ...styles.container, position: 'relative' }}
         >
@@ -447,7 +448,7 @@ export default function GTOQuestionCard({
                             {scenarioText}
                         </div>
                     )}
-                    <div style={styles.questionText}>{formatTrainingQuestionPrompt(question.question)}</div>
+                    <div data-training-question-text="true" style={styles.questionText}>{formatTrainingQuestionPrompt(question.question)}</div>
                 </div>
             </div>
 

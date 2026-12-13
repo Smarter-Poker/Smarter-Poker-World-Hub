@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
 
@@ -283,7 +283,48 @@ export function assertPracticeCompletion(completion, hands) {
     && completion.correct === hands && completion.diamondsEarned === 0, 'expected a passing, zero-Diamond practice replay');
 }
 
+const reviewedConceptFiles = new Map([
+  ['psy-003', ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']],
+  ['psy-001', ['2026-12-13-tilt-control']],
+  ['adv-013', ['2026-12-13-combo-counting']],
+  ['psy-019', ['2026-12-13-autopilot-escape']],
+  ['psy-020', ['2026-12-13-mind-master']],
+  ...['psy-011', 'psy-014', 'psy-015'].map(id => [id, ['2026-12-13-session-limits']]),
+]);
+
+async function loadReviewedConcepts(gameId) {
+  const files = reviewedConceptFiles.get(gameId);
+  if (!files) return null;
+  const bank = new Map();
+  for (const file of files) {
+    const url = new URL('../../docs/training/reviews/' + file + '.json', import.meta.url);
+    for (const { question } of JSON.parse(await readFile(url, 'utf8')).packets) {
+      if (question.gameId !== gameId) continue;
+      assert.ok(!bank.has(question.id), 'duplicate reviewed concept');
+      bank.set(question.id, question);
+    }
+  }
+  assert.ok(bank.size >= 20, 'incomplete concept bank');
+  return bank;
+}
+
+// Compare the actual signed submission and visible coaching with the independent
+// editorial packet. Do not store a private answer or token in public evidence.
+export function verifyCatalogConcept(question, request, receipt, visibleExplanation) {
+  const clean = value => String(value || '').replace(/\s+/gu, ' ').trim();
+  assert.ok(question && question.gameId === request.gameId && question.id === request.questionId,
+    'unreviewed or mismatched concept');
+  assert.ok(question.options.some(option => option.id === request.selectedAnswer), 'unknown choice');
+  assert.equal(receipt.evidence?.isCorrect, request.selectedAnswer === question.correctAnswer, 'incorrect grade');
+  assert.ok(receipt.feedback?.correctAnswer === question.correctAnswer, 'incorrect answer key');
+  assert.ok(clean(question.explanation) && clean(receipt.feedback.explanation) === clean(question.explanation)
+    && clean(visibleExplanation) === clean(question.explanation), 'coaching differs from reviewed explanation');
+  assert.ok(receipt.evidence.solverVerified === false && receipt.evidence.evLossMeasured === false,
+    'concept was graded as a measured solver hand');
+}
+
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery, verifyReplay) {
+  const reviewed = throughResults && !verifyReplay ? await loadReviewedConcepts(game.id) : null;
   if (throughResults) await page.addInitScript(installCatalogTiming, { origin, gameId: game.id, decisionSelector: DECISION_SELECTOR });
   entry.stage = 'open';
   const url = new URL('/hub/training/arena/' + encodeURIComponent(game.id), origin);
@@ -553,6 +594,16 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     entry.stage = 'verdict';
     const verdict = surface.locator('[data-training-feedback="verdict"]');
     await verdict.waitFor({ timeout: ANSWER_TIMEOUT });
+    if (reviewed) {
+      entry.stage = 'reviewed-coaching';
+      const coaching = verdict.locator('[data-training-feedback="explanation"]:visible');
+      await coaching.waitFor({ timeout: ANSWER_TIMEOUT });
+      const explanation = await coaching.textContent({ timeout: ANSWER_TIMEOUT });
+      assert.equal(await verdict.getAttribute('data-correct-action'), receipt.feedback?.correctAnswer);
+      assert.equal(await verdict.getAttribute('data-selected-action'), request.selectedAnswer);
+      verifyCatalogConcept(reviewed.get(request.questionId), request, receipt, explanation);
+      entry.reviewedDecisions = (entry.reviewedDecisions || 0) + 1;
+    }
     if (practiceAnswers && practiceAnswers.length > 1 && seen.size === 1) {
       await resumePractice();
       continue;

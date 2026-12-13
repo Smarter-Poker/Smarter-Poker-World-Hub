@@ -690,8 +690,8 @@ export default function useGTOTrainer(
 
   /**
    * ═══ PHASE 14: Background prefetch for next level ═══
-   * Fires when player is ~60% through current level
-   * Ensures zero loading time when advancing to next level
+   * Warm the next signed round during Results, after the server confirms
+   * mastery. Answering part of a round never unlocks the next level.
    */
   const prefetchNextLevel = useCallback(async () => {
     if (prefetchTriggeredRef.current) return;
@@ -2871,13 +2871,6 @@ export default function useGTOTrainer(
         }
       }
 
-      // ═══ PHASE 14: Trigger background prefetch at 60% through level ═══
-      const progress = questionNumber / effectiveQuestionsPerLevel;
-      if (progress >= 0.6 && gradingContext.practiceOnly === false && !prefetchTriggeredRef.current) {
-        void Promise.resolve(prefetchNextLevel()).catch((prefetchError) => {
-          console.warn('[GTOTrainer] Background prefetch failed (non-critical):', prefetchError?.message || prefetchError);
-        });
-      }
       // Single-question mode: opportunistically prefetch hand N+1 while the
       // player reviews feedback so tapping Next feels instantaneous.
       if (!preloadComplete && questionNumber < effectiveQuestionsPerLevel) {
@@ -2959,7 +2952,6 @@ export default function useGTOTrainer(
       deriveSpotType,
       updateWeakSpotMap,
       getWeakSpots,
-      prefetchNextLevel,
       gameId,
       userId,
       captureTrainingLease,
@@ -3127,6 +3119,11 @@ export default function useGTOTrainer(
           : `Keep training: ${completion.correct}/${completion.requiredCorrect} required answers.`,
     };
     setMasteryStatus(mastery);
+    if (mastery.nextLevelUnlocked && completionLevel === selectedLevel) {
+      void Promise.resolve(prefetchNextLevel()).catch((prefetchError) => {
+        console.warn('[GTOTrainer] Background prefetch failed (non-critical):', prefetchError?.message || prefetchError);
+      });
+    }
     setMasteryToken(null);
 
     try {
@@ -3144,7 +3141,7 @@ export default function useGTOTrainer(
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
     }
     return { ...completion, dailyCapNotice };
-  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, resumeKey, selectedLevel, userId]);
+  }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, prefetchNextLevel, resumeKey, selectedLevel, userId]);
   completeResumedAttemptRef.current = saveProgress;
 
   /**
