@@ -889,7 +889,7 @@ export default function PreflopCharts() {
             ) : (
               <div style={{ display: 'grid', gap: 12 }}>
                 <p className={at.small} style={{ margin: 0 }}>
-                  Select A Tournament Chart ({auditedCharts.length} Spots In <strong>{auditedChartFamily}</strong>):
+                  Select A Tournament Chart ({countLabel(auditedCharts.length, 'Spot')} In <strong>{auditedChartFamily}</strong>):
                 </p>
                 <div
                   role="group"
@@ -934,7 +934,7 @@ export default function PreflopCharts() {
                         {selectedAuditedChart.villain_action ? ` (${selectedAuditedChart.villain_action})` : ''}
                       </strong>
                       <span className={at.tag}>
-                        {auditedChartSummary.hands.length} Pure {auditedChartSummary.action} Hands
+                        {countLabel(auditedChartSummary.hands.length, `Pure ${auditedChartSummary.action} Hand`)}
                       </span>
                     </div>
                     <p className={at.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.5 }}>
