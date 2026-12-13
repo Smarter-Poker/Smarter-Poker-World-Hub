@@ -1084,11 +1084,23 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       : `the ${seatWords(preflop.callerSeat)} calls`;
     preflopLine = `Preflop: ${openerWords}${foldedWords}, and ${callerWords}.`;
   }
+  if (fixedFlop) {
+    const line = preflop.actions.map(({ actor, action }) => {
+      if (action === 'fold') return actor + ' folds';
+      if (action === 'raise' && actor === heroSeat) return 'You raise to ' + formatBb(preflop.raiseBb) + ' BB from the ' + seatWords(heroSeat);
+      if (action === 'call' && actor === preflop.callerSeat) return 'the ' + seatWords(actor) + ' calls';
+      return null;
+    });
+    if (line.includes(null)) return fail('fixed_flop_history_mismatch');
+    preflopLine = 'Preflop: ' + line.join(', ') + '.';
+  }
   const facingAllIn = facing && actions.length === 2
     && preflop.rootBehindBySeat[villainSeat] - spentByPlayer[villain] === 0;
   const nodelockNote = spot.nodelockSummary ? `Exploitative Node-Lock: ${spot.nodelockSummary}` : null;
   const actionLine = [
-    `${tableWords}, ${formatBb(startBb)} BB hero stack, ${termsWords}.`,
+    fixedFlop
+      ? `${tableWords}. You started with ${formatBb(startBb)} BB. ${FLOP_PRACTICE_TERMS}`
+      : `${tableWords}, ${formatBb(startBb)} BB hero stack, ${termsWords}.`,
     ...(nodelockNote ? [nodelockNote] : []),
     preflopLine,
     ...postflop.lines,
@@ -1148,7 +1160,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     generatorVersion: PIO_V31_GENERATOR_VERSION,
     ...(fixedFlop ? { gameId } : {}),
     question: fixedFlop
-      ? FLOP_PRACTICE_TERMS + ' ' + actionLine + ' Which play does the solver use at least 5% of the time? Choose one.'
+      ? actionLine + ' Which play does the solver use at least 5% of the time? Choose one.'
       : prompt,
     heroHand,
     heroCards,

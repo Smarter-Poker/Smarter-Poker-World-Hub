@@ -999,6 +999,9 @@ test('only the dedicated 80 BB flop exercise may repeat depth across independent
     assert.deepEqual(pioV31GamesForSpot(pioV31SpotMeta(row)), ['cash-002']);
     assert.match(result.question.question, /80 BB effective on the flop/i);
     assert.match(result.question.question, /authored preflop ranges/i);
+    assert.match(result.question.question, /You started with 100 BB/);
+    assert.match(result.question.question, /Preflop: You raise .*HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls/);
+    assert.equal(result.question.question.match(/no rake/gi).length, 1);
     const prereqs = trainingQuestionReviewPrerequisites(result.question);
     assert.ok(prereqs.eligible, prereqs.reason);
     const canonical = enforceTrainingQuestionContract(result.question);
