@@ -476,9 +476,10 @@ export default function AuthCallback() {
                 const growthDone = session?.access_token
                     ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
-                const commanderInviteDone = session?.access_token && typeof claimPendingCommanderInvite === 'function'
-                    ? claimPendingCommanderInvite(session.access_token).catch(() => null)
-                    : Promise.resolve(null);
+                let commanderInviteDone = Promise.resolve(null);
+                if (!bridgeSignup && session?.access_token && typeof claimPendingCommanderInvite === 'function') {
+                    commanderInviteDone = claimPendingCommanderInvite(session.access_token).catch(() => null);
+                }
 
                 // ── 6.6 Claim the club invite this account came from ──
                 // Share & Invite (Dan 2026-10-15): the code rides in the

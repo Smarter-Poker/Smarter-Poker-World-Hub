@@ -8,8 +8,8 @@
  * Authenticates the caller via Supabase JWT, atomically claims the invite,
  * links commander_members.user_id when unlinked and unique for the venue,
  * auto-follows the club across commander_venue_followers, page_followers,
- * and linked social_page_followers, and backfills profiles.birth_year /
- * profiles.birthday only when currently null.
+ * poker_near_me_favorites, and linked social_page_followers, and backfills
+ * profiles.birth_year / profiles.birthday only when currently null.
  */
 import crypto from 'node:crypto';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
@@ -69,6 +69,94 @@ function extractBearerJwt(req) {
   return token.length > 0 ? token : null;
 }
 
+/**
+ * Deterministic read-only lookup of the venue's linked social_pages row.
+ * Checks poker_venues.social_hub_page_id, social_pages.linked_venue_id,
+ * linked_entity_type ('venue' | 'poker_venue') + linked_entity_id, and
+ * metadata->>linked_venue_id, ordered deterministically by created_at ASC.
+ */
+export async function findLinkedSocialPage(sb, venueId, venueRow = null) {
+  const venueIdStr = String(venueId);
+
+  if (venueRow?.social_hub_page_id) {
+    const { data: byHubPageId, error: spHubErr } = await sb
+      .from('social_pages')
+      .select('id, slug')
+      .eq('id', venueRow.social_hub_page_id)
+      .limit(1)
+      .maybeSingle();
+    if (spHubErr) {
+      console.warn('[commander-invite/claim] social_pages social_hub_page_id lookup warning:', spHubErr.message);
+    } else if (byHubPageId) {
+      return byHubPageId;
+    }
+  }
+
+  const { data: byLinkedVenue, error: spVenueErr } = await sb
+    .from('social_pages')
+    .select('id, slug')
+    .eq('linked_venue_id', venueIdStr)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (spVenueErr) {
+    console.warn('[commander-invite/claim] social_pages linked_venue_id lookup warning:', spVenueErr.message);
+  } else if (byLinkedVenue) {
+    return byLinkedVenue;
+  }
+
+  const { data: byLinkedEntity, error: spEntityErr } = await sb
+    .from('social_pages')
+    .select('id, slug')
+    .in('linked_entity_type', ['venue', 'poker_venue'])
+    .eq('linked_entity_id', venueIdStr)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (spEntityErr) {
+    console.warn('[commander-invite/claim] social_pages linked_entity lookup warning:', spEntityErr.message);
+  } else if (byLinkedEntity) {
+    return byLinkedEntity;
+  }
+
+  const { data: byMetadata, error: spMetaErr } = await sb
+    .from('social_pages')
+    .select('id, slug')
+    .eq('metadata->>linked_venue_id', venueIdStr)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (spMetaErr) {
+    console.warn('[commander-invite/claim] social_pages metadata linked_venue_id lookup warning:', spMetaErr.message);
+  } else if (byMetadata) {
+    return byMetadata;
+  }
+
+  return null;
+}
+
+function buildClaimResponse({ venueId, clubName, socialPage }) {
+  const venueIdStr = String(venueId);
+  const socialPageSlug = socialPage?.slug ? String(socialPage.slug).trim() : null;
+  const venueFallbackUrl = `/hub/venues/${encodeURIComponent(venueIdStr)}`;
+  const clubUrl = socialPageSlug
+    ? `/hub/social-pages/${encodeURIComponent(socialPageSlug)}`
+    : venueFallbackUrl;
+  const clubsUrl = socialPage?.id
+    ? '/hub/social-pages?tab=following'
+    : venueFallbackUrl;
+
+  return {
+    ok: true,
+    venue_id: venueId,
+    club_name: clubName || 'Your Poker Club',
+    club_page_slug: socialPageSlug || null,
+    club_url: clubUrl,
+    profile_edit_url: '/hub/profile-edit?welcome=club',
+    clubs_url: clubsUrl,
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -110,24 +198,17 @@ export default async function handler(req, res) {
       return res.status(404).json({ ok: false, status: 'not_found', error: 'Invite not found' });
     }
 
-    const alreadyClaimedBySelf = invite.claimed_by_user_id === user.id;
+    const alreadyClaimedBySelf = Boolean(
+      invite.claimed_by_user_id && String(invite.claimed_by_user_id) === String(user.id)
+    );
     if (
-      (invite.claimed_by_user_id && invite.claimed_by_user_id !== user.id)
+      (invite.claimed_by_user_id && !alreadyClaimedBySelf)
       || (invite.claimed_at && !invite.claimed_by_user_id)
     ) {
       return res.status(409).json({
         ok: false,
         status: 'claimed',
         error: 'This invite has already been claimed by another account',
-      });
-    }
-
-    const expiresMs = invite.expires_at ? Date.parse(invite.expires_at) : NaN;
-    if (!alreadyClaimedBySelf && (!Number.isFinite(expiresMs) || expiresMs <= Date.now())) {
-      return res.status(410).json({
-        ok: false,
-        status: 'expired',
-        error: 'This invite has expired',
       });
     }
 
@@ -139,13 +220,25 @@ export default async function handler(req, res) {
         .maybeSingle(),
       supabase
         .from('poker_venues')
-        .select('id, name')
+        .select('id, name, social_hub_page_id')
         .eq('id', invite.venue_id)
         .maybeSingle(),
     ]);
 
     if (memberErr) throw memberErr;
     if (venueErr) throw venueErr;
+
+    const alreadyLinkedToSelf = Boolean(member && String(member.user_id || '') === String(user.id));
+    const expiresMs = invite.expires_at ? Date.parse(invite.expires_at) : NaN;
+    const isExpired = !Number.isFinite(expiresMs) || expiresMs <= Date.now();
+    if (!alreadyClaimedBySelf && !alreadyLinkedToSelf && isExpired) {
+      return res.status(410).json({
+        ok: false,
+        status: 'expired',
+        error: 'This invite has expired',
+      });
+    }
+
     if (!member || !venue) {
       return res.status(404).json({ ok: false, status: 'not_found', error: 'Club or member record not found' });
     }
@@ -163,7 +256,7 @@ export default async function handler(req, res) {
     }
 
     // Refuse if staff or another invite already linked this member row to a different account.
-    if (member.user_id && String(member.user_id) !== String(user.id)) {
+    if (member.user_id && !alreadyLinkedToSelf) {
       return res.status(409).json({
         ok: false,
         status: 'claimed',
@@ -171,52 +264,73 @@ export default async function handler(req, res) {
       });
     }
 
-    // Helper: read-only lookup of the venue's linked social_pages row.
     const venueIdStr = String(invite.venue_id);
-    const findLinkedSocialPage = async () => {
-      const { data: byLinkedVenue, error: spVenueErr } = await supabase
-        .from('social_pages')
-        .select('id, slug')
-        .eq('linked_venue_id', venueIdStr)
-        .limit(1)
-        .maybeSingle();
-      if (spVenueErr) {
-        console.warn('[commander-invite/claim] social_pages linked_venue_id lookup warning:', spVenueErr.message);
-      } else if (byLinkedVenue) {
-        return byLinkedVenue;
+    const venueName = venue.name || 'Your Poker Club';
+
+    // Idempotent read-only fast path: when this member is already linked to THIS
+    // user (from a prior claim or staff link on an expired invite), return 200
+    // with zero write mutations so removed follows are never re-inserted.
+    if (alreadyLinkedToSelf && (alreadyClaimedBySelf || isExpired)) {
+      const existingSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
+      return res.status(200).json(buildClaimResponse({
+        venueId: invite.venue_id,
+        clubName: venueName,
+        socialPage: existingSocialPage,
+      }));
+    }
+
+    let existingAtVenueChecked = false;
+    let existingAtVenue = null;
+    let existingAtVenueErr = null;
+
+    // Self-reclaim recovery: if claimed_by_user_id === user.id but member.user_id
+    // is still null, allow crash-recovery repair ONLY within a bounded 15-minute
+    // window on a non-expired invite (and only when no other row at this venue
+    // links this user). Outside that window, return the read-only 200 fast path
+    // with zero write mutations so an explicit staff unlink or expired invite
+    // can never be re-attached by replaying an old token.
+    const SELF_RECLAIM_REPAIR_WINDOW_MS = 15 * 60 * 1000;
+    if (alreadyClaimedBySelf && !alreadyLinkedToSelf) {
+      const claimedMs = invite.claimed_at ? Date.parse(invite.claimed_at) : NaN;
+      const withinRepairWindow = !isExpired
+        && Number.isFinite(claimedMs)
+        && (Date.now() - claimedMs) <= SELF_RECLAIM_REPAIR_WINDOW_MS;
+
+      if (!withinRepairWindow) {
+        const existingSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
+        return res.status(200).json(buildClaimResponse({
+          venueId: invite.venue_id,
+          clubName: venueName,
+          socialPage: existingSocialPage,
+        }));
       }
 
-      const { data: byLinkedEntity, error: spEntityErr } = await supabase
-        .from('social_pages')
-        .select('id, slug')
-        .eq('linked_entity_type', 'venue')
-        .eq('linked_entity_id', venueIdStr)
-        .limit(1)
+      const lookup = await supabase
+        .from('commander_members')
+        .select('id')
+        .eq('venue_id', invite.venue_id)
+        .eq('user_id', user.id)
         .maybeSingle();
-      if (spEntityErr) {
-        console.warn('[commander-invite/claim] social_pages linked_entity lookup warning:', spEntityErr.message);
-      } else if (byLinkedEntity) {
-        return byLinkedEntity;
+      existingAtVenueChecked = true;
+      existingAtVenue = lookup.data;
+      existingAtVenueErr = lookup.error;
+      if (existingAtVenueErr) {
+        // Fail safe: never fall through to follow/favorite/member writes when
+        // the venue uniqueness check errored.
+        throw existingAtVenueErr;
       }
-      return null;
-    };
-
-    // Idempotent self-reclaim: skip all write mutations so a previously claimed token
-    // can never re-insert removed follows or overwrite later moderation decisions.
-    if (alreadyClaimedBySelf) {
-      const existingSocialPage = await findLinkedSocialPage();
-      return res.status(200).json({
-        ok: true,
-        venue_id: invite.venue_id,
-        club_name: venue.name || 'Your Poker Club',
-        club_page_slug: existingSocialPage?.slug || null,
-        profile_edit_url: '/hub/profile-edit',
-        clubs_url: '/hub/social-pages?tab=following',
-      });
+      if (existingAtVenue) {
+        const existingSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
+        return res.status(200).json(buildClaimResponse({
+          venueId: invite.venue_id,
+          clubName: venueName,
+          socialPage: existingSocialPage,
+        }));
+      }
     }
 
     // Atomically mark invite claimed first so two concurrent accounts cannot both win.
-    {
+    if (!alreadyClaimedBySelf) {
       const nowIso = new Date().toISOString();
       const { data: claimedRow, error: claimErr } = await supabase
         .from('commander_member_invites')
@@ -238,29 +352,41 @@ export default async function handler(req, res) {
           .eq('id', invite.id)
           .maybeSingle();
         if (recheckErr) throw recheckErr;
-        if (recheck?.claimed_by_user_id !== user.id) {
+        if (String(recheck?.claimed_by_user_id || '') !== String(user.id)) {
           return res.status(409).json({
             ok: false,
             status: 'claimed',
             error: 'This invite has already been claimed by another account',
           });
         }
+        // Same-user concurrent race: another in-flight request by this user won
+        // the atomic claim; treat cleanly as idempotent self-reclaim.
+        const racedSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
+        return res.status(200).json(buildClaimResponse({
+          venueId: invite.venue_id,
+          clubName: venueName,
+          socialPage: racedSocialPage,
+        }));
       }
     }
 
     // Link commander_members.user_id only when currently null and no other row
     // at this venue already points to this user (honors uq_commander_members_venue_user_id).
     if (!member.user_id) {
-      const { data: existingAtVenue, error: existingErr } = await supabase
-        .from('commander_members')
-        .select('id')
-        .eq('venue_id', invite.venue_id)
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (existingErr) {
-        console.warn('[commander-invite/claim] existing venue member lookup warning:', existingErr.message);
-      } else if (!existingAtVenue) {
+      if (!existingAtVenueChecked) {
+        const lookup = await supabase
+          .from('commander_members')
+          .select('id')
+          .eq('venue_id', invite.venue_id)
+          .eq('user_id', user.id)
+          .maybeSingle();
+        existingAtVenue = lookup.data;
+        existingAtVenueErr = lookup.error;
+        if (existingAtVenueErr) {
+          console.warn('[commander-invite/claim] existing venue member lookup warning:', existingAtVenueErr.message);
+        }
+      }
+      if (!existingAtVenueErr && !existingAtVenue) {
         const { error: linkErr } = await supabase
           .from('commander_members')
           .update({ user_id: user.id })
@@ -273,7 +399,7 @@ export default async function handler(req, res) {
     }
 
     // Auto-connect the club to the user's Smarter.Poker account (idempotent upserts).
-    const [{ error: cvfErr }, { error: pfErr }] = await Promise.all([
+    const [{ error: cvfErr }, { error: pfErr }, { error: pnmFavErr }] = await Promise.all([
       supabase
         .from('commander_venue_followers')
         .upsert(
@@ -286,6 +412,17 @@ export default async function handler(req, res) {
           { user_id: user.id, page_type: 'venue', page_id: venueIdStr },
           { onConflict: 'user_id,page_type,page_id', ignoreDuplicates: true }
         ),
+      supabase
+        .from('poker_near_me_favorites')
+        .upsert(
+          {
+            user_id: user.id,
+            venue_id: venueIdStr,
+            venue_name: venueName,
+            venue_type: 'poker_club',
+          },
+          { onConflict: 'user_id,venue_id', ignoreDuplicates: true }
+        ),
     ]);
 
     if (cvfErr && cvfErr.code !== '23505') {
@@ -294,9 +431,12 @@ export default async function handler(req, res) {
     if (pfErr && pfErr.code !== '23505') {
       console.warn('[commander-invite/claim] page_followers upsert warning:', pfErr.message);
     }
+    if (pnmFavErr && pnmFavErr.code !== '23505') {
+      console.warn('[commander-invite/claim] poker_near_me_favorites upsert warning:', pnmFavErr.message);
+    }
 
     // Look up linked social_pages row and auto-follow (never overwrite 'rejected').
-    const socialPage = await findLinkedSocialPage();
+    const socialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
 
     if (socialPage?.id) {
       const { data: existingSpf, error: existingSpfErr } = await supabase
@@ -358,14 +498,11 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(200).json({
-      ok: true,
-      venue_id: invite.venue_id,
-      club_name: venue.name || 'Your Poker Club',
-      club_page_slug: socialPage?.slug || null,
-      profile_edit_url: '/hub/profile-edit',
-      clubs_url: '/hub/social-pages?tab=following',
-    });
+    return res.status(200).json(buildClaimResponse({
+      venueId: invite.venue_id,
+      clubName: venueName,
+      socialPage,
+    }));
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     try {

@@ -1,5 +1,5 @@
 import { getProfileJwt, compressImage } from './utils';
-import { getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
+import { ensureAuthReady, getAccessToken, getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { MAX_UPLOAD_SIZE, DISPLAY_NAME_MAX_LENGTH } from './constants';
 import { busEmit } from '../../../src/engine/EventBus';
 import { broadcastSync } from '../../../src/lib/broadcastSync';
@@ -16,7 +16,7 @@ export function useProfileHandlers({
 
 const fetchUser = async () => {
             try {
-                const authUser = getAuthUser();
+                const authUser = (typeof ensureAuthReady === 'function' ? await ensureAuthReady(supabase) : null) || getAuthUser();
 
                 if (authUser) {
                     setUser(authUser);
@@ -25,8 +25,8 @@ const fetchUser = async () => {
                         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
                         const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-                        // Use user JWT for profile read (respects RLS) — fallback to anon key
-                        const loadToken = getProfileJwt();
+                        // Use user JWT for profile read (respects RLS) - fallback to anon key
+                        const loadToken = (typeof getFreshAccessToken === 'function' ? await getFreshAccessToken() : null) || getProfileJwt();
 
                         // Profile read uses the get_my_full_profile() RPC because
                         // direct table SELECT of phone/email is blocked at column

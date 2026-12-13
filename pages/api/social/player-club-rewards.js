@@ -46,6 +46,11 @@ export default async function handler(req, res) {
       'id, venue_id, membership_tier, membership_status, comp_balance, comp_lifetime_earned, total_hours_played, total_visits, time_balance_minutes, qr_code';
 
     const queries = [];
+    {
+      let q = supabase.from('commander_members').select(memberSelect).eq('user_id', authUser.id).limit(25);
+      if (venueId) q = q.eq('venue_id', venueId);
+      queries.push(q.then((r) => r.data || []).catch(() => []));
+    }
     if (userEmail) {
       let q = supabase.from('commander_members').select(memberSelect).ilike('email', userEmail).limit(25);
       if (venueId) q = q.eq('venue_id', venueId);

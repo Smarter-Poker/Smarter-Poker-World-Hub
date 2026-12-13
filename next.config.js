@@ -1655,6 +1655,16 @@ const nextConfig = {
           },
         ],
       },
+      // Club Commander member invite links carry private tokens and must never be indexed.
+      {
+        source: '/club-invite/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
       // [AEO Phases 35 & 48] Explicit AI Snippet & Content-Negotiation Headers
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
