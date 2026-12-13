@@ -5,6 +5,7 @@
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { invalidateFeedCache } from './feed';
 import { invalidateUnreadCache } from './unread-count';
@@ -25,6 +26,7 @@ function getSupabase() {
 
 export default async function handler(req, res) {
     try {
+        if (!applyRateLimit(req, res, LIMITS.write)) return;
         if (req.method !== 'POST' && req.method !== 'DELETE') {
             return res.status(405).json({ error: 'Method not allowed' });
         }
@@ -39,8 +41,8 @@ export default async function handler(req, res) {
 
         // Support both single id and array of ids
         const { id, ids } = req.body || {};
-        // [Audit#8] filter falsy/empty values — empty string "" has length=1 and bypasses check
-        const rawIds = ids || (id ? [id] : []);
+        // [Audit#8] filter falsy/empty values and guard non-array `ids` so bad input returns 400 not 500
+        const rawIds = Array.isArray(ids) ? ids : (id ? [id] : []);
         // AUDIT-FIX: add UUID regex validation (mark-read.js standard). Non-UUID strings
         // silently returned { deleted: 0, success: true } masking the error to the client.
         const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

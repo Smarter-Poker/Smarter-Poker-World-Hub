@@ -33,11 +33,11 @@ export default async function handler(req, res) {
     try {
       const { notificationId, ids } = req.body || {};
 
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       let updatedCount = 0;
 
       if (ids && Array.isArray(ids) && ids.length > 0) {
         // BUG-32 FIX: Batch mark specific IDs as read (sent by social-media dropdown).
-        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const safeIds = ids.filter(id => typeof id === 'string' && uuidRe.test(id)).slice(0, 200);
         if (safeIds.length === 0) {
           return res.status(400).json({ success: false, error: 'Invalid notification IDs' });
@@ -55,6 +55,9 @@ export default async function handler(req, res) {
           return res.status(404).json({ success: false, updated: 0, error: 'Notifications could not be marked read' });
         }
       } else if (notificationId) {
+        if (typeof notificationId !== 'string' || !uuidRe.test(notificationId)) {
+          return res.status(400).json({ success: false, error: 'Invalid notification ID' });
+        }
         // AUDIT-FIX: capture { data, error } on single-ID update — refuse silent 0-row updates
         const { data: singleRows, error: singleErr } = await callerSupabase(req)
           .from('notifications')
@@ -68,12 +71,14 @@ export default async function handler(req, res) {
           return res.status(404).json({ success: false, updated: 0, error: 'Notification could not be marked read' });
         }
       } else {
-        // AUDIT-FIX: capture { data, error } on mark-all update and verify 0 visible unread remain
+        // AUDIT-FIX: capture { data, error } on mark-all update and verify 0 visible unread remain.
+        // Scope mark-all to feed-visible types so hidden messenger/chat rows are not altered.
         const callerDb = callerSupabase(req);
         const { data: allRows, error: allErr } = await callerDb
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('user_id', user.id)
+          .or(FEED_VISIBLE_TYPE_OR_FILTER)
           .or('read.eq.false,read.is.null,is_read.eq.false,is_read.is.null')
           .select('id');
         if (allErr) throw new Error('[mark-read] mark-all update failed: ' + allErr.message);

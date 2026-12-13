@@ -124,13 +124,38 @@ export default function PlayerNotificationsPage() {
   // Realtime listener - live updates for notifications/index.js
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`notifications:${user?.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'commander_notifications' }, () => {
-        refreshNotifications();
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    let ch = null;
+    let cancelled = false;
+    const start = async () => {
+      try {
+        const token = getAccessToken();
+        if (token && typeof supabase.realtime?.setAuth === 'function') {
+          await supabase.realtime.setAuth(token);
+        }
+      } catch (_) { /* continue best-effort */ }
+      if (cancelled) return;
+      const suffix = Math.random().toString(36).slice(2, 8);
+      ch = supabase
+        .channel(`commander-notifications:${user.id}:${suffix}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'commander_notifications',
+            filter: `player_id=eq.${user.id}`,
+          },
+          () => {
+            refreshNotifications();
+          }
+        )
+        .subscribe();
+    };
+    void start();
+    return () => {
+      cancelled = true;
+      if (ch) supabase.removeChannel(ch);
+    };
   }, [user?.id, refreshNotifications]);
 
   async function handleMarkRead(notification) {

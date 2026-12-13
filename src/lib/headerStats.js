@@ -117,7 +117,7 @@ export function getHeaderStats(options = {}) {
             if (inflight === pending) {
                 inflight = null;
                 inflightForced = false;
-                if (cacheOwner === requestedFor) {
+                if (cacheOwner === requestedFor && result && result.success !== false && !result.error) {
                     cached = result;
                     cachedAt = Date.now();
                 }

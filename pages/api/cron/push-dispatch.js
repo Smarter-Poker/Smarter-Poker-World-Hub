@@ -383,6 +383,9 @@ async function handler(req, res) {
             }
             if (!gate.allowed) { suppress(row, gate.reason); continue; }
 
+            if (needsDailyCount(entry, row.event)) {
+                capCounts.set(row.recipient_user_id, (capCounts.get(row.recipient_user_id) || 0) + 1);
+            }
             deliverable.push(row);
         }
 
@@ -480,6 +483,10 @@ async function handler(req, res) {
         let ranOutOfTime = false;
 
         for (const row of deliverable) {
+            // Folded into a digest carrier above; check BEFORE timeout so an
+            // over-budget run never resurrects absorbed rows as individual pushes.
+            if (absorbed.has(row.id)) continue;
+
             // Stop cleanly before the platform kills us. Remaining rows are
             // still `processing`; requeue_stuck_push_outbox reclaims them.
             if (Date.now() - startedAt > TIME_BUDGET_MS) {
@@ -494,7 +501,8 @@ async function handler(req, res) {
                 // attempted. Without the decrement a row unlucky enough to sit at
                 // the tail of five consecutive over-budget runs reaches
                 // attempts = MAX_ATTEMPTS and is failed permanently having never
-                // been sent once.
+                // been sent once. Guard `.eq('status', 'processing')` so an already
+                // settled or digested row can never be overwritten back to pending.
                 await supabase.from('push_outbox')
                     .update({
                         status: 'pending',
@@ -502,13 +510,11 @@ async function handler(req, res) {
                         attempts: Math.max(0, (row.attempts || 1) - 1),
                         failure_reason: 'time_budget_exhausted',
                     })
-                    .eq('id', row.id);
+                    .eq('id', row.id)
+                    .eq('status', 'processing');
                 stats.skipped += 1;
                 continue;
             }
-
-            // Folded into a digest carrier above; already accounted for.
-            if (absorbed.has(row.id)) continue;
 
             if (isAccountingPush(row)) {
                 const outcome = await deliverAccountingPush(supabase, row);
@@ -537,7 +543,7 @@ async function handler(req, res) {
                 // the row for retry on the next tick instead.
                 console.warn('[push-dispatch] subscription lookup failed:', subsErr.message);
                 const { error: requeueErr } = await supabase.from('push_outbox')
-                    .update({ status: 'pending', failure_reason: `sub_lookup:${String(subsErr.message || 'error').slice(0, 200)}` })
+                    .update({ status: 'pending', claimed_at: null, failure_reason: `sub_lookup:${String(subsErr.message || 'error').slice(0, 200)}` })
                     .eq('id', row.id);
                 if (requeueErr) console.warn('[push-dispatch] requeue write failed:', requeueErr.message);
                 stats.failed += 1;
@@ -667,7 +673,7 @@ async function handler(req, res) {
                 // incremented inside claim_push_outbox_batch().
                 stats.failed += 1;
                 const { error: pendingErr } = await supabase.from('push_outbox')
-                    .update({ status: 'pending', failure_reason: String(lastError || 'retry').slice(0, 300) })
+                    .update({ status: 'pending', claimed_at: null, failure_reason: String(lastError || 'retry').slice(0, 300) })
                     .eq('id', row.id);
                 if (pendingErr) console.warn('[push-dispatch] pending-status write failed:', pendingErr.message);
             }

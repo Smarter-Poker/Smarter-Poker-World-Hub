@@ -176,6 +176,7 @@ function videoPostExplicitlyRevoked(post) {
 }
 
 import { createLatestRequestGuard } from '../../../src/lib/latestRequestGuard.mjs';
+import { isVisibleNotification } from '../../../src/lib/notificationVisibility.mjs';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
@@ -4673,6 +4674,7 @@ function SocialMediaPage() {
           },
           async (payload) => {
             const n = payload.new;
+            if (!n || !isVisibleNotification(n, user.id)) return;
             // Enrich with actor profile
             let actorProfile = null;
             const actorId =
@@ -4681,7 +4683,7 @@ function SocialMediaPage() {
               try {
                 const { data: prof } = await supabase
                   .from('profiles')
-                  .select('id, username, avatar_url')
+                  .select('id, username, display_name, avatar_url')
                   .eq('id', actorId)
                   .maybeSingle();
                 actorProfile = prof;
@@ -4691,12 +4693,15 @@ function SocialMediaPage() {
             }
             if (cancelled) return;
             const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
+            const normalizedRead = n.read === true || n.is_read === true;
             setNotifications((prev) => {
               // Deduplicate — skip if this notification ID is already in the list
               if (prev.some((existing) => existing.id === n.id)) return prev;
               return [
                 {
                   ...n,
+                  read: normalizedRead,
+                  is_read: normalizedRead,
                   actor_avatar_url: actorProfile?.avatar_url || n.data?.actor_avatar || null,
                   actor_name: actorProfile?.username || actorProfile?.display_name || displayName,
                   actor_username: actorProfile?.username || null,
@@ -4717,12 +4722,29 @@ function SocialMediaPage() {
           (payload) => {
             const updated = payload.new;
             if (!updated?.id) return;
+            if (!isVisibleNotification(updated, user.id)) {
+              setNotifications((prev) => prev.filter((item) => item.id !== updated.id));
+              return;
+            }
             const isReadNow = updated.read === true || updated.is_read === true;
             setNotifications((prev) =>
               prev.map((item) =>
                 item.id === updated.id ? { ...item, read: isReadNow, is_read: isReadNow } : item
               )
             );
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            if (!payload.old?.id) return;
+            setNotifications((prev) => prev.filter((item) => item.id !== payload.old.id));
           }
         )
         .subscribe();
@@ -4998,9 +5020,10 @@ function SocialMediaPage() {
                   return;
                 }
                 if (notifs && notifs.length > 0) {
+                  const visibleNotifs = notifs.filter((n) => isVisibleNotification(n, authUser.id));
                   const actorIds = [
                     ...new Set(
-                      notifs
+                      visibleNotifs
                         .map(
                           (n) =>
                             n.data?.commenter_id ||
@@ -5028,7 +5051,7 @@ function SocialMediaPage() {
                     profileById[p.id] = p;
                   });
 
-                  const enrichedNotifs = notifs.map((n) => {
+                  const enrichedNotifs = visibleNotifs.map((n) => {
                     const actorId =
                       n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
                     const profile = actorId ? profileById[actorId] : null;
@@ -5037,8 +5060,11 @@ function SocialMediaPage() {
                       n.data?.sender_name ||
                       n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
                       n.title;
+                    const normalizedRead = n.read === true || n.is_read === true;
                     return {
                       ...n,
+                      read: normalizedRead,
+                      is_read: normalizedRead,
                       actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
                       actor_name: profile?.username || profile?.display_name || dispName,
                       actor_username: profile?.username || null,
@@ -5292,7 +5318,8 @@ function SocialMediaPage() {
           console.warn('[Social] Notification refresh error:', error);
           return;
         }
-        if (!notifs || notifs.length === 0) {
+        const visibleNotifs = (notifs || []).filter((n) => isVisibleNotification(n, user.id));
+        if (visibleNotifs.length === 0) {
           setNotifications([]);
           return;
         }
@@ -5300,7 +5327,7 @@ function SocialMediaPage() {
         // Enrich with actor profiles
         const actorIds = [
           ...new Set(
-            notifs
+            visibleNotifs
               .map(
                 (n) => n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id
               )
@@ -5311,14 +5338,14 @@ function SocialMediaPage() {
         if (actorIds.length > 0) {
           const { data: profiles } = await supabase
             .from('profiles')
-            .select('id, username, avatar_url')
+            .select('id, username, display_name, avatar_url')
             // in-list: bounded by the .limit(50) notification read above
             .in('id', actorIds);
           (profiles || []).forEach((p) => {
             profileById[p.id] = p;
           });
         }
-        const enriched = notifs.map((n) => {
+        const enriched = visibleNotifs.map((n) => {
           const actorId =
             n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
           const profile = actorId ? profileById[actorId] : null;
@@ -5327,8 +5354,11 @@ function SocialMediaPage() {
             n.data?.sender_name ||
             n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
             n.title;
+          const normalizedRead = n.read === true || n.is_read === true;
           return {
             ...n,
+            read: normalizedRead,
+            is_read: normalizedRead,
             actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
             actor_name: profile?.username || profile?.display_name || displayName,
             actor_username: profile?.username || null,
@@ -5351,7 +5381,7 @@ function SocialMediaPage() {
       return;
     }
     if (!user || notifications.length === 0) return;
-    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+    const unreadIds = notifications.filter((n) => !(n.read || n.is_read)).map((n) => n.id);
     if (unreadIds.length === 0) return; // Nothing to mark — skip entirely
     if (markReadFiredRef.current) return; // Already fired this open cycle
     markReadFiredRef.current = true;
@@ -6778,7 +6808,7 @@ function SocialMediaPage() {
                   </Link>
                 </div>
                 {(() => {
-                  const unread = notifications.filter((n) => !n.read).length;
+                  const unread = notifications.filter((n) => !(n.read || n.is_read)).length;
                   if (!unread || isClubMode) return null; // Notifications are for personal right now
                   return (
                     <div
@@ -7461,6 +7491,9 @@ function SocialMediaPage() {
                 try {
                   localStorage.removeItem('sp-notif-count');
                 } catch (_) {}
+                try {
+                  localStorage.removeItem('sp-notif-cache');
+                } catch (_) {}
                 window.top.location.href = '/';
               });
             }}
@@ -7802,15 +7835,24 @@ function SocialMediaPage() {
                         </button>
                       );
                     })()}
-                    {notifications.some((n) => !n.read) && (
+                    {notifications.some((n) => !(n.read || n.is_read)) && (
                       <button
+                        type="button"
                         onClick={async () => {
                           const unreadIds = notifications.filter((n) => !(n.read || n.is_read)).map((n) => n.id);
                           if (unreadIds.length === 0) return;
                           try {
-                            await persistMarkAllNotificationsRead(getAccessToken());
+                            const token = getAccessToken();
+                            if (!token) {
+                              toast.error('Sign In Again To Mark Notifications Read');
+                              return;
+                            }
+                            await persistMarkAllNotificationsRead(token);
                             setNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
-                            try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
+                            try {
+                              localStorage.setItem('sp-notif-count', '0');
+                              localStorage.removeItem('sp-notif-cache');
+                            } catch (_) {}
                             broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID });
                             eventBus.emit(
                               EventType.NOTIFICATIONS_READ,
@@ -7837,6 +7879,8 @@ function SocialMediaPage() {
                       </button>
                     )}
                     <button
+                      type="button"
+                      aria-label="Close Notifications"
                       onClick={() => setShowNotifications(false)}
                       style={{
                         background: C.bg,
@@ -8059,7 +8103,13 @@ function SocialMediaPage() {
                               // renderers, five answers" split that made taps
                               // silently fail in the first place.
                               const target = resolveNotificationRoute(n);
-                              if (target) router.push(target);
+                              if (target) {
+                                if (target.startsWith('http://') || target.startsWith('https://')) {
+                                  window.open(target, '_blank', 'noopener,noreferrer');
+                                } else {
+                                  router.push(target);
+                                }
+                              }
                             }
                           }}
                           style={{
@@ -8068,16 +8118,16 @@ function SocialMediaPage() {
                             gap: 14,
                             alignItems: 'flex-start',
                             cursor: 'pointer',
-                            background: n.read ? 'transparent' : 'rgba(24, 119, 242, 0.06)',
+                            background: (n.read || n.is_read) ? 'transparent' : 'rgba(24, 119, 242, 0.06)',
                             transition: 'background 0.15s',
                           }}
                           onMouseEnter={(e) =>
-                            (e.currentTarget.style.background = n.read
+                            (e.currentTarget.style.background = (n.read || n.is_read)
                               ? 'rgba(0,0,0,0.03)'
                               : 'rgba(24,119,242,0.1)')
                           }
                           onMouseLeave={(e) =>
-                            (e.currentTarget.style.background = n.read
+                            (e.currentTarget.style.background = (n.read || n.is_read)
                               ? 'transparent'
                               : 'rgba(24,119,242,0.06)')
                           }
@@ -8087,6 +8137,7 @@ function SocialMediaPage() {
                               src={
                                 n.actor_avatar_url || n.data?.actor_avatar || '/default-avatar.png'
                               }
+                              alt={n.actor_name || n.data?.actor_name || 'Notification avatar'}
                               style={{
                                 width: 56,
                                 height: 56,
@@ -8124,9 +8175,9 @@ function SocialMediaPage() {
                             <div
                               style={{
                                 fontSize: 12,
-                                color: n.read ? C.textSec : C.blue,
+                                color: (n.read || n.is_read) ? C.textSec : C.blue,
                                 marginTop: 4,
-                                fontWeight: n.read ? 400 : 600,
+                                fontWeight: (n.read || n.is_read) ? 400 : 600,
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: 8,
@@ -8172,7 +8223,7 @@ function SocialMediaPage() {
                                 ⋯
                               </button>
                             )}
-                            {!n.read && (
+                            {!(n.read || n.is_read) && (
                               <div
                                 style={{
                                   width: 12,

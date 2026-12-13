@@ -266,7 +266,7 @@ export function notifyNewMessage(supabase, recipientId, senderName, preview, con
         type: 'new_message',
         title: `Message from ${senderName}`,
         body: preview,
-        url: conversationId ? `/hub/messenger?c=${conversationId}` : '/hub/messenger',
+        url: conversationId ? `/hub/messenger?conversation=${encodeURIComponent(conversationId)}` : '/hub/messenger',
         tag: conversationId ? `msg-${conversationId}` : 'msg',
         // The sender's avatar, not the app logo. On a lock screen the face is
         // what tells you whether this is worth opening; "Smarter Poker" on every

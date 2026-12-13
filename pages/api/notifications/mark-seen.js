@@ -22,6 +22,7 @@ export default async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.write)) return;
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+    res.setHeader('Cache-Control', 'private, no-store');
 
     // PERF-FIX: Local HMAC JWT validation — eliminates ~1.5s GoTrue network round-trip
     const { user } = await getServerUserWithFallback(req, getSupabase());
@@ -30,42 +31,56 @@ export default async function handler(req, res) {
 
     try {
       const { notificationId, ids } = req.body || {};
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      let updatedCount = 0;
 
       if (ids && Array.isArray(ids) && ids.length > 0) {
-        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const safeIds = ids.filter(id => typeof id === 'string' && uuidRe.test(id)).slice(0, 200);
-        if (safeIds.length > 0) {
-          // AUDIT-FIX: capture { error } — Supabase SDK never throws on query errors
-          const { error: batchErr } = await callerSupabase(req)
-            .from('notifications')
-            .update({ read: true, is_read: true })
-            .in('id', safeIds)
-            .eq('user_id', user.id);
-          if (batchErr) throw new Error('[mark-seen] batch update failed: ' + batchErr.message);
+        if (safeIds.length === 0) {
+          return res.status(400).json({ success: false, error: 'Invalid notification IDs' });
+        }
+        const { data: batchRows, error: batchErr } = await callerSupabase(req)
+          .from('notifications')
+          .update({ read: true, is_read: true })
+          .in('id', safeIds)
+          .eq('user_id', user.id)
+          .select('id');
+        if (batchErr) throw new Error('[mark-seen] batch update failed: ' + batchErr.message);
+        updatedCount = batchRows?.length ?? 0;
+        if (updatedCount === 0) {
+          return res.status(404).json({ success: false, updated: 0, error: 'Notifications could not be marked seen' });
         }
       } else if (notificationId) {
-        // AUDIT-FIX: capture { error } on single-ID update
-        const { error: singleErr } = await callerSupabase(req)
+        if (typeof notificationId !== 'string' || !uuidRe.test(notificationId)) {
+          return res.status(400).json({ success: false, error: 'Invalid notification ID' });
+        }
+        const { data: singleRows, error: singleErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('id', notificationId)
-          .eq('user_id', user.id);
+          .eq('user_id', user.id)
+          .select('id');
         if (singleErr) throw new Error('[mark-seen] single update failed: ' + singleErr.message);
+        updatedCount = singleRows?.length ?? 0;
+        if (updatedCount === 0) {
+          return res.status(404).json({ success: false, updated: 0, error: 'Notification could not be marked seen' });
+        }
       } else {
-        // AUDIT-FIX: capture { error } on mark-all update
-        const { error: allErr } = await callerSupabase(req)
+        const { data: allRows, error: allErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('user_id', user.id)
-          .or('read.eq.false,read.is.null,is_read.eq.false,is_read.is.null');
+          .or('read.eq.false,read.is.null,is_read.eq.false,is_read.is.null')
+          .select('id');
         if (allErr) throw new Error('[mark-seen] mark-all update failed: ' + allErr.message);
+        updatedCount = allRows?.length ?? 0;
       }
 
       // Invalidate server-side feed cache so next fetch reflects updated read state
       invalidateFeedCache(user.id);
       invalidateUnreadCache(user.id);
 
-      return res.json({ success: true });
+      return res.json({ success: true, updated: updatedCount });
 
     } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;

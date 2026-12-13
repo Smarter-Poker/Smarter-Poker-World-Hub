@@ -230,3 +230,151 @@ test('root-cause hardening: all notification readers share callerSupabase RLS bo
     assert.match(social, /receipt\?\.success !== true/);
     assert.match(social, /markReadFiredRef\.current = false;[\s\S]*?toast\.error\('Could Not Mark Notifications Read\. Please Try Again\.'\)/);
 });
+
+
+test('mega-hardening: push-dispatch prevents digest resurrection, enforces per-batch daily cap, and clears claimed_at', () => {
+    const dispatch = read('pages/api/cron/push-dispatch.js');
+    const absorbedIdx = dispatch.indexOf('if (absorbed.has(row.id)) continue;');
+    const budgetIdx = dispatch.indexOf('if (Date.now() - startedAt > TIME_BUDGET_MS)');
+    assert.ok(absorbedIdx > -1 && budgetIdx > -1 && absorbedIdx < budgetIdx, 'absorbed check must precede TIME_BUDGET_MS requeue');
+    assert.match(dispatch, /\.eq\('status', 'processing'\)/, 'timeout requeue must scope to processing rows only');
+    assert.match(dispatch, /capCounts\.set\(row\.recipient_user_id,\s*\(capCounts\.get\(row\.recipient_user_id\) \|\| 0\) \+ 1\)/, 'batch eligibility pre-pass must increment capCounts per eligible non-urgent row');
+    assert.match(dispatch, /claimed_at:\s*null/, 'retry requeues must clear claimed_at');
+
+    const gate = read('src/lib/push/push-gate.js');
+    assert.match(gate, /typeof query\.range === 'function'[\s\S]*?page \* pageSize/, 'countSentTodayBatch must paginate beyond PostgREST 1,000-row limit');
+});
+
+
+test('mega-hardening: push-prefs daily_challenge legacy gating and live API/SQL aliases + ledger_only client visibility', async () => {
+    const { isVisibleNotification } = await import('../src/lib/notificationVisibility.mjs');
+    const { LEGACY_PREF_COLUMN, LEGACY_PREF_COLUMNS, legacyPrefAllowed, eventToTypeKey } = await import('../src/lib/push/push-prefs.js');
+
+    assert.equal(LEGACY_PREF_COLUMN.daily_challenge, 'daily_mission_reminders');
+    assert.ok(LEGACY_PREF_COLUMNS.includes('daily_challenges'));
+    assert.equal(legacyPrefAllowed({ daily_mission_reminders: true, daily_challenges: false }, 'daily_challenge'), false);
+    for (const [ev, expected] of [
+        ['page_like', 'like'],
+        ['post_like', 'like'],
+        ['page_comment', 'comment'],
+        ['post_comment', 'comment'],
+        ['reply', 'comment'],
+        ['page_mention', 'mention'],
+        ['tag', 'mention'],
+        ['follow_request', 'new_follow'],
+        ['club_member_left', 'club_announcement'],
+        ['club_security', 'system'],
+        ['ticket_cancelled', 'bonus'],
+        ['diamond_spin_owner_credit', 'cashier'],
+    ]) {
+        assert.equal(eventToTypeKey(ev), expected, `${ev} must map to ${expected}`);
+    }
+
+    assert.equal(isVisibleNotification({ type: 'cashier', data: { _push: 'ledger_only' } }, 'user-1'), false);
+    assert.equal(isVisibleNotification({ type: 'diamond_spin_settlement', data: { _push: 'ledger_only' } }, 'user-1'), true);
+});
+
+
+test('mega-hardening: API validation, atomicity, cache safety, and zero double-push', () => {
+    const feed = read('pages/api/notifications/feed.js');
+    assert.match(feed, /if \(n\.type === 'home_group_friend_joined' && n\.data\?\.group_id\)/, 'must not overwrite home_group_announcement messages');
+    assert.doesNotMatch(feed, /const _feedCache = new Map/, 'must not keep cross-lambda stale _feedCache');
+    assert.match(feed, /res\.setHeader\('Cache-Control', 'private, no-store'\)/);
+
+    const list = read('pages/api/notifications/list.js');
+    assert.match(list, /'share', 'tag', 'hand_reaction'/);
+    assert.match(list, /type\.is\.null,type\.not\.in\.\(/, 'blocked filter must keep type IS NULL rows');
+    assert.match(list, /read: n\.read === true \|\| n\.is_read === true/);
+    assert.match(list, /Cache-Control', 'private, no-store'/);
+
+    const markRead = read('pages/api/notifications/mark-read.js');
+    assert.match(markRead, /if \(typeof notificationId !== 'string' \|\| !uuidRe\.test\(notificationId\)\)[\s\S]*?status\(400\)/);
+    assert.match(markRead, /\.or\(FEED_VISIBLE_TYPE_OR_FILTER\)[\s\S]*?\.or\('read\.eq\.false,read\.is\.null,is_read\.eq\.false,is_read\.is\.null'\)/);
+
+    const deleteApi = read('pages/api/notifications/delete.js');
+    assert.match(deleteApi, /applyRateLimit\(req, res, LIMITS\.write\)/);
+    assert.match(deleteApi, /Array\.isArray\(ids\) \? ids/);
+
+    const markSeen = read('pages/api/notifications/mark-seen.js');
+    assert.match(markSeen, /Cache-Control', 'private, no-store'/);
+    assert.match(markSeen, /\.select\('id'\)/);
+    assert.match(markSeen, /status\(404\)/);
+
+    const follow = read('pages/api/notifications/follow.js');
+    assert.match(follow, /applyRateLimit\(req, res, LIMITS\.write\)/);
+    assert.match(follow, /from\('social_follows'\)/);
+    assert.match(follow, /encodeURIComponent/);
+
+    const liveNotify = read('pages/api/notifications/live-notify.js');
+    assert.match(liveNotify, /failedChunks > 0[\s\S]*?status\(503\)/);
+
+    const pushTypes = read('pages/api/notifications/push-types.js');
+    const validateIdx = pushTypes.indexOf('quiet_hours_start');
+    const rpcIdx = pushTypes.indexOf("rpc('set_push_type_pref'");
+    assert.ok(validateIdx > -1 && rpcIdx > -1 && validateIdx < rpcIdx, 'push-types must validate fields before mutating via RPC');
+    assert.match(pushTypes, /LEGACY_PREF_COLUMN\[k\]/, 'push-types must sync legacy column when re-enabling');
+
+    const poker = read('pages/api/poker/notifications.js');
+    assert.match(poker, /\.upsert\(inserts, \{ onConflict: 'notification_id,user_id', ignoreDuplicates: true \}\)/);
+    assert.match(poker, /if \(!notification_id \|\| typeof notification_id !== 'string' \|\| !uuidRe\.test\(notification_id\)\)[\s\S]*?status\(400\)/);
+
+    const unreadCount = read('pages/api/notifications/unread-count.js');
+    assert.match(unreadCount, /from\('page_notifications'\)/, 'unread-count must include followed page notifications');
+
+    const clubNotify = read('src/lib/club-arena/notify.js');
+    assert.match(clubNotify, /_push: 'inline'/, 'notifyClubMembers must suppress DB push_outbox mirror duplicate');
+
+    const leaveClub = read('pages/api/club-arena/leave-club.js');
+    assert.match(leaveClub, /if \(member\.agent_id && member\.agent_id !== club\.owner_id\)[\s\S]*?agentNotifErr/);
+    assert.match(leaveClub, /externalUserIds: pushRecipients/);
+
+    const notifyLib = read('src/lib/notify.js');
+    assert.match(notifyLib, /\/hub\/messenger\?conversation=\$\{encodeURIComponent\(conversationId\)\}/);
+
+    const messengerSvc = read('src/hooks/useMessengerService.js');
+    assert.doesNotMatch(messengerSvc, /fetch\('\/api\/notifications\/send'/);
+
+    const headerStats = read('src/lib/headerStats.js');
+    assert.match(headerStats, /cacheOwner === requestedFor && result && result\.success !== false && !result\.error/);
+});
+
+
+test('mega-hardening: UI badge sync, Escape isolation, Social Media visibility, and Settings upsert', () => {
+    const header = read('src/components/ui/UniversalHeader.js');
+    assert.match(header, /hasAuthoritativeNotifCountRef/);
+    assert.match(header, /event\?\.payload\?\.liveCountApplied === true/);
+    assert.match(header, /msg\.tabId === BROADCAST_TAB_ID/);
+
+    const overlayStore = read('src/stores/pageOverlayStore.js');
+    assert.match(overlayStore, /invalidateHeaderStats\(\)/);
+    assert.match(overlayStore, /localStorage\.removeItem\('sp-notif-cache'\)/);
+    assert.match(overlayStore, /tabId: BROADCAST_TAB_ID/);
+
+    const fullOverlay = read('src/components/ui/FullScreenPageOverlay.js');
+    assert.match(fullOverlay, /if \(e\.defaultPrevented\) return;/);
+
+    const feedUi = read('src/components/notifications/HubNotificationsFeed.jsx');
+    assert.match(feedUi, /window\.addEventListener\('keydown', onKeyDown, true\)/);
+    assert.match(feedUi, /e\.stopImmediatePropagation\(\)/);
+    assert.match(feedUi, /deleteTimersRef/);
+    assert.doesNotMatch(feedUi, /swipedId|confirmDeleteId/);
+
+    const social = read('pages/hub/social-media/index.js');
+    assert.match(social, /import \{ isVisibleNotification \} from/);
+    assert.match(social, /event: 'DELETE',[\s\S]*?table: 'notifications'/);
+    assert.match(social, /localStorage\.removeItem\('sp-notif-cache'\)/);
+
+    const settings = read('pages/hub/settings.js');
+    assert.match(settings, /from\('user_notification_preferences'\)[\s\S]*?\.upsert\(\{ user_id: user\.id, \[key\]: value \}, \{ onConflict: 'user_id' \}\)/);
+
+    const toggle = read('src/components/notifications/PushNotificationToggle.jsx');
+    assert.match(toggle, /setPrefs\(\(prev\) => \{[\s\S]*?reverted\[key\] = priorVal/);
+
+    const commanderNotif = read('pages/hub/commander/notifications/index.js');
+    assert.match(commanderNotif, /supabase\.realtime\.setAuth\(token\)/);
+    assert.match(commanderNotif, /filter: `player_id=eq\.\$\{user\.id\}`/);
+
+    const supabaseClient = read('src/lib/supabase.ts');
+    assert.match(supabaseClient, /event === 'SIGNED_OUT' \|\| !session\?\.access_token/);
+    assert.match(supabaseClient, /_supabase\.realtime\.setAuth\(null\)/);
+});

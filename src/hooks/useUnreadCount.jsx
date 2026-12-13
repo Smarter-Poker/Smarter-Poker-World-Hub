@@ -265,6 +265,8 @@ export function UnreadProvider({ children }) {
             refreshNotifications();
 
             const checkPendingWaitlistOffer = () => {
+                // Avoid burning the 5s throttle window on cold mount before auth hydrates.
+                if (typeof getAccessToken === 'function' && !getAccessToken()) return;
                 void recoverPendingWaitlistOffer({
                     supabaseClient: supabase,
                     userId,
@@ -438,12 +440,20 @@ export function UnreadProvider({ children }) {
             const onWindowFocus = () => {
                 checkPendingWaitlistOffer();
             };
+            const onNotifClearedEvent = (e) => {
+                const count = e?.detail?.count;
+                if (typeof count === 'number') {
+                    setNotificationCount(Math.max(0, count));
+                }
+                invalidateHeaderStats();
+            };
             if (typeof document !== 'undefined') {
                 document.addEventListener('visibilitychange', onVisibility);
             }
             if (typeof window !== 'undefined') {
                 window.addEventListener('focus', onWindowFocus);
                 window.addEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
+                window.addEventListener('sp:notif-cleared', onNotifClearedEvent);
                 for (const type of UNREAD_INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
             }
 
@@ -458,6 +468,7 @@ export function UnreadProvider({ children }) {
                 if (typeof window !== 'undefined') {
                     window.removeEventListener('focus', onWindowFocus);
                     window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
+                    window.removeEventListener('sp:notif-cleared', onNotifClearedEvent);
                     for (const type of UNREAD_INPUT_EVENTS) window.removeEventListener(type, onInput);
                 }
                 cleanupUnreadSync();

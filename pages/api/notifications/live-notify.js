@@ -142,12 +142,28 @@ export default async function handler(req, res) {
     }));
 
     const CHUNK = 50;
+    let insertedCount = 0;
+    let failedChunks = 0;
     for (let i = 0; i < notifications.length; i += CHUNK) {
-      const { error: err_notifications_ca7e3 } = await supabaseAdmin.from('notifications').insert(notifications.slice(i, i + CHUNK));
-      if (err_notifications_ca7e3) console.warn('[Supabase] Silent mutation failed in notifications:', err_notifications_ca7e3.message);
+      const slice = notifications.slice(i, i + CHUNK);
+      const { error: err_notifications_ca7e3 } = await supabaseAdmin.from('notifications').insert(slice);
+      if (err_notifications_ca7e3) {
+        failedChunks += 1;
+        console.warn('[live-notify] notification chunk insert failed:', err_notifications_ca7e3.message);
+      } else {
+        insertedCount += slice.length;
+      }
     }
 
-    return res.status(200).json({ notified: eligible.length });
+    if (failedChunks > 0) {
+      return res.status(503).json({
+        notified: insertedCount,
+        failed: notifications.length - insertedCount,
+        error: 'Some live notifications could not be saved',
+      });
+    }
+
+    return res.status(200).json({ notified: insertedCount });
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     console.warn('[live-notify] error:', err.message);

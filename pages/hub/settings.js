@@ -908,10 +908,10 @@ export default function SettingsPage() {
         setNotificationPrefs(newPrefs); // Optimistic UI
         
         if (user?.id) {
+            // Upsert so first-time users without a row never silently update 0 rows.
             const { error } = await supabase
                 .from('user_notification_preferences')
-                .update({ [key]: value })
-                .eq('user_id', user.id);
+                .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
                 
             if (error) {
                 console.warn('[Settings] Failed to save push preference:', error);

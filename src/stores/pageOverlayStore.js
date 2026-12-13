@@ -43,7 +43,7 @@
  */
 
 import { create } from 'zustand';
-import { broadcastSync } from '../lib/broadcastSync';
+import { broadcastSync, BROADCAST_TAB_ID } from '../lib/broadcastSync';
 
 /**
  * ACKNOWLEDGE THE BADGE, WHICHEVER DOOR WAS USED.
@@ -65,21 +65,31 @@ import { broadcastSync } from '../lib/broadcastSync';
  */
 async function acknowledgeNotifications(set) {
   try {
-    const [{ getAccessToken }, { persistMarkAllNotificationsRead }] = await Promise.all([
+    const [{ getAccessToken }, { persistMarkAllNotificationsRead }, { invalidateHeaderStats }] = await Promise.all([
       import('../lib/authUtils'),
       import('../lib/notificationReads.mjs'),
+      import('../lib/headerStats'),
     ]);
     const accessToken = getAccessToken();
     if (!accessToken) return;
     await persistMarkAllNotificationsRead(accessToken);
+    invalidateHeaderStats();
     try {
       localStorage.setItem('sp-notif-count', '0');
+      localStorage.removeItem('sp-notif-cache');
     } catch (_) {
       /* private browsing — ignore */
     }
     set({ notifCleared: { count: 0, at: Date.now() } });
     try {
-      broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read' });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sp:notif-cleared', { detail: { count: 0 } }));
+      }
+    } catch (_) {
+      /* non-DOM environment */
+    }
+    try {
+      broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID });
     } catch (_) {
       /* no BroadcastChannel — other tabs reconcile on their own poll */
     }

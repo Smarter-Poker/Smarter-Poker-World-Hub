@@ -48,7 +48,8 @@ export function isChatMessageNotification(row) {
 // silently start hiding a normal customer's own financial_incident-shaped
 // row if one is ever added) is never affected.
 export function isVisibleNotification(row, userId) {
-    return !!row && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !isOwnerOperationalRow(userId, row);
+    const ledgerHidden = row?.data?._push === 'ledger_only' && row?.type !== 'diamond_spin_settlement';
+    return !!row && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
 }
 
 export function notificationCache(rows, userId, now = Date.now()) {
