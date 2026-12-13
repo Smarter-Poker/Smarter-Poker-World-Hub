@@ -1,3 +1,4 @@
+import { buildComboArithmeticQuestion } from '../src/lib/training/comboArithmetic.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import {
 } from '../scripts/ci/training-catalog-release-plan.mjs';
 import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from '../scripts/ci/training-catalog-math-proof.mjs';
 import {
-  buildClockManagementDrill, buildComboCountingDrill, buildLateRegIcmDrill,
+  buildClockManagementDrill, buildLateRegIcmDrill,
   buildMultiwayPostflopDrill, buildPlo4CashMathDrill,
 } from '../src/lib/training/deterministicMathGames.mjs';
 import { formatTrainingQuestionPrompt } from '../src/lib/training/formatQuestionPrompt.mjs';
@@ -504,7 +505,7 @@ test('manual certificate inputs keep their public artifact name and stay pinned 
 
 test('full-default curriculum receipts bind the visible problem to the graded authored slot', () => {
   const families = [
-    ['adv-013', '_combo_math_v2', buildComboCountingDrill],
+    ['adv-013', '_combo_math_v3', buildComboArithmeticQuestion],
     ['cash-005', '_plo4_cash_math_v3', buildPlo4CashMathDrill],
     ['cash-016', '_multiway_math_v2', buildMultiwayPostflopDrill],
     ['mtt-022', '_clock_math_v2', buildClockManagementDrill],

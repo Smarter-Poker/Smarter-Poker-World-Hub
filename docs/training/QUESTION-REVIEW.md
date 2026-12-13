@@ -14,7 +14,13 @@ its four alternatives, the selected answer and its explanation; mechanical
 validation alone did not create an approval.
 
 Tilt Control (`psy-001`) has thirty additional [individually reviewed concepts](reviews/2026-12-13-tilt-control.json).
-Both banks teach authored exercises and arithmetic. Neither supplies solver action advice.
+Combo Counting (`adv-013`) has sixty [individually reviewed arithmetic exercises](reviews/2026-12-13-combo-counting.json).
+Each v3 prompt lists the cards to remove and the hand classes to count. The
+independent verifier enumerates unordered pairs in the remaining deck and
+checks every class, the four choices, the answer and the explanation. Run
+`node --test __tests__/training-combo-arithmetic.test.mjs` to reproduce it.
+The older v2 cache entries include unrelated betting metadata and remain
+outside this approval. None of these three banks supplies solver action advice.
 
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with

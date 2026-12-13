@@ -1,14 +1,15 @@
+import { buildComboArithmeticQuestion } from '../../src/lib/training/comboArithmetic.mjs';
 import {
   DISTINCT_MATH_CURRICULUM_SIZE, distinctMathCurriculumSuffix, distinctMathQuestionId,
 } from '../../src/lib/training/cacheContract.mjs';
 import {
-  buildClockManagementDrill, buildComboCountingDrill, buildLateRegIcmDrill,
+  buildClockManagementDrill, buildLateRegIcmDrill,
   buildMultiwayPostflopDrill, buildPlo4CashMathDrill,
 } from '../../src/lib/training/deterministicMathGames.mjs';
 import { formatTrainingQuestionPrompt } from '../../src/lib/training/formatQuestionPrompt.mjs';
 
 const defaultCurricula = new Map([
-  ['adv-013', ['nlh', buildComboCountingDrill]],
+  ['adv-013', ['nlh', buildComboArithmeticQuestion]],
   ['cash-005', ['plo4', buildPlo4CashMathDrill]],
   ['cash-016', ['nlh', buildMultiwayPostflopDrill]],
   ['mtt-022', ['nlh', buildClockManagementDrill]],

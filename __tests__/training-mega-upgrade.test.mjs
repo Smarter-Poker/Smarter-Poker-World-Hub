@@ -265,7 +265,9 @@ test('5. Wave 6 exact analytical math drills wire adv-013 Combo Counting and mtt
   const advBatch = generateCuratedPokerConceptBatch({ gameId: 'adv-013', count: 3, level: 1 });
   assert.equal(advBatch.length, 3);
   assert.match(advBatch[0].question, /exact combinations/i);
-  assert.ok(advBatch[0].scenario.exactMathMetrics);
+  assert.equal(advBatch[0].scenario.isExactArithmetic, true);
+  assert.equal(advBatch[0].scenario.exactMathMetrics, undefined);
+  assert.equal(advBatch[0].correctAnswerText, combo.correctAnswerText);
 
   const regBatch = generateCuratedPokerConceptBatch({ gameId: 'mtt-023', count: 3, level: 1 });
   assert.equal(regBatch.length, 3);

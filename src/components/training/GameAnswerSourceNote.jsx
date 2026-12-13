@@ -8,7 +8,11 @@ import { getGameAnswerSource } from '../../lib/training/gameAnswerSourceRegistry
  */
 export default function GameAnswerSourceNote({ gameId, showNote = false, align = 'center' }) {
   if (!gameId) return null;
-  const answerSource = getGameAnswerSource(gameId);
+  const answerSource = gameId === 'adv-013' ? {
+    id: 'concepts_only',
+    label: 'Exact Card Count',
+    startNote: 'Count The Remaining Two-Card Combinations In The Listed Hand Classes. Each Holding Counts Once.',
+  } : getGameAnswerSource(gameId);
   return (
     <div
       data-training-answer-source={answerSource.id}

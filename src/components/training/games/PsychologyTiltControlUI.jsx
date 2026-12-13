@@ -19,7 +19,7 @@ function recordedAmount(value) {
 const normalizeText = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
- * Mental-game concepts retain their authored context and signed choices.
+ * Mental-game and card-counting concepts retain their authored context and signed choices.
  * A Club Arena hand readout appears only for recorded hand fields; a missing
  * position, balance, pot or holding never acquires a sample value.
  */
@@ -114,6 +114,9 @@ export default function PsychologyTiltControlUI({
             }}>
                 <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-white-ink)' }}>{gameName}</span>
+                    {gameId === 'adv-013' && scenario.isExactArithmetic === true && (
+                        <span style={{ fontSize: 13, color: 'var(--sd-ice)' }}>s = Suited · o = Offsuit</span>
+                    )}
                     {tiltMeta.tiltLevel && (
                         <span data-psychology-tilt-badge="true" style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-ice)' }}>
                             {[`Pressure: ${tiltMeta.tiltLevel}`, tiltMeta.emotionalState, tiltMeta.triggerType].filter(Boolean).join(' · ')}

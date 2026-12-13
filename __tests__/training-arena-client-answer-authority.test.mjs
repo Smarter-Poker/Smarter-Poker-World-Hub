@@ -44,7 +44,12 @@ async function loadPsychologyPresentation() {
     '../../../lib/clubArenaTheme': theme,
     '../../../lib/training/questionPresentation.mjs': presentation,
   }).default;
-  return { React, act, create, Psychology, themeCalls };
+  const Router = compile('src/components/training/GameUIRouter.jsx', {
+    react: React,
+    './games/PsychologyTiltControlUI': Psychology,
+    './games/UniversalDynamicTable': () => React.createElement('div', { 'data-dynamic-table': 'true' }),
+  }).default;
+  return { React, act, create, Psychology, Router, themeCalls };
 }
 
 const standalonePsychologyQuestion = () => ({
@@ -815,4 +820,32 @@ test('catalog recovery follows the recorded street and preserves the saved openi
       }
     }
   }
+});
+
+test('Combo Counting routes to the exact card prompt, preserves shuffled IDs and reveals the breakdown only after grading', async t => {
+  const { React, act, create, Router, themeCalls } = await loadPsychologyPresentation();
+  const { buildComboArithmeticQuestion } = await import('../src/lib/training/comboArithmetic.mjs');
+  const { correctAnswer, correctAnswerText, explanation, ...question } = buildComboArithmeticQuestion(55);
+  const selected = [];
+  const props = { gameId: 'adv-013', gameName: 'Combo Counting', level: 1, questionNumber: 1,
+    totalQuestions: 20, question, onAnswer: id => selected.push(id), onNextHand() {} };
+  let tree;
+  t.after(() => { if (tree) act(() => tree.unmount()); });
+  act(() => { tree = create(React.createElement(Router, props)); });
+  const text = renderedText(tree.root);
+  assert.match(text, /You Have 8h 8d. The Board Is As 8c 7d 6s 2c/);
+  assert.ok(text.includes('{88, 77, T9s, 98s, 87s}'));
+  assert.doesNotMatch(text, /88 \(0\)|solver|GTO|\bEV\b|100BB/i);
+  const choices = tree.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  assert.equal(choices.length, 4);
+  const chosen = choices.find(button => renderedText(button).includes(correctAnswerText));
+  act(() => chosen.props.onClick());
+  assert.deepEqual(selected, [correctAnswer]);
+  act(() => tree.update(React.createElement(Router, { ...props, showFeedback: true, feedbackResult: 'correct',
+    question: { ...question, correctAnswer, selectedAnswer: correctAnswer, explanation } })));
+  assert.ok(renderedText(tree.root).includes(explanation));
+  assert.equal(tree.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'], 5);
+  assert.deepEqual(themeCalls, []);
+  act(() => tree.update(React.createElement(Router, { ...props, question: { scenario: {} } })));
+  assert.equal(tree.root.findAllByProps({ 'data-dynamic-table': 'true' }).length, 1);
 });

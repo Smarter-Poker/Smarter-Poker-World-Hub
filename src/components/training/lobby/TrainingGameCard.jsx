@@ -25,10 +25,10 @@ const TrainingGameCard = memo(function TrainingGameCard({
         : isRecommended ? 'For You' : 'Not Started';
   const StatusIcon = isLeakTarget ? Target : progress >= 100 ? Check
     : isRecommended ? Sparkles : CircleDashed;
-  const variant = selectedVariant && selectedVariant !== 'ALL'
+  const variant = game.id !== 'adv-013' && selectedVariant && selectedVariant !== 'ALL'
     ? selectedVariant.toUpperCase() : meta.variantShort;
   // Set by the lobby filter from the page's answer-source resolver.
-  const answerSourceLabel = ANSWER_SOURCE_LABELS[item.answerSource] || null;
+  const answerSourceLabel = game.id === 'adv-013' ? 'Card Removal' : ANSWER_SOURCE_LABELS[item.answerSource] || null;
   const titleId = `training-card-title-${game.id}`;
   const handleCardClick = (event) => {
     if (!available || event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
@@ -94,7 +94,7 @@ const TrainingGameCard = memo(function TrainingGameCard({
               <><span aria-hidden="true">·</span><span data-training-answer-source={item.answerSource}>{answerSourceLabel}</span></>
             )}
             {meta.stackBb != null && <><span aria-hidden="true">·</span><span>{meta.stackBb} BB</span></>}
-            {selectedVariant && selectedVariant !== 'ALL' && meta.category !== 'PSYCHOLOGY'
+            {selectedVariant && selectedVariant !== 'ALL' && meta.category !== 'PSYCHOLOGY' && game.id !== 'adv-013'
               && <><span aria-hidden="true">·</span><span>{variant}</span></>}
           </p>
           <span className={styles.cardStatus}>

@@ -28,7 +28,7 @@ export default function TrainingGamePreviewSheet({
   const game = item?.game || null;
   const meta = item?.meta || null;
   const available = canStartTrainingGame(game);
-  const supportsVariants = available && meta?.category !== 'PSYCHOLOGY';
+  const supportsVariants = available && meta?.category !== 'PSYCHOLOGY' && game?.id !== 'adv-013';
 
   useEffect(() => {
     if (!item) return;
@@ -78,7 +78,8 @@ export default function TrainingGamePreviewSheet({
             </div>
             <p className={styles.previewFocus}>{game.focus}</p>
             {!available && <p className={styles.previewSummary}>Questions Under Review. You Can Save This Game To Favorites.</p>}
-            {available && meta.preset?.summary && <p className={styles.previewSummary}>{meta.preset.summary}</p>}
+            {available && game.id === 'adv-013' && <p className={styles.previewSummary}>Remove The Visible Cards, Then Count Each Possible Two-Card Holding Once. Review The Breakdown By Hand Class After Each Answer.</p>}
+            {available && game.id !== 'adv-013' && meta.preset?.summary && <p className={styles.previewSummary}>{meta.preset.summary}</p>}
             {supportsVariants && (
               <>
                 <fieldset className={styles.filterGroup}>

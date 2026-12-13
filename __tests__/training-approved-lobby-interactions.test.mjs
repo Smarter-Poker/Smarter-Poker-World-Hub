@@ -260,6 +260,18 @@ test('under-review favorites remain visible without launch paths, including prev
   assert.equal(onStart.mock.calls[0].arguments[0], available);
 });
 
+test('Combo Counting advertises card removal and launches without stack or variant overrides', t => {
+  const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS)
+    .find(entry => entry.game.id === 'adv-013');
+  assert.equal(item.meta.stackBb, null);
+  assert.equal(item.meta.plaqueLabel, 'Card Removal');
+  const onLaunch = t.mock.fn();
+  const preview = render(t, Preview, { item, defaultVariant: 'plo5', onLaunch, onClose() {} });
+  assert.equal(preview.root.findAllByType('fieldset').length, 0);
+  act(() => button(preview, 'Play Drill').props.onClick());
+  assert.deepEqual(onLaunch.mock.calls[0].arguments, [item.game, {}]);
+});
+
 test('reviewed mental-game previews launch without hidden poker filters', t => {
   const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS)
     .find(entry => entry.game.category === 'PSYCHOLOGY' && lobbyFilters.canStartTrainingGame(entry.game));

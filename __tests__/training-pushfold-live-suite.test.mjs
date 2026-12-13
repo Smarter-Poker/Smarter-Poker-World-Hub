@@ -894,7 +894,7 @@ test('concept acknowledgments refuse changed verdicts, explanations and solver o
   assert.ok(conceptAnswerProblems(payload, null, reviewed).length > 0);
 });
 
-test('concept-only dispatch reuses the service account and selects exactly both reviewed concept tests', () => {
+test('concept-only dispatch reuses the service account and selects exactly three reviewed concept tests', () => {
   const workflow = read('.github/workflows/e2e-tests.yml');
   const config = read('playwright.training-pushfold-live.config.ts');
   const job = workflow.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
@@ -902,7 +902,7 @@ test('concept-only dispatch reuses the service account and selects exactly both 
   assert.match(job, /TRAINING_CONCEPTS_ONLY: \$\{\{ inputs\.training_concepts_only && '1' \|\| '0' \}\}/);
   assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
-  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control) concepts save one answer and advance once$/'));
+  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting) concepts save one answer and advance once$/'));
   assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
@@ -935,6 +935,7 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.ok(concept.includes('[...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId)'));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-001')"));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-003')"));
+  assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'adv-013')"));
   assert.match(concept, /toBe\(source\.correctAnswer\)/);
   assert.match(concept, /exactBinding: true/);
   assert.match(concept, /toContainText\('Question 2\/20'\)/);
@@ -957,4 +958,29 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(spec, /conceptAnswers \+= 1;[\s\S]*?return route\.continue\(\)/);
   assert.doesNotMatch(concept, /route\.fulfill|page\.request|\.rpc\(|SERVICE_ROLE|TEST_USER_PASSWORD|console\.log/);
   assert.doesNotMatch(concept, /receipt\.[\w]+\s*=\s*(?:payload|submission)\s*;|\.\.\.payload|\.\.\.submission/);
+});
+
+test('Combo Counting live guard verifies the signed prompt, exact card notation and no exposed counts', () => {
+  const { reviewed, publicQuestion, facts, submission, payload } = conceptFixture();
+  const gameId = 'adv-013';
+  const question = 'You Hold Kh Qh. The Board Is As Kd 7c. How Many Exact Combinations Remain In {AA, KK, AKs, AKo} After Removing Those Cards?';
+  const scenario = { isConceptQuestion: true, isExactArithmetic: true, description: 'Count The Unblocked Two-Card Combinations' };
+  const options = [10, 9, 8, 7].map((n, i) => ({ id: 'abcd'[i], text: n + ' Combos' }));
+  Object.assign(reviewed, { gameId, question, scenario, options });
+  Object.assign(publicQuestion, { gameId, question, scenario, options, source: 'CURATED_SCENARIO' });
+  Object.assign(facts, { gameId, scenario: scenario.description, prompt: question.replace('You Hold', 'You Have') });
+  facts.text = facts.scenario + ' ' + facts.prompt;
+  facts.actions.forEach((action, i) => { action.choiceLabel = options[i].text; });
+  const observe = () => {
+    const deals = new Map();
+    rememberPublicTrainingDeals(deals, { question: publicQuestion });
+    return deals.get(reviewed.id);
+  };
+  const deal = observe();
+  assert.deepEqual(conceptQuestionProblems(facts, deal, reviewed), []);
+  assert.deepEqual(conceptAnswerProblems(payload, { ...submission, gameId }, reviewed), []);
+  assert.ok(conceptQuestionProblems({ ...facts, prompt: facts.prompt.replace('Kh', 'Kd') }, deal, reviewed).length);
+  assert.ok(conceptDeliveryProblems({ ...deal, source: 'PSYCHOLOGY_BANK' }, reviewed, 1).length);
+  scenario.exactMathMetrics = { total: 10 };
+  assert.equal(observe().privateGradingExposed, true);
 });

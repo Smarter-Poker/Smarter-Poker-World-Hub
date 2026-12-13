@@ -60,7 +60,7 @@ const CATEGORY_META = {
     title: 'Poker Strategy',
     Icon: Atom,
     accent: '#68d8ff',
-    description: 'Range construction, equilibrium mechanics and high-resolution strategic theory.',
+    description: 'Card removal, combination counting and range construction.',
   },
 };
 
@@ -141,7 +141,7 @@ export default function CategoryPage() {
     );
   }
 
-  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY' && game.id !== 'adv-013'
     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
     : null) => {
     if (!canStartTrainingGame(game)) return;
@@ -285,7 +285,7 @@ export default function CategoryPage() {
                 basis: 'daily-warmup',
                 title: `10-Hand Warmup: ${featuredGame.name}`,
                 overrides: {
-                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY'
+                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY' && featuredGame.id !== 'adv-013'
                     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
                     : {}),
                   questionsCount: 10,

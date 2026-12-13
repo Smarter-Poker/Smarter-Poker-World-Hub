@@ -332,7 +332,7 @@ export function rememberPublicTrainingDeals(deals, payload) {
       options: (Array.isArray(question.options) ? question.options : []).map(option => ({ id: choiceText(option?.id), text: choiceText(option?.text) })),
       stackVector: (Array.isArray(scenario.stackVector) ? scenario.stackVector : []).map(({ position, stackChips, committedChips, active, allIn }) => ({ position, stackChips, committedChips, active, allIn })),
       actionHistory: (Array.isArray(scenario.actionHistory) ? scenario.actionHistory : []).map(({ position, actor, action, amount, size, amountBb, allIn }) => ({ position, actor, action, amount, size, amountBb, allIn })),
-      ...(scenario.isPsychology === true ? {
+      ...(scenario.isPsychology === true || (question.gameId === 'adv-013' && scenario.isExactArithmetic === true) ? {
         gameId: question.gameId, level: question.level,
         prompt: choiceText(question.question), description: choiceText(scenario.description),
         context: choiceText(scenario.context), scenarioAction: choiceText(scenario.action),
@@ -351,6 +351,7 @@ export function rememberPublicTrainingDeals(deals, payload) {
             || seat.stackChips != null || seat.stackBb != null),
         privateGradingExposed: ['correctAnswer', 'correctAnswerText', 'explanation', 'frequencies', 'gtoFrequencies', 'rawFrequencies', 'evData', 'actionEVs']
           .some(field => Object.hasOwn(question, field))
+          || Object.hasOwn(scenario, 'exactMathMetrics') || Object.hasOwn(question, 'solverPolicy')
           || (question.options || []).some(option => ['frequency', 'ev', 'isCorrect'].some(field => Object.hasOwn(option, field))),
       } : {}),
     });
@@ -418,8 +419,8 @@ export function trainingChoiceProblems(facts, deal) {
 export function conceptDeliveryProblems(deal, reviewed, handOrdinal) {
   const problems = [];
   if (!deal?.signedDelivery) return ['missing signed concept delivery'];
-  if (!reviewed || reviewed.id !== deal.questionId || !['psy-003', 'psy-001'].includes(reviewed.gameId)) return ['concept is not in the reviewed concept bank'];
-  if (deal.gameId !== reviewed.gameId || Number(deal.level) !== 1 || deal.source !== 'PSYCHOLOGY_BANK'
+  if (!reviewed || reviewed.id !== deal.questionId || !['psy-003', 'psy-001', 'adv-013'].includes(reviewed.gameId)) return ['concept is not in the reviewed concept bank'];
+  if (deal.gameId !== reviewed.gameId || Number(deal.level) !== 1 || deal.source !== (reviewed.gameId === 'adv-013' ? 'CURATED_SCENARIO' : 'PSYCHOLOGY_BANK')
     || deal.sourceClassification !== 'CURATED' || deal.solverEvidenceAvailable !== false) problems.push('concept delivery has the wrong game, level or authored source');
   if (deal.handOrdinal !== handOrdinal || deal.decisionOrdinal !== 1 || deal.targetHands !== 20) problems.push('concept delivery is not the expected opening hand in a twenty-question round');
   if (deal.hasHandData || deal.privateGradingExposed) problems.push('standalone concept exposed hand data or private grading');
@@ -438,9 +439,10 @@ export function conceptQuestionProblems(facts, deal, reviewed, handOrdinal = 1) 
   if (!deal?.signedDelivery || !reviewed) return problems;
   const options = Array.isArray(deal.options) ? deal.options : [];
   if (facts?.gameId !== reviewed.gameId || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone reviewed concept');
-  if (choiceText(facts?.prompt) !== deal.prompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
+  const displayedPrompt = reviewed.gameId === 'adv-013' ? deal.prompt?.replace(/^You Hold /, 'You Have ') : deal.prompt;
+  if (choiceText(facts?.prompt) !== displayedPrompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
   const text = choiceText(facts?.text);
-  for (const value of [deal.prompt, deal.description]) {
+  for (const value of [displayedPrompt, deal.description]) {
     if (!value || text.split(value).length !== 2) problems.push('the question and recorded scenario must each appear once');
   }
   if (facts?.tableCount !== 0 || facts?.cardCount !== 0 || facts?.seatCount !== 0
@@ -464,7 +466,7 @@ export function conceptAnswerProblems(payload, submission, reviewed) {
   for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
     if (!submission?.[key] || payload?.[key] !== submission[key]) problems.push(`answer acknowledgment has a different ${key}`);
   }
-  if (!['psy-003', 'psy-001'].includes(reviewed?.gameId) || submission?.gameId !== reviewed.gameId || submission?.questionId !== reviewed?.id
+  if (!['psy-003', 'psy-001', 'adv-013'].includes(reviewed?.gameId) || submission?.gameId !== reviewed.gameId || submission?.questionId !== reviewed?.id
     || submission?.sessionTargetHands !== 20 || submission?.handOrdinal !== 1 || submission?.decisionOrdinal !== 1
     || payload?.handOrdinal !== 1 || payload?.decisionOrdinal !== 1
     || submission?.countsTowardCompletion !== true || payload?.countsTowardCompletion !== true

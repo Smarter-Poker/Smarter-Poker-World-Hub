@@ -37,7 +37,7 @@ test('trainingLobbyFilter: enriches all 107 canonical games with coherent Arena-
     assert.ok(meta, `Missing meta for ${game.id}`);
     assert.ok(['DRILLS', 'LABS'].includes(meta.group));
     assert.ok(meta.difficulty >= 1 && meta.difficulty <= 5);
-    if (game.category === 'PSYCHOLOGY') assert.equal(meta.stackBb, null);
+    if (game.category === 'PSYCHOLOGY' || game.id === 'adv-013') assert.equal(meta.stackBb, null);
     else assert.equal(meta.stackBb, meta.preset.stackDepthBb);
     assert.ok(meta.plaqueLabel.length >= 3);
     assert.ok(meta.styleLabel.length >= 3);
