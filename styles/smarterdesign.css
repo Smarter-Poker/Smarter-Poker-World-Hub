@@ -370,3 +370,42 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
     background: var(--sd-cobalt) !important;
   }
 }
+
+/* ── Shared Light Mode Semantic Tokens (synced with Club Commander sp_theme) ── */
+@media screen {
+  html[data-sd-theme="light"] .smarterdesign,
+  html[data-sd-theme="light"] .bankroll-modal {
+    --sd-ink: #e4ecf5;
+    --sd-surface: #f7fafd;
+    --sd-text: #0b1c2e;
+    --sd-silver: #334d68;
+    --sd-ice: #1054ae;
+    --sd-line: #8ea7c0;
+    --sd-navy: linear-gradient(180deg, #ffffff 0%, #f5f9fd 88%, #e4edf6 100%);
+    --sd-control: linear-gradient(180deg, #ffffff 0%, #edf3f9 85%, #d5e2ef 100%);
+    color: var(--sd-text);
+    color-scheme: light;
+  }
+  html[data-sd-theme="light"] .smarterdesign :is(.sd-panel, .bankroll-modal) {
+    border: 1px solid #b4c7da;
+    border-image: none;
+    border-radius: 12px;
+    background: var(--sd-navy);
+    color: var(--sd-text);
+    box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(11, 28, 46, 0.08);
+  }
+  html[data-sd-theme="light"] .smarterdesign .sd-button:not(.sd-primary, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+    border: 1px solid #8ea7c0;
+    border-image: none;
+    border-radius: 8px;
+    background: var(--sd-control);
+    color: var(--sd-text);
+    text-shadow: none;
+  }
+  html[data-sd-theme="light"] .sp-head-note {
+    color: #334d68;
+  }
+  html[data-sd-theme="light"] .sp-head-note strong {
+    color: #1054ae;
+  }
+}

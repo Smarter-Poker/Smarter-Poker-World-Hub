@@ -14,6 +14,7 @@ import {
     LAST_ROUTE_RESTORE_SCRIPT,
     STALE_CHUNK_BUSTER_SCRIPT,
     MAGAZINE_FULL_CSS_LOADER_SCRIPT,
+    THEME_BOOTSTRAP_SCRIPT,
 } from '../src/lib/security/inlineScripts';
 
 export default class MyDocument extends Document {
@@ -130,6 +131,13 @@ export default class MyDocument extends Document {
 
                     {/* Theme color for mobile browsers */}
                     <meta name="theme-color" content="#0a0a15" />
+
+                    {/* Synchronous shared theme bootstrap (CSP sha256 hashed via inlineScripts.js) */}
+                    <script
+                        dangerouslySetInnerHTML={{
+                            __html: THEME_BOOTSTRAP_SCRIPT,
+                        }}
+                    />
 
                     {/* OpenSearch Browser Omnibox link is owned by SEOHead (next/head dedupe) to prevent duplicate rel="search" tags. */}
 
