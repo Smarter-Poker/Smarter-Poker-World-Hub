@@ -38,7 +38,7 @@ async function applyFix() {
             FOR SELECT
             USING (is_public = true OR author_id = auth.uid());
       `
-        }).catch(async () => {
+        }).then((res) => res, async () => {
             // If RPC doesn't exist, use direct SQL
             const { error: e1 } = await supabase.from('_sql').select('*').limit(0);
             if (e1) console.log('   Using alternative method...');
@@ -54,7 +54,7 @@ async function applyFix() {
             FOR SELECT
             USING (visibility = 'public' OR visibility IS NULL OR author_id = auth.uid());
       `
-        }).catch(() => { });
+        }).then((res) => res, () => { });
 
         console.log('\n✅ RLS policies updated successfully!');
         console.log('\nVerifying reels access...');

@@ -219,7 +219,7 @@ async function comprehensiveCheck() {
                     LIMIT 10;
                 `
             })
-            .catch(() => ({ data: null }));
+            .then((res) => res, () => ({ data: null }));
 
         if (urlCounts && urlCounts.length > 0) {
             console.log(`   ⚠️  Found ${urlCounts.length} duplicate video URLs`);
