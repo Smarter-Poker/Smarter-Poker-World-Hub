@@ -197,6 +197,54 @@ def artifact_path(work_directory: Path, machine: str, target_id: str) -> Path:
     return work_directory / "artifacts" / machine / f"{safe}.json"
 
 
+def convergence_record(artifact: dict[str, Any], scenario: dict[str, Any],
+                       measurement: Any) -> dict[str, Any]:
+    if not isinstance(measurement, dict) or not {"exploitability_chips", "exploitability_fraction"} <= measurement.keys():
+        raise ContractError("missing recorded solve measurement")
+    if any(type(value) is not float or not math.isfinite(value)
+           for value in measurement.values()):
+        raise ContractError("invalid recorded solve measurement")
+    raw = measurement["exploitability_chips"]
+    fraction = measurement["exploitability_fraction"]
+    if raw < 0 or fraction != raw / scenario["pot_chips"]:
+        raise ContractError("inconsistent recorded solve measurement")
+    if scenario["objective"] != "icm" and fraction > scenario["solve_accuracy"] + 1e-9:
+        raise ContractError("recorded solve above approved accuracy")
+    body = {
+        "schema": "smarter-poker.pio-local-convergence.v1",
+        "artifact_sha256": hashlib.sha256(canonical_json(artifact)).hexdigest(),
+        "scenario_id": scenario["scenario_id"],
+        "objective": scenario["objective"],
+        "pot_chips": scenario["pot_chips"],
+        "solve_accuracy": scenario["solve_accuracy"],
+        "measurement": measurement,
+    }
+    return {**body, "checksum": hashlib.sha256(canonical_json(body)).hexdigest()}
+
+
+def convergence_path(path: Path) -> Path:
+    return path.parents[2] / "convergence" / path.parent.name / path.name
+
+
+def save_target(path: Path, artifact: dict[str, Any], scenario: dict[str, Any],
+                measurement: dict[str, float]) -> None:
+    # The unmodified artifact commits last. A crash before then leaves only
+    # uncommitted evidence, which is never a reason to skip the actual solve.
+    if "table_start" in scenario:
+        atomic_json(convergence_path(path), convergence_record(artifact, scenario, measurement))
+    atomic_json(path, artifact)
+
+
+def load_target(path: Path, scenario: dict[str, Any]) -> dict[str, Any] | None:
+    artifact = load_checkpoint(path)
+    if artifact is not None and "table_start" in scenario:
+        record = load_checkpoint(convergence_path(path))
+        if not record or canonical_json(record) != canonical_json(
+                convergence_record(artifact, scenario, record.get("measurement"))):
+            raise ContractError("recorded solve measurement does not match checkpoint")
+    return artifact
+
+
 def source_receipt_is_valid(receipt: Any, artifact: dict[str, Any]) -> bool:
     """Prove that the database acknowledged this exact source-row identity.
 
@@ -389,7 +437,7 @@ def solver_self_test(pio: Any, manifest: ApprovedManifest) -> tuple[dict[str, An
     # that scenario, so the private protocol fixture must never replace it.
     convergence = solve_scenario(pio, self_scenario, manifest)
     receipt = run_self_test(pio, self_scenario, self_test, convergence=convergence)
-    return self_scenario, receipt
+    return self_scenario, {**receipt, **convergence}
 
 
 def print_self_test(receipt: dict[str, float]) -> None:
@@ -492,10 +540,11 @@ def presolve(
         self_scenario, receipt = solver_self_test(pio, manifest)
         loaded_scenario = self_scenario["scenario_id"]
         print_self_test(receipt)
+        measurement = receipt
         for scenario, targets in plan:
             pending = []
             for target in targets:
-                prior = load_checkpoint(artifact_path(work_directory, machine, target["target_id"]))
+                prior = load_target(artifact_path(work_directory, machine, target["target_id"]), scenario)
                 if prior is None:
                     pending.append(target)
                 elif not artifact_matches(prior, manifest, machine, scenario, target):
@@ -507,7 +556,7 @@ def presolve(
             if not pending:
                 continue
             if loaded_scenario != scenario["scenario_id"]:
-                solve_scenario(pio, scenario, manifest)
+                measurement = solve_scenario(pio, scenario, manifest)
                 loaded_scenario = scenario["scenario_id"]
             for target in pending:
                 artifact = harvest_artifact(pio, manifest, machine, scenario, target)
@@ -515,7 +564,7 @@ def presolve(
                     raise ContractError(
                         f"presolved artifact for {target['target_id']} failed its contract check"
                     )
-                atomic_json(artifact_path(work_directory, machine, target["target_id"]), artifact)
+                save_target(artifact_path(work_directory, machine, target["target_id"]), artifact, scenario, measurement)
                 counts["solved"] += 1
                 print(
                     f"[v31-worker] presolve {shard}/{count} checkpointed {target['target_id']} "
@@ -646,6 +695,7 @@ def run(args: argparse.Namespace) -> None:
                 _, receipt = solver_self_test(pio, manifest)
             loaded_scenario = self_scenario["scenario_id"]
             print_self_test(receipt)
+            measurement = receipt
 
             for scenario in scenarios:
                 targets = owned_targets(scenario, args.machine)
@@ -656,8 +706,8 @@ def run(args: argparse.Namespace) -> None:
                 checkpoints: dict[str, dict[str, Any] | None] = {}
                 for target in targets:
                     try:
-                        prior = load_checkpoint(
-                            artifact_path(work_directory, args.machine, target["target_id"])
+                        prior = load_target(
+                            artifact_path(work_directory, args.machine, target["target_id"]), scenario
                         )
                     except ContractError:
                         mark_invalid(heartbeat)
@@ -673,7 +723,7 @@ def run(args: argparse.Namespace) -> None:
                 if any(value is None for value in checkpoints.values()):
                     if loaded_scenario != scenario["scenario_id"]:
                         with heartbeat.keepalive("solving", f"solve:{scenario['scenario_id']}"):
-                            solve_scenario(pio, scenario, manifest)
+                            measurement = solve_scenario(pio, scenario, manifest)
                         loaded_scenario = scenario["scenario_id"]
                 for target in targets:
                     phase_id = f"harvest:{target['target_id']}"
@@ -689,7 +739,7 @@ def run(args: argparse.Namespace) -> None:
                             mark_invalid(heartbeat)
                             raise
                         path = artifact_path(work_directory, args.machine, target["target_id"])
-                        atomic_json(path, artifact)
+                        save_target(path, artifact, scenario, measurement)
                     try:
                         result = client.call(
                             "ingest_artifact", {"dataset_id": dataset_id, "artifact": artifact_upload_view(artifact,selection_seed)}

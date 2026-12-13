@@ -174,6 +174,17 @@ new records. It requires explicit policy export V4. Ordinary scenarios still
 emit byte-identical line-proof V1 data and the same UPI commands. Checkpoint
 reuse also compares the complete recorded proof with the validated scenario.
 
+For a recorded target, keep the local `convergence/<machine>/<target>.json`
+alongside `artifacts/<machine>/<target>.json`. Both the supervised worker and
+M1 presolve save the measured root `calc_results` before committing the
+artifact. Resume verifies the measurement and its binding to the canonical
+checkpoint. A missing or mismatched measurement stops reuse. The local file
+is not sent to the gateway and its digest is an integrity check, not a
+signature or the database source checksum. Verify the ingest receipt
+separately. The pot fraction applies to cash and chip EV only. Pio ICM uses
+its own utility units and needs separate review. Root convergence alone
+establishes neither the probability of a path nor approval of an answer.
+
 This version is an independent source prerequisite. Deploy the paired Arena
 V4 admission qualification before ingesting any v2 node, then use the existing
 approved input, single-writer licensed solver, convergence, materialization,
