@@ -237,4 +237,69 @@ test('union-wallet handler emits duplicate: true on 409 DB replays and enforces 
       false
     );
   }
+
+  // 4. fund_spin_reserve DB duplicate returns 409 WITH duplicate: true
+  {
+    const { handler } = loadHandler({
+      rpcResponse: { data: { ok: false, duplicate: true, reason: 'already_processed' }, error: null },
+    });
+    const res = makeRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok', 'x-idempotency-key': OP_ID },
+        body: { action: 'fund_spin_reserve', unionId: UNION_ID, amount: 25.58, fromWallet: 'chip_balance' },
+      },
+      res
+    );
+    assert.equal(res.out.statusCode, 409);
+    assert.equal(res.out.body.duplicate, true);
+  }
+
+  // 5. classifyUnionRpcStatus maps deterministic refusals to 400/404 and keeps unexpected failures at 500
+  {
+    const { handler } = loadHandler({
+      rpcResponse: { data: { success: false, error: 'club not found' }, error: null },
+    });
+    const res = makeRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok', 'x-idempotency-key': OP_ID },
+        body: { action: 'send_to_club', unionId: UNION_ID, clubId: CLUB_ID, amount: 10 },
+      },
+      res
+    );
+    assert.equal(res.out.statusCode, 404);
+  }
+  {
+    const { handler } = loadHandler({
+      rpcResponse: { data: { success: false, error: 'amount must be to two decimals' }, error: null },
+    });
+    const res = makeRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok', 'x-idempotency-key': OP_ID },
+        body: { action: 'send_to_club', unionId: UNION_ID, clubId: CLUB_ID, amount: 10 },
+      },
+      res
+    );
+    assert.equal(res.out.statusCode, 400);
+  }
+  {
+    const { handler } = loadHandler({
+      rpcResponse: { data: { success: false, error: 'unexpected storage failure' }, error: null },
+    });
+    const res = makeRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok', 'x-idempotency-key': OP_ID },
+        body: { action: 'send_to_club', unionId: UNION_ID, clubId: CLUB_ID, amount: 10 },
+      },
+      res
+    );
+    assert.equal(res.out.statusCode, 500);
+  }
 });

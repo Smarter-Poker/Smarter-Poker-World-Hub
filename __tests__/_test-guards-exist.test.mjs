@@ -39,6 +39,7 @@ import './video-library-help-steps.test.mjs';
 import './auth-network-deadline.test.mjs';
 import './notification-feed-recovery.test.mjs';
 import './union-leave-read-errors.test.mjs';
+import './union-wallet-exact-cents-and-duplicate.test.mjs';
 import './delete-account-closes-the-account.test.mjs';
 import './poker-arena-is-always-first.law.test.mjs';
 import './world-hub-cards-are-never-hidden.law.test.mjs';
