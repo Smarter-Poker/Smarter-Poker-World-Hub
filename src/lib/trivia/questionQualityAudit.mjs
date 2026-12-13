@@ -7,6 +7,7 @@
  * clean thin-category candidates first in /admin/trivia-pool.
  */
 
+import { answerClues } from './questionQualityLinter.mjs';
 import { TRIVIA_STUDY_CATEGORIES } from './trainingSpotMap.mjs';
 
 export const THIN_CATEGORY_PRIORITY = Object.freeze([
@@ -49,6 +50,9 @@ const ISSUE_PENALTIES = Object.freeze({
 });
 
 export const QUALITY_ISSUE_LABELS = Object.freeze({
+    correct_option_parenthetical_leak: 'Only The Answer Includes An Explanation',
+    repeated_card_review: 'Card Dealt Twice',
+    answer_disclosed: 'Answer Printed In Question',
     short_question: 'Short Question',
     placeholder_question: 'Placeholder Text',
     invalid_options_count: 'Invalid Options Count',
@@ -188,6 +192,10 @@ export function auditTriviaQuestionStructure(row, { eligiblePromptHashes } = {})
             : 4)
     ) {
         issues.push('invalid_correct_index');
+    }
+
+    if (Array.isArray(rawOptions) && rawOptions.every(o => typeof o === 'string')) {
+        issues.push(...answerClues(safeRow.question, rawOptions, rawCorrectIndex));
     }
 
     // 4. Explanation length >= 30 chars (and no placeholders)
