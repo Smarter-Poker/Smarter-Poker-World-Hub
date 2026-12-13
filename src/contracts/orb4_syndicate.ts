@@ -41,17 +41,27 @@ const SafeNotes = z.string().max(500).regex(
 ).optional();
 
 /**
- * Chip amount — must be:
+ * Exact-cent chip amount — must be:
  * - Finite (rejects Infinity, NaN)
- * - Positive (> 0)
+ * - At least 0.01 chips (rejects zero, negative, and sub-cent dust like 0.0001)
  * - Max 1 billion (anti-overflow)
- * - Integer after floor (no fractional dust)
+ * - Exact hundredths at most (no silent Math.floor truncation of valid cents like 25.58)
  */
 const PositiveChipAmount = z.number()
     .refine(v => Number.isFinite(v) && !Number.isNaN(v), 'Must be a finite number')
-    .refine(v => v > 0, 'Must be positive')
+    .refine(v => v >= 0.01, 'Must be at least 0.01 chips')
     .refine(v => v <= 1_000_000_000, 'Maximum 1 billion chips per operation')
-    .transform(v => Math.floor(v));
+    .refine(
+        v => Number(v.toFixed(2)) === v,
+        'Chips move in hundredths at most (max 2 decimal places)'
+    );
+
+/** Whole-chip amount for mint operations — positive integer up to 1 billion. */
+const PositiveWholeChipAmount = z.number()
+    .refine(v => Number.isFinite(v) && !Number.isNaN(v), 'Must be a finite number')
+    .refine(v => Number.isInteger(v), 'Must be a whole number of chips')
+    .refine(v => v >= 1, 'Must be at least 1 chip')
+    .refine(v => v <= 1_000_000_000, 'Maximum 1 billion chips per operation');
 
 /** Percentage as decimal — 0.01 to 1.0 */
 const CommissionRate = z.number()
@@ -68,6 +78,7 @@ export const UnionWalletAction = z.enum([
     'send_to_club',
     'move_rake_to_chips',
     'process_bbj_payout',
+    'fund_bbj_pool',
     'fund_spin_reserve',
     'get_transactions',
     'get_rake_detail',
@@ -232,7 +243,7 @@ export const UnionWalletSchema = z.discriminatedUnion('action', [
 // ─── Mint Chips Contract ──────────────────────────────────────
 export const MintChipsSchema = z.object({
     clubId: UUID,
-    amount: PositiveChipAmount,
+    amount: PositiveWholeChipAmount,
     notes: SafeNotes,
 }).strict();
 
