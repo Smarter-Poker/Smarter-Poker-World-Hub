@@ -229,7 +229,10 @@ export function reconcileAnswerKey(q) {
     // review and policy gates separately validate its source and contents.
     if (exact && scale === 1 && prevCorrectAnswer === bestId && q.correctAnswerText === bestOption?.text
         && Math.abs(total - 1) <= 0.00001 && Object.keys(prevBars || {}).length === entries.length
-        && entries.every(([id, value]) => value === q.solverPolicy.distribution?.[id]
+        // Cache hydration normalizes the distribution again. Decimal weights
+        // can shift by a few ULPs without changing any displayed frequency.
+        && entries.every(([id, value]) => Number.isFinite(q.solverPolicy.distribution?.[id])
+            && Math.abs(value - q.solverPolicy.distribution[id]) <= 4 * Number.EPSILON
             && prevBars[id] === Number((value * 100).toFixed(6)))) return q;
 
     q.correctAnswer = bestId;

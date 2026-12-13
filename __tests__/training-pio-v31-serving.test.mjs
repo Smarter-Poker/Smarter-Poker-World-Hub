@@ -1074,3 +1074,13 @@ test('exact flop key and explanation survive cache reads even when top actions t
   assert.equal(after.explanation, canonical.explanation);
   assert.deepEqual(after, canonical);
 });
+
+test('renormalizing 70/20/8/2 at the cache boundary preserves the reviewed packet', () => {
+  const built = buildPioV31Question(recordedFlopFixture('Ks7c7d'), HERO, { gameId: 'cash-002' });
+  const canonical = enforceTrainingQuestionContract(built.question);
+  const cached = structuredClone(canonical);
+  cached.solverPolicy.distribution.check = 0.7000000000000001;
+  assert.deepEqual(reconcileAnswerKey(structuredClone(cached)), cached);
+  cached.solverPolicy.distribution.check = 0.699;
+  assert.equal(reconcileAnswerKey(cached).answerKeyReconciled, true);
+});
