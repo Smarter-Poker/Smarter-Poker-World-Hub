@@ -41,6 +41,12 @@ import Head from 'next/head';
 import { supabase } from '../../src/lib/supabase';
 import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { isSafeRelativePath } from '../../src/lib/clubInvite';
+import {
+    claimPendingCommanderInvite,
+    getPendingCommanderInvite,
+    safeCommanderClubPath,
+    safePostAuthInvitePath,
+} from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { twoFactorEnrollmentUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 import { CODE_LENGTH as AUTHENTICATOR_CODE_LENGTH, findVerifiedTotpFactor, verifyTotpCode } from '../../src/lib/secondFactor/totp';
@@ -124,6 +130,35 @@ export default function MfaChallengePage() {
             ? `/auth/mfa?next=${encodeURIComponent(nextUrl)}`
             : '/auth/mfa';
         return `/auth/login?redirect=${encodeURIComponent(mfaReturnPath)}`;
+    }, [getNextUrl]);
+
+    const resolvePostMfaDestination = useCallback(async (accessToken) => {
+        const nextUrl = getNextUrl();
+        if (nextUrl.startsWith('/club-invite/')) {
+            return nextUrl;
+        }
+        try {
+            if (
+                accessToken
+                && typeof getPendingCommanderInvite === 'function'
+                && typeof claimPendingCommanderInvite === 'function'
+                && getPendingCommanderInvite()
+            ) {
+                const claimResult = await claimPendingCommanderInvite(accessToken);
+                if (claimResult?.ok && nextUrl === '/hub') {
+                    const safeProfile = typeof safePostAuthInvitePath === 'function'
+                        ? safePostAuthInvitePath(claimResult.profile_edit_url)
+                        : null;
+                    const safeClub = typeof safeCommanderClubPath === 'function'
+                        ? safeCommanderClubPath(claimResult.club_url)
+                        : null;
+                    return safeProfile || safeClub || '/hub/profile-edit?welcome=club';
+                }
+            }
+        } catch (_inviteErr) {
+            /* non-blocking */
+        }
+        return nextUrl;
     }, [getNextUrl]);
 
     /* How many digits we expect. The server reports `codeLength` (currently 4,
@@ -362,7 +397,8 @@ export default function MfaChallengePage() {
 
             /* Cookies are set by the server. Flag the hub animation and go. */
             try { sessionStorage.setItem('mfa_verified', 'true'); } catch (_e) { /* private mode */ }
-            router.replace(getNextUrl());
+            const postMfaDest = await resolvePostMfaDestination(session?.access_token);
+            router.replace(postMfaDest);
         } catch (err) {
             console.warn('[mfa] challenge error:', err);
             setError('Unable to verify right now. Please try again in a moment.');
@@ -405,7 +441,8 @@ export default function MfaChallengePage() {
                 return;
             }
             try { sessionStorage.setItem('mfa_verified', 'true'); } catch (_e) { /* private mode */ }
-            router.replace(getNextUrl());
+            const postMfaDest = await resolvePostMfaDestination(verified.accessToken || session?.access_token);
+            router.replace(postMfaDest);
         } catch (err) {
             console.warn('[mfa] authenticator error:', err);
             setError('Unable to verify right now. Please try again in a moment.');

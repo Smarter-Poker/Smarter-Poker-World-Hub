@@ -20,6 +20,7 @@ import {
   claimPendingCommanderInvite,
   clearPendingCommanderInvite,
   isCommanderInviteToken,
+  safeCommanderClubPath,
   safePostAuthInvitePath,
   savePendingCommanderInvite,
 } from '../../src/lib/commanderMemberInvite';
@@ -35,6 +36,8 @@ export default function ClubMemberInvitePage() {
   const [invite, setInvite] = useState(null);
   const [claimResult, setClaimResult] = useState(null);
   const [claimedByOther, setClaimedByOther] = useState(false);
+  const [claimConflictCode, setClaimConflictCode] = useState(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -48,6 +51,7 @@ export default function ClubMemberInvitePage() {
     const run = async () => {
       setErrorMessage('');
       setClaimedByOther(false);
+      setClaimConflictCode(null);
 
       if (!token || !isCommanderInviteToken(token)) {
         if (!cancelled) setView('not_found');
@@ -117,6 +121,13 @@ export default function ClubMemberInvitePage() {
             return;
           }
 
+          if (claimed?.requiresMfa === true) {
+            savePendingCommanderInvite(token);
+            const returnPath = `/club-invite/${encodeURIComponent(token)}`;
+            router.replace(`/auth/mfa?redirect=${encodeURIComponent(returnPath)}`);
+            return;
+          }
+
           if (claimed?.httpStatus === 403 || claimed?.status === 'restricted') {
             clearPendingCommanderInvite();
             setView('restricted');
@@ -124,6 +135,7 @@ export default function ClubMemberInvitePage() {
           }
 
           if (claimed?.httpStatus === 409) {
+            setClaimConflictCode(claimed?.code || null);
             setClaimedByOther(true);
             setView('claimed');
             return;
@@ -184,7 +196,8 @@ export default function ClubMemberInvitePage() {
   const signupHref = `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}`;
   const loginHref = `/auth/login?redirect=${encodeURIComponent(inviteReturnPath)}`;
   const profileEditUrl = safePostAuthInvitePath(claimResult?.profile_edit_url) || '/hub/profile-edit?welcome=club';
-  const clubsUrl = claimResult?.clubs_url || '/hub/social-pages?tab=following';
+  const clubUrl = safeCommanderClubPath(claimResult?.club_url);
+  const clubsUrl = safeCommanderClubPath(claimResult?.clubs_url) || '/hub/social-pages?tab=following';
 
   const handleStartSignup = () => {
     if (token) savePendingCommanderInvite(token);
@@ -207,6 +220,18 @@ export default function ClubMemberInvitePage() {
         /* storage unavailable in private mode */
       }
     }
+    router.push(loginHref);
+  };
+
+  const handleSignOutAndSwitch = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      /* continue to sign in even if local sign-out throws */
+    }
+    if (token) savePendingCommanderInvite(token);
     router.push(loginHref);
   };
 
@@ -253,8 +278,16 @@ export default function ClubMemberInvitePage() {
                 Your Club Membership Is Now Linked To Your Smarter.Poker Account And You Are Automatically Following {clubName}.
               </p>
               <div className="ci-actions">
-                <Link href={profileEditUrl} className="ci-btn ci-btn-primary">
-                  Update Your Profile Picture
+                {clubUrl && (
+                  <Link href={clubUrl} className="ci-btn ci-btn-primary">
+                    Open Club Page
+                  </Link>
+                )}
+                <Link
+                  href={profileEditUrl}
+                  className={clubUrl ? 'ci-btn ci-btn-secondary' : 'ci-btn ci-btn-primary'}
+                >
+                  Edit Profile Photo
                 </Link>
                 <Link href={clubsUrl} className="ci-btn ci-btn-secondary">
                   View My Clubs
@@ -302,22 +335,37 @@ export default function ClubMemberInvitePage() {
 
           {view === 'claimed' && (
             <section className="ci-body">
-              <div className="ci-badge ci-badge-amber">Invitation Already Claimed</div>
-              <h1 className="ci-title">This Invitation Has Already Been Claimed</h1>
+              <div className="ci-badge ci-badge-amber">
+                {claimConflictCode === 'ALREADY_LINKED_AT_VENUE'
+                  ? 'Account Already Linked'
+                  : 'Invitation Already Claimed'}
+              </div>
+              <h1 className="ci-title">
+                {claimConflictCode === 'ALREADY_LINKED_AT_VENUE'
+                  ? 'Your Account Is Already Linked At This Club'
+                  : 'This Invitation Has Already Been Claimed'}
+              </h1>
               {clubLocation && <p className="ci-location">{clubName} · {clubLocation}</p>}
               <p className="ci-sub">
-                {claimedByOther
-                  ? `This Invitation Link For ${clubName} Is Already Linked To Another Smarter.Poker Account. Ask Your Club Front Desk If You Need A Fresh Invitation.`
-                  : `This Invitation Link For ${clubName} Has Already Been Connected. Sign In To Your Smarter.Poker Account To View Your Club And Profile.`}
+                {claimConflictCode === 'ALREADY_LINKED_AT_VENUE'
+                  ? `Your Signed-In Smarter.Poker Account Is Already Linked To Another Member Profile At ${clubName}. Sign Out To Switch To A Different Account, Or Ask The Club Front Desk For Help.`
+                  : claimedByOther
+                    ? `This Invitation Link For ${clubName} Is Already Linked To Another Smarter.Poker Account. Sign Out To Switch Accounts, Or Ask Your Club Front Desk If You Need A Fresh Invitation.`
+                    : `This Invitation Link For ${clubName} Has Already Been Connected. Sign In To Your Smarter.Poker Account To View Your Club And Profile.`}
               </p>
               <div className="ci-actions">
                 {claimedByOther ? (
                   <>
-                    <Link href={clubsUrl} className="ci-btn ci-btn-primary">
-                      View My Clubs
-                    </Link>
-                    <Link href={profileEditUrl} className="ci-btn ci-btn-secondary">
-                      Update Your Profile Picture
+                    <button
+                      type="button"
+                      className="ci-btn ci-btn-primary"
+                      onClick={handleSignOutAndSwitch}
+                      disabled={signingOut}
+                    >
+                      {signingOut ? 'Signing Out...' : 'Sign Out & Switch Account'}
+                    </button>
+                    <Link href="/hub" className="ci-btn ci-btn-secondary">
+                      Go To Smarter.Poker Hub
                     </Link>
                   </>
                 ) : (

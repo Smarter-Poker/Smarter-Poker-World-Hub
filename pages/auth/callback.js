@@ -33,6 +33,7 @@ import {
     safeClubArenaPath, isSafeRelativePath } from '../../src/lib/clubInvite';
 import {
     claimPendingCommanderInvite,
+    safeCommanderClubPath,
     safePostAuthInvitePath,
 } from '../../src/lib/commanderMemberInvite';
 import {
@@ -549,8 +550,12 @@ export default function AuthCallback() {
                 await redeemDone;
                 await growthDone;
                 const commanderInviteResult = await commanderInviteDone;
-                const commanderInviteDest = commanderInviteResult?.ok && typeof safePostAuthInvitePath === 'function'
-                    ? safePostAuthInvitePath(commanderInviteResult.profile_edit_url)
+                const commanderInviteDest = commanderInviteResult?.ok
+                    ? (
+                        (typeof safePostAuthInvitePath === 'function' && safePostAuthInvitePath(commanderInviteResult.profile_edit_url))
+                        || (typeof safeCommanderClubPath === 'function' && safeCommanderClubPath(commanderInviteResult.club_url))
+                        || null
+                    )
                     : null;
 
                 // ── 7. Decide where to send the user ──
@@ -678,6 +683,12 @@ export default function AuthCallback() {
                 const safeDest = typeof safeRedirectPath === 'function'
                     ? safeRedirectPath(dest, '/hub')
                     : (isSafeRelativePath(dest) ? dest : '/hub');
+                if (commanderInviteResult?.requiresMfa === true) {
+                    const mfaTarget = safeDest && safeDest !== '/auth/mfa' ? safeDest : '/hub';
+                    setStatus('Redirecting to verification…');
+                    await router.replace(`/auth/mfa?redirect=${encodeURIComponent(mfaTarget)}`);
+                    return;
+                }
                 if (safeClubArenaPath(safeDest)) window.location.replace(safeDest);
                 else router.replace(safeDest);
             } catch (err) {
