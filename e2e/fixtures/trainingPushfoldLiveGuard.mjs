@@ -419,7 +419,7 @@ export function trainingChoiceProblems(facts, deal) {
 export function conceptDeliveryProblems(deal, reviewed, handOrdinal) {
   const problems = [];
   if (!deal?.signedDelivery) return ['missing signed concept delivery'];
-  if (!reviewed || reviewed.id !== deal.questionId || !['psy-003', 'psy-001', 'adv-013', 'psy-019', 'psy-020'].includes(reviewed.gameId)) return ['concept is not in the reviewed concept bank'];
+  if (!reviewed || reviewed.id !== deal.questionId || !['psy-003', 'psy-001', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020'].includes(reviewed.gameId)) return ['concept is not in the reviewed concept bank'];
   if (deal.gameId !== reviewed.gameId || Number(deal.level) !== 1 || deal.source !== (reviewed.gameId === 'adv-013' ? 'CURATED_SCENARIO' : 'PSYCHOLOGY_BANK')
     || deal.sourceClassification !== 'CURATED' || deal.solverEvidenceAvailable !== false) problems.push('concept delivery has the wrong game, level or authored source');
   if (deal.handOrdinal !== handOrdinal || deal.decisionOrdinal !== 1 || deal.targetHands !== 20) problems.push('concept delivery is not the expected opening hand in a twenty-question round');
@@ -466,7 +466,7 @@ export function conceptAnswerProblems(payload, submission, reviewed) {
   for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
     if (!submission?.[key] || payload?.[key] !== submission[key]) problems.push(`answer acknowledgment has a different ${key}`);
   }
-  if (!['psy-003', 'psy-001', 'adv-013', 'psy-019', 'psy-020'].includes(reviewed?.gameId) || submission?.gameId !== reviewed.gameId || submission?.questionId !== reviewed?.id
+  if (!['psy-003', 'psy-001', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020'].includes(reviewed?.gameId) || submission?.gameId !== reviewed.gameId || submission?.questionId !== reviewed?.id
     || submission?.sessionTargetHands !== 20 || submission?.handOrdinal !== 1 || submission?.decisionOrdinal !== 1
     || payload?.handOrdinal !== 1 || payload?.decisionOrdinal !== 1
     || submission?.countsTowardCompletion !== true || payload?.countsTowardCompletion !== true

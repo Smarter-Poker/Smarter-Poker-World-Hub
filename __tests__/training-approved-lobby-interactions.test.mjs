@@ -411,13 +411,13 @@ function categoryTiles(root) {
   return root.findAll(node => node.type === 'a' && node.props['data-finder-category']);
 }
 
-test('Finder exposes every reviewed bank once, including the two new lessons, and launches its own preview', t => {
+test('Finder exposes every reviewed bank once, and launches its own preview', t => {
   const { root, handlers } = renderFinder(t);
   const ready = root.findAll(node => node.type === 'button' && node.props['data-reviewed-game']);
   const ids = ready.map(node => node.props['data-reviewed-game']);
   assert.deepEqual(ids, TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame).map(game => game.id));
   assert.equal(new Set(ids).size, ready.length);
-  for (const id of ['psy-019', 'psy-020', 'adv-013', 'psy-001', 'psy-003']) {
+  for (const id of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'adv-013', 'psy-001', 'psy-003']) {
     const button = ready.find(node => node.props['data-reviewed-game'] === id);
     assert.ok(button, id);
     act(() => button.props.onClick());

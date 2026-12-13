@@ -26,15 +26,15 @@ const AUDITED_COMPOUND_ANSWERS = {
   'psych_psy-010_2': 'Fixed mindset defends identity; growth mindset uses the leak to improve',
   'psych_psy-010_6': 'It shields mistakes from review, so real leaks remain uncorrected',
   'psych_psy-010_7': 'Keep seeking outside feedback because winning does not reveal blind spots',
-  'psych_psy-011_2': 'Plan sleep, meals, water, movement, breaks, and late-stage caffeine',
+  'psych_psy-011_2': 'Set An Alarm And Stop At The Cutoff',
   'psych_psy-012_1': 'Instinct is trained pattern recognition; impulse is emotion bypassing analysis',
   'psych_psy-012_7': 'Pre-built ranges, rehearsed rules, and study of similar spots',
   'psych_psy-013_4': 'A staged signal; discount it and trust hard-to-fake betting patterns',
   'psych_psy-013_7': 'Use baseline strategy and population data; resist stereotypes and one-hand reads',
-  'psych_psy-014_3': 'A bounded experiment with fixed buy-ins, stop-loss, and preplanned retreat',
-  'psych_psy-014_6': 'Top-heavy payouts mean long droughts; deep rolls fund and steady them',
-  'psych_psy-015_2': 'Hot-hand fallacy; obeying it loosens standards and creates worse decisions',
-  'psych_psy-015_5': 'Bank the score, keep proven stakes and routines, and move up only on evidence',
+  'psych_psy-014_3': 'End The Session And Decline The Loan',
+  'psych_psy-014_6': 'Count 50 And Skip This Event',
+  'psych_psy-015_2': 'Drop The Prediction And Check The Actual Cards',
+  'psych_psy-015_5': 'Decline The Invite And Keep Your Limit',
   'psych_psy-017_6': 'Expose blind spots, test reasoning aloud, and provide accountability',
 };
 
@@ -85,8 +85,8 @@ const AUDITED_SEMANTIC_REPAIRS = {
     distractor: 'Mirror the performance on a later hand so the opponent cannot tell whether the signal worked',
   },
   'psych_psy-014_22': {
-    correct: 'Reassess the effective roll and adjust the stake if the money is no longer free',
-    distractor: 'Use a tighter, lower-variance style at the same stake until the obligation is funded',
+    correct: 'Reserve It For The Bill And Skip Play',
+    distractor: 'Keep The Same Budget And Play Tighter',
   },
   'psych_psy-016_16': {
     correct: 'That results converge toward expectation, with no date attached',
@@ -291,7 +291,7 @@ test('option text, ids and grading stay stable across level, repetition and seen
 });
 
 test('reviewed attention banks cannot disclose a fixed answer cycle through their slot numbers', () => {
-  for (const gameId of ['psy-019', 'psy-020']) {
+  for (const gameId of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
     const questions = getPsychologyQuestions(gameId, 1, 30);
     const keys = Array.from({ length: 30 }, (_, i) =>
       questions.find(question => question.id === 'psych_' + gameId + '_' + i).correctAnswer);

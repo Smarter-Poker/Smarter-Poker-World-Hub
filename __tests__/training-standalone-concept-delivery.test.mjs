@@ -21,7 +21,7 @@ const packets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/202
 const additions = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-cooler-cage.json', import.meta.url))).packets;
 const tiltPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-tilt-control.json', import.meta.url))).packets;
 const comboPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-combo-counting.json', import.meta.url))).packets;
-const mindPackets = ['autopilot-escape', 'mind-master'].flatMap(slug =>
+const mindPackets = ['autopilot-escape', 'mind-master', 'session-limits'].flatMap(slug =>
   JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
 const allRows = [...packets, ...additions, ...tiltPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
@@ -234,7 +234,7 @@ for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive se
   assert.equal(db.attemptStarts.length, 0);
 });
 
-const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-013': 0, 'psy-019': 24, 'psy-020': 21 };
+const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
 for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] of routes) {
   test(gameId + ' ' + route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
     const seed = structuredClone(allRows.filter(row => row.game_id === gameId));

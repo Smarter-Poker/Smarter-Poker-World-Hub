@@ -855,7 +855,7 @@ test('submitted concept choices stay stable on refresh but vary across signed at
   const { getPsychologyQuestions } = await import('../src/data/psychologyQuestionBank.js');
   let tree;
   t.after(() => { if (tree) act(() => tree.unmount()); });
-  for (const gameId of ['psy-019', 'psy-020']) {
+  for (const gameId of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
     const [raw] = getPsychologyQuestions(gameId, 1, 1);
     const orders = new Set();
     for (let i = 0; i < 12; i++) {

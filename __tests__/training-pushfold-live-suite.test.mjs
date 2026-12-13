@@ -894,15 +894,16 @@ test('concept acknowledgments refuse changed verdicts, explanations and solver o
   assert.ok(conceptAnswerProblems(payload, null, reviewed).length > 0);
 });
 
-test('concept-only dispatch reuses the service account and selects exactly five reviewed concept tests', () => {
+test('concept-only dispatch reuses the service account and selects exactly eight reviewed concept tests', () => {
   const workflow = read('.github/workflows/e2e-tests.yml');
   const config = read('playwright.training-pushfold-live.config.ts');
   const job = workflow.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
   assert.match(workflow, /training_concepts_only:\n\s+description:[^\n]*\n\s+type: boolean\n\s+default: false/);
   assert.match(job, /TRAINING_CONCEPTS_ONLY: \$\{\{ inputs\.training_concepts_only && '1' \|\| '0' \}\}/);
   assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
+  assert.ok(config.includes('timeout: verifyConceptsOnly ? 120_000 : 240_000'));
   assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
-  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master) concepts save one answer and advance once$/'));
+  assert.ok(config.includes('const conceptTitle = /(?:psy-003: reviewed Cooler Cage|psy-001: reviewed Tilt Control|adv-013: reviewed Combo Counting|psy-019: reviewed Autopilot Escape|psy-020: reviewed Mind Master|psy-011: reviewed Session Stamina|psy-014: reviewed Bankroll Mind|psy-015: reviewed Winners Tilt) concepts save one answer and advance once$/'));
   assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
   assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
   assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
@@ -935,7 +936,7 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.ok(concept.includes('[...deals.keys()].filter(id => reviewed.get(id)?.gameId !== gameId)'));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-001')"));
   assert.ok(concept.includes("await verifyConceptRound(page, testInfo, 'psy-003')"));
-  for (const id of ['adv-013', 'psy-019', 'psy-020']) {
+  for (const id of ['adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
     assert.ok(concept.includes(`await verifyConceptRound(page, testInfo, '${id}')`));
   }
   assert.match(concept, /toBe\(source\.correctAnswer\)/);
@@ -985,4 +986,28 @@ test('Combo Counting live guard verifies the signed prompt, exact card notation 
   assert.ok(conceptDeliveryProblems({ ...deal, source: 'PSYCHOLOGY_BANK' }, reviewed, 1).length);
   scenario.exactMathMetrics = { total: 10 };
   assert.equal(observe().privateGradingExposed, true);
+});
+
+test('shared limits packet keeps all three game identities separate through delivery and grading', () => {
+  const { banks, packets } = JSON.parse(read('docs/training/reviews/2026-12-13-session-limits.json'));
+  assert.deepEqual(Object.keys(banks).sort(), ['psy-011', 'psy-014', 'psy-015']);
+  assert.equal(new Set(packets.map(p => p.question.id)).size, 90);
+  for (const gameId of Object.keys(banks)) {
+    const selected = packets.filter(p => p.question.gameId === gameId);
+    assert.equal(selected.length, 30);
+    const other = packets.find(p => p.question.gameId !== gameId).question;
+    for (const { question } of selected) {
+      const { deal, submission, payload } = conceptFixture();
+      Object.assign(deal, {
+        gameId, questionId: question.id, prompt: question.question, description: question.scenario.description,
+        options: question.options.map(({ id, text }) => ({ id, text })).reverse(),
+      });
+      Object.assign(submission, { gameId, questionId: question.id, selectedAnswer: question.correctAnswer });
+      Object.assign(payload.feedback, { correctAnswer: question.correctAnswer, explanation: question.explanation });
+      assert.deepEqual(conceptDeliveryProblems(deal, question, 1), [], question.id);
+      assert.deepEqual(conceptAnswerProblems(payload, submission, question), [], question.id);
+      assert.ok(conceptDeliveryProblems(deal, other, 1).length);
+      assert.ok(conceptAnswerProblems(payload, submission, other).length);
+    }
+  }
 });

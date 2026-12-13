@@ -13,6 +13,13 @@ solver certificate. The record follows inspection of every question, each of
 its four alternatives, the selected answer and its explanation; mechanical
 validation alone did not create an approval.
 
+[Session Stamina, Bankroll Mind and Winners Tilt](reviews/2026-12-13-session-limits.json)
+each add thirty individually reviewed exercises on respecting limits, tracking
+attention and evaluating decisions after wins. The scenarios use stated
+personal limits and simple arithmetic. They supply no stake recommendations,
+medical diagnoses or solver advice. The shared packet keeps separate proposal
+and rehearsal hashes for each game in `banks`.
+
 Tilt Control (`psy-001`) has thirty additional [individually reviewed concepts](reviews/2026-12-13-tilt-control.json).
 Combo Counting (`adv-013`) has sixty [individually reviewed arithmetic exercises](reviews/2026-12-13-combo-counting.json).
 Each v3 prompt lists the cards to remove and the hand classes to count. The
@@ -24,7 +31,7 @@ outside this approval. [Autopilot Escape](reviews/2026-12-13-autopilot-escape.js
 [Mind Master](reviews/2026-12-13-mind-master.json) each add thirty reviewed
 mental-game exercises. Their option IDs are balanced across independently
 ordered slots. Each signed submission determines the visible order without
-changing the ID used to grade the answer. None of these five banks supplies
+changing the ID used to grade the answer. None of these eight banks supplies
 solver action advice.
 
 No legacy solver question has been certified under this process. A request

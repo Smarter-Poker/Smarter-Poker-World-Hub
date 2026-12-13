@@ -688,8 +688,21 @@ test('psy-020: reviewed Mind Master concepts save one answer and advance once', 
   await verifyConceptRound(page, testInfo, 'psy-020');
 });
 
+test('psy-011: reviewed Session Stamina concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-011');
+});
+
+test('psy-014: reviewed Bankroll Mind concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-014');
+});
+
+test('psy-015: reviewed Winners Tilt concepts save one answer and advance once', async ({ page }, testInfo) => {
+  await verifyConceptRound(page, testInfo, 'psy-015');
+});
+
 const conceptSlugs = {
   'psy-003': 'cooler-cage', 'psy-001': 'tilt-control', 'adv-013': 'combo-counting',
+  'psy-011': 'session-stamina', 'psy-014': 'bankroll-mind', 'psy-015': 'winners-tilt',
   'psy-019': 'autopilot-escape', 'psy-020': 'mind-master',
 } as const;
 
@@ -700,10 +713,12 @@ async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: keyof 
   // Read the maintained review evidence only for this explicit live mode. It
   // contains the exact authored packet, not a replacement production approval.
   const slug = conceptSlugs[gameId];
-  const current = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../docs/training/reviews/2026-12-13-${slug}.json`), 'utf8'));
+  const shared = ['psy-011', 'psy-014', 'psy-015'].includes(gameId);
+  const file = shared ? 'session-limits' : slug;
+  const current = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../docs/training/reviews/2026-12-13-${file}.json`), 'utf8'));
   const packets = gameId === 'psy-003'
     ? [...JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8')).packets, ...current.packets]
-    : current.packets;
+    : shared ? current.packets.filter((p: any) => p.question.gameId === gameId) : current.packets;
   const reviewed = new Map<string, any>(packets.map((packet: any) => [packet.question.id, packet.question]));
   const arenaPath = `/hub/training/arena/${gameId}`;
   const receipt: Record<string, unknown> = { check: `${slug}-concepts`, expectedSha: EXPECTED_SHA, health: startingHealth, viewport: page.viewportSize() };
@@ -757,16 +772,16 @@ async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: keyof 
 
     const start = page.locator('.sp-arena-lobby__start');
     const awaitingReview = page.getByRole('heading', { name: 'Questions Under Review', exact: true });
-    await expect(start.or(screen).or(awaitingReview).first()).toBeVisible({ timeout: 90_000 }).catch(async () => {
+    await expect(start.or(screen).or(awaitingReview).first()).toBeVisible({ timeout: 35_000 }).catch(async () => {
       throw new Error(`The concept intro or question did not appear: ${await describePage(page)} Delivery: ${JSON.stringify(deliveryResponses)}`);
     });
     expect(await awaitingReview.isVisible(), `The reviewed concept round was refused: ${JSON.stringify(deliveryResponses)}`).toBe(false);
     if (!(await screen.isVisible()) && await start.isVisible()) {
-      await expect(start).toBeEnabled({ timeout: 90_000 });
+      await expect(start).toBeEnabled({ timeout: 35_000 });
       await expect(start).not.toHaveText(/retry|try again/i);
       await start.click();
     }
-    await expect(screen).toBeVisible({ timeout: 90_000 });
+    await expect(screen).toBeVisible({ timeout: 35_000 });
     await expect(answers).toHaveCount(4);
     await expect(answers.first()).toBeEnabled();
     await expect.poll(() => deals.size, { message: 'waiting for the twenty signed reviewed concepts' }).toBe(20);
@@ -792,7 +807,7 @@ async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: keyof 
     const acknowledged = page.waitForResponse(response => {
       const url = new URL(response.url());
       return url.origin === APP_ORIGIN && url.pathname === '/api/training/record-question' && response.request().method() === 'POST';
-    }, { timeout: 90_000 });
+    }, { timeout: 35_000 });
     // Choose one actual signed option. The server retains sole grading and
     // persistence authority; the source packet supplies the independent expected result.
     await screen.locator(`[data-training-answer-option="true"][data-training-option-id="${source.correctAnswer}"]`).click();
@@ -836,19 +851,22 @@ async function verifyConceptRound(page: Page, testInfo: TestInfo, gameId: keyof 
     receipt.next = { questionId: nextDeal.questionId, ...nextQuestion };
     receipt.nextScreenshot = await saveViewport(page, testInfo, `${slug}-next`);
 
-    // Exercise the other side of admission after the approved concept: the
-    // reported Bubble Pressure bank still has no individually approved hands.
-    // This navigation selects no answer and must stop before an attempt write.
-    const beforeWithheld = deliveryResponses.length;
-    await page.goto('/hub/training/arena/mtt-003?level=1&hands=20&start=1', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toHaveCSS('color', 'rgb(242, 247, 255)');
-    await expect(page.locator('[data-training-answer-option="true"]')).toHaveCount(0);
-    await expect.poll(() => deliveryResponses.slice(beforeWithheld).some(response =>
-      response.status === 422 && response.code === 'TRAINING_QUESTION_REVIEW_REQUIRED'), {
-      message: 'the unreviewed tournament bank must be refused by the real delivery API',
-    }).toBe(true);
-    receipt.unreviewedBank = { gameId: 'mtt-003', status: 422, code: 'TRAINING_QUESTION_REVIEW_REQUIRED', answerCount: 0 };
+    // One negative control per signed run avoids repeating the same rejected launch.
+    if (gameId === 'psy-003') {
+      // Exercise the other side of admission after the approved concept: the
+      // reported Bubble Pressure bank still has no individually approved hands.
+      // This navigation selects no answer and must stop before an attempt write.
+      const beforeWithheld = deliveryResponses.length;
+      await page.goto('/hub/training/arena/mtt-003?level=1&hands=20&start=1', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toHaveCSS('color', 'rgb(242, 247, 255)');
+      await expect(page.locator('[data-training-answer-option="true"]')).toHaveCount(0);
+      await expect.poll(() => deliveryResponses.slice(beforeWithheld).some(response =>
+        response.status === 422 && response.code === 'TRAINING_QUESTION_REVIEW_REQUIRED'), {
+        message: 'the unreviewed tournament bank must be refused by the real delivery API',
+      }).toBe(true);
+      receipt.unreviewedBank = { gameId: 'mtt-003', status: 422, code: 'TRAINING_QUESTION_REVIEW_REQUIRED', answerCount: 0 };
+    }
     expect(guard.trainingPlay.filter(label => label.endsWith('/api/training/record-question'))).toHaveLength(1);
     expect(guard.pageErrors, context(guard)).toEqual([]);
     expect(guard.spend, context(guard)).toEqual([]);
