@@ -21,7 +21,6 @@ import { useRouter } from 'next/router';
 import { X, Search, ChevronRight, ChevronDown, Star, Clock, WifiOff, Pencil, Menu } from 'lucide-react';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { useAvatar } from '../../contexts/AvatarContext';
-import { useTheme } from '../../providers/ThemeProvider';
 import { getAuthUser, clearAuth } from '../../lib/authUtils';
 import { T } from '../sandbox/paTokens';
 import { homeGamePageUrl } from '../../lib/home-games/urls';
@@ -261,7 +260,38 @@ function HamburgerMenuContent({
     ownedPages = [],
   } = useActiveIdentity() || {};
   const { notifications = [] } = useAvatar() || {};
-  const { isDark: globalIsDark = true, mode: globalThemeMode = 'dark', setTheme: setGlobalTheme = () => {} } = useTheme() || {};
+  const [globalThemeState, setGlobalThemeState] = useState(() => {
+    if (typeof window !== 'undefined' && window.__spThemeBridge?.getState) {
+      return window.__spThemeBridge.getState();
+    }
+    if (typeof document !== 'undefined') {
+      const ds = document.documentElement?.dataset || {};
+      const m = ds.sdThemeMode === 'light' || ds.sdThemeMode === 'auto' ? ds.sdThemeMode : 'dark';
+      return { mode: m, isDark: ds.sdTheme !== 'light' };
+    }
+    return { mode: 'dark', isDark: true };
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    if (window.__spThemeBridge?.getState) {
+      setGlobalThemeState(window.__spThemeBridge.getState());
+    }
+    const onThemeState = (ev) => {
+      const d = ev?.detail;
+      if (d && typeof d.isDark === 'boolean') {
+        setGlobalThemeState({ mode: d.mode || 'dark', isDark: d.isDark });
+      }
+    };
+    window.addEventListener('sp-world-hub-theme-state', onThemeState);
+    return () => window.removeEventListener('sp-world-hub-theme-state', onThemeState);
+  }, []);
+  const globalIsDark = globalThemeState.isDark;
+  const globalThemeMode = globalThemeState.mode;
+  const setGlobalTheme = useCallback((nextMode) => {
+    if (typeof window !== 'undefined' && window.__spThemeBridge?.setTheme) {
+      window.__spThemeBridge.setTheme(nextMode);
+    }
+  }, []);
 
   const storeKey = menuKey || router?.pathname || 'default';
 

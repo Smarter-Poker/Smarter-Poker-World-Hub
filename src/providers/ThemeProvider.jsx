@@ -207,6 +207,21 @@ export function ThemeProvider({ children }) {
     const toggleTheme = () => persistThemeChoice(isDark ? 'light' : 'dark');
     const setTheme = themeName => persistThemeChoice(themeName);
 
+    // Expose a lightweight window bridge so dynamically-loaded shell drawers
+    // (e.g. HamburgerMenu) can read/set theme without adding a static module
+    // edge into isolated surface dependency graphs (Training inventory).
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        window.__spThemeBridge = {
+            getState: () => ({ mode, isDark }),
+            setTheme: (next) => persistThemeChoice(next),
+        };
+        try {
+            window.dispatchEvent(new CustomEvent('sp-world-hub-theme-state', { detail: { mode, isDark } }));
+        } catch { /* ignore */ }
+        return undefined;
+    }, [mode, isDark]);
+
     const value = {
         theme: isDark ? themes.dark : themes.light,
         isDark,
