@@ -561,3 +561,51 @@ test('display capitalization preserves poker notation, line breaks and acronyms'
     const { toTitleCase } = await import('../src/lib/trivia/titleCase.js');
     assert.equal(toTitleCase('in the pot\ncall/fold with AKs and QhJh at the WSOP'), 'In The Pot\nCall/Fold With AKs And QhJh At The WSOP');
 });
+
+test('approval rejects labeled or position-dependent options and equivalent values', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const flags = (...options) => answerClues('How many chips should be in the pot?', options, 0);
+    assert.ok(flags('100 chips', '100.0 chips', '150 chips').includes('equivalent_choices'));
+    assert.ok(flags('1,000', '1000', '1500').includes('equivalent_choices'));
+    assert.ok(flags('10 BB', '10 big blinds', '12 BB').includes('equivalent_choices'));
+    assert.ok(flags('10', '15 (Correct)', '20').includes('grading_label'));
+    assert.ok(flags('10', '15', 'Both A and B').includes('position_dependent_answer'));
+    assert.ok(flags('The small blind must act before any other bettor', 'Call', 'Fold', 'Raise').includes('length_giveaway'));
+    assert.deepEqual(flags('1.47', '14.7', '147'), []);
+    assert.deepEqual(flags('A♣', 'A♠', 'A♥', 'A♦'), []);
+    assert.deepEqual(flags('Fold', 'Jam all-in'), []);
+});
+
+test('Omaha enumerates legal two-plus-three straights, counting only unblocked nut outs', async () => {
+    const { omahaWrap, omahaDefects } = await import('../src/lib/trivia/omahaQuestionCheck.mjs');
+    assert.deepEqual(omahaWrap('KQ92', 'JT4'), { total: 17, nuts: 11 });
+    assert.deepEqual(omahaWrap('AKQ9', 'JT3'), { total: 16, nuts: 16 });
+    assert.deepEqual(omahaWrap('JT72', '983'), { total: 17, nuts: 11 });
+    assert.deepEqual(omahaWrap('KQJ2', 'T94'), { total: 13, nuts: 13 });
+    assert.equal(omahaWrap('KQ98', 'JT3').total, 20);
+    assert.equal(omahaWrap('AA23', '456'), null);
+    const deal = 'PLO holding J♠ T♥ 7♦ 2♣ on 9♣ 8♠ 3♦. How many straight outs?';
+    assert.deepEqual(omahaDefects(deal, '17 straight outs with 13 outs to the nuts'), ['wrong_wrap_count']);
+    assert.deepEqual(omahaDefects(deal, '17 straight outs with 11 outs to the nuts'), []);
+    assert.deepEqual(omahaDefects('PLO K♥ 8♦ 6♣ 2♠ on K♠ K♦ K♣ 9♥ 4♦', 'Three of a kind'), ['missed_quads']);
+    assert.deepEqual(omahaDefects('Omaha K♠ K♦ J♣ T♥ on Q♠ 9♠ 2♣', 'A King-high flush draw'), ['impossible_flush_draw']);
+    assert.deepEqual(omahaDefects('Omaha K♠ K♦ J♠ T♥ on Q♠ 9♠ 2♣', 'A King-high flush draw'), []);
+    assert.deepEqual(omahaDefects('In PLO, J♥ T♦ 8♠ 7♣ on K♠ Q♦ 9♣ 6♥ 2♦. Is bluffing best?', 'Blocks missed straight draws'), ['made_straight_as_bluff']);
+});
+
+test('sweeping distractors and forced decisions are returned for editorial review', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const choices = ['Always raise', 'Never call', 'Check sometimes', 'Every hand must fold'];
+    assert.ok(answerClues('What is the preferred play?', choices, 2).includes('absolute_distractors'));
+    assert.ok(answerClues('Why is calling mandatory?', choices, 2).includes('ambiguous_obligation'));
+    assert.deepEqual(answerClues('How should you respond?', ['Go all-in', 'Check', 'Fold', 'Raise'], 1), []);
+});
+
+test('public wrap explanation agrees with the rank enumeration', async () => {
+    const { omahaWrap } = await import('../src/lib/trivia/omahaQuestionCheck.mjs');
+    const { listPublicQuizTopics } = await import('../src/lib/trivia/publicQuizTopics.mjs');
+    const wrap = listPublicQuizTopics().flatMap(t => t.questions).find(q => q.id === 'plo-wrap-q3');
+    const { total, nuts } = omahaWrap('KQ92', 'JT4');
+    assert.deepEqual(wrap.options.filter(o => o.includes(total + ' total straight outs')), [wrap.options[wrap.correctIndex]]);
+    assert.ok(wrap.explanation.includes(nuts + ' outs to the nut straight'));
+});

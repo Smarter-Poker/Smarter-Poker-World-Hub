@@ -16,6 +16,7 @@
  *      card notation is present; hard errors in strict mode)
  */
 
+import { omahaDefects } from './omahaQuestionCheck.mjs';
 import { evaluatePokerQuestionTruth } from './pokerHandTruthEvaluator.mjs';
 
 export const LINTER_LIMITS = Object.freeze({
@@ -160,7 +161,7 @@ export function lintTriviaQuestion(item, existingPrompts = [], opts = {}) {
         }
     }
 
-    for (const issue of answerClues(question, options, correctIndex)) {
+    for (const issue of answerClues(question, options, correctIndex, explanation)) {
         if (issue === 'correct_option_parenthetical_leak') warnings.push(issue);
         else errors.push(issue);
     }
@@ -336,11 +337,17 @@ export default lintTriviaQuestion;
 
 // Match a held card repeated in the dealt board, but allow a later reference
 // to a blocker or the same card in two alternative starting hands.
-export function answerClues(prompt, options, index) {
+export function answerClues(prompt, options, index, explanation = '') {
     if (!Number.isInteger(index) || !options[index] || options.length < 2) return [];
-    const issues = [];
+    const issues = choiceWarnings(options, index);
     const question = String(prompt ?? '');
     const correct = options[index].trim();
+    if (/why is (calling|raising|folding) mandatory/i.test(question)
+        || (/at showdown/i.test(question) && /what must you do/i.test(question)
+            && options.some(s => /can muck/i.test(s)) && !/to (win|claim)/i.test(question))) {
+        issues.push('ambiguous_obligation');
+    }
+    issues.push(...omahaDefects(question, correct, explanation));
     const others = options.filter((_, i) => i !== index);
     if (hasLongParenthetical(correct) && others.every(o => !hasAnyParentheses(o))) {
         issues.push('correct_option_parenthetical_leak');
@@ -359,6 +366,38 @@ export function answerClues(prompt, options, index) {
             && !/^player [a-z]$/.test(answer) && text.includes(' ' + answer + ' ')
             && !others.some(o => text.includes(' ' + normalize(o) + ' '))))) {
         issues.push('answer_disclosed');
+    }
+    return issues;
+}
+
+function optionIdentity(value) {
+    const key = value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ')
+        .replace(/[’‘]/gu, "'").replace(/[‐‑–−]/gu, '-').replace(/[.!?]+$/u, '')
+        .replace(/(\d),(?=\d{3}(?:\D|$))/gu, '$1');
+    const numeric = key.match(/^(\$?)([+-]?\d+(?:\.\d+)?)\s*(%|bb|big blinds?|chips?)?$/u);
+    if (!numeric) return key;
+    const [, currency, quantity, unit = ''] = numeric;
+    return currency + Number(quantity) + unit.replace(/^big blinds?$/, 'bb').replace(/^chips$/, 'chip');
+}
+
+function choiceWarnings(options, index) {
+    const issues = [];
+    if (new Set(options.map(optionIdentity)).size < options.length) issues.push('equivalent_choices');
+    if (options.some(s => /(?:^[✓✔]|^(?:correct|best|optimal|recommended|gto)\s*[-:—]|\((?:correct|best|optimal|recommended|gto)\)\s*$|[✓✔]\s*$)/iu.test(s.trim()))) issues.push('grading_label');
+    if (options.some(s => /^(?:(?:all|none|both) of the above|(?:both|either) [a-f] (?:and|or) [a-f]|(?:option|choice|answer) [a-f0-9])\b/i.test(s.trim()))) issues.push('position_dependent_answer');
+    // When all distractors use sweeping claims, a player can pick the
+    // qualified statement without knowing the subject. Ignore 'all-in'.
+    const absolute = /\b(always|never|must|every|only|impossible|automatically|guarantees?)\b/i;
+    if (options.length >= 4 && options.every((s, i) => absolute.test(s) === (i !== index))) {
+        issues.push('absolute_distractors');
+    }
+    if (options.length >= 3 && options[index]) {
+        const other = options.filter((_, i) => i !== index).map(s => [...s.trim()].length);
+        const length = [...options[index].trim()].length;
+        const typical = median(other);
+        if (length > Math.max(...other) && typical > 0 && length >= typical * LINTER_LIMITS.longestCorrectRatioThreshold && length - typical >= 16) {
+            issues.push('length_giveaway');
+        }
     }
     return issues;
 }
