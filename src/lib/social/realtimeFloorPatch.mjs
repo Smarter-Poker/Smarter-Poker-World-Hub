@@ -116,8 +116,11 @@ export function applyRealtimeFloorDelta(prevFloor, payload) {
 
   if (table === 'commander_tables') {
     const row = nextRow || oldRow;
-    if (!row || isTournamentTable(row)) {
+    if (!row) {
       return { floor: prevFloor, needsFullRefresh: false };
+    }
+    if (isTournamentTable(row)) {
+      return { floor: prevFloor, needsFullRefresh: true };
     }
     const idx = games.findIndex((g) => String(g.id) === String(row.id) || (g.source === 'commander' && Number(g.raw_table_number) === Number(row.table_number)));
     if (eventType === 'DELETE' || (nextRow && nextRow.status !== 'in_use')) {
@@ -178,6 +181,8 @@ export function applyRealtimeFloorDelta(prevFloor, payload) {
     const isActive = eventType !== 'DELETE' && nextRow && ACTIVE_SESSION_STATUSES.has(nextRow.status);
     const seatIdx = target.seats.findIndex((s) => String(s.id) === String(row.id) || (row.seat_number != null && Number(s.seat_number) === Number(row.seat_number)));
 
+    const existingSeat = seatIdx >= 0 ? target.seats[seatIdx] : null;
+    let needsAvatarHydration = false;
     if (!isActive) {
       if (seatIdx >= 0) target.seats.splice(seatIdx, 1);
     } else {
@@ -187,9 +192,10 @@ export function applyRealtimeFloorDelta(prevFloor, payload) {
         seat_number: nextRow.seat_number,
         player_name: nextRow.player_name ? (showNames ? redactName(nextRow.player_name) : 'Seated Player') : null,
         player_id: null,
-        avatar_url: null,
+        avatar_url: existingSeat?.avatar_url || null,
         status: nextRow.status === 'meal_break' ? 'meal_break' : 'reserved',
       };
+      if (!existingSeat?.avatar_url && nextRow.member_id) needsAvatarHydration = true;
       if (seatIdx >= 0) target.seats[seatIdx] = seatObj;
       else target.seats.push(seatObj);
     }
@@ -200,7 +206,7 @@ export function applyRealtimeFloorDelta(prevFloor, payload) {
     games[gameIdx] = target;
 
     const summary = recomputeSummary(prevFloor, games, waitlists, highHands);
-    return { floor: { ...prevFloor, games, summary, room_open: summary.room_open }, needsFullRefresh: false };
+    return { floor: { ...prevFloor, games, summary, room_open: summary.room_open }, needsFullRefresh: needsAvatarHydration };
   }
 
   if (table === 'commander_waitlist') {
