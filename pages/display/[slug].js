@@ -13,7 +13,7 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { Volume2, VolumeX, Contrast, RefreshCw, Users, Clock, Trophy, WifiOff } from 'lucide-react';
+import { Volume2, VolumeX, Bell, BellOff, Contrast, RefreshCw, Users, Clock, Trophy, WifiOff, Megaphone } from 'lucide-react';
 import { supabase } from '../../src/lib/supabase';
 import { getAccessToken } from '../../src/lib/authUtils';
 import { estimateWaitMinutes } from '../../src/lib/social/clubLiveSnapshot.mjs';
@@ -23,12 +23,21 @@ import TvDisplayErrorBoundary from '../../src/components/display/TvDisplayErrorB
 import {
   TV_LOGICAL_WIDTH,
   TV_LOGICAL_HEIGHT,
-  computeTvViewportFit,
   parseTvDisplayOptions,
   saveTvDisplaySnapshot,
   loadTvDisplaySnapshot,
   formatTvFreshnessLabel,
 } from '../../src/lib/display/tvViewportFit.mjs';
+import {
+  PROMO_ROTATION_INTERVAL_MS,
+  parseTvParityOptions,
+  computeTvStageFit,
+  resolveAmbientMode,
+  buildPromoRotationItems,
+  getPromoRotationIndex,
+  detectNewHighHandLeader,
+  playSoftCasinoChime,
+} from '../../src/lib/display/tvDisplayParity.mjs';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const CURSOR_IDLE_MS = 3000;
@@ -118,51 +127,82 @@ function ClubWallTvDisplayBoard() {
     () => parseTvDisplayOptions(router.query, router.asPath),
     [router.query, router.asPath]
   );
+  const parityOptions = useMemo(
+    () => parseTvParityOptions(router.query, router.asPath),
+    [router.query, router.asPath]
+  );
   const { isPreview, showControls } = tvOptions;
 
   const [club, setClub] = useState(null);
   const [floor, setFloor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(tvOptions.initialVoice);
+  const [chimeEnabled, setChimeEnabled] = useState(parityOptions.initialChime);
   const [highContrast, setHighContrast] = useState(tvOptions.initialHighContrast);
   const [clockLabel, setClockLabel] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [ambientNowMs, setAmbientNowMs] = useState(null);
+  const [promoTick, setPromoTick] = useState(0);
   const [lastAnnounced, setLastAnnounced] = useState('');
   const [isOffline, setIsOffline] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [cursorHidden, setCursorHidden] = useState(false);
   const [audioSuspended, setAudioSuspended] = useState(false);
   const [stageFit, setStageFit] = useState(() =>
-    computeTvViewportFit({ viewportWidth: TV_LOGICAL_WIDTH, viewportHeight: TV_LOGICAL_HEIGHT })
+    computeTvStageFit({
+      viewportWidth: TV_LOGICAL_WIDTH,
+      viewportHeight: TV_LOGICAL_HEIGHT,
+      orientation: parityOptions.orientation,
+      overscanPct: parityOptions.overscanPct,
+    })
   );
 
   const stageRef = useRef(null);
   const announcedIdsRef = useRef(new Set());
+  const highHandTrackRef = useRef({ initialized: false, signature: null });
   const reconcileRef = useRef(null);
   const audioCtxRef = useRef(null);
   const optionsInitializedRef = useRef(false);
 
-  // Sync URL query flags (?voice=1, ?contrast=high) once router is ready
+  // Reset high-hand chime tracking when switching slugs so initial load never chimes
+  useEffect(() => {
+    highHandTrackRef.current = { initialized: false, signature: null };
+  }, [slug]);
+
+  // Sync URL query flags (?voice=1, ?chime=1, ?contrast=high) once router is ready
   useEffect(() => {
     if (!router.isReady || optionsInitializedRef.current) return;
     optionsInitializedRef.current = true;
     if (tvOptions.initialVoice) setVoiceEnabled(true);
+    if (parityOptions.initialChime) setChimeEnabled(true);
     if (tvOptions.initialHighContrast) setHighContrast(true);
-  }, [router.isReady, tvOptions.initialVoice, tvOptions.initialHighContrast]);
+  }, [router.isReady, tvOptions.initialVoice, parityOptions.initialChime, tvOptions.initialHighContrast]);
 
-  // Real-time adaptive 1920x1080 desktop TV stage measurement (zero polling)
+  // Real-time adaptive TV stage measurement (landscape 1920x1080, portrait 1080x1920, overscan inset)
   useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined') return undefined;
+
+    setAmbientNowMs((prev) => (prev === null ? Date.now() : prev));
 
     const measure = () => {
       const vw = Math.round(window.visualViewport?.width || window.innerWidth || document.documentElement?.clientWidth || TV_LOGICAL_WIDTH);
       const vh = Math.round(window.visualViewport?.height || window.innerHeight || document.documentElement?.clientHeight || TV_LOGICAL_HEIGHT);
-      const next = computeTvViewportFit({ viewportWidth: vw, viewportHeight: vh });
+      const next = computeTvStageFit({
+        viewportWidth: vw,
+        viewportHeight: vh,
+        orientation: parityOptions.orientation,
+        overscanPct: parityOptions.overscanPct,
+      });
       setStageFit((prev) => (
         prev.mode === next.mode &&
+        prev.orientation === next.orientation &&
         prev.scale === next.scale &&
         prev.canvasWidth === next.canvasWidth &&
-        prev.canvasHeight === next.canvasHeight
+        prev.canvasHeight === next.canvasHeight &&
+        prev.overscanPct === next.overscanPct &&
+        prev.offsetX === next.offsetX &&
+        prev.offsetY === next.offsetY &&
+        prev.transform === next.transform
           ? prev
           : next
       ));
@@ -191,9 +231,18 @@ function ClubWallTvDisplayBoard() {
       }
       if (ro) ro.disconnect();
     };
-  }, []);
+  }, [parityOptions.orientation, parityOptions.overscanPct]);
 
-  // Lock TV viewport scroll/overscroll/selection on direct non-preview landscape launch
+  const resolvedAmbient = useMemo(() => {
+    if (parityOptions.ambient === 'auto' && ambientNowMs === null) {
+      return resolveAmbientMode('off');
+    }
+    return resolveAmbientMode(parityOptions.ambient, ambientNowMs ?? nowMs, floor?.timezone || null);
+  }, [parityOptions.ambient, ambientNowMs, nowMs, floor?.timezone]);
+
+  const activeBgMain = highContrast ? '#000000' : resolvedAmbient.palette.bgMain;
+
+  // Lock TV viewport scroll/overscroll/selection on direct non-preview wall TV launches
   useEffect(() => {
     if (typeof document === 'undefined' || isPreview || stageFit.mode === 'portrait') return undefined;
     const html = document.documentElement;
@@ -208,7 +257,7 @@ function ClubWallTvDisplayBoard() {
     html.style.overscrollBehavior = 'none';
     body.style.overflow = 'hidden';
     body.style.overscrollBehavior = 'none';
-    body.style.backgroundColor = highContrast ? '#000000' : '#060D1A';
+    body.style.backgroundColor = activeBgMain;
 
     return () => {
       html.style.overflow = prevHtmlOverflow;
@@ -217,7 +266,7 @@ function ClubWallTvDisplayBoard() {
       body.style.overscrollBehavior = prevBodyOverscroll;
       body.style.backgroundColor = prevBodyBg;
     };
-  }, [isPreview, stageFit.mode, highContrast]);
+  }, [isPreview, stageFit.mode, activeBgMain]);
 
   // Auto-hide mouse cursor after 3s idle on non-preview TV
   useEffect(() => {
@@ -340,7 +389,7 @@ function ClubWallTvDisplayBoard() {
   }, []);
 
   useEffect(() => {
-    if (!voiceEnabled) {
+    if (!voiceEnabled && !chimeEnabled) {
       setAudioSuspended(false);
       return undefined;
     }
@@ -375,7 +424,7 @@ function ClubWallTvDisplayBoard() {
       window.removeEventListener('click', unlockOnGesture);
       window.removeEventListener('keydown', unlockOnGesture);
     };
-  }, [voiceEnabled, ensureAudioContext]);
+  }, [voiceEnabled, chimeEnabled, ensureAudioContext]);
 
   const playSeatChime = useCallback(() => {
     try {
@@ -401,11 +450,12 @@ function ClubWallTvDisplayBoard() {
     }
   }, [ensureAudioContext]);
 
-  // Clock and freshness ticker
+  // Clock, ambient auto-transition, and freshness ticker
   useEffect(() => {
     const updateClock = () => {
       const now = Date.now();
       setNowMs(now);
+      setAmbientNowMs(now);
       try {
         setClockLabel(new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       } catch {
@@ -416,6 +466,27 @@ function ClubWallTvDisplayBoard() {
     const id = setInterval(updateClock, 15000);
     return () => clearInterval(id);
   }, []);
+
+  // Opt-in soft casino chime when a genuinely new high hand arrives (never on initial page load)
+  useEffect(() => {
+    if (!floor) return;
+    const outcome = detectNewHighHandLeader({
+      initialized: highHandTrackRef.current.initialized,
+      previousSignature: highHandTrackRef.current.signature,
+      nextFloor: floor,
+    });
+    highHandTrackRef.current = {
+      initialized: outcome.initialized,
+      signature: outcome.nextSignature,
+    };
+    if (outcome.shouldChime && chimeEnabled) {
+      const ctx = ensureAudioContext();
+      const played = playSoftCasinoChime(ctx);
+      if (!played.played && played.reason === 'suspended') {
+        setAudioSuspended(true);
+      }
+    }
+  }, [floor, chimeEnabled, ensureAudioContext]);
 
   const announceCalledSeat = useCallback((entry) => {
     if (!voiceEnabled || !entry || !entry.id) return;
@@ -475,6 +546,12 @@ function ClubWallTvDisplayBoard() {
             high_hand_ticker: json.high_hand_ticker || null,
             progressive_jackpots: json.progressive_jackpots || [],
             active_tournaments: json.active_tournaments || [],
+            upcoming_tournaments: json.upcoming_tournaments || [],
+            promotions: json.promotions || [],
+            announcements: json.announcements || [],
+            venue_news: json.venue_news || [],
+            daily_schedule: json.daily_schedule || [],
+            timezone: json.timezone || json.page?.timezone || null,
             interest_signals: json.interest_signals || [],
             room_open: json.room_open === true,
             venue_id: json.venue_id || null,
@@ -512,6 +589,12 @@ function ClubWallTvDisplayBoard() {
             high_hand_ticker: d.high_hand_ticker || null,
             progressive_jackpots: d.progressive_jackpots || [],
             active_tournaments: d.active_tournaments || d.tournaments || [],
+            upcoming_tournaments: d.upcoming_tournaments || [],
+            promotions: d.promotions || [],
+            announcements: d.announcements || [],
+            venue_news: d.venue_news || [],
+            daily_schedule: d.daily_schedule || [],
+            timezone: v.timezone || (Array.isArray(d.daily_schedule) && d.daily_schedule[0]?.timezone) || null,
             interest_signals: [],
             room_open: d.room_open === true,
             venue_id: v.linked_venue_id || (Number.isFinite(Number(v.id)) ? Number(v.id) : null),
@@ -636,23 +719,50 @@ function ClubWallTvDisplayBoard() {
   const joinUrl = `https://smarter.poker/hub/social-pages/${encodeURIComponent(String(club?.slug || slug || ''))}?tab=games`;
   const qrGrid = useMemo(() => buildTvQrMatrix(joinUrl), [joinUrl]);
 
-  const bgMain = highContrast ? '#000000' : '#060D1A';
-  const bgCard = highContrast ? '#0A0A0A' : '#0F172A';
-  const borderCard = highContrast ? '2px solid #FFFFFF' : '1px solid #334155';
+  // Sponsor / Room Promo Rotation Strip items (gracefully hidden when empty)
+  const promoItems = useMemo(() => buildPromoRotationItems(floor, nowMs), [floor, nowMs]);
+  useEffect(() => {
+    if (promoItems.length <= 1) {
+      setPromoTick(0);
+      return undefined;
+    }
+    const id = setInterval(() => {
+      setPromoTick((t) => t + 1);
+    }, PROMO_ROTATION_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [promoItems.length]);
 
-  const isPortrait = stageFit.mode === 'portrait';
-  const isScaled = stageFit.mode === 'scaled';
+  const activePromoIndex = getPromoRotationIndex(promoItems.length, promoTick);
+  const activePromo = activePromoIndex >= 0 ? promoItems[activePromoIndex] : null;
+
+  const ambientPalette = resolvedAmbient.palette;
+  const bgMain = activeBgMain;
+  const bgCard = highContrast ? '#0A0A0A' : ambientPalette.bgCard;
+  const bgSubcard = highContrast ? '#111111' : ambientPalette.bgSubcard;
+  const borderCard = highContrast ? '2px solid #FFFFFF' : ambientPalette.borderCard;
+  const borderSubcard = highContrast ? '1px solid #94A3B8' : ambientPalette.borderSubcard;
+  const textPrimary = highContrast ? '#FFFFFF' : ambientPalette.textPrimary;
+  const textBody = highContrast ? '#FFFFFF' : ambientPalette.textBody;
+  const textSecondary = highContrast ? '#E2E8F0' : ambientPalette.textSecondary;
+  const textMuted = highContrast ? '#CBD5E1' : ambientPalette.textMuted;
+  const qrSurface = highContrast ? '#FFFFFF' : ambientPalette.qrSurface;
+  const canvasFilter = highContrast ? 'none' : ambientPalette.canvasFilter;
+  const promoBg = highContrast ? '#0A0A0A' : ambientPalette.promoBg;
+
+  const isPhonePortrait = stageFit.mode === 'portrait';
+  const isPortraitWall = stageFit.isPortraitWall;
+  const hasStageTransform = Boolean(stageFit.transform);
   const freshnessLabel = isOffline
     ? formatTvFreshnessLabel(lastSyncedAt, nowMs, { offline: true })
     : '';
 
-  const outerStageStyle = isPortrait
+  const outerStageStyle = isPhonePortrait
     ? {
         minHeight: '100vh',
         width: '100%',
         overflowX: 'hidden',
         background: bgMain,
-        color: '#F8FAFC',
+        color: textBody,
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
         boxSizing: 'border-box',
       }
@@ -668,43 +778,68 @@ function ClubWallTvDisplayBoard() {
         WebkitTouchCallout: isPreview ? 'default' : 'none',
         cursor: !isPreview && cursorHidden ? 'none' : 'default',
         background: bgMain,
-        color: '#F8FAFC',
+        color: textBody,
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
         boxSizing: 'border-box',
       };
 
-  const innerCanvasStyle = isPortrait
+  const innerCanvasStyle = isPhonePortrait
     ? {
         width: '100%',
-        padding: '16px 14px',
+        padding: `${16 + stageFit.insetY}px ${14 + stageFit.insetX}px`,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
         gap: 14,
+        filter: canvasFilter,
       }
-    : isScaled
+    : hasStageTransform
       ? {
           width: `${stageFit.canvasWidth}px`,
           height: `${stageFit.canvasHeight}px`,
-          transform: `scale(${stageFit.scale})`,
+          transform: stageFit.transform,
           transformOrigin: 'top left',
-          padding: '22px 26px',
+          padding: isPortraitWall ? '24px 24px' : '22px 26px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          gap: 16,
+          gap: isPortraitWall ? 18 : 16,
           overflow: 'hidden',
+          filter: canvasFilter,
         }
       : {
           width: '100%',
           height: '100%',
-          padding: '22px 26px',
+          padding: isPortraitWall ? '24px 24px' : '22px 26px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
-          gap: 16,
+          gap: isPortraitWall ? 18 : 16,
           overflow: 'hidden',
+          filter: canvasFilter,
         };
+
+  const promoBadgeStyle = (accent) => {
+    if (accent === 'emerald') {
+      return {
+        background: 'rgba(16, 185, 129, 0.18)',
+        border: '1px solid rgba(52, 211, 153, 0.45)',
+        color: '#34D399',
+      };
+    }
+    if (accent === 'cyan') {
+      return {
+        background: 'rgba(34, 211, 238, 0.16)',
+        border: '1px solid rgba(34, 211, 238, 0.45)',
+        color: '#22D3EE',
+      };
+    }
+    return {
+      background: 'rgba(56, 189, 248, 0.16)',
+      border: '1px solid rgba(56, 189, 248, 0.45)',
+      color: '#38BDF8',
+    };
+  };
 
   return (
     <>
@@ -717,19 +852,23 @@ function ClubWallTvDisplayBoard() {
         data-testid="room-wall-tv-display"
         data-tv-stage-canvas={stageFit.mode}
         data-tv-scale={String(Number(stageFit.scale.toFixed(4)))}
+        data-tv-orientation={stageFit.orientation}
+        data-tv-overscan={String(stageFit.overscanPct)}
+        data-tv-ambient={resolvedAmbient.mode}
+        data-tv-chime={chimeEnabled ? 'on' : 'off'}
         onClick={handleStageTap}
         style={outerStageStyle}
       >
-        <div style={innerCanvasStyle}>
+        <div data-testid="tv-stage-inner-canvas" style={innerCanvasStyle}>
           {/* Top Broadcast Bar */}
           <header
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexWrap: isPortrait ? 'wrap' : 'nowrap',
+              flexWrap: isPhonePortrait ? 'wrap' : 'nowrap',
               gap: 16,
-              padding: isPortrait ? '14px 16px' : '16px 24px',
+              padding: isPhonePortrait ? '14px 16px' : '16px 24px',
               borderRadius: 14,
               background: bgCard,
               border: borderCard,
@@ -751,16 +890,16 @@ function ClubWallTvDisplayBoard() {
                 <h1
                   style={{
                     margin: 0,
-                    fontSize: isPortrait ? 24 : 34,
+                    fontSize: isPhonePortrait ? 24 : 34,
                     fontWeight: 900,
                     letterSpacing: '-0.02em',
-                    color: '#FFFFFF',
+                    color: textPrimary,
                     lineHeight: 1.15,
                   }}
                 >
                   {club?.name || 'Live Poker Floor'}
                 </h1>
-                <div style={{ fontSize: isPortrait ? 13 : 16, color: '#94A3B8', fontWeight: 600, marginTop: 2 }}>
+                <div style={{ fontSize: isPhonePortrait ? 13 : 16, color: textMuted, fontWeight: 600, marginTop: 2 }}>
                   {[club?.city, club?.state].filter(Boolean).join(', ') || 'Smarter.Poker Live Floor Display'}
                   {clockLabel && showControls ? ` · ${clockLabel}` : ''}
                 </div>
@@ -768,7 +907,7 @@ function ClubWallTvDisplayBoard() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-              {voiceEnabled && audioSuspended && (
+              {(voiceEnabled || (chimeEnabled && showControls)) && audioSuspended && (
                 <button
                   type="button"
                   data-testid="tv-audio-unlock-pill"
@@ -777,8 +916,8 @@ function ClubWallTvDisplayBoard() {
                     padding: '9px 14px',
                     borderRadius: 999,
                     border: '1px solid #38BDF8',
-                    background: '#0F172A',
-                    color: '#F8FAFC',
+                    background: bgCard,
+                    color: textBody,
                     fontSize: 14,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -799,9 +938,9 @@ function ClubWallTvDisplayBoard() {
                   style={{
                     padding: '8px 14px',
                     borderRadius: 10,
-                    border: '1px solid #334155',
-                    background: '#1E293B',
-                    color: '#CBD5E1',
+                    border: borderSubcard,
+                    background: bgSubcard,
+                    color: textSecondary,
                     fontSize: 14,
                     fontWeight: 700,
                     display: 'inline-flex',
@@ -824,7 +963,7 @@ function ClubWallTvDisplayBoard() {
                       padding: '9px 14px',
                       borderRadius: 10,
                       border: borderCard,
-                      background: voiceEnabled ? '#1877F2' : '#1E293B',
+                      background: voiceEnabled ? '#1877F2' : bgSubcard,
                       color: '#FFFFFF',
                       fontSize: 13,
                       fontWeight: 700,
@@ -839,13 +978,35 @@ function ClubWallTvDisplayBoard() {
                   </button>
                   <button
                     type="button"
+                    data-testid="tv-chime-toggle"
+                    onClick={() => setChimeEnabled((v) => !v)}
+                    aria-pressed={chimeEnabled}
+                    style={{
+                      padding: '9px 14px',
+                      borderRadius: 10,
+                      border: borderCard,
+                      background: chimeEnabled ? '#0D9488' : bgSubcard,
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    {chimeEnabled ? <Bell size={16} /> : <BellOff size={16} />}
+                    {chimeEnabled ? 'High-Hand Chime On' : 'High-Hand Chime Off'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setHighContrast((v) => !v)}
                     aria-pressed={highContrast}
                     style={{
                       padding: '9px 14px',
                       borderRadius: 10,
                       border: borderCard,
-                      background: highContrast ? '#38BDF8' : '#1E293B',
+                      background: highContrast ? '#38BDF8' : bgSubcard,
                       color: highContrast ? '#000000' : '#FFFFFF',
                       fontSize: 13,
                       fontWeight: 700,
@@ -866,8 +1027,8 @@ function ClubWallTvDisplayBoard() {
                       padding: '9px 12px',
                       borderRadius: 10,
                       border: borderCard,
-                      background: '#1E293B',
-                      color: '#CBD5E1',
+                      background: bgSubcard,
+                      color: textSecondary,
                       fontSize: 13,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -888,7 +1049,7 @@ function ClubWallTvDisplayBoard() {
                       borderRadius: 999,
                       background: isOffline ? 'rgba(148, 163, 184, 0.16)' : 'rgba(16, 185, 129, 0.16)',
                       border: isOffline ? '1px solid rgba(148, 163, 184, 0.45)' : '1px solid rgba(16, 185, 129, 0.45)',
-                      color: isOffline ? '#CBD5E1' : '#34D399',
+                      color: isOffline ? textSecondary : '#34D399',
                       fontSize: 14,
                       fontWeight: 800,
                       letterSpacing: '0.03em',
@@ -899,9 +1060,9 @@ function ClubWallTvDisplayBoard() {
                   {clockLabel && (
                     <div
                       style={{
-                        fontSize: isPortrait ? 20 : 28,
+                        fontSize: isPhonePortrait ? 20 : 28,
                         fontWeight: 900,
-                        color: '#F8FAFC',
+                        color: textPrimary,
                         fontVariantNumeric: 'tabular-nums',
                         letterSpacing: '-0.02em',
                       }}
@@ -933,7 +1094,7 @@ function ClubWallTvDisplayBoard() {
                 borderRadius: 10,
                 background: 'rgba(24, 119, 242, 0.2)',
                 border: '1px solid #38BDF8',
-                color: '#F8FAFC',
+                color: textPrimary,
                 fontSize: 18,
                 fontWeight: 800,
                 flexShrink: 0,
@@ -943,16 +1104,23 @@ function ClubWallTvDisplayBoard() {
             </div>
           )}
 
-          {/* Main 3-Column 1080p/4K Desktop Grid */}
+          {/* Main Wall TV Desktop Grid: 3-Column Landscape (1920x1080) or Stacked Desktop Portrait (1080x1920) */}
           <main
             data-testid="tv-desktop-grid"
+            data-tv-layout={isPortraitWall ? 'portrait-wall' : isPhonePortrait ? 'phone-stack' : 'landscape-3col'}
             style={{
               flex: 1,
               minHeight: 0,
               display: 'grid',
-              gridTemplateColumns: isPortrait ? '1fr' : 'minmax(0, 1.35fr) minmax(0, 1.15fr) 310px',
+              gridTemplateColumns:
+                isPortraitWall || isPhonePortrait
+                  ? '1fr'
+                  : 'minmax(0, 1.35fr) minmax(0, 1.15fr) 310px',
+              gridTemplateRows: isPortraitWall
+                ? 'minmax(0, 1.05fr) minmax(0, 1.15fr) auto'
+                : undefined,
               gap: 18,
-              alignItems: isPortrait ? 'start' : 'stretch',
+              alignItems: isPhonePortrait ? 'start' : 'stretch',
             }}
           >
             {/* Column 1: Active Cash Games */}
@@ -969,22 +1137,34 @@ function ClubWallTvDisplayBoard() {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexShrink: 0 }}>
-                <h2 style={{ margin: 0, fontSize: isPortrait ? 19 : 24, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <h2 style={{ margin: 0, fontSize: isPhonePortrait ? 19 : 24, fontWeight: 900, color: textPrimary, display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Users size={22} color="#34D399" />
                   Live Cash Tables
                 </h2>
-                <span style={{ fontSize: isPortrait ? 14 : 17, fontWeight: 800, color: '#34D399' }}>
+                <span style={{ fontSize: isPhonePortrait ? 14 : 17, fontWeight: 800, color: '#34D399' }}>
                   {Number(summary.tables_running || 0)} Running · {Number(summary.open_seats || 0)} Open Seats
                 </span>
               </div>
               {loading ? (
-                <div style={{ padding: 32, textAlign: 'center', color: '#94A3B8', fontSize: 18 }}>Loading Live Floor...</div>
+                <div style={{ padding: 32, textAlign: 'center', color: textMuted, fontSize: 18 }}>Loading Live Floor...</div>
               ) : gamesSummary.length === 0 ? (
-                <div style={{ padding: 28, textAlign: 'center', color: '#94A3B8', fontSize: 17 }}>
+                <div style={{ padding: 28, textAlign: 'center', color: textMuted, fontSize: 17 }}>
                   No Cash Tables Running Right Now. Scan QR To Join An Interest List.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'hidden' }}>
+                <div
+                  style={{
+                    display: isPortraitWall ? 'grid' : 'flex',
+                    flexDirection: isPortraitWall ? undefined : 'column',
+                    gridTemplateColumns: isPortraitWall
+                      ? gamesSummary.length > 1
+                        ? 'repeat(2, minmax(0, 1fr))'
+                        : '1fr'
+                      : undefined,
+                    gap: 12,
+                    overflow: 'hidden',
+                  }}
+                >
                   {gamesSummary.map((gs) => {
                     const eta = gs.estimated_wait_minutes ?? estimateWaitMinutes(gs.waitlist_count, gs.tables_running);
                     return (
@@ -993,8 +1173,8 @@ function ClubWallTvDisplayBoard() {
                         style={{
                           padding: '16px 20px',
                           borderRadius: 12,
-                          background: highContrast ? '#111111' : '#1E293B',
-                          border: highContrast ? '1px solid #94A3B8' : '1px solid #334155',
+                          background: bgSubcard,
+                          border: borderSubcard,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
@@ -1002,18 +1182,18 @@ function ClubWallTvDisplayBoard() {
                         }}
                       >
                         <div>
-                          <div style={{ fontSize: isPortrait ? 19 : 24, fontWeight: 900, color: '#FFFFFF' }}>{gs.label}</div>
-                          <div style={{ fontSize: isPortrait ? 13 : 16, color: '#CBD5E1', marginTop: 3 }}>
+                          <div style={{ fontSize: isPhonePortrait ? 19 : 24, fontWeight: 900, color: textPrimary }}>{gs.label}</div>
+                          <div style={{ fontSize: isPhonePortrait ? 13 : 16, color: textSecondary, marginTop: 3 }}>
                             {gs.tables_running > 0 ? `${gs.tables_running} Tables Live` : 'Forming List'}
                             {gs.open_seats > 0 ? ` · ${gs.open_seats} Seats Open` : ''}
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: isPortrait ? 17 : 22, fontWeight: 900, color: '#22D3EE' }}>
+                          <div style={{ fontSize: isPhonePortrait ? 17 : 22, fontWeight: 900, color: '#22D3EE' }}>
                             {gs.waitlist_count} Waiting
                           </div>
                           {eta > 0 && (
-                            <div style={{ fontSize: isPortrait ? 12 : 14, color: '#94A3B8', fontWeight: 700 }}>
+                            <div style={{ fontSize: isPhonePortrait ? 12 : 14, color: textMuted, fontWeight: 700 }}>
                               Est. {eta}m Wait
                             </div>
                           )}
@@ -1040,18 +1220,30 @@ function ClubWallTvDisplayBoard() {
                   flexDirection: 'column',
                 }}
               >
-                <h2 style={{ margin: '0 0 14px', fontSize: isPortrait ? 19 : 24, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                <h2 style={{ margin: '0 0 14px', fontSize: isPhonePortrait ? 19 : 24, fontWeight: 900, color: textPrimary, display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
                   <Clock size={22} color="#22D3EE" />
                   Live Waitlists ({Number(summary.total_waiting || 0)})
                 </h2>
                 {waitlists.length === 0 ? (
-                  <div style={{ fontSize: 16, color: '#94A3B8' }}>Zero Wait Right Now - Open Seats Available.</div>
+                  <div style={{ fontSize: 16, color: textMuted }}>Zero Wait Right Now - Open Seats Available.</div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      display: isPortraitWall ? 'grid' : 'flex',
+                      flexDirection: isPortraitWall ? undefined : 'column',
+                      gridTemplateColumns: isPortraitWall
+                        ? waitlists.length > 1
+                          ? 'repeat(2, minmax(0, 1fr))'
+                          : '1fr'
+                        : undefined,
+                      gap: 12,
+                      overflow: 'hidden',
+                    }}
+                  >
                     {waitlists.slice(0, 6).map((wl) => (
-                      <div key={wl.key} style={{ padding: 14, borderRadius: 10, background: '#1E293B', border: '1px solid #334155' }}>
+                      <div key={wl.key} style={{ padding: 14, borderRadius: 10, background: bgSubcard, border: borderSubcard }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                          <span style={{ fontSize: 17, fontWeight: 800, color: '#FFFFFF' }}>{wl.label}</span>
+                          <span style={{ fontSize: 17, fontWeight: 800, color: textPrimary }}>{wl.label}</span>
                           <span style={{ fontSize: 15, fontWeight: 800, color: '#22D3EE' }}>
                             {wl.count} Waiting{wl.estimated_wait_minutes > 0 ? ` · Est. ${wl.estimated_wait_minutes}m` : ''}
                           </span>
@@ -1063,8 +1255,8 @@ function ClubWallTvDisplayBoard() {
                               style={{
                                 padding: '5px 10px',
                                 borderRadius: 6,
-                                background: p.status === 'called' ? '#1877F2' : '#0F172A',
-                                color: '#F8FAFC',
+                                background: p.status === 'called' ? '#1877F2' : bgCard,
+                                color: textBody,
                                 fontSize: 14,
                                 fontWeight: 700,
                               }}
@@ -1082,16 +1274,16 @@ function ClubWallTvDisplayBoard() {
 
               {tournaments.length > 0 && (
                 <div style={{ background: bgCard, border: borderCard, borderRadius: 14, padding: 20, flexShrink: 0 }}>
-                  <h2 style={{ margin: '0 0 12px', fontSize: 21, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <h2 style={{ margin: '0 0 12px', fontSize: 21, fontWeight: 900, color: textPrimary, display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Trophy size={20} color="#34D399" />
                     Live Tournaments
                   </h2>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {tournaments.slice(0, 4).map((t) => (
-                      <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 8, background: '#1E293B' }}>
+                      <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 8, background: bgSubcard }}>
                         <div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#FFFFFF' }}>{t.name}</div>
-                          <div style={{ fontSize: 13, color: '#94A3B8' }}>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: textPrimary }}>{t.name}</div>
+                          <div style={{ fontSize: 13, color: textMuted }}>
                             {t.current_level ? `Level ${t.current_level}` : t.status}
                             {t.players_remaining != null ? ` · ${t.players_remaining} Left` : ''}
                           </div>
@@ -1119,49 +1311,195 @@ function ClubWallTvDisplayBoard() {
                 background: bgCard,
                 border: borderCard,
                 borderRadius: 14,
-                padding: 22,
+                padding: isPortraitWall ? '18px 26px' : 22,
                 display: 'flex',
-                flexDirection: 'column',
+                flexDirection: isPortraitWall ? 'row' : 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
-                textAlign: 'center',
-                gap: 16,
+                justifyContent: isPortraitWall ? 'space-between' : 'center',
+                textAlign: isPortraitWall ? 'left' : 'center',
+                gap: isPortraitWall ? 24 : 16,
               }}
             >
-              <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8' }}>
-                Scan To Join Waitlist
-              </div>
-              <div
-                style={{
-                  padding: 14,
-                  borderRadius: 12,
-                  background: '#FFFFFF',
-                  display: 'inline-block',
-                }}
-              >
-                <svg
-                  width="220"
-                  height="220"
-                  viewBox="0 0 21 21"
-                  role="img"
-                  aria-label="Scan To Join Waitlist QR Code"
-                >
-                  <rect width="21" height="21" fill="#FFFFFF" />
-                  {qrGrid.map((row, r) =>
-                    row.map((on, c) =>
-                      on ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0F172A" /> : null
-                    )
-                  )}
-                </svg>
-              </div>
-              <div style={{ fontSize: 15, color: '#CBD5E1', fontWeight: 600, lineHeight: 1.45 }}>
-                Join Any Cash Waitlist, Check In From Your Phone, And Follow {club?.name || 'This Club'} On Smarter.Poker.
-              </div>
-              <div style={{ fontSize: 12, color: '#94A3B8', wordBreak: 'break-all' }}>
-                <code>{`smarter.poker/hub/social-pages/${club?.slug || slug || ''}`}</code>
-              </div>
+              {isPortraitWall ? (
+                <>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 24, fontWeight: 900, color: '#38BDF8' }}>
+                      Scan To Join Waitlist
+                    </div>
+                    <div style={{ fontSize: 17, color: textSecondary, fontWeight: 600, lineHeight: 1.45 }}>
+                      Join Any Cash Waitlist, Check In From Your Phone, And Follow {club?.name || 'This Club'} On Smarter.Poker.
+                    </div>
+                    <div style={{ fontSize: 14, color: textMuted, wordBreak: 'break-all' }}>
+                      <code>{`smarter.poker/hub/social-pages/${club?.slug || slug || ''}`}</code>
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      padding: 12,
+                      borderRadius: 12,
+                      background: qrSurface,
+                      display: 'inline-block',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <svg
+                      width="172"
+                      height="172"
+                      viewBox="0 0 21 21"
+                      role="img"
+                      aria-label="Scan To Join Waitlist QR Code"
+                    >
+                      <rect width="21" height="21" fill={qrSurface} />
+                      {qrGrid.map((row, r) =>
+                        row.map((on, c) =>
+                          on ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0F172A" /> : null
+                        )
+                      )}
+                    </svg>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8' }}>
+                    Scan To Join Waitlist
+                  </div>
+                  <div
+                    style={{
+                      padding: 14,
+                      borderRadius: 12,
+                      background: qrSurface,
+                      display: 'inline-block',
+                    }}
+                  >
+                    <svg
+                      width="220"
+                      height="220"
+                      viewBox="0 0 21 21"
+                      role="img"
+                      aria-label="Scan To Join Waitlist QR Code"
+                    >
+                      <rect width="21" height="21" fill={qrSurface} />
+                      {qrGrid.map((row, r) =>
+                        row.map((on, c) =>
+                          on ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0F172A" /> : null
+                        )
+                      )}
+                    </svg>
+                  </div>
+                  <div style={{ fontSize: 15, color: textSecondary, fontWeight: 600, lineHeight: 1.45 }}>
+                    Join Any Cash Waitlist, Check In From Your Phone, And Follow {club?.name || 'This Club'} On Smarter.Poker.
+                  </div>
+                  <div style={{ fontSize: 12, color: textMuted, wordBreak: 'break-all' }}>
+                    <code>{`smarter.poker/hub/social-pages/${club?.slug || slug || ''}`}</code>
+                  </div>
+                </>
+              )}
             </aside>
           </main>
+
+          {/* Sponsor / Room Promo Rotation Strip (12s interval, fixed height, zero layout shift, hidden when empty) */}
+          {activePromo && (
+            <div
+              data-testid="tv-promo-rotation-strip"
+              data-promo-count={String(promoItems.length)}
+              data-promo-index={String(activePromoIndex)}
+              role="status"
+              aria-live="polite"
+              style={{
+                height: isPhonePortrait ? 52 : 56,
+                flexShrink: 0,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                padding: isPhonePortrait ? '0 14px' : '0 22px',
+                borderRadius: 12,
+                background: promoBg,
+                border: borderCard,
+                boxSizing: 'border-box',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
+                <span
+                  style={{
+                    ...promoBadgeStyle(activePromo.accent),
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 800,
+                    letterSpacing: '0.04em',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Megaphone size={13} />
+                  {activePromo.badge}
+                </span>
+                <span
+                  style={{
+                    fontSize: isPhonePortrait ? 15 : 18,
+                    fontWeight: 800,
+                    color: textPrimary,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    flexShrink: 0,
+                    maxWidth: '46%',
+                  }}
+                >
+                  {activePromo.title}
+                </span>
+                {activePromo.detail && (
+                  <span
+                    style={{
+                      fontSize: isPhonePortrait ? 13 : 16,
+                      fontWeight: 600,
+                      color: textSecondary,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                  >
+                    {activePromo.detail}
+                  </span>
+                )}
+              </div>
+
+              {promoItems.length > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {promoItems.slice(0, 8).map((item, idx) => (
+                      <span
+                        key={item.id || idx}
+                        style={{
+                          width: idx === activePromoIndex % Math.min(promoItems.length, 8) ? 18 : 6,
+                          height: 6,
+                          borderRadius: 999,
+                          background: idx === activePromoIndex % Math.min(promoItems.length, 8) ? '#38BDF8' : '#334155',
+                          transition: 'width 200ms ease',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 800,
+                      color: textMuted,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {activePromoIndex + 1} / {promoItems.length}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>

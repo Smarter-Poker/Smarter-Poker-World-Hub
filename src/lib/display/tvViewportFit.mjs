@@ -133,6 +133,54 @@ export function getTvSnapshotStorageKey(slug) {
   return `${TV_SNAPSHOT_STORAGE_PREFIX}${encodeURIComponent(normalized)}`;
 }
 
+function sanitizePromoList(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === 'object')
+    .slice(0, 12)
+    .map((p) => ({
+      id: p.id != null ? String(p.id) : null,
+      name: typeof p.name === 'string' ? p.name : typeof p.title === 'string' ? p.title : '',
+      description: typeof p.description === 'string' ? p.description : '',
+      promotion_type: typeof p.promotion_type === 'string' ? p.promotion_type : typeof p.promo_type === 'string' ? p.promo_type : null,
+      start_time: p.start_time != null ? String(p.start_time) : null,
+      end_time: p.end_time != null ? String(p.end_time) : null,
+      days_active: Array.isArray(p.days_active) ? p.days_active.slice(0, 7).map(String) : typeof p.days_active === 'string' ? p.days_active : null,
+      is_active: p.is_active !== false,
+    }));
+}
+
+function sanitizeAnnouncementList(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === 'object')
+    .slice(0, 10)
+    .map((a) => ({
+      id: a.id != null ? String(a.id) : null,
+      title: typeof a.title === 'string' ? a.title : typeof a.headline === 'string' ? a.headline : '',
+      content: typeof a.content === 'string' ? a.content : typeof a.message === 'string' ? a.message : '',
+      expires_at: typeof a.expires_at === 'string' ? a.expires_at : null,
+      is_active: a.is_active !== false,
+    }));
+}
+
+function sanitizeDailyScheduleList(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === 'object')
+    .slice(0, 8)
+    .map((ds) => ({
+      id: ds.id != null ? String(ds.id) : null,
+      tournament_name: typeof ds.tournament_name === 'string' ? ds.tournament_name : typeof ds.name === 'string' ? ds.name : '',
+      day_of_week: typeof ds.day_of_week === 'string' ? ds.day_of_week : null,
+      start_time: ds.start_time != null ? String(ds.start_time) : null,
+      buy_in: Number.isFinite(Number(ds.buy_in ?? ds.buyin_amount)) ? Number(ds.buy_in ?? ds.buyin_amount) : null,
+      guaranteed: Number.isFinite(Number(ds.guaranteed ?? ds.guaranteed_pool)) ? Number(ds.guaranteed ?? ds.guaranteed_pool) : null,
+      is_active: ds.is_active !== false,
+      is_suppressed: ds.is_suppressed === true,
+    }));
+}
+
 export function sanitizeTvSnapshot(club, floor, savedAtMs = Date.now()) {
   const safeSavedAt = Number.isFinite(Number(savedAtMs)) ? Number(savedAtMs) : Date.now();
   const safeClub = club && typeof club === 'object'
@@ -155,6 +203,12 @@ export function sanitizeTvSnapshot(club, floor, savedAtMs = Date.now()) {
         high_hand_ticker: floor.high_hand_ticker && typeof floor.high_hand_ticker === 'object' ? floor.high_hand_ticker : null,
         progressive_jackpots: Array.isArray(floor.progressive_jackpots) ? floor.progressive_jackpots : [],
         active_tournaments: Array.isArray(floor.active_tournaments) ? floor.active_tournaments : [],
+        upcoming_tournaments: Array.isArray(floor.upcoming_tournaments) ? floor.upcoming_tournaments : [],
+        promotions: sanitizePromoList(floor.promotions),
+        announcements: sanitizeAnnouncementList(floor.announcements),
+        venue_news: sanitizeAnnouncementList(floor.venue_news),
+        daily_schedule: sanitizeDailyScheduleList(floor.daily_schedule),
+        timezone: typeof floor.timezone === 'string' && floor.timezone.trim() ? floor.timezone.trim() : null,
         interest_signals: Array.isArray(floor.interest_signals) ? floor.interest_signals : [],
         room_open: floor.room_open === true,
         venue_id: floor.venue_id != null ? floor.venue_id : null,
