@@ -12,7 +12,7 @@ import { defineConfig, devices } from '@playwright/test';
  * sign-in is the shared e2e/00-auth.setup.ts (TEST_USER_EMAIL, the platform
  * service account; it refuses to guess an account). No trace or video: they
  * would carry the session.
- * TRAINING_CONCEPTS_ONLY=1 selects one answer in each of the eight reviewed concept banks;
+ * TRAINING_CONCEPTS_ONLY=1 selects one answer in each reviewed concept bank;
  * the full and Safari scrolling modes retain their existing selections.
  */
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';

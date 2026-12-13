@@ -1,3 +1,4 @@
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -176,6 +177,7 @@ async function mountArena(t, gameId, initialQuestion) {
     '../../lib/training/handHistoryEntry': {},
     '../../lib/training/sessionConfigContract.mjs': sessionConfig,
     '../../lib/training/reviewedHandPresentation.mjs': { reviewedHandPresentation, flopFrequencyFeedback, FLOP_FREQUENCY_LABELS },
+    '../../lib/training/pioV31GameIds.mjs': pioGameIds,
     '../../lib/training/trainingPresets.mjs': {},
     './LeaderboardPanel': nothing,
     './SessionShareCard': nothing,

@@ -1,3 +1,4 @@
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -231,6 +232,7 @@ function createHarness({
       getGameConfig: () => ({ engine: 'PIO', gameType: 'cash' }),
     },
     '../../../src/config/GameScenarioMap': { getGameScenarioConfig: () => ({}) },
+    '../../../src/lib/training/pioV31GameIds.mjs': pioGameIds,
     '../../../src/lib/training/cacheContract.mjs': {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
