@@ -1670,6 +1670,26 @@ const nextConfig = {
           },
         ],
       },
+      // Club Commander member pass tokens and QR registration pre-fill links
+      // carry private member/venue context and must never be indexed.
+      {
+        source: '/commander/pass/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      {
+        source: '/commander/prefill',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
       // [AEO Phases 35 & 48] Explicit AI Snippet & Content-Negotiation Headers
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.

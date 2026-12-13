@@ -971,6 +971,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
     '__tests__/seo-indexation-archive-cwv-20261205.law.test.mjs',
     '__tests__/forensic-seo-cls-heading-ui-20261205.law.test.mjs',
+    '__tests__/commander-public-routes-proxy.law.test.mjs',
 ];
 
 test('every signup-related guard test file exists on disk', () => {
@@ -1646,3 +1647,5 @@ import './no-supabase-builder-catch.law.test.mjs';
 import './commander-member-detail-panel-hardening.test.mjs';
 // 2026-12-13: World Hub <-> Club Commander shared sp_theme cookie, CSP-hashed theme bootstrap, and 44px Appearance drawer toggle.
 import './world-hub-theme-sync.law.test.mjs';
+// 2026-12-13: World Hub geo-block allowlist + X-Robots-Tag noindex shield + proxy pins for public Club Commander prefill & pass routes.
+import './commander-public-routes-proxy.law.test.mjs';
