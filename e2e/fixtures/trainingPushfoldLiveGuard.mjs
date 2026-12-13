@@ -78,7 +78,10 @@ export async function installTrainingConceptNetworkGuard(context, { authOnly = f
       return route.abort('blockedbyclient');
     }
     if (!authOnly) return route.fallback();
-    const kind = classifyTrainingConceptAuthRequest(request.method(), request.url(), request.headers());
+    // Only inspect the two fixed security events. Never read the password
+    // exchange, bearer token or a response body into a verification receipt.
+    const eventBody = SIGN_IN_EVENTS.has(request.url()) ? request.postData() : null;
+    const kind = classifyTrainingConceptAuthRequest(request.method(), request.url(), request.headers(), eventBody);
     if (kind === 'read' || kind === 'session') return route.fallback();
     if (kind === 'shell') report.blockedShell.push(label);
     else if (kind === 'spend') report.blockedSpend.push(label);
@@ -263,11 +266,19 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}, { firstPar
   return 'outside-write';
 }
 
-/** Auth setup permits its real token exchange and MFA check, never play/rewards. */
-export function classifyTrainingConceptAuthRequest(method, rawUrl, headers = {}) {
+const SIGN_IN_EVENTS = new Map([
+  [APP_ORIGIN + '/api/auth/front-door', JSON.stringify({ action: 'sign-in' })],
+  [APP_ORIGIN + '/api/auth/sign-in-device', JSON.stringify({ reason: 'sign_in' })],
+]);
+
+/** Auth setup permits the normal sign-in security checks, never play/rewards. */
+export function classifyTrainingConceptAuthRequest(method, rawUrl, headers = {}, eventBody = null) {
   if (!isTrainingConceptFirstPartyUrl(rawUrl)) return 'telemetry';
   const url = new URL(rawUrl);
   const verb = String(method).toUpperCase();
+  if (SIGN_IN_EVENTS.has(rawUrl)) {
+    return verb === 'POST' && eventBody === SIGN_IN_EVENTS.get(rawUrl) ? 'session' : 'outside-write';
+  }
   if (verb === 'POST' && url.origin === CONCEPT_SUPABASE_ORIGIN
     && url.pathname === '/auth/v1/token'
     && ['password', 'refresh_token'].includes(url.searchParams.get('grant_type'))) return 'session';
