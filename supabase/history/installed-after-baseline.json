@@ -1369,6 +1369,18 @@
       "sha256": "e7b1f0236ec22e74bc8e22be87e4e373d31d4ce10808a4b94b6ccbdb190d694f",
       "installedVersion": "20261213180136",
       "installedName": "trivia_context_review"
+    },
+    {
+      "path": "supabase/migrations/20261213202700_trivia_distractor_review.sql",
+      "sha256": "65fd5ba85c28e1f5c1882fbc7290a6107cfa277bb13d4a7bb1662f493fc3469e",
+      "installedVersion": "20261213202741",
+      "installedName": "trivia_distractor_review"
+    },
+    {
+      "path": "supabase/migrations/20261213205300_trivia_choice_signals.sql",
+      "sha256": "28d538073929456ee390dd4fce1926739b0c32054f8a4d72338f7ee685f4d356",
+      "installedVersion": "20261213205359",
+      "installedName": "trivia_choice_signals"
     }
   ]
 }

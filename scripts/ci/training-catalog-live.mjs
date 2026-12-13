@@ -294,6 +294,7 @@ export function assertPracticeCompletion(completion, hands) {
 
 const reviewedFiles = new Map([
   ['cash-002', ['2026-12-13-flop']],
+  ['cash-021', ['2026-12-13-mixed-strategies']],
   ['psy-003', ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']],
   ['psy-001', ['2026-12-13-tilt-control']],
   ['adv-006', ['2026-12-13-ev-calculations']],
@@ -341,7 +342,7 @@ export function verifyCatalogFlop(packet, request, receipt, shown) {
   const question = packet?.question;
   const checksum = packet?.review?.evidence?.policyChecksum;
   const valid = (value, label) => assert.ok(value, 'flop verification failed: ' + label);
-  valid(question?.gameId === 'cash-002' && request.gameId === question.gameId
+  valid(['cash-002', 'cash-021'].includes(question?.gameId) && request.gameId === question.gameId
     && request.questionId === question.id && receipt.success === true, 'reviewed question');
   valid(/^[a-f0-9]{64}$/.test(checksum) && checksum === request.policyChecksum
     && checksum === question.policyChecksum, 'policy checksum');
@@ -428,7 +429,7 @@ export async function readFlopExplanation(coaching, question) {
 }
 
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery, verifyReplay) {
-  const flop = game.id === 'cash-002';
+  const flop = ['cash-002', 'cash-021'].includes(game.id);
   const reviewed = flop || (throughResults && !verifyReplay) ? await loadReviewedPackets(game.id) : null;
   if (throughResults) await page.addInitScript(installCatalogTiming, { origin, gameId: game.id, decisionSelector: DECISION_SELECTOR });
   entry.stage = 'open';
