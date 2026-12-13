@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { requireOnlineNow } from '../../hooks/useOnlineStatus';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import toast from '../../stores/toastStore';
 import { acquireScrollLock } from '../../lib/scrollLock';
 import PokerNearMeConsole, { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
@@ -491,13 +492,13 @@ export default function VenueReviews({ venueId, venueName, userId, userName, aut
                                         {/* WIRING FIX: the API enriches each review with
                                             profile.avatar_url; it was ignored in favour of a letter
                                             monogram for everyone. */}
-                                        {r.profile?.avatar_url && /^https?:\/\//i.test(String(r.profile.avatar_url)) ? (
-                                            <img src={r.profile.avatar_url} alt="" className="pnm-reviews__avatar" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                                        ) : (
-                                            <span className="pnm-reviews__avatar pnm-reviews__avatar--initial" aria-hidden="true">
-                                                {(r.reviewer_name || '?')[0].toUpperCase()}
-                                            </span>
-                                        )}
+                                        <img
+                                            src={resolveAvatarDisplay(r.profile?.avatar_url, r.reviewer_name || 'Player')}
+                                            alt=""
+                                            className="pnm-reviews__avatar"
+                                            loading="lazy"
+                                            onError={handleAvatarImageError}
+                                        />
                                         <div className="pnm-reviews__reviewer">
                                             <span className="pnm-reviews__reviewer-name">
                                                 {r.reviewer_name}

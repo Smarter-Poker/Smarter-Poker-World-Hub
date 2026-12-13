@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
 import { usePersistedState } from '../../../src/hooks/usePersistedState';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 import { busEmit } from '../../../src/engine/EventBus';
 
@@ -2992,22 +2993,17 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
                                 }}
                               >
                                 {isOccupied ? (
-                                  avatarUrl ? (
-                                    <img
-                                      src={avatarUrl}
-                                      alt={firstName}
-                                      style={{
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        borderRadius: '50%',
-                                      }}
-                                    />
-                                  ) : (
-                                    <span style={{ fontSize: 24, fontWeight: 800, color: '#fff' }}>
-                                      {firstName.charAt(0).toUpperCase()}
-                                    </span>
-                                  )
+                                  <img
+                                    src={resolveAvatarDisplay(avatarUrl, firstName)}
+                                    alt={firstName}
+                                    onError={handleAvatarImageError}
+                                    style={{
+                                      width: '100%',
+                                      height: '100%',
+                                      objectFit: 'cover',
+                                      borderRadius: '50%',
+                                    }}
+                                  />
                                 ) : (
                                   <span style={{ fontSize: 18, fontWeight: 600, color: '#B0B3B8' }}>
                                     {seat.number}

@@ -19,6 +19,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import Head from 'next/head';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import { homeGameDescription } from '../../../src/lib/home-games/homeGameSeo.mjs';
@@ -1672,10 +1673,12 @@ export default function PublicHomeGamePage({ data, serverError }) {
                   {vouchers.map((v) => (
                     <div key={v.user_id} className="hgs-voucher-row">
                       <div className="hgs-voucher-avatar">
-                        {safeImageUrl(v.avatar_url)
-                          ? <img src={safeImageUrl(v.avatar_url)} alt="" loading="lazy" />
-                          : <span>{(v.display_name || 'P')[0].toUpperCase()}</span>
-                        }
+                        <img
+                          src={resolveAvatarDisplay(safeImageUrl(v.avatar_url), v.display_name || 'Player')}
+                          alt=""
+                          loading="lazy"
+                          onError={handleAvatarImageError}
+                        />
                       </div>
                       <div className="hgs-voucher-info">
                         <strong>{v.display_name}</strong>

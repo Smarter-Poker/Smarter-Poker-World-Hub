@@ -26,6 +26,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X, UserPlus, Search, Loader2, Check, Phone } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getAccessToken } from '../../lib/authUtils';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 
 function authHeaders() {
@@ -360,9 +361,13 @@ export default function HostRosterPickerModal({
                   key={m.id}
                   className="flex items-center gap-3 p-3 hover:bg-white/5 transition-colors"
                 >
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500/40 to-violet-500/40 border border-white/10 flex items-center justify-center text-sm font-bold uppercase">
-                    {(m.display_name || '?').charAt(0)}
-                  </div>
+                  <img
+                    src={resolveAvatarDisplay(m.avatar_url, m.display_name || 'Player')}
+                    alt=""
+                    loading="lazy"
+                    onError={handleAvatarImageError}
+                    className="w-9 h-9 rounded-full object-cover border border-white/10 flex-shrink-0"
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-sm truncate">{m.display_name}</span>
