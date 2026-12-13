@@ -117,9 +117,9 @@ export function toTitleCase(text, strict = true) {
     const smallWords = ['a', 'an', 'the', 'and', 'but', 'or', 'for', 'nor', 'on', 'at', 'to', 'by', 'of', 'in', 'is'];
 
     return text
-        .split(' ')
+        .split(/([\s/]+)/u)
         .map((word, index) => {
-            if (!word) return word;
+            if (!word || /^[\s/]+$/u.test(word)) return word;
 
             // Check canonical poker brands and acronyms first (e.g., PokerStars, UltimateBet, 888poker, Smarter.Poker, WSOP, GTO)
             const canonicalWord = matchCanonicalPokerTerm(word);
@@ -201,7 +201,7 @@ export function toTitleCase(text, strict = true) {
             const titleCased = coreWord.charAt(0).toUpperCase() + coreWord.slice(1).toLowerCase();
             return leadingPunct + titleCased + trailingPunct;
         })
-        .join(' ');
+        .join('');
 }
 
 /**

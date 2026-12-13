@@ -160,18 +160,9 @@ export function lintTriviaQuestion(item, existingPrompts = [], opts = {}) {
         }
     }
 
-    // Correct-option-only parenthetical leak detection: ONLY options[correctIndex]
-    // carries a long explanatory/formula parenthetical (...) while zero distractors have parentheses.
-    if (
-        options.length >= LINTER_LIMITS.minOptions &&
-        correctIndex >= 0 &&
-        correctIndex < options.length
-    ) {
-        const correctOption = options[correctIndex];
-        const distractors = options.filter((_, idx) => idx !== correctIndex);
-        if (hasLongParenthetical(correctOption) && distractors.every((d) => !hasAnyParentheses(d))) {
-            warnings.push('correct_option_parenthetical_leak');
-        }
+    for (const issue of answerClues(question, options, correctIndex)) {
+        if (issue === 'correct_option_parenthetical_leak') warnings.push(issue);
+        else errors.push(issue);
     }
 
     let maxJaccard = 0;
@@ -342,3 +333,32 @@ export function lintTriviaQuestionBatch(questions = [], existingPrompts = [], op
 }
 
 export default lintTriviaQuestion;
+
+// Match a held card repeated in the dealt board, but allow a later reference
+// to a blocker or the same card in two alternative starting hands.
+export function answerClues(prompt, options, index) {
+    if (!Number.isInteger(index) || !options[index] || options.length < 2) return [];
+    const issues = [];
+    const question = String(prompt ?? '');
+    const correct = options[index].trim();
+    const others = options.filter((_, i) => i !== index);
+    if (hasLongParenthetical(correct) && others.every(o => !hasAnyParentheses(o))) {
+        issues.push('correct_option_parenthetical_leak');
+    }
+    if (/([2-9TJQKA][♥♦♣♠])(?:[2-9TJQKA][♥♦♣♠])? on (?:a |the )?(?:[2-9TJQKA][♥♦♣♠]){0,4}\1/i.test(question)) {
+        issues.push('repeated_card_review');
+    }
+    const normalize = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ' ').trim();
+    const text = ' ' + normalize(question) + ' ';
+    const answer = normalize(correct);
+    // Short numbers, action words and player labels can be necessary inputs.
+    // Explicit solutions, distinctive phrases and named inductee years cannot.
+    if (answer && (text.includes(' correct answer is ' + answer + ' ')
+        || (/^\d{4}$/.test(answer) && text.includes(' ' + answer + ' inductee '))
+        || (answer.split(' ').length >= 2 && /\p{L}{3}/u.test(answer)
+            && !/^player [a-z]$/.test(answer) && text.includes(' ' + answer + ' ')
+            && !others.some(o => text.includes(' ' + normalize(o) + ' '))))) {
+        issues.push('answer_disclosed');
+    }
+    return issues;
+}

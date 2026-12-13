@@ -537,3 +537,27 @@ test('/admin/trivia-pool UI exposes Thin Categories First toggle, structural pre
     assert.doesNotMatch(pool, /fontSize:\s*(?:9|10|11)(?:\D|$)/, 'trivia-pool.js must keep fontSize >= 12');
     assert.doesNotMatch(pool, /from ['"](?:lucide-react|react-icons|@heroicons|@fortawesome)/);
 });
+
+test('curation rejects answer-bearing phrasing, lone explanations and duplicate deals', () => {
+    const flags = (question, options, correct_index = 0) =>
+        auditTriviaQuestionStructure({ question, options, correct_index }).issues;
+    assert.ok(flags('Who was the 1996 inductee admitted in what year?', ['1996','1999']).includes('answer_disclosed'));
+    assert.ok(flags('Who won when the correct answer is Jane Doe?', ['Other', 'Jane Doe'], 1).includes('answer_disclosed'));
+    assert.ok(flags('Who is allowed to win the side pot?', ['Both (all active players)', 'Nobody']).includes('correct_option_parenthetical_leak'));
+    assert.ok(flags('You hold A♦Q♦ on a Q♦Q♠8♦ flop. How many outs?', ['Four','Six']).includes('repeated_card_review'));
+    assert.ok(!flags('You hold A♦Q♦ on a Q♥Q♠8♦ flop. Is A♦ a blocker?', ['Yes','No']).includes('repeated_card_review'));
+    assert.ok(!flags('Player A shoves and B folds. Who wins?', ['Player A','Player B']).includes('answer_disclosed'));
+});
+
+test('every public quiz passes the answer clue screen', async () => {
+    const { listPublicQuizTopics } = await import('../src/lib/trivia/publicQuizTopics.mjs');
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    for (const topic of listPublicQuizTopics()) {
+        for (const q of topic.questions) assert.deepEqual(answerClues(q.question, q.options, q.correctIndex), [], q.id);
+    }
+});
+
+test('display capitalization preserves poker notation, line breaks and acronyms', async () => {
+    const { toTitleCase } = await import('../src/lib/trivia/titleCase.js');
+    assert.equal(toTitleCase('in the pot\ncall/fold with AKs and QhJh at the WSOP'), 'In The Pot\nCall/Fold With AKs And QhJh At The WSOP');
+});
