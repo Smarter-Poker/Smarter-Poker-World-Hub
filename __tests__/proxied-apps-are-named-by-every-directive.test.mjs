@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const COMMANDER = 'https://commander.smarter.poker';
+const COMMANDER_PRINT_BRIDGE = 'http://127.0.0.1:18100';
 
 async function loadConfig() {
   const mod = { exports: {} };
@@ -89,6 +90,45 @@ test('script-src names Commander by its exact host, never a wildcard over our su
     assert.ok(!d.get('script-src').includes('https://*.smarter.poker'));
     assert.ok(!d.get('script-src').includes('https:'));
   }
+});
+
+test('connect-src allows Club Commander Desktop print bridge strictly on 127.0.0.1:18100', async () => {
+  const policies = await policiesFor('/commander/cashier');
+  const enforced = policies.find((p) => p.key === 'Content-Security-Policy');
+  const reportOnly = policies.find((p) => p.key === 'Content-Security-Policy-Report-Only');
+  assert.ok(enforced, 'an enforced CSP applies to /commander routes');
+  assert.ok(reportOnly, 'a report-only CSP applies to /commander routes');
+
+  for (const { key, d } of [enforced, reportOnly]) {
+    const connectSrc = d.get('connect-src') || [];
+    assert.ok(
+      connectSrc.includes(COMMANDER_PRINT_BRIDGE),
+      `${key} connect-src must include ${COMMANDER_PRINT_BRIDGE} for Club Commander Desktop companion print bridge`,
+    );
+    // Strict loopback pin: http://127.0.0.1:18100 is the sole plaintext http: source
+    // (no bare http:, no wildcard port, no localhost, no 0.0.0.0, no ws:, no LAN CIDRs).
+    assert.deepEqual(
+      connectSrc.filter((v) => /^http:/i.test(v)),
+      [COMMANDER_PRINT_BRIDGE],
+      `${key} connect-src must not allow any http: source other than ${COMMANDER_PRINT_BRIDGE}`,
+    );
+    assert.ok(
+      !connectSrc.some((v) => v === '*' || /^ws:/i.test(v) || /\b(?:localhost|0\.0\.0\.0|192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(v)),
+      `${key} connect-src must never allow wildcards, ws:, localhost, 0.0.0.0, or LAN ranges`,
+    );
+    for (const name of ['script-src', 'style-src', 'font-src', 'img-src', 'frame-src', 'media-src', 'worker-src', 'form-action']) {
+      const vals = d.get(name) || [];
+      assert.ok(
+        !vals.some((v) => /^http:/i.test(v)),
+        `${key} ${name} must never allow plaintext http: sources`,
+      );
+    }
+  }
+  assert.deepEqual(
+    reportOnly.d.get('connect-src'),
+    enforced.d.get('connect-src'),
+    'report-only and enforced connect-src must remain identical',
+  );
 });
 
 test('Club Arena stays a same-origin rewrite, so self covers its assets', async () => {
