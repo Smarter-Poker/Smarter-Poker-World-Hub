@@ -11,19 +11,19 @@ import styles from './TrainingFinder.module.css';
 
 const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
-export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, children }) {
+export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, onWarmup, children }) {
+  const games = useMemo(() => catalog.filter(canStartTrainingGame), [catalog]);
   const [query, setQuery] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   const searching = Boolean(query.trim());
   const list = useMemo(() => searching
     ? reviewedFirst(filterAndSortTrainingGames(games, { query })).map(({ game }) => game)
     : [], [games, query, searching]);
-  const available = games.filter(canStartTrainingGame);
+  const available = games;
   const categories = useMemo(() => finderCategories.map(id => ({
     id,
     label: LOBBY_CATEGORY_META[id].label,
     count: games.filter(game => game.category === id).length,
-    reviewed: games.filter(game => game.category === id && canStartTrainingGame(game)).length,
     path: `/hub/training/category/${id.toLowerCase()}`,
     art: `/images/smarterdesign/headers/training-category-${id.toLowerCase()}-scene.webp`,
   })).filter(category => category.count > 0), [games]);
@@ -85,12 +85,12 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
         <div className={styles.grid} data-finder-view={searching ? 'search' : 'categories'}>
           {searching ? list.map(game => (
             <button key={game.id} type="button" className={styles.tile}
-              aria-label={canStartTrainingGame(game) ? `Open ${game.name}` : `${game.name} Under Review`} data-finder-game={game.id} onClick={() => onGame(game)}>
+              aria-label={`Open ${game.name}`} data-finder-game={game.id} onClick={() => onGame(game)}>
               <TrainingGameArt gameId={game.id} className={styles.cover}
                 sizes="(max-width: 640px) 46vw, 390px" loading="lazy" />
               <span className={styles.tileText}>
                 <strong>{game.name}</strong>
-                <span>{!canStartTrainingGame(game) ? 'Under Review' : game.category === 'SPINS' ? 'Spins' : LOBBY_CATEGORY_META[game.category]?.label}</span>
+                <span>{game.category === 'SPINS' ? 'Spins' : LOBBY_CATEGORY_META[game.category]?.label}</span>
               </span>
             </button>
           )) : categories.map(category => (
@@ -104,7 +104,6 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
                 <span className={styles.categoryCount}>
                   View All {countLabel(category.count, 'Game')} <ChevronRight size={17} aria-hidden="true" />
                 </span>
-                <span>{category.reviewed ? `${category.reviewed} Ready To Play` : 'Under Review'}</span>
               </span>
             </Link>
           ))}
@@ -128,7 +127,7 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
             onClick={() => setHelpOpen(false)}><X size={21} aria-hidden="true" /></button>
         </header>
         <div className={dialogStyles.dialogBody}>
-          <p>Games Under Review Can Be Saved To Favorites. Play Opens Once Enough Questions Have Passed Review.</p>
+          <p>Only Games With Enough Reviewed Questions Appear Here.</p>
           <p>Choose A Category To See All Of Its Games. Search By Game Name Or Poker Topic To Find A Specific Drill.</p>
           <p>All Games Opens The Full Catalog. Tools Has Preflop Charts And Labs. Study Plan Shows Your Next Practice Blocks. Progress Shows Your Results.</p>
           <p>Fix My Leaks Opens Your Personal Assistant For A Post-Session Review.</p>

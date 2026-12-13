@@ -3,7 +3,7 @@
  * ===========================================================================
  * Verifiable Zero-To-Hero Poker Academy Graduate Certificate with copyable
  * verification URL (/hub/training/academy/verify/[code]), Print Diploma
- * support, and direct graduation bridges into Smarter.Poker's 107 GTO
+ * support, and direct graduation bridges into Smarter.Poker's reviewed
  * Training Games & Club Arena.
  *
  * Shows the graduate's capstone score, perfect exams, courses passed and
@@ -13,6 +13,7 @@
  * ===========================================================================
  */
 
+import { reviewedGameId } from '../../../lib/training/trainingReviewCoverage.mjs';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Award, Check, Copy, ExternalLink, Printer, Share2, ShieldCheck, Trophy } from 'lucide-react';
@@ -84,6 +85,7 @@ export default function GraduationCertificateCard({
 
   const verifyPath = `/hub/training/academy/verify/${certificate.code}`;
   const track = GOAL_TRACKS.find((t) => t.id === certificate.goalTrack) || GOAL_TRACKS[0];
+  const firstDrill = track.recommendedGames.find(reviewedGameId);
   const firstTwentyHref = buildDiamondArenaFirstTwentyHref({
     goalTrack: track.id,
     certificateCode: certificate.code,
@@ -386,8 +388,8 @@ export default function GraduationCertificateCard({
           </a>
         )}
 
-        <Link
-          href={`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`}
+        {firstDrill && <Link
+          href={`/hub/training?autoLaunch=${firstDrill}`}
           style={{
             minHeight: 44,
             padding: '0 16px',
@@ -402,9 +404,9 @@ export default function GraduationCertificateCard({
             gap: 6,
           }}
         >
-          <span>Launch First GTO Drill</span>
+          <span>Launch First Drill</span>
           <ExternalLink size={14} aria-hidden="true" />
-        </Link>
+        </Link>}
 
         {showStandaloneActions && (publicReadOnlyView ? (
           <Link

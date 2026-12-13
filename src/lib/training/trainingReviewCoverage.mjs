@@ -1,3 +1,5 @@
+import { trainingMasteryMinimum } from './sessionAttemptContract.mjs';
+
 // Only counts belong in the browser. Build tests compare this projection
 // to the revocation-aware server selector and the reviewed source packets.
 // A positive count never grants access or replaces the per-question checks.
@@ -6,4 +8,8 @@ const counts = Object.freeze({ 'cash-002': 35, 'adv-013': 60, 'psy-001': 30, 'ps
 
 export function reviewedQuestionCount(gameId) {
   return Object.hasOwn(counts, gameId) ? counts[gameId] : 0;
+}
+
+export function reviewedGameId(id) {
+  return typeof id === 'string' && reviewedQuestionCount(id) >= trainingMasteryMinimum(1);
 }

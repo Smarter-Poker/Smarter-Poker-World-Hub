@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { ArrowLeft, Atom, DollarSign, Rocket, Trophy, Brain, Search, X, SlidersHorizontal, Star } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import { getGamesByCategory } from '../../../../src/data/TRAINING_LIBRARY';
 import useTrainingProgress from '../../../../src/hooks/useTrainingProgress';
 import useTrainingFavorites from '../../../../src/hooks/useTrainingFavorites';
@@ -74,7 +75,7 @@ export default function CategoryPage() {
 
   const { user: authUser, initializing } = useAvatar();
 
-  const { favoriteIds, favoriteCount, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
+  const { favoriteIds, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
     useTrainingFavorites(authUser, initializing);
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
   const [categoryFilters, setCategoryFilters] = useState(DEFAULT_LOBBY_FILTERS);
@@ -105,8 +106,9 @@ export default function CategoryPage() {
     />
   );
 
-  const games = useMemo(() => (category ? getGamesByCategory(categoryId) : []), [category, categoryId]);
+  const games = useMemo(() => (category ? getGamesByCategory(categoryId).filter(canStartTrainingGame) : []), [category, categoryId]);
 
+  const favoriteCount = games.filter(game => favoriteIds.has(game.id)).length;
   const metaMap = useMemo(() => {
     const map = new Map();
     for (const g of games) map.set(g.id, buildLobbyGameMeta(g));
@@ -187,11 +189,10 @@ export default function CategoryPage() {
               </button>
             </div>
             <TrainingImageHeader slug={`training-category-${String(categoryId).toLowerCase()}`} title={category.title} help={category.description}>
-              <p className="sp-head-note"><strong className="sp-num">{games.length}</strong> Games</p>
+              <p className="sp-head-note"><strong className="sp-num">{countLabel(games.length, 'Game')}</strong></p>
             </TrainingImageHeader>
           </div>
 
-          {!games.some(canStartTrainingGame) && <p className="sp-head-note">Questions Under Review</p>}
           {featuredGame && (
             <section
               className="sp-category-hero-launch sp-arena-quickbar sp-cat-quickbar"

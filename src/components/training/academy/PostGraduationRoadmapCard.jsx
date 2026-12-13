@@ -7,6 +7,7 @@
  * ===========================================================================
  */
 
+import { reviewedGameId } from '../../../lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Compass, ExternalLink, Lock, Play, Wrench } from 'lucide-react';
@@ -227,6 +228,7 @@ export default function PostGraduationRoadmapCard({
     roadmap && Array.isArray(roadmap.weeks) && roadmap.weeks.length > 0
       ? roadmap
       : DEFAULT_ROADMAPS[goalTrack] || DEFAULT_ROADMAPS.live_cash;
+  const chapters = CHAPTER_BRIDGE_PHASES.filter(phase => reviewedGameId(getTrainingBridgeForPhase(phase).gameId));
   const firstTwentyHref = buildDiamondArenaFirstTwentyHref({
     goalTrack,
     certificateCode: certificate?.code || '',
@@ -445,7 +447,7 @@ export default function PostGraduationRoadmapCard({
             </div>
 
             <div style={{ display: 'grid', gap: 8 }}>
-              <Link
+              {reviewedGameId(w.gameId) && <Link
                 href={'/hub/training/arena/' + w.gameId}
                 style={{
                   minHeight: 44,
@@ -465,7 +467,7 @@ export default function PostGraduationRoadmapCard({
               >
                 <Play size={13} aria-hidden="true" />
                 <span>{DRILL_CTA_LABEL}</span>
-              </Link>
+              </Link>}
 
               <Link
                 href={w.toolHref}
@@ -496,7 +498,7 @@ export default function PostGraduationRoadmapCard({
         ))}
       </div>
 
-      <nav
+      {chapters.length > 0 && <nav
         aria-label="Chapter Training Drills"
         data-academy-roadmap-chapter-bridge=""
         style={{
@@ -512,7 +514,7 @@ export default function PostGraduationRoadmapCard({
           Chapter-Matched GTO Training Drills
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {CHAPTER_BRIDGE_PHASES.map((phaseNum) => {
+          {chapters.map((phaseNum) => {
             const bridge = getTrainingBridgeForPhase(phaseNum);
             return (
               <Link
@@ -540,7 +542,7 @@ export default function PostGraduationRoadmapCard({
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </section>
   );
 }

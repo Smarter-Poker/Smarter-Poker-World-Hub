@@ -14,6 +14,7 @@
  * ===========================================================================
  */
 
+import { reviewedGameId } from '../training/trainingReviewCoverage.mjs';
 import { lessonSlotForId, topicForLessonId } from '../../content/academy/lessonRegistry.mjs';
 
 export const DRILL_CTA_LABEL = 'Drill This Spot In Training';
@@ -536,11 +537,11 @@ export function getActionLinksForLesson({ lessonId = '', pageTitle = '' } = {}) 
       label: `Practice In Felt Lab: ${bridge.packLabel}`,
       href: bridge.feltLabHref,
     },
-    {
+    ...(reviewedGameId(bridge.gameId) ? [{
       kind: 'training',
       label: `${bridge.drillLabel}: ${bridge.gameName}`,
       href: bridge.drillHref,
-    },
+    }] : []),
     {
       kind: 'glossary',
       label: `Glossary: ${bridge.lingoTerm}`,

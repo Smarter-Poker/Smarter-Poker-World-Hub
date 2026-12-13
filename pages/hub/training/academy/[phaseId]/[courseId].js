@@ -1,3 +1,4 @@
+import { reviewedGameId } from '../../../../../src/lib/training/trainingReviewCoverage.mjs';
 import { SUPPORTED_LAB_OVERRIDES } from '../../../../../src/lib/academy/courseContinuation.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - INTERACTIVE COURSE & LESSON PLAYER
@@ -59,6 +60,7 @@ import {
   ALL_LESSONS,
   getCourseById,
   getGoalTrackPhase5Note,
+  GOAL_TRACKS,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
 import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
@@ -677,6 +679,8 @@ export default function AcademyCoursePlayerPage({
   }
 
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
+  const showTrainingLink = href => href !== '/hub/training?category=MTT'
+    || GOAL_TRACKS.find(track => track.id === 'mtt')?.recommendedGames.some(reviewedGameId);
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
   const phase5CourseNote = phase?.number === 5 ? getGoalTrackPhase5Note(goalTrack, course.id) : null;
   const courseQuizId = course.quizId || course.id;
@@ -1049,16 +1053,16 @@ export default function AcademyCoursePlayerPage({
                   </span>
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>{courseLang === 'es' ? 'Tomar El Examen De La Fase' : 'Take Phase Boss Exam'}</Link>
                   {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>{courseLang === 'es' ? 'Continuar Al Siguiente Curso' : 'Continue To Next Course'}</Link>}
-                  {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
+                  {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.filter(reviewedGameId).map(gid => (
                     <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{bridgeGameNames[gid] || gid}</Link>
                   ))}
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
-                    <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>
+                    {showTrainingLink(phase5Coaching.ctaHref) && <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>}
                   </div>}
                   {phase5CourseNote && <div data-goal-track-course-note={phase5CourseNote.courseId}>
                     <strong>{phase5CourseNote.headline}</strong><p>{phase5CourseNote.callout}</p>
-                    <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>
+                    {showTrainingLink(phase5CourseNote.actionHref) && <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>}
                     {phase5CourseNote.courseId === 'course-5-4' && <Link href="/hub/training/academy/first-session-card">Print Your First Session Card</Link>}
                   </div>}
                 </div>
@@ -1433,7 +1437,7 @@ export async function getServerSideProps({ params, res, query }) {
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
   const { getGameById } = await import('../../../../../src/data/TRAINING_LIBRARY');
   const bridgeGameNames = Object.fromEntries(
-    (course.gtoBridgeGames || []).map(id => [id, getGameById(id)?.name || id])
+    (course.gtoBridgeGames || []).filter(reviewedGameId).map(id => [id, getGameById(id)?.name || id])
   );
   const courseVideoSchema = buildCourseVideoSchema(lessonIds, 'https://smarter.poker', {
     pagePath: `/hub/training/academy/${phase.id}/${course.id}`,

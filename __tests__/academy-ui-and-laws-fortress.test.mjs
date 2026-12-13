@@ -525,3 +525,16 @@ test('a failed certificate detail read never becomes a verified empty graduate, 
     await assert.rejects(loadCertificateDetails(db, enrollment), { message: 'Read failed for ' + failed });
   }
 });
+
+test('Academy only offers reviewed games across course, graduation and progress links', () => {
+  const page = readRel('pages/hub/training/academy/index.js');
+  assert.match(page, /recommendedGames\.filter\(reviewedGameId\)\.slice/);
+  assert.match(page, /!drill\.gameId \|\| reviewedGameId\(drill\.gameId\)/);
+  const course = readRel('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(course, /gtoBridgeGames\?\.filter\(reviewedGameId\)/);
+  assert.match(course, /gtoBridgeGames \|\| \[\]\)\.filter\(reviewedGameId\)/);
+  const academy = 'src/components/training/academy/';
+  assert.match(readRel(academy + 'GraduationCertificateCard.jsx'), /recommendedGames\.find\(reviewedGameId\)/);
+  assert.match(readRel(academy + 'PostGraduationRoadmapCard.jsx'), /reviewedGameId\(w\.gameId\) && <Link/);
+  assert.match(readRel(academy + 'AcademyCourseDeskExtras.jsx'), /reviewedGameId\(bridge\.gameId\)/);
+});

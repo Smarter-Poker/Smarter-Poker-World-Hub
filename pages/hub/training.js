@@ -56,7 +56,7 @@ import { useHaptics } from '../../src/hooks/useHaptics';
 import { useOnlineStatus, OFFLINE_TOAST } from '../../src/hooks/useOnlineStatus';
 import toast from '../../src/stores/toastStore';
 import PageTransition from '../../src/components/transitions/PageTransition';
-import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY';
+import { TRAINING_LIBRARY as catalog } from '../../src/data/TRAINING_LIBRARY';
 import useTrainingProgress from '../../src/hooks/useTrainingProgress';
 import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
 import { useAvatar } from '../../src/contexts/AvatarContext';
@@ -136,6 +136,9 @@ function sanitizeHubReturnTo(value) {
   return trimmed;
 }
 
+// Keep every historical ID in the canonical library. Only playable games
+// participate in discovery, restored filters, recommendations and launch.
+const TRAINING_LIBRARY = catalog.filter(canStartTrainingGame);
 const CATEGORY_META = {
   MTT:        { label: 'Tournaments',  Icon: Trophy,     color: '#86daff', glow: 'rgba(134,218,255,0.22)' },
   CASH:       { label: 'Cash Games',   Icon: DollarSign, color: '#4ADE80', glow: 'rgba(74,222,128,0.22)' },
@@ -212,7 +215,7 @@ export default function TrainingPage() {
   const { getGameProgress } = useTrainingProgress();
 
   const { user: authUser, initializing } = useAvatar();
-  const { favoriteIds, favoriteCount, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
+  const { favoriteIds, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
     useTrainingFavorites(authUser, initializing);
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
 
@@ -229,7 +232,9 @@ export default function TrainingPage() {
     const restored = consumeTrainingCatalog('/hub/training', authUser?.id);
     if (!restored) return;
     const { query, category, variant, viewMode: restoredView } = restored;
-    setFilters(current => ({ ...current, query, category, variant }));
+    setFilters(current => ({ ...current, query, variant,
+      category: TRAINING_LIBRARY.some(game => game.category === category) ? category : 'ALL',
+    }));
     setViewMode(restoredView);
   }, [router.isReady, router.query.resumeCatalog, initializing, authUser?.id]);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
@@ -256,7 +261,8 @@ export default function TrainingPage() {
     setFilters((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  // Precompute deterministic Arena-row metadata for all 107 canonical games once
+  // Precompute deterministic Arena-row metadata for playable games once
+  const favoriteCount = TRAINING_LIBRARY.filter(game => favoriteIds.has(game.id)).length;
   const metaMap = useMemo(() => {
     const map = new Map();
     for (const game of TRAINING_LIBRARY) {
@@ -638,8 +644,8 @@ export default function TrainingPage() {
       setQuery(game.name || game.id);
       return;
     }
-    if (CATEGORY_ORDER.includes(rawCategory)) setActiveCat(rawCategory);
-    if (requestedGame) {
+    if (CATEGORY_ORDER.includes(rawCategory) && TRAINING_LIBRARY.some(item => item.category === rawCategory)) setActiveCat(rawCategory);
+    if (requestedGame && !catalog.some(item => aliases.has(item.id))) {
       const readable = requestedGame.replace(/[-_]+/g, ' ');
       setQuery(readable);
     }
@@ -1915,7 +1921,8 @@ function useTrainingDashboard(authUser) {
         if (!cancelled && recs.length) {
           // Hydrate the API result with the matching catalog entry so we get
           // canonical name, category, image, and minutes/hands targets.
-          const top = recs[0];
+          const top = recs.find(rec => TRAINING_LIBRARY.some(game => game.id === (rec.game_id || rec.id)));
+          if (!top) return;
           const recId = top.game_id || top.id;
           const fromLib = TRAINING_LIBRARY.find(g => g.id === recId) || null;
           setRecommendation({

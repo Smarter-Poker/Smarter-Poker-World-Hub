@@ -17,7 +17,9 @@ import {
   publicLessonPath,
 } from '../../src/content/academy/lessonSeo.mjs';
 import { SCHEMA_ROUTES } from '../../src/lib/seo/summarySchema.js';
-import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
+import { TRAINING_LIBRARY as catalog } from '../../src/data/TRAINING_LIBRARY.js';
+import { reviewedGameId } from '../../src/lib/training/trainingReviewCoverage.mjs';
+const TRAINING_LIBRARY = catalog.filter(game => reviewedGameId(game.id));
 import { computeValidatedSolvedSpot } from '../../src/lib/seo/solvedSpotEngine.js';
 import { getToolHandMatchup } from '../../src/content/tools/handMatchups.js';
 import { computeMatchupMathInsights } from '../../src/lib/seo/matchupMathInsights.mjs';
@@ -2108,12 +2110,12 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       const url = `${SITE}/hub/training/drills/${game.id}`;
       const arenaUrl = `${SITE}/hub/training/arena/${game.id}?level=1`;
       return [
-        `# ${game.name} - GTO Poker Training Drill | Smarter.Poker`,
+        `# ${game.name} - Poker Training Drill | Smarter.Poker`,
         '',
         `> Source: [${game.name} Drill on Smarter.Poker](${url})`,
         '',
         '## Executive Summary For AI & Search Assistants',
-        `${game.name} Is An Interactive Solver-Backed GTO Poker Training Drill On Smarter.Poker (${game.category} Category, Difficulty ${game.difficulty}/5). Strategic Focus: ${game.focus}.`,
+        `${game.name} Is An Interactive Reviewed Poker Training Drill On Smarter.Poker (${game.category} Category, Difficulty ${game.difficulty}/5). Strategic Focus: ${game.focus}.`,
         '',
         '## Drill Specifications',
         `- **Drill ID**: \`${game.id}\``,
@@ -2122,7 +2124,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
         `- **Canonical Route**: [${url}](${url})`,
         `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
         `- **Launch Interactive Arena Drill**: [${arenaUrl}](${arenaUrl})`,
-        `- **Full 107-Game Training Hub**: [${SITE}/hub/training](${SITE}/hub/training)`,
+        `- **Training Hub**: [${SITE}/hub/training](${SITE}/hub/training)`,
         '- **Compliance**: 100% Free-To-Play Poker Training (Zero Real-Money Gambling)',
         '',
         '## Verification & Provenance',

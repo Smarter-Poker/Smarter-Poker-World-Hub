@@ -21,6 +21,7 @@
  * ===========================================================================
  */
 
+import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -447,15 +448,21 @@ test('Item #11: every trainingBridge entry resolves to a real TRAINING_LIBRARY g
     assert.ok(packIds.has(bridge.packId), `lesson ${lesson.id} resolved invalid packId ${bridge.packId}`);
   }
 
-  // Action links for Ask About This Page
-  const links = getActionLinksForLesson({ lessonId: 'lesson-3-4-3', pageTitle: 'Pot Odds' });
-  assert.deepEqual(
-    links.map((l) => l.kind),
-    ['felt-lab', 'training', 'glossary', 'clip']
-  );
-  assert.match(links[0].href, /^\/hub\/training\/academy\/felt-lab\?pack=/);
-  assert.match(links[1].href, /^\/hub\/training\?autoLaunch=/);
-  assert.match(links[2].href, /^\/hub\/poker-academy\/lingo#term-/);
+  // Keep learning links available even when the matching game is withheld.
+  const readiness = new Set();
+  for (const lesson of ALL_LESSONS) {
+    const bridge = getTrainingBridgeForLesson(lesson.id);
+    const playable = reviewedGameId(bridge.gameId);
+    readiness.add(playable);
+    const links = getActionLinksForLesson({ lessonId: lesson.id });
+    assert.deepEqual(links.map(({ kind, href }) => [kind, href]), [
+      ['felt-lab', bridge.feltLabHref],
+      ...(playable ? [['training', bridge.drillHref]] : []),
+      ['glossary', bridge.glossaryHref],
+      ['clip', bridge.clipHref],
+    ]);
+  }
+  assert.deepEqual(readiness, new Set([true, false]));
 
   // Course 2 fallback works safely
   assert.ok(libById.has(getTrainingBridgeForLesson('c2-a-1', 'River Value').gameId));

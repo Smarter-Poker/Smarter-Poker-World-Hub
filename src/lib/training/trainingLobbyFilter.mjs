@@ -8,12 +8,11 @@
 
 import { resolvePresetForGame, VARIANT_METADATA } from './trainingPresets.mjs';
 
-import { reviewedQuestionCount } from './trainingReviewCoverage.mjs';
-import { trainingMasteryMinimum } from './sessionAttemptContract.mjs';
+import { reviewedGameId } from './trainingReviewCoverage.mjs';
 
 // This is a catalog check only. The server still validates each delivered question.
 export function canStartTrainingGame(game) {
-  return Boolean(game?.id) && reviewedQuestionCount(game.id) >= trainingMasteryMinimum(1);
+  return reviewedGameId(game?.id);
 }
 
 export function reviewedFirst(items) {

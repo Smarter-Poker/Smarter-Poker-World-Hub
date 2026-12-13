@@ -1,3 +1,4 @@
+import * as reviewCoverage from '../src/lib/training/trainingReviewCoverage.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -86,8 +87,10 @@ function loadReadApi(relativePath, resultsByTable) {
       sanitizeParam: (value) => String(value || ''), withTiming() {},
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/training/trainingReviewCoverage.mjs': reviewCoverage,
     '../../../src/data/TRAINING_LIBRARY': {
-      TRAINING_LIBRARY: [{ id: 'cash-001', name: 'Cash One', category: 'Cash', difficulty: 1 }],
+      TRAINING_LIBRARY: [{ id: 'cash-001', name: 'Cash One', category: 'Cash', difficulty: 1 },
+        { id: 'cash-002', name: 'C-Bet Academy', category: 'Cash', difficulty: 2 }],
     },
     '../../../src/lib/training/questionAnalytics.mjs': { buildQuestionConfusion: () => [] },
     '../../../src/lib/training/sessionEvidence.mjs': {
@@ -186,6 +189,16 @@ test('Hub and secondary pages consume canonical non-null-attempt progress', () =
   assert.match(streakPage, /refreshInterval:\s*30_000/);
   assert.match(streakPage, /refreshWhenHidden:\s*false/);
   assert.match(streakPage, /revalidateOnFocus:\s*true/);
+});
+
+test('New learners only receive playable recommendations', async () => {
+  const { handler } = loadReadApi('pages/api/training/recommendations.js', {
+    training_sessions: { data: [], error: null },
+  });
+  const response = createResponse();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: {} }, response);
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(Array.from(response.body.recommendations, game => game.id), ['cash-002']);
 });
 
 test('Training readers exclude legacy rows and fail closed on every database result', async () => {

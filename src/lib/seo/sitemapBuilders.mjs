@@ -43,6 +43,7 @@ import { POKER_POSITIONS, POSITIONS_AS_OF, positionPath } from '../../content/le
 import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../../content/learn/stakes.js';
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../../content/learn/famousHands.js';
 import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../../content/learn/roadmaps.js';
+import { reviewedGameId } from '../training/trainingReviewCoverage.mjs';
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 import { PLO_MATCHUP_SPOTS, PUSH_FOLD_SPOTS } from '../../content/tools/ploAndPushFoldSpots.mjs';
 import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../../content/guides/states.js';
@@ -398,7 +399,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
-  ...TRAINING_LIBRARY.map((game) => ({
+  ...TRAINING_LIBRARY.filter(game => reviewedGameId(game.id)).map((game) => ({
     path: `/hub/training/drills/${game.id}`,
     priority: '0.78',
     changefreq: 'monthly',

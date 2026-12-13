@@ -90,7 +90,7 @@ export default function TrainingLobbyControls({
       </div>
 
       <div className={styles.categoryGrid} role="group" aria-label="Training Game Categories" data-tutorial="categories">
-        {CATEGORIES.map(({ id, label }) => (
+        {CATEGORIES.filter(({ id }) => id === 'ALL' || counts?.[id] !== 0).map(({ id, label }) => (
           <button
             key={id}
             type="button"
