@@ -16,7 +16,6 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import dynamic from 'next/dynamic';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { flopFrequencyFeedback } from '../../../lib/training/reviewedHandPresentation.mjs';
-import { gradeStrictRngAction } from '../../../lib/training/wave9Logic.mjs';
 import {
     EXPLOIT_ARCHETYPES,
     buildExploitArchetypeDelta,
@@ -78,7 +77,7 @@ import {
 } from './potMath';
 import { dealSeatAvatars, HERO_DEFAULT_AVATAR } from '../../../lib/tableAvatars';
 import { isVerifiedSolverQuestion } from '../../../lib/training/solverDecisionEvidence';
-import { buildRngRanges, resolveRngTarget } from '../../../lib/training/rngDecisionContract.mjs';
+import { recordedRngFeedback } from '../../../lib/training/rngDecisionContract.mjs';
 import { measuredActionFrequencies } from '../../../lib/training/decisionCoaching.mjs';
 import { trainingSourcePresentation } from '../../../lib/training/cacheTruthContract.mjs';
 import {
@@ -1402,7 +1401,7 @@ function TrainingResultPopupModal({
     isFocused = true,
     strictRngMode = false,
     onToggleStrictRng = null,
-    preActionRngRoll = null,
+    recordedRng = null,
     showMatrixOverlay = false,
     onToggleMatrixOverlay = null,
     onOpenHotkeyModal = null,
@@ -1478,7 +1477,7 @@ function TrainingResultPopupModal({
         : localColorblindMatrix;
     const heroCardsKey = Array.isArray(heroCards) ? heroCards.filter(Boolean).join(',') : '';
     const boardKey = Array.isArray(boardCards) ? boardCards.filter(Boolean).join(' ') : String(boardCards || '');
-    const activeRngRoll = Number.isFinite(Number(preActionRngRoll)) ? Number(preActionRngRoll) : null;
+    const activeRngRoll = recordedRng?.roll ?? null;
     const choseFoldAction = /\bfold\b/i.test(String(selectedText || selectedAnswer || ''));
 
     const handleToggleColorblind = React.useCallback(() => {
@@ -1512,15 +1511,7 @@ function TrainingResultPopupModal({
         });
     }, [exploitArchetype, strategyMix, options, street, selectedText, selectedAnswer]);
 
-    const strictRngGrade = React.useMemo(() => {
-        if (!strictRngMode || activeRngRoll === null || !strategyMix || !selectedAnswer) return null;
-        const acts = (options || []).map((opt) => {
-            const id = typeof opt === 'object' ? opt.id : String(opt);
-            const label = typeof opt === 'object' ? (opt.text || opt.label || id) : String(opt);
-            return { id, label, frequencyPct: Number(strategyMix[id] ?? 0) };
-        });
-        return gradeStrictRngAction(acts, selectedAnswer, activeRngRoll);
-    }, [strictRngMode, activeRngRoll, strategyMix, options, selectedAnswer]);
+    const strictRngGrade = strictRngMode ? recordedRng : null;
 
     const fetchNodeChainsForArtifact = React.useCallback((artId, signal) => {
         if (!artId) {
@@ -1568,7 +1559,7 @@ function TrainingResultPopupModal({
                 correct: Boolean(verdictCorrect),
                 evLossBb: hasMeasuredEV ? Number(evLoss) : 0,
                 rngRoll: activeRngRoll,
-                rngBandHit: strictRngGrade?.ok ? strictRngGrade.bandHit : undefined,
+                rngBandHit: strictRngGrade ? strictRngGrade.bandHit : undefined,
             });
         }
 
@@ -2325,7 +2316,7 @@ function TrainingResultPopupModal({
                                             </button>
                                         </div>
                                     </div>
-                                    {strictRngGrade?.ok && (
+                                    {strictRngGrade && (
                                         <div
                                             data-strict-rng-verdict="true"
                                             style={{
@@ -3022,7 +3013,6 @@ function UniversalDynamicTable({
 
     // Phase 3: RNG Mode state
     const [rngMode, setRngMode] = React.useState(false);
-    const [rngRoll, setRngRoll] = React.useState(null);
     // Wave 9/10 persistent session-scoped Pro Arena state (survives across hands!)
     const [strictRngMode, setStrictRngMode] = React.useState(false);
     const [sessionDossierHands, setSessionDossierHands] = React.useState([]);
@@ -5554,24 +5544,9 @@ function UniversalDynamicTable({
         return () => clearTimeout(t);
     }, [dealingNextStreet]);
 
-    // RNG MODE: Roll BEFORE each decision (GTO Wizard style)
-    // The player sees the number and must pick the action whose cumulative
-    // frequency range includes that number. e.g., Check 62% = 1-62, Bet 38% = 63-100
-    //
-    // Keyed on the DECISION, not the hand: GTOW rolls once per decision, and
-    // keyed on questionNumber the turn and river of a multi-street hand
-    // inherited the flop's roll -- the same number graded against a different
-    // street's frequency ranges.
-    useEffect(() => {
-        if (rngMode && questionNumber && hasIssuedRngRolls) {
-            // The server issues both dial rolls with the signed question. A
-            // browser-generated number could be changed before persistence;
-            // this value is cryptographically bound to the grading receipt.
-            setRngRoll(Number(issuedRngRolls[rngHighLow]));
-        } else {
-            setRngRoll(null);
-        }
-    }, [rngMode, rngHighLow, decisionKey, questionNumber, hasIssuedRngRolls, issuedRngRolls]);
+    // Derive roll and polarity in the same render, including the first render
+    // after a polarity change or the next signed question.
+    const rngRoll = rngMode && hasIssuedRngRolls ? Number(issuedRngRolls[rngHighLow]) : null;
 
     // Phase 3: EV popup on answer
     useEffect(() => {
@@ -5914,23 +5889,8 @@ function UniversalDynamicTable({
         });
     }, [activeGameFormat, activeNormalizedStreet, heroPosition, villainPosition, scenario, pot, actionHistory]);
 
-    // The solver mix for THIS decision.
-    //
-    // The `gtoFrequencies` prop is `useGTOTrainer.lastGTOFrequencies`, which is
-    // written at GRADE time and never cleared. Before this question is answered
-    // it therefore still holds the PREVIOUS decision's mix -- and on a
-    // multi-street hand, every street after the flop reads the flop's. That is
-    // not a display nit: `rngRanges` -> `rngTargetAction` -> `effectiveCorrectAnswer`
-    // is built from this value, so RNG mode rolled against the previous
-    // decision's frequency bands and GRADED against the resulting action.
-    // Study mode ("GTO frequencies shown before you answer") printed the same
-    // stale numbers as this spot's solver output.
-    //
-    // The question carries its own mix and get-question.js:610 guarantees the
-    // key is populated, so prefer it and fall back only when it is genuinely
-    // absent. The trainer now also clears the stale state on every new
-    // decision; both halves are wanted, because either one alone leaves a hole
-    // if a caller mounts this table without the other.
+    // Prefer this decision's measured strategy. RNG feedback separately uses
+    // only the acknowledged hand, never a previous hand's frequency prop.
     const computedFrequencies = useMemo(() => {
         const own = question?.gtoFrequencies;
         if (own && Object.keys(own).length > 0) return own;
@@ -5961,6 +5921,7 @@ function UniversalDynamicTable({
         : question?._gradingContext?.solverEvidenceAvailable === true;
     const strategyMix = measuredActionFrequencies(infoPanelQuestion, showFeedback && solverFrequencyVerified);
     const rngAvailable = solverFrequencyVerified && hasIssuedRngRolls;
+    const rngLocked = showFeedback || Boolean(selectedAnswer) || answerSaveState === 'saving';
 
     useEffect(() => {
         if (!rngAvailable && rngMode) setRngMode(false);
@@ -6063,55 +6024,12 @@ function UniversalDynamicTable({
         ? options.map(option => chartOptionPresentation(chartTable, option, formatTableAmount))
         : options, [options, chartTable, formatTableAmount]);
 
-    // Fix 16: single source of truth for RNG cumulative frequency ranges —
-    // built from displayOptions order so the pre-answer chips and the
-    // feedback indicator always map the roll to the same action.
-    //
-    // GTOW parity #38: the mapping now honours `rngHighLow`. In 'low' the first
-    // action owns the bottom of the dial (1..f1); in 'high' it owns the top
-    // (101-f1..100) and each subsequent action steps downward. Both modes are
-    // clamped to cover the full 1-100 dial even when the solver frequencies do
-    // not sum to exactly 100 — a roll that lands in no range at all would show
-    // the player a number with no instruction attached, which is worse than a
-    // rounding error of one point on a boundary.
-    const rngFrequencies = useMemo(
-        () => ({ ...(computedFrequencies || {}) }),
-        [computedFrequencies]
-    );
-    const rngRanges = useMemo(() => {
-        if (!rngAvailable) return [];
-        const fullRanges = buildRngRanges(
-            (displayOptions || []).slice(0, 9),
-            rngFrequencies,
-            rngHighLow
-        );
-        return fullRanges;
-    }, [displayOptions, rngFrequencies, rngHighLow, rngAvailable]);
-
-    // GTOW parity #38 — the action the dice actually selected. The roadmap's
-    // pass condition is that "the best action changes with the roll and the
-    // chosen High/Low mode", so this value is not decoration: it is forwarded
-    // to the grader on every answer submitted while RNG mode is live, which is
-    // what stops the on-screen "→ Bet 75%" from being contradicted by a
-    // feedback banner that graded against the highest-frequency action instead.
-    const rngTargetAction = useMemo(() => {
-        if (!rngMode || !showFeedback || rngRoll === null) return null;
-        if (rngRanges.length === 0) return null;
-        return resolveRngTarget(
-            (displayOptions || []).slice(0, 9),
-            rngFrequencies,
-            rngRoll,
-            rngHighLow
-        );
-    }, [rngMode, showFeedback, rngRoll, rngRanges, displayOptions, rngFrequencies, rngHighLow]);
-
-    // GTOW parity #38 — the reference product does not merely label the mode, it
-    // recolours the whole dice affordance so a player mid-session can tell at a
-    // glance which end of the dial the first action now sits on. Yellow is High,
-    // blue is Low. Every RNG surface in this file reads these three fields, so
-    // the badge, the range chips and the feedback indicator can never drift out
-    // of agreement with each other or with the mode that is actually live.
-    const rngTheme = rngHighLow === 'high'
+    // One signed decision feeds the bands, feedback banner and strict panel.
+    // Changing study controls affects the next answer only.
+    const recordedRng = showFeedback && solverFrequencyVerified
+        ? recordedRngFeedback(infoPanelQuestion)
+        : null;
+    const rngTheme = (recordedRng?.polarity ?? rngHighLow) === 'high'
         ? { fg: '#86daff', strong: 'rgba(134,218,255,0.45)', soft: 'rgba(134,218,255,0.15)', faint: 'rgba(134,218,255,0.08)', hairline: 'rgba(134,218,255,0.3)', glow: 'rgba(134,218,255,0.4)', label: 'HIGH' }
         : { fg: '#38bdf8', strong: 'rgba(56,189,248,0.45)', soft: 'rgba(56,189,248,0.15)', faint: 'rgba(56,189,248,0.08)', hairline: 'rgba(56,189,248,0.3)', glow: 'rgba(56,189,248,0.4)', label: 'LOW' };
 
@@ -6195,7 +6113,7 @@ function UniversalDynamicTable({
         // ignored entirely when RNG mode is off, so the default grading path is
         // untouched; when RNG mode is on it is the difference between the
         // banner agreeing with the dice and flatly contradicting it.
-        const rngMeta = rngAvailable && rngMode && Number.isInteger(Number(rngRoll))
+        const rngMeta = rngAvailable && rngMode && Number.isInteger(rngRoll)
             ? { rngRoll, rngMode: rngHighLow }
             : null;
         if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs: Math.round(elapsed * 1000), ...(rngMeta || {}), ...(extraMeta || {}) });
@@ -6391,15 +6309,8 @@ function UniversalDynamicTable({
         };
     }, [voiceCoachEnabled, showFeedback, moveClassification, feedbackResult, structuredExplanation, explanation, question?.id, question?.question, question?.scenario?.context]);
 
-    // GTOW parity #38 — while the dice is live it, not the solver's modal
-    // action, is what "Best" means for this hand. Every display that used to
-    // read `correctAnswer` reads this instead, so the chip that says the roll
-    // points at Bet 75% and the banner that names the best action can no
-    // longer disagree. Off, it is exactly `correctAnswer`.
     const frequencyFeedback = showFeedback ? flopFrequencyFeedback(gameId, infoPanelQuestion) : null;
-    const effectiveCorrectAnswer = frequencyFeedback?.target || (
-        (solverFrequencyVerified && rngMode && rngTargetAction) ? rngTargetAction.id : correctAnswer
-    );
+    const effectiveCorrectAnswer = frequencyFeedback?.target || recordedRng?.target.id || correctAnswer;
 
     // Compute move classification for feedback display
     const computedClassification = useMemo(() => {
@@ -7510,7 +7421,7 @@ function UniversalDynamicTable({
                                 type="button"
                                 data-allow-small="true"
                                 data-compact="true"
-                                disabled={!rngAvailable}
+                                disabled={!rngAvailable || rngLocked}
                                 onClick={() => {
                                     if (solverFrequencyVerified) setRngMode((v) => !v);
                                 }}
@@ -7521,8 +7432,8 @@ function UniversalDynamicTable({
                                     borderRadius: 4,
                                     fontSize: 12,
                                     fontWeight: 700,
-                                    cursor: rngAvailable ? 'pointer' : 'not-allowed',
-                                    opacity: rngAvailable ? 1 : 0.4,
+                                    cursor: rngAvailable && !rngLocked ? 'pointer' : 'not-allowed',
+                                    opacity: rngAvailable && !rngLocked ? 1 : 0.4,
                                     border: rngMode ? `1px solid ${rngTheme.strong}` : '1px solid rgba(255,255,255,0.16)',
                                     background: rngMode ? rngTheme.soft : 'rgba(255,255,255,0.05)',
                                     color: rngMode ? rngTheme.fg : '#cbd5e1',
@@ -7536,6 +7447,7 @@ function UniversalDynamicTable({
                                     data-allow-small="true"
                                     data-compact="true"
                                     data-training-rng-polarity="true"
+                                    disabled={rngLocked}
                                     onClick={() => setRngHighLow((prev) => (prev === 'low' ? 'high' : 'low'))}
                                     title={`RNG Polarity: ${rngHighLow === 'low' ? 'Low rolls favor primary action' : 'High rolls favor primary action'}`}
                                     style={{
@@ -10266,7 +10178,7 @@ function UniversalDynamicTable({
                     </motion.div>
                 )}
                 {/* RNG MODE: Show frequency ranges on action buttons during feedback */}
-                {rngMode && showFeedback && rngRoll !== null && computedFrequencies && (
+                {recordedRng && (
                     <motion.div
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -10282,15 +10194,10 @@ function UniversalDynamicTable({
                             border: `1px solid ${rngTheme.hairline}`,
                             padding: '2px 10px', borderRadius: 8,
                         }}>
-                            ◆ {rngRoll} {rngTheme.label}
+                            ◆ {recordedRng.roll} {rngTheme.label}
                         </span>
-                        {/* Fix 16: ranges come from the shared rngRanges memo.
-                            #38: the winning band is the one the grader used, so it
-                            is read off rngTargetAction rather than re-derived here —
-                            two independent lookups is how the chip and the banner
-                            came to disagree in the first place. */}
-                        {rngRanges.map(r => {
-                            const isTarget = rngTargetAction ? r.id === rngTargetAction.id : (rngRoll >= r.start && rngRoll <= r.end);
+                        {recordedRng.ranges.map(r => {
+                            const isTarget = r.id === recordedRng.target.id;
                             return (
                                 <span key={r.id} style={{
                                     fontSize: 12, fontWeight: 700,
@@ -10758,7 +10665,7 @@ function UniversalDynamicTable({
                         isFocused={isFocused}
                         strictRngMode={strictRngMode}
                         onToggleStrictRng={handleToggleStrictRng}
-                        preActionRngRoll={rngRoll}
+                        recordedRng={recordedRng}
                         showMatrixOverlay={showWave9MatrixOverlay}
                         onToggleMatrixOverlay={() => setShowWave9MatrixOverlay((v) => !v)}
                         onOpenHotkeyModal={() => setShowHotkeyModal(true)}

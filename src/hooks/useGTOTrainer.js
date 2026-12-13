@@ -2141,10 +2141,12 @@ export default function useGTOTrainer(
           selectedAnswer: submission.selectedAnswer,
           // Freeze the acknowledged grading mode. Toggling the study tools
           // after an answer must not change which action was graded.
-          ...(gameId === 'cash-002' && serverEvidence.solverVerified === true ? {
+          ...(serverEvidence.solverVerified === true ? {
             frequencyGrade: {
               mode: serverEvidence.gradeMode,
               assignedAction: serverEvidence.rng?.targetActionId ?? null,
+              roll: serverEvidence.rng?.roll ?? null,
+              polarity: serverEvidence.rng?.mode ?? null,
               isCorrect: serverEvidence.isCorrect,
             },
           } : {}),
