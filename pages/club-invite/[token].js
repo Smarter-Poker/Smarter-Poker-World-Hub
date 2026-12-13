@@ -181,9 +181,7 @@ export default function ClubMemberInvitePage() {
   const memberEmailHint = invite?.member?.emailHint || null;
   const memberEmail = invite?.member?.email || null;
   const inviteReturnPath = token ? `/club-invite/${encodeURIComponent(token)}` : '/hub';
-  const signupHref = memberEmail
-    ? `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}&email=${encodeURIComponent(memberEmail)}`
-    : `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}`;
+  const signupHref = `/auth/signup?redirect=${encodeURIComponent(inviteReturnPath)}`;
   const loginHref = `/auth/login?redirect=${encodeURIComponent(inviteReturnPath)}`;
   const profileEditUrl = safePostAuthInvitePath(claimResult?.profile_edit_url) || '/hub/profile-edit?welcome=club';
   const clubsUrl = claimResult?.clubs_url || '/hub/social-pages?tab=following';

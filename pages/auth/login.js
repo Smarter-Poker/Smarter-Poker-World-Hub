@@ -358,11 +358,26 @@ export default function LoginPage() {
         localStorage.removeItem('smarter-poker-remember-me');
       }
 
-      // ── Step 1.5: Claim any pending Club Commander member invite ──
-      // Non-blocking: a failure here must never interrupt sign-in.
+      // Reset any prior invite destination before MFA/redirect resolution.
       if (typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
         commanderClaimDestRef.current = null;
       }
+
+      // ── Step 2: second factor, if this browser isn't already trusted ──
+      // Must run BEFORE claiming any pending Club Commander invite so an
+      // MFA-protected account is never mutated with a pre-MFA (AAL1) session.
+      if (await needsMfaChallenge(data?.session?.access_token)) {
+        const dest = getRedirectUrl();
+        await opening;
+        navigateWithFreshAuth(
+          `/auth/mfa?next=${encodeURIComponent(dest)}&redirect=${encodeURIComponent(dest)}`,
+          router
+        );
+        return;
+      }
+
+      // ── Step 2.5: Claim any pending Club Commander member invite ──
+      // Non-blocking: a failure here must never interrupt sign-in.
       try {
         const accessToken = data?.session?.access_token;
         if (
@@ -381,17 +396,6 @@ export default function LoginPage() {
         }
       } catch (_inviteErr) {
         /* non-blocking */
-      }
-
-      // ── Step 2: second factor, if this browser isn't already trusted ──
-      if (await needsMfaChallenge(data?.session?.access_token)) {
-        const dest = getRedirectUrl();
-        await opening;
-        navigateWithFreshAuth(
-          `/auth/mfa?next=${encodeURIComponent(dest)}&redirect=${encodeURIComponent(dest)}`,
-          router
-        );
-        return;
       }
 
       await opening;

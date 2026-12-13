@@ -284,10 +284,27 @@ export default async function handler(req, res) {
     let existingAtVenueErr = null;
 
     // Self-reclaim recovery: if claimed_by_user_id === user.id but member.user_id
-    // is still null, check whether another row at this venue already links this
-    // user (unique constraint fast path). If NOT, a prior transient DB failure
-    // left the claim half-finished, so fall through to repair member.user_id + follows.
+    // is still null, allow crash-recovery repair ONLY within a bounded 15-minute
+    // window on a non-expired invite (and only when no other row at this venue
+    // links this user). Outside that window, return the read-only 200 fast path
+    // with zero write mutations so an explicit staff unlink or expired invite
+    // can never be re-attached by replaying an old token.
+    const SELF_RECLAIM_REPAIR_WINDOW_MS = 15 * 60 * 1000;
     if (alreadyClaimedBySelf && !alreadyLinkedToSelf) {
+      const claimedMs = invite.claimed_at ? Date.parse(invite.claimed_at) : NaN;
+      const withinRepairWindow = !isExpired
+        && Number.isFinite(claimedMs)
+        && (Date.now() - claimedMs) <= SELF_RECLAIM_REPAIR_WINDOW_MS;
+
+      if (!withinRepairWindow) {
+        const existingSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
+        return res.status(200).json(buildClaimResponse({
+          venueId: invite.venue_id,
+          clubName: venueName,
+          socialPage: existingSocialPage,
+        }));
+      }
+
       const lookup = await supabase
         .from('commander_members')
         .select('id')
@@ -298,8 +315,11 @@ export default async function handler(req, res) {
       existingAtVenue = lookup.data;
       existingAtVenueErr = lookup.error;
       if (existingAtVenueErr) {
-        console.warn('[commander-invite/claim] existing venue member lookup warning:', existingAtVenueErr.message);
-      } else if (existingAtVenue) {
+        // Fail safe: never fall through to follow/favorite/member writes when
+        // the venue uniqueness check errored.
+        throw existingAtVenueErr;
+      }
+      if (existingAtVenue) {
         const existingSocialPage = await findLinkedSocialPage(supabase, invite.venue_id, venue);
         return res.status(200).json(buildClaimResponse({
           venueId: invite.venue_id,

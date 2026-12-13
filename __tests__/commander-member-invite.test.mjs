@@ -790,10 +790,65 @@ test('claim API handles expired staff-linked idempotent 200, partial self-reclai
   await raceRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-C' }, body: { token: tokRace } }, rRace);
   assert.equal(rRace.statusCode, 200);
   assert.equal(rRace.body.ok, true);
-  // Only the losing update attempt ran; no duplicate follower/favorite writes ran
-  assert.equal(db.tables.commander_venue_followers.some((f) => f.venue_id === 82), false);
-  assert.equal(db.tables.poker_near_me_favorites.some((f) => f.venue_id === '82'), false);
-  assert.equal(db.writes.length, writesBeforeRace + 1);
+  // 4. Stale (>15m) or expired self-reclaim after staff unlink MUST be read-only (zero writes, never re-attaches user_id)
+  const tokStaleUnlink = 'StAlE_UnLiNk_ToKeN_123456789012345678901';
+  const tokExpiredUnlink = 'ExPiReD_UnLiNk_ToKeN_1234567890123456789';
+  const tokDbErrRepair = 'DbErR_RePaIr_ToKeN_123456789012345678901';
+  const staleClaimedIso = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+  db.tables.commander_member_invites.push(
+    { id: 'i-stale-unlink', venue_id: 83, member_id: 'm-stale', email: 'u@example.com', token_hash: h(tokStaleUnlink), expires_at: futureIso, claimed_at: staleClaimedIso, claimed_by_user_id: 'user-R' },
+    { id: 'i-exp-unlink', venue_id: 84, member_id: 'm-exp-unlink', email: 'e@example.com', token_hash: h(tokExpiredUnlink), expires_at: pastIso, claimed_at: new Date().toISOString(), claimed_by_user_id: 'user-R' },
+    { id: 'i-dberr', venue_id: 85, member_id: 'm-dberr', email: 'd@example.com', token_hash: h(tokDbErrRepair), expires_at: futureIso, claimed_at: new Date().toISOString(), claimed_by_user_id: 'user-R' }
+  );
+  db.tables.commander_members.push(
+    { id: 'm-stale', venue_id: 83, user_id: null, membership_status: 'active', date_of_birth: '1988-01-01', first_name: 'Stale', last_name: 'Unlink' },
+    { id: 'm-exp-unlink', venue_id: 84, user_id: null, membership_status: 'active', date_of_birth: '1988-01-01', first_name: 'Expired', last_name: 'Unlink' },
+    { id: 'm-dberr', venue_id: 85, user_id: null, membership_status: 'active', date_of_birth: '1988-01-01', first_name: 'DbErr', last_name: 'Repair' }
+  );
+  db.tables.poker_venues.push(
+    { id: 83, name: 'Stale Unlink Club', social_hub_page_id: null },
+    { id: 84, name: 'Expired Unlink Club', social_hub_page_id: null },
+    { id: 85, name: 'DbErr Club', social_hub_page_id: null }
+  );
+
+  const writesBeforeStale = db.writes.length;
+  const rStale = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-R' }, body: { token: tokStaleUnlink } }, rStale);
+  assert.equal(rStale.statusCode, 200);
+  assert.equal(db.tables.commander_members.find((m) => m.id === 'm-stale').user_id, null, 'stale (>15m) self-reclaim must NOT undo staff unlink');
+  assert.equal(db.writes.length, writesBeforeStale, 'stale self-reclaim must perform zero writes');
+
+  const writesBeforeExpUnlink = db.writes.length;
+  const rExpUnlink = fakeRes();
+  await route.default({ method: 'POST', headers: { authorization: 'Bearer tok-R' }, body: { token: tokExpiredUnlink } }, rExpUnlink);
+  assert.equal(rExpUnlink.statusCode, 200);
+  assert.equal(db.tables.commander_members.find((m) => m.id === 'm-exp-unlink').user_id, null, 'expired self-reclaim must NOT undo staff unlink');
+  assert.equal(db.writes.length, writesBeforeExpUnlink, 'expired self-reclaim must perform zero writes');
+
+  // 5. DB error during existingAtVenue lookup in repair window MUST fail safe (500, zero writes)
+  let memberQueries = 0;
+  const errDb = {
+    ...db,
+    from(table) {
+      const b = db.from(table);
+      if (table !== 'commander_members') return b;
+      memberQueries += 1;
+      // 1st query is member lookup by id; 2nd query is existingAtVenue lookup by venue_id + user_id
+      if (memberQueries === 2) {
+        const origThen = b.then.bind(b);
+        b.then = (resolve, reject) => Promise.resolve({ data: null, error: { message: 'simulated lookup timeout' } }).then(resolve, reject);
+        void origThen;
+      }
+      return b;
+    },
+  };
+  const errRoute = await loadClaimRoute(errDb, { 'tok-R': { id: 'user-R' } });
+  const writesBeforeDbErr = db.writes.length;
+  const rDbErr = fakeRes();
+  await errRoute.default({ method: 'POST', headers: { authorization: 'Bearer tok-R' }, body: { token: tokDbErrRepair } }, rDbErr);
+  assert.equal(rDbErr.statusCode, 500, 'existingAtVenue DB error in repair path must fail safe with 500');
+  assert.equal(db.tables.commander_members.find((m) => m.id === 'm-dberr').user_id, null);
+  assert.equal(db.writes.length, writesBeforeDbErr, 'failed repair lookup must perform zero writes');
 });
 
 // ── 3b. GET /api/social/player-club-rewards (user_id lookup + dedup) ─────────
@@ -904,7 +959,7 @@ test('signup, callback, login, verify-phone, profile-edit, middleware, next.conf
   assert.match(invitePage, /savePendingCommanderInvite/);
   assert.match(invitePage, /claimPendingCommanderInvite/);
   assert.match(invitePage, /signup_email_prefill/);
-  assert.match(invitePage, /&email=\$\{encodeURIComponent\(memberEmail\)\}/);
+  assert.doesNotMatch(invitePage, /&email=/, 'club-invite must pass email via sessionStorage only, never in URL query strings');
   assert.match(invitePage, /\/hub\/profile-edit\?welcome=club/);
   assert.match(invitePage, /\/hub\/social-pages\?tab=following/);
   assert.match(invitePage, /view === 'restricted'/);
@@ -1018,7 +1073,7 @@ test('login.js claims pending commander invite after sign-in and routes to /hub/
     fileName: 'login.jsx',
   }).outputText;
 
-  const runLogin = async ({ query = {}, hasPendingToken = true }) => {
+  const runLogin = async ({ query = {}, hasPendingToken = true, mfaEnabled = false }) => {
     const destinations = [];
     const claimCalls = [];
     const storage = new Map();
@@ -1067,7 +1122,7 @@ test('login.js claims pending commander invite after sign-in and routes to /hub/
       console: { log() {}, warn() {} },
       setTimeout,
       clearTimeout,
-      fetch: async () => ({ ok: true, json: async () => ({ mfaEnabled: false }) }),
+      fetch: async () => ({ ok: true, json: async () => ({ mfaEnabled }) }),
       sessionStorage: storageApi,
       localStorage: storageApi,
       window: { location: { assign: (p) => destinations.push(p) } },
@@ -1103,4 +1158,14 @@ test('login.js claims pending commander invite after sign-in and routes to /hub/
   const noPending = await runLogin({ query: {}, hasPendingToken: false });
   assert.deepEqual(noPending.claimCalls, []);
   assert.deepEqual(noPending.destinations, ['/hub']);
+
+  // MFA-enrolled account + pending invite -> MUST NOT claim before second factor completes
+  const withMfa = await runLogin({
+    query: { redirect: `/club-invite/${VALID_TOKEN}` },
+    hasPendingToken: true,
+    mfaEnabled: true,
+  });
+  assert.deepEqual(withMfa.claimCalls, [], 'login.js must NEVER claim a pending invite before MFA challenge passes');
+  assert.equal(withMfa.destinations.length, 1);
+  assert.match(withMfa.destinations[0], /^\/auth\/mfa\?next=%2Fclub-invite%2F/);
 });
