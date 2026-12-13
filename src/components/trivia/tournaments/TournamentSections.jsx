@@ -1,3 +1,4 @@
+import QuestionShow, { useQuestionRace } from '../QuestionShow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
 import TriviaCardText from '../TriviaCardText';
@@ -1124,6 +1125,10 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
     const [confirmFinish, setConfirmFinish] = useState(false);
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
+    const race = useQuestionRace({
+        mode: 'tournaments', question, active: secondsLeft > 0, external: true,
+        locked: selected !== null || pending || syncing,
+    });
     const unansweredCount = Math.max(0, progress.total - progress.complete);
 
     useEffect(() => {
@@ -1172,6 +1177,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                 </div>
             ) : null}
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
+            <QuestionShow race={race} remaining={secondsLeft} index={activeIndex} total={progress.total} />
             <h2
                 id="tt-question-title"
                 className="tt-question"

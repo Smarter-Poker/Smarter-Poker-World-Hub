@@ -11,6 +11,7 @@
  * component holds no answer key and cannot grade locally.
  */
 
+import QuestionShow, { useQuestionRace } from './QuestionShow';
 import React, { useState, useEffect, useRef } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import { DAILY_DIAMOND_CAPS } from '../../lib/trivia/triviaEngine';
@@ -335,6 +336,11 @@ export default function TimeAttackGame({
         onSelectOption: handleAnswer,
     });
 
+    const race = useQuestionRace({
+        mode: 'time-attack', question: currentQuestion, sessionId,
+        active: !gameOver && timeLeft > 0, locked: isRevealing || selectedAnswer !== null || Boolean(answerError),
+        onExpire: () => handleAnswer(-1),
+    });
     if (!currentQuestion && !gameOver) {
         return (
             <div className="trivia-challenge-state trivia-challenge-state--loading" role="status">
@@ -392,6 +398,7 @@ export default function TimeAttackGame({
             {/* Question */}
             {!gameOver && currentQuestion && (
                 <div className="time-attack-question">
+                    <QuestionShow race={race} index={currentIndex} outcome={verdict?.wasCorrect} />
                     <p className="trivia-challenge-question"><TriviaCardText text={currentQuestion.question} structured /></p>
 
                     <div
