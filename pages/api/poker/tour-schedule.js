@@ -28,6 +28,68 @@ import {
   mergeTourScheduleEvents,
 } from '../../../src/lib/poker-near-me/tourScheduleData.mjs';
 
+const TOUR_STOP_EVENTS_SELECT = [
+  'id',
+  'tour_code',
+  'stop_name',
+  'stop_venue',
+  'stop_city',
+  'stop_state',
+  'stop_start_date',
+  'stop_end_date',
+  'event_number',
+  'event_name',
+  'game_type',
+  'buy_in',
+  'entry_fee',
+  'guarantee',
+  'starting_chips',
+  'blind_levels_min',
+  'late_reg_levels',
+  'start_date',
+  'start_time',
+  'is_main_event',
+  'is_multi_day',
+  're_entry',
+  'is_high_roller',
+  'is_ladies_event',
+  'is_seniors_event',
+  'day_1_flights',
+  'notes',
+  'source_url',
+  'scrape_url',
+  'scrape_html_hash',
+  'scrape_timestamp',
+  'scrape_script',
+  'data_quality',
+].join(', ');
+
+const TOUR_EVENT_DETAILS_SELECT = [
+  'id',
+  'tour_code',
+  'series_name',
+  'event_number',
+  'event_number_raw',
+  'event_name',
+  'game_type',
+  'event_type',
+  'buy_in',
+  'guaranteed',
+  'start_date',
+  'event_date',
+  'start_time',
+  'reg_open_time',
+  'starting_chips',
+  'starting_stack',
+  'levels',
+  'pdf_source_url',
+  'source_url',
+  'scrape_html_hash',
+  'scrape_timestamp',
+  'scraped_at',
+  'data_quality',
+].join(', ');
+
 const decodeTourEventPayload = (event) => {
   if (!event || typeof event !== 'object') return null;
   const eventName = decodeScrapedTournamentText(event.event_name);
@@ -280,7 +342,7 @@ export default async function handler(req, res) {
     const buildQuery = () => {
       let query = supabase
       .from('tour_stop_events')
-      .select('*')
+      .select(TOUR_STOP_EVENTS_SELECT)
       .eq('tour_code', tour_code.toUpperCase())
       .in('data_quality', SERVABLE_TOUR_EVENT_QUALITIES)
       .or('start_date.not.is.null,stop_start_date.not.is.null')
@@ -308,7 +370,7 @@ export default async function handler(req, res) {
       const buildPdfQuery = () => {
         let pdfQuery = supabase
         .from('tour_event_details')
-        .select('*')
+        .select(TOUR_EVENT_DETAILS_SELECT)
         .eq('tour_code', tour_code.toUpperCase())
         .eq('data_quality', SERVABLE_TOUR_DETAIL_QUALITIES[0])
         .order('start_date', { ascending: true })
