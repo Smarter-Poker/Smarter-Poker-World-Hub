@@ -1042,9 +1042,12 @@ const nextConfig = {
     // Connections: Supabase, Giphy, LiveKit, platform subdomains, PostHog,
     // Meta/Reddit pixels, HIBP k-anonymity password breach check on /auth/signup
     // (api.pwnedpasswords.com), Esri ArcGIS venue map basemap tiles
-    // (server.arcgisonline.com), and Club Arena table blob:/data: fetches.
+    // (server.arcgisonline.com), Club Commander Desktop's origin-locked local
+    // companion print bridge (strictly IPv4 loopback http://127.0.0.1:18100,
+    // single fixed port, no bare http: or LAN CIDR), and Club Arena table
+    // blob:/data: fetches.
     const connectSrcDirective =
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com data: blob:";
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 data: blob:";
     const mediaSrcDirective = (() => {
       const cdnOrigin = getStorageCdnOrigin();
       return cdnOrigin
