@@ -366,7 +366,35 @@ export default function LoginPage() {
       // ── Step 2: second factor, if this browser isn't already trusted ──
       // Must run BEFORE claiming any pending Club Commander invite so an
       // MFA-protected account is never mutated with a pre-MFA (AAL1) session.
-      if (await needsMfaChallenge(data?.session?.access_token)) {
+      let requireMfaRedirect = await needsMfaChallenge(data?.session?.access_token);
+
+      // ── Step 2.5: Claim any pending Club Commander member invite ──
+      // Non-blocking: a failure here must never interrupt sign-in.
+      if (!requireMfaRedirect) {
+        try {
+          const accessToken = data?.session?.access_token;
+          if (
+            accessToken
+            && typeof readPendingCommanderInvite === 'function'
+            && typeof claimPendingCommanderInvite === 'function'
+            && readPendingCommanderInvite()
+          ) {
+            const claimResult = await claimPendingCommanderInvite(accessToken);
+            if (claimResult?.requiresMfa === true) {
+              requireMfaRedirect = true;
+            } else if (claimResult?.ok && typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
+              const safeClaimDest = typeof safePostAuthInvitePath === 'function'
+                ? safePostAuthInvitePath(claimResult.profile_edit_url)
+                : null;
+              commanderClaimDestRef.current = safeClaimDest || '/hub/profile-edit?welcome=club';
+            }
+          }
+        } catch (_inviteErr) {
+          /* non-blocking */
+        }
+      }
+
+      if (requireMfaRedirect) {
         const dest = getRedirectUrl();
         await opening;
         navigateWithFreshAuth(
@@ -374,28 +402,6 @@ export default function LoginPage() {
           router
         );
         return;
-      }
-
-      // ── Step 2.5: Claim any pending Club Commander member invite ──
-      // Non-blocking: a failure here must never interrupt sign-in.
-      try {
-        const accessToken = data?.session?.access_token;
-        if (
-          accessToken
-          && typeof readPendingCommanderInvite === 'function'
-          && typeof claimPendingCommanderInvite === 'function'
-          && readPendingCommanderInvite()
-        ) {
-          const claimResult = await claimPendingCommanderInvite(accessToken);
-          if (claimResult?.ok && typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
-            const safeClaimDest = typeof safePostAuthInvitePath === 'function'
-              ? safePostAuthInvitePath(claimResult.profile_edit_url)
-              : null;
-            commanderClaimDestRef.current = safeClaimDest || '/hub/profile-edit?welcome=club';
-          }
-        }
-      } catch (_inviteErr) {
-        /* non-blocking */
       }
 
       await opening;

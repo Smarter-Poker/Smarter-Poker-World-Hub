@@ -20,11 +20,44 @@ import handler, {
     config,
     createCommanderSmsHandler,
     parseSmsRelayPayload,
+    resolveAllowedStatusCallbackUrl,
+    resolveCommanderSmsSupabaseConfig,
 } from '../pages/api/internal/commander-sms.js';
 
 const TEST_JWT_SECRET = 'unit-sms-relay-secret';
 const VALID_TO = '+15551234567';
 const DEFAULT_CALLBACK = 'https://smarter.poker/api/webhooks/twilio-status';
+
+function makeSupabaseMock({
+    rpcResult = { data: false, error: null },
+    rpcImpl = null,
+    optOutRows = [],
+    optOutError = null,
+    optOutThrows = false,
+    upsertCalls = [],
+    upsertError = null,
+    upsertThrows = false,
+} = {}) {
+    return {
+        rpc: rpcImpl || (async () => rpcResult),
+        from: (table) => {
+            assert.equal(table, 'newsletter_subscribers');
+            return {
+                select() { return this; },
+                eq() { return this; },
+                limit: async () => {
+                    if (optOutThrows) throw new Error(`opt-out query failed for ${VALID_TO}`);
+                    return { data: optOutRows, error: optOutError };
+                },
+                upsert: async (payload, opts) => {
+                    upsertCalls.push({ payload, opts });
+                    if (upsertThrows) throw new Error(`upsert failed for ${VALID_TO}`);
+                    return { data: null, error: upsertError };
+                },
+            };
+        },
+    };
+}
 
 function mockRes() {
     return {
@@ -229,7 +262,7 @@ test('422 when fn_sms_number_is_suppressed returns true', async () => {
     assert.equal(fetchCalled, false);
 });
 
-test('503 fail-closed when suppression RPC returns an error or throws', async () => {
+test('503 fail-closed when suppression RPC returns an error, non-boolean, or throws', async () => {
     let fetchCalled = false;
     const warnCalls = [];
     const origWarn = console.warn;
@@ -238,6 +271,10 @@ test('503 fail-closed when suppression RPC returns an error or throws', async ()
     try {
         for (const sbImpl of [
             { rpc: async () => ({ data: null, error: { code: 'PGRST002', message: `DB failed for ${VALID_TO}` } }) },
+            { rpc: async () => ({ data: null, error: null }) },
+            { rpc: async () => ({ data: undefined, error: null }) },
+            { rpc: async () => ({ data: 'false', error: null }) },
+            { rpc: async () => ({ data: 0, error: null }) },
             { rpc: async () => { throw new Error(`Connection refused for ${VALID_TO}`); } },
         ]) {
             const h = createCommanderSmsHandler({
@@ -269,6 +306,78 @@ test('503 fail-closed when suppression RPC returns an error or throws', async ()
     }
 });
 
+test('422 on newsletter_subscribers STOP opt-out and 503 fail-closed when opt-out query errors or throws', async () => {
+    let fetchCalled = false;
+    const env = {
+        SUPABASE_JWT_SECRET: TEST_JWT_SECRET,
+        TWILIO_ACCOUNT_SID: 'AC123',
+        TWILIO_AUTH_TOKEN: 'tok',
+        TWILIO_PHONE_NUMBER: '+18885550000',
+    };
+
+    const queries = [];
+    const optOutSb = {
+        rpc: async () => ({ data: false, error: null }),
+        from: (table) => {
+            const filters = [];
+            const api = {
+                select(cols) { queries.push({ table, cols }); return api; },
+                eq(col, val) { filters.push([col, val]); return api; },
+                limit: async (n) => {
+                    queries[queries.length - 1].filters = filters;
+                    queries[queries.length - 1].limit = n;
+                    return { data: [{ id: 'sub-optout-1' }], error: null };
+                },
+            };
+            return api;
+        },
+    };
+
+    const hOptOut = createCommanderSmsHandler({
+        env,
+        getSupabaseFn: () => optOutSb,
+        fetchImpl: async () => { fetchCalled = true; return { ok: true }; },
+    });
+    const res422 = mockRes();
+    await hOptOut(signedRequest({ to: VALID_TO, body: 'Club update' }), res422);
+    assert.equal(res422.statusCode, 422);
+    assert.deepEqual(res422.body, {
+        ok: false,
+        suppressed: true,
+        optedOut: true,
+        reason: 'sms_opted_out',
+        error: 'Recipient Opted Out Of SMS',
+    });
+    assert.deepEqual(queries, [{
+        table: 'newsletter_subscribers',
+        cols: 'id',
+        filters: [['email', `sms:${VALID_TO}`], ['is_active', false]],
+        limit: 1,
+    }]);
+
+    // Query error, non-array data, and thrown error all fail closed with 503
+    for (const sb of [
+        makeSupabaseMock({ optOutRows: null, optOutError: { code: 'PGRST500', message: 'timeout' } }),
+        makeSupabaseMock({ optOutRows: null, optOutError: null }),
+        makeSupabaseMock({ optOutThrows: true }),
+    ]) {
+        const h503 = createCommanderSmsHandler({
+            env,
+            getSupabaseFn: () => sb,
+            fetchImpl: async () => { fetchCalled = true; return { ok: true }; },
+        });
+        const res503 = mockRes();
+        await h503(signedRequest({ to: VALID_TO, body: 'Club update' }), res503);
+        assert.equal(res503.statusCode, 503);
+        assert.deepEqual(res503.body, {
+            ok: false,
+            reason: 'opt_out_check_unavailable',
+            error: 'SMS Opt-Out Check Unavailable',
+        });
+    }
+    assert.equal(fetchCalled, false);
+});
+
 test('503 when Twilio credentials or sender are missing', async () => {
     const base = { SUPABASE_JWT_SECRET: TEST_JWT_SECRET };
     const configs = [
@@ -280,7 +389,7 @@ test('503 when Twilio credentials or sender are missing', async () => {
     for (const env of configs) {
         const h = createCommanderSmsHandler({
             env,
-            getSupabaseFn: () => ({ rpc: async () => ({ data: false, error: null }) }),
+            getSupabaseFn: () => makeSupabaseMock(),
         });
         const res = mockRes();
         await h(signedRequest({ to: VALID_TO, body: 'Hello' }), res);
@@ -293,7 +402,7 @@ test('503 when Twilio credentials or sender are missing', async () => {
     }
 });
 
-test('200 on Twilio success with From and with MessagingServiceSid, verifying Basic auth and StatusCallback', async () => {
+test('200 on Twilio success with From and MessagingServiceSid returns both messageId and sid, trims SUPABASE_JWT_SECRET, and honors env StatusCallback', async () => {
     const calls = [];
     const fetchImpl = async (url, init) => {
         calls.push({ url, init });
@@ -304,21 +413,21 @@ test('200 on Twilio success with From and with MessagingServiceSid, verifying Ba
         };
     };
 
-    // 1. With TWILIO_PHONE_NUMBER (From)
+    // 1. With TWILIO_PHONE_NUMBER (From) and padded SUPABASE_JWT_SECRET
     const withFrom = createCommanderSmsHandler({
         env: {
-            SUPABASE_JWT_SECRET: TEST_JWT_SECRET,
+            SUPABASE_JWT_SECRET: `  ${TEST_JWT_SECRET}\n`,
             TWILIO_ACCOUNT_SID: ' AC_123 ',
             TWILIO_AUTH_TOKEN: ' auth_tok ',
             TWILIO_PHONE_NUMBER: ' +18885550000 ',
         },
-        getSupabaseFn: () => ({ rpc: async () => ({ data: false, error: null }) }),
+        getSupabaseFn: () => makeSupabaseMock(),
         fetchImpl,
     });
     const res1 = mockRes();
     await withFrom(signedRequest({ to: VALID_TO, body: 'Welcome to Club!' }), res1);
     assert.equal(res1.statusCode, 200);
-    assert.deepEqual(res1.body, { ok: true, messageId: 'SM_test_001', status: 'queued' });
+    assert.deepEqual(res1.body, { ok: true, messageId: 'SM_test_001', sid: 'SM_test_001', status: 'queued' });
     assert.equal(calls[0].url, 'https://api.twilio.com/2010-04-01/Accounts/AC_123/Messages.json');
     assert.equal(calls[0].init.method, 'POST');
     assert.equal(
@@ -333,7 +442,8 @@ test('200 on Twilio success with From and with MessagingServiceSid, verifying Ba
     assert.equal(params1.get('Body'), 'Welcome to Club!');
     assert.equal(params1.get('StatusCallback'), DEFAULT_CALLBACK);
 
-    // 2. With TWILIO_MESSAGING_SERVICE_SID (takes precedence over From when both are set)
+    // 2. With TWILIO_MESSAGING_SERVICE_SID and custom TWILIO_STATUS_CALLBACK_URL
+    const customCallback = 'https://staging.smarter.poker/api/webhooks/twilio-status';
     const withMessagingService = createCommanderSmsHandler({
         env: {
             SUPABASE_JWT_SECRET: TEST_JWT_SECRET,
@@ -341,22 +451,63 @@ test('200 on Twilio success with From and with MessagingServiceSid, verifying Ba
             TWILIO_AUTH_TOKEN: 'auth_tok2',
             TWILIO_MESSAGING_SERVICE_SID: ' MG_999 ',
             TWILIO_PHONE_NUMBER: '+18885550000',
+            TWILIO_STATUS_CALLBACK_URL: `  ${customCallback}  `,
         },
-        getSupabaseFn: () => ({ rpc: async () => ({ data: false, error: null }) }),
+        getSupabaseFn: () => makeSupabaseMock(),
         fetchImpl,
     });
     const res2 = mockRes();
-    await withMessagingService(signedRequest({ to: VALID_TO, body: 'Invite link' }), res2);
+    await withMessagingService(signedRequest({ to: VALID_TO, body: 'Invite link', statusCallback: customCallback }), res2);
     assert.equal(res2.statusCode, 200);
-    assert.deepEqual(res2.body, { ok: true, messageId: 'SM_test_001', status: 'queued' });
+    assert.deepEqual(res2.body, { ok: true, messageId: 'SM_test_001', sid: 'SM_test_001', status: 'queued' });
     const params2 = new URLSearchParams(calls[1].init.body);
     assert.equal(params2.get('To'), VALID_TO);
     assert.equal(params2.get('MessagingServiceSid'), 'MG_999');
     assert.equal(params2.get('From'), null);
-    assert.equal(params2.get('StatusCallback'), DEFAULT_CALLBACK);
+    assert.equal(params2.get('StatusCallback'), customCallback);
+
+    // Rejects mismatched callback URL when custom TWILIO_STATUS_CALLBACK_URL is configured
+    const resBadCb = mockRes();
+    await withMessagingService(signedRequest({ to: VALID_TO, body: 'Invite link', statusCallback: 'https://evil.example/api/webhooks/twilio-status' }), resBadCb);
+    assert.equal(resBadCb.statusCode, 400);
+    assert.equal(resBadCb.body.error, 'Invalid Status Callback URL');
+
+    // Env resolution helper validates HTTPS + exact path and defaults safely
+    assert.equal(resolveAllowedStatusCallbackUrl({ TWILIO_STATUS_CALLBACK_URL: ` ${customCallback} ` }), customCallback);
+    assert.equal(resolveAllowedStatusCallbackUrl({ DIGEST_PUBLIC_BASE_URL: 'https://preview.smarter.poker/' }), 'https://preview.smarter.poker/api/webhooks/twilio-status');
+    assert.equal(resolveAllowedStatusCallbackUrl({ TWILIO_STATUS_CALLBACK_URL: 'http://insecure.example/api/webhooks/twilio-status' }), DEFAULT_CALLBACK);
+    assert.equal(resolveAllowedStatusCallbackUrl({ TWILIO_STATUS_CALLBACK_URL: 'https://smarter.poker/api/webhooks/other' }), DEFAULT_CALLBACK);
+    assert.equal(resolveAllowedStatusCallbackUrl({}), DEFAULT_CALLBACK);
 });
 
-test('422 on Twilio 21610 unsubscribed error and 502 on other Twilio errors without logging PII/body', async () => {
+test('502 twilio_invalid_response when Twilio returns 2xx without a valid sid', async () => {
+    for (const badBody of [{}, { sid: '' }, { sid: '   ' }, { sid: null }, { sid: 12345 }]) {
+        const h = createCommanderSmsHandler({
+            env: {
+                SUPABASE_JWT_SECRET: TEST_JWT_SECRET,
+                TWILIO_ACCOUNT_SID: 'AC123',
+                TWILIO_AUTH_TOKEN: 'tok',
+                TWILIO_PHONE_NUMBER: '+18885550000',
+            },
+            getSupabaseFn: () => makeSupabaseMock(),
+            fetchImpl: async () => ({
+                ok: true,
+                status: 201,
+                json: async () => badBody,
+            }),
+        });
+        const res = mockRes();
+        await h(signedRequest({ to: VALID_TO, body: 'Hello' }), res);
+        assert.equal(res.statusCode, 502);
+        assert.deepEqual(res.body, {
+            ok: false,
+            reason: 'twilio_invalid_response',
+            error: 'SMS Provider Returned Invalid Response',
+        });
+    }
+});
+
+test('422 on Twilio 21211/21610/21614 (persisting 21610 opt-out), 503 on 20003/20005, and 502 on other errors without logging PII/body', async () => {
     const warnCalls = [];
     const errorCalls = [];
     const logCalls = [];
@@ -368,24 +519,25 @@ test('422 on Twilio 21610 unsubscribed error and 502 on other Twilio errors with
     console.log = (...a) => logCalls.push(a);
 
     try {
-        const makeHandler = (fetchImpl) => createCommanderSmsHandler({
+        const makeHandler = (fetchImpl, sbOpts = {}) => createCommanderSmsHandler({
             env: {
                 SUPABASE_JWT_SECRET: TEST_JWT_SECRET,
                 TWILIO_ACCOUNT_SID: 'AC123',
                 TWILIO_AUTH_TOKEN: 'tok',
                 TWILIO_PHONE_NUMBER: '+18885550000',
             },
-            getSupabaseFn: () => ({ rpc: async () => ({ data: false, error: null }) }),
+            getSupabaseFn: () => makeSupabaseMock(sbOpts),
             fetchImpl,
         });
 
-        // 21610 numeric and string
+        // 21610 numeric and string -> 422 + best-effort newsletter_subscribers persistence
         for (const code of [21610, '21610']) {
+            const upsertCalls = [];
             const h = makeHandler(async () => ({
                 ok: false,
                 status: 400,
                 json: async () => ({ code, message: `Attempt to send to unsubscribed recipient ${VALID_TO}` }),
-            }));
+            }), { upsertCalls });
             const res = mockRes();
             await h(signedRequest({ to: VALID_TO, body: 'Token: secret-invite-token-xyz' }), res);
             assert.equal(res.statusCode, 422);
@@ -393,9 +545,64 @@ test('422 on Twilio 21610 unsubscribed error and 502 on other Twilio errors with
                 ok: false,
                 suppressed: true,
                 reason: 'sms_suppressed',
+                code: 21610,
                 error: 'Recipient Phone Number Is Suppressed',
             });
+            assert.equal(upsertCalls.length, 1);
+            assert.equal(upsertCalls[0].payload.email, `sms:${VALID_TO}`);
+            assert.equal(upsertCalls[0].payload.is_active, false);
+            assert.equal(upsertCalls[0].payload.source, 'twilio_21610_refusal');
             assert.equal(JSON.stringify(res.body).includes(VALID_TO), false);
+        }
+
+        // 21610 persistence throw must never alter the 422 response
+        const h21610ThrowPersist = makeHandler(async () => ({
+            ok: false,
+            status: 400,
+            json: async () => ({ code: 21610, message: 'unsubscribed' }),
+        }), { upsertThrows: true });
+        const res21610PersistErr = mockRes();
+        await h21610ThrowPersist(signedRequest({ to: VALID_TO, body: 'Hello' }), res21610PersistErr);
+        assert.equal(res21610PersistErr.statusCode, 422);
+        assert.equal(res21610PersistErr.body.code, 21610);
+
+        // 21211 (invalid number) and 21614 (not SMS-capable) -> 422
+        for (const code of [21211, 21614]) {
+            const upsertCalls = [];
+            const h = makeHandler(async () => ({
+                ok: false,
+                status: 400,
+                json: async () => ({ code, message: `Invalid destination ${VALID_TO}` }),
+            }), { upsertCalls });
+            const res = mockRes();
+            await h(signedRequest({ to: VALID_TO, body: 'Hello' }), res);
+            assert.equal(res.statusCode, 422);
+            assert.deepEqual(res.body, {
+                ok: false,
+                suppressed: true,
+                reason: 'sms_suppressed',
+                code,
+                error: 'Recipient Phone Number Is Suppressed',
+            });
+            assert.equal(upsertCalls.length, 0);
+        }
+
+        // 20003 (auth error) and 20005 (account not active) -> 503 twilio_account_unavailable
+        for (const code of [20003, 20005]) {
+            const h = makeHandler(async () => ({
+                ok: false,
+                status: 401,
+                json: async () => ({ code, message: 'Account auth/status error' }),
+            }));
+            const res = mockRes();
+            await h(signedRequest({ to: VALID_TO, body: 'Hello' }), res);
+            assert.equal(res.statusCode, 503);
+            assert.deepEqual(res.body, {
+                ok: false,
+                reason: 'twilio_account_unavailable',
+                code,
+                error: 'SMS Provider Account Unavailable',
+            });
         }
 
         // Other Twilio refusal (e.g. 30007)
@@ -428,6 +635,39 @@ test('422 on Twilio 21610 unsubscribed error and 502 on other Twilio errors with
         console.error = origError;
         console.log = origLog;
     }
+});
+
+test('resolveCommanderSmsSupabaseConfig enforces SUPABASE_SECRET_KEY precedence, rejects publishable keys, and trims values', () => {
+    const validSecret = 'sb_secret_AbCdEfGhIjKlMnOpQrSt1234';
+    const legacyKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.legacy';
+
+    assert.deepEqual(
+        resolveCommanderSmsSupabaseConfig({
+            NEXT_PUBLIC_SUPABASE_URL: '  https://example.supabase.co  ',
+            SUPABASE_SECRET_KEY: `  ${validSecret}\n`,
+            SUPABASE_SERVICE_ROLE_KEY: legacyKey,
+        }),
+        { url: 'https://example.supabase.co', key: validSecret, source: 'secret' },
+    );
+
+    // Malformed or publishable SUPABASE_SECRET_KEY falls back to non-publishable legacy service key
+    assert.deepEqual(
+        resolveCommanderSmsSupabaseConfig({
+            NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
+            SUPABASE_SECRET_KEY: 'sb_publishable_not_a_secret_key_12345',
+            SUPABASE_SERVICE_ROLE_KEY: ` ${legacyKey} `,
+        }),
+        { url: 'https://example.supabase.co', key: legacyKey, source: 'legacy' },
+    );
+
+    // Publishable legacy service key is rejected
+    assert.deepEqual(
+        resolveCommanderSmsSupabaseConfig({
+            SUPABASE_URL: ' https://fallback.supabase.co ',
+            SUPABASE_SERVICE_ROLE_KEY: 'sb_publishable_should_be_rejected_123',
+        }),
+        { url: 'https://fallback.supabase.co', key: '', source: 'none' },
+    );
 });
 
 test('default handler export fails closed (503) when only anon key is present and never dials Twilio without suppression check', async () => {
