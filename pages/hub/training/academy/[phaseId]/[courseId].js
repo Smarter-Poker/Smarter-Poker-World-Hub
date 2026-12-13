@@ -60,7 +60,6 @@ import {
   ALL_LESSONS,
   getCourseById,
   getGoalTrackPhase5Note,
-  GOAL_TRACKS,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
 import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
@@ -180,6 +179,7 @@ export default function AcademyCoursePlayerPage({
   courseJsonLd = null,
   courseSeoSectionData = null,
   bridgeGameNames = {},
+  hasTournamentDrills = false,
   ssrSpanish = null,
 }) {
   const router = useRouter();
@@ -680,7 +680,7 @@ export default function AcademyCoursePlayerPage({
 
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
   const showTrainingLink = href => href !== '/hub/training?category=MTT'
-    || GOAL_TRACKS.find(track => track.id === 'mtt')?.recommendedGames.some(reviewedGameId);
+    || hasTournamentDrills;
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
   const phase5CourseNote = phase?.number === 5 ? getGoalTrackPhase5Note(goalTrack, course.id) : null;
   const courseQuizId = course.quizId || course.id;
@@ -1053,7 +1053,7 @@ export default function AcademyCoursePlayerPage({
                   </span>
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>{courseLang === 'es' ? 'Tomar El Examen De La Fase' : 'Take Phase Boss Exam'}</Link>
                   {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>{courseLang === 'es' ? 'Continuar Al Siguiente Curso' : 'Continue To Next Course'}</Link>}
-                  {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.filter(reviewedGameId).map(gid => (
+                  {(coursePct === 100 || phase.number >= 3) && Object.keys(bridgeGameNames).map(gid => (
                     <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{bridgeGameNames[gid] || gid}</Link>
                   ))}
                   {phase.number === 5 && <div>
@@ -1435,7 +1435,7 @@ export async function getServerSideProps({ params, res, query }) {
   } = await import('../../../../../src/lib/seo/pokerAcademySeo.mjs');
   const lessonIds = (course.lessons || []).map((l) => l.id);
   const ssrLessons = await loadCourseLessonMap(phase.id, lessonIds);
-  const { getGameById } = await import('../../../../../src/data/TRAINING_LIBRARY');
+  const { getGameById, getGamesByCategory } = await import('../../../../../src/data/TRAINING_LIBRARY');
   const bridgeGameNames = Object.fromEntries(
     (course.gtoBridgeGames || []).filter(reviewedGameId).map(id => [id, getGameById(id)?.name || id])
   );
@@ -1464,6 +1464,7 @@ export async function getServerSideProps({ params, res, query }) {
       courseJsonLd: seoBundle?.jsonLd || null,
       courseSeoSectionData: seoBundle?.sectionData || null,
       bridgeGameNames,
+      hasTournamentDrills: getGamesByCategory('MTT').some(game => reviewedGameId(game.id)),
       ...(ssrSpanish ? { ssrSpanish } : {}),
     },
   };
