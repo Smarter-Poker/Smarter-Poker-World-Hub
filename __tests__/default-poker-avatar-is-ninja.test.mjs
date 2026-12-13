@@ -206,9 +206,24 @@ test('ensure-profile sanitizes birth avatar URLs, persists Shadow Ninja, and aud
     'src/components/calls/CallScreen.jsx',
     'src/components/calls/IncomingCallScreen.jsx',
     'src/components/poker-near-me/SocialLayer.jsx',
+    'src/components/poker-near-me/VenueReviews.jsx',
     'src/components/poker/VenueReviews.js',
+    'src/components/poker/LivePokerTable.jsx',
+    'src/components/poker/PlayerQuickView.jsx',
     'src/components/bankroll/PlayerNotes.jsx',
+    'src/components/home-games/HostRosterPickerModal.jsx',
+    'src/components/social/GhostPostCard.jsx',
+    'src/components/social/ShareStreakLeaderboard.jsx',
+    'src/components/social/ClubPageDashboard.jsx',
+    'src/components/social/PublicGameBoard.jsx',
+    'src/components/store/DiamondWalletModal.jsx',
     'pages/hub/venues/[id].js',
+    'pages/club/[id].js',
+    'pages/hub/home-games/[slug].js',
+    'pages/hub/home-games/[slug]/dashboard.js',
+    'pages/hub/messenger/requests.js',
+    'pages/hub/settings.js',
+    'pages/hub/social-pages/[pageId].js',
   ];
   for (const rel of surfaces) {
     const src = read(rel);
@@ -222,4 +237,9 @@ test('ensure-profile sanitizes birth avatar URLs, persists Shadow Ninja, and aud
   assert.doesNotMatch(read('src/components/social/SharedPostCard.jsx'), /const initials\s*=/);
   assert.doesNotMatch(read('src/components/calls/CallScreen.jsx'), /!peer\?\.avatar && initials/);
   assert.doesNotMatch(read('src/components/calls/IncomingCallScreen.jsx'), /!call\.peer\?\.avatar && name\.slice/);
+  assert.doesNotMatch(read('src/components/poker-near-me/VenueReviews.jsx'), /pnm-reviews__avatar--initial/);
+  assert.doesNotMatch(read('src/components/store/DiamondWalletModal.jsx'), /sendMatchInitial/);
+  assert.doesNotMatch(read('src/components/poker/LivePokerTable.jsx'), /e\.target\.src\s*=\s*`data:image\/svg\+xml/);
+  assert.doesNotMatch(read('src/components/poker/LivePokerTable.jsx'), /\{\(player\?\.displayName \|\| '\?'\)\[0\]\.toUpperCase\(\)\}/);
+  assert.doesNotMatch(read('src/components/poker/PlayerQuickView.jsx'), /\[0\]\.toUpperCase\(\)/);
 });

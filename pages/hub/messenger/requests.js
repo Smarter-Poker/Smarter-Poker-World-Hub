@@ -10,6 +10,7 @@ import { MESSENGER_PROFILE_COLUMNS, withMessengerDisplayName } from '../../../sr
 import { messengerPreviewText } from '../../../src/lib/messengerPreview.mjs';
 import { listUserConversationIds, selectInBatches } from '../../../src/lib/inBatches.mjs';
 import { createRefreshGate, documentIsHidden } from '../../../src/lib/messenger/refreshGate.mjs';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -374,23 +375,13 @@ export default function MessageRequests() {
                             {requests.map(request => (
                                 <div key={request.id} style={styles.requestCard}>
                                     <div style={styles.requestHeader}>
-                                        {request.sender?.avatar_url ? (
-                                            <img
-                                                src={request.sender.avatar_url}
-                                                alt={request.sender?.username}
-                                                style={styles.avatar}
-                                                loading="lazy"
-                                            />
-                                        ) : (
-                                            <div style={{
-                                                ...styles.avatar,
-                                                background: '#0084FF',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                color: 'white', fontWeight: 700, fontSize: 18,
-                                            }}>
-                                                {(request.sender?.username || '?')[0].toUpperCase()}
-                                            </div>
-                                        )}
+                                        <img
+                                            src={resolveAvatarDisplay(request.sender?.avatar_url, request.sender?.username || 'Player')}
+                                            alt={request.sender?.username || 'Player'}
+                                            style={styles.avatar}
+                                            loading="lazy"
+                                            onError={handleAvatarImageError}
+                                        />
                                         <div style={styles.senderInfo}>
                                             {request.sender?.username ? (
                                                 <Link

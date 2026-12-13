@@ -59,6 +59,7 @@ import {
 } from '../../lib/store/checkoutIntentStore';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import { formatWalletDescriptionParts } from '../../lib/store/walletDescription.mjs';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 // #SMARTERDESIGN: chrome nine-slice surfaces, cobalt selection; see the header.
 import styles from './DiamondWalletModal.module.css';
 
@@ -2107,17 +2108,12 @@ export default function DiamondWalletModal({ isOpen, onClose, onBuyClick, initia
                                   }}
                                   className={styles.sendMatch}
                                 >
-                                  {f.avatar_url ? (
-                                    <img
-                                      src={f.avatar_url}
-                                      alt=""
-                                      className={styles.sendMatchAvatar}
-                                    />
-                                  ) : (
-                                    <div className={styles.sendMatchInitial} aria-hidden="true">
-                                      {(f.display_name || f.username || '?')[0].toUpperCase()}
-                                    </div>
-                                  )}
+                                  <img
+                                    src={resolveAvatarDisplay(f.avatar_url, f.display_name || f.username || 'Player')}
+                                    alt=""
+                                    onError={handleAvatarImageError}
+                                    className={styles.sendMatchAvatar}
+                                  />
                                   <div className={styles.sendMatchBody}>
                                     <div
                                       data-user-content="true"

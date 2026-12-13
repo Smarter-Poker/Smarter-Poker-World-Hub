@@ -12,6 +12,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import bgUpload from '../../lib/backgroundVideoUpload';
 import PokerCardText from './PokerCardText';
 import { truncatePokerText } from '../../lib/pokerCardMarkup';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const SOCIAL_COLORS = {
     bg: '#FFFFFF',
@@ -146,22 +147,12 @@ export default function GhostPostCard({ user }) {
                 padding: '12px 16px',
                 position: 'relative',
             }}>
-                {avatarUrl ? (
-                    <img
-                        src={avatarUrl}
-                        alt={displayName}
-                        style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }}
-                    />
-                ) : (
-                    <div style={{
-                        width: 40, height: 40, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #1877F2, #42B72A)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: 'white', fontWeight: 700, fontSize: 16,
-                    }}>
-                        {displayName[0]?.toUpperCase()}
-                    </div>
-                )}
+                <img
+                    src={resolveAvatarDisplay(avatarUrl, displayName)}
+                    alt={displayName}
+                    onError={handleAvatarImageError}
+                    style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }}
+                />
                 <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, color: SOCIAL_COLORS.text }}>
                         {displayName}

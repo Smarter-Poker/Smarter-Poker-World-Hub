@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../../src/lib/resolveAvatarDisplay';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import DeepRouteSignalDeck from '../../../../src/components/poker-near-me/DeepRouteSignalDeck';
@@ -238,13 +239,13 @@ function MembersTab({ group, token }) {
       <div style={{ fontSize: 13, color: C.textMuted, marginBottom: 12 }}>{members.length} member{members.length !== 1 ? 's' : ''}</div>
       {members.map(m => (
         <div key={m.user_id || m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: `1px solid ${C.border}` }}>
-          {safeImageUrl(m.avatar_url) ? (
-            <img src={safeImageUrl(m.avatar_url)} alt="" loading="lazy" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
-          ) : (
-            <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'linear-gradient(135deg,#8b5cf6,#06b6d4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16 }}>
-              {(m.display_name || m.username || '?')[0].toUpperCase()}
-            </div>
-          )}
+          <img
+            src={resolveAvatarDisplay(safeImageUrl(m.avatar_url), m.display_name || m.username || 'Player')}
+            alt=""
+            loading="lazy"
+            onError={handleAvatarImageError}
+            style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }}
+          />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 14, color: C.text }}>{m.display_name || m.username}</div>
             <div style={{ fontSize: 12, color: C.textSec }}>@{m.username}</div>

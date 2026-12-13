@@ -17,6 +17,7 @@ import { useRouter } from 'next/router';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getAccessToken } from '../../../src/lib/authUtils';
 import { supabase } from '../../../src/lib/supabase';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import ClubWaitlistModal from './ClubWaitlistModal';
 // Shared utilities — single source of truth (extracted from this file)
 import { SOCIAL_COLORS as C } from '../../../src/lib/socialHelpers';
@@ -941,10 +942,11 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                                 <span style={{ fontSize: 18, fontWeight: 800, color: '#fff' }}>
                                   YOU
                                 </span>
-                              ) : avatarUrl ? (
+                              ) : (
                                 <img
-                                  src={avatarUrl}
+                                  src={resolveAvatarDisplay(avatarUrl, firstName)}
                                   alt={firstName}
+                                  onError={handleAvatarImageError}
                                   style={{
                                     width: '100%',
                                     height: '100%',
@@ -952,10 +954,6 @@ function PublicGameBoard({ C, pageId, pageName, userId, userName, onClose }) {
                                     borderRadius: '50%',
                                   }}
                                 />
-                              ) : (
-                                <span style={{ fontSize: 24, fontWeight: 800, color: '#fff' }}>
-                                  {firstName.charAt(0).toUpperCase()}
-                                </span>
                               )
                             ) : (
                               <span

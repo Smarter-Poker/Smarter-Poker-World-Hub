@@ -7,6 +7,7 @@
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { VipUpgradePrompt } from '../../src/components/vip/VipKit';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/resolveAvatarDisplay';
 import { useState, useEffect, useRef } from 'react';
 import { enrollmentReturnUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 import Switch from '../../src/components/ui/Switch';
@@ -2400,13 +2401,13 @@ export default function SettingsPage() {
                                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                         overflow: 'hidden', flexShrink: 0,
                                                     }}>
-                                                        {entry.blocked?.avatar_url ? (
-                                                            <img src={entry.blocked.avatar_url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                        ) : (
-                                                            <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 16, fontWeight: 600 }}>
-                                                                {(entry.blocked?.display_name || entry.blocked?.username || '?')[0].toUpperCase()}
-                                                            </span>
-                                                        )}
+                                                        <img
+                                                            src={resolveAvatarDisplay(entry.blocked?.avatar_url, entry.blocked?.display_name || entry.blocked?.username || 'Player')}
+                                                            alt=""
+                                                            loading="lazy"
+                                                            onError={handleAvatarImageError}
+                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                        />
                                                     </div>
                                                     <div style={{ flex: 1, minWidth: 0 }}>
                                                         <div style={{ fontSize: 14, fontWeight: 600, color: '#e4e6eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

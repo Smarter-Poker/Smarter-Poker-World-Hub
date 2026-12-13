@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/resolveAvatarDisplay';
 const ClubWaitlistModal = dynamic(() => import('../../src/components/social/ClubWaitlistModal'), { ssr: false, loading: () => null });
 import { getSafeUser, getAccessToken } from '../../src/lib/authUtils';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -281,13 +282,13 @@ function ReviewCard({ review }) {
   return (
     <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
       <div className="flex items-start gap-3 mb-3">
-        {reviewerAvatar ? (
-          <img src={reviewerAvatar} alt={reviewerName} className="w-10 h-10 rounded-full object-cover" loading="lazy" />
-        ) : (
-          <div className="w-10 h-10 bg-[#1877F2]/10 rounded-full flex items-center justify-center">
-            <span className="text-sm font-semibold text-[#1877F2]">{reviewerName.charAt(0).toUpperCase()}</span>
-          </div>
-        )}
+        <img
+          src={resolveAvatarDisplay(reviewerAvatar, reviewerName)}
+          alt={reviewerName}
+          className="w-10 h-10 rounded-full object-cover"
+          loading="lazy"
+          onError={handleAvatarImageError}
+        />
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <p className="font-semibold text-[#1F2937]">{reviewerName}</p>
@@ -1496,13 +1497,17 @@ export default function ClubPage() {
                         </button>
                       </div>
                       <div className="flex items-start gap-3">
-                        {user.avatar_url ? (
-                          <img src={user.avatar_url} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" style={{ borderRadius: '50%' }} />
-                        ) : (
-                          <div className="w-10 h-10 bg-[#1877F2]/10 rounded-full flex items-center justify-center">
-                            <span className="text-sm font-semibold text-[#1877F2]">{(user.display_name || 'P').charAt(0).toUpperCase()}</span>
-                          </div>
-                        )}
+                        <img
+                          src={resolveAvatarDisplay(user.avatar_url, user.display_name || 'Player')}
+                          alt=""
+                          width={40}
+                          height={40}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-10 h-10 rounded-full object-cover"
+                          style={{ borderRadius: '50%' }}
+                          onError={handleAvatarImageError}
+                        />
                         <div className="flex-1">
                           <textarea
                             value={postContent}

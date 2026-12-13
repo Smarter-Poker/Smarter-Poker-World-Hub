@@ -5,6 +5,7 @@
 import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { absoluteShareImage } from '../../../src/lib/seo/shareImageMetadata.mjs';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useActiveIdentity } from '../../../src/contexts/ActiveIdentityContext';
 import { useRouter } from 'next/router';
@@ -2697,14 +2698,16 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                                                         padding: '6px 12px', borderRadius: 20,
                                                         background: '#F0F2F5', fontSize: 13,
                                                     }}>
-                                                        <div style={{
-                                                            width: 24, height: 24, borderRadius: '50%',
-                                                            background: C.blue, color: '#fff',
-                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                            fontSize: 11, fontWeight: 700, flexShrink: 0,
-                                                        }}>
-                                                            {(ci.user_name || '?')[0].toUpperCase()}
-                                                        </div>
+                                                        <img
+                                                            src={resolveAvatarDisplay(ci.user_avatar || ci.avatar_url, ci.user_name || 'Player')}
+                                                            alt=""
+                                                            loading="lazy"
+                                                            onError={handleAvatarImageError}
+                                                            style={{
+                                                                width: 24, height: 24, borderRadius: '50%',
+                                                                objectFit: 'cover', flexShrink: 0,
+                                                            }}
+                                                        />
                                                         <span style={{ fontWeight: 600, color: C.text }}>{ci.user_name}</span>
                                                         <span style={{ color: C.textSec, fontSize: 11 }}>{timeAgo(ci.created_at)}</span>
                                                     </div>

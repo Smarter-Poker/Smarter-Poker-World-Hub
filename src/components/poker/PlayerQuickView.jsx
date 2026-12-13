@@ -4,6 +4,7 @@
  * Tap "Notes" to open full PlayerNoteModal
  */
 import { motion, AnimatePresence } from 'framer-motion';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const T = {
   bg: 'rgba(15,15,20,0.95)', border: 'rgba(255,255,255,0.12)',
@@ -68,10 +69,12 @@ export default function PlayerQuickView({ player, isOpen, onClose, onOpenNotes, 
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#374151', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800, color: '#fff', overflow: 'hidden' }}>
-                {player.avatarUrl
-                  ? <img src={player.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.style.display = 'none'; }} />
-                  : (player.displayName || '?')[0].toUpperCase()
-                }
+                <img
+                  src={resolveAvatarDisplay(player.avatarUrl, player.displayName || 'Player')}
+                  alt=""
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={handleAvatarImageError}
+                />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
