@@ -29,7 +29,9 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
       order(key, options) { call.order = [key, options]; return chain; },
       limit(value) { call.limit = value; return chain; },
       range(from, to) { call.range = [from, to]; return chain; },
+      gt(key, value) { call.filters.push(['gt', key, value]); return chain; },
       insert(rows) { call.insert = rows; return chain; },
+      upsert(rows) { call.insert = rows; return chain; },
       maybeSingle() { call.single = true; return chain; },
       then(resolve, reject) {
         if (state.failedTable === table) return Promise.resolve({
@@ -41,7 +43,7 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
         }
         let rows = [...(state.tables[table] || [])];
         for (const [op, key, value] of call.filters) {
-          rows = rows.filter(row => op === 'eq' ? row[key] === value : op === 'not' ? row[key] !== value : value.includes(row[key]));
+          rows = rows.filter(row => op === 'eq' ? row[key] === value : op === 'not' ? row[key] !== value : op === 'gt' ? String(row[key]) > String(value) : value.includes(row[key]));
         }
         if (call.order) {
           const [key, options] = call.order;

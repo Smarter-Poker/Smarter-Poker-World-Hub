@@ -13,7 +13,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS } from '../../../src/lib/push/push-prefs';
+import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, LEGACY_PREF_COLUMN } from '../../../src/lib/push/push-prefs';
 
 let _supabase = null;
 function getSupabase() {
@@ -22,6 +22,7 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
+    try {
     if (!['GET', 'PATCH'].includes(req.method)) {
         res.setHeader('Allow', 'GET, PATCH');
         return res.status(405).json({ error: 'Method not allowed' });
@@ -100,28 +101,10 @@ export default async function handler(req, res) {
         }
     }
 
-    let mergedPrefs = null;
-    for (const [k, enabled] of typeUpdates) {
-        // p_user_id is REQUIRED here. This route uses the service-role client,
-        // so auth.uid() inside the function is NULL and it cannot infer the
-        // caller. Without this the RPC raised 'Authentication required' on every
-        // call and no user could turn a category off. `user.id` is the
-        // JWT-verified identity from getServerUserWithFallback -- never the body.
-        const { data: merged, error: mergeErr } = await supabase.rpc('set_push_type_pref', {
-            p_key: k,
-            p_enabled: enabled,
-            p_user_id: user.id,
-        });
-        if (mergeErr) {
-            console.warn('[push-types] merge failed:', mergeErr.message);
-            return res.status(500).json({ error: 'Could not save that preference' });
-        }
-        mergedPrefs = merged;
-    }
     if (typeof body.push_enabled === 'boolean') patch.push_enabled = body.push_enabled;
     if (typeof body.mute_all === 'boolean') patch.mute_all = body.mute_all;
 
-    // ---- quiet hours -------------------------------------------------------
+    // ---- quiet hours (validate ALL fields before mutating any DB state) ----
     // null clears the window. Anything outside 0-23 is rejected rather than
     // silently clamped, so a broken client cannot quietly mute someone forever.
     if ('quiet_hours_start' in body || 'quiet_hours_end' in body) {
@@ -131,13 +114,20 @@ export default async function handler(req, res) {
             if (!Number.isInteger(n) || n < 0 || n > 23) return NaN;
             return n;
         };
-        const qs = norm(body.quiet_hours_start);
-        const qe = norm(body.quiet_hours_end);
-        if (Number.isNaN(qs) || Number.isNaN(qe)) {
-            return res.status(400).json({ error: 'quiet_hours_start and quiet_hours_end must be whole hours 0-23, or null' });
+        if ('quiet_hours_start' in body) {
+            const qs = norm(body.quiet_hours_start);
+            if (Number.isNaN(qs)) {
+                return res.status(400).json({ error: 'quiet_hours_start and quiet_hours_end must be whole hours 0-23, or null' });
+            }
+            patch.quiet_hours_start = qs;
         }
-        patch.quiet_hours_start = qs;
-        patch.quiet_hours_end = qe;
+        if ('quiet_hours_end' in body) {
+            const qe = norm(body.quiet_hours_end);
+            if (Number.isNaN(qe)) {
+                return res.status(400).json({ error: 'quiet_hours_start and quiet_hours_end must be whole hours 0-23, or null' });
+            }
+            patch.quiet_hours_end = qe;
+        }
     }
     if (typeof body.quiet_hours_tz === 'string' || body.quiet_hours_tz === null) {
         const tz = body.quiet_hours_tz;
@@ -165,6 +155,44 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Nothing to update' });
     }
 
+    let mergedPrefs = null;
+    const legacyUnblockCols = new Set();
+    for (const [k, enabled] of typeUpdates) {
+        // p_user_id is REQUIRED here. This route uses the service-role client,
+        // so auth.uid() inside the function is NULL and it cannot infer the
+        // caller. Without this the RPC raised 'Authentication required' on every
+        // call and no user could turn a category off. `user.id` is the
+        // JWT-verified identity from getServerUserWithFallback -- never the body.
+        const { data: merged, error: mergeErr } = await supabase.rpc('set_push_type_pref', {
+            p_key: k,
+            p_enabled: enabled,
+            p_user_id: user.id,
+        });
+        if (mergeErr) {
+            console.warn('[push-types] merge failed:', mergeErr.message);
+            return res.status(500).json({ error: 'Could not save that preference' });
+        }
+        mergedPrefs = merged;
+        if (enabled && LEGACY_PREF_COLUMN[k]) {
+            legacyUnblockCols.add(LEGACY_PREF_COLUMN[k]);
+            if (k === 'daily_challenge') legacyUnblockCols.add('daily_challenges');
+        }
+    }
+
+    // Re-enabling a type via push_type_prefs must also clear a conflicting `false`
+    // in user_notification_preferences so users are never trapped by the split-table gate.
+    if (legacyUnblockCols.size > 0) {
+        const legacyPatch = {};
+        for (const col of legacyUnblockCols) legacyPatch[col] = true;
+        const { error: legacyErr } = await supabase
+            .from('user_notification_preferences')
+            .update(legacyPatch)
+            .eq('user_id', user.id);
+        if (legacyErr) {
+            console.warn('[push-types] legacy sync failed:', legacyErr.message);
+        }
+    }
+
     if (hasScalarPatch) {
         const { error } = await supabase
             .from('notification_preferences')
@@ -180,15 +208,23 @@ export default async function handler(req, res) {
     // touched the type map.
     let prefs = mergedPrefs;
     if (prefs === null) {
-        const { data: current } = await supabase
+        const { data: current, error: readErr } = await supabase
             .from('notification_preferences')
             .select('push_type_prefs')
             .eq('user_id', user.id)
             .maybeSingle();
+        if (readErr) {
+            console.warn('[push-types] post-patch read failed:', readErr.message);
+            return res.status(503).json({ error: 'Could not confirm notification preferences' });
+        }
         prefs = current?.push_type_prefs || {};
     }
 
     return res.status(200).json({ ok: true, prefs });
+    } catch (err) {
+        console.warn('[push-types] unexpected error:', err?.message || err);
+        if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
+    }
 }
 
 function safeParse(s) {

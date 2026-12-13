@@ -198,10 +198,13 @@ export default function PushNotificationToggle({
 
     // ---- category toggle (optimistic, instant save) ------------------------
     const handleType = async (key, enabled) => {
-        const previous = prefs;
-        const next = { ...prefs };
-        if (enabled) delete next[key]; else next[key] = false;
-        setPrefs(next); // optimistic
+        const hadKey = Object.prototype.hasOwnProperty.call(prefs, key);
+        const priorVal = prefs[key];
+        setPrefs((prev) => {
+            const next = { ...prev };
+            if (enabled) delete next[key]; else next[key] = false;
+            return next;
+        }); // optimistic
 
         try {
             const token = getAccessToken();
@@ -216,7 +219,14 @@ export default function PushNotificationToggle({
             if (!res.ok) throw new Error('save failed');
         } catch {
             if (mounted.current) {
-                setPrefs(previous); // rollback
+                // Roll back only this key via functional updater so concurrent
+                // toggles for other keys are preserved.
+                setPrefs((prev) => {
+                    const reverted = { ...prev };
+                    if (hadKey) reverted[key] = priorVal;
+                    else delete reverted[key];
+                    return reverted;
+                });
                 toast('error', 'Could not save that setting');
             }
         }

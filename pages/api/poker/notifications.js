@@ -302,9 +302,9 @@ try {
             return res.status(200).json({ success: true, marked: 0 });
           }
 
-          // Paginate up to 10 batches (1,000 rows) so users with >100 unread page
-          // notifications clear completely in a single Mark All Read.
-          const MAX_BATCHES = 10;
+          // Paginate with a deterministic secondary order up to 100 batches (10,000 rows)
+          // and use idempotent upsert so concurrent clicks/tabs cannot collide on 23505.
+          const MAX_BATCHES = 100;
           const BATCH_SIZE = 100;
           let totalMarked = 0;
           for (let page = 0; page < MAX_BATCHES; page += 1) {
@@ -313,6 +313,7 @@ try {
               .select('id')
               .or(orConditions)
               .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
               .range(page * BATCH_SIZE, page * BATCH_SIZE + BATCH_SIZE - 1);
 
             if (notifError) {
@@ -350,7 +351,7 @@ try {
 
               const { error: insertError } = await getSupabase()
                 .from('notification_reads')
-                .insert(inserts);
+                .upsert(inserts, { onConflict: 'notification_id,user_id', ignoreDuplicates: true });
 
               if (insertError) {
                 console.warn('Error marking all read:', insertError);
@@ -367,34 +368,21 @@ try {
         }
 
         // Mark single notification as read
-        if (!notification_id) {
-          return res.status(400).json({ success: false, error: 'notification_id is required (or set mark_all: true)' });
-        }
-
-        // Check if already read
-        const { data: existing, error: existError } = await getSupabase()
-          .from('notification_reads')
-          .select('id')
-          .eq('notification_id', notification_id)
-          .eq('user_id', user_id)
-          .limit(1);
-
-        if (existError) {
-          console.warn('Error checking read status:', existError);
-          return res.status(500).json({ success: false, error: existError.message });
-        }
-
-        if (existing && existing.length > 0) {
-          return res.status(200).json({ success: true, already_read: true });
+        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!notification_id || typeof notification_id !== 'string' || !uuidRe.test(notification_id)) {
+          return res.status(400).json({ success: false, error: 'Valid notification_id is required (or set mark_all: true)' });
         }
 
         const { data, error } = await getSupabase()
           .from('notification_reads')
-          .insert({
-            notification_id,
-            user_id,
-            read_at: new Date().toISOString(),
-          })
+          .upsert(
+            {
+              notification_id,
+              user_id,
+              read_at: new Date().toISOString(),
+            },
+            { onConflict: 'notification_id,user_id', ignoreDuplicates: true }
+          )
           .select()
           .maybeSingle();
 
@@ -403,7 +391,8 @@ try {
           return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        return res.status(200).json({ success: true, read: data });
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(200).json({ success: true, read: data || null });
       }
 
       return res.status(405).json({ success: false, error: `Method ${req.method} not allowed` });

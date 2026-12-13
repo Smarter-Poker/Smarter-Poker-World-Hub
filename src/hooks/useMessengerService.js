@@ -221,8 +221,9 @@ export function useMessengerService({ conversationId, currentUser, messengerType
                 .eq('id', conversationId);
             if (err_messenger_conversations_5ou7a) console.warn('[Supabase] Silent mutation failed in messenger_conversations:', err_messenger_conversations_5ou7a.message);
 
-            // P12-8: Trigger push notification
-            triggerPushNotification(conversationId, currentUser, text);
+            // Message push notifications are dispatched server-side from the
+            // authenticated send route; do not issue unauthenticated browser
+            // calls to /api/notifications/send (always 401/400).
 
             return data;
         } catch (e) {
@@ -611,23 +612,8 @@ export function useMessengerService({ conversationId, currentUser, messengerType
         } catch (e) { return 0; }
     }, [currentUser?.id]);
 
-    // ═══════════════════════════════════════════════════════════
-    // P12-8: Push Notification Trigger
-    // ═══════════════════════════════════════════════════════════
-    const triggerPushNotification = async (convId, sender, text) => {
-        try {
-            await fetch('/api/notifications/send', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    conversationId: convId,
-                    senderName: sender?.name || 'Someone',
-                    message: (text || 'New message').slice(0, 100),
-                    type: 'messenger_message',
-                }),
-            });
-        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-    };
+    // P12-8: Browser-side /api/notifications/send trigger removed (server-side
+    // messenger send route owns push dispatch with valid admin credentials).
 
     // ═══════════════════════════════════════════════════════════
     // P12-9: Full-Text Search

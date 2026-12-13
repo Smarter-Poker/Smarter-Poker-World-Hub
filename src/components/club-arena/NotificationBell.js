@@ -9,6 +9,7 @@ import { getAccessToken } from '../../lib/authUtils';
 import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
 import { persistMarkAllNotificationsRead, persistNotificationReads } from '../../lib/notificationReads.mjs';
+import { resolveNotificationRoute } from '../../lib/notificationRoute';
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
@@ -161,15 +162,19 @@ export default function NotificationBell({ userId }) {
     try {
       const token = getAccessToken();
       if (!token) return;
-      const res = await fetch('/api/notifications/list?limit=20&blocked=like,comment,share,mention,tag,hand_reaction', {
+      const res = await fetch('/api/notifications/list?limit=20&bust=1&blocked=like,comment,share,mention,tag,hand_reaction', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       if (res.ok) {
         const d = await res.json();
-        const notifs = d.notifications || [];
+        const notifs = (d.notifications || []).map((n) => ({
+          ...n,
+          read: n.read === true || n.is_read === true,
+        }));
         if (mountedRef.current) {
           setNotifications(notifs);
-          setUnreadCount(notifs.filter(n => !(n.read || n.is_read)).length);
+          setUnreadCount(notifs.filter(n => !n.read).length);
         }
       }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
@@ -274,6 +279,8 @@ export default function NotificationBell({ userId }) {
     <div ref={panelRef} style={{ position: 'relative' }}>
       {/* Bell button */}
       <button
+        type="button"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         onClick={() => { setOpen(p => !p); if (!open) loadNotifications(); }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
@@ -420,6 +427,8 @@ export default function NotificationBell({ userId }) {
             </div>
           ) : (
             notifications.map(n => {
+              const isRead = n.read === true || n.is_read === true;
+              const targetUrl = resolveNotificationRoute(n);
               const muteTarget = resolveNotificationMuteTarget(n);
               const isMuted = muteTarget ? mutedTypeKeys.has(muteTarget.key) : false;
               const menuOpen = menuNotifId === n.id;
@@ -427,7 +436,11 @@ export default function NotificationBell({ userId }) {
               <div
                 key={n.id}
                 onClick={() => {
-                  if (!n.read && !n.is_read) void markItemRead(n);
+                  if (!isRead) void markItemRead(n);
+                  if (targetUrl && typeof window !== 'undefined') {
+                    setOpen(false);
+                    window.location.assign(targetUrl);
+                  }
                 }}
                 onContextMenu={(e) => {
                   if (!muteTarget) return;
@@ -461,8 +474,8 @@ export default function NotificationBell({ userId }) {
                 style={{
                   padding: '10px 16px',
                   borderBottom: `1px solid ${FB.border}20`,
-                  background: n.read ? 'transparent' : 'rgba(35,116,225,0.06)',
-                  cursor: n.read ? 'default' : 'pointer',
+                  background: isRead ? 'transparent' : 'rgba(35,116,225,0.06)',
+                  cursor: (!isRead || targetUrl) ? 'pointer' : 'default',
                 }}
               >
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -470,7 +483,7 @@ export default function NotificationBell({ userId }) {
                     {ICON_MAP[n.type] || ICON_MAP.default}
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: FB.text, fontSize: 13, fontWeight: n.read ? 400 : 600, lineHeight: 1.4 }}>
+                    <div style={{ color: FB.text, fontSize: 13, fontWeight: isRead ? 400 : 600, lineHeight: 1.4 }}>
                       {n.title || n.message || 'Notification'}
                     </div>
                     {n.message && n.title && (
@@ -505,7 +518,7 @@ export default function NotificationBell({ userId }) {
                         ⋯
                       </button>
                     )}
-                    {!n.read && (
+                    {!isRead && (
                       <div style={{ width: 8, height: 8, borderRadius: '50%', background: FB.primary, flexShrink: 0 }} />
                     )}
                   </div>
