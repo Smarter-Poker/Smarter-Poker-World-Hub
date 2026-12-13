@@ -386,12 +386,11 @@ export default function TrainingPage() {
   }, [authUser?.id, userPrefs]);
 
   const playGame = useCallback((game, focus) => {
-    if (!game) return;
+    if (!game || !requireOnline()) return;
     if (!canStartTrainingGame(game)) {
       setPreviewItem({ game, meta: metaMap.get(game.id), progress: progressById[game.id] ?? 0 });
       return;
     }
-    if (!requireOnline()) return;
     haptic('light');
     if (paLaunchContext) {
       focus = { ...paLaunchContext, ...(focus || {}) };
