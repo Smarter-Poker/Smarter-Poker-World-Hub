@@ -28,6 +28,7 @@ export default async function handler(req, res) {
         if (req.method !== 'POST' && req.method !== 'DELETE') {
             return res.status(405).json({ error: 'Method not allowed' });
         }
+        res.setHeader('Cache-Control', 'private, no-store');
 
         const supabase = getSupabase();
         const { user: serverUser } = await getServerUserWithFallback(req, supabase);
@@ -72,13 +73,23 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: 'Failed to delete' });
         }
 
+        const deletedCount = deletedRows?.length ?? 0;
+        if (deletedCount === 0) {
+            return res.status(404).json({
+                success: false,
+                deleted: 0,
+                requested: deleteIds.length,
+                error: 'Notification could not be deleted',
+            });
+        }
+
         // Invalidate server-side feed cache so next fetch doesn't return deleted items
         invalidateFeedCache(userId);
         invalidateUnreadCache(userId);
 
         return res.status(200).json({
             success: true,
-            deleted: deletedRows?.length ?? 0,
+            deleted: deletedCount,
             requested: deleteIds.length,
         });
 

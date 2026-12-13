@@ -32,6 +32,8 @@ export default async function handler(req, res) {
     try {
       const { notificationId, ids } = req.body || {};
 
+      let updatedCount = 0;
+
       if (ids && Array.isArray(ids) && ids.length > 0) {
         // BUG-32 FIX: Batch mark specific IDs as read (sent by social-media dropdown).
         const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,36 +41,48 @@ export default async function handler(req, res) {
         if (safeIds.length === 0) {
           return res.status(400).json({ success: false, error: 'Invalid notification IDs' });
         }
-        // AUDIT-FIX: capture { error } — Supabase SDK never throws on query errors
-        const { error: batchErr } = await callerSupabase(req)
+        // AUDIT-FIX: capture { data, error } — refuse silent 0-row updates (e.g. RLS mismatch)
+        const { data: batchRows, error: batchErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .in('id', safeIds)
-          .eq('user_id', user.id);
+          .eq('user_id', user.id)
+          .select('id');
         if (batchErr) throw new Error('[mark-read] batch update failed: ' + batchErr.message);
+        updatedCount = batchRows?.length ?? 0;
+        if (updatedCount === 0) {
+          return res.status(404).json({ success: false, updated: 0, error: 'Notifications could not be marked read' });
+        }
       } else if (notificationId) {
-        // AUDIT-FIX: capture { error } on single-ID update
-        const { error: singleErr } = await callerSupabase(req)
+        // AUDIT-FIX: capture { data, error } on single-ID update — refuse silent 0-row updates
+        const { data: singleRows, error: singleErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('id', notificationId)
-          .eq('user_id', user.id);
+          .eq('user_id', user.id)
+          .select('id');
         if (singleErr) throw new Error('[mark-read] single update failed: ' + singleErr.message);
+        updatedCount = singleRows?.length ?? 0;
+        if (updatedCount === 0) {
+          return res.status(404).json({ success: false, updated: 0, error: 'Notification could not be marked read' });
+        }
       } else {
-        // AUDIT-FIX: capture { error } on mark-all update
-        const { error: allErr } = await callerSupabase(req)
+        // AUDIT-FIX: capture { data, error } on mark-all update
+        const { data: allRows, error: allErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('user_id', user.id)
-          .or('read.eq.false,read.is.null,is_read.eq.false,is_read.is.null');
+          .or('read.eq.false,read.is.null,is_read.eq.false,is_read.is.null')
+          .select('id');
         if (allErr) throw new Error('[mark-read] mark-all update failed: ' + allErr.message);
+        updatedCount = allRows?.length ?? 0;
       }
 
       // Invalidate server-side feed cache so next fetch reflects updated read state
       invalidateFeedCache(user.id);
       invalidateUnreadCache(user.id);
 
-      return res.json({ success: true });
+      return res.json({ success: true, updated: updatedCount });
 
     } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;
