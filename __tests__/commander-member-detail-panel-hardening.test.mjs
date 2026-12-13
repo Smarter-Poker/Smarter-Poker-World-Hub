@@ -156,3 +156,36 @@ test('MemberDetailPanel PIN response classifier and manager-role escalation beha
   );
   assert.equal(requiresManagerPinForEdit(member, { ...baseForm, comp_balance: 50 }), true);
 });
+
+test('vendored MemberDetailPanel, CommanderLayout, and auth enforce strict 4-digit PINs, touch keypad, and cross-tab auth sync', () => {
+  const layoutPath = path.join(ROOT, 'vendor/commander-shared/src/components/commander/shared/CommanderLayout.jsx');
+  const authPath = path.join(ROOT, 'vendor/commander-shared/src/lib/commander/auth.js');
+  const layoutSrc = fs.readFileSync(layoutPath, 'utf8');
+  const authSrc = fs.readFileSync(authPath, 'utf8');
+
+  // Relative imports resolve cleanly for CommanderLayout and auth too
+  for (const file of [layoutPath, authPath]) {
+    const src = fs.readFileSync(file, 'utf8');
+    const relImports = [...src.matchAll(/from\s+['"](\.\.?\/[^'"]+)['"]/g)].map((m) => m[1]);
+    for (const spec of relImports) {
+      assert.ok(resolveLocalImport(file, spec), `broken relative import ${spec} in ${path.relative(ROOT, file)}`);
+    }
+  }
+
+  // Strictly 4-digit PIN + touch keypad + 4 dots in MemberDetailPanel
+  assert.match(panelSrc, /PIN_DIGITS_REGEX\s*=\s*\/\^\\d\{4\}\$\//);
+  assert.match(panelSrc, /maxLength=\{?4\}?/);
+  assert.match(panelSrc, /member-detail-pin-keypad/);
+  assert.match(panelSrc, /member-detail-pin-dots/);
+  assert.doesNotMatch(panelSrc, /[\u2013\u2014]/);
+
+  // Strictly 4-digit PIN + cross-tab auth sync in CommanderLayout
+  assert.match(layoutSrc, /PIN_DIGITS_REGEX\s*=\s*\/\^\\d\{4\}\$\//);
+  assert.match(layoutSrc, /commander_auth_sync/);
+  assert.match(layoutSrc, /commander_auth_sync_event/);
+  assert.match(layoutSrc, /override_ended/);
+  assert.match(layoutSrc, /maxLength=\{?4\}?/);
+
+  // Strictly 4-digit PIN guard in vendored auth.js verifyPin
+  assert.match(authSrc, /\/\^\\d\{4\}\$\//);
+});
