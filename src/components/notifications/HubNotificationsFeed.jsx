@@ -851,9 +851,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 // ACCEPT THROUGH THE DEFINER DOOR (2026-11-26). `friendships`
                 // has no UPDATE grant for authenticated. Verify { error } before
                 // showing success so a failed RPC never lies to the player.
-                const { data: acceptedData, error: acceptErr } = await supabase.rpc('accept_friendship', { p_friendship_id: requestId });
-                if (acceptErr || acceptedData?.success === false) {
-                    console.warn('[notifications] Friend accept refused:', acceptErr?.message || acceptedData?.error);
+                const accepted = await supabase.rpc('accept_friendship', { p_friendship_id: requestId });
+                if (accepted?.error || accepted?.data?.success === false) {
+                    console.warn('[notifications] Friend accept refused:', accepted?.error?.message || accepted?.data?.error);
                     if (mounted.current) toast.error('Failed to accept friend request. Try again.');
                     fetchNotifications();
                     return;
