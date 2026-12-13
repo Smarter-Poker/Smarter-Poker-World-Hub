@@ -156,3 +156,74 @@ test('the intake answers a foreign destination with a permanent 400 and records 
     globalThis.fetch = original;
   }
 });
+
+// Regression, 2026-12-13 (incident 0f8762c7): transient PostgREST/Postgres
+// 502/503/504 or connection reset on the idempotent inbox RPC is retried
+// within a bounded budget, while 4xx refusals and invalid receipts fail closed
+// immediately without retrying.
+test('recordOperationalAlerts absorbs transient 503/502/network blips with identical idempotent payloads', async () => {
+  const original = globalThis.fetch;
+  try {
+    const bodies = [];
+    let calls = 0;
+    globalThis.fetch = async (_url, init) => {
+      calls += 1;
+      bodies.push(init.body);
+      if (calls === 1) return { ok: false, status: 503 };
+      if (calls === 2) throw new Error('ECONNRESET');
+      return { ok: true, json: async () => [701] };
+    };
+    const r = response();
+    await pager(request({ alerts: [alert('DatabaseRepliesLost')] }), r);
+    assert.equal(r.code, 200);
+    assert.equal(r.body.recorded, 1);
+    assert.deepEqual(r.body.ids, [701]);
+    assert.equal(calls, 3);
+    assert.equal(bodies[0], bodies[1]);
+    assert.equal(bodies[1], bodies[2]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('recordOperationalAlerts fails closed immediately without retrying 4xx refusals or invalid receipts', async () => {
+  const original = globalThis.fetch;
+  try {
+    for (const outcome of [
+      { ok: false, status: 400 },
+      { ok: false, status: 401 },
+      { ok: false, status: 403 },
+      { ok: true, json: async () => [] },
+    ]) {
+      let calls = 0;
+      globalThis.fetch = async () => {
+        calls += 1;
+        return outcome;
+      };
+      await assert.rejects(
+        recordOperationalAlerts(alertmanagerEvents({ alerts: [alert()] }), { retryDelaysMs: [1, 1] })
+      );
+      assert.equal(calls, 1, `must not retry non-retryable outcome ${outcome.status ?? 'invalid-receipt'}`);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('recordOperationalAlerts still fails closed after exhausting bounded retries on persistent 503', async () => {
+  const original = globalThis.fetch;
+  try {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return { ok: false, status: 503 };
+    };
+    await assert.rejects(
+      recordOperationalAlerts(alertmanagerEvents({ alerts: [alert()] }), { retryDelaysMs: [1, 1] }),
+      /refused delivery \(503\)/
+    );
+    assert.equal(calls, 3);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

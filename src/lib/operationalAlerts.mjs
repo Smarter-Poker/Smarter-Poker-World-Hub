@@ -109,20 +109,72 @@ export async function openFiringAlertIds({ source, alertname, field, value }) {
   }
   return rows.map((row) => row.id);
 }
-export async function recordOperationalAlerts(rawEvents) {
+const RETRYABLE_INBOX_STATUSES = new Set([429, 502, 503, 504]);
+const DEFAULT_RECORD_RETRY_DELAYS_MS = Object.freeze([350, 900]);
+const RECORD_TOTAL_BUDGET_MS = 7500;
+const RECORD_ATTEMPT_TIMEOUT_MS = 4000;
+
+function sleepMs(ms) {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+}
+
+export async function recordOperationalAlerts(rawEvents, options = {}) {
   if (!rawEvents.length) return [];
   const events = rawEvents.map((event) => (object(event) ? { ...event, payload: withDestination(event.payload) } : event));
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !key) throw new Error('Operational inbox is not configured');
-  const response = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/fn_record_operational_alerts`, {
-    method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_events: events }), signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`Operational inbox refused delivery (${response.status})`);
-  const ids = await response.json();
-  if (!Array.isArray(ids) || ids.length !== events.length || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
-    throw new Error('Operational inbox returned an invalid receipt');
+
+  // fn_record_operational_alerts is idempotent by (source, event_key).
+  // Absorb brief PostgREST/Postgres blips (e.g. connection-pool rollover or
+  // restart edge) inside one bounded budget well under Alertmanager's webhook
+  // timeout while keeping persistent outages and 4xx refusals fail-closed.
+  const retryDelays = Array.isArray(options.retryDelaysMs) ? options.retryDelaysMs : DEFAULT_RECORD_RETRY_DELAYS_MS;
+  const maxAttempts = 1 + retryDelays.length;
+  const endpoint = `${url.replace(/\/$/, '')}/rest/v1/rpc/fn_record_operational_alerts`;
+  const payloadBody = JSON.stringify({ p_events: events });
+  const deadline = Date.now() + RECORD_TOTAL_BUDGET_MS;
+
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const remainingMs = deadline - Date.now();
+    if (attempt > 0 && remainingMs <= 0) break;
+    const attemptTimeoutMs = Math.max(500, Math.min(RECORD_ATTEMPT_TIMEOUT_MS, remainingMs));
+
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: payloadBody,
+        signal: AbortSignal.timeout(attemptTimeoutMs),
+      });
+    } catch (err) {
+      lastError = err;
+      const delay = retryDelays[attempt];
+      if (attempt + 1 < maxAttempts && deadline - Date.now() > delay) {
+        await sleepMs(delay);
+        continue;
+      }
+      throw err;
+    }
+
+    if (!response.ok) {
+      const err = new Error(`Operational inbox refused delivery (${response.status})`);
+      lastError = err;
+      const delay = retryDelays[attempt];
+      if (RETRYABLE_INBOX_STATUSES.has(response.status) && attempt + 1 < maxAttempts && deadline - Date.now() > delay) {
+        await sleepMs(delay);
+        continue;
+      }
+      throw err;
+    }
+
+    const ids = await response.json();
+    if (!Array.isArray(ids) || ids.length !== events.length || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new Error('Operational inbox returned an invalid receipt');
+    }
+    return ids;
   }
-  return ids;
+  throw lastError || new Error('Operational inbox delivery failed');
 }
