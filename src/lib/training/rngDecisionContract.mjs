@@ -77,3 +77,26 @@ export function gradeRngAdherence(selectedAnswer, targetAction) {
     targetActionId,
   };
 }
+
+/**
+ * Render the acknowledged decision only. Preferences and a prefetched next hand
+ * cannot rewrite the bands, polarity or strict verdict of a saved answer.
+ */
+export function recordedRngFeedback(question) {
+  const grade = question?.frequencyGrade;
+  if (grade?.mode !== 'rng-adherence' || typeof grade.isCorrect !== 'boolean') return null;
+  const { roll, polarity, assignedAction } = grade;
+  if (!Number.isInteger(roll) || roll < 1 || roll > 100 || !normalizeRngMode(polarity)) return null;
+  if (question._gradingContext?.rngRolls?.[polarity] !== roll) return null;
+  const ranges = buildRngRanges(question.options, question.gtoFrequencies, polarity);
+  const target = ranges.find(range => range.start <= roll && roll <= range.end);
+  if (!target || target.id !== assignedAction) return null;
+  const adherence = gradeRngAdherence(question.selectedAnswer, target);
+  if (adherence?.isCorrect !== grade.isCorrect) return null;
+  return {
+    roll, polarity, ranges, target,
+    bandHit: grade.isCorrect,
+    expectedActionLabel: target.text || target.id,
+    expectedBandLabel: `${target.start}-${target.end}`,
+  };
+}

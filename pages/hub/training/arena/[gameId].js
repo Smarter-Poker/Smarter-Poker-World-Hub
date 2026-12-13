@@ -15,6 +15,7 @@ import Head from 'next/head';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { authedFetch } from '../../../../src/lib/authUtils.js';
+import { canStartTrainingGame } from '../../../../src/lib/training/trainingLobbyFilter.mjs';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import ErrorBanner from '../../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../../src/components/training/ConnectionToast';
@@ -148,6 +149,31 @@ class ArenaErrorBoundary extends React.Component {
 
 export default function TrainingArenaPage() {
     const router = useRouter();
+    const { gameId } = router.query;
+    const game = typeof gameId === 'string' && isCanonicalTrainingGameId(gameId)
+        ? getGameById(gameId)
+        : null;
+
+    // A saved link can outlive a question bank. Keep session allocation,
+    // sign-in redirects and resume writes behind the same gate as the lobby.
+    if (router.isReady && game && !canStartTrainingGame(game)) {
+        return (
+            <main className="sp-training-state">
+                <section className="sd-panel" aria-labelledby="training-review-heading">
+                    <h1 id="training-review-heading" className="sd-section-title">{game.name} Is Under Review</h1>
+                    <p>This Game Will Open When Enough Questions Pass Review. You Can Play Other Reviewed Games Now.</p>
+                    <button type="button" className="sd-button sd-primary" onClick={() => router.replace('/hub/training')}>
+                        Return To Training
+                    </button>
+                </section>
+            </main>
+        );
+    }
+
+    return <TrainingArenaSession router={router} game={game} />;
+}
+
+function TrainingArenaSession({ router, game }) {
     const { gameId, level: queryLevel, session: querySession, sessionId: querySessionId } = router.query;
     const sessionId = querySession || querySessionId;
     useTrainingBus('training-arena', { gameId });
@@ -411,10 +437,6 @@ export default function TrainingArenaPage() {
     // Clear a stale body lock on exit when no arena owns it.
     useEffect(() => () => { clearBodyScrollLockIfUnheld(); }, []);
 
-    // Resolve game name from TRAINING_LIBRARY
-    const game = typeof gameId === 'string' && isCanonicalTrainingGameId(gameId)
-        ? getGameById(gameId)
-        : null;
     const gameName = game?.name || 'Training Game';
     const presetLaunch = !['custom', 'pack', 'coopRoom', 'assignment', 'duelToken', 'duelRole', 'syncedHandId']
             .some((key) => router.query[key] !== undefined);
