@@ -314,8 +314,9 @@ export function adaptQuestionToVariant(question, requestedVariant, index = 0, ex
     // packet. Generic UI variant defaults cannot decorate it with a new hand.
     // Source admission stays in the canonical cache/review gates above; this
     // no-op also preserves the identical packet on one-hand recovery.
-    if (question.source === 'PSYCHOLOGY_BANK' && question.sourceClassification === 'CURATED'
-        && scenario.isPsychology === true && typeof question._gradingContext?.receipt === 'string'
+    if (((question.source === 'PSYCHOLOGY_BANK' && scenario.isPsychology === true)
+        || (question.gameId === 'adv-013' && question.source === 'CURATED_SCENARIO' && scenario.isExactArithmetic === true))
+        && question.sourceClassification === 'CURATED' && typeof question._gradingContext?.receipt === 'string'
         && question._gradingContext.solverEvidenceAvailable === false) return question;
     const rawVar = String(requestedVariant || extraOptions?.variant || scenario.variant || '').trim().toLowerCase();
     const normVariant = ['plo8', 'omaha8', 'plo_hilo'].includes(rawVar)
@@ -893,7 +894,7 @@ export default async function handler(req, res) {
                           .select('question_id').eq('user_id', _authUser.id).eq('game_id', gameId);
                       // Older levels and retired revisions must not crowd a returning player's
                       // current authored problems out of the bounded history read.
-                      if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${gameLevel}_math_%${mathRevision}`);
+                      if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${gameId === 'adv-013' ? 1 : gameLevel}_math_%${mathRevision}`);
                       return query.limit(2000);
                   },
                   { label: 'BatchPreload:seen-read' },
@@ -930,7 +931,7 @@ export default async function handler(req, res) {
                           .from('training_question_cache')
                           .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
                           .eq('game_id', gameId);
-                      query = reviewedCacheScope(query, conceptEngine, gameLevel, catalogLevelsAtOrAbove)
+                      query = reviewedCacheScope(query, conceptEngine, gameId === 'adv-013' && mathRevision ? 1 : gameLevel, catalogLevelsAtOrAbove)
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
@@ -1049,7 +1050,7 @@ export default async function handler(req, res) {
                   // even to mental-game questions. They cannot create cards
                   // or a horse-brain requirement on an authored concept.
                   const standalonePsychology = isStandalonePsychologyQuestion(q, declaredCfg);
-                  if (expectedHoleCardCount !== null && !(standalonePsychology && targetVariantFilter === 'nlh')) {
+                  if (expectedHoleCardCount !== null && !((standalonePsychology || (gameId === 'adv-013' && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
                       // A sealed exact solver question states its own variant
@@ -1503,7 +1504,7 @@ export default async function handler(req, res) {
                       gameId,
                       questionKind,
                       gameType,
-                      level: reviewedCacheLevel(conceptEngine, original, gameLevel),
+                      level: gameId === 'adv-013' && original?.question_data?.scenario?.isExactArithmetic ? 1 : reviewedCacheLevel(conceptEngine, original, gameLevel),
                       generatedAt: original?.generated_at || new Date().toISOString(),
                       id: original?.id || null,
                   });

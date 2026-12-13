@@ -363,7 +363,7 @@ export default async function handler(req, res) {
             : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
           gameType: String(gameId).startsWith('mtt-') ? 'tournament'
             : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
-          level: reviewedCacheLevel(conceptEngine, sourceRow, level),
+          level: gameId === 'adv-013' && sourceRow?.question_data?.scenario?.isExactArithmetic ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
           generatedAt: sourceRow?.generated_at || new Date().toISOString(),
           id: sourceRow?.id || null,
         });
@@ -537,7 +537,7 @@ export default async function handler(req, res) {
                       .select('question_id').eq('user_id', userId).eq('game_id', gameId);
                   // Older levels and retired revisions must not crowd a returning player's
                   // current authored problems out of the bounded history read.
-                  if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${level}_math_%${mathRevision}`);
+                  if (mathRevision) query = query.like('question_id', `curated_${gameId}_L${gameId === 'adv-013' ? 1 : level}_math_%${mathRevision}`);
                   return query.limit(100);
               },
               { label: 'GetQuestion:seen-read' },
@@ -557,7 +557,7 @@ export default async function handler(req, res) {
               .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
               .eq('game_id', gameId)
               .in('quality_status', ['active', 'active_fallback']);
-            query = reviewedCacheScope(query, conceptEngine, level);
+            query = reviewedCacheScope(query, conceptEngine, gameId === 'adv-013' && mathRevision ? 1 : level);
             // Same rule as batch-preload: a validated Pio catalog game reads
             // its solver spots, and an ICMIZER chart game reads its audited
             // chart rows newest-first so older legacy/curated rows cannot crowd them out.
@@ -632,7 +632,7 @@ export default async function handler(req, res) {
             const heroPos = String(q.scenario?.heroPosition || q.scenario?.position || '').toUpperCase();
             if (heroPos && !targetPositions.includes(heroPos)) return false;
           }
-          if (expectedHoleCardCount !== null && !(standalonePsychology && targetVariantFilter === 'nlh')) {
+          if (expectedHoleCardCount !== null && !((standalonePsychology || (gameId === 'adv-013' && q.scenario?.isExactArithmetic)) && targetVariantFilter === 'nlh')) {
             const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
             if (cards.length !== expectedHoleCardCount) return false;
             // A sealed exact solver question states its variant in its key.

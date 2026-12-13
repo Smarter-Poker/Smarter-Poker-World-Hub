@@ -216,7 +216,7 @@ test('Revised exact math slots are finite, distinct, and exclude legacy cache ro
     } } };
 
     assert.notEqual(current.question_id, legacy.question_id);
-    assert.deepEqual(filterCachedRowsForGame([legacy, current, concept], gameConfig), [current, concept]);
+    assert.deepEqual(filterCachedRowsForGame([legacy, current, concept], gameConfig), gameId === 'adv-013' ? [current] : [current, concept]);
     assert.equal(legacy.question_data.id, legacyId);
   }
 });

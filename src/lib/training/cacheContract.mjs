@@ -8,6 +8,7 @@ const normalize = (value) => String(value || '').trim().toUpperCase();
 export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
 export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
 
+import { buildComboArithmeticQuestion, COMBO_ARITHMETIC_REVISION } from './comboArithmetic.mjs';
 import { buildFiniteMathDrill, DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
 export { DISTINCT_MATH_CURRICULUM_SIZE };
 
@@ -15,7 +16,7 @@ export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, be
   if (targetStreet || bettingStructure === 'fixed_limit') return '';
   if (gameId === 'cash-005' && variant === 'plo4') return PLO4_CASH_MATH_QUESTION_SUFFIX;
   if (variant !== 'nlh') return '';
-  if (gameId === 'adv-013') return '_combo_math_v2';
+  if (gameId === 'adv-013') return COMBO_ARITHMETIC_REVISION;
   if (gameId === 'cash-016') return '_multiway_math_v2';
   if (gameId === 'mtt-022') return '_clock_math_v2';
   if (gameId === 'mtt-023') return '_registration_math_v2';
@@ -23,6 +24,7 @@ export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, be
 }
 
 export function distinctMathQuestionId(gameId, level, slot, revision) {
+  if (gameId === 'adv-013' && revision === COMBO_ARITHMETIC_REVISION) level = 1;
   // Only this PLO problem changed its choices. Preserve the other 59 ids
   // so existing seen history still describes exactly the same questions.
   const optionRevision = gameId === 'cash-005' && slot === 58 && revision === PLO4_CASH_MATH_QUESTION_SUFFIX
@@ -38,6 +40,18 @@ export function matchesFiniteMathCampaign(question, gameId, level, revision) {
   const id = String(question?.id || '');
   const match = /_math_(\d+)_/.exec(id);
   const slot = match ? Number(match[1]) : -1;
+  if (gameId === 'adv-013' && revision === COMBO_ARITHMETIC_REVISION) {
+    const expected = buildComboArithmeticQuestion(slot);
+    const scenario = question?.scenario;
+    return Boolean(expected && scenario && !question.heroCards && !question.boardCards && !question.stackDepth &&
+      ['id','gameId','source','type','dataQuality','evidenceDisclosure','question','correctAnswer','correctAnswerText','explanation']
+        .every(key => question[key] === expected[key]) &&
+      Object.entries(expected.scenario).every(([key,value]) => scenario[key] === value) &&
+      Object.keys(scenario).every(key => Object.hasOwn(expected.scenario,key) ||
+        (['action','context'].includes(key) && scenario[key] === '')) &&
+      Array.isArray(question.options) && question.options.length === 4 &&
+      expected.options.every((choice,i) => Object.entries(choice).every(([key,value]) => question.options[i]?.[key] === value)));
+  }
   if (slot < 0 || slot >= DISTINCT_MATH_CURRICULUM_SIZE ||
       id !== distinctMathQuestionId(gameId, level, slot, revision) ||
       !question.scenario?.exactMathMetrics) return false;
@@ -100,6 +114,9 @@ export function isStandalonePsychologyQuestion(question, gameConfig) {
 // new selection before spending a request rebuilding the same unusable pool.
 export function fixedMathSeatError(revision, targetPositions) {
   if (!targetPositions?.length) return '';
+  if (revision === COMBO_ARITHMETIC_REVISION) {
+    return 'Combo Counting uses known cards only. Clear the seat selection to start this drill.';
+  }
   if (revision === '_registration_math_v2' && !targetPositions.includes('BTN')) {
     return 'Registration Edge is played from the button. Select BTN to start this drill.';
   }
@@ -138,6 +155,7 @@ export function isAuditedTournamentChartScenarioHash(hash) {
  */
 export function hydrateMissingPIOScenarioContract(question, gameConfig) {
   if (!question || typeof question !== 'object') return question;
+  if (gameConfig?.id === 'adv-013' && question.scenario?.isExactArithmetic) return question;
   const source = normalize(gameConfig?.sourceOfTruth);
   if (source === 'ICMIZER' || source === 'SCENARIO') return question;
   const scenario = question.scenario && typeof question.scenario === 'object'
@@ -265,6 +283,10 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   // Keep old identities for issued attempts. New allocations for these exact
   // math curricula use stable slots with a distinct player-visible problem.
   const mathRevision = distinctMathCurriculumSuffix(gameConfig?.id, scenario.variant);
+  if (gameConfig?.id === 'adv-013' && scenario.isExactArithmetic) {
+    return engineType === 'PIO' && (!row.question_id || row.question_id === question.id) &&
+      matchesFiniteMathCampaign(question, gameConfig.id, 1, COMBO_ARITHMETIC_REVISION);
+  }
   if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics) {
     const id = String(row?.question_id || question.id || '');
     if (!id.endsWith(mathRevision)) return false;

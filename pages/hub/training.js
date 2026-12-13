@@ -144,6 +144,7 @@ const CATEGORY_META = {
   ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
 };
 
+const isStandaloneLesson = game => game?.category === 'PSYCHOLOGY' || game?.id === 'adv-013';
 const CATEGORY_ORDER = ['MTT', 'CASH', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 const WEEKLY_STATS_NUMERIC_FIELDS = Object.freeze([
@@ -392,12 +393,13 @@ export default function TrainingPage() {
     }
     if (!requireOnline()) return;
     haptic('light');
-    if (game.category === 'PSYCHOLOGY' && focus) {
-      // Standalone concepts have no variant, position, or betting street.
-      focus = { from: focus.from, source: focus.source, returnTo: focus.returnTo, replace: focus.replace, questionsCount: focus.questionsCount };
-    }
-    if (paLaunchContext && game.category !== 'PSYCHOLOGY') {
+    if (paLaunchContext) {
       focus = { ...paLaunchContext, ...(focus || {}) };
+    }
+    if (isStandaloneLesson(game) && focus) {
+      // Retain the caller and return route without inventing a seat or street.
+      const { from, source, returnTo, replace, questionsCount, leak, leakSlug } = focus;
+      focus = { from, source, returnTo, replace, questionsCount, leak, leakSlug };
     }
     const query = { gameId: game.id, start: '1', source: 'training-home' };
     if (focus?.from || focus?.source) {
@@ -413,7 +415,7 @@ export default function TrainingPage() {
     if (safeReturnTo) {
       query.returnTo = safeReturnTo;
     }
-    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && !isStandaloneLesson(game)
       ? String(filters.variant).toLowerCase()
       : null;
     const effectiveVariant = userPickedVariant || focus?.variant || null;
@@ -451,7 +453,7 @@ export default function TrainingPage() {
   }, [authUser?.id, filters, haptic, metaMap, paLaunchContext, progressById, requireOnline, router, tab, viewMode]);
 
   const heroGame = canStartTrainingGame(jarvisPick) ? jarvisPick : TRAINING_LIBRARY.find(canStartTrainingGame);
-  const topWarmupGameId = canStartTrainingGame(biggestLeak?.recommendedGame) && biggestLeak.recommendedGame.category !== 'PSYCHOLOGY' ? biggestLeak.recommendedGame.id : null;
+  const topWarmupGameId = canStartTrainingGame(biggestLeak?.recommendedGame) && !isStandaloneLesson(biggestLeak.recommendedGame) ? biggestLeak.recommendedGame.id : null;
 
   const weeklyDigest = useMemo(() => {
     const sessions = Array.isArray(lifetimeSessions) ? lifetimeSessions : [];
@@ -481,7 +483,7 @@ export default function TrainingPage() {
     if (!latest) return null;
     const g = TRAINING_LIBRARY.find((item) => item.id === (latest.game_id || latest.gameId));
     if (!canStartTrainingGame(g)) return null;
-    const p = resolvePresetForGame(g);
+    const p = isStandaloneLesson(g) ? { summary: g.focus } : resolvePresetForGame(g);
     return {
       game: g,
       gameId: g.id,
@@ -494,7 +496,7 @@ export default function TrainingPage() {
   const fiveMinuteLeakFix = useMemo(() => {
     const verifiedReport = analyzeVerifiedTrainingWeaknesses({ sessions: lifetimeSessions || [] });
     const topSpot = verifiedReport?.topSpotLeak || verifiedReport?.spotLeaks?.[0] || null;
-    if (topSpot && TRAINING_LIBRARY.some(g => g.id === topSpot.gameId && g.category !== 'PSYCHOLOGY' && canStartTrainingGame(g))) {
+    if (topSpot && TRAINING_LIBRARY.some(g => g.id === topSpot.gameId && !isStandaloneLesson(g) && canStartTrainingGame(g))) {
       const targetGame = TRAINING_LIBRARY.find((g) => g.id === topSpot.gameId) || heroGame;
       return {
         title: `Today's 5-Minute Leak Fix: ${topSpot.area}`,
@@ -510,7 +512,7 @@ export default function TrainingPage() {
         basis: 'verified-history',
       };
     }
-    if (canStartTrainingGame(biggestLeak?.recommendedGame) && biggestLeak.recommendedGame.category !== 'PSYCHOLOGY') {
+    if (canStartTrainingGame(biggestLeak?.recommendedGame) && !isStandaloneLesson(biggestLeak.recommendedGame)) {
       const targetGame = biggestLeak.recommendedGame || heroGame;
       return {
         title: `Today's 5-Minute Leak Fix: ${biggestLeak.name}`,
@@ -524,7 +526,7 @@ export default function TrainingPage() {
       };
     }
     if (!heroGame) return null;
-    if (heroGame.category === 'PSYCHOLOGY') {
+    if (isStandaloneLesson(heroGame)) {
       return {
         title: `${heroGame.name} Warmup`,
         game: heroGame,
@@ -718,7 +720,7 @@ export default function TrainingPage() {
   }, []);
 
   const handleRowStart = useCallback((game) => {
-    if (filters.variant && filters.variant !== 'ALL' && game?.category !== 'PSYCHOLOGY') {
+    if (filters.variant && filters.variant !== 'ALL' && !isStandaloneLesson(game)) {
       const variantMeta = VARIANT_METADATA[filters.variant] || VARIANT_METADATA.nlh;
       playGame(game, {
         variant: filters.variant,
@@ -1136,7 +1138,7 @@ export default function TrainingPage() {
               <AcademyHubBanner authUser={authUser} />
             </div>
 
-            {Boolean(authUser?.id && canStartTrainingGame(recommendation) && recommendation.category !== 'PSYCHOLOGY') && (
+            {Boolean(authUser?.id && canStartTrainingGame(recommendation) && !isStandaloneLesson(recommendation)) && (
               <div data-training-smart-practice-banner="true">
                 <SmartPracticeBanner
                   gameId={heroGame?.id || 'cash-002'}
