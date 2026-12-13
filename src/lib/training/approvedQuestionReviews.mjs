@@ -1,5 +1,5 @@
 // Trusted editorial ledger, maintained through normal protected source review.
-// Twenty rewritten Cooler Cage concepts were individually reviewed on 2026-12-09.
+// Thirty Cooler Cage concepts were reviewed on 2026-12-09 and 2026-12-13.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
 // This is authored-content approval, not solver certification of the legacy catalog.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
@@ -538,6 +538,276 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
       "rationale": "The stated distraction, recovery-driven motive, and unchecked budget support reassessing the plan before another buy-in. Every choice and the explanation avoid a guaranteed recovery time, loss-recovery promise, or prescribed future stake.",
       "policyChecksum": "ea2644d32870ad94bbd5f3e04881d4106eee8628522a576888c05788a2916442",
       "contentChecksum": "b241e3e2866a7e97e01a0d2b0f378bf58470a162666d34cf2c927d6a78c2b975",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-1-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_1",
+    "status": "approved",
+    "questionFingerprint": "89014231dcdbc11a423e15dbe84809ca5fca1386cd069448ea352d49c6e974de",
+    "solutionFingerprint": "ba5847e35bebbffcd46d3dc302069ca00171f034a1f5fb3bd8eca7826559f3f5",
+    "sourceFingerprint": "fd0f77aa915b1009d4ea70d0e60955e5256c30203c309fd2b031b7f0e25c7763",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_1",
+      "rationale": "The prompt supplies exactly 44 equally likely cards and two winners. The ratio is 2/44. Using one counts just the realized winner, 42 excludes favorable cards, and two possible players do not imply equal probabilities. No price or strategy is inferred.",
+      "policyChecksum": "561ce60e22925aaf8d8b62f3f0474ef74ae9e62830f0b6ebb2284e915385e702",
+      "contentChecksum": "446f8fc969b809280536a9c91a8db62311595ee5f1498fa090a2a4b533c0aec2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-10-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_10",
+    "status": "approved",
+    "questionFingerprint": "d5f23eb6805e8400b66d9e19e73b995bde07b494b376c02e383d062c480e9704",
+    "solutionFingerprint": "2421ad55022f8f1574e136f9f1fb56df41dbc59356e083a7c093ee9c0e5de209",
+    "sourceFingerprint": "31c3f1b420ded9f62911aae4856962089373dd3abcd0f595ed448a0035db32f2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_10",
+      "rationale": "Each independent trial has a 1/2 loss probability, so the joint event has probability 1/4. One half describes a single loss probability, three quarters describes at least one loss, and one eighth would require three such losses. The explanation avoids promising a particular result.",
+      "policyChecksum": "d99d0608c01680a8c5b82fa3ca2e6f1f3f989160abc2f1cca07307e9d6a1a3c3",
+      "contentChecksum": "83f7b00f62ba49e1c30d14c90a70ed59c56a5905f63a72096c8d2abbb345d411",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-17-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_17",
+    "status": "approved",
+    "questionFingerprint": "0ac33fb01c17765d0c169b9060e24921897762913e61138bb7c5b20bef61ca91",
+    "solutionFingerprint": "d7e4f8e74cfb5575f35d54d39d21696f9fb9a0800b4538df11fda523a1a04025",
+    "sourceFingerprint": "079b916753ed5cd63b27e8ef55797663edf282339cff3b1256dc6ef7b578694b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_17",
+      "rationale": "The rules specifically allow confirmation by the dealer. The preceding pot and historical opening size are unrelated observations, and visible chips may omit part of the action. The question asks for verification, without prescribing a play.",
+      "policyChecksum": "ffa3ec17916ecd05033dc822d45a657e0b159476bc353948fddba273a414c46b",
+      "contentChecksum": "bad6d5884528c57e5540aae9b81d2b60baf9db4987a4ff6b3fa6d865fd44ca4c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-2-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_2",
+    "status": "approved",
+    "questionFingerprint": "0867f2d0674bc33839b9916b345e724e228c8be246842ce6d3e451ee3cb6de8c",
+    "solutionFingerprint": "588fc1fe513432d28bacdcf4ca13043dda99cef3bf2336c441514bbfbbd27b6d",
+    "sourceFingerprint": "2a62cf4a5fab38b93c319caca591c680bb8483db48e2cdfa0856b4f0a964aa4c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "exact_arithmetic",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_2",
+      "rationale": "The two net changes are +80 and -80, whose sum is zero. Adjusting a monetary record by subjective distress or omitting either result changes the quantity being measured. The explanation separates the note from the arithmetic.",
+      "policyChecksum": "70cd353a92423606c3471f37ba586f0a8f5b9480f6d9347d9a11bc8a8374cdcf",
+      "contentChecksum": "381fd7e11042d1eef0aa1438a72fabfd90bfa264197c861b9c8c52394947cc6c",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-22-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_22",
+    "status": "approved",
+    "questionFingerprint": "a7fa33b192d91ed25034a36c49b05361cd4d0a470b23f6b7dd896d01b3612b82",
+    "solutionFingerprint": "0bd8c743254a6c761f516447f94cfed7c13194bfcfc845c623986772ca561de3",
+    "sourceFingerprint": "aee7a3225ffd8d6841f5d52aa740502372ac6846400ebd82ae07dee1349d31fa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_22",
+      "rationale": "The requested fraction uses all forty hands and counts higher sets already present on the flop. Restricting the denominator to losses or raises introduces selection bias, and all river losses include other causes. Counting a hand once handles multiple opponents.",
+      "policyChecksum": "b3cd7fe2e10e8e00682724ec5b546a8e63f7a43e64e22cb94c3391ec0e67b170",
+      "contentChecksum": "66827a55412f6b6116d1f6e1fa73906d8e5fccb1a4f920d25c52c3aa4825bcb3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-24-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_24",
+    "status": "approved",
+    "questionFingerprint": "8f19a3bc8bfe249522758c3bef116be0689c99d1aa211cb15c6032fa225785d9",
+    "solutionFingerprint": "510af9686a944b9eed817d036ff64edf9f1fe42775303dccfb95a228323e72d9",
+    "sourceFingerprint": "0b3db66a12bc0c83fada6bc1975145acca62c442cab8f768d8394ab153a24381",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_24",
+      "rationale": "The coach requests an observable condition and a concrete action. Missing the action and asking for clarification supplies both. Confidence, control and fewer difficult hands are goals without a specified response. No emotional or performance outcome is promised.",
+      "policyChecksum": "cd74421c7b827792aecd7b6336b92cf40f5d373a3a954cc90bf0bfa06d803c84",
+      "contentChecksum": "dd38a97d3e2516f57f0ef0aa58ebcc8d041de1d0c7d4646fe3d4057e2aed68a2",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-25-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_25",
+    "status": "approved",
+    "questionFingerprint": "cb730fb2c10281e5d777fcb3ff84f86eeaacfaf8a74506328879d22e54edaa3b",
+    "solutionFingerprint": "87c58b2ca73c93a2bf7effbbf2aa986c50f5817126292177635c3af318b372f6",
+    "sourceFingerprint": "f69c4d2ad5e1ef68cca2caf86b39142d67eeda1ee17ff4d3e9bc600be5b993b9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_25",
+      "rationale": "Accepting a settled outcome while examining the choice fulfills both goals. Skipping study discards the learning objective, and winning chips back or obtaining agreement adds unnecessary preconditions. The explanation leaves the original play open to review.",
+      "policyChecksum": "a9e6dda376a9d9c638bb358365bb6c0e2f78570f9f268f524be42dda6b3e0952",
+      "contentChecksum": "d909d9df4aa11c36f5d4185ffb752de83f7e9132bf21aad4f55e1ec404202dee",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-5-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_5",
+    "status": "approved",
+    "questionFingerprint": "51f6c88462eb9b057ce9006c04aed8592849cfdacacb2abad1d0f54133795823",
+    "solutionFingerprint": "e9ca003eecb1b963327b44022077b6131c0433fdc688816e03af71876613a0a4",
+    "sourceFingerprint": "c357d1277a5f6702fb2edc631f9bdae5096ea50e26e7681b905c79e589969e82",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_5",
+      "rationale": "The recording explicitly shows the request to sit out. The player's focus, concealed anger and private judgment about the decision are all unknown. The explanation limits the inference to observed behavior.",
+      "policyChecksum": "cd332da464d827dba4d175ac768b5291ecc3d9ebb48ee7d0483a4209f4d36fb5",
+      "contentChecksum": "5be6697189fce61c4012c54cc3f1fd86b75c6ed484d04a74f88d2cabf61f5e91",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-8-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_8",
+    "status": "approved",
+    "questionFingerprint": "90587dc21b2363658495ea80a36ed025cea6d62419ec3989dc88c67b7b6ff233",
+    "solutionFingerprint": "ef949b6ff58caf86d24681847d285340768e9804e9d8328a0370b6a273a260cd",
+    "sourceFingerprint": "5909c811469cc035e923fc90cb7de107fa24c93e52cc5dd17b40e8a88919002d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_8",
+      "rationale": "Under the group's stated definition the full house and four of a kind qualify together. Pot size is immaterial and neither river order nor a bad turn call is supplied. The answer deliberately leaves strategic evaluation open.",
+      "policyChecksum": "0446deda41f55a4ffb584d04f259520c82d419a0468330a8cbaa9d773a256071",
+      "contentChecksum": "90c747c0f84e3961f073822be5735d03295ba52cef34ca8b742be3d57636f1e3",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cooler-cage-9-v1",
+    "gameId": "psy-003",
+    "questionId": "psych_psy-003_9",
+    "status": "approved",
+    "questionFingerprint": "b6fd56d36df0d4d4e311331b1bba3d3cdec0e579c80c4540a406293b04912990",
+    "solutionFingerprint": "2610b47c40f4307115a7d2526455fb18a1f3ba7f003c8ed37a5afc2ee3695a50",
+    "sourceFingerprint": "32a212d95dad517f524694291a849b0ce3aebc4444dd1a077d39cb096c1fce56",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-13T11:03:26.464Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_9",
+      "rationale": "The review demands that both the river and the other holding remain concealed. Hiding only the final pot, only the holding or only the river leaves at least one explicit spoiler. The selected control hides both before the turn decision is reviewed.",
+      "policyChecksum": "7e1b5b8ccc071d82e9206e768bdbead269775444dac192b77530b4bddb9317fb",
+      "contentChecksum": "d01356b173555c0976cce9eb97df10d8feef9fbd6bf3311e31f200042e52a325",
       "checks": {
         "choices": true,
         "answer": true,

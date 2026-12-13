@@ -1,5 +1,5 @@
 import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
-import { assertTrainingQuestionReviewed, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
+import { assertTrainingQuestionReviewed, reviewedCacheLevel, reviewedCacheScope, preferReviewedLevel, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * BATCH QUESTION PRE-LOADER — API Endpoint
@@ -601,6 +601,7 @@ export default async function handler(req, res) {
           || String(rawRated || '').trim() === '1',
       );
       const gameId = sanitizeParam(rawGameId, 100);
+      const conceptEngine = gameId.startsWith('psy-') ? getGameCfg(gameId)?.engine : null;
       const syncedHandId = sanitizeParam(rawSyncedHandId, 120);
       const normalizedRawVariant = sanitizeParam(rawVariant, 16)?.toLowerCase() || '';
       const mappedRawVariant = ['plo8', 'omaha8', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'omaha_hi_lo', 'flo8', 'o8'].includes(normalizedRawVariant)
@@ -927,12 +928,9 @@ export default async function handler(req, res) {
                           && normalizeTrainingHandSelection(handSelection) !== 'all';
                       let query = getSupabase()
                           .from('training_question_cache')
-                          .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at')
+                          .select('id, question_id, question_data, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
                           .eq('game_id', gameId);
-                      query = (catalogLevelsAtOrAbove
-                          // Hardest first: those levels hold the close decisions.
-                          ? query.gte('level', gameLevel).order('level', { ascending: false })
-                          : query.eq('level', gameLevel))
+                      query = reviewedCacheScope(query, conceptEngine, gameLevel, catalogLevelsAtOrAbove)
                           .in('quality_status', ['active', 'active_fallback']);
                       if (duelPayload?.questionIds?.length > 0) {
                           query = query.in('question_id', duelPayload.questionIds.slice(0, 30));
@@ -1152,6 +1150,7 @@ export default async function handler(req, res) {
           // pool before slicing. Sampling four arbitrary rows for a one-hand
           // close-spot recovery can otherwise miss a valid fifth row and claim
           // a false shortfall without ever reaching generation.
+          preferReviewedLevel(usable, conceptEngine, gameLevel);
           const cachedQuestions = (boundsSolvedSpotRepeats
               ? capHandsPerSolvedSpot(usable, { questionOf: (row) => row?.question_data })
               : usable
@@ -1504,7 +1503,7 @@ export default async function handler(req, res) {
                       gameId,
                       questionKind,
                       gameType,
-                      level: gameLevel,
+                      level: reviewedCacheLevel(conceptEngine, original, gameLevel),
                       generatedAt: original?.generated_at || new Date().toISOString(),
                       id: original?.id || null,
                   });

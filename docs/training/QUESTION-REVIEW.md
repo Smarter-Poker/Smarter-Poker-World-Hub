@@ -4,10 +4,10 @@ Every displayed question requires both the existing source authority checks and 
 
 ## Current content release state
 
-The checked-in ledger contains twenty individually reviewed, rewritten Cooler
+The checked-in ledger contains thirty individually reviewed, rewritten Cooler
 Cage (`psy-003`) standalone concepts. The exact canonical questions, reviewer
 identity, review time, per-question rationale, checksums and validation results
-are retained in [the December 9 review evidence](reviews/2026-12-09-cooler-cage.json).
+are retained in [the December 9 evidence](reviews/2026-12-09-cooler-cage.json) and [the December 13 evidence](reviews/2026-12-13-cooler-cage.json).
 The reviewer is an independent AI agent, not a human reviewer or a licensed
 solver certificate. The record follows inspection of every question, each of
 its four alternatives, the selected answer and its explanation; mechanical
@@ -40,6 +40,11 @@ The runtime imports approvedQuestionReviews.mjs directly. Neither browser metada
 6. Append the completed review record to the trusted ledger through the normal protected source review route. Include the exact question/source evidence in the change review. No command automatically edits the production ledger or database.
 7. Audit approved content against the current canonical export:
    node scripts/training-question-review.mjs audit canonical-questions.json
+
+Psychology campaign levels share individually reviewed curated scenario IDs.
+The imported level orders candidates and stays intact in the cache. Campaign
+access, signed targets, progress, and recovery use the requested unlocked level.
+Hand and chart queries retain their own level restrictions.
 
 An approved subset can be released without approving the legacy warehouse.
 Initial batch and single-question cache reads select nonrevoked candidate IDs

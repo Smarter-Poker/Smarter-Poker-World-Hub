@@ -1,5 +1,5 @@
 import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
-import { assertTrainingQuestionReviewed, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
+import { assertTrainingQuestionReviewed, reviewedCacheLevel, reviewedCacheScope, preferReviewedLevel, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * GET /api/training/get-question
@@ -351,6 +351,7 @@ export default async function handler(req, res) {
       const gameConfig = getGameConfig(gameId);
       const gameType = gameConfig.gameType; // 'cash', 'tournament', or 'sng'
       const preferredEngine = gameConfig.engine; // 'PIO', 'CHART', or 'SCENARIO'
+      const conceptEngine = gameId.startsWith('psy-') ? preferredEngine : null;
       const sourceOfTruth = pioQueryService.getGameConfig(gameId)?.sourceOfTruth;
       let rejectedForReview = false;
       const buildCanonicalCandidate = (candidate, sourceRow = null, kindOverride = null) => {
@@ -362,7 +363,7 @@ export default async function handler(req, res) {
             : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
           gameType: String(gameId).startsWith('mtt-') ? 'tournament'
             : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
-          level,
+          level: reviewedCacheLevel(conceptEngine, sourceRow, level),
           generatedAt: sourceRow?.generated_at || new Date().toISOString(),
           id: sourceRow?.id || null,
         });
@@ -553,10 +554,10 @@ export default async function handler(req, res) {
           () => {
             let query = getSupabase()
               .from('training_question_cache')
-              .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at')
+              .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
               .eq('game_id', gameId)
-              .eq('level', level)
               .in('quality_status', ['active', 'active_fallback']);
+            query = reviewedCacheScope(query, conceptEngine, level);
             // Same rule as batch-preload: a validated Pio catalog game reads
             // its solver spots, and an ICMIZER chart game reads its audited
             // chart rows newest-first so older legacy/curated rows cannot crowd them out.
@@ -734,7 +735,7 @@ export default async function handler(req, res) {
             ...pool.slice(randomIndex),
             ...pool.slice(0, randomIndex),
           ];
-          for (const candidateRow of randomizedCandidates) {
+          for (const candidateRow of preferReviewedLevel(randomizedCandidates, conceptEngine, level)) {
             const candidateQuestion = candidateRow.question_data;
             if (candidateQuestion) {
               candidateQuestion.id = candidateRow.question_id || candidateQuestion.id;

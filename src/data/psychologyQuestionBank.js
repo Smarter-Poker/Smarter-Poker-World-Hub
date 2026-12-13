@@ -866,31 +866,30 @@ const BANK = {
             "d": 1
         },
         {
-            q: 'After a two-outer beats you on the river for a full stack, which self-talk statement best rebuilds equilibrium?',
-            s: 'Villain called your turn jam with a dominated pair and binked one of two outs.',
-            o: [
-                '"I rarely win the big ones; this game hates me"',
-                'He got there; I want that losing call every time the spot repeats',
-                '"I need to win the money back from him specifically before I leave"',
-                '"I will avoid big pots for the rest of the session to stay safe"',
+            "q": "Which Statement Describes The River Chance Before The Deal?",
+            "s": "Exactly Two Of The 44 Unseen Cards Would Win For Your Opponent. Each Card Was Equally Likely, And One Of Those Two Cards Arrived.",
+            "o": [
+                "The Chance Was 2 In 44 Before The Card Was Dealt",
+                "The Chance Was 1 In 44 Because One Card Arrived",
+                "The Chance Was 2 In 42 Because 42 Cards Would Lose",
+                "The Chance Was 1 In 2 Because Either Player Could Win"
             ],
-            c: 1,
-            e: 'Your entire long-term edge is opponents putting money in with the worst of it; the beat is the visible cost of an invisible income stream. Reframing the suckout as confirmation of a profitable dynamic converts the sting into reinforcement of correct play.',
-            d: 2,
-            m: { tiltLevel: 'High', emotionalState: 'Stunned', triggerType: 'Two-Outer' },
+            "c": 0,
+            "e": "Count Both Winning Cards And Divide By All 44 Possible Cards. Seeing The Result Does Not Change That Earlier Probability. This Calculation Alone Does Not Establish The Value Of A Call.",
+            "d": 2
         },
         {
-            q: 'Why do bad beats feel disproportionately painful compared to the pleasure of equivalent wins?',
-            s: 'A player notices one suckout ruins his mood more than three won flips improve it.',
-            o: [
-                'Because bad beats are objectively rarer than wins',
-                'Loss aversion weights losses more than equal gains',
-                'Because winning players are supposed to feel nothing',
-                'Because opponents celebrate, which doubles the pain',
+            "q": "How Should The Two Results Appear In Your Chip Record?",
+            "s": "You Won 80 Chips In One Pot And Lost 80 Chips In Another. Both Figures Are Net Changes After All Costs. The Loss Felt Much Larger.",
+            "o": [
+                "Record A Net Change Of Zero Across The Two Pots",
+                "Record A Loss Reflecting The Stronger Emotional Reaction",
+                "Record A Gain By Removing The Unusual Losing Runout",
+                "Record A Loss By Excluding The Earlier Winning Pot"
             ],
-            c: 1,
-            e: 'Loss aversion is a documented cognitive bias in which losses loom larger than equivalent gains. Knowing the pain is a biased signal, not an accurate measure of what happened, lets you discount it instead of treating it as evidence something is wrong with your game.',
-            d: 3,
+            "c": 0,
+            "e": "The Net Changes Add To Zero. You Can Record The Emotional Impact In A Separate Note Without Changing Either Chip Result.",
+            "d": 1
         },
         {
             "q": "What Is A Useful Next Step In Your Session Review?",
@@ -919,17 +918,17 @@ const BANK = {
             "d": 2
         },
         {
-            q: 'Which reaction to a cooler indicates genuinely elite mental game rather than suppressed emotion?',
-            s: 'Two players both lose set-over-set pots. One goes silent and rigid; the other briefly acknowledges the sting, resets with a routine, and plays the next hand on-strategy.',
-            o: [
-                'The silent player, because showing nothing is the goal',
-                'Acknowledge the emotion and process it through a routine',
-                'Neither; elite players feel nothing at all',
-                'The silent player, because talking about feelings is a leak',
+            "q": "Which Observation Can You Verify From This Recording?",
+            "s": "A Video Shows A Player Lose A Large Pot, Remain Silent For A Minute, Then Ask To Sit Out. The Player Has Not Explained Why.",
+            "o": [
+                "The Player Requested A Break After The Loss",
+                "The Player Had Regained Focus Before The Break",
+                "The Player Was Hiding Anger During The Pause",
+                "The Player Had Decided The Hand Was Misplayed"
             ],
-            c: 1,
-            e: 'Suppression is not regulation: unfelt frustration accumulates and resurfaces as a bigger blowup later. Elite emotional control means noticing the reaction, processing it quickly, and returning to baseline, not pretending the reaction never happened.',
-            d: 4,
+            "c": 0,
+            "e": "You Can Confirm The Request From The Recording. Silence And A Break Do Not Tell You What The Player Felt Or Thought About The Hand.",
+            "d": 1
         },
         {
             "q": "What Is The Probability Of Losing All Five Trials?",
@@ -959,43 +958,43 @@ const BANK = {
         },
         // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
         {
-            q: 'What is the most accurate definition of a cooler?',
-            s: 'You lost with a full house against quads and a friend called it "a bad beat."',
-            o: [
-                'Any hand where you lose a large pot regardless of how the money went in or what the hands were',
-                'A hand where both players hold hands strong enough that the money goes in and one is simply behind',
-                'A hand where an opponent makes a bad call and hits a lucky card on the river to win',
-                'A hand that you misplayed badly enough that a strong opponent was able to extract maximum value from you',
+            "q": "Which Detail Explains The Label In This Review?",
+            "s": "Your Study Group Uses Cooler To Describe A Collision Of Two Very Strong Hands. A Full House Lost To Four Of A Kind In A Small Pot.",
+            "o": [
+                "Both Players Showed Very Strong Hands",
+                "The Pot Was Small Relative To The Stacks",
+                "The Losing Player Acted First On The River",
+                "The Winner Made A Poor Call On The Turn"
             ],
-            c: 1,
-            e: 'A cooler is a collision of strong hands where neither player made a mistake, which is different from a bad beat where a mistake was punished by luck. Naming it correctly matters because a cooler contains no lesson except acceptance.',
-            d: 1,
+            "c": 0,
+            "e": "The Two Hands Fit The Definition Your Group Uses. Neither Pot Size Nor Action Order Defines The Term Here. The Showdown Does Not Establish That Either Player Made A Mistake.",
+            "d": 1
         },
         {
-            q: 'Why is it useful to separate the decision from the outcome immediately after a cooler?',
-            s: 'You got all-in with a set against a higher set and are replaying the hand in your head.',
-            o: [
-                'Because the outcome can be changed by studying the hand carefully enough after the session',
-                'Because a correct decision that lost needs no repair, and looking for one invents leaks',
-                'Because opponents can sense when you are dwelling on an outcome and will attack you for it',
-                'Because separating them makes the loss hurt less, which is the primary goal of mental game work',
+            "q": "Which Change Would Keep The Result Hidden During Review?",
+            "s": "You Want To Study A Turn Decision Without Seeing The River Or The Opponent's Cards. Your Replay Shows Both At The Start.",
+            "o": [
+                "Hide The Opponent's Cards And Stop Before The River",
+                "Hide The Final Pot And Keep Both Hands Visible",
+                "Hide The Opponent's Cards And Show The Full Board",
+                "Hide The River And Leave Both Hands Face Up"
             ],
-            c: 1,
-            e: 'A cooler is the correct play losing, and trying to fix a correct play produces changes that make your strategy worse. Reviewing the decision, confirming it was right, and closing the file is the healthy sequence.',
-            d: 2,
+            "c": 0,
+            "e": "The First Pass Should Include Only The Information Available At The Turn Decision. Hiding The River And The Opponent's Cards Removes Both Specified Clues. You Can Reveal Them Later.",
+            "d": 2
         },
         {
-            q: 'What is the danger of treating every lost all-in as evidence of a personal curse?',
-            s: 'A player says he has "the worst luck in the room" after losing two flips in one night.',
-            o: [
-                'There is no danger, because a curse narrative helps players accept losses they cannot control',
-                'It converts ordinary variance into a personal story that fuels injustice tilt',
-                'It mainly costs money by making the player overfold strong hands against perceived danger',
-                'It makes other players avoid the table, which reduces the number of weak opponents available',
+            "q": "How Often Would Both Trials Be Losses In This Model?",
+            "s": "A Practice Exercise Uses Two Independent Trials. Each Has A 50% Chance Of Losing. After Losing Both, A Player Calls The Sequence Impossible.",
+            "o": [
+                "One In Four Pairs Of Trials On Average",
+                "One In Two Pairs Of Trials On Average",
+                "Three In Four Pairs Of Trials On Average",
+                "One In Eight Pairs Of Trials On Average"
             ],
-            c: 1,
-            e: 'Two lost flips in a night are unremarkable, but a curse narrative makes them feel targeted and unfair. That feeling is the seed of injustice tilt, and it changes decisions long after the flips themselves are forgotten.',
-            d: 2,
+            "c": 0,
+            "e": "Multiply 0.5 By 0.5 Because The Trials Are Independent. The Probability Is 0.25. This Is A Long-Run Proportion And Does Not Predict A Particular Pair Of Results.",
+            "d": 2
         },
         {
             "q": "Which Choice Follows Your Stated Stop Rule?",
@@ -1076,17 +1075,17 @@ const BANK = {
             "d": 2
         },
         {
-            q: 'What does resilience after a cooler actually look like in the next hand?',
-            s: 'You just lost a massive pot as a heavy favourite and the dealer is already pitching the next hand.',
-            o: [
-                'Folding the next hand regardless of its strength to give yourself a moment to breathe',
-                'Playing the next hand with the same process as the previous hundred',
-                'Raising the next hand regardless of its strength to show the table you are not affected',
-                'Asking the dealer to deal you out for one hand so the table cannot see your reaction',
+            "q": "Which Step Restores The Missing Information?",
+            "s": "After A Large Loss You Miss The Opening Action In A New Hand. It Is Your Turn And The Rules Allow You To Ask The Dealer To Confirm The Current Bet.",
+            "o": [
+                "Ask The Dealer To Confirm The Bet Before Acting",
+                "Estimate The Bet From The Previous Pot Size",
+                "Use The Amount That Player Usually Opens To",
+                "Assume The Visible Chips Are The Full Bet"
             ],
-            c: 1,
-            e: 'Resilience is not a feeling; it is the next decision being made correctly. Neither an automatic fold nor an automatic raise is a decision, and both hand control of the next pot to the previous one.',
-            d: 2,
+            "c": 0,
+            "e": "The Dealer Can Confirm The Current Bet Under The Stated Rules. Past Hands And Visible Chips Alone May Give An Incomplete Picture. This Question Does Not Recommend A Betting Action.",
+            "d": 1
         },
         {
             "q": "How Should You Allocate Review Time Between These Hands?",
@@ -1141,17 +1140,17 @@ const BANK = {
             "d": 2
         },
         {
-            q: 'What is the most common way a run of coolers changes a player\'s strategy for the worse?',
-            s: 'After a week of set-over-set losses, a player has started folding sets on the flop to large raises.',
-            o: [
-                'The player becomes more aggressive, because he wants to get the money in before the cooler can happen',
-                'The player becomes scared of strong hands, folding value to avoid the memory of the last loss',
-                'Remove low pairs from early-position ranges until the set-over-set memory fades',
-                'The player moves up in stakes, because coolers are less frequent in bigger games',
+            "q": "Which Sample Can Measure How Often You Faced A Higher Set?",
+            "s": "You Want The Fraction Of Your 40 Recorded Flop Sets That Faced A Higher Set On The Flop. Both Hands Are Known In Every Record.",
+            "o": [
+                "Use All 40 Records And Count Higher Sets On The Flop",
+                "Use The Lost Pots And Count Higher Sets At Showdown",
+                "Use The Raised Pots And Count Higher Sets On The Flop",
+                "Use All 40 Records And Count Every Loss By The River"
             ],
-            c: 1,
-            e: 'Recent pain distorts the perceived frequency of rare events, and the player starts defending against a hand that almost never appears. Folding a set to a flop raise loses far more over time than the occasional cooler it avoids.',
-            d: 4,
+            "c": 0,
+            "e": "Use All 40 Flop Sets As The Denominator. Count Only Opponents Who Already Held A Higher Set On That Flop, Counting Each Hand Once. Later Runouts And Other Losses Answer A Different Question.",
+            "d": 3
         },
         {
             "q": "What Is A Useful Next Step?",
@@ -1167,30 +1166,30 @@ const BANK = {
             "d": 1
         },
         {
-            q: 'What is the best preparation for the emotional reality of coolers before a big tournament?',
-            s: 'You are about to play the largest buy-in event of your year.',
-            o: [
-                'Studying only technical strategy, because emotional preparation cannot change what the cards do',
-                'Deciding in advance how you will respond to losing a big pot as a favourite, in specific terms',
-                'Avoiding any thought of losing, because imagining a cooler makes one more likely to happen',
-                'Planning to play extremely tight so that you rarely put a full stack at risk in a flip',
+            "q": "Which Plan Includes Both A Trigger And A Specific Response?",
+            "s": "You Want To Prepare For The Moment After A Large Tournament Loss. Your Coach Asks You To Name A Situation You Can Recognize And An Action You Can Take.",
+            "o": [
+                "If I Miss The Action, I Will Ask For Clarification",
+                "After A Large Loss, I Hope To Feel More Confident",
+                "During This Event, I Want To Stay In Control",
+                "I Will Try To Have Fewer Difficult Hands Today"
             ],
-            c: 1,
-            e: 'A cooler in a big event is certain enough to plan for, and a specific plan made calmly is available when the moment arrives. Avoiding the thought leaves you to improvise at the worst possible time.',
-            d: 3,
+            "c": 0,
+            "e": "Missing The Action Is An Observable Cue And Asking For Clarification Is A Concrete Response. The Other Choices Express Hopes Without Specifying What To Do When A Problem Occurs.",
+            "d": 2
         },
         {
-            q: 'What separates healthy acceptance of a cooler from resignation?',
-            s: 'Two players both say they have accepted their brutal losses, but only one is still playing well.',
-            o: [
-                'Acceptance means feeling nothing at all, while resignation means still feeling the loss',
-                'Acceptance keeps full effort on the next decision; resignation stops caring',
-                'Acceptance requires quitting the session, while resignation means continuing to play',
-                'There is no difference, because both words describe the same emotional state',
+            "q": "Which Statement Separates Acceptance From Giving Up On Review?",
+            "s": "A Player Wants To Accept A Finished Result And Still Learn From A Difficult Hand At Tomorrow's Study Session.",
+            "o": [
+                "The Result Stands And I Can Still Examine My Choices",
+                "The Result Stands So There Is No Reason To Study It",
+                "I Need To Win The Chips Back Before I Can Review It",
+                "I Will Accept The Loss If My Coach Agrees I Played Well"
             ],
-            c: 1,
-            e: 'Acceptance is about the past: the loss happened and needs no repair. Resignation is about the future: nothing matters anyway. The first restores your game and the second quietly destroys it while looking like calm.',
-            d: 4,
+            "c": 0,
+            "e": "The Settled Result And The Quality Of The Decision Are Separate Questions. Reviewing Your Choices Does Not Require Recovering Chips Or Securing A Favorable Verdict.",
+            "d": 1
         },
         {
             "q": "Which Choice Follows The Plan You Made Before Playing?",

@@ -675,7 +675,8 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
   // Read the maintained review evidence only for this explicit live mode. It
   // contains the exact authored packet, not a replacement production approval.
   const reviewedBank = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8'));
-  const reviewed = new Map<string, any>(reviewedBank.packets.map((packet: any) => [packet.question.id, packet.question]));
+  const additions = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-13-cooler-cage.json'), 'utf8'));
+  const reviewed = new Map<string, any>([...reviewedBank.packets, ...additions.packets].map((packet: any) => [packet.question.id, packet.question]));
   const arenaPath = '/hub/training/arena/psy-003';
   const receipt: Record<string, unknown> = { check: 'cooler-cage-concepts', expectedSha: EXPECTED_SHA, health: startingHealth, viewport: page.viewportSize() };
   const screen = page.locator('[data-training-ui="psychology-scenario"]');
@@ -712,7 +713,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
   });
 
   try {
-    expect(reviewed.size, 'the maintained concept proof must bind all twenty reviewed packets').toBe(20);
+    expect(reviewed.size, 'the maintained concept proof must bind all thirty reviewed packets').toBe(30);
     await page.goto(`${arenaPath}?level=1&hands=20&start=1`, { waitUntil: 'domcontentloaded' });
     await assertSignedIn(page, arenaPath);
     const designatedIdentity = await page.evaluate(expectedEmail => {
