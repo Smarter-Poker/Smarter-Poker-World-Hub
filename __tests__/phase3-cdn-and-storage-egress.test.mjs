@@ -100,7 +100,7 @@ test('3. vercel.json caches static public/ media directories and /ad-creatives/*
     '/assets/(.*)',
     '/icons/(.*)',
     '/brand/(.*)',
-    '/audio/(.*)',
+    '/audio/((?!announcements/).*)',
     '/sounds/(.*)',
     '/videos/(.*)',
     '/table-skins/(.*)',
