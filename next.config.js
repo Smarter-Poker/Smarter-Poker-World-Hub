@@ -1050,9 +1050,10 @@ const nextConfig = {
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 data: blob:";
     const mediaSrcDirective = (() => {
       const cdnOrigin = getStorageCdnOrigin();
-      return cdnOrigin
+      const base = cdnOrigin
         ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
         : "media-src 'self' blob: data: https://*.supabase.co";
+      return `${base} https://commander.smarter.poker`;
     })();
     const workerSrcDirective = "worker-src 'self' blob:";
     // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe

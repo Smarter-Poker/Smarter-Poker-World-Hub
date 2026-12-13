@@ -2315,6 +2315,10 @@
       "destination": "https://commander.smarter.poker/images/commander/:path*"
     },
     {
+      "source": "/audio/announcements/:path*",
+      "destination": "https://commander.smarter.poker/audio/announcements/:path*"
+    },
+    {
       "source": "/zxing/:path*",
       "destination": "https://commander.smarter.poker/zxing/:path*"
     },
