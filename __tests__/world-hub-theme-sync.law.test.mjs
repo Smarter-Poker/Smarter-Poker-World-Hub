@@ -118,9 +118,9 @@ test('World Hub ThemeProvider, HamburgerMenu, DarkModeToggle, and CSS wire share
   assert.match(toggle, /id:\s*'auto'/);
 
   const sdCss = read('styles/smarterdesign.css');
-  assert.match(sdCss, /html\[data-sd-theme="light"\]\s+\.bankroll-page\.smarterdesign/);
-  // Regression guard: never blindly whiten .smarterdesign .sd-button on dark photographic worlds (Diamond Store / Toke Tracker)
-  assert.doesNotMatch(sdCss, /html\[data-sd-theme="light"\]\s+\.smarterdesign\s+\.sd-button/);
+  assert.match(sdCss, /html\[data-sd-theme="light"\]\s+:where\(body:not\(\.world-trivia\)\)\s+\.bankroll-page\.smarterdesign/);
+  // Regression guard: never blindly whiten .smarterdesign .sd-button on dark photographic worlds (Diamond Store / Toke Tracker / Trivia)
+  assert.doesNotMatch(sdCss, /html\[data-sd-theme="light"\][^{]*\.smarterdesign\s+\.sd-button/);
 
   const tokCss = read('src/styles/global-tokens.css');
   assert.match(tokCss, /html\[data-sd-theme="light"\]/);
