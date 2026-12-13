@@ -76,6 +76,7 @@ export default function LiveClubFloorPanel({
   const [icmTournament, setIcmTournament] = useState(null);
   const [showIcmModal, setShowIcmModal] = useState(false);
   const [showCompactTables, setShowCompactTables] = useState(false);
+  const [venueOfferings, setVenueOfferings] = useState(null);
   const realtimeDebounceRef = useRef(null);
 
   const effectiveFloor = liveFloorOverride || floorData || {};
@@ -149,6 +150,41 @@ export default function LiveClubFloorPanel({
   useEffect(() => {
     if (floorData) setLiveFloorOverride(null);
   }, [floorData]);
+
+  // Fetch opted-in Membership Plans and Earned Venue Rewards from Commander (graceful silent fallback)
+  useEffect(() => {
+    if (compact || !resolvedVenueId || !/^\d+$/.test(String(resolvedVenueId))) {
+      setVenueOfferings(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/commander/public/venue-offerings?venue_id=${encodeURIComponent(String(resolvedVenueId))}`,
+          { signal: controller.signal },
+        );
+        if (!res.ok) {
+          if (!cancelled) setVenueOfferings(null);
+          return;
+        }
+        const json = await res.json().catch(() => null);
+        const payload = json?.success && json?.data ? json.data : null;
+        if (!cancelled) {
+          const hasPlans = payload?.membership_plans_published === true && Array.isArray(payload?.membership_plans) && payload.membership_plans.length > 0;
+          const hasRewards = payload?.earned_rewards_published === true && Array.isArray(payload?.earned_rewards?.tiers) && payload.earned_rewards.tiers.length > 0;
+          setVenueOfferings(hasPlans || hasRewards ? payload : null);
+        }
+      } catch {
+        if (!cancelled) setVenueOfferings(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [compact, resolvedVenueId]);
 
   // Sub-second debounced Supabase Realtime subscription for live floor state
   useEffect(() => {
@@ -2058,6 +2094,192 @@ export default function LiveClubFloorPanel({
           </div>
         </div>
       )}
+
+      {/* Opted-In Membership Plans & Earned Venue Rewards (Commander Public Offerings) */}
+      {!compact && venueOfferings && resolvedVenueId && (() => {
+        const publishedPlans = venueOfferings.membership_plans_published === true && Array.isArray(venueOfferings.membership_plans)
+          ? venueOfferings.membership_plans
+          : [];
+        const publishedRewards = venueOfferings.earned_rewards_published === true && venueOfferings.earned_rewards && Array.isArray(venueOfferings.earned_rewards.tiers) && venueOfferings.earned_rewards.tiers.length > 0
+          ? venueOfferings.earned_rewards
+          : null;
+        if (publishedPlans.length === 0 && !publishedRewards) return null;
+
+        const formatPlanPrice = (plan) => {
+          if (Number(plan?.price_monthly) > 0) return `$${Number(plan.price_monthly)} / Month`;
+          if (Number(plan?.price_daily) > 0) return `$${Number(plan.price_daily)} / Day`;
+          if (Number(plan?.price_weekly) > 0) return `$${Number(plan.price_weekly)} / Week`;
+          if (Number(plan?.price_yearly) > 0) return `$${Number(plan.price_yearly)} / Year`;
+          return 'Ask Desk';
+        };
+        const safeTierAccent = (raw) => {
+          const s = String(raw || '').trim();
+          return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s) ? s : '#1054AE';
+        };
+        const cadenceLabels = {
+          never: 'Lifetime Status',
+          monthly: 'Resets Monthly',
+          quarterly: 'Resets Quarterly',
+          yearly: 'Resets Yearly',
+        };
+        const rewardsHref = `/commander/rewards/${encodeURIComponent(String(resolvedVenueId))}`;
+
+        return (
+          <div
+            data-testid="commander-venue-offerings-panel"
+            style={{
+              marginTop: 14,
+              background: '#0F172A',
+              border: '1px solid #334155',
+              borderRadius: 12,
+              padding: 14,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Trophy size={16} color="#86DAFF" />
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
+                  Memberships &amp; Earned Rewards
+                </h3>
+              </div>
+              <a
+                href={rewardsHref}
+                data-testid="check-my-rewards-cta"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '7px 12px',
+                  borderRadius: 8,
+                  background: '#1054AE',
+                  border: '1px solid #1877F2',
+                  color: '#FFFFFF',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                <Wallet size={13} />
+                Check My Rewards
+              </a>
+            </div>
+
+            {publishedPlans.length > 0 && (
+              <div data-testid="commander-venue-membership-plans">
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#CBD5E1', marginBottom: 8 }}>
+                  Membership Plans
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 10 }}>
+                  {publishedPlans.map((plan, idx) => {
+                    const perks = [];
+                    if (Number(plan.comp_multiplier) > 1) perks.push(`${Number(plan.comp_multiplier)}x Comps`);
+                    if (Number(plan.seat_fee_discount_pct) > 0) perks.push(`${Number(plan.seat_fee_discount_pct)}% Off Seat Fees`);
+                    if (Number(plan.tournament_discount_pct) > 0) perks.push(`${Number(plan.tournament_discount_pct)}% Off Tournaments`);
+                    if (plan.priority_waitlist) perks.push('Priority Waitlist');
+                    if (plan.free_parking) perks.push('Free Parking');
+                    if (Number(plan.guest_passes_per_month) > 0) {
+                      perks.push(`${Number(plan.guest_passes_per_month)} Guest Pass${Number(plan.guest_passes_per_month) === 1 ? '' : 'es'}/Mo`);
+                    }
+                    return (
+                      <div
+                        key={plan.tier || plan.name || idx}
+                        style={{
+                          background: '#1E293B',
+                          border: '1px solid #334155',
+                          borderRadius: 10,
+                          padding: 12,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                          <span style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>{plan.name || plan.tier}</span>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: '#86DAFF' }}>{formatPlanPrice(plan)}</span>
+                        </div>
+                        {plan.description ? (
+                          <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.4 }}>{plan.description}</div>
+                        ) : null}
+                        {perks.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 2 }}>
+                            {perks.slice(0, 4).map((perk) => (
+                              <span
+                                key={perk}
+                                style={{
+                                  padding: '2px 7px',
+                                  borderRadius: 6,
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  background: '#0F172A',
+                                  border: '1px solid #334155',
+                                  color: '#E2E8F0',
+                                }}
+                              >
+                                {perk}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {publishedRewards && (
+              <div data-testid="commander-venue-earned-rewards">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#CBD5E1' }}>
+                    {publishedRewards.program_name || 'Earned Venue Rewards'}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11, color: '#94A3B8' }}>
+                    {Number(publishedRewards.points_per_hour) > 0 && (
+                      <span>{Number(publishedRewards.points_per_hour)} Pts/Hr</span>
+                    )}
+                    {Number(publishedRewards.points_per_tournament) > 0 && (
+                      <span>{Number(publishedRewards.points_per_tournament)} Pts/Tournament</span>
+                    )}
+                    {Number(publishedRewards.promo_multiplier) > 1 && (
+                      <span style={{ color: '#86DAFF', fontWeight: 700 }}>
+                        {Number(publishedRewards.promo_multiplier)}x {publishedRewards.promo_multiplier_label || 'Active Promo'}
+                      </span>
+                    )}
+                    <span>{cadenceLabels[publishedRewards.reset_cadence] || 'Lifetime Status'}</span>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
+                  {publishedRewards.tiers.map((tier, idx) => (
+                    <div
+                      key={tier.tier || tier.label || idx}
+                      style={{
+                        background: '#1E293B',
+                        border: `1px solid ${safeTierAccent(tier.color)}`,
+                        borderRadius: 10,
+                        padding: 10,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                      }}
+                    >
+                      <div style={{ fontSize: 13, fontWeight: 800, color: '#F8FAFC' }}>{tier.label || tier.tier}</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#86DAFF' }}>
+                        {Number(tier.points) > 0 ? `${Number(tier.points)} Points` : 'Starting Tier'}
+                      </div>
+                      {tier.perk ? (
+                        <div style={{ fontSize: 11, color: '#CBD5E1', lineHeight: 1.35 }}>{tier.perk}</div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

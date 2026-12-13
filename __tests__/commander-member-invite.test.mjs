@@ -2069,3 +2069,64 @@ test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on
     }
   }
 });
+
+test('Commander public rewards & venue-offerings routes are allowlisted across restricted geos and proxied via vercel.json', async () => {
+  const geoBlocks = JSON.parse(read('config/geo-blocks.json'));
+  const mwSrc = read('middleware.ts');
+  for (const p of [
+    '/commander/rewards',
+    '/commander/rewards/',
+    '/api/commander/public/venue-offerings',
+    '/api/commander/public/rewards',
+  ]) {
+    assert.ok(geoBlocks.allow_paths.includes(p), `config/geo-blocks.json allow_paths must include ${p}`);
+    assert.ok(mwSrc.includes(`'${p}'`), `middleware.ts AUTH_ALWAYS_ALLOW must include ${p}`);
+  }
+
+  const { invoke } = loadRealHubMiddleware();
+  for (const geo of [
+    { country: 'US', region: 'WA' },
+    { country: 'US', region: 'MI' },
+    { country: 'US', region: 'IN' },
+    { country: 'GB', region: 'ENG' },
+    { country: 'CN' },
+  ]) {
+    for (const allowedUrl of [
+      '/commander/rewards',
+      '/commander/rewards/1996',
+      '/api/commander/public/venue-offerings?venue_id=1996',
+      '/api/commander/public/rewards?venue_id=1996',
+    ]) {
+      const res = await invoke({ urlPath: allowedUrl, geo });
+      assert.equal(res.passed, true, `${allowedUrl} must pass middleware for ${geo.country}-${geo.region || ''}`);
+      assert.equal(res.status, 200);
+    }
+  }
+
+  // Negative proof: lookalike paths stay blocked
+  const blockedPage = await invoke({ urlPath: '/commander/rewards-evil', geo: { country: 'US', region: 'WA' } });
+  assert.equal(blockedPage.passed, false);
+  assert.equal(blockedPage.status, 307);
+  const blockedApi = await invoke({ urlPath: '/api/commander/public/venue-offerings-evil', geo: { country: 'US', region: 'WA' } });
+  assert.equal(blockedApi.passed, false);
+  assert.equal(blockedApi.status, 451);
+});
+
+test('LiveClubFloorPanel and VenueCard wire Commander public venue-offerings and Check My Rewards CTA cleanly', () => {
+  const floorSrc = read('src/components/social/LiveClubFloorPanel.jsx');
+  const cardSrc = read('src/components/poker-near-me/VenueCard.js');
+
+  assert.match(floorSrc, /\/api\/commander\/public\/venue-offerings\?venue_id=/);
+  assert.match(floorSrc, /membership_plans_published === true/);
+  assert.match(floorSrc, /earned_rewards_published === true/);
+  assert.match(floorSrc, /data-testid="commander-venue-offerings-panel"/);
+  assert.match(floorSrc, /data-testid="check-my-rewards-cta"/);
+  assert.match(floorSrc, /\/commander\/rewards\/\$\{encodeURIComponent\(String\(resolvedVenueId\)\)\}/);
+  assert.doesNotMatch(floorSrc.slice(floorSrc.indexOf('commander-venue-offerings-panel')), /textTransform:\s*['"]uppercase['"]/);
+  assert.doesNotMatch(floorSrc.slice(floorSrc.indexOf('commander-venue-offerings-panel')), /—/);
+
+  // VenueCard links directly to /commander/rewards/<id> with zero per-card network fetches
+  assert.match(cardSrc, /data-testid="venue-card-rewards-cta"/);
+  assert.match(cardSrc, /\/commander\/rewards\/\$\{encodeURIComponent\(String\(venue\.id\)\)\}/);
+  assert.doesNotMatch(cardSrc, /venue-offerings/);
+});
