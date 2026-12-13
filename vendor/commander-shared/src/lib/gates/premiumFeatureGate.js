@@ -134,7 +134,7 @@ export async function checkFeatureAccess(userId, featureKey) {
             console.warn('[FeatureGate] Server unreachable - honouring cached VIP (degraded, unverified) for userId:', userId);
             return { hasAccess: true, isVip: true, expiresAt: null, diamonds: 0, degraded: true };
         }
-        return { hasAccess: false, isVip: false, expiresAt: null, diamonds: 0, error: 'Profile fetch failed' };
+        return { hasAccess: false, isVip: false, expiresAt: null, diamonds: 0, error: 'Profile Fetch Failed' };
     }
 
     console.debug('[FeatureGate] Profile loaded - diamonds:', profile.diamonds, '| is_vip:', profile.is_vip);
@@ -234,7 +234,7 @@ export async function purchaseFeatureAccess(userId, featureKey, cost, durationHo
     if (currentBalance < cost) {
         return {
             success: false,
-            error: 'Insufficient diamonds',
+            error: 'Insufficient Diamonds',
             required: cost,
             balance: currentBalance
         };
@@ -260,19 +260,19 @@ export async function purchaseFeatureAccess(userId, featureKey, cost, durationHo
                 p_user_id: userId,
                 p_amount: -cost,
                 p_type: 'feature_unlock',
-                p_description: description || `${featureKey} - ${durationHours} Hour Access (fallback)`,
+                p_description: description || `${featureKey} - ${durationHours} Hour Access (Fallback)`,
                 p_reference_id: null
             });
             if (directError) {
-                return { success: false, error: 'Failed to deduct diamonds' };
+                return { success: false, error: 'Failed To Deduct Diamonds' };
             }
         } else {
-            return { success: false, error: rpcError.message || 'Failed to deduct diamonds' };
+            return { success: false, error: rpcError.message || 'Failed To Deduct Diamonds' };
         }
     } else if (rpcResult) {
         // RPC succeeded - use authoritative balance from DB
         if (rpcResult.success === false) {
-            return { success: false, error: rpcResult.error || 'Insufficient diamonds', balance: rpcResult.balance };
+            return { success: false, error: rpcResult.error || 'Insufficient Diamonds', balance: rpcResult.balance };
         }
         newBalance = rpcResult.balance ?? newBalance;
     }
@@ -300,14 +300,18 @@ export async function purchaseFeatureAccess(userId, featureKey, cost, durationHo
         });
 
     if (accessError) {
-        // Refund on failure - award back the diamonds
-        await supabase.rpc('award_diamonds', {
-            p_user_id: userId,
-            p_amount: cost,
-            p_source: 'feature_unlock_refund',
-            p_metadata: { feature_key: featureKey, reason: 'access_grant_failed' }
-        }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-        return { success: false, error: 'Failed to grant access' };
+        // Refund on failure - award back the diamonds (never chain .catch() on Supabase query builders)
+        try {
+            await supabase.rpc('award_diamonds', {
+                p_user_id: userId,
+                p_amount: cost,
+                p_source: 'feature_unlock_refund',
+                p_metadata: { feature_key: featureKey, reason: 'access_grant_failed' }
+            });
+        } catch (e) {
+            console.warn('[App] Handled promise rejection:', e?.message || e);
+        }
+        return { success: false, error: 'Failed To Grant Access' };
     }
 
     // 🚌 BUS EVENT: Notify the EventBus of diamond spend + feature access change
@@ -346,19 +350,19 @@ export const VIP_DIAMOND_COST = 1999;
  * @returns {Promise<{success: boolean, expiresAt?: Date, newBalance?: number, error?: string}>}
  */
 export async function purchaseVipWithDiamonds(userId) {
-    if (!userId) return { success: false, error: 'Not logged in' };
+    if (!userId) return { success: false, error: 'Not Logged In' };
 
     // Check current status + balance
     const { data: profile } = await readOwnVipAndDiamonds(userId);
 
-    if (!profile) return { success: false, error: 'Profile not found' };
-    if (profile.is_vip) return { success: false, error: 'Already a VIP member' };
+    if (!profile) return { success: false, error: 'Profile Not Found' };
+    if (profile.is_vip) return { success: false, error: 'Already A VIP Member' };
 
     const currentBalance = profile.diamonds || 0;
     if (currentBalance < VIP_DIAMOND_COST) {
         return {
             success: false,
-            error: 'Insufficient diamonds',
+            error: 'Insufficient Diamonds',
             required: VIP_DIAMOND_COST,
             balance: currentBalance
         };
@@ -387,13 +391,13 @@ export async function purchaseVipWithDiamonds(userId) {
                 p_description: 'VIP Membership - 30 Day Diamond Purchase (fallback)',
                 p_reference_id: null
             });
-            if (directError) return { success: false, error: 'Failed to deduct diamonds' };
+            if (directError) return { success: false, error: 'Failed To Deduct Diamonds' };
         } else {
-            return { success: false, error: rpcError.message || 'Failed to deduct diamonds' };
+            return { success: false, error: rpcError.message || 'Failed To Deduct Diamonds' };
         }
     } else if (rpcResult) {
         if (rpcResult.success === false) {
-            return { success: false, error: rpcResult.error || 'Insufficient diamonds', balance: rpcResult.balance };
+            return { success: false, error: rpcResult.error || 'Insufficient Diamonds', balance: rpcResult.balance };
         }
         newBalance = rpcResult.balance ?? newBalance;
     }
@@ -422,35 +426,46 @@ export async function purchaseVipWithDiamonds(userId) {
         .eq('id', userId);
 
     if (vipError) {
-        // Refund on failure
-        await supabase.rpc('award_diamonds', {
-            p_user_id: userId,
-            p_amount: VIP_DIAMOND_COST,
-            p_source: 'vip_membership_refund',
-            p_metadata: { reason: 'vip_activation_failed' }
-        }).catch(() => {
-            supabase.rpc('add_diamonds_to_balance', {
+        // Refund on failure (never chain .catch() on Supabase query builders)
+        try {
+            const { error: refundErr } = await supabase.rpc('award_diamonds', {
                 p_user_id: userId,
                 p_amount: VIP_DIAMOND_COST,
-                p_type: 'vip_membership_refund',
-                p_description: 'VIP membership refund (activation failed)',
-                p_reference_id: null
-            }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-        });
-        return { success: false, error: 'Failed to activate VIP' };
+                p_source: 'vip_membership_refund',
+                p_metadata: { reason: 'vip_activation_failed' }
+            });
+            if (refundErr) throw refundErr;
+        } catch {
+            try {
+                await supabase.rpc('add_diamonds_to_balance', {
+                    p_user_id: userId,
+                    p_amount: VIP_DIAMOND_COST,
+                    p_type: 'vip_membership_refund',
+                    p_description: 'VIP membership refund (activation failed)',
+                    p_reference_id: null
+                });
+            } catch (e) {
+                console.warn('[App] Handled promise rejection:', e?.message || e);
+            }
+        }
+        return { success: false, error: 'Failed To Activate VIP' };
     }
 
-    // Record in vip_subscriptions (non-critical, ignore errors)
-    await supabase.from('vip_subscriptions').upsert({
-        user_id: userId,
-        tier: 'monthly',
-        status: 'active',
-        price_usd: 0,
-        current_period_start: new Date().toISOString(),
-        current_period_end: expiresAt.toISOString(),
-        stripe_subscription_id: `diamond_${userId}_${Date.now()}`,
-        updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id' }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+    // Record in vip_subscriptions (non-critical, ignore errors; never chain .catch() on Supabase query builders)
+    try {
+        await supabase.from('vip_subscriptions').upsert({
+            user_id: userId,
+            tier: 'monthly',
+            status: 'active',
+            price_usd: 0,
+            current_period_start: new Date().toISOString(),
+            current_period_end: expiresAt.toISOString(),
+            stripe_subscription_id: `diamond_${userId}_${Date.now()}`,
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+    } catch (e) {
+        console.warn('[App] Handled promise rejection:', e?.message || e);
+    }
 
     // 🚌 BUS EVENT: Notify the EventBus of VIP diamond purchase
     busEmit.diamondsSpent(VIP_DIAMOND_COST, 'VIP Diamond Membership');
