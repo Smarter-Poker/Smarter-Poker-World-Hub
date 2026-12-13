@@ -33,3 +33,29 @@ export function chartHandMix(entry, facingJam) {
   const total = play + fold;
   return total > 0 ? { play: play / total, fold: fold / total } : { play: 0, fold: 1 };
 }
+
+// The tournament builders encode unstable decisions as two-sided mixes,
+// including 0.89/0.11 for folded-card sensitivity. These are not measured
+// action frequencies. Preserve each withheld key: omission means pure fold.
+// Older single-sided frequencies are not that encoding.
+export function chartReferenceWithheld(entry, facingJam, gameType) {
+  if (entry === undefined) return false;
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry) || entry.withheld) return true;
+  const play = facingJam ? entry.call : (entry.push ?? entry.shove);
+  const fold = entry.fold;
+  const values = [play, fold].filter(value => value !== undefined);
+  if (!values.length || values.some(value => !Number.isFinite(value) || value < 0 || value > 1)) return true;
+  if (values.length === 2 && Math.abs(play + fold - 1) > 1e-9) return true;
+  if (!gameType?.endsWith('_bba')) return false;
+  if (values[0] === 0.89 || values[0] === 0.11) return true;
+  // The unsized blind-versus-blind solve has genuine mixed frequencies.
+  // Only the named table-size builders clamp unstable results into this band.
+  return gameType !== 'Tournament_bba' && values.length === 2 && play >= 0.11 && play <= 0.89;
+}
+
+export function chartReferenceMatrix(matrix, facingJam, gameType) {
+  if (!matrix || typeof matrix !== 'object' || Array.isArray(matrix) || !Object.keys(matrix).length) return null;
+  return Object.fromEntries(Object.entries(matrix).map(([hand, entry]) => [
+    hand, chartReferenceWithheld(entry, facingJam, gameType) ? { withheld: true } : entry,
+  ]));
+}

@@ -144,7 +144,9 @@ test('Resteal Wars deals every row, every answer is the chart\'s, and the felt s
       assert.equal(table.chartNode, 'facing_raise');
       assert.equal(table.openerSeat, opener);
       assert.equal(table.potBb, opener === 'SB' ? 4 : 4.5);
-      assert.deepEqual(table.actionHistory.at(-1), { position: table.actionHistory.at(-1).position, action: 'Raise', amount: 2 });
+      assert.deepEqual(table.actionHistory, SEATS.slice(0, SEATS.indexOf(row.hero_position)).map(position =>
+        position === opener ? { position, action: 'Raise', amount: 2 } : { position, action: 'Fold' }
+      ));
       asked.set(spot(row), true);
       answers[question.correctAnswer] += 1;
     }

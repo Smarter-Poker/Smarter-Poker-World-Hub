@@ -53,7 +53,7 @@ test('the live nine-handed spot: small blind facing an under-the-gun jam at 12 B
   // 0.5 small blind + 1 big blind + 1 ante + the 12 BB all-in.
   assert.equal(table.potBb, 14.5);
   assert.equal(table.subtitle, 'Small Blind • vs Under The Gun All-In • 12 BB • Preflop');
-  assert.deepEqual(table.actionHistory.at(-1), { position: 'UTG', action: 'All-In', amount: 12 });
+  assert.deepEqual(table.actionHistory[0], { position: 'UTG', action: 'All-In', amount: 12 });
   assert.equal(table.actionHistory.filter((entry) => entry.action === 'Fold').length, 6);
 
   // The felt's own math agrees: chips in front of seats sum to the pot pill.
@@ -184,6 +184,12 @@ test('every plate shows the chart depth, and other tables keep their varied stac
 test('the engine stamps the same table it derives, and a stamped question derives identically', () => {
   const scenario = legacy({ heroPosition: 'BB', villainPosition: 'CO', chartNode: 'facing_jam' });
   const table = deriveChartTable(scenario);
+  assert.deepEqual(table.actionHistory, [
+    ...['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ'].map(position => ({ position, action: 'Fold' })),
+    { position: 'CO', action: 'All-In', amount: 12 },
+    { position: 'BTN', action: 'Fold' },
+    { position: 'SB', action: 'Fold' },
+  ]);
   const fields = chartScenarioFields(table);
   assert.deepEqual(fields, {
     tableSize: 9, equalStackBb: 12, chartNode: 'facing_jam', openerSeat: 'CO',
@@ -268,7 +274,7 @@ test('answered chart retries until it receives the matching audited artifact and
   };
   const row = {
     chart_id: 'answered-row', game_type: 'Tournament_9max_bba', villain_action: 'sb_push',
-    hero_position: 'BB', stack_depth: 10, hand_matrix: { AA: { call: 1 }, AQs: { fold: 0.25 } },
+    hero_position: 'BB', stack_depth: 10, hand_matrix: { AA: { call: 1 }, AQs: { fold: 0.25 }, JTs: { call: 0.89, fold: 0.11 }, J9s: { withheld: true } },
   };
   const responses = [
     { authority: 'CHART_AUDITED', charts: [{ ...row, chart_id: 'another-row' }] },
@@ -305,6 +311,10 @@ test('answered chart retries until it receives the matching audited artifact and
   assert.deepEqual(grid.props.gridData.AA, { call: 100, fold: 0 });
   assert.deepEqual(grid.props.gridData.AQs, { call: 75, fold: 25 });
   assert.deepEqual(grid.props.gridData.Q6s, { call: 0, fold: 100 });
+  for (const hand of ['JTs', 'J9s']) {
+    assert.equal(grid.props.gridData[hand], null);
+    assert.equal(tree.root.findAllByProps({ 'aria-label': 'Inspect ' + hand }).length, 0);
+  }
   const cell = tree.root.findByProps({ 'aria-label': 'Inspect Q6s' });
   act(() => cell.props.onClick());
   assert.ok(tree.root.findByProps({ 'aria-label': 'Q6s strategy' }));
@@ -317,4 +327,81 @@ test('Training names card groups and reads card ranks and suits aloud', () => {
   const arena = read('src/components/training/GodModeArena.jsx');
   assert.match(arena, /gameComplete && isFocused\) resultsHeadingRef.current\?\.focus/);
   assert.match(arena, /<h1\s+ref=\{resultsHeadingRef\}\s+tabIndex=\{-1\}[\s\S]*?Session Results/);
+});
+
+test('Tournament guard markers cannot verify a hand or imply a sparse fold', async () => {
+  const { findMemoryChartMatch } = await import('../src/lib/training/directSolverMatcher.mjs');
+  const row = {
+    chart_id: 'guarded', game_type: 'Tournament_9max_bba', hero_position: 'MP+1',
+    stack_depth: 12, villain_action: 'fold_to_hero',
+    hand_matrix: { '98s': { push: 0.89, fold: 0.11 }, AA: { push: 1, fold: 0 } },
+  };
+  const db = { from: () => ({
+    select() { return this; },
+    eq(k, v) { assert.equal(row[k], v); return this; },
+    maybeSingle() { return { data: row }; },
+  }) };
+  const match = holeCards => findMemoryChartMatch(db,
+    { tableSize: 9, format: 'tournament', effectiveStackBb: 12 },
+    { position: 'MP+1', nodeClass: 'preflop_open', holeCards, action: 'fold', street: 'preflop' });
+  assert.ok(await match(['Ah', 'As']));
+  assert.ok(await match(['7h', '2s']));
+  for (const entry of [row.hand_matrix['98s'], { push: 0.11, fold: 0.89 }, { withheld: true }, null]) {
+    row.hand_matrix['98s'] = entry;
+    assert.equal(await match(['9h', '8h']), null);
+  }
+});
+
+test('Chart reference preserves uncertain keys and previews only supported plays', async () => {
+  const { chartReferenceMatrix } = await import('../src/lib/training/chartHandMix.mjs');
+  const input = {
+    AA: { push: 1, fold: 0 }, '98s': { push: 0.89, fold: 0.11 },
+    '43s': { push: 0.11, fold: 0.89 }, KJs: { push: 0.55, fold: 0.45 }, QTs: null,
+  };
+  const safe = chartReferenceMatrix(input, false, 'Tournament_9max_bba');
+  assert.deepEqual(safe.AA, input.AA);
+  for (const hand of ['98s', '43s', 'KJs', 'QTs']) assert.deepEqual(safe[hand], { withheld: true });
+  assert.deepEqual(chartReferenceMatrix(safe, false, 'Tournament_9max_bba'), safe);
+  assert.equal(safe['72o'], undefined);
+  assert.deepEqual(chartReferenceMatrix({ AA: { call: 1 } }, true), { AA: { call: 1 } });
+  assert.equal(chartReferenceMatrix([], false), null);
+  const blind = chartReferenceMatrix(input, false, 'Tournament_bba');
+  assert.deepEqual(blind.KJs, input.KJs);
+  assert.deepEqual(blind['98s'], { withheld: true });
+  assert.deepEqual(chartReferenceMatrix(input, false, 'Cash')['98s'], input['98s']);
+  const narrow = { AKo: { push: 0.95, fold: 0.05 } };
+  assert.deepEqual(chartReferenceMatrix(narrow, false, 'Tournament_9max_bba'), narrow);
+});
+
+test('the public library redacts guard frequencies without deleting sparse keys', async () => {
+  const require = createRequire(import.meta.url);
+  const gameType = 'Tournament_9max_bba';
+  const row = {
+    game_type: gameType, villain_action: 'btn_push',
+    hand_matrix: { TT: { call: 1 }, T9s: { call: 0.11, fold: 0.89 } },
+  };
+  const db = {
+    from(table) { assert.equal(table, 'memory_charts_gold'); return this; },
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    limit() { return { data: [row] }; },
+  };
+  const mocks = {
+    '../../../src/lib/supabaseServerClient': { createClient: () => db },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
+    '../../../src/utils/trainingApiUtils': { withTiming() {}, sanitizeParam: value => value },
+    '../../../src/lib/apiErrorHandler': { reportApiError(error) { throw error; } },
+  };
+  const compiled = require('esbuild').buildSync({
+    entryPoints: [fileURLToPath(new URL('../pages/api/training/pushfold-chart-library.js', import.meta.url))],
+    platform: 'node', format: 'cjs', bundle: true, packages: 'external', external: Object.keys(mocks),
+    define: { 'process.env.NEXT_PUBLIC_SUPABASE_URL': '"mock"', 'process.env.SUPABASE_SERVICE_ROLE_KEY': '"mock"' },
+    write: false,
+  }).outputFiles[0].text;
+  const mod = { exports: {} };
+  runInThisContext(`(function(require,module,exports){${compiled}\n})`)(id => mocks[id] || require(id), mod, mod.exports);
+  const response = await mod.exports.default({ method: 'GET', query: { gameType } }, {
+    setHeader() {}, status(code) { assert.equal(code, 200); return this; }, json(body) { return body; },
+  });
+  assert.deepEqual(response.charts[0].hand_matrix, { TT: { call: 1 }, T9s: { withheld: true } });
+  assert.equal(row.hand_matrix.T9s.call, 0.11);
 });

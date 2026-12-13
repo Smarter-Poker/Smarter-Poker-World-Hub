@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { authedFetch } from '../../lib/authUtils';
 import RangeGrid from './RangeGrid';
 import { getAllHands } from '../../utils/trainingApiUtils';
-import { chartHandMix, chartJamOpenerSeat } from '../../lib/training/chartHandMix.mjs';
+import { chartHandMix, chartJamOpenerSeat, chartReferenceMatrix } from '../../lib/training/chartHandMix.mjs';
 
 const presentation = {
     call: { label: 'Call', short: 'Call', color: '#2978da' },
@@ -31,22 +31,25 @@ export default function AnsweredChartRange({ scenario, heroHand }) {
                 (chart.chart_id || identity) === artifact && chart.game_type === gameType &&
                 chart.hero_position === heroPosition && chart.villain_action === villainAction &&
                 String(chart.stack_depth) === stackDepth);
-            if (!row?.hand_matrix || !Object.keys(row.hand_matrix).length) throw new Error('Missing chart');
-            const facingJam = chartJamOpenerSeat(row.villain_action) !== null;
+            const facingJam = chartJamOpenerSeat(row?.villain_action) !== null;
+            const matrix = chartReferenceMatrix(row?.hand_matrix, facingJam, gameType);
+            if (!matrix) throw new Error('Missing chart');
             const action = facingJam ? 'call' : 'all_in';
             const grid = Object.fromEntries(getAllHands().map(hand => {
-                const mix = chartHandMix(row.hand_matrix[hand], facingJam);
+                if (matrix[hand]?.withheld) return [hand, null];
+                const mix = chartHandMix(matrix[hand], facingJam);
                 return [hand, { [action]: mix.play * 100, fold: mix.fold * 100 }];
             }));
-            if (!controller.signal.aborted) setRange({ grid, action });
+            if (!controller.signal.aborted) setRange({ grid, action, identity, artifact });
         }
         load().catch(() => { if (!controller.signal.aborted) setFailed(true); });
         return () => controller.abort();
     }, [identity, artifact, request]);
 
     if (failed) return <p role="status">The Chart For This Hand Is Unavailable. <button type="button" onClick={() => setRequest(value => value + 1)}>Retry Chart</button></p>;
-    if (!range) return <p role="status">Loading The Chart For This Hand…</p>;
+    if (!range || range.identity !== identity || range.artifact !== artifact) return <p role="status">Loading The Chart For This Hand…</p>;
     return <div data-training-answered-chart={identity}>
+        {Object.values(range.grid).includes(null) && <p>Blank Cells Have No Confirmed Recommendation.</p>}
         <RangeGrid gridData={range.grid} actions={[range.action, 'fold']} actionPresentation={presentation}
             compact cellSize={27} heroHand={heroHand} />
     </div>;

@@ -130,7 +130,8 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
   }
 
   const seatsBehind = order.slice(heroIndex + 1);
-  const foldedSeats = order.filter((seat, index) => index < heroIndex && seat !== openerSeat);
+  const actedSeats = order.slice(0, heroIndex);
+  const foldedSeats = actedSeats.filter((seat) => seat !== openerSeat);
   const explicitAnte = Number(scenario.ante);
   const hasPositiveAnte = Number.isFinite(explicitAnte) && explicitAnte > 0;
   const tournament = scenario.anteIncluded === true
@@ -143,15 +144,13 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
   const openerChips = facingRaise ? raiseToBb : depth;
   const potBb = round1(1.5 + anteBb + (openerSeat ? openerChips - posted(openerSeat) : 0));
 
-  const actionHistory = [
-    ...foldedSeats
-      // A folded blind still has its blind in front of it; only a fold entry
-      // marks it folded. Seats that never had chips in just fold.
-      .map((seat) => ({ position: feltSeatName(seat, tableSize), action: 'Fold' })),
-    ...(openerSeat
-      ? [{ position: feltSeatName(openerSeat, tableSize), action: facingRaise ? 'Raise' : 'All-In', amount: openerChips }]
-      : []),
-  ];
+  // Seats between the opener and the hero folded in response to the wager.
+  const actionHistory = actedSeats.map((seat) => {
+    const position = feltSeatName(seat, tableSize);
+    return seat === openerSeat
+      ? { position, action: facingRaise ? 'Raise' : 'All-In', amount: openerChips }
+      : { position, action: 'Fold' };
+  });
 
   const subtitle = [
     chartSeatWords(heroSeat),
