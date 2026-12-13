@@ -392,12 +392,13 @@ export default function TrainingPage() {
     }
     if (!requireOnline()) return;
     haptic('light');
-    if (game.category === 'PSYCHOLOGY' && focus) {
-      // Standalone concepts have no variant, position, or betting street.
-      focus = { from: focus.from, source: focus.source, returnTo: focus.returnTo, replace: focus.replace, questionsCount: focus.questionsCount };
-    }
-    if (paLaunchContext && game.category !== 'PSYCHOLOGY') {
+    if (paLaunchContext) {
       focus = { ...paLaunchContext, ...(focus || {}) };
+    }
+    if (game.category === 'PSYCHOLOGY' && focus) {
+      // Retain the caller and return route without inventing a seat or street.
+      const { from, source, returnTo, replace, questionsCount, leak, leakSlug } = focus;
+      focus = { from, source, returnTo, replace, questionsCount, leak, leakSlug };
     }
     const query = { gameId: game.id, start: '1', source: 'training-home' };
     if (focus?.from || focus?.source) {
