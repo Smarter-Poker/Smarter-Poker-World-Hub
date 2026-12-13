@@ -34,6 +34,19 @@ ordered slots. Each signed submission determines the visible order without
 changing the ID used to grade the answer. None of these eight banks supplies
 solver action advice.
 
+[C-Bet Academy](reviews/2026-12-13-flop.json) adds 35 individually reviewed
+flop decisions from licensed PioSOLVER 3.8.0 on M1. Each question uses one
+distinct six-handed cash board at 80 BB effective on the flop, no rake and
+authored preflop ranges. The recorded starting stacks vary. Each pot includes
+the posted blinds and the opening and calling contributions. The opener
+acts after the caller checks. Reach is conditional on the specific flop and
+holding. The measured exploitability ceiling is 0.5% of the root pot.
+Review was performed by AI agents. The source is the exact artifact ID and
+checksum in each packet, in solved_spots_gold under training.cash.six.srp.80.20261213.
+This is a postflop solve and makes no claim about optimal preflop play.
+Regular credit starts at 5% unrounded frequency. Randomizer mode tests the
+assigned roll. EV loss is measured separately and can be zero on a miss.
+
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
 code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting
@@ -65,7 +78,8 @@ The runtime imports approvedQuestionReviews.mjs directly. Neither browser metada
 Psychology campaign levels share individually reviewed curated scenario IDs.
 The imported level orders candidates and stays intact in the cache. Campaign
 access, signed targets, progress, and recovery use the requested unlocked level.
-Hand and chart queries retain their own level restrictions.
+C-Bet Academy also reuses its fixed bank across unlocked levels. Other
+hand and chart queries retain their own level restrictions.
 
 An approved subset can be released without approving the legacy warehouse.
 Initial batch and single-question cache reads select nonrevoked candidate IDs

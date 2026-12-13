@@ -1,7 +1,7 @@
 // Trusted editorial ledger, maintained through normal protected source review.
 // Seven mental-game banks each have thirty concepts. Combo Counting has sixty arithmetic exercises.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
-// This is authored-content approval, not solver certification of the legacy catalog.
+// C-Bet Academy covers 35 reviewed, fixed-depth cash flops only.
 // Append revocations; never erase an approval or approve a changed fingerprint in place.
 export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
   contractVersion: 'training-question-review.1',
@@ -7294,6 +7294,1616 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
         "explanation": true,
         "source": true
       }
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Ac8s2h-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:868070a4-9ea1-5056-9171-0b73c2670a6d:Kd9d",
+    "status": "approved",
+    "questionFingerprint": "b9e24b6128e58b2b14276222e8a18ac34410bfdcea04014a758b4722b551db8a",
+    "solutionFingerprint": "760fa1e5b4a442a28f7f73929fe9e16a559b70e23c09d97e5820b18d1baeaaa6",
+    "sourceFingerprint": "0e5f455b7060e9c4efe5ec275bb398ec0aa5b7a28f0a85d92b755f34641c8889",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.474Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Ac8s2h-v1",
+      "rationale": "King-nine of diamonds faces a rainbow flop with no diamond. Check is the only action used and returns 1.63 BB against 1.60, 1.59 and 1.46 for increasingly large bets. No credit for a small bet just because its EV is close.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "e4796bf00e99a9d1316ab1a87a888fc8e4683f79198bb107f92fdf2c603c314b",
+      "recordedStateFingerprint": "a34d0fea2303c57231a9957ff639bb6f4655734913bb15fe38b7f1c632c19dec",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.44649999999999995,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997817902097842,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ac 8s 2h (6 BB pot): the Big Blind checks. You hold 9d Kd (K9s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 469.8321998654865,
+        "oopCompatibleAfterCheck": 469.7296778797172
+      },
+      "policyChecksum": "c1048a8ed3ea1d87cc761722c5c28c47d46ec75a10934d51aa7fc676ab0924ca"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Ad9h4c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:1d9e53c5-54b2-5641-988c-c494f153ecfa:8d8h",
+    "status": "approved",
+    "questionFingerprint": "0123700844df21199c7e399d46dae40f8fb35c4dcdd7db4fab411648ec1e2ecb",
+    "solutionFingerprint": "71f319f1a4ddfab7ff1b111077a5f4ac3c70511d861103ca2a56339c6ddee4f6",
+    "sourceFingerprint": "f01f3d51774073077d5ea72fabba97a6fc7a3152b2c0f460b1eb9eeb4ced6f55",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.476Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Ad9h4c-v1",
+      "rationale": "Pocket eights sit below the nine and ace. The quarter-pot bet leads at 87.31%, with Check also earning credit at 12.69%. The two larger sizes are outside the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "ff6ea5ac7defcdeeec0a467835d33ee1eaaf5ef764260b78873ee789a395dc28",
+      "recordedStateFingerprint": "b36e7346c00e4007061627b1da8484ec2b49d4d0fa26e6bab99292dc398af0bb",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.45733333333333337,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.999739631663664,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ad 9h 4c (6 BB pot): the Big Blind checks. You hold 8d 8h (88). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 468.0422999607399,
+        "oopCompatibleAfterCheck": 467.92043656576425
+      },
+      "policyChecksum": "c73ddd1a7de1eaad195e411831777fc51ad719e764b0090ede4800ef8b41224b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-AhJd3c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:6b4553df-1f25-520f-acb4-104e9ccd1860:3d3h",
+    "status": "approved",
+    "questionFingerprint": "213fb980a60272c00ef9e3e211e40f6303f3ac6026886162d05a633276255554",
+    "solutionFingerprint": "e16ba3519bdf9a2eb170fd55ef5a145a79be8771f658d809f7e447e78c4b51bd",
+    "sourceFingerprint": "aa048fd2042a63148b6c9b041b6f3db5bc9f041825e2bfd33e352bae734ff101",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.478Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-AhJd3c-v1",
+      "rationale": "Bottom set uses three-quarter pot throughout this solution. It leads on EV at 12.87 BB, narrowly ahead of half pot at 12.80. Only the larger bet meets the frequency target.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "8524b2085f02ab71b352047fbd852b4aa5e3aa6ea7bb1d90bca419e114e548b3",
+      "recordedStateFingerprint": "346e2d8876896d69a2b5fd18d2479e5330737eb8ab66bc96c39fe3798bd8076f",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4078333333333334,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9996363392428963,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ah Jd 3c (6 BB pot): the Big Blind checks. You hold 3d 3h (33). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 502.4105999376625,
+        "oopCompatibleAfterCheck": 502.2278929185122
+      },
+      "policyChecksum": "b97a7cd75afc4051e8291316f979b73c70d25c8d74f7f9f4db1945fdfaeb8c65"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-AdKs8c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:cde41c1a-7c85-5471-bd14-4ba94f0f11b2:AcAh",
+    "status": "approved",
+    "questionFingerprint": "83246a49d72b3aca8c751a2ef6f7e2d4b0143780fd7e768403c5caaa8b220112",
+    "solutionFingerprint": "9db3469c14650bf26b2f2466eeacbf1c18987caac5621bdd6cae8b1d7b84c18c",
+    "sourceFingerprint": "330dd4bce2681ff81f6da3e85534ad444b6caaf4d1eecd4c714cc72314f9ab7b",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.479Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-AdKs8c-v1",
+      "rationale": "Top set splits between three-quarter and quarter pot, both above 20%. Half pot is unused despite higher measured EV than quarter pot. The frequency prompt makes that distinction material.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "7067c5800e7a45b75e2a85230d72ce251af525e16d1316dfbb14b0c5eda89531",
+      "recordedStateFingerprint": "1c667bd5475a2dda71e3cc1bcc12f8fe30f0d82c5b7c1338cb8a2eaa76493df2",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.3348333333333333,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999898315068618,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ad Ks 8c (6 BB pot): the Big Blind checks. You hold Ac Ah (AA). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 433.1560999727808,
+        "oopCompatibleAfterCheck": 433.1516954279505
+      },
+      "policyChecksum": "7f46e8bf8665c8a82d0c3581a5044ccf6d2e9c753c8626a5c9fee83c15546d6d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-AsKd5c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:b7916857-7e01-57a7-bb6a-eaf806d1ab2c:QcQs",
+    "status": "approved",
+    "questionFingerprint": "2c750617c57bf469fabbca3a2f9c2223c1310dfa9d0ebe3d4cc3fedca359bf59",
+    "solutionFingerprint": "23d9303eae136607aed7d2bb9b50b714ed2ada82f5bb7fe4e705029626ab0475",
+    "sourceFingerprint": "fde93cd39c42680c054e45ceb7511456a2df115c5339431826945caf1745b80d",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.479Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-AsKd5c-v1",
+      "rationale": "With two overcards on the board against pocket queens, Check accounts for the full strategy. Check returns 2.96 BB, with each bet returning less in the recorded tree.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "5181bf4eba407a0fb1e77b3391cab32daadac08435e1965e7bc7b0e178b33523",
+      "recordedStateFingerprint": "a0cb77b466794915dec22c2627f615223b42581f985e6209915b2dcd147bf4b5",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.36533333333333334,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9980621335716101,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop As Kd 5c (6 BB pot): the Big Blind checks. You hold Qc Qs (QQ). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 467.05179959954694,
+        "oopCompatibleAfterCheck": 466.1467155967839
+      },
+      "policyChecksum": "b578cb0391759e86ef27550ea787e54a57eace7eccb110fc4840b30aae418df1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-AcQd6s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:3d45916a-3985-52d6-ba45-84572ca923a4:AdAh",
+    "status": "approved",
+    "questionFingerprint": "8cd84fb2ab9be3f7e1a21f3d3d981306e2efbcc1000031d8f0cfd3e5564044e6",
+    "solutionFingerprint": "6dedf166c2e36b70937b7f6a650160361a2d21f9e93b7c5d7ee8e27219a0f344",
+    "sourceFingerprint": "93dea62eeb0ab70881680d9b14615cf7e910940cac86b781defd359daba163db",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.481Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-AcQd6s-v1",
+      "rationale": "Top set most often bets quarter pot. The 8.96% half-pot alternative also counts despite being below the 20% best band. Neither Check nor the largest bet reaches 5%.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "023f58d9188786c5f1f1535f74a785cc7187fed5df99cc5b883a5751b03d5fc4",
+      "recordedStateFingerprint": "1562dc92371d419281a925a71c8e577f94f353b52f6a2fd319813ae968afb6a9",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4948333333333333,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999557777947429,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ac Qd 6s (6 BB pot): the Big Blind checks. You hold Ad Ah (AA). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 445.41399996960536,
+        "oopCompatibleAfterCheck": 445.3943027802743
+      },
+      "policyChecksum": "60078701c0a08a13cab32956f4642bdb0e07eb65820a2d81c78d6749eace2e54"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Ah8c3s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:37cd7e26-1ea7-50ae-9a07-fa614f495dfc:Ks7h",
+    "status": "approved",
+    "questionFingerprint": "ab1675e8e6e8e9cdb79d4fcf8866170a0fcf1e274cee2eaa8d155954164c9694",
+    "solutionFingerprint": "27afbdd99fb5973cacac5b11e59a92b4302622e1654e3fa233aa6bd261ee895c",
+    "sourceFingerprint": "010d2fce05b086a118dff3ab1c4b06bc31446030b45e577488f967ca5d6ce1a0",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.481Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Ah8c3s-v1",
+      "rationale": "King-seven offsuit is unpaired. The quarter-pot bet is the only action used and has the highest measured EV. The other two sizes and Check all miss credit.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "4049c1756b99e023c812ceaee27f0f27ec8e6995d7ee5075967aa86860f879e7",
+      "recordedStateFingerprint": "42c8ba8bf8a32ee6a3583229f8afbc2bfc575dc0706abfd2e5a0715fac8f6a0d",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.41733333333333333,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998032188481104,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, SB folds, the Big Blind calls. Flop Ah 8c 3s (6 BB pot): the Big Blind checks. You hold 7h Ks (K7o). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.34779998660087585,
+        "oopCompatibleOnBoard": 469.6053999667056,
+        "oopCompatibleAfterCheck": 469.5129904751666
+      },
+      "policyChecksum": "aaaccbf49917c0de2a1f9b9386dc247efb9b104a53a65bfec371d891235d81bb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-KsJh9s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:701ee680-809f-57cc-8faa-89593087d758:Ah9h",
+    "status": "approved",
+    "questionFingerprint": "9ed8a655665d92528592907c82d5321dc50507b7c548da7321d81958f33ce5fc",
+    "solutionFingerprint": "6ff28f61c70c445c256599f0b050af6f6c20dd12da327fe30b48890b9a6c7bf6",
+    "sourceFingerprint": "28981463fcf2035668d8fb462288647749d2cacecd1ef29bc095c95b0dacb7b4",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.482Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-KsJh9s-v1",
+      "rationale": "Bottom pair checks about 58% and bets quarter pot about 42%. Both are in the best band. The smaller bet has slightly higher measured EV even though Check is more frequent. Neither larger bet receives credit.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "0052be4f5cb73be7d7b6f7b077210e23ae31c5fad227946885445e0e63b69707",
+      "recordedStateFingerprint": "ad75562db9e8c95cc9104c80ddca9e1a59a5c4b4859151137f1d51b0648f1f38",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4250769230769231,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9905867212910452,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Ks Jh 9s (6.5 BB pot): the Big Blind checks. You hold 9h Ah (A9s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 331.4165005106479,
+        "oopCompatibleAfterCheck": 328.2967846225947
+      },
+      "policyChecksum": "9e9dfe5a5af25fe1061a64d1eb73cbaff994bdb441e822a4f9187b04689b1e70"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-QhTh8s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:140e2fd8-8611-5680-9d8c-4b8b74c431ca:Ac8c",
+    "status": "approved",
+    "questionFingerprint": "b2b3aa78317f259e699b8453f1e3145a640cf3e6896c94a333951e90292e0e5b",
+    "solutionFingerprint": "5e57dfaa906e581241623ce3816ef09d94ae35d7254991c2854286f269a5d86d",
+    "sourceFingerprint": "6b3bfa7939f492d9c3236428c38defbd5cb4b5b38ec12c799d533bff3f88c7ba",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.483Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-QhTh8s-v1",
+      "rationale": "Bottom pair checks at full frequency. The 2.83 BB check EV exceeds each of the three bet EVs. Only Check meets the prompt.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "8782bf362a1ee809559054f86d0d1bfa18d5744807b753abc4d02fd34bb8c11d",
+      "recordedStateFingerprint": "79ad032a638f63e6e477a556dadb151dfa988cc015ba5f9dbfa604a58bec5417",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.372,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998397186651391,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qh Th 8s (6.5 BB pot): the Big Blind checks. You hold 8c Ac (A8s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 331.9021004680544,
+        "oopCompatibleAfterCheck": 331.84890275634825
+      },
+      "policyChecksum": "9d11d7ff697e51febacb85dd8954a70ee1efaf1d9eed9cdde2a0d920ca94fd87"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-KdQd9s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:1b2e043d-0991-5985-911a-7e80c4492406:AdQs",
+    "status": "approved",
+    "questionFingerprint": "1e5ef45aa73691550370b1c91081d0f5fb7e917b990179738cc8457455a877bc",
+    "solutionFingerprint": "08a2c084632365a306a658f7bd1d0951a655e91bcb34de5d0d96c71e262fc7e9",
+    "sourceFingerprint": "b8bfc9e2b9705a7bd903f7bc40d99385b6381824dce16bcc5e67df0dbd513679",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.483Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-KdQd9s-v1",
+      "rationale": "Middle pair with the ace of diamonds. Quarter pot and Check are close to even in frequency. Half pot appears at 3.84%, below the credit threshold although its displayed EV matches quarter pot. Three-quarter pot is unused.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "da1524b56c0ff97d37b0d31761a18b87d74a2b31303d47febe8837a0c2eecd56",
+      "recordedStateFingerprint": "cc9e472c68968fbff96debc030d18c3aaa35e5f15040149ff5aa6440586b65fa",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4904615384615385,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9971053482536282,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kd Qd 9s (6.5 BB pot): the Big Blind checks. You hold Qs Ad (AQo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 325.7885007672012,
+        "oopCompatibleAfterCheck": 324.84545651450753
+      },
+      "policyChecksum": "57e41ad79f4f4fd612eec4aa82b055254658d6126fadad6aa8ec666dd54bda6d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-QcJs8s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:0e0ff8e3-548f-5e23-9526-d35926271ac4:7d7h",
+    "status": "approved",
+    "questionFingerprint": "092a6ccc7d82043a456d1ca698725e72fb9f23a1918291aa7068723bca3edc9b",
+    "solutionFingerprint": "02d7deaa676aa6e3260191485cfcd9015023520bfd02e4073b6298fc8a405de6",
+    "sourceFingerprint": "78c95d3166bec316f1ffedeb063ff5a8cf09dd6bd6c3413fa46aa2e3077408c1",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.484Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-QcJs8s-v1",
+      "rationale": "Pocket sevens are below all three board ranks. Check takes the full frequency and leads by 0.08 BB over the smallest bet. No bet earns credit.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "81630e9beb606ec42a8ea6722cff15c4691a392f1c0806960d1ab13b57708073",
+      "recordedStateFingerprint": "499beb7928577ce5c5143893bbdd63c1fa37ee3195f4c93748ae3399d329977c",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.43123076923076925,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9813370881835195,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qc Js 8s (6.5 BB pot): the Big Blind checks. You hold 7d 7h (77). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 348.44920079782605,
+        "oopCompatibleAfterCheck": 341.9461240908131
+      },
+      "policyChecksum": "a7dda89911b370c13cd9b615094513767ac8b242d998eeeb7acb79f2aec0a0b0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-KhQdJh-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:5ed946fb-f0cb-5893-be03-ae14842dbf5c:Tc9c",
+    "status": "approved",
+    "questionFingerprint": "6d5a07e9fb249426cfc562fc65e966b5e20ccb1bc0728faaff8902ce609e9240",
+    "solutionFingerprint": "f39fb5879df321e8e9fc64b415bfc11cda0747c9fa2c4bde70ef0a5c3c27e29c",
+    "sourceFingerprint": "1ea3817c7519f2c5ac37fec4eea120d5050d44abb2b5eeea157f722e1821b574",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.485Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-KhQdJh-v1",
+      "rationale": "Ten-nine makes a king-high straight. Quarter pot and Check both clear 20%. The unused half-pot bet has marginally higher EV than Check but is outside the recorded mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "add8660234911120078f4cef6cab05d4d244b6a70cc1414f6ed4c40f9c10c70f",
+      "recordedStateFingerprint": "003cfe8a03a27adb1546573c4f0862633760dc5144ad9fbeecbd8676e72dee10",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.42107692307692307,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999815692640757,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kh Qd Jh (6.5 BB pot): the Big Blind checks. You hold 9c Tc (T9s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 339.0659008938819,
+        "oopCompatibleAfterCheck": 339.0596516598016
+      },
+      "policyChecksum": "4cb59eb3ff422663cd69066093ec9b8dc5a22621a0f6b117b3d2586243362268"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-KcQcTs-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:46457938-3f74-5ee1-886b-2539273a9a10:8d7d",
+    "status": "approved",
+    "questionFingerprint": "586f6b23e340042fa700a7cbd2b2afc0bf17887703212c6d7595d9d043effba4",
+    "solutionFingerprint": "d491d14f191c604b503cc56d4786b8e9d5a10bcdd158c7ffd13f17d88e633fbe",
+    "sourceFingerprint": "49d2e446fd1f59fcf06e1042f3bab0785219b7058a17041f91357aca8ed23fae",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.486Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-KcQcTs-v1",
+      "rationale": "Eight-seven of diamonds has neither a pair nor a direct flush draw. Only quarter pot is used. The tiny EV differences do not establish a large penalty for the other actions.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "079e65627c73f9eb2e6bb22c43ff5d5ce8c70dbd81f5dab14967ba14e11b37e7",
+      "recordedStateFingerprint": "a646d05c888c4edbf73fbd6e78c5a1537ea6321ae10481dc1d29df265253146f",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.33015384615384613,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999167092586663,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kc Qc Ts (6.5 BB pot): the Big Blind checks. You hold 7d 8d (87s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 343.9946007747203,
+        "oopCompatibleAfterCheck": 343.965949209407
+      },
+      "policyChecksum": "aaa457925a026fe33dbb944037cf2704c9767b07f12a003bd5131a26de30a3e7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-QcTc9s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:2ca909b6-e9d1-5c89-877b-bcf09044fc1c:AsTs",
+    "status": "approved",
+    "questionFingerprint": "48068cef21e831ff54b5233e134704d73e8e99888b539b276a99df53e317a1a6",
+    "solutionFingerprint": "aa59d5a2c9ed139c8ccf82514603085f9fc04bad850222d2c3e32b51a27d2b25",
+    "sourceFingerprint": "caf1a312bb9d484bbf17170e9093a1ae18973c23a2194b8d0c4f50eaf679e091",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.486Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-QcTc9s-v1",
+      "rationale": "Middle pair with an ace kicker uses quarter pot about 89.48% and Check about 10.52%. Both qualify. Half pot shares the displayed top EV but is unused, and three-quarter pot is also unused.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "3c75b904c7f30c7bf845903bd3172b9920f9d258fedc6d0ca51b35ad3ad9f5a5",
+      "recordedStateFingerprint": "b4575e4ac2b5e6c1f73b859107d894b7229494179c85adf097ba98ab2aa8d3d7",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.44523076923076926,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9981486186344463,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qc Tc 9s (6.5 BB pot): the Big Blind checks. You hold Ts As (ATs). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 324.2396005038172,
+        "oopCompatibleAfterCheck": 323.63930934946984
+      },
+      "policyChecksum": "9a8cea95b34b162b85ff25c9e85b9ce463368691a527ff11fa0e82f3046f891e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Kh7c7d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:ba19e271-c2cc-5445-a8f3-711bcb4135a7:AsJd",
+    "status": "approved",
+    "questionFingerprint": "7f2d61455d6dcb51de997e795a362dbf001240f4a74b6c83ff17bdd4a42e3f9a",
+    "solutionFingerprint": "8ec889e26d60afb3fbcbed906bcce3c7d6a499058178e7996da6c2897d1de14a",
+    "sourceFingerprint": "5f7dd140f9c2ef00e182ccfe7d646239a7c0a20305264e22a190bab2e3eb2dc4",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.487Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Kh7c7d-v1",
+      "rationale": "Ace-jack mixes Check and quarter pot above 20%. The two larger bets each miss the 5% cutoff despite similar EVs. The highest frequency is Check at 55.63%.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "35b8cb548dcb846eb07648754cf5980ce2478b9dd0a098924cd3ccd87293fa23",
+      "recordedStateFingerprint": "804bac9f1378fc4d4e0c4303d5ae65db448c1fc8552677f26808ce601af45cde",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.45632352941176474,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997162780377447,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kh 7c 7d (6.8 BB pot): the Big Blind checks. You hold Jd As (AJo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 236.39699961896986,
+        "oopCompatibleAfterCheck": 236.32992859836668
+      },
+      "policyChecksum": "e58a1f3c7a62cb1191d65a0c34e40abc695f6ab5db8ddff7b27ad0c4cbb64026"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Qh4d4c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:22b75d3b-ccbf-5714-ac38-a3db4b417849:4h4s",
+    "status": "approved",
+    "questionFingerprint": "4d86f4b933edefc81fdfb27cee3f98d59dbfbf6bc33a9653de38712df7433009",
+    "solutionFingerprint": "7ddeb98df3997811a057d517e008f8e5dadf5900a29951fab0c5c47845c54982",
+    "sourceFingerprint": "e0f4ca0b398e08f5392e00e693510b506a4e27969ac226653de4f6521d8039cb",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.488Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Qh4d4c-v1",
+      "rationale": "Four of a kind mixes all three bet sizes above 20%. Half pot is most frequent, while the largest bet has the highest measured EV. Check is never used.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "85467a3bd4f99e525b1a01f39a63f1e2fcc3bd09517a9b940ce9fe68c3be7ed1",
+      "recordedStateFingerprint": "fdb95bf726eed281f7099953537e146d386fbd2e02aa4376f3b9537940a0f9a7",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4588235294117647,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997302780810982,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qh 4d 4c (6.8 BB pot): the Big Blind checks. You hold 4h 4s (44). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.7335000038146973,
+        "oopCompatibleOnBoard": 273.48529974743724,
+        "oopCompatibleAfterCheck": 273.4115347675979
+      },
+      "policyChecksum": "3ce2483132224392ce43fca929a893a901d8e4b82da7ab7fbdb7841305bb1cf2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-QsQd6h-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:34ebc029-f814-5a81-ad7e-5f7caa579cd1:Ac2c",
+    "status": "approved",
+    "questionFingerprint": "d3f34b91d9217a9b6905b55a400064435f7fd3f9f9909cb5729426b26e933074",
+    "solutionFingerprint": "f45f43b5c3a092319e7278de33129fa3a8edcdd0ff307405d2f171d044365a72",
+    "sourceFingerprint": "1d7eef817ec1b4af828251739927508871d5ebeef6202032ae9bfd948f4e61e5",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.489Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-QsQd6h-v1",
+      "rationale": "Ace-deuce plays the board pair with an ace kicker. Quarter pot is used exclusively and returns 2.07 BB versus 2.02 for the next best measured size, half pot.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "e46a4229b6b212f6b171fdd6a9fb3408878a1cc421222663e6552e2cbf3ca611",
+      "recordedStateFingerprint": "82941951f1d5dd38a5c05d5619eaeb653690fe2f695762502d217010964b4804",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4158823529411765,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9996811705510132,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qs Qd 6h (6.8 BB pot): the Big Blind checks. You hold 2c Ac (A2s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.9302999973297119,
+        "oopCompatibleOnBoard": 246.10069953743368,
+        "oopCompatibleAfterCheck": 246.0222353870049
+      },
+      "policyChecksum": "232fc1fd5af37e4c486b5327d23cc89485428c6db10ac0689a9b8cb067c00816"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-KsKh3d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:a419ad44-d394-5d92-b849-b551d8d0ff48:KcKd",
+    "status": "approved",
+    "questionFingerprint": "9fd68528635052cd1caa73492967735af0af2f45aee082ff83f3a9a2ec5f9524",
+    "solutionFingerprint": "bc2ae6dff2ad724643a012bd973d6e1f3b09373fde9b5d3b95d334ab403da569",
+    "sourceFingerprint": "c3da91e8fc820b61b0bf3a871e2e6d0378acb6294e14ff0a98d09989f7720722",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.489Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-KsKh3d-v1",
+      "rationale": "Four kings use quarter pot at full frequency for 14.58 BB. Half pot at 14.20 BB is closest by EV, followed by Check then three-quarter pot. None of these alternatives reaches 5%.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "d9c6ec02d1e85b0f1a185d72ee0b7555904dd9d45317275e34808bf4ff2c4eda",
+      "recordedStateFingerprint": "2b4ef59659472ed1fd9effc340c98658ed3b33ef667cd3aa1475233683a1a1ab",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4133823529411765,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998187386314179,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Ks Kh 3d (6.8 BB pot): the Big Blind checks. You hold Kc Kd (KK). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 237.0757996737957,
+        "oopCompatibleAfterCheck": 237.03282698988914
+      },
+      "policyChecksum": "4b94304aca3dda5d427b39d857a7db730e71bee8a1875681397899fc0b5debd4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-QdQh3c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:232137a9-1759-57bf-87aa-18acc67453af:AhTh",
+    "status": "approved",
+    "questionFingerprint": "d582909d57314069c90396ba7873a81e7b72727b34e6e2239c9083f0c95f2e7c",
+    "solutionFingerprint": "122aa5f54d2051568eda0707ebdac39b70bb5ad6e09cc97185a259e50c78c8e4",
+    "sourceFingerprint": "bdd7c6cf107d0a4873e48ef0763ecb02400c0ef9e8dc8fa6d1c6a112243964c8",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.490Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-QdQh3c-v1",
+      "rationale": "Ace-ten of hearts checks about 53% and bets quarter pot about 47%. Both earn credit. Half pot has matching displayed EV but is unused, as is the largest size.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "7adb300788b6c983f896b416370d764aa8411d8ed17a22a2215f24f81e664a86",
+      "recordedStateFingerprint": "0fe9303e83eda2845e664bd52c16aef02716e2e6eee73f8053adc359137158c5",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.42676470588235293,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9992345159831251,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qd Qh 3c (6.8 BB pot): the Big Blind checks. You hold Th Ah (ATs). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 237.96309954021126,
+        "oopCompatibleAfterCheck": 237.78094259090722
+      },
+      "policyChecksum": "c2bfec0fc7ff09893a4e653db2e9f4188f13bae934fd0afe1be12e78f23204c8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-KcKs7d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:e48f80e7-7771-5aac-986a-b0862c28d2b2:Ah7h",
+    "status": "approved",
+    "questionFingerprint": "246c88f44cb989ec8e5b6b3bea2a17a5e7eb24236160c631656337406ae0bd16",
+    "solutionFingerprint": "99f5f40f03e2b39a6efe83a82aef6104a69180f918437b13c86efbc03e8c2e34",
+    "sourceFingerprint": "6f45d412fc861e424c3b7dc745b731439ac81f4d3408be6de1eb5f9e8edb0e2e",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.491Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-KcKs7d-v1",
+      "rationale": "A7s makes kings and sevens with an ace kicker. Quarter and half pot both qualify at 72.64% and 27.36%. Three-quarter pot has higher measured EV than half pot but is unused, as is Check.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "b542019316492eb174b44f5a7542d5516a8476aada5273b3beab47461c1b5fc8",
+      "recordedStateFingerprint": "be567464a4fd5227506623695737c877a13d3d72a85750a011479215dd6885ba",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.43529411764705883,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.998367880764917,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Kc Ks 7d (6.8 BB pot): the Big Blind checks. You hold 7h Ah (A7s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.8256999850273132,
+        "oopCompatibleOnBoard": 236.01419961545616,
+        "oopCompatibleAfterCheck": 235.62899630051106
+      },
+      "policyChecksum": "430b84b804f48cccac423a3692259b65660bb0d9ec2073f40164036f738a2cee"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Qs5h5c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:29a2a126-d8c5-584c-ae3f-f97cc3e8d228:QcQd",
+    "status": "approved",
+    "questionFingerprint": "80fcd31329cfd95b3e52d02351fa57ad5137f292216fd304ac908df9a4488619",
+    "solutionFingerprint": "26a6eda7815f0cd4de20b49eb3566667419bd391071ab01ece3138a9d0df3a19",
+    "sourceFingerprint": "afd52b1dfd31abc5b197493b73998889eac78ce967a8fabcf9ac481def8ade50",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.491Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Qs5h5c-v1",
+      "rationale": "Queens full of fives uses quarter pot about 99.23%. The half-pot bet has 0.01 BB higher displayed EV but below 1% frequency. Only the smaller bet earns frequency credit.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "dfd9ccd9b25acb8c5cc2062a891298200e23d657cae2c2d4cf9d13211808d29b",
+      "recordedStateFingerprint": "d10247af36b183960ce6f7df38a196f0d6ba5e17fff77861f226666ac5f564a3",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4661764705882353,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997857028144528,
+      "pathReview": "You raise to 3.15 BB from under the gun, HJ folds, CO folds, BTN folds, SB folds, the Big Blind calls. Flop Qs 5h 5c (6.8 BB pot): the Big Blind checks. You hold Qc Qd (QQ). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 245.92759961262345,
+        "oopCompatibleAfterCheck": 245.87489802017808
+      },
+      "policyChecksum": "42101804d90af91ea5092e475a390e78c522b9d4114e8cdb6ea325900ba40b07"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-8c6c4h-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:b55a4aef-5263-524f-bd7d-d770ff74936b:7c5c",
+    "status": "approved",
+    "questionFingerprint": "e5d5e1d1dc9a016e3b60c0eae6dc127dc0122d18b5e7fbb029e6950335de70ff",
+    "solutionFingerprint": "a97afe92824cc4828a2097e938cd26a27dd8de2bd6994908d0b4599812a0da68",
+    "sourceFingerprint": "bc3e84b8e320d479b854c25bdf4f92228a164c9e5970a25cc05c56e7d21bcf2e",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.492Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-8c6c4h-v1",
+      "rationale": "Seven-five of clubs makes an eight-high straight with a flush draw. Quarter pot is most frequent and half pot also earns credit at 9.50%. Three-quarter pot is unused despite a higher EV than half pot. Check trails the bet sizes.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "beaae49a7ac2dac1a2027e136c56c62dbecaae1f9ee9aecab1654f29af1eedf2",
+      "recordedStateFingerprint": "2c2daf7463f8d81725d39714be998a6479ddb82d0b8df186956b4c9dd1b68715",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.37538461538461537,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9743334308820295,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8c 6c 4h (6.5 BB pot): the Small Blind checks. You hold 5c 7c (75s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 54.61669999919832,
+        "oopCompatibleAfterCheck": 53.21487669367343
+      },
+      "policyChecksum": "f257805792e46666f927124df3bf4bbbc305eda362cc30ac7e659c179c41e79b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-7h6d5d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:2d2a80e1-1111-5ad6-bb88-2d6385784d14:AdKc",
+    "status": "approved",
+    "questionFingerprint": "47530c9e6f8b3b2d41dc811c16f92bf98a2aaa5d9069ecb45dc7199b33a456ff",
+    "solutionFingerprint": "88be6a7299c3901eaceb511c4ffa204ea47ee28052037597ecdb6c8a02403549",
+    "sourceFingerprint": "d3e06d4a19413e9133e364b6379e9cbc1dc3dda6f5c0c6adcc3170e66a402d57",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.492Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-7h6d5d-v1",
+      "rationale": "Ace-king has two overcards and the ace of diamonds. The solver uses quarter pot exclusively. Check shows the same rounded EV but is not part of the mix. Both larger bets miss the frequency target.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "93c50e9fbf95c4b366386c71e19be55dfc6c0aab013850e271c9c5ea86152611",
+      "recordedStateFingerprint": "156ccacb507778ca8d8f50c92512c8b2ffcf12af31111347c86132e5526a16b9",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.3998461538461539,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998085007761426,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 7h 6d 5d (6.5 BB pot): the Small Blind checks. You hold Kc Ad (AKo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 49.17870003031567,
+        "oopCompatibleAfterCheck": 49.169282347429544
+      },
+      "policyChecksum": "fa1cc593008135b19554907f2abd817f954fb3c5ba550ffa1584056c373de3f7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-8h7s5h-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:8a1d1d81-6c53-5bb5-87ce-b909677e40a7:AcQs",
+    "status": "approved",
+    "questionFingerprint": "0520a19a47ded9e99461535a10d520e33aa2a570cf4c3103979a557d43b2c3d7",
+    "solutionFingerprint": "368987eaa6bfab90bcf7c854e880185029284df1af833500a383df352e90b1a0",
+    "sourceFingerprint": "7ab151765d0a42f129943a204c5708a1ace2f187788fb2eb51ae6178b55caad2",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.493Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-8h7s5h-v1",
+      "rationale": "Ace-queen without a heart checks about 84.24% and bets quarter pot about 15.76%. Both show 3.16 BB and both qualify, while neither larger bet qualifies.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "1e3f6d15a3930f97481da5dae2e222576f7ed3b3994c1d970d7c50f33deb0e13",
+      "recordedStateFingerprint": "2e23fefe3214b2786a098c0ff48334d08ba44401cf5c50d283f9403aa15c1cf5",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.46661538461538465,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9841286744806744,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8h 7s 5h (6.5 BB pot): the Small Blind checks. You hold Qs Ac (AQo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 45.94579999381676,
+        "oopCompatibleAfterCheck": 45.21657924586907
+      },
+      "policyChecksum": "89c32a0209ce04c05c41928a21a3aa5cbf45b2a3ce4fa87b52d9fb1f8490fbe5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-7d5s3s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:48461580-e1db-5ff1-916b-7e72b123b0a8:KcQc",
+    "status": "approved",
+    "questionFingerprint": "f1edd3c51ebd897776ed7745501f01f77149af8390c729c59f6ba77141637009",
+    "solutionFingerprint": "9a38b9f6f29b1bfb2fca8c4c9e3605c03c98be85cafb947dd003bb969cb42b0a",
+    "sourceFingerprint": "8b5eb250d094c28d6e5f738f0a06c7c2b765cfcc42557e341067a25022b5e117",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.493Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-7d5s3s-v1",
+      "rationale": "King-queen of clubs has two overcards and no spade. Check takes the entire strategy at 2.05 BB. The best bet by EV is quarter pot at 1.87 BB, with both larger bets lower still.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "42117b6282d556ef823cfeb0847a17445c41e68841945318563c762bc29d77b0",
+      "recordedStateFingerprint": "01ec526235d97383397364dfc84a12cbe48ea8233f0d9c5d7feae0ebd82ff2d6",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.38123076923076926,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.999940460897151,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 7d 5s 3s (6.5 BB pot): the Small Blind checks. You hold Qc Kc (KQs). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 47.83510000491515,
+        "oopCompatibleAfterCheck": 47.83225194597617
+      },
+      "policyChecksum": "ba71c28b113bdf06b1e44bde22e554439986880aa7421f890d720ec9bc2fd617"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-8s7c4c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:dedeaa84-657a-56e2-ad19-cf3a6c990e76:AcKs",
+    "status": "approved",
+    "questionFingerprint": "517e74914df9b3fac188a04fba6da2c8c8b1677030e5b3f1e5ff61d462bebcce",
+    "solutionFingerprint": "a8df1ae3f418456fb49d3cfb08e29aa3231fc7f6bbf49d920776791bc0fc8761",
+    "sourceFingerprint": "06dce7ddd222a3be0bfa7fe1a946833de08934f7af9bcebec3e43375e9fd3282",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.494Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-8s7c4c-v1",
+      "rationale": "Ace-king with the ace of clubs mixes quarter pot at 65.32% with check at 34.68%. Both return 4.22 BB to displayed precision. Neither larger sizing is used.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "e7e4601c1360573bc18443af7c7d93344248edebc7766814cf2a3267d6b8e358",
+      "recordedStateFingerprint": "b2f294283b27d412fb20291ea848c8b836089bd7338976cb8421fbe1b3c2355a",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4246153846153846,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9210962054455891,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8s 7c 4c (6.5 BB pot): the Small Blind checks. You hold Ks Ac (AKo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 46.59960000263527,
+        "oopCompatibleAfterCheck": 42.92271473770961
+      },
+      "policyChecksum": "944d70f0898e3273d85df6a5fc0181735302f5045d988102eba97ac3c276eee0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-7c6c4d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:0f7f39df-6e74-5fe7-b034-dea72421a37a:5c3c",
+    "status": "approved",
+    "questionFingerprint": "be4ac1a1fe1a2b47fc7560ce88da82791f6c2c5c5fb9b68cd64deaa7602d1ac2",
+    "solutionFingerprint": "f495606e75298eaa224bd6ca3b42ea4505e337a83d4500b93943c4eec542f359",
+    "sourceFingerprint": "f74e4a17ba0e1db1a47016ed1ae26da834e4606b2201edd1216ce6902039a98e",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.494Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-7c6c4d-v1",
+      "rationale": "Five-three of clubs flops a seven-high straight and a straight flush draw. Half pot dominates at 99.90%. Quarter pot has a slightly higher EV estimate but misses the frequency cutoff, and neither check nor three-quarter pot qualifies.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "9dd3a112b07c9611677c58c7ad826fc833a3511ab2506c499785fc210d1fd958",
+      "recordedStateFingerprint": "96e16d65c0c5cbc766f7f8a5789a111bfc4466bd2f9930f2ef874adfffd6f0c2",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.28415384615384615,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9998163318668543,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 7c 6c 4d (6.5 BB pot): the Small Blind checks. You hold 3c 5c (53s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 0.5602999925613403,
+        "oopCompatibleOnBoard": 56.97450000606477,
+        "oopCompatibleAfterCheck": 56.96403560601175
+      },
+      "policyChecksum": "257def6c9b7499f7b353a9b6567155838a29e5216cb96760e08590085c6781fb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-8c6d5d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:5fb2656c-6b0f-5eb7-82f5-117e38f84184:AcKd",
+    "status": "approved",
+    "questionFingerprint": "7bed18c8d886a0451cfba6405553d429e3c4de9fdd8f2b4a8cd0c51326260212",
+    "solutionFingerprint": "dca4cac6b20e13b9e5069c9619352e992ced376e4e981a71f36cba8844941a18",
+    "sourceFingerprint": "9f14ab11e512b70b2bf5470f6bde965f569624c48563efb5a4102a0734373b34",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.495Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-8c6d5d-v1",
+      "rationale": "With the king of diamonds and ace of clubs, checking at 74.05% and betting quarter pot at 25.95% both qualify at 4.00 BB. The two larger sizes have lower EV and no weight.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "249baca281d12305dc90a3584e4146a061f275924c445739764426a811d6ed77",
+      "recordedStateFingerprint": "c4791ff798c798f49f507420edcd8d9f2ba5a2c595e3fb28f83a069464a42d87",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.22446153846153846,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9996882434109039,
+      "pathReview": "UTG folds, HJ folds, CO folds, You raise to 2.75 BB from the Button, the Small Blind calls, BB folds. Flop 8c 6d 5d (6.5 BB pot): the Small Blind checks. You hold Kd Ac (AKo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 46.65209999727085,
+        "oopCompatibleAfterCheck": 46.63755589770153
+      },
+      "policyChecksum": "0c25be9fcd70a57c7b398271d3dbbb535f1755203bb3ead392ce147ad1a275ca"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Jh7h4h-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:161a5600-e2f5-577d-b218-8e6e0756a817:AcQc",
+    "status": "approved",
+    "questionFingerprint": "766c49d45b1c4e307a8124b2ce3bc563cddfb78e0dd7b0af35f8cb5084d1e007",
+    "solutionFingerprint": "764b23b062ac4ab243016c5da88b85085eb3c81168a9c6be049572064f31378a",
+    "sourceFingerprint": "619f4c96bf903facb3d22fa6cf2eb0099fe7916660bf69ec1e111eb5acfbeae9",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.495Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Jh7h4h-v1",
+      "rationale": "Ace-queen of clubs has no heart on a three-heart board. Only check appears at this node. Its 1.14 BB exceeds quarter pot at 1.11 BB and the two larger bets tied at 1.09 BB.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "cb576a3a08a1e793e779b720ed9c82c8982826eb63ab69907fc67f920ec57097",
+      "recordedStateFingerprint": "71aab1e41ba4debc1c0c93181c8b6998059eda538ebe7e94444d4b9af58490a6",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.48771428571428577,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 1,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Jh 7h 4h (7 BB pot): the Small Blind checks. You hold Qc Ac (AQs). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 18.05799980275333,
+        "oopCompatibleAfterCheck": 18.05799980275333
+      },
+      "policyChecksum": "2164049f7bda1306f9a9019d25617de8155252dde989e9827249041f5729e5aa"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Ts6s3s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:d56d3ef4-61dd-5d28-b1ff-415feef95290:9c9s",
+    "status": "approved",
+    "questionFingerprint": "16a0a83a46635ed43c77f3b39c874c7de52bdc889e2ff185f0810c7e59662b2f",
+    "solutionFingerprint": "67c91ddce953fcd9822273bfff8b80236f0fd3e56c62d84efd57c68e58bd3fa1",
+    "sourceFingerprint": "6f5b2ba6c010800a12d56afd66b64e3af4074ee088c9c75c292de58b733fb3ca",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.496Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Ts6s3s-v1",
+      "rationale": "Pocket nines with the nine of spades use quarter pot most often at 60.71%. Check also qualifies at 39.29% and has marginally higher displayed EV. Neither larger bet reaches the threshold.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "374f0bbadf7ac52d73dcec7ba5372eed3dfebd43893f12a740b0352b2e166cb3",
+      "recordedStateFingerprint": "50c30464ebed6cd331521d903a9967e2c0e2bef5f5c427b386db44eae3e4e73d",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.48542857142857143,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9999665139184645,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Ts 6s 3s (7 BB pot): the Small Blind checks. You hold 9c 9s (99). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 18.495799910277128,
+        "oopCompatibleAfterCheck": 18.495180558413267
+      },
+      "policyChecksum": "4e886a639500fb32e2b31dd48fca504c698503a30386ffa9c9ce17a4bade7e21"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Jc8c2c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:64ec4fa0-f9d1-5655-838e-3afb5c6e1089:9d9h",
+    "status": "approved",
+    "questionFingerprint": "82645f6751744c3da87a5f859723e09eab1b07ef794e326977e62f24de8fc91e",
+    "solutionFingerprint": "d0bea68981157755f57db20e335e5ad0848875e10573375112525fe140687a89",
+    "sourceFingerprint": "091ffbece38113cf66eae091f221a4c7dc97525846f947693f8c453eef51deb6",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.496Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Jc8c2c-v1",
+      "rationale": "Both nines are red on a three-club flop. Check takes the entire frequency at 1.90 BB. Quarter pot is close at 1.88 BB but unused, with both larger sizes lower again.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "08b744638f29ddc8f41c28369a4fbfff740dea15014aeb71792a1ed2297c5186",
+      "recordedStateFingerprint": "25e10eef2bed5e883ae0186a73f08b5367993849e394d30ae72c51fafdbbd94b",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.37200000000000005,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.9997476814312014,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Jc 8c 2c (7 BB pot): the Small Blind checks. You hold 9d 9h (99). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 16.092999890446663,
+        "oopCompatibleAfterCheck": 16.08893932774663
+      },
+      "policyChecksum": "5710d820d8729b111ee431127ad2d0f827e1db626f08a9c973ea1c90fb3742f1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-9h7h3h-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:be4f6b4c-a43e-59a5-b493-208ff980bb80:KdKs",
+    "status": "approved",
+    "questionFingerprint": "f6d23b693eea8349aee9631cc5fba851dec8d1ee0acda13fec95a8f4c5b719fd",
+    "solutionFingerprint": "ae45b9c6a14d90a9b79c555a024573347d68e3795ab1538676d0ec27bbbd7907",
+    "sourceFingerprint": "38cffc1eca053e3e3779a848693bc60cc2478a2a2ebd9a8a3409437b73eab4da",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.497Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-9h7h3h-v1",
+      "rationale": "Kings without a heart check 91.84% and bet quarter pot 8.16%. Each qualifies at 3.91 BB. Neither of the larger sizes appears in the mix.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "bd5e94ffa63dcdd8b5cf0b7f2745bc9ef271bf89f1c603092db3c694cb4b61b9",
+      "recordedStateFingerprint": "774a28c53389d7be85d5d1af52d524f4b6b46927334d31543936e92045c541f7",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4278571428571429,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.46391740404567927,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop 9h 7h 3h (7 BB pot): the Small Blind checks. You hold Kd Ks (KK). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 16.707499895244837,
+        "oopCompatibleAfterCheck": 7.750899979495443
+      },
+      "policyChecksum": "0519e26e4a8685efe936a9cabcc4a0abd5f23b25be1c297e20df3876c00b48ff"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Jd6d4d-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:c0532ccc-939a-5dd7-8de1-b6057f9ea927:Ad7d",
+    "status": "approved",
+    "questionFingerprint": "4bff2f5b1b2e3a3123df8cc486028a862d92527c6cae8aa12143bbb404bbc94c",
+    "solutionFingerprint": "4efdff168e406d9729bc987c8502fbeff974ca3cb35526507107a5a391084784",
+    "sourceFingerprint": "54f0afc4c376c7d760e84cc04c2ca19f975f5c746fa46661893beb1e61bec6ec",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.497Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Jd6d4d-v1",
+      "rationale": "Ace-seven of diamonds makes the nut flush. Three-quarter pot dominates at 97.21% and 19.01 BB. Half pot has positive weight but falls below 5%, while the remaining two options have zero weight.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "df23df0eccc9507cf8ad6e1f4217af66e3c0019f9c4cf80424ef1c42cb009ee3",
+      "recordedStateFingerprint": "982d0839ef400755ce0cf4d3a7dc4ae73091226d3cffdd8b68adeb1290f5a3e8",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.4201428571428571,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 1,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Jd 6d 4d (7 BB pot): the Small Blind checks. You hold 7d Ad (A7s). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 20.89429979585111,
+        "oopCompatibleAfterCheck": 20.89429979585111
+      },
+      "policyChecksum": "3fe99ec8d5dd8f80b205c6468ac61fb4226040ac4aa87c75b82e259f5dddefe5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-Tc7c2c-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:f1d30573-ce56-54cc-9dbd-0af0e3d17997:9c9d",
+    "status": "approved",
+    "questionFingerprint": "cf7fc6f392305ce076ad8bcd9f7053b60128b8b8910073563d952dd5ccd5ebfe",
+    "solutionFingerprint": "bcba891b22475ccf11f39bf1b84da87a7a9cb776b76c6bcbe3a2902c54cf8b1f",
+    "sourceFingerprint": "3eaebf39676528c5eaaf763f754353c2ed306d0a577085a224c7edac799afb86",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.498Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-Tc7c2c-v1",
+      "rationale": "Nines with the nine of clubs split almost evenly between quarter pot and check. Quarter pot is marginally more frequent despite the check returning 0.01 BB more to displayed precision. Both larger sizes miss.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "1d43493d470b8a9b4618a227e8f1996f3a2dccd61337c31f0b370d25e15d3f88",
+      "recordedStateFingerprint": "7ef483def079e12371ff9387a28af7e7f9e392a8ca2e3a30174056e125db704c",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.44114285714285717,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.999969817087897,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop Tc 7c 2c (7 BB pot): the Small Blind checks. You hold 9c 9d (99). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 18.495799910277128,
+        "oopCompatibleAfterCheck": 18.495241653174162
+      },
+      "policyChecksum": "8fe268059ab837da5b1d3cd238e50e42f973d5f1abad62abeda54df247edd5cc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-cbet-9s6s3s-v1",
+    "gameId": "cash-002",
+    "questionId": "pio31:cash-002:1d6c6b7f-a95d-5da6-9809-cf1bff546ad3:AcKh",
+    "status": "approved",
+    "questionFingerprint": "9f1817a48d96e9db2e8836dbd4164bf96478d615ee95f9aa4bf3f63d9ac6cb10",
+    "solutionFingerprint": "b3ef1fe19f06ca661d1e1bebe2c6cd7177ad49ae958009b03659eae0a558d8e3",
+    "sourceFingerprint": "cf4a5f289ac0d10fb856a999a7cfb7db7518832c9bc45f2396c6a7473bc4c129",
+    "reviewer": {
+      "id": "codex-01a26f07",
+      "name": "Codex (AI poker review)"
+    },
+    "reviewedAt": "2026-12-13T13:16:02.499Z",
+    "evidence": {
+      "kind": "solver_tree",
+      "reference": "docs/training/reviews/2026-12-13-flop.json#review-20261213-cbet-9s6s3s-v1",
+      "rationale": "Ace-king without a spade checks exclusively at 2.02 BB. The best bet by EV is quarter pot at 1.93 BB. Larger bets return less and no bet qualifies.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true,
+        "actionHistory": true,
+        "accounting": true,
+        "utilityModel": true
+      },
+      "artifactChecksum": "4df4f23a5d0056395edf88cbbc4a2e1a5e0a75ebad77b182aac45f9b460a5a71",
+      "recordedStateFingerprint": "667b9dd8bf726114e9112202a5ed677e612d523db4d103d812dbad40945cdd98",
+      "node": "r:0:c",
+      "convergence": {
+        "exploitability": 0.446,
+        "maximum": 0.5,
+        "unit": "percent_of_root_pot"
+      },
+      "pathProbability": 0.4488630547861252,
+      "pathReview": "UTG folds, You raise to 3 BB from the Hijack, CO folds, BTN folds, the Small Blind calls, BB folds. Flop 9s 6s 3s (7 BB pot): the Small Blind checks. You hold Kh Ac (AKo). The check gives the opener a continuation-bet decision. Reach conditions on this holding and flop in the authored opening and calling ranges. It uses the compatible checking weight divided by all compatible defending weight.",
+      "reach": {
+        "manifestChecksum": "2ae40229e43812a5759e3ae3bfe15a62b99be231dc583d134a29dc47ddc7a525",
+        "condition": "holding_and_flop",
+        "ipWeight": 1,
+        "oopCompatibleOnBoard": 16.921199886128306,
+        "oopCompatibleAfterCheck": 7.595301471534185
+      },
+      "policyChecksum": "66db8a08e1e106f1a5587370d445cf1d9b796620d0f6cef646dd019f9d8ee142"
     }
   }
 ]),

@@ -245,7 +245,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
   // static import tracing. Every included bank must survive the upload.
   const reviewPackets = [
     '2026-12-09-cooler-cage', '2026-12-13-cooler-cage', '2026-12-13-tilt-control',
-    '2026-12-13-combo-counting', '2026-12-13-autopilot-escape', '2026-12-13-mind-master', '2026-12-13-session-limits',
+    '2026-12-13-combo-counting', '2026-12-13-autopilot-escape', '2026-12-13-mind-master', '2026-12-13-session-limits', '2026-12-13-flop',
   ].map(name => '/docs/training/reviews/' + name + '.json');
   for (const file of reviewPackets) {
     const { packets } = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
