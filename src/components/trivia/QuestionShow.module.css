@@ -1,0 +1,123 @@
+.show {
+    width: 100%;
+    min-width: 0;
+    color: #f2f7ff;
+    font: 700 15px/1.1 var(--sd-type, sans-serif);
+    font-variant-numeric: tabular-nums;
+    margin: 0 auto 10px;
+    container-type: inline-size;
+}
+.scene {
+    height: clamp(112px, 35cqw, 185px);
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    isolation: isolate;
+    border: 5px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+    background: radial-gradient(ellipse at 50% 10%, #0c4ea9, #040d18 69%);
+    overflow: hidden;
+    animation: arrive .32s ease-out;
+}
+.scene::before, .scene::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+}
+.show[data-show='table'] .scene {
+    background: #020914 url('/images/trivia/intro-v1/mtt-wide-640.5cd11d02ec.webp') center 36% / cover;
+}
+.show[data-show='table'] .scene::before {
+    inset: 14% 6% -27%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, #0c4ea9, #0e2236 60%, #040d18 71%);
+    border: 3px solid #86daff;
+    box-shadow: 0 0 0 5px #0a1829, 0 0 0 7px #9aa5b3, inset 0 2px 12px #000;
+}
+.show[data-show='table'] .scene::after {
+    width: 15%;
+    aspect-ratio: 1.5;
+    top: 43%;
+    left: 14%;
+    background: repeating-linear-gradient(0deg,#243951 0 4px,#9ee3ff 4px 6px,#0c4ea9 6px 9px);
+    border-radius: 50% / 25%;
+    box-shadow: inset 5px 0 6px #0a1829, inset -6px 1px 8px #0a1829, 0 5px 7px #040d18;
+    -webkit-box-reflect: right 42cqw;
+}
+.show[data-show='duel'] .scene {
+    background: linear-gradient(0deg,#040d18,transparent 65%), url('/images/trivia/approved-chrome/pvp.webp') center 37% / cover;
+    place-content: end center;
+    padding-bottom: 13px;
+}
+.show[data-show='duel'] .clock { font-size: clamp(30px, 8cqw, 44px); }
+.show[data-show='sprint'] .scene::before {
+    inset: 8% 1%;
+    background: repeating-linear-gradient(0deg,transparent 0 7px,#86daff 8px 12px);
+    clip-path: polygon(0 95%,10% 10%,19% 10%,10% 95%,90% 95%,81% 10%,90% 10%,100% 95%);
+    filter: drop-shadow(0 0 6px #1981ec);
+}
+.caption, .streak {
+    color: #f1f7ff;
+    text-shadow: 0 2px 4px #000, 0 0 8px #000;
+    letter-spacing: .06em;
+    font-size: clamp(14px, 3.5cqw, 19px);
+}
+.streak { position: absolute; right: 8px; top: 5px; padding: 4px; background: #0a1829; border-radius: 5px; font-size: 13px; }
+.clock {
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font: italic 900 clamp(42px, 14cqw, 80px)/1 var(--sd-type, sans-serif);
+    letter-spacing: -.03em;
+    text-shadow: 0 3px 1px #0e2236, 0 0 15px #1981ec;
+}
+.show[data-show='table'] .clock {
+    font-size: clamp(24px, 7cqw, 40px);
+    width: clamp(62px, 19cqw, 106px);
+    aspect-ratio: 1;
+    border: 3px solid #bdd0e2;
+    border-radius: 50%;
+    background: radial-gradient(circle, #0a1829 59%, transparent 61%), conic-gradient(#45adff calc(var(--fraction) * 1turn), #0e2236 0);
+    box-shadow: 0 0 9px #1981ec;
+}
+.meter {
+    position: absolute;
+    bottom: 1px;
+    left: 1%;
+    width: 98%;
+    height: 7px;
+    background: #040d18;
+}
+.meter i {
+    display: block;
+    height: 100%;
+    transform-origin: left;
+    transform: scaleX(var(--fraction));
+    transition: transform .32s linear;
+    background: repeating-linear-gradient(90deg,#86daff 0 15px,#0c4ea9 15px 17px);
+    box-shadow: 0 0 7px #45adff;
+}
+.show[data-phase='read'] .meter i { transform: scaleX(var(--spoken)); }
+.show[data-urgent='true'] .clock { animation: pulse .65s ease-in-out infinite; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 48px; }
+.controls button {
+    min-height: 44px;
+    padding: 4px 9px;
+    color: #e4e7ec;
+    font: inherit;
+    font-size: clamp(13px, 3.9cqw, 16px);
+    border: 2px solid transparent;
+    border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+    background: var(--sd-control, #0e2236);
+    cursor: pointer;
+}
+.controls .ready { background: var(--sd-cobalt, #0c4ea9); color: white; }
+.controls button:focus-visible { outline: 2px solid #86daff; }
+@keyframes arrive { from { opacity: .45; transform: translateY(5px); } }
+@keyframes pulse { 50% { transform: scale(1.06); text-shadow: 0 0 17px #86daff; } }
+@media (prefers-reduced-motion: reduce) {
+    .show .scene, .show[data-urgent='true'] .clock { animation: none; }
+    .meter i { transition: none; }
+}
