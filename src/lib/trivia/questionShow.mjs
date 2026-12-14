@@ -39,10 +39,15 @@ export function readingDuration(text) {
     return Math.max(1800, Math.ceil(spokenQuestion(text).split(' ').length * 360));
 }
 
-// A missed media event may offer a manual continue, but must never start a
-// countdown while the narrator is speaking.
+// A missing completion event must not strand a player in the reading stage.
+// Allow a generous playback budget. On expiry, stop narration and switch to
+// the caller's full silent reading window, never directly to the race.
+export function narrationWatchdogMs(text) {
+    return Math.max(12000, readingDuration(text) * 3 + 6000);
+}
+
 export function playQuestion(text, onFinish, onUnavailable, onWord) {
-    const synth = window.speechSynthesis;
+    const synth = typeof window === 'undefined' ? null : window.speechSynthesis;
     if (!synth || !window.SpeechSynthesisUtterance || synth.speaking) {
         onUnavailable();
         return () => {};
@@ -59,15 +64,26 @@ export function playQuestion(text, onFinish, onUnavailable, onWord) {
     utterance.lang = preferred?.lang || 'en-US';
     utterance.rate = 1;
     let live = true;
-    utterance.onboundary = e => { if (live) onWord(e.charIndex / utterance.text.length); };
-    utterance.onend = () => { if (live) { live = false; onFinish(); } };
-    utterance.onerror = () => { if (live) { live = false; onUnavailable(); } };
-    try { synth.speak(utterance); } catch { utterance.onerror(); }
-    return () => {
+    let watchdog;
+    const settle = (callback, stopSpeech = false) => {
         if (!live) return;
+        // Disarm before cancelling: browsers may synchronously emit onerror.
         live = false;
-        synth.cancel();
+        clearTimeout(watchdog);
+        utterance.onboundary = null;
+        utterance.onend = null;
+        utterance.onerror = null;
+        if (stopSpeech) {
+            try { synth.cancel(); } catch { /* Already stopped. */ }
+        }
+        callback?.();
     };
+    utterance.onboundary = e => { if (live) onWord(e.charIndex / utterance.text.length); };
+    utterance.onend = () => settle(onFinish);
+    utterance.onerror = () => settle(onUnavailable, true);
+    watchdog = setTimeout(() => settle(onUnavailable, true), narrationWatchdogMs(text));
+    try { synth.speak(utterance); } catch { settle(onUnavailable, true); }
+    return () => settle(null, true);
 }
 
 // Only public previews use this pack. Private prompts stay on the device.
@@ -77,15 +93,30 @@ export function playQuizClip(prompt, finish, fallback, progress) {
     const player = new Audio();
     let url;
     let settled = false;
+    let watchdog;
     const settle = callback => {
-        if (settled || signal.aborted) return;
+        if (settled) return;
         settled = true;
-        callback();
+        clearTimeout(watchdog);
+        // Stop the old clip before any callback can start a silent reading
+        // window or a subsequent question. Ignore all stale media events.
+        player.onended = null;
+        player.onerror = null;
+        player.ontimeupdate = null;
+        controller.abort();
+        try { player.pause(); } catch { /* Media already released. */ }
+        if (url) URL.revokeObjectURL(url);
+        callback?.();
     };
+    watchdog = setTimeout(() => settle(fallback), narrationWatchdogMs(prompt));
     async function load() {
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prompt));
+        if (signal.aborted) return;
         const key = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
-        const { version, clips } = await (await fetch('/trivia-voice/index.json', { signal })).json();
+        const manifest = await fetch('/trivia-voice/index.json', { signal });
+        if (!manifest.ok) throw new Error('Voice index unavailable');
+        const { version, clips } = await manifest.json();
+        if (signal.aborted) return;
         const [start, end] = clips[key];
         const response = await fetch('/trivia-voice/questions.mp3?v=' + version, {
             signal, headers: { Range: 'bytes=' + start + '-' + end },
@@ -105,9 +136,5 @@ export function playQuizClip(prompt, finish, fallback, progress) {
         await player.play();
     }
     load().catch(() => settle(fallback));
-    return () => {
-        controller.abort();
-        player.pause();
-        if (url) URL.revokeObjectURL(url);
-    };
+    return () => settle(null);
 }
