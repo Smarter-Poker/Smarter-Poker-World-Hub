@@ -19,6 +19,7 @@ import { enrichOperationalResolution } from '../../../src/lib/notifications/oper
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -68,19 +69,12 @@ function enforceTitleCase(str) {
         .join(' ');
 }
 
-// ── Server-side in-memory TTL cache ──────────────────────────────────────────
-// On warm Vercel instances, repeated fetches within 15s return instantly (<5ms)
-// instead of paying the full Supabase round-trip cost every call.
-// TTL matches the Cache-Control header (private, max-age=15).
-const CACHE_TTL_MS = 15_000;
-const _feedCache = new Map(); // userId → { payload, expiresAt }
-
-// Called by mark-read / delete APIs to invalidate the cache for a user.
-// (Exported so those handlers can import and call it)
-export function invalidateFeedCache(userId) {
-    for (const key of _feedCache.keys()) {
-        if (key.startsWith(userId + ':')) _feedCache.delete(key);
-    }
+// ── Server-side in-memory TTL cache (retired — always fresh) ─────────────────
+// Retained as a no-op export for existing callers; serverless lambdas do not
+// share process memory, so caching feeds per-lambda served stale rows for 15s
+// after cross-lambda mark-read / delete mutations.
+export function invalidateFeedCache() {
+    // no-op: feed is always read fresh with private, no-store
 }
 
 // A keyset cursor preserves equal-time rows across the two notification sources.
@@ -114,25 +108,6 @@ function afterCursor(query, source, cursor) {
     return source === 'poker' ? query.lte('created_at', cursor.at) : query.lt('created_at', cursor.at);
 }
 
-function setCachedFeed(userId, payload) {
-    _feedCache.set(userId, { payload, expiresAt: Date.now() + CACHE_TTL_MS });
-    // Prune stale entries to prevent unbounded growth (keep map ≤500 entries)
-    if (_feedCache.size > 500) {
-        const now = Date.now();
-        for (const [k, v] of _feedCache) {
-            if (v.expiresAt < now) _feedCache.delete(k);
-            if (_feedCache.size <= 500) break;
-        }
-    }
-}
-
-function getCachedFeed(userId) {
-    const entry = _feedCache.get(userId);
-    if (!entry) return null;
-    if (Date.now() > entry.expiresAt) { _feedCache.delete(userId); return null; }
-    return entry.payload;
-}
-
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -162,22 +137,13 @@ export default async function handler(req, res) {
             if (sendServiceKeyMissing(res, error)) return;
             return res.status(400).json({ success: false, error: error.message });
         }
-        const bustCache = req.query.bust === '1';
-        const cacheKey = `${userId}:${limit}:${req.query.cursor || ''}`;
-
-        // ── Serve from in-memory cache if available ───────────────────────────
-        if (!bustCache) {
-            const cached = getCachedFeed(cacheKey);
-            if (cached) {
-                res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
-                res.setHeader('X-Cache', 'HIT');
-                return res.status(200).json(cached);
-            }
-        }
+        // Always read authoritative state from Postgres (no per-lambda cache drift).
 
         // ── Phase 1: Fetch social notifications + page_followers in parallel ──
+        // Read personal_notifications as the caller (security_invoker=true) so the
+        // feed obeys the exact same RLS visibility boundary as mark-read/delete/unread-count.
         const [socialResult, followsResult] = await Promise.all([
-            afterCursor(supabase
+            afterCursor(callerSupabase(req)
                 .from('personal_notifications')
                 .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
                 .eq('user_id', userId)
@@ -418,7 +384,9 @@ export default async function handler(req, res) {
             //   - Group found but name is null → generic fallback (dev group)
             //   - Group not in DB at all → generic fallback (deleted group)
             let message = n.message;
-            if ((n.type === 'home_group_friend_joined' || n.type === 'home_group_announcement') && n.data?.group_id) {
+            // Only rewrite home_group_friend_joined slug placeholders; never overwrite
+            // host-authored home_group_announcement body copy.
+            if (n.type === 'home_group_friend_joined' && n.data?.group_id) {
                 const gid = n.data.group_id;
                 const realGroupName = groupNameById[gid];  // string or null
                 if (realGroupName) {
@@ -470,12 +438,8 @@ export default async function handler(req, res) {
             nextCursor,
         };
 
-        // Store in server-side TTL cache (15s) — future calls on same warm instance return instantly
-        if (!bustCache) setCachedFeed(cacheKey, payload);
-
-        // Short private cache: browser reuses within 15s, stale for 60s
-        // User-specific — never shared via CDN
-        res.setHeader('Cache-Control', bustCache ? 'private, no-store' : 'private, max-age=15, stale-while-revalidate=60');
+        // User-specific notification state must never serve stale responses after mark-read/delete.
+        res.setHeader('Cache-Control', 'private, no-store');
         res.setHeader('X-Cache', 'MISS');
 
         return res.status(200).json(payload);

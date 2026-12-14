@@ -145,12 +145,17 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const limit = Math.min(50, Math.max(1, Number.parseInt(req.query?.limit, 10) || 25));
-      const { data: rows, error } = await supabase
+      const requestedGroupId = req.query?.groupId ? sanitizeParam(String(req.query.groupId), 80) : '';
+      let query = supabase
         .from('training_tool_records')
         .select('id, record_key, data, created_at, updated_at')
         .eq('user_id', user.id)
         .eq('tool_id', TOOL_ID)
-        .eq('record_type', RECORD_TYPE)
+        .eq('record_type', RECORD_TYPE);
+      if (requestedGroupId) {
+        query = query.eq('data->>groupId', requestedGroupId);
+      }
+      const { data: rows, error } = await query
         .order('created_at', { ascending: false })
         .limit(limit);
 
@@ -159,7 +164,9 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'Unable to load coach assignments' });
       }
 
-      const records = Array.isArray(rows) ? rows : [];
+      const records = (Array.isArray(rows) ? rows : []).filter(
+        (r) => !requestedGroupId || String(r?.data?.groupId || '') === requestedGroupId,
+      );
       const gameIds = Array.from(new Set(records.map((r) => String(r?.data?.gameId || '')).filter(Boolean)));
       const earliestMs = records.reduce((min, r) => {
         const ms = new Date(r.created_at || 0).getTime();
@@ -317,9 +324,31 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Unable to update assignment' });
     }
 
+    let patchAnswers = [];
+    const updatedGameId = String(updated?.data?.gameId || '');
+    if (updatedGameId) {
+      const createdMs = new Date(updated.created_at || updated?.data?.createdAt || 0).getTime();
+      const sinceIso = Number.isFinite(createdMs) && createdMs > 0
+        ? new Date(createdMs).toISOString()
+        : new Date(0).toISOString();
+      const { data: ansRows, error: ansErr } = await supabase
+        .from('training_answers')
+        .select('game_id, is_correct, ev_loss, ev_loss_measured, solver_verified, answered_at')
+        .eq('user_id', user.id)
+        .eq('game_id', updatedGameId)
+        .gte('answered_at', sinceIso)
+        .order('answered_at', { ascending: false })
+        .limit(2000);
+      if (ansErr) {
+        console.warn('[CoachAssignments] PATCH progress lookup failed:', ansErr.message);
+      } else if (Array.isArray(ansRows)) {
+        patchAnswers = ansRows;
+      }
+    }
+
     return res.status(200).json({
       success: true,
-      assignment: formatAssignment(updated),
+      assignment: formatAssignment(updated, computeProgressForAssignment(updated, patchAnswers)),
     });
   } catch (err) {
     try { reportApiError(err, req); } catch (_reportErr) {

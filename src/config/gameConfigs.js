@@ -43,11 +43,11 @@ export const GAME_CONFIGS = {
     // CASH GAMES (25) - Ring Game Format
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'cash-001': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // RFI ranges
-    'cash-002': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // C-bet sizing
+    'cash-002': { players: 6, format: '6-Max Cash', stackDepth: '80BB', gameType: 'cash', engine: 'PIO' }, // C-bet sizing
     'cash-003': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Defense
     'cash-004': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Value betting
     'cash-005': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Bluff catching
-    'cash-006': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Position
+    'cash-006': { players: 6, format: '6-Max Cash', stackDepth: '80BB', gameType: 'cash', engine: 'PIO' }, // Position
     'cash-007': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // 3-bet pots
     'cash-008': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // 4-bet wars
     'cash-009': { players: 6, format: '6-Max Cash', stackDepth: '200BB', gameType: 'cash', engine: 'PIO' }, // Deep stack
@@ -62,8 +62,8 @@ export const GAME_CONFIGS = {
     'cash-018': { players: 6, format: '6-Max Cash (SB vs BB)', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // 6-Max Blind vs Blind GTO
     'cash-019': { players: 6, format: '6-Max Cash (Straddle)', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Straddle
     'cash-020': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'SCENARIO' }, // Table selection
-    'cash-021': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Mixed strategies
-    'cash-022': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Texture reading
+    'cash-021': { players: 6, format: '6-Max Cash', stackDepth: '80BB', gameType: 'cash', engine: 'PIO' }, // Mixed strategies
+    'cash-022': { players: 6, format: '6-Max Cash', stackDepth: '80BB', gameType: 'cash', engine: 'PIO' }, // Texture reading
     'cash-023': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Equity denial
     'cash-024': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Pot control
     'cash-025': { players: 6, format: '6-Max Cash', stackDepth: '100BB', gameType: 'cash', engine: 'PIO' }, // Full session

@@ -1,3 +1,4 @@
+import { mixedFlopSourceId, lessonSourceId } from './fixedFlopPractice.mjs';
 /**
  * WHICH VALIDATED PIO SPOTS EACH POSTFLOP CASH GAME SERVES
  * -----------------------------------------------------------------------------
@@ -107,7 +108,7 @@ const blinds = new Set(['SB', 'BB']);
 export const PIO_V31_GAME_CATALOG = Object.freeze({
   'cash-002': Object.freeze({
     title: 'C-Bet Clinic',
-    formats: Object.freeze(['cash', 'cash_raked_wave5', 'cash_raked_wave8', 'multistreet_wave8']),
+    formats: Object.freeze(['cash_flop_80', 'cash', 'cash_raked_wave5', 'cash_raked_wave8', 'multistreet_wave8']),
     acceptsSpot: (spot) => ['cbet', 'delayed_cbet'].includes(spot.nodeRole),
   }),
   'cash-003': Object.freeze({
@@ -117,7 +118,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-006': Object.freeze({
     title: 'Position Power',
-    acceptsSpot: (spot) => spot.heroIsInPosition,
+    formats: Object.freeze(['cash', 'cash_flop_80']),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (lessonSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && spot.heroIsInPosition,
   }),
   'cash-007': Object.freeze({
     title: '3-Bet Pots',
@@ -175,15 +178,19 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-021': Object.freeze({
     title: 'Mixed Strategies',
+    formats: Object.freeze(['cash', 'cash_flop_80']),
     // Multi-sizing or facing-bet decision trees (non-all-in) where frequency mixing occurs.
-    acceptsSpot: (spot) => !spot.villainAllIn && (spot.aggSizingCount >= 2 || spot.facing),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (mixedFlopSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && !spot.villainAllIn && (spot.aggSizingCount >= 2 || spot.facing),
     // The dealt hand itself is played as a mix: no action above 80%, and a
     // second action at least 20% of the time.
     acceptsAnswer: (difficulty) => difficulty.bestFrequency <= 0.8 && difficulty.secondFrequency >= 0.2,
   }),
   'cash-022': Object.freeze({
     title: 'Texture Reading',
-    acceptsSpot: (spot) => spot.street === 'flop',
+    formats: Object.freeze(['cash', 'cash_flop_80']),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (lessonSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && spot.street === 'flop',
   }),
   'cash-025': Object.freeze({
     title: 'Cash King',
@@ -358,13 +365,6 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     acceptsSpot: (spot) => spot.objective === 'icm' && ['final_table', 'in_money', 'ladder'].includes(spot.icmStage),
   }),
   // ---- Advanced strategy & labs (solver-measured) ----
-  'adv-002': Object.freeze({
-    title: 'Blocker Logic',
-    acceptsSpot: (spot) => spot.dataset === R8 && ['turn', 'river'].includes(spot.street),
-    // Solver-measured card removal: suit combos of the exact same hand class
-    // diverge in strategy frequency by at least 25 percentage points.
-    acceptsBlocker: (blocker) => blocker.swing >= 0.25,
-  }),
   'adv-004': Object.freeze({
     title: 'Range Construction',
     acceptsSpot: (spot) => spot.dataset === R8 && !spot.facing && ['flop', 'turn'].includes(spot.street),
@@ -372,11 +372,6 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   'adv-005': Object.freeze({
     title: 'Frequency Math',
     acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.aggSizingCount >= 2),
-  }),
-  'adv-006': Object.freeze({
-    title: 'EV Calculations',
-    acceptsSpot: (spot) => spot.dataset === R8 && (spot.facing || spot.street === 'river'),
-    acceptsAnswer: (difficulty) => difficulty.evGapBb >= 0.3,
   }),
   'adv-008': Object.freeze({
     title: 'Range Advantage',

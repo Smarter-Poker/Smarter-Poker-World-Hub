@@ -8,10 +8,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { getAccessToken } from '../../lib/authUtils';
 import { openPageOverlay } from '../../stores/pageOverlayStore';
 import { broadcastSync, listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
-import { persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
+import { persistMarkAllNotificationsRead, persistNotificationReads } from '../../lib/notificationReads.mjs';
+import { resolveNotificationRoute } from '../../lib/notificationRoute';
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
+  listMutedNotificationTargets,
   resolveNotificationMuteTarget,
   fetchMutedNotificationTypes,
   setNotificationTypeEnabled,
@@ -51,6 +53,7 @@ export default function NotificationBell({ userId }) {
   const [mutingKey, setMutingKey] = useState(null);
   const [muteNotice, setMuteNotice] = useState(null);
   const [muteError, setMuteError] = useState(null);
+  const [showMutedPanel, setShowMutedPanel] = useState(false);
   const panelRef = useRef(null);
   const mountedRef = useRef(true);
   const longPressRef = useRef(null);
@@ -71,6 +74,13 @@ export default function NotificationBell({ userId }) {
     };
   }, [clearLongPress]);
 
+  // Auto-dismiss Undo notice after 8s
+  useEffect(() => {
+    if (!muteNotice) return;
+    const timer = setTimeout(() => setMuteNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [muteNotice]);
+
   // Reset mute UI state when switching accounts
   useEffect(() => {
     clearLongPress();
@@ -79,6 +89,7 @@ export default function NotificationBell({ userId }) {
     setMutingKey(null);
     setMuteNotice(null);
     setMuteError(null);
+    setShowMutedPanel(false);
   }, [userId, clearLongPress]);
 
   // Sync cross-surface / cross-tab per-type mute changes
@@ -151,15 +162,19 @@ export default function NotificationBell({ userId }) {
     try {
       const token = getAccessToken();
       if (!token) return;
-      const res = await fetch('/api/notifications/list?limit=20&blocked=like,comment,share,mention,tag,hand_reaction', {
+      const res = await fetch('/api/notifications/list?limit=20&bust=1&blocked=like,comment,share,mention,tag,hand_reaction', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       if (res.ok) {
         const d = await res.json();
-        const notifs = d.notifications || [];
+        const notifs = (d.notifications || []).map((n) => ({
+          ...n,
+          read: n.read === true || n.is_read === true,
+        }));
         if (mountedRef.current) {
           setNotifications(notifs);
-          setUnreadCount(notifs.filter(n => !(n.read || n.is_read)).length);
+          setUnreadCount(notifs.filter(n => !n.read).length);
         }
       }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
@@ -211,9 +226,13 @@ export default function NotificationBell({ userId }) {
   }, [open, menuNotifId]);
 
   const markAllRead = async () => {
+    setMuteError(null);
     try {
       const token = getAccessToken();
-      if (!token) return;
+      if (!token) {
+        setMuteError('Sign In Again To Mark Notifications Read.');
+        return;
+      }
       await persistMarkAllNotificationsRead(token);
       if (!mountedRef.current) return;
       setNotifications(prev => prev.map(n => ({ ...n, read: true, is_read: true })));
@@ -226,13 +245,42 @@ export default function NotificationBell({ userId }) {
         localStorage.setItem('sp-notif-count', '0');
       } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
       setUnreadCount(0);
-    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    } catch (err) {
+      console.warn('[NotificationBell] markAllRead failed:', err?.message || err);
+      if (mountedRef.current) setMuteError('Could Not Mark Notifications Read. Please Try Again.');
+    }
+  };
+
+  const markItemRead = async (notif) => {
+    if (!notif?.id || notif.read || notif.is_read) return;
+    setMuteError(null);
+    try {
+      const token = getAccessToken();
+      if (!token) {
+        setMuteError('Sign In Again To Mark Notifications Read.');
+        return;
+      }
+      await persistNotificationReads([notif.id], token);
+      if (!mountedRef.current) return;
+      setNotifications(prev => prev.map(item => (item.id === notif.id ? { ...item, read: true, is_read: true } : item)));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+      try {
+        const { eventBus, EventType } = require('../../engine/EventBus');
+        broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });
+        eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1, allRead: false }, 'NotificationBell');
+      } catch (e) { console.warn('[App] Handled exception:', e?.message || e); }
+    } catch (err) {
+      console.warn('[NotificationBell] markItemRead failed:', err?.message || err);
+      if (mountedRef.current) setMuteError('Could Not Mark Notification Read. Please Try Again.');
+    }
   };
 
   return (
     <div ref={panelRef} style={{ position: 'relative' }}>
       {/* Bell button */}
       <button
+        type="button"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         onClick={() => { setOpen(p => !p); if (!open) loadNotifications(); }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
@@ -268,18 +316,60 @@ export default function NotificationBell({ userId }) {
           {/* Header */}
           <div style={{
             padding: '12px 16px', borderBottom: `1px solid ${FB.border}`,
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
           }}>
             <span style={{ color: FB.text, fontSize: 15, fontWeight: 700 }}>Notifications</span>
-            {unreadCount > 0 && (
-              <button
-                onClick={markAllRead}
-                style={{ background: 'none', border: 'none', color: FB.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-              >
-                Mark All Read
-              </button>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {(() => {
+                const mutedCount = listMutedNotificationTargets(mutedTypeKeys).length;
+                if (mutedCount === 0) return null;
+                return (
+                  <button
+                    type="button"
+                    data-testid="bell-muted-manager-trigger"
+                    onClick={() => setShowMutedPanel(p => !p)}
+                    style={{
+                      background: '#3A3B3C', border: 'none', borderRadius: 12,
+                      color: FB.text, fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: '3px 8px',
+                    }}
+                  >
+                    {`Muted (${mutedCount})`}
+                  </button>
+                );
+              })()}
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllRead}
+                  style={{ background: 'none', border: 'none', color: FB.primary, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Mark All Read
+                </button>
+              )}
+            </div>
           </div>
+
+          {showMutedPanel && (() => {
+            const mutedTargets = listMutedNotificationTargets(mutedTypeKeys);
+            if (mutedTargets.length === 0) return null;
+            return (
+              <div data-testid="bell-muted-manager-panel" style={{ padding: '8px 14px', background: '#18191A', borderBottom: `1px solid ${FB.border}` }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: FB.dim, marginBottom: 6 }}>Muted Notifications</div>
+                {mutedTargets.map(target => (
+                  <div key={target.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0' }}>
+                    <span style={{ fontSize: 12, color: FB.text }}>{target.label}</span>
+                    <button
+                      type="button"
+                      disabled={mutingKey === target.key}
+                      onClick={() => void handleToggleTypeMute(target, true)}
+                      style={{ background: FB.primary, border: 'none', borderRadius: 6, color: '#fff', fontSize: 11, fontWeight: 600, padding: '3px 8px', cursor: 'pointer' }}
+                    >
+                      Turn On
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Error feedback for per-type mute */}
           {muteError && (
@@ -337,12 +427,21 @@ export default function NotificationBell({ userId }) {
             </div>
           ) : (
             notifications.map(n => {
+              const isRead = n.read === true || n.is_read === true;
+              const targetUrl = resolveNotificationRoute(n);
               const muteTarget = resolveNotificationMuteTarget(n);
               const isMuted = muteTarget ? mutedTypeKeys.has(muteTarget.key) : false;
               const menuOpen = menuNotifId === n.id;
               return (
               <div
                 key={n.id}
+                onClick={() => {
+                  if (!isRead) void markItemRead(n);
+                  if (targetUrl && typeof window !== 'undefined') {
+                    setOpen(false);
+                    window.location.assign(targetUrl);
+                  }
+                }}
                 onContextMenu={(e) => {
                   if (!muteTarget) return;
                   e.preventDefault();
@@ -375,8 +474,8 @@ export default function NotificationBell({ userId }) {
                 style={{
                   padding: '10px 16px',
                   borderBottom: `1px solid ${FB.border}20`,
-                  background: n.read ? 'transparent' : 'rgba(35,116,225,0.06)',
-                  cursor: 'default',
+                  background: isRead ? 'transparent' : 'rgba(35,116,225,0.06)',
+                  cursor: (!isRead || targetUrl) ? 'pointer' : 'default',
                 }}
               >
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -384,7 +483,7 @@ export default function NotificationBell({ userId }) {
                     {ICON_MAP[n.type] || ICON_MAP.default}
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: FB.text, fontSize: 13, fontWeight: n.read ? 400 : 600, lineHeight: 1.4 }}>
+                    <div style={{ color: FB.text, fontSize: 13, fontWeight: isRead ? 400 : 600, lineHeight: 1.4 }}>
                       {n.title || n.message || 'Notification'}
                     </div>
                     {n.message && n.title && (
@@ -419,7 +518,7 @@ export default function NotificationBell({ userId }) {
                         ⋯
                       </button>
                     )}
-                    {!n.read && (
+                    {!isRead && (
                       <div style={{ width: 8, height: 8, borderRadius: '50%', background: FB.primary, flexShrink: 0 }} />
                     )}
                   </div>

@@ -25,6 +25,8 @@ export const GOOGLE_INDEXING_ENDPOINT = 'https://indexing.googleapis.com/v3/urlN
 // Vercel serverless Lambda functions do not bundle static public/ files into /var/task/public,
 // so getIndexNowKey() reads public/<key>.txt when present and falls back to this verified key.
 export const VERIFIED_INDEXNOW_KEY = 'ebee30927d6f8e9d19a8deb450a4359e';
+export const INDEXNOW_MAX_BATCH_SIZE = 10000;
+export const INDEXNOW_ENDPOINT_TIMEOUT_MS = 8000;
 
 /**
  * Read the 32-hex IndexNow key from public/<key>.txt (or verified serverless fallback).
@@ -47,68 +49,142 @@ export function getIndexNowKey(projectRoot = process.cwd()) {
 /**
  * Submit URLs to IndexNow
  */
-export async function submitToIndexNow(urls, { key = null, dryRun = false } = {}) {
+export async function submitToIndexNow(
+  urls,
+  {
+    key = null,
+    dryRun = false,
+    timeoutMs = INDEXNOW_ENDPOINT_TIMEOUT_MS,
+    fetchImpl = globalThis.fetch,
+  } = {},
+) {
   const cleanUrls = (Array.isArray(urls) ? urls : [urls])
     .filter(Boolean)
     .map((u) => (u.startsWith('http') ? u : `${SITE_ORIGIN}${u.startsWith('/') ? '' : '/'}${u}`))
     .filter((u, idx, arr) => arr.indexOf(u) === idx);
 
   if (cleanUrls.length === 0) {
-    return { ok: true, count: 0, status: 200, message: 'No URLs provided' };
+    return {
+      ok: true,
+      count: 0,
+      submittedCount: 0,
+      status: 200,
+      message: 'No URLs provided',
+      results: [],
+    };
   }
 
   const activeKey = key || getIndexNowKey();
   if (!activeKey) {
-    return { ok: false, count: 0, status: 500, message: 'IndexNow key not configured in public/*.txt' };
+    return {
+      ok: false,
+      count: 0,
+      submittedCount: 0,
+      status: 500,
+      message: 'IndexNow key not configured in public/*.txt',
+      results: [],
+    };
   }
 
-  const payload = {
+  const batches = [];
+  for (let i = 0; i < cleanUrls.length; i += INDEXNOW_MAX_BATCH_SIZE) {
+    batches.push(cleanUrls.slice(i, i + INDEXNOW_MAX_BATCH_SIZE));
+  }
+
+  const makePayload = (urlList) => ({
     host: 'smarter.poker',
     key: activeKey,
     keyLocation: `${SITE_ORIGIN}/${activeKey}.txt`,
-    urlList: cleanUrls.slice(0, 10000),
-  };
+    urlList,
+  });
+
+  const payload = makePayload(batches[0]);
 
   if (dryRun) {
     return {
       ok: true,
       count: cleanUrls.length,
+      submittedCount: 0,
+      batches: batches.length,
       status: 200,
       dryRun: true,
       payload,
+      results: [],
     };
   }
 
+  const results = [];
   let lastStatus = 500;
   let lastStatusText = 'Submission Failed';
-  let dispatched = false;
+  let submittedCount = 0;
+  let allBatchesDispatched = true;
 
-  // Try the primary endpoint first; if network error or non-200/202, attempt fallback endpoints
-  for (const endpoint of INDEXNOW_ENDPOINTS) {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify(payload),
-      });
+  for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+    const batch = batches[batchIndex];
+    const batchPayload = makePayload(batch);
+    let batchDispatched = false;
 
-      lastStatus = res.status;
-      lastStatusText = res.statusText;
-      if (res.status === 200 || res.status === 202) {
-        dispatched = true;
-        break; // IndexNow automatically shares across participating search engines
+    // Try the primary endpoint first; if network error or non-200/202, attempt fallback endpoints
+    for (const endpoint of INDEXNOW_ENDPOINTS) {
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetchImpl(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          body: JSON.stringify(batchPayload),
+          signal: controller.signal,
+        });
+
+        const durationMs = Date.now() - startedAt;
+        const ok = res.status === 200 || res.status === 202;
+        lastStatus = res.status;
+        lastStatusText = res.statusText || (ok ? 'OK' : 'Error');
+        results.push({
+          endpoint,
+          ok,
+          status: res.status,
+          statusText: lastStatusText,
+          durationMs,
+          ...(batches.length > 1 ? { batch: batchIndex + 1, batchSize: batch.length } : {}),
+        });
+        if (ok) {
+          batchDispatched = true;
+          submittedCount += batch.length;
+          break; // IndexNow automatically shares across participating search engines
+        }
+      } catch (err) {
+        const durationMs = Date.now() - startedAt;
+        const timedOut = err?.name === 'AbortError';
+        lastStatus = timedOut ? 504 : 500;
+        lastStatusText = timedOut ? `Timeout after ${timeoutMs}ms` : (err?.message || String(err));
+        results.push({
+          endpoint,
+          ok: false,
+          status: lastStatus,
+          statusText: lastStatusText,
+          durationMs,
+          ...(batches.length > 1 ? { batch: batchIndex + 1, batchSize: batch.length } : {}),
+        });
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (err) {
-      lastStatus = 500;
-      lastStatusText = err.message || String(err);
+    }
+
+    if (!batchDispatched) {
+      allBatchesDispatched = false;
     }
   }
 
   return {
-    ok: dispatched,
+    ok: allBatchesDispatched && submittedCount > 0,
     count: cleanUrls.length,
+    submittedCount,
+    batches: batches.length,
     status: lastStatus,
     statusText: lastStatusText,
+    results,
   };
 }
 

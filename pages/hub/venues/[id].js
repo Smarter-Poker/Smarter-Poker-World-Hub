@@ -23,6 +23,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../../src/lib/resolveAvatarDisplay';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../../src/components/poker-near-me/PnmImageHeader';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
@@ -47,6 +48,7 @@ import { busEmit } from '../../../src/engine/EventBus';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import VenueWarmupAndSessionCard from '../../../src/components/poker-near-me/VenueWarmupAndSessionCard';
 import VenueFloorRulesSheet from '../../../src/components/poker-near-me/VenueFloorRulesSheet';
+import VenueMembershipRewards from '../../../src/components/poker-near-me/VenueMembershipRewards';
 import FloorTruthMicroReport from '../../../src/components/poker-near-me/FloorTruthMicroReport';
 import CasinoFloorModeToggle from '../../../src/components/poker-near-me/CasinoFloorModeToggle';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
@@ -1444,6 +1446,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           summary: d.live_summary || null,
           high_hands: d.high_hands || [],
           active_tournaments: d.active_tournaments || [],
+          club_logo_url: d.club_logo_url || d.venue?.logo_url || null,
           room_open: d.room_open === true,
           source: 'commander',
           venue_id: d.venue?.id || Number(id) || null,
@@ -2882,6 +2885,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
               />
               <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
+              <VenueMembershipRewards venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
               <VenueFloorRulesSheet venue={venue} />
               <FloorTruthMicroReport
                 venueId={venue.id}
@@ -4166,10 +4170,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           marginLeft: i > 0 ? -8 : 0, overflow: 'hidden', fontSize: 12, fontWeight: 700,
                           color: '#00D4FF', zIndex: 4 - i, position: 'relative'
                         }}>
-                          {p.avatar_url
-                            ? <img src={p.avatar_url} alt="" loading="lazy" onError={function (e) { e.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            : (p.full_name || p.user_name || 'A').charAt(0).toUpperCase()
-                          }
+                          <img
+                            src={resolveAvatarDisplay(p.avatar_url, p.full_name || p.user_name)}
+                            alt=""
+                            loading="lazy"
+                            onError={handleAvatarImageError}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
                         </div>
                       );
                     })}
@@ -4264,8 +4271,14 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   {checkins.map(function (ci, idx) {
                     return (
                       <div key={ci.id || idx} className="checkin-item">
-                        <div className="checkin-avatar">
-                          {(ci.user_name || 'A').charAt(0).toUpperCase()}
+                        <div className="checkin-avatar" style={{ overflow: 'hidden', background: '#1a1a2e' }}>
+                          <img
+                            src={resolveAvatarDisplay(ci.avatar_url, ci.user_name)}
+                            alt=""
+                            loading="lazy"
+                            onError={handleAvatarImageError}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                          />
                         </div>
                         <div className="checkin-info">
                           <span className="checkin-name">{ci.user_name || 'Anonymous'}</span>
@@ -4326,13 +4339,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           fontSize: 12, fontWeight: 800, color: idx < 3 ? '#000' : '#fff', flexShrink: 0
                         }}>{idx + 1}</div>
-                        {leader.avatar_url ? (
-                          <img src={leader.avatar_url} alt="" loading="lazy" onError={function (e) { e.currentTarget.style.display = 'none'; }} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-                        ) : (
-                          <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>
-                            {(leader.full_name || leader.user_name || '?').charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <img
+                          src={resolveAvatarDisplay(leader.avatar_url, leader.full_name || leader.user_name)}
+                          alt=""
+                          loading="lazy"
+                          onError={handleAvatarImageError}
+                          style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, background: '#1a1a2e' }}
+                        />
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {leader.full_name || leader.user_name}

@@ -34,6 +34,22 @@ function hashString(input) {
   return hash >>> 0;
 }
 
+function selectRendezvousItem(dateCST, items, keyFn) {
+  let best = null;
+  let bestWeight = -1;
+  let bestKey = '';
+  for (const item of items) {
+    const key = String(keyFn(item) || '');
+    const weight = hashString(`${dateCST}:${key}`);
+    if (weight > bestWeight || (weight === bestWeight && key < bestKey)) {
+      bestWeight = weight;
+      best = item;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
 function parseBoardCards(rawBoard) {
   if (Array.isArray(rawBoard)) return rawBoard.filter((c) => typeof c === 'string');
   const matches = String(rawBoard || '').match(/[2-9TJQKA][shdc]/gi);
@@ -128,7 +144,7 @@ function formatSpotPayload(dateCST, row) {
 }
 
 function buildFallbackPayload(dateCST) {
-  const pick = DETERMINISTIC_FALLBACK_SPOTS[hashString(dateCST) % DETERMINISTIC_FALLBACK_SPOTS.length];
+  const pick = selectRendezvousItem(dateCST, DETERMINISTIC_FALLBACK_SPOTS, (s) => s.spotId) || DETERMINISTIC_FALLBACK_SPOTS[0];
   return {
     success: true,
     dateCST,
@@ -185,7 +201,7 @@ export default async function handler(req, res) {
           );
         });
         if (validatedPool.length > 0) {
-          const chosen = validatedPool[hashString(dateCST) % validatedPool.length];
+          const chosen = selectRendezvousItem(dateCST, validatedPool, (row) => row.scenario_hash || row.id);
           if (chosen) {
             payload = formatSpotPayload(dateCST, chosen);
           }

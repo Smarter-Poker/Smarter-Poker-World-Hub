@@ -19,11 +19,34 @@ import {
   dailyTournamentsStatePath,
 } from '../src/lib/seo/usDailyTournamentStates.mjs';
 
+const TOP_US_POKER_CITY_HUBS = [
+  '/daily-tournaments/nevada/las-vegas',
+  '/daily-tournaments/texas/austin',
+  '/daily-tournaments/texas/houston',
+  '/daily-tournaments/texas/dallas',
+  '/daily-tournaments/california/los-angeles',
+  '/daily-tournaments/california/san-jose',
+  '/daily-tournaments/florida/hollywood',
+  '/daily-tournaments/florida/tampa',
+  '/daily-tournaments/florida/jacksonville',
+  '/daily-tournaments/new-jersey/atlantic-city',
+  '/daily-tournaments/pennsylvania/philadelphia',
+  '/daily-tournaments/arizona/scottsdale',
+  '/daily-tournaments/oklahoma/durant',
+  '/daily-tournaments/oregon/portland',
+  '/daily-tournaments/colorado/black-hawk',
+];
+
 const TOURNAMENT_HUB_PAGES = [
   { path: '/freerolls', priority: '0.9', changefreq: 'daily' },
   { path: '/daily-tournaments', priority: '0.9', changefreq: 'daily' },
   ...getActiveDailyTournamentStates().map((s) => ({
     path: dailyTournamentsStatePath(s),
+    priority: '0.85',
+    changefreq: 'daily',
+  })),
+  ...TOP_US_POKER_CITY_HUBS.map((path) => ({
+    path,
     priority: '0.85',
     changefreq: 'daily',
   })),
@@ -36,8 +59,9 @@ const TOURNAMENT_HUB_PAGES = [
 ];
 
 export async function getServerSideProps({ req, res }) {
+  const todayIso = new Date().toISOString().slice(0, 10);
   const sitemap = generateSitemapXml([
-    ...TOURNAMENT_HUB_PAGES,
+    ...TOURNAMENT_HUB_PAGES.map((entry) => ({ ...entry, lastmod: todayIso })),
     ...SERIES_GUIDE_PAGES,
   ]);
 

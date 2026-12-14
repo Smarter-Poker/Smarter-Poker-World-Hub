@@ -22,6 +22,10 @@ import { RESEARCH_REPORTS, researchPath } from '../src/content/research/reports'
 import { POKER_RULES, rulePath } from '../src/content/rules/rules';
 import { POKER_VARIANTS, gameVariantPath } from '../src/content/games/variants';
 import { COMPARE_PAGES, comparePath } from '../src/content/compare/pages';
+import { PLO_MATCHUP_SPOTS } from '../src/content/tools/ploMatchupSpots.mjs';
+import { PUSH_FOLD_SPOTS } from '../src/content/tools/pushFoldSpots.mjs';
+import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
+import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY';
 import { SITE_URL, ORGANIZATION_ID } from '../src/lib/learn/learnSite.js';
 
 const CANONICAL_PATH = '/sitemap';
@@ -128,7 +132,6 @@ const COMMERCIAL_COMPARE_HUB_LINKS = [
   { href: '/pt/ferramentas-poker', label: 'Calculadoras De Poker Gratis (Portugues)' },
   { href: '/tools/plo-matchups/aakk-ds-vs-jt98-ds', label: 'PLO4 Matchup Guide: AAKK DS Vs JT98 DS' },
   { href: '/tools/push-fold/10bb-btn-push-fold', label: '10BB BTN Short-Stack Push/Fold Chart' },
-  { href: '/hub/training/drills/bluff-catcher', label: 'River Bluff Catcher GTO Drill Briefing' },
 ];
 
 export async function getStaticProps() {
@@ -143,6 +146,39 @@ export async function getStaticProps() {
       }))
     ),
   ];
+  const priorityDrillIds = [
+    'bluff-catcher',
+    'cash-002',
+    'mtt-024',
+    'mtt-001',
+    'mtt-004',
+    'mtt-005',
+    'cash-001',
+    'spins-001',
+    'adv-003',
+  ];
+  const seenDrillIds = new Set();
+  const topGtoDrills = [];
+  for (const id of priorityDrillIds) {
+    const match = TRAINING_LIBRARY.find((g) => g.id === id);
+    if (match && reviewedGameId(match.id) && !seenDrillIds.has(match.id)) {
+      seenDrillIds.add(match.id);
+      topGtoDrills.push({
+        href: `/hub/training/drills/${match.id}`,
+        label: `${match.name} (${match.category})`,
+      });
+    }
+  }
+  for (const game of TRAINING_LIBRARY) {
+    if (topGtoDrills.length >= 20) break;
+    if (!reviewedGameId(game.id) || seenDrillIds.has(game.id)) continue;
+    seenDrillIds.add(game.id);
+    topGtoDrills.push({
+      href: `/hub/training/drills/${game.id}`,
+      label: `${game.name} (${game.category})`,
+    });
+  }
+
   return {
     props: {
       academyCourses,
@@ -152,6 +188,15 @@ export async function getStaticProps() {
       reports: RESEARCH_REPORTS.map((r) => ({ href: researchPath(r.slug), label: r.shortTitle })),
       rules: POKER_RULES.map((r) => ({ href: rulePath(r.slug), label: r.shortTitle || r.title })),
       variants: POKER_VARIANTS.map((v) => ({ href: gameVariantPath(v.slug), label: v.name || v.title })),
+      ploMatchups: PLO_MATCHUP_SPOTS.map((spot) => ({
+        href: `/tools/plo-matchups/${spot.slug}`,
+        label: `${spot.title} (${spot.variantLabel})`,
+      })),
+      pushFoldCharts: PUSH_FOLD_SPOTS.map((spot) => ({
+        href: `/tools/push-fold/${spot.slug}`,
+        label: `${spot.title} (${spot.shovePct} Shove)`,
+      })),
+      topGtoDrills,
       comparisons: [
         ...COMMERCIAL_COMPARE_HUB_LINKS,
         ...COMPARE_PAGES.map((c) => ({ href: comparePath(c.slug), label: c.title })),
@@ -196,6 +241,9 @@ export default function HtmlSitemapPage({
   reports = [],
   rules = [],
   variants = [],
+  ploMatchups = [],
+  pushFoldCharts = [],
+  topGtoDrills = [],
   comparisons = [],
 }) {
   const title = 'HTML Sitemap: Complete Smarter.Poker Directory';
@@ -275,6 +323,9 @@ export default function HtmlSitemapPage({
         <SitemapSection title="All 50 US States & DC Poker Law & Tax Guides" items={states} />
         <SitemapSection title="US Regional Live Poker Market Guides" items={markets} />
         <SitemapSection title="Featured Free Poker Calculators & Tools" items={FEATURED_TOOL_LINKS} />
+        <SitemapSection title="PLO4, PLO5, PLO6 & PLO8 Matchup Equity Guides" items={ploMatchups} />
+        <SitemapSection title="Short-Stack (5BB To 20BB) Nash Push/Fold Charts" items={pushFoldCharts} />
+        <SitemapSection title="Flagship Interactive GTO Training Drills" items={topGtoDrills} />
         <SitemapSection title="GTO Poker Strategy Lessons" items={lessons} />
         <SitemapSection title="Open Poker Industry Research & Data Studies" items={reports} />
         <SitemapSection title="Official Poker Rules & Floor Rulings" items={rules} />

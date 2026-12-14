@@ -78,7 +78,10 @@ export async function installTrainingConceptNetworkGuard(context, { authOnly = f
       return route.abort('blockedbyclient');
     }
     if (!authOnly) return route.fallback();
-    const kind = classifyTrainingConceptAuthRequest(request.method(), request.url(), request.headers());
+    // Only inspect the two fixed security events. Never read the password
+    // exchange, bearer token or a response body into a verification receipt.
+    const eventBody = SIGN_IN_EVENTS.has(request.url()) ? request.postData() : null;
+    const kind = classifyTrainingConceptAuthRequest(request.method(), request.url(), request.headers(), eventBody);
     if (kind === 'read' || kind === 'session') return route.fallback();
     if (kind === 'shell') report.blockedShell.push(label);
     else if (kind === 'spend') report.blockedSpend.push(label);
@@ -263,11 +266,19 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}, { firstPar
   return 'outside-write';
 }
 
-/** Auth setup permits its real token exchange and MFA check, never play/rewards. */
-export function classifyTrainingConceptAuthRequest(method, rawUrl, headers = {}) {
+const SIGN_IN_EVENTS = new Map([
+  [APP_ORIGIN + '/api/auth/front-door', JSON.stringify({ action: 'sign-in' })],
+  [APP_ORIGIN + '/api/auth/sign-in-device', JSON.stringify({ reason: 'sign_in' })],
+]);
+
+/** Auth setup permits the normal sign-in security checks, never play/rewards. */
+export function classifyTrainingConceptAuthRequest(method, rawUrl, headers = {}, eventBody = null) {
   if (!isTrainingConceptFirstPartyUrl(rawUrl)) return 'telemetry';
   const url = new URL(rawUrl);
   const verb = String(method).toUpperCase();
+  if (SIGN_IN_EVENTS.has(rawUrl)) {
+    return verb === 'POST' && eventBody === SIGN_IN_EVENTS.get(rawUrl) ? 'session' : 'outside-write';
+  }
   if (verb === 'POST' && url.origin === CONCEPT_SUPABASE_ORIGIN
     && url.pathname === '/auth/v1/token'
     && ['password', 'refresh_token'].includes(url.searchParams.get('grant_type'))) return 'session';
@@ -332,7 +343,7 @@ export function rememberPublicTrainingDeals(deals, payload) {
       options: (Array.isArray(question.options) ? question.options : []).map(option => ({ id: choiceText(option?.id), text: choiceText(option?.text) })),
       stackVector: (Array.isArray(scenario.stackVector) ? scenario.stackVector : []).map(({ position, stackChips, committedChips, active, allIn }) => ({ position, stackChips, committedChips, active, allIn })),
       actionHistory: (Array.isArray(scenario.actionHistory) ? scenario.actionHistory : []).map(({ position, actor, action, amount, size, amountBb, allIn }) => ({ position, actor, action, amount, size, amountBb, allIn })),
-      ...(scenario.isPsychology === true ? {
+      ...(scenario.isPsychology === true || (question.gameId === 'adv-013' && scenario.isExactArithmetic === true) ? {
         gameId: question.gameId, level: question.level,
         prompt: choiceText(question.question), description: choiceText(scenario.description),
         context: choiceText(scenario.context), scenarioAction: choiceText(scenario.action),
@@ -351,6 +362,7 @@ export function rememberPublicTrainingDeals(deals, payload) {
             || seat.stackChips != null || seat.stackBb != null),
         privateGradingExposed: ['correctAnswer', 'correctAnswerText', 'explanation', 'frequencies', 'gtoFrequencies', 'rawFrequencies', 'evData', 'actionEVs']
           .some(field => Object.hasOwn(question, field))
+          || Object.hasOwn(scenario, 'exactMathMetrics') || Object.hasOwn(question, 'solverPolicy')
           || (question.options || []).some(option => ['frequency', 'ev', 'isCorrect'].some(field => Object.hasOwn(option, field))),
       } : {}),
     });
@@ -418,8 +430,8 @@ export function trainingChoiceProblems(facts, deal) {
 export function conceptDeliveryProblems(deal, reviewed, handOrdinal) {
   const problems = [];
   if (!deal?.signedDelivery) return ['missing signed concept delivery'];
-  if (!reviewed || reviewed.id !== deal.questionId || reviewed.gameId !== 'psy-003') return ['concept is not in the reviewed Cooler Cage bank'];
-  if (deal.gameId !== 'psy-003' || Number(deal.level) !== 1 || deal.source !== 'PSYCHOLOGY_BANK'
+  if (!reviewed || reviewed.id !== deal.questionId || !['psy-003', 'psy-001', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020'].includes(reviewed.gameId)) return ['concept is not in the reviewed concept bank'];
+  if (deal.gameId !== reviewed.gameId || Number(deal.level) !== 1 || deal.source !== (reviewed.gameId === 'adv-013' ? 'CURATED_SCENARIO' : 'PSYCHOLOGY_BANK')
     || deal.sourceClassification !== 'CURATED' || deal.solverEvidenceAvailable !== false) problems.push('concept delivery has the wrong game, level or authored source');
   if (deal.handOrdinal !== handOrdinal || deal.decisionOrdinal !== 1 || deal.targetHands !== 20) problems.push('concept delivery is not the expected opening hand in a twenty-question round');
   if (deal.hasHandData || deal.privateGradingExposed) problems.push('standalone concept exposed hand data or private grading');
@@ -437,10 +449,11 @@ export function conceptQuestionProblems(facts, deal, reviewed, handOrdinal = 1) 
   const problems = conceptDeliveryProblems(deal, reviewed, handOrdinal);
   if (!deal?.signedDelivery || !reviewed) return problems;
   const options = Array.isArray(deal.options) ? deal.options : [];
-  if (facts?.gameId !== 'psy-003' || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone Cooler Cage concept');
-  if (choiceText(facts?.prompt) !== deal.prompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
+  if (facts?.gameId !== reviewed.gameId || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone reviewed concept');
+  const displayedPrompt = reviewed.gameId === 'adv-013' ? deal.prompt?.replace(/^You Hold /, 'You Have ') : deal.prompt;
+  if (choiceText(facts?.prompt) !== displayedPrompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
   const text = choiceText(facts?.text);
-  for (const value of [deal.prompt, deal.description]) {
+  for (const value of [displayedPrompt, deal.description]) {
     if (!value || text.split(value).length !== 2) problems.push('the question and recorded scenario must each appear once');
   }
   if (facts?.tableCount !== 0 || facts?.cardCount !== 0 || facts?.seatCount !== 0
@@ -464,7 +477,7 @@ export function conceptAnswerProblems(payload, submission, reviewed) {
   for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
     if (!submission?.[key] || payload?.[key] !== submission[key]) problems.push(`answer acknowledgment has a different ${key}`);
   }
-  if (submission?.gameId !== 'psy-003' || submission?.questionId !== reviewed?.id
+  if (!['psy-003', 'psy-001', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020'].includes(reviewed?.gameId) || submission?.gameId !== reviewed.gameId || submission?.questionId !== reviewed?.id
     || submission?.sessionTargetHands !== 20 || submission?.handOrdinal !== 1 || submission?.decisionOrdinal !== 1
     || payload?.handOrdinal !== 1 || payload?.decisionOrdinal !== 1
     || submission?.countsTowardCompletion !== true || payload?.countsTowardCompletion !== true

@@ -20,6 +20,9 @@ node_modules/
 # ── Local caches & non-runtime scratch artifacts (622+ files) ─
 # Keep total Vercel upload files well below the 15,000 hard limit.
 /.npm-cache-temp/
+# Offline Trivia audit artifacts, unused by the app and build checks.
+/trivia-audit-stage.tgz
+/TRIVIA_ECONOMY_MIGRATION_SPEC.md
 /.p3-shots/
 /solver-evidence/
 # Academy media production scripts (video renders, voice recordings) run in
@@ -152,6 +155,11 @@ _legacy_sql/
 /__tests__/social-*.test.mjs
 /__tests__/world-hub-phase*.test.mjs
 /__tests__/aeo-*.test.mjs
+/__tests__/magazine-*.test.mjs
+/__tests__/seo-*.test.mjs
+/__tests__/commander-*.test.mjs
+/__tests__/news-*.test.mjs
+/__tests__/openclaw-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
@@ -252,6 +260,16 @@ _legacy_sql/
 !/docs/training/reviews/
 /docs/training/reviews/*
 !/docs/training/reviews/2026-12-09-cooler-cage.json
+!/docs/training/reviews/2026-12-13-cooler-cage.json
+!/docs/training/reviews/2026-12-13-tilt-control.json
+!/docs/training/reviews/2026-12-13-suit-comparisons.json
+!/docs/training/reviews/2026-12-13-ev-calculations.json
+!/docs/training/reviews/2026-12-13-combo-counting.json
+!/docs/training/reviews/2026-12-13-autopilot-escape.json
+!/docs/training/reviews/2026-12-13-mind-master.json
+!/docs/training/reviews/2026-12-13-session-limits.json
+!/docs/training/reviews/2026-12-13-flop.json
+!/docs/training/reviews/2026-12-13-mixed-strategies.json
 
 # ── Heavy asset directories not needed by Next.js runtime ─────
 /pokerbrain-assets/
@@ -299,3 +317,16 @@ _legacy_sql/
 !/__tests__/reward-integrity.test.mjs
 !/__tests__/reward-integrity-api.test.mjs
 !/__tests__/reward-integrity-ui.test.mjs
+
+# Standalone operator guides, never read by the Hub build or runtime.
+/scripts/README.md
+/scripts/training-pio-v31/README.md
+/scripts/nash-pushfold/README.md
+/scripts/render-marketplace/README.md
+!/docs/training/reviews/2026-12-13-mental-skills.json
+!/docs/training/reviews/2026-12-13-position-power.json
+!/docs/training/reviews/2026-12-13-texture-reading.json
+!/docs/training/reviews/2026-12-13-catalog-adv.json
+!/docs/training/reviews/2026-12-13-catalog-mtt.json
+!/docs/training/reviews/2026-12-13-catalog-cash.json
+!/docs/training/reviews/2026-12-13-catalog-spins.json

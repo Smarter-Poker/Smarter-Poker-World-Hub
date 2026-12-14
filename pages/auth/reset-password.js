@@ -27,6 +27,12 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
 import { ensureAuthReady, getAuthToken } from '../../src/lib/authUtils';
 import { validatePassword } from '../../src/lib/passwordStrength';
+import {
+    claimPendingCommanderInvite,
+    getPendingCommanderInvite,
+    safeCommanderClubPath,
+    safePostAuthInvitePath,
+} from '../../src/lib/commanderMemberInvite';
 
 export default function ResetPasswordPage() {
     const router = useRouter();
@@ -79,8 +85,8 @@ export default function ResetPasswordPage() {
             if (updErr) throw updErr;
             // Tell the account's own address (2026-12-08, F2.13). Best effort:
             // the password is already saved and a notice never blocks it.
+            const token = getAuthToken();
             try {
-                const token = getAuthToken();
                 if (token) {
                     await fetch('/api/auth/password-changed-notice', {
                         method: 'POST',
@@ -90,8 +96,44 @@ export default function ResetPasswordPage() {
             } catch (noticeErr) {
                 console.warn('[reset-password] change notice not sent:', noticeErr);
             }
+
+            let destination = '/hub';
+            const rawRedirect = Array.isArray(router.query?.redirect)
+                ? router.query.redirect[0]
+                : (router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next));
+            const explicitInviteRedirect = typeof safePostAuthInvitePath === 'function'
+                ? safePostAuthInvitePath(rawRedirect)
+                : null;
+            if (explicitInviteRedirect && explicitInviteRedirect.startsWith('/club-invite/')) {
+                destination = explicitInviteRedirect;
+            } else {
+                try {
+                    if (
+                        token
+                        && typeof getPendingCommanderInvite === 'function'
+                        && typeof claimPendingCommanderInvite === 'function'
+                        && getPendingCommanderInvite()
+                    ) {
+                        const claimResult = await claimPendingCommanderInvite(token);
+                        if (claimResult?.requiresMfa === true) {
+                            destination = '/auth/mfa?redirect=%2Fhub';
+                        } else if (claimResult?.ok) {
+                            const safeProfile = typeof safePostAuthInvitePath === 'function'
+                                ? safePostAuthInvitePath(claimResult.profile_edit_url)
+                                : null;
+                            const safeClub = typeof safeCommanderClubPath === 'function'
+                                ? safeCommanderClubPath(claimResult.club_url)
+                                : null;
+                            destination = safeProfile || safeClub || '/hub/profile-edit?welcome=club';
+                        }
+                    }
+                } catch (_inviteErr) {
+                    /* non-blocking */
+                }
+            }
+
             setPhase('success');
-            setTimeout(() => router.replace('/hub'), 1500);
+            setTimeout(() => router.replace(destination), 1500);
         } catch (err) {
             console.warn('[reset-password] updateUser error:', err);
             setError(err?.message || 'Failed to update password. Please try the reset link again.');

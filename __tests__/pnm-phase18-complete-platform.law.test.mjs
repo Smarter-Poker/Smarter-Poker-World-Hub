@@ -22,7 +22,7 @@ test('Phase 18 Law 2: daily-tournaments ships direct Compare Room shortcut and L
   assert.match(daily, /data-testid="daily-compare-room-link"/, 'TournamentCard must include Compare Room shortcut');
   assert.match(daily, /\/hub\/poker-near-me\/compare\?mode=tournaments&venues=/, 'Compare Room link must pre-load venue in tournaments compare mode');
   assert.match(daily, /data-testid="daily-live-cash-pill"/, 'TournamentCard must render Live Cash Tables pill when room has active cash tables');
-  assert.match(daily, /\/api\/poker\/live-tables\?compact=1/, 'daily-tournaments must fetch compact live cash table counts');
+  assert.match(daily, /\/api\/poker\/live-tables\?(?:compact|countsOnly)=1/, 'daily-tournaments must fetch compact or countsOnly live cash table counts');
 });
 
 test('Phase 18 Law 3: events-calendar ships 1-tap Weekend (Fri-Sun) filter working across List, Calendar, and Map views', () => {

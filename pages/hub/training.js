@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from '../../src/lib/training/pioV31GameIds.mjs';
 /**
  * pages/hub/training.js · REDESIGNED
  * ─────────────────────────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ import { useHaptics } from '../../src/hooks/useHaptics';
 import { useOnlineStatus, OFFLINE_TOAST } from '../../src/hooks/useOnlineStatus';
 import toast from '../../src/stores/toastStore';
 import PageTransition from '../../src/components/transitions/PageTransition';
-import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY';
+import { TRAINING_LIBRARY as catalog } from '../../src/data/TRAINING_LIBRARY';
 import useTrainingProgress from '../../src/hooks/useTrainingProgress';
 import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
 import { useAvatar } from '../../src/contexts/AvatarContext';
@@ -71,6 +72,7 @@ import {
   VARIANT_METADATA,
 } from '../../src/lib/training/trainingPresets.mjs';
 import {
+  canStartTrainingGame,
   DEFAULT_LOBBY_FILTERS,
   LOBBY_GROUPS,
   LOBBY_CATEGORY_ORDER,
@@ -107,13 +109,13 @@ const FirstRunPlacementModal = dynamic(
   () => import('../../src/components/training/FirstRunPlacementModal'),
   { ssr: false }
 );
-import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/curriculumLite.mjs';
-import { EXPLOIT_ARCHETYPES, normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
+import { reviewedStudyChoices } from '../../src/lib/training/curriculumLite.mjs';
+import { normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 
 const TRAINING_WORKSPACES = Object.freeze([
-  { id: 'arena', label: 'Arena', subtitle: 'Live GTO Drills', href: '/hub/training/arena/cash-002?level=1' },
+  { id: 'arena', label: 'Arena', subtitle: 'Browse Training Games', href: '/hub/training?tab=games' },
   { id: 'spot-lab', label: 'Spot Lab', subtitle: 'Solver Diffs & Equity CDF', href: '/hub/training/spot-lab' },
   { id: 'ranges-preflop', label: 'Preflop Charts', subtitle: '13x13 Charts & Range Builder', href: '/hub/training/preflop-charts' },
   { id: 'icm-mtt', label: 'ICM & MTT', subtitle: 'Final Table Pressure', href: '/hub/training/icm-calculator' },
@@ -135,6 +137,9 @@ function sanitizeHubReturnTo(value) {
   return trimmed;
 }
 
+// Keep every historical ID in the canonical library. Only playable games
+// participate in discovery, restored filters, recommendations and launch.
+const TRAINING_LIBRARY = catalog.filter(canStartTrainingGame);
 const CATEGORY_META = {
   MTT:        { label: 'Tournaments',  Icon: Trophy,     color: '#86daff', glow: 'rgba(134,218,255,0.22)' },
   CASH:       { label: 'Cash Games',   Icon: DollarSign, color: '#4ADE80', glow: 'rgba(74,222,128,0.22)' },
@@ -143,6 +148,7 @@ const CATEGORY_META = {
   ADVANCED:   { label: 'Poker Strategy',     Icon: Atom,       color: '#60A5FA', glow: 'rgba(96,165,250,0.22)' },
 };
 
+const usesFixedPracticeBank = game => game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(game?.id) || isFixedFlopGame(game?.id);
 const CATEGORY_ORDER = ['MTT', 'CASH', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 const WEEKLY_STATS_NUMERIC_FIELDS = Object.freeze([
@@ -210,7 +216,7 @@ export default function TrainingPage() {
   const { getGameProgress } = useTrainingProgress();
 
   const { user: authUser, initializing } = useAvatar();
-  const { favoriteIds, favoriteCount, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
+  const { favoriteIds, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
     useTrainingFavorites(authUser, initializing);
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
 
@@ -227,7 +233,9 @@ export default function TrainingPage() {
     const restored = consumeTrainingCatalog('/hub/training', authUser?.id);
     if (!restored) return;
     const { query, category, variant, viewMode: restoredView } = restored;
-    setFilters(current => ({ ...current, query, category, variant }));
+    setFilters(current => ({ ...current, query, variant,
+      category: TRAINING_LIBRARY.some(game => game.category === category) ? category : 'ALL',
+    }));
     setViewMode(restoredView);
   }, [router.isReady, router.query.resumeCatalog, initializing, authUser?.id]);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
@@ -254,7 +262,8 @@ export default function TrainingPage() {
     setFilters((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  // Precompute deterministic Arena-row metadata for all 107 canonical games once
+  // Precompute deterministic Arena-row metadata for playable games once
+  const favoriteCount = TRAINING_LIBRARY.filter(game => favoriteIds.has(game.id)).length;
   const metaMap = useMemo(() => {
     const map = new Map();
     for (const game of TRAINING_LIBRARY) {
@@ -330,7 +339,7 @@ export default function TrainingPage() {
   const pushPrefs = userPrefs.pushPrefs;
   const [pushPrefsBusy, setPushPrefsBusy] = useState(false);
   const [pushPrefsNotice, setPushPrefsNotice] = useState('');
-  const [selectedExploitId, setSelectedExploitId] = useState(EXPLOIT_ARCHETYPES[0].id);
+
 
   useEffect(() => {
     setResumableSession(loadResumableTrainingSession(authUser?.id));
@@ -385,9 +394,18 @@ export default function TrainingPage() {
 
   const playGame = useCallback((game, focus) => {
     if (!game || !requireOnline()) return;
+    if (!canStartTrainingGame(game)) {
+      setPreviewItem({ game, meta: metaMap.get(game.id), progress: progressById[game.id] ?? 0 });
+      return;
+    }
     haptic('light');
     if (paLaunchContext) {
       focus = { ...paLaunchContext, ...(focus || {}) };
+    }
+    if (usesFixedPracticeBank(game) && focus) {
+      // Retain the caller and return route without inventing a seat or street.
+      const { from, source, returnTo, replace, questionsCount, leak, leakSlug } = focus;
+      focus = { from, source, returnTo, replace, questionsCount, leak, leakSlug };
     }
     const query = { gameId: game.id, start: '1', source: 'training-home' };
     if (focus?.from || focus?.source) {
@@ -403,7 +421,7 @@ export default function TrainingPage() {
     if (safeReturnTo) {
       query.returnTo = safeReturnTo;
     }
-    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && !usesFixedPracticeBank(game)
       ? String(filters.variant).toLowerCase()
       : null;
     const effectiveVariant = userPickedVariant || focus?.variant || null;
@@ -438,10 +456,10 @@ export default function TrainingPage() {
     void navigation.then((navigated) => {
       if (!navigated) recordTrainingJourney(game.id, journeySession, 'launch-failed');
     }).catch(() => recordTrainingJourney(game.id, journeySession, 'launch-failed'));
-  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, tab, viewMode]);
+  }, [authUser?.id, filters, haptic, metaMap, paLaunchContext, progressById, requireOnline, router, tab, viewMode]);
 
-  const heroGame = jarvisPick || TRAINING_LIBRARY[0];
-  const topWarmupGameId = biggestLeak?.recommendedGame?.id || heroGame?.id || 'cash-002';
+  const heroGame = canStartTrainingGame(jarvisPick) ? jarvisPick : TRAINING_LIBRARY.find(canStartTrainingGame);
+  const topWarmupGameId = canStartTrainingGame(biggestLeak?.recommendedGame) && !usesFixedPracticeBank(biggestLeak.recommendedGame) ? biggestLeak.recommendedGame.id : null;
 
   const weeklyDigest = useMemo(() => {
     const sessions = Array.isArray(lifetimeSessions) ? lifetimeSessions : [];
@@ -466,12 +484,12 @@ export default function TrainingPage() {
     };
   }, [lifetimeSessions, stats?.ev_saved_this_week_bb, stats?.current_streak_days]);
   const continueTarget = useMemo(() => {
-    if (resumableSession?.game) return resumableSession;
+    if (canStartTrainingGame(resumableSession?.game)) return resumableSession;
     const latest = Array.isArray(lifetimeSessions) && lifetimeSessions[0] ? lifetimeSessions[0] : null;
     if (!latest) return null;
     const g = TRAINING_LIBRARY.find((item) => item.id === (latest.game_id || latest.gameId));
-    if (!g) return null;
-    const p = resolvePresetForGame(g);
+    if (!canStartTrainingGame(g)) return null;
+    const p = usesFixedPracticeBank(g) ? { summary: g.focus } : resolvePresetForGame(g);
     return {
       game: g,
       gameId: g.id,
@@ -484,7 +502,7 @@ export default function TrainingPage() {
   const fiveMinuteLeakFix = useMemo(() => {
     const verifiedReport = analyzeVerifiedTrainingWeaknesses({ sessions: lifetimeSessions || [] });
     const topSpot = verifiedReport?.topSpotLeak || verifiedReport?.spotLeaks?.[0] || null;
-    if (topSpot) {
+    if (topSpot && TRAINING_LIBRARY.some(g => g.id === topSpot.gameId && !usesFixedPracticeBank(g) && canStartTrainingGame(g))) {
       const targetGame = TRAINING_LIBRARY.find((g) => g.id === topSpot.gameId) || heroGame;
       return {
         title: `Today's 5-Minute Leak Fix: ${topSpot.area}`,
@@ -500,7 +518,7 @@ export default function TrainingPage() {
         basis: 'verified-history',
       };
     }
-    if (biggestLeak) {
+    if (canStartTrainingGame(biggestLeak?.recommendedGame) && !usesFixedPracticeBank(biggestLeak.recommendedGame)) {
       const targetGame = biggestLeak.recommendedGame || heroGame;
       return {
         title: `Today's 5-Minute Leak Fix: ${biggestLeak.name}`,
@@ -513,7 +531,16 @@ export default function TrainingPage() {
         basis: 'active-leak',
       };
     }
-    const fallbackGame = heroGame || TRAINING_LIBRARY[0];
+    if (!heroGame) return null;
+    if (usesFixedPracticeBank(heroGame)) {
+      return {
+        title: `${heroGame.name} Warmup`,
+        game: heroGame,
+        overrides: { questionsCount: 10 },
+        basis: 'daily-warmup',
+      };
+    }
+    const fallbackGame = heroGame;
     const preset = resolvePresetForGame(fallbackGame);
     return {
       title: `Today's 5-Minute Warmup: ${fallbackGame?.name || '6-Max Cash Blueprint'}`,
@@ -618,8 +645,8 @@ export default function TrainingPage() {
       setQuery(game.name || game.id);
       return;
     }
-    if (CATEGORY_ORDER.includes(rawCategory)) setActiveCat(rawCategory);
-    if (requestedGame) {
+    if (CATEGORY_ORDER.includes(rawCategory) && TRAINING_LIBRARY.some(item => item.category === rawCategory)) setActiveCat(rawCategory);
+    if (requestedGame && !catalog.some(item => aliases.has(item.id))) {
       const readable = requestedGame.replace(/[-_]+/g, ' ');
       setQuery(readable);
     }
@@ -699,7 +726,7 @@ export default function TrainingPage() {
   }, []);
 
   const handleRowStart = useCallback((game) => {
-    if (filters.variant && filters.variant !== 'ALL' && game?.category !== 'PSYCHOLOGY') {
+    if (filters.variant && filters.variant !== 'ALL' && !usesFixedPracticeBank(game)) {
       const variantMeta = VARIANT_METADATA[filters.variant] || VARIANT_METADATA.nlh;
       playGame(game, {
         variant: filters.variant,
@@ -714,42 +741,19 @@ export default function TrainingPage() {
     if (scrollLockCount() === 0) clearBodyScrollLockIfUnheld();
   }, []);
 
-  const adaptiveCurriculum = useMemo(() => {
-    const mappedLeaks = biggestLeak
-      ? [{
-          title: biggestLeak.name,
-          gameId: biggestLeak.recommendedGame?.id || 'cash-002',
-          accuracyPct: biggestLeak.errorRatePct != null ? Math.max(0, 100 - Number(biggestLeak.errorRatePct)) : 62,
-          evLossBb: 0.45,
-        }]
-      : [];
-    const mappedSessions = (Array.isArray(lifetimeSessions) ? lifetimeSessions : [])
-      .slice(0, 12)
-      .map((s) => ({
-        gameId: s.game_id || s.gameId || 'cash-002',
-        accuracyPct: s.accuracy ?? s.accuracy_pct ?? 72,
-      }));
-    return buildAdaptiveStudyCurriculum({
-      leaks: mappedLeaks,
-      recentSessions: mappedSessions,
-      targetMinutes: 15,
-    });
-  }, [biggestLeak, lifetimeSessions]);
-
-  const resolveCurriculumGame = useCallback((gameId) => {
-    const exact = TRAINING_LIBRARY.find((g) => g.id === gameId);
-    if (exact) return exact;
-    if (String(gameId || '').includes('turn') || String(gameId || '').includes('river')) {
-      return TRAINING_LIBRARY.find((g) => g.id === 'cash-004') || heroGame || TRAINING_LIBRARY[0];
-    }
-    return TRAINING_LIBRARY.find((g) => g.id === 'cash-002') || heroGame || TRAINING_LIBRARY[0];
-  }, [heroGame]);
+  const studyChoices = useMemo(() => reviewedStudyChoices(
+    TRAINING_LIBRARY.filter(canStartTrainingGame), lifetimeSessions,
+  ), [lifetimeSessions]);
+  const launchStudyGame = (game) => {
+    setPlacementModalOpen(false);
+    playGame(game, { source: 'autopilot-curriculum', returnTo: '/hub/training?tab=plan' });
+  };
 
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
         title="Free GTO Poker Training And Leak Detection"
-        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling."
+        description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And Reviewed Exercises. No Real-Money Gambling."
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       >
@@ -775,7 +779,7 @@ export default function TrainingPage() {
                   progress: progressById[game.id] || 0,
                 })}
                 onBrowse={() => selectTab('games')}
-                onWarmup={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
+                onWarmup={() => fiveMinuteLeakFix && playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
               >
                 <TrainingFinderNav tab={tab} onTab={selectTab} />
               </TrainingFinderHome>
@@ -805,6 +809,7 @@ export default function TrainingPage() {
                     </h2>
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {topWarmupGameId ? <>
                     <Link
                       href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=5&ritual=warmup`}
                       className="sd-button sd-primary"
@@ -821,35 +826,7 @@ export default function TrainingPage() {
                     >
                       2-Min A-Game Calibration
                     </Link>
-                  </div>
-                </div>
-
-                {/* Exploit Trainer Archetype Quick Selector */}
-                <div style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Exploit Trainer Archetype</strong>
-                    <Link
-                      href={`/hub/training/arena/cash-002?level=1&exploitArchetype=${encodeURIComponent(selectedExploitId)}`}
-                      className="sd-button sd-primary"
-                      data-launch-exploit-archetype="true"
-                      style={{ textDecoration: 'none', fontSize: 12 }}
-                    >
-                      Launch Exploit Drill →
-                    </Link>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Exploit Trainer Archetypes">
-                    {EXPLOIT_ARCHETYPES.map((arch) => (
-                      <button
-                        key={arch.id}
-                        type="button"
-                        className={selectedExploitId === arch.id ? 'sd-button sd-primary' : 'sd-button'}
-                        aria-pressed={selectedExploitId === arch.id}
-                        onClick={() => setSelectedExploitId(arch.id)}
-                        style={{ fontSize: 12 }}
-                      >
-                        {arch.label}
-                      </button>
-                    ))}
+                    </> : <span>Adaptive Drills Under Review</span>}
                   </div>
                 </div>
 
@@ -1035,7 +1012,7 @@ export default function TrainingPage() {
             </>}
 
             {tab === 'plan' && <>
-            {/* Auto-Pilot Adaptive 15-Min Curriculum Card */}
+            {/* Study choices from available banks */}
             <section
               data-autopilot-curriculum="true"
               aria-labelledby="autopilot-curriculum-h"
@@ -1045,66 +1022,44 @@ export default function TrainingPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div style={{ display: 'grid', gap: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                    Auto-Pilot Study Engine
+                    Reviewed Training
                   </span>
                   <h2 id="autopilot-curriculum-h" className="sp-section-title" style={{ margin: 0 }}>
-                    Adaptive 15-Min Study Curriculum
+                    My Study Plan
                   </h2>
                   <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
-                    Readiness {adaptiveCurriculum.overallReadinessPct}% · {adaptiveCurriculum.totalMinutes} Min Target · {countLabel(adaptiveCurriculum.totalHands, 'Hand')}
+                    {studyChoices.length === 0 ? 'No Reviewed Drills Available'
+                      : progressLoading ? 'Loading Recent Results'
+                      : progressError ? 'Recent Results Unavailable. Choose Any Reviewed Drill.'
+                      : studyChoices.some(choice => choice.score)
+                        ? 'Lowest Accuracy First Across Your Last 10 Sessions'
+                        : 'Choose A Drill To Start Building Your History'}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="sd-button sd-primary"
                   data-open-placement-modal="true"
+                  disabled={!studyChoices.length}
                   onClick={() => setPlacementModalOpen(true)}
                   style={{ minHeight: 44, fontSize: 13, fontWeight: 700 }}
                 >
-                  60s Skill Placement
+                  Choose A Drill
                 </button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-                {adaptiveCurriculum.blocks.map((block) => {
-                  const diffLabel = block.recommendedDifficulty === 'exact'
-                    ? 'Exact Mode'
-                    : block.recommendedDifficulty === 'simple'
-                      ? 'Simple Mode'
-                      : 'Grouped Mode';
-                  return (
-                    <article
-                      key={block.id}
-                      style={{
-                        display: 'grid',
-                        gap: 8,
-                        padding: '12px',
-                        borderRadius: 8,
-                        background: 'rgba(15, 23, 42, 0.78)',
-                        border: '1px solid rgba(56, 189, 248, 0.25)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>{diffLabel}</span>
-                        <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                          {block.estimatedMinutes} Min · {countLabel(block.targetHands, 'Hand')}
-                        </span>
-                      </div>
-                      <strong style={{ fontSize: 14, color: '#f8fafc', lineHeight: 1.3 }}>{block.title}</strong>
-                      <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>{block.priorityReason}</p>
-                      <button
-                        type="button"
-                        className="sd-button"
-                        onClick={() => playGame(resolveCurriculumGame(block.gameId), {
-                          questionsCount: block.targetHands,
-                          source: 'autopilot-curriculum',
-                        })}
-                        style={{ justifySelf: 'start', fontSize: 12, fontWeight: 700 }}
-                      >
-                        Start Block
-                      </button>
-                    </article>
-                  );
-                })}
+                {studyChoices.slice(0, 3).map(({ game, score }) => (
+                  <article key={game.id} style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 12,
+                    border: '1px solid #496981', background: '#061723' }}>
+                    <strong style={{ color: '#f8fafc' }}>{game.name}</strong>
+                    <span style={{ color: '#cbd5e1' }}>{game.focus}</span>
+                    <span style={{ color: '#b0ddff' }}>
+                      {score ? countLabel(score.correct, 'Correct Answer') + ' / ' + countLabel(score.total, 'Question') : progressError || progressLoading ? 'Reviewed Drill' : 'No Recent Score'}
+                    </span>
+                    <button type="button" className="sd-button sd-primary" data-study-start={game.id}
+                      aria-label={'Start ' + game.name} onClick={() => launchStudyGame(game)}>Start Drill</button>
+                  </article>
+                ))}
               </div>
             </section>
 
@@ -1113,7 +1068,7 @@ export default function TrainingPage() {
               <AcademyHubBanner authUser={authUser} />
             </div>
 
-            {Boolean(authUser?.id && recommendation) && (
+            {Boolean(authUser?.id && canStartTrainingGame(recommendation) && !usesFixedPracticeBank(recommendation)) && (
               <div data-training-smart-practice-banner="true">
                 <SmartPracticeBanner
                   gameId={heroGame?.id || 'cash-002'}
@@ -1237,15 +1192,9 @@ export default function TrainingPage() {
             {placementModalOpen && (
               <FirstRunPlacementModal
                 isOpen={placementModalOpen}
-                open={placementModalOpen}
+                choices={studyChoices}
                 onClose={() => setPlacementModalOpen(false)}
-                onComplete={(result) => {
-                  setPlacementModalOpen(false);
-                  if (result?.recommendedGameId) {
-                    const targetGame = resolveCurriculumGame(result.recommendedGameId);
-                    if (targetGame) playGame(targetGame, { source: 'skill-placement' });
-                  }
-                }}
+                onLaunch={launchStudyGame}
               />
             )}
 
@@ -1254,8 +1203,8 @@ export default function TrainingPage() {
               <Link href="/hub/personal-assistant/leaks?source=training-home" className="sd-button sd-primary">
                 Fix My Leaks
               </Link>
-              <button type="button" className="sd-button" onClick={() => playGame(continueTarget?.game || heroGame, trainingLobbyReplayFocus(continueTarget))}>
-                {continueTarget?.game ? 'Play Again' : 'Quick Play'}
+              <button type="button" className="sd-button" disabled={!continueTarget?.game && !heroGame} onClick={() => playGame(continueTarget?.game || heroGame, trainingLobbyReplayFocus(continueTarget))}>
+                {continueTarget?.game ? 'Play Again' : heroGame ? 'Quick Play' : 'Under Review'}
               </button>
             </div>
             {biggestLeak && (
@@ -1272,7 +1221,7 @@ export default function TrainingPage() {
                     {biggestLeak.errorRatePct != null ? <> Error Rate: <b>{biggestLeak.errorRatePct}%</b>.</> : null}
                   </p>
                 </div>
-                {biggestLeak.recommendedGame ? (
+                {canStartTrainingGame(biggestLeak.recommendedGame) ? (
                   <button
                     className="sp-cta sp-cta-secondary sp-cta-warn"
                     onClick={() => playGame(biggestLeak.recommendedGame)}
@@ -1373,7 +1322,7 @@ export default function TrainingPage() {
                     }}
                     onClick={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
                   >
-                    10-Hand Fix
+                    {fiveMinuteLeakFix.basis === 'daily-warmup' ? '10-Question Warmup' : '10-Hand Fix'}
                   </button>
                 </div>
               )}
@@ -1973,7 +1922,8 @@ function useTrainingDashboard(authUser) {
         if (!cancelled && recs.length) {
           // Hydrate the API result with the matching catalog entry so we get
           // canonical name, category, image, and minutes/hands targets.
-          const top = recs[0];
+          const top = recs.find(rec => TRAINING_LIBRARY.some(game => game.id === (rec.game_id || rec.id)));
+          if (!top) return;
           const recId = top.game_id || top.id;
           const fromLib = TRAINING_LIBRARY.find(g => g.id === recId) || null;
           setRecommendation({

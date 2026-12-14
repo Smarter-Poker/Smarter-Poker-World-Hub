@@ -17,6 +17,7 @@
  * - Emits frequencies in canonical `0..100` percentage scale matching `cacheTruthContract.mjs`
  *   and `hand_audit_decisions.NUMERIC(6,2)` with identical classification thresholds.
  */
+import { chartReferenceWithheld } from './chartHandMix.mjs';
 import { selectTrustedSolverMatrix } from './solverMatrixTrust.js';
 import { customSolverProvenanceIsComplete } from './customSolverSpotContract.mjs';
 import { BLUNDER_OPTIMAL_FREQUENCY_THRESHOLD } from './solverDecisionEvidence.js';
@@ -741,6 +742,7 @@ export async function findMemoryChartMatch(db, hand, point) {
   // `memory_charts_gold.hand_matrix` is sparse by design (matching SolverPolicyService.js:931):
   // an omitted hand in a present, populated chart is a pure fold (`{ fold: 1 }`), not missing data.
   const rawCell = matrix[notation];
+  if (row.game_type?.endsWith('_bba') && chartReferenceWithheld(rawCell, villainAction.endsWith('_push'), row.game_type)) return null;
   let cell;
   if (rawCell === undefined || rawCell === null) {
     cell = villainAction.endsWith('_push') ? { call: 0, fold: 1 } : { push: 0, fold: 1 };

@@ -44,6 +44,7 @@ import {
   safeClubArenaPath,
   resolveSignupClubPath,
 } from '../../src/lib/clubInvite';
+import { claimPendingCommanderInvite, safePostAuthInvitePath } from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import {
   cleanPromoTokenShape,
@@ -74,6 +75,31 @@ import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
+const CLUB_WELCOME_PROFILE_EDIT_PATH = '/hub/profile-edit?welcome=club';
+
+function resolveCommanderClaimProfileDest(claimResult) {
+  if (!claimResult?.ok) return null;
+  if (typeof safePostAuthInvitePath === 'function') {
+    const safe = safePostAuthInvitePath(claimResult.profile_edit_url);
+    if (safe) return safe;
+  }
+  return CLUB_WELCOME_PROFILE_EDIT_PATH;
+}
+
+function applyCommanderClaimSocialDest(fallbackDest, claimResult) {
+  const profileDest = resolveCommanderClaimProfileDest(claimResult);
+  if (!profileDest) return fallbackDest;
+  if (typeof fallbackDest === 'string' && fallbackDest.startsWith('/hub/verify-phone')) {
+    try {
+      const parsed = new URL(fallbackDest, 'https://smarter.poker');
+      parsed.searchParams.set('next', profileDest);
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      return `/hub/verify-phone?welcome=1&next=${encodeURIComponent(profileDest)}`;
+    }
+  }
+  return profileDest;
+}
 
 // Password policy messages are first-party copy. Leave external provider details verbatim.
 function titleCasePasswordFeedback(reason) {
@@ -501,9 +527,13 @@ export default function SignUpPage() {
       }
       if (!response.ok || !result.success) throw new Error(result.error || 'Your Profile Could Not Be Saved. Please Try Again.');
       referralEntry.clearDraft();
-      const safeSocialDest = typeof safeRedirectPath === 'function'
+      const commanderClaim = typeof claimPendingCommanderInvite === 'function'
+        ? await claimPendingCommanderInvite(token)
+        : null;
+      const baseSocialDest = typeof safeRedirectPath === 'function'
         ? safeRedirectPath(result.next, socialNext)
         : (result.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(result.next) ? result.next : socialNext);
+      const safeSocialDest = applyCommanderClaimSocialDest(baseSocialDest, commanderClaim);
       if (result.referralNotice) setSocialCompletion({ notice: result.referralNotice, next: safeSocialDest });
       else window.location.replace(safeSocialDest);
     } catch (failure) {
@@ -1107,14 +1137,18 @@ export default function SignUpPage() {
           ? Promise.all([
               redeemPendingSignupCodes({ accessToken: session.access_token, userId: authData.user.id, skipReferral: Boolean(selectedReferral) }),
               redeemGrowthOffers({ accessToken: session.access_token, ...(selectedReferral ? { storage: null } : {}) }),
+              typeof claimPendingCommanderInvite === 'function'
+                ? claimPendingCommanderInvite(session.access_token)
+                : Promise.resolve(null),
             ])
-          : Promise.resolve();
-        const [, , clubNext] = await Promise.all([
+          : Promise.resolve([null, null, null]);
+        const [, redeemResults, clubNext] = await Promise.all([
           fetchPlayerNumber(),
           redeemCodes,
           resolveSignupClubPath(session, rawRedirect),
         ]);
-        const next = signupContinueNext(clubNext, authData?.user?.user_metadata);
+        const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
+        const next = commanderClaimDest || signupContinueNext(clubNext, authData?.user?.user_metadata);
         setSignupClubPath(next);
         setStep('success');
         const rawAutoUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -1240,8 +1274,11 @@ export default function SignUpPage() {
         ? Promise.all([
             redeemPendingSignupCodes({ accessToken: data.session.access_token, userId: data.user.id }),
             redeemGrowthOffers({ accessToken: data.session.access_token, ...((data.user?.user_metadata?.referral_player_number || data.user?.user_metadata?.arena_invite_code) ? { storage: null } : {}) }),
+            typeof claimPendingCommanderInvite === 'function'
+              ? claimPendingCommanderInvite(data.session.access_token)
+              : Promise.resolve(null),
           ])
-        : Promise.resolve();
+        : Promise.resolve([null, null, null]);
       const rawVerifyRedirect = Array.isArray(router.query?.redirect)
         ? router.query.redirect[0]
         : router.query?.redirect || (Array.isArray(router.query?.next) ? router.query.next[0] : router.query?.next);
@@ -1249,12 +1286,13 @@ export default function SignUpPage() {
         const rawVerifyPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
         rememberPromoSignupToken(rawVerifyPt || data?.user?.user_metadata?.promo_signup_token);
       }
-      const [, , clubNext] = await Promise.all([
+      const [, redeemResults, clubNext] = await Promise.all([
         fetchPlayerNumber(),
         redeemCodes,
         resolveSignupClubPath(data?.session, rawVerifyRedirect),
       ]);
-      const next = signupContinueNext(clubNext, data?.user?.user_metadata);
+      const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
+      const next = commanderClaimDest || signupContinueNext(clubNext, data?.user?.user_metadata);
       setSignupClubPath(next);
       setStep('success');
       const rawOtpUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;

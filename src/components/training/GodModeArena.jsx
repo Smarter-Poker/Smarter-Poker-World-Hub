@@ -9,6 +9,8 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
+import { isCatalogLesson } from '../../lib/training/catalogLessons.mjs';
+import { isFixedFlopGame } from '../../lib/training/pioV31GameIds.mjs';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import dynamic from 'next/dynamic';
@@ -36,7 +38,7 @@ import {
 import {
   resolvePresetForGame,
 } from '../../lib/training/trainingPresets.mjs';
-import { reviewedHandPresentation } from '../../lib/training/reviewedHandPresentation.mjs';
+import { FLOP_FREQUENCY_LABELS, flopFrequencyFeedback, reviewedHandPresentation } from '../../lib/training/reviewedHandPresentation.mjs';
 // ●●● PHASE 18: Leaderboard ●●●
 import LeaderboardPanel from './LeaderboardPanel';
 // ●●● PHASE 19: Share Card + Achievement Toasts ●●●
@@ -403,6 +405,7 @@ function GodModeArenaInner({
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
   const engineType = getEngineType(gameId);
+  const frequencyLabels = isFixedFlopGame(gameId) ? FLOP_FREQUENCY_LABELS : null;
 
   // Resolve every entry path (Hub setup, multi-table, direct Arena, and old
   // saved aliases) once through the same vocabulary before the question hook
@@ -672,7 +675,9 @@ function GodModeArenaInner({
 
         const areas = [];
         if (cc.blunder > 0)
-          areas.push(`${cc.blunder} blunder${cc.blunder > 1 ? 's' : ''} - review these hands`);
+          areas.push(isFixedFlopGame(gameId)
+            ? `Review ${cc.blunder} decision${cc.blunder === 1 ? '' : 's'} below 1% frequency against a play used at least 80% of the time.`
+            : `${cc.blunder} blunder${cc.blunder > 1 ? 's' : ''} - review these hands`);
         if (weakSpots.length > 0) {
           const worst = weakSpots[0];
           areas.push(
@@ -792,6 +797,10 @@ function GodModeArenaInner({
   const adaptiveToastTimerRef = useRef(null);
   const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
+  const isEvRound = gameId === 'adv-006';
+  const isSuitRound = gameId === 'adv-002';
+  const isCatalogRound = isCatalogLesson(gameId);
+  const isCountingRound = isCatalogRound || isSuitRound || isEvRound || gameId === 'adv-013';
   const canPracticeCurrentHand = reviewedHandPresentation(currentQuestion).playable;
   const handPracticeEligibilityRef = useRef(canPracticeCurrentHand);
   handPracticeEligibilityRef.current = canPracticeCurrentHand;
@@ -866,15 +875,16 @@ function GodModeArenaInner({
     ).trim();
   }, [currentQuestion]);
 
+  const frequencyVerdict = showFeedback ? flopFrequencyFeedback(gameId, currentQuestion)?.verdict : null;
   const ergonomicsVerdictText = useMemo(() => {
     if (!showFeedback) return '';
-    const verdict = moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect');
+    const verdict = frequencyVerdict || moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect');
     const evPart = evLossMeasured && Number.isFinite(Number(evLoss))
       ? ` EV Loss ${Math.abs(Number(evLoss)).toFixed(2)} BB.`
       : '';
     const expPart = explanation ? ` ${String(explanation).slice(0, 180)}` : '';
     return `Result: ${verdict}.${evPart}${expPart}`.trim();
-  }, [showFeedback, moveClassification, feedbackResult, evLossMeasured, evLoss, explanation]);
+  }, [showFeedback, frequencyVerdict, moveClassification, feedbackResult, evLossMeasured, evLoss, explanation]);
 
   const ergonomicsHandHistory = useMemo(
     () => (Array.isArray(handHistory) ? handHistory : []).map((h) => ({
@@ -1451,7 +1461,7 @@ function GodModeArenaInner({
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: 48, marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', fontSize: 48, marginBottom: 16 }}>
             {isAuthError ? (
               <svg
                 width="48"
@@ -1483,7 +1493,7 @@ function GodModeArenaInner({
               </svg>
             )}
           </div>
-          <h2
+          <h2 className="training-delivery-heading"
             style={{
               color: '#f2f7ff',
               fontSize: 22,
@@ -1707,6 +1717,15 @@ function GodModeArenaInner({
               </div>
             </div>
           )}
+          {isCountingRound ? (
+            <section className="sp-arena-review__score sd-panel" style={{ ...styles.scoreHero, marginBottom: 12 }}>
+              <h2 style={{ color: 'var(--sd-white-ink)' }}>{isCatalogRound ? (gameName || 'Poker Math') : isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
+              <div style={{ ...styles.scoreHeroValue, color: 'var(--sd-ice)' }}>{accuracy}%</div>
+              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} {isCatalogRound || isSuitRound || isEvRound ? 'Answers' : 'Counts'} Correct</div>
+              {isCatalogRound ? <p>Use The Stated Inputs For Each Calculation. Review The Units And Round Only Your Final Answer.</p> : isSuitRound ? <p>Compare Both Check Rates In The Same Solve. A Suit Change Can Affect Flush Draws And Which Cards Remain Available.</p> : isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
+            </section>
+          ) : (
+          <>
           {/* F13: Session-only score target. This does not award Daily Challenge progress. */}
           <SessionScoreTarget gtowScore={gtowScore} />
 
@@ -1900,6 +1919,9 @@ function GodModeArenaInner({
             })()}
           </motion.div>
 
+          </>
+          )}
+
           {/* DIAMOND REWARD CARD */}
           {(() => {
             const totalReward = Number(diamondsEarned) || 0;
@@ -2086,6 +2108,8 @@ function GodModeArenaInner({
             </button>
           </div>
 
+          {!isCountingRound && (
+          <>
           {/* SUMMARY STATS ROW */}
           <div className="sp-arena-review__summary" style={styles.summaryRow}>
             <div style={styles.summaryItem}>
@@ -2142,6 +2166,7 @@ function GodModeArenaInner({
               { key: 'wrong', label: 'Wrong', color: '#fca5a5', count: classificationCounts.wrong || 0 },
               { key: 'blunder', label: 'Blunder', color: '#ef4444', count: classificationCounts.blunder || 0 },
             ];
+            if (frequencyLabels) for (const segment of segments) segment.label = frequencyLabels[segment.key];
             const lit = segments.filter((seg) => seg.count > 0);
             return (
               <div
@@ -2900,7 +2925,9 @@ function GodModeArenaInner({
                   if (measuredEVPerDecision !== null && measuredEVPerDecision > 0.3) {
                     tips.push({
                       priority: 1,
-                      text: `Measured EV loss of ${measuredEVPerDecision.toFixed(2)}bb/decision is high. Focus on avoiding blunders - those cost the most.`,
+                      text: frequencyLabels
+                        ? `Measured EV loss averaged ${measuredEVPerDecision.toFixed(2)} BB per decision. Compare the action EVs separately from frequency scores.`
+                        : `Measured EV loss of ${measuredEVPerDecision.toFixed(2)}bb/decision is high. Focus on avoiding blunders - those cost the most.`,
                       color: '#ef4444',
                     });
                   } else if (measuredEVPerDecision !== null && measuredEVPerDecision > 0.1) {
@@ -3193,6 +3220,9 @@ function GodModeArenaInner({
 
               <div className="sp-arena-review__classification" style={styles.classBreakdown}>
                 <div style={styles.sectionTitle}>Move Breakdown</div>
+                {frequencyLabels && (
+                  <p>Regular Answers Earn Credit At 5% Frequency. Rare Means Below 1%. Rare Vs. 80%+ Means Another Play Reached 80%. Randomizer Answers Follow The Assigned Roll. EV Loss Is Measured Separately.</p>
+                )}
                 <div style={styles.classGrid}>
                   {Object.entries(CLASSIFICATION_CONFIG || {}).map(([key, config]) => (
                     <div key={key} style={styles.classItem}>
@@ -3224,7 +3254,7 @@ function GodModeArenaInner({
                         }}
                       >
                         <ClassificationSVGIcon icon={config.icon} size={14} color={config.color} />{' '}
-                        {config.label}
+                        {frequencyLabels?.[key] || config.label}
                       </div>
                     </div>
                   ))}
@@ -3232,7 +3262,7 @@ function GodModeArenaInner({
               </div>
 
               {/* F15: CLASSIFICATION DONUT CHART */}
-              <ClassificationDonut handHistory={handHistory} gtowScore={gtowScore} />
+              <ClassificationDonut handHistory={handHistory} gtowScore={gtowScore} labels={frequencyLabels} />
 
               {/* Phase 40: MISTAKE PATTERN COACHING */}
               {mistakePatterns && mistakePatterns.length > 0 && (
@@ -3421,11 +3451,11 @@ function GodModeArenaInner({
                             }}
                           >
                             <span style={{ color: cColor, fontWeight: 700 }}>
-                              ✕ {leak.action || '?'}
+                              {frequencyLabels ? 'Played' : '✕'} {leak.action || '?'}
                             </span>
                             <span style={{ color: '#475569' }}> → </span>
                             <span style={{ color: '#22c55e', fontWeight: 700 }}>
-                              ✓ {leak.correctAction || '?'}
+                              {frequencyLabels ? 'Scoring key' : '✓'} {leak.correctAction || '?'}
                             </span>
                           </span>
                           <span
@@ -3927,6 +3957,9 @@ function GodModeArenaInner({
           </details>
           )}
 
+          </>
+          )}
+
           {/* ACTION BUTTONS */}
           <div
             style={{
@@ -4058,6 +4091,20 @@ function GodModeArenaInner({
                             : 'D';
                   }
                 })();
+                if (isCountingRound) {
+                  shareResult({
+                    gameTitle: isCatalogRound ? (gameName || 'Poker Math') : isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting',
+                    score: accuracy,
+                    scoreLabel: 'ACCURACY (%)',
+                    subtitle: `Level ${currentLevel} · ${countLabel(effectiveTotalGraded, 'Question')}`,
+                    color: '#86daff',
+                    stats: [
+                      { label: 'CORRECT', value: correctCount },
+                      { label: 'QUESTIONS', value: effectiveTotalGraded },
+                    ],
+                  });
+                  return;
+                }
                 shareResult({
                   gameTitle: gameName || 'GTO Training',
                   grade,
@@ -4128,6 +4175,7 @@ function GodModeArenaInner({
           {/* ●●● PHASE 19: Share Card Modal ●●● */}
           {showShareCard && (
             <SessionShareCard
+              gameId={gameId}
               gameName={gameName}
               level={currentLevel}
               gtowScore={gtowScore}
@@ -4347,6 +4395,7 @@ function GodModeArenaInner({
 
                 {/* Active Preset Summary Card */}
                 {(() => {
+                  if (isCountingRound) return null;
                   const splashPreset = resolvePresetForGame(gameId, {
                     ...trainerConfig,
                     difficulty,
@@ -4705,8 +4754,8 @@ function GodModeArenaInner({
                   >
                     {!splashReady
                       ? loadFailed
-                        ? 'Could Not Load Solver Data. Retry'
-                        : 'Loading Solver Data...'
+                        ? (isCountingRound ? 'Could Not Load Questions. Retry' : 'Could Not Load Solver Data. Retry')
+                        : (isCountingRound ? 'Loading Questions...' : 'Loading Solver Data...')
                       : 'Start Training →'}
                   </motion.button>
                   {/* A DEAD BUTTON MUST SAY SO (2026-09-07). When the question
@@ -4953,7 +5002,7 @@ function GodModeArenaInner({
                   }}
                 >
                   {showFeedback
-                    ? `Hand ${questionNumber} of ${totalQuestions}: ${moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} big blinds.` : ''}`
+                    ? `Hand ${questionNumber} of ${totalQuestions}: ${frequencyVerdict || moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} big blinds.` : ''}`
                     : `Hand ${questionNumber} of ${totalQuestions}, street ${currentStreet || 'flop'}${pvpMatchCode ? `, PvP match ${pvpMatchCode}` : ''}.`}
                 </div>
                 <div

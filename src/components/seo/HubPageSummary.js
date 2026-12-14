@@ -98,7 +98,7 @@ export const HUB_PAGE_SUMMARIES = {
   training: {
     heading: 'About GTO Training On Smarter Poker',
     lead:
-      'GTO Training Is The Smarter Poker Practice Room. Play Over 100 Scenario Games Graded By The Server, Read Back Where A Decision Left Value Behind, Take The Daily Hand Challenge, And Upload Real Hand Histories For Review. The First Three Levels Of Each Game Are Free; Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
+      'Practice With Solved Flop Decisions, Poker Math And Mental Game Scenarios. The Server Grades Each Answer. Solver Drills Use The Strategy For The Specified Hand And Ranges. Math Exercises Use The Given Numbers. Mental Game Questions Ask Which Response Fits The Situation. The First Three Levels Of Each Game Are Free. Higher Levels, Autopilot And Some Chart Sets Need VIP Or A Diamond Day Pass. There Is No Real-Money Gambling Anywhere On Smarter Poker.',
     links: [
       { name: 'Zero-To-Hero Poker Academy', href: '/hub/poker-academy', text: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Curriculum With 10 Skill Labs And The Playable Felt Lab.' },
       { name: 'Pro Spot & Range Lab', href: '/hub/training/spot-lab', text: 'Inspect 52-Card Runout Shift Matrices, Equity Realization, And Solver Lines.' },
@@ -783,7 +783,7 @@ export const HUB_PAGE_SUMMARIES = {
   'training-final-table-sim': {
     heading: 'About The Final Table Sim',
     lead:
-      'Final Table Sim Is A GTO Training Game: Play Final Table Spots In The Training Arena And Review Each Decision Before The Next Hand. The First Three Levels Are Free; Higher Levels Need VIP Or A GTO Training Day Pass Paid In Diamonds. For Prize Equity Math From Stacks And Payouts, Use The ICM Calculator Linked Below.',
+      'Final Table Payouts Covers Prize Jumps, ICM Prize Equity And Break-Even Win Rates. Use The Stacks And Payouts In Each Question And Review The Calculation After Answering. The First Three Levels Are Free. Higher Levels Need VIP Or A GTO Training Day Pass Paid In Diamonds. For Prize Equity Math From Stacks And Payouts, Use The ICM Calculator Linked Below.',
     links: [
       { name: 'ICM Calculator', href: '/tools/icm-calculator', text: 'Compute Instant Malmuth-Harville Tournament Equity Shares.' },
       { name: 'Tournament ICM Simulator', href: '/hub/training/icm-simulator', text: 'Turn Stacks And Payouts Into Malmuth-Harville Prize Equity.' },

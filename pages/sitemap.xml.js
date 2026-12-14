@@ -44,6 +44,7 @@ import { POKER_FORMULAS, FORMULAS_AS_OF, formulaPath } from '../src/content/lear
 import { TOURNAMENT_STAGES, TOURNAMENT_STAGES_AS_OF, tournamentStagePath } from '../src/content/learn/tournamentStages';
 import { POKER_LEAKS, LEAKS_AS_OF, leakPath } from '../src/content/learn/leaks';
 import { HUD_STATS, HUD_STATS_AS_OF, hudStatPath } from '../src/content/learn/hudStats';
+import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY';
 import { PLO_MATCHUP_SPOTS, PUSH_FOLD_SPOTS } from '../src/content/tools/ploAndPushFoldSpots.mjs';
 import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../src/content/authors';
@@ -231,7 +232,7 @@ const staticPages = [
     priority: '0.8',
     changefreq: 'monthly',
   })),
-  ...TRAINING_LIBRARY.map((game) => ({
+  ...TRAINING_LIBRARY.filter(game => reviewedGameId(game.id)).map((game) => ({
     path: `/hub/training/drills/${game.id}`,
     priority: '0.78',
     changefreq: 'monthly',

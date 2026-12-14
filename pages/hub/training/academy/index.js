@@ -1,3 +1,4 @@
+import { reviewedGameId } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import { academyNavigationTitle, academyAssessmentTitle } from '../../../../src/content/academy/es/navigation.mjs';
 import { academyCourseOrder } from '../../../../src/lib/academy/courseOrder.mjs';
 /**
@@ -136,14 +137,14 @@ const PHASE_KICKOFF_VIDEO_SLUGS = Object.freeze({
 });
 
 const GOAL_TRACK_GAME_NAMES = Object.freeze({
-  'cash-001': 'Preflop Blueprint',
+  'cash-001': 'Preflop Math',
   'cash-002': 'C-Bet Academy',
   'cash-003': 'Defense Matrix',
-  'cash-004': 'Value Extractor',
+  'cash-004': 'River Value',
   'cash-006': 'Position Power',
   'cash-007': '3-Bet Pots',
-  'cash-016': 'Multi-way Pots',
-  'cash-020': 'Table Selection',
+  'cash-016': 'Multiway Pots',
+  'cash-020': 'Table Selection Math',
   'cash-024': 'Pot Control',
   'psy-001': 'Tilt Control',
   'psy-014': 'Bankroll Mind',
@@ -151,7 +152,7 @@ const GOAL_TRACK_GAME_NAMES = Object.freeze({
   'mtt-002': 'ICM Fundamentals',
   'mtt-003': 'Bubble Pressure',
   'mtt-007': 'Deep Stack MTT',
-  'mtt-008': 'Short Stack Ninja',
+  'mtt-008': 'Short Stack MTT',
 });
 
 function getGameById(gid) {
@@ -273,32 +274,32 @@ const DAILY_PACE_OPTIONS = Object.freeze([
 const GRADUATE_BRIDGE_DRILLS = Object.freeze([
   {
     id: 'bridge-preflop-open',
-    label: 'Complete 20 Hands In Preflop Opening Ranges (100bb Cash)',
-    href: '/hub/training?autoLaunch=cash-001',
+    label: 'Complete 20 Preflop Pot And Combination Calculations',
+    gameId: 'cash-001',
     area: 'Preflop Discipline',
   },
   {
     id: 'bridge-bb-defense',
-    label: 'Score 80%+ In Big Blind Defense Vs Button Raises',
-    href: '/hub/training?autoLaunch=cash-003',
+    label: 'Score 80%+ On Call Prices And Expected Value',
+    gameId: 'cash-003',
     area: 'Blind Defense',
   },
   {
     id: 'bridge-flop-cbet',
     label: 'Run 15 Flop Continuation-Bet Spots Across Dry & Wet Boards',
-    href: '/hub/training?autoLaunch=cash-002',
+    gameId: 'cash-002',
     area: 'Flop C-Betting',
   },
   {
     id: 'bridge-turn-barrel',
-    label: 'Drill 15 Turn Barrel & Check-Back Decision Nodes',
-    href: '/hub/training?autoLaunch=cash-024',
+    label: 'Practice Pot Growth And Stack-To-Pot Ratios',
+    gameId: 'cash-024',
     area: 'Turn Play',
   },
   {
     id: 'bridge-river-value',
-    label: 'Complete 15 Thin River Value & Bluff-Catching Spots',
-    href: '/hub/training?autoLaunch=cash-012',
+    label: 'Calculate River Call EV, Value And Bluff Frequency',
+    gameId: 'cash-012',
     area: 'River Decisions',
   },
   {
@@ -312,39 +313,39 @@ const GRADUATE_BRIDGE_DRILLS = Object.freeze([
 const MTT_GRADUATE_BRIDGE_DRILLS = Object.freeze([
   {
     id: 'bridge-mtt-open',
-    label: 'Complete 20 Hands In Tournament Stack-Depth Opening Ranges',
-    href: '/hub/training?autoLaunch=mtt-001',
-    area: 'MTT Preflop Ranges',
+    label: 'Calculate Call Equity And Fold Rates For All-Ins',
+    gameId: 'mtt-001',
+    area: 'Shove Math',
   },
   {
     id: 'bridge-mtt-pushfold',
-    label: 'Score 80%+ In Short-Stack 15bb-25bb Push / Fold & Reshove Spots',
-    href: '/hub/training?autoLaunch=mtt-002',
-    area: 'Short-Stack Shoves',
+    label: 'Score 80%+ On Finish Probabilities And Payout Equity',
+    gameId: 'mtt-002',
+    area: 'ICM Fundamentals',
   },
   {
     id: 'bridge-mtt-bb-ante',
-    label: 'Run 15 Big Blind Ante Defense & Low-SPR Flop C-Bet Nodes',
-    href: '/hub/training?autoLaunch=mtt-003',
-    area: 'BB Ante Defense',
+    label: 'Compare Payout Thresholds And Seat Counts',
+    gameId: 'mtt-003',
+    area: 'Bubble Pressure',
   },
   {
     id: 'bridge-mtt-bubble',
-    label: 'Drill 15 Money-Bubble & Pay-Jump ICM Pressure Scenarios',
-    href: '/hub/training?autoLaunch=mtt-007',
-    area: 'Bubble & ICM',
+    label: 'Calculate Effective Depth And Stack-To-Pot Ratios',
+    gameId: 'mtt-007',
+    area: 'Deep Stacks',
   },
   {
     id: 'bridge-mtt-ft',
-    label: 'Complete 15 Final-Table Ladder & Short-Stack Survival Decisions',
-    href: '/hub/training?autoLaunch=mtt-008',
-    area: 'Final Table',
+    label: 'Calculate Short-Stack Call Prices And Orbit Costs',
+    gameId: 'mtt-008',
+    area: 'Short Stacks',
   },
   {
     id: 'bridge-felt-tier5',
-    label: 'Clear Felt Lab Tier 5 (Training Wheels Off) Or Enter MTT Category',
-    href: '/hub/training?category=MTT',
-    area: 'MTT Arena Launch',
+    label: 'Clear Felt Lab Tier 5 (Training Wheels Off)',
+    href: '/hub/training/academy/felt-lab?tier=5',
+    area: 'Felt Lab',
   },
 ]);
 
@@ -1196,8 +1197,10 @@ function AcademyForReader({
   const selectedPhase = ACADEMY_PHASES.find(phase => phase.id === router.query.chapter)
     || ACADEMY_PHASES.find(phase => phase.id === activePhaseId) || ACADEMY_PHASES[0];
   const selectedTrack = GOAL_TRACKS.find((t) => t.id === goalTrackId) || GOAL_TRACKS[0];
-  const activeBridgeDrills =
-    goalTrackId === 'mtt' ? MTT_GRADUATE_BRIDGE_DRILLS : GRADUATE_BRIDGE_DRILLS;
+  // Keep earned checklist IDs across catalog changes, but count only visible drills.
+  const activeBridgeDrills = useMemo(() => (
+    goalTrackId === 'mtt' ? MTT_GRADUATE_BRIDGE_DRILLS : GRADUATE_BRIDGE_DRILLS
+  ).filter(drill => !drill.gameId || reviewedGameId(drill.gameId)), [goalTrackId]);
   const activeBridgeCompletedCount = useMemo(
     () => activeBridgeDrills.filter((d) => gradBridgeCompleted.includes(d.id)).length,
     [activeBridgeDrills, gradBridgeCompleted]
@@ -1414,7 +1417,7 @@ function AcademyForReader({
     for (const p of pillars) {
       pillarScores[p.id] = p.scorePct;
     }
-    const recommendedDrills = (selectedTrack?.recommendedGames || [])
+    const recommendedDrills = (selectedTrack?.recommendedGames || []).filter(reviewedGameId)
       .map((gid) => {
         const g = getGameById(gid);
         return g ? { id: gid, name: g.name } : { id: gid, name: gid };
@@ -2190,7 +2193,7 @@ function AcademyForReader({
                 {selectedTrack.description}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {selectedTrack.recommendedGames.slice(0, 3).map((gid) => {
+                {selectedTrack.recommendedGames.filter(reviewedGameId).slice(0, 3).map((gid) => {
                   const game = getGameById(gid);
                   return (
                     <Link
@@ -2216,7 +2219,7 @@ function AcademyForReader({
                     </Link>
                   );
                 })}
-                {selectedTrack.primaryRoute && (
+                {selectedTrack.primaryRoute && (selectedTrack.id !== 'mtt' || selectedTrack.recommendedGames.some(reviewedGameId)) && (
                   selectedTrack.primaryRoute.startsWith('/hub/club-arena') ? (
                     <a
                       href={selectedTrack.primaryRoute}
@@ -2361,7 +2364,7 @@ function AcademyForReader({
                     Days 31-60 {goalTrackId === 'mtt' ? 'Tournament / MTT' : 'GTO Arena'} Graduate Bridge Tracker
                   </h3>
                   <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#94A3B8' }}>
-                    Check Off Each {selectedTrack.name} Transition Drill As You Move From Zero-To-Hero Fundamentals Into The 107-Game GTO Arena.
+                    Check Off Each {selectedTrack.name} Drill As You Finish It.
                   </p>
                 </div>
                 <span
@@ -2460,7 +2463,7 @@ function AcademyForReader({
                         </span>
                       </label>
                       <Link
-                        href={drill.href}
+                        href={drill.gameId ? `/hub/training?autoLaunch=${drill.gameId}` : drill.href}
                         aria-label={`Open ${drill.area}`}
                         style={{
                           minHeight: 44,

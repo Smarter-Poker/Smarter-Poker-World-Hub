@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
 import toast from '../../stores/toastStore';
 import { filterPlayers, playerNoteRecord } from '../../lib/bankroll/playerNotesSearch.mjs';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const PLAYER_TYPE_LABELS = {
     unknown: 'Unknown',
@@ -126,13 +127,12 @@ export default function PlayerNotes({ userId }) {
                             onClick={() => setSelectedPlayer(player)}
                         >
                             <div style={styles.playerAvatar}>
-                                {player.photo_url ? (
-                                    <img src={player.photo_url} alt="" style={styles.avatarImg} />
-                                ) : (
-                                    <span style={styles.avatarPlaceholder}>
-                                        {(player.nickname || player.real_name || '?')[0].toUpperCase()}
-                                    </span>
-                                )}
+                                <img
+                                    src={resolveAvatarDisplay(player.photo_url, player.nickname || player.real_name)}
+                                    alt=""
+                                    style={styles.avatarImg}
+                                    onError={handleAvatarImageError}
+                                />
                             </div>
                             <div style={styles.playerInfo}>
                                 <div style={styles.playerName}>

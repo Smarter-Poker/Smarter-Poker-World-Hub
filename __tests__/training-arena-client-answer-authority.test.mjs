@@ -44,7 +44,12 @@ async function loadPsychologyPresentation() {
     '../../../lib/clubArenaTheme': theme,
     '../../../lib/training/questionPresentation.mjs': presentation,
   }).default;
-  return { React, act, create, Psychology, themeCalls };
+  const Router = compile('src/components/training/GameUIRouter.jsx', {
+    react: React,
+    './games/PsychologyTiltControlUI': Psychology,
+    './games/UniversalDynamicTable': () => React.createElement('div', { 'data-dynamic-table': 'true' }),
+  }).default;
+  return { React, act, create, Psychology, Router, themeCalls };
 }
 
 const standalonePsychologyQuestion = () => ({
@@ -815,4 +820,179 @@ test('catalog recovery follows the recorded street and preserves the saved openi
       }
     }
   }
+});
+
+test('Combo Counting routes to the exact card prompt, preserves shuffled IDs and reveals the breakdown only after grading', async t => {
+  const { React, act, create, Router, themeCalls } = await loadPsychologyPresentation();
+  const { buildComboArithmeticQuestion } = await import('../src/lib/training/comboArithmetic.mjs');
+  const { correctAnswer, correctAnswerText, explanation, ...question } = buildComboArithmeticQuestion(55);
+  const selected = [];
+  const props = { gameId: 'adv-013', gameName: 'Combo Counting', level: 1, questionNumber: 1,
+    totalQuestions: 20, question, onAnswer: id => selected.push(id), onNextHand() {} };
+  let tree;
+  t.after(() => { if (tree) act(() => tree.unmount()); });
+  act(() => { tree = create(React.createElement(Router, props)); });
+  const text = renderedText(tree.root);
+  const card = tree.root.findByProps({ 'data-training-question-card': 'true' });
+  assert.ok(question.id);
+  assert.equal(card.props['data-training-question-id'], question.id);
+  const visiblePrompt = card.findByProps({ 'data-training-question-text': 'true' });
+  assert.equal(renderedText(visiblePrompt).trim(), (await import('../src/lib/training/formatQuestionPrompt.mjs')).formatTrainingQuestionPrompt(question.question));
+  assert.match(text, /You Have 8h 8d. The Board Is As 8c 7d 6s 2c/);
+  assert.ok(text.includes('{88, 77, T9s, 98s, 87s}'));
+  assert.doesNotMatch(text, /88 \(0\)|solver|GTO|\bEV\b|100BB/i);
+  const choices = tree.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  assert.equal(choices.length, 4);
+  const chosen = choices.find(button => renderedText(button).includes(correctAnswerText));
+  act(() => chosen.props.onClick());
+  assert.deepEqual(selected, [correctAnswer]);
+  act(() => tree.update(React.createElement(Router, { ...props, showFeedback: true, feedbackResult: 'correct',
+    question: { ...question, correctAnswer, selectedAnswer: correctAnswer, explanation } })));
+  assert.ok(renderedText(tree.root).includes(explanation));
+  assert.equal(tree.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'], 5);
+  assert.deepEqual(themeCalls, []);
+  act(() => tree.update(React.createElement(Router, { ...props, question: { scenario: {} } })));
+  assert.equal(tree.root.findAllByProps({ 'data-dynamic-table': 'true' }).length, 1);
+});
+
+for (const slot of [0, 59]) test('EV Calculations ' + slot + ' shows the pot before the bet, preserves shuffled IDs and reveals the breakdown only after grading', async t => {
+  const { React, act, create, Router, themeCalls } = await loadPsychologyPresentation();
+  const { buildEvArithmeticQuestion } = await import('../src/lib/training/evArithmetic.mjs');
+  const { correctAnswer, correctAnswerText, explanation, ...question } = buildEvArithmeticQuestion(slot);
+  const selected = [];
+  const props = { gameId: 'adv-006', gameName: 'EV Calculations', level: 1, questionNumber: 1,
+    totalQuestions: 20, question, onAnswer: id => selected.push(id), onNextHand() {} };
+  let tree;
+  t.after(() => { if (tree) act(() => tree.unmount()); });
+  act(() => { tree = create(React.createElement(Router, props)); });
+  const text = renderedText(tree.root);
+  const card = tree.root.findByProps({ 'data-training-question-card': 'true' });
+  assert.ok(question.id);
+  assert.equal(card.props['data-training-question-id'], question.id);
+  const visiblePrompt = card.findByProps({ 'data-training-question-text': 'true' });
+  assert.equal(renderedText(visiblePrompt).trim(), (await import('../src/lib/training/formatQuestionPrompt.mjs')).formatTrainingQuestionPrompt(question.question));
+  assert.match(text, /Heads-Up On The River With No Rake/);
+  assert.ok(!text.includes(explanation));
+  assert.doesNotMatch(text, /AKs = Suited|solver|GTO|100BB/i);
+  const choices = tree.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  assert.equal(choices.length, 4);
+  const chosen = choices.find(button => renderedText(button).includes(correctAnswerText));
+  act(() => chosen.props.onClick());
+  assert.deepEqual(selected, [correctAnswer]);
+  act(() => tree.update(React.createElement(Router, { ...props, showFeedback: true, feedbackResult: 'correct',
+    question: { ...question, correctAnswer, selectedAnswer: correctAnswer, explanation } })));
+  assert.ok(renderedText(tree.root).includes(explanation));
+  assert.equal(tree.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'], 5);
+  assert.deepEqual(themeCalls, []);
+  act(() => tree.update(React.createElement(Router, { ...props, question: { scenario: {} } })));
+  assert.equal(tree.root.findAllByProps({ 'data-dynamic-table': 'true' }).length, 1);
+});
+
+test('submitted concept choices stay stable on refresh but vary across signed attempts', async t => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { getPsychologyQuestions } = await import('../src/data/psychologyQuestionBank.js');
+  let tree;
+  t.after(() => { if (tree) act(() => tree.unmount()); });
+  for (const gameId of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
+    const [raw] = getPsychologyQuestions(gameId, 1, 1);
+    const orders = new Set();
+    for (let i = 0; i < 12; i++) {
+      const question = {
+        id: raw.id, gameId, question: raw.question, scenario: raw.scenario, options: raw.options,
+        _gradingContext: { submissionId: 'signed-attempt-' + i },
+      };
+      const submitted = [];
+      const props = { question, gameId, level: 1, questionNumber: 1, totalQuestions: 20,
+        onAnswer: id => submitted.push(id) };
+      const render = () => {
+        act(() => {
+          const element = React.createElement(Router, { ...props, question: structuredClone(question) });
+          if (!tree) tree = create(element);
+          else tree.update(element);
+        });
+        const choices = tree.root.findAllByProps({ 'data-training-answer-option': 'true' });
+        assert.equal(choices.length, 4);
+        const order = choices.map(button => button.props['data-training-option-id']);
+        assert.deepEqual([...order].sort(), ['a', 'b', 'c', 'd']);
+        choices.forEach((button, index) => {
+          const original = raw.options.find(option => option.id === order[index]);
+          assert.ok(renderedText(button).includes(original.text));
+        });
+        return order.join('');
+      };
+      const first = render();
+      assert.equal(render(), first);
+      orders.add(first);
+      const chosen = tree.root.findByProps({ 'data-training-option-id': raw.correctAnswer });
+      act(() => chosen.props.onClick());
+      assert.deepEqual(submitted, [raw.correctAnswer]);
+    }
+    assert.ok(orders.size >= 4, gameId + ' varies first-question layout across sessions');
+  }
+});
+
+test('Suit & Blocker Lab shows the signed flop and two alternatives with numeric keys and submits only the chosen id', async t => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { buildSuitComparisonQuestion } = await import('../src/lib/training/suitComparison.mjs');
+  const submitted = [];
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  for (const slot of [0, 8, 29]) {
+    const { correctAnswer, correctAnswerText, explanation, ...question } = buildSuitComparisonQuestion(slot);
+    question._gradingContext = { submissionId: 'comparison-' + slot };
+    const element = React.createElement(Router, {
+      gameId: question.gameId, question, level: 1, questionNumber: slot + 1, totalQuestions: 30,
+      onAnswer: id => submitted.push(id),
+    });
+    act(() => { if (view) view.update(element); else view = create(element); });
+    const groups = view.root.findAll(n => Boolean(n.props['data-comparison-cards']));
+    assert.deepEqual(groups.map(n => n.props['data-comparison-cards']),
+      [question.scenario.flopText, question.scenario.holdingA, question.scenario.holdingB]);
+    assert.deepEqual(groups.map(n => n.findAllByType('img').length), [3,2,2]);
+    assert.equal(view.root.findByProps({'data-training-question-text':'true'}).children[0], question.question);
+    assert.ok(!renderedText(view.toJSON()).includes(explanation));
+    const buttons = view.root.findAllByProps({'data-training-answer-option':'true'});
+    assert.equal(buttons.length, 4);
+    buttons.forEach((button,i) => assert.ok(renderedText(button).startsWith(String(i + 1))));
+    const selected = buttons.find(node => renderedText(node).includes(correctAnswerText));
+    act(() => selected.props.onClick());
+    assert.equal(submitted.at(-1), correctAnswer);
+  }
+});
+
+test('every math lesson renders all three prompt types, submits shuffled IDs and reveals reviewed coaching', async t => {
+  const { React, act, create, Router, themeCalls } = await loadPsychologyPresentation();
+  const { buildCatalogExercise, lessons } = await import('../src/lib/training/catalogExercises.mjs');
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  for (const gameId of Object.keys(lessons)) {
+    for (const slot of [0, 1, 2]) {
+      const full = buildCatalogExercise(gameId, slot);
+      const { correctAnswer, correctAnswerText, explanation, ...question } = full;
+      question._gradingContext = { submissionId: 'test-' + full.id };
+      const submitted = [];
+      const props = { gameId, question, level: 1, questionNumber: slot + 1,
+        totalQuestions: 20, onAnswer: id => submitted.push(id) };
+      const element = React.createElement(Router, props);
+      act(() => { if (view) view.update(element); else view = create(element); });
+      assert.equal(view.root.findAllByProps({ 'data-club-arena-table-stage': 'true' }).length, 0);
+      assert.equal(view.root.findByProps({ 'data-training-question-text': 'true' }).children[0], question.question);
+      assert.ok(!renderedText(view.toJSON()).includes(explanation));
+      const choices = view.root.findAllByProps({ 'data-training-answer-option': 'true' });
+      assert.equal(choices.length, 4);
+      const selected = choices[slot];
+      const id = selected.props['data-training-option-id'];
+      assert.equal(selected.children.at(-1).children[0], question.options.find(o => o.id === id).text);
+      act(() => selected.props.onClick());
+      assert.deepEqual(submitted, [id]);
+      act(() => view.update(React.createElement(Router, { ...props, showFeedback: true,
+        feedbackResult: id === correctAnswer ? 'correct' : 'incorrect',
+        question: { ...question, correctAnswer, correctAnswerText, explanation } })));
+      const verdict = view.root.findByProps({ 'data-training-feedback': 'verdict' });
+      assert.equal(verdict.props['data-correct-action'], correctAnswer);
+      assert.equal(verdict.props['data-selected-action'], id);
+      assert.equal(verdict.findByProps({ 'data-training-feedback': 'explanation' }).children[0], explanation);
+    }
+  }
+  assert.deepEqual(themeCalls, []);
 });

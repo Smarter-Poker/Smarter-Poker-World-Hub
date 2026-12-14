@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -180,6 +180,57 @@ export default function StateDailyTournamentsPage({
   const pageUrl = `https://smarter.poker${pagePath}`;
   const buyInRangeText = minBuyIn && maxBuyIn ? `$${minBuyIn.toLocaleString()} To $${maxBuyIn.toLocaleString()}` : 'All Stakes';
 
+  const [dayFilter, setDayFilter] = useState('All');
+  const [buyInFilter, setBuyInFilter] = useState('all');
+  const [gameFilter, setGameFilter] = useState('All');
+
+  const topCities = useMemo(() => {
+    const map = new Map();
+    for (const vg of venueGroups) {
+      const c = String(vg.city || '').trim();
+      if (!c) continue;
+      const slug = c.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      if (!slug) continue;
+      if (!map.has(slug)) map.set(slug, { slug, name: c, count: 0 });
+      map.get(slug).count += (vg.events || []).length;
+    }
+    return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 12);
+  }, [venueGroups]);
+
+  const filteredVenueGroups = useMemo(() => {
+    if (dayFilter === 'All' && buyInFilter === 'all' && gameFilter === 'All') return venueGroups;
+    return venueGroups
+      .map((vg) => {
+        const events = (vg.events || []).filter((ev) => {
+          if (dayFilter !== 'All') {
+            const d = String(ev.dayOfWeek || '').toLowerCase();
+            if (dayFilter === 'Daily') {
+              if (!d.includes('daily') && !d.includes('every')) return false;
+            } else if (!d.includes(dayFilter.toLowerCase()) && !d.includes('daily')) {
+              return false;
+            }
+          }
+          const bi = Number(ev.buyIn) || 0;
+          if (buyInFilter === 'under100' && (bi <= 0 || bi >= 100)) return false;
+          if (buyInFilter === '100to300' && (bi < 100 || bi > 300)) return false;
+          if (buyInFilter === 'over300' && bi <= 300) return false;
+          if (gameFilter !== 'All') {
+            const g = String(ev.gameType || '').toUpperCase();
+            if (gameFilter === 'NLH' && !g.includes('NLH') && !g.includes('HOLD')) return false;
+            if (gameFilter === 'PLO' && !g.includes('PLO') && !g.includes('OMAHA')) return false;
+            if (gameFilter === 'Mixed' && (g.includes('NLH') || g.includes('PLO'))) return false;
+          }
+          return true;
+        });
+        return { ...vg, events };
+      })
+      .filter((vg) => vg.events.length > 0);
+  }, [venueGroups, dayFilter, buyInFilter, gameFilter]);
+
+  const icsUrl = `/api/calendar/daily-tournaments.ics?state=${stateMeta.code}`;
+  const mdUrl = `${pagePath}.md`;
+  const chatGptPromptUrl = `https://chatgpt.com/?q=${encodeURIComponent(`Summarize tonight's best daily poker tournaments in ${stateMeta.name} from ${pageUrl}`)}`;
+
   const faqs = [
     {
       q: `How Many Daily And Nightly Poker Tournaments Are Listed In ${stateMeta.name}?`,
@@ -297,13 +348,132 @@ export default function StateDailyTournamentsPage({
               <div style={{ fontSize: 12, color: '#94a3b8' }}>Guaranteed Prize Pools</div>
             </div>
           </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+            <a
+              href={icsUrl}
+              style={{ background: '#0ea5e9', color: '#082f49', fontWeight: 800, fontSize: 13, padding: '8px 14px', textDecoration: 'none' }}
+            >
+              Add To Calendar (.Ics)
+            </a>
+            <a
+              href={mdUrl}
+              style={{ background: '#071321', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', fontWeight: 700, fontSize: 13, padding: '8px 14px', textDecoration: 'none' }}
+            >
+              Markdown Mirror (.Md)
+            </a>
+            <a
+              href={chatGptPromptUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ background: '#071321', color: '#e2e8f0', border: '1px solid rgba(148,184,224,0.35)', fontWeight: 700, fontSize: 13, padding: '8px 14px', textDecoration: 'none' }}
+            >
+              Summarize In ChatGPT
+            </a>
+            <Link
+              href={`/embed/daily-tournaments?state=${stateMeta.code}`}
+              style={{ background: '#071321', color: '#34d399', border: '1px solid rgba(52,211,153,0.4)', fontWeight: 700, fontSize: 13, padding: '8px 14px', textDecoration: 'none' }}
+            >
+              Embed Live Widget
+            </Link>
+          </div>
+          {topCities.length > 0 ? (
+            <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+                Top Cities:
+              </span>
+              {topCities.map((c) => (
+                <Link
+                  key={c.slug}
+                  href={`/daily-tournaments/${stateMeta.slug}/${c.slug}`}
+                  style={{
+                    background: '#071321',
+                    border: '1px solid rgba(148,184,224,0.3)',
+                    color: '#38bdf8',
+                    padding: '5px 10px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  {c.name}
+                </Link>
+              ))}
+            </div>
+          ) : null}
         </header>
+
+        <section
+          aria-label="Filter State Daily Tournaments"
+          style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 14, marginBottom: 20 }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            {['All', 'Daily', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDayFilter(d)}
+                style={{
+                  padding: '6px 10px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: dayFilter === d ? '#38bdf8' : '#071321',
+                  color: dayFilter === d ? '#082f49' : '#e2e8f0',
+                  border: '1px solid rgba(148,184,224,0.3)',
+                }}
+              >
+                {d}
+              </button>
+            ))}
+            {[
+              { id: 'all', label: 'All Buy-Ins' },
+              { id: 'under100', label: 'Under $100' },
+              { id: '100to300', label: '$100 To $300' },
+              { id: 'over300', label: '$300+' },
+            ].map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setBuyInFilter(b.id)}
+                style={{
+                  padding: '6px 10px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: buyInFilter === b.id ? '#34d399' : '#071321',
+                  color: buyInFilter === b.id ? '#052e16' : '#e2e8f0',
+                  border: '1px solid rgba(148,184,224,0.3)',
+                }}
+              >
+                {b.label}
+              </button>
+            ))}
+            {['All', 'NLH', 'PLO', 'Mixed'].map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGameFilter(g)}
+                style={{
+                  padding: '6px 10px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: gameFilter === g ? '#f59e0b' : '#071321',
+                  color: gameFilter === g ? '#451a03' : '#e2e8f0',
+                  border: '1px solid rgba(148,184,224,0.3)',
+                }}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </section>
 
         <section aria-labelledby="venue-schedules" style={{ marginBottom: 28 }}>
           <h2 id="venue-schedules" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
             {stateMeta.name} Poker Rooms Hosting Nightly Tournaments
           </h2>
-          {venueGroups.length === 0 ? (
+          {filteredVenueGroups.length === 0 ? (
             <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20 }}>
               <p style={{ margin: 0, color: '#cbd5e1' }}>
                 No Active Daily Tournaments Are Currently Scheduled In {stateMeta.name}. Explore Nearby States Or Browse The Full National Interactive Daily Tournament Finder.
@@ -311,7 +481,7 @@ export default function StateDailyTournamentsPage({
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 16 }}>
-              {venueGroups.map((vg) => (
+              {filteredVenueGroups.map((vg) => (
                 <article
                   key={vg.venueId}
                   style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 18 }}

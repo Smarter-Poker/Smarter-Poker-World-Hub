@@ -265,13 +265,21 @@ export default function GTOQuestionCard({
         const opts = [...(question?.options || [])];
         if (opts.length <= 1) return opts;
         let seed = ((questionNumber || 1) * 2654435761) >>> 0;
-        const rng = () => { seed = ((seed * 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+        // Keep the same signed attempt stable on refresh. A fresh submission
+        // gets a fresh layout even at the same question number.
+        for (const char of String(question?._gradingContext?.submissionId || '')) {
+            seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
+        }
+        const rng = () => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed / 0x100000000;
+        };
         for (let i = opts.length - 1; i > 0; i--) {
             const j = Math.floor(rng() * (i + 1));
             [opts[i], opts[j]] = [opts[j], opts[i]];
         }
         return opts;
-    }, [question?.options, questionNumber]);
+    }, [question?.options, questionNumber, question?._gradingContext?.submissionId]);
 
     const playCardSound = (type) => {
         try {
@@ -352,7 +360,8 @@ export default function GTOQuestionCard({
                     return;
                 }
                 const upper = String(key || '').toUpperCase();
-                const letterIdx = LETTERS.indexOf(upper);
+                // A and B name the two holdings in this lesson. Use numeric answer keys only.
+                const letterIdx = question?.scenario?.isSuitComparison ? -1 : LETTERS.indexOf(upper);
                 if (letterIdx >= 0 && letterIdx < shuffledOptions.length) {
                     const opt = shuffledOptions[letterIdx];
                     if (opt) {
@@ -411,6 +420,7 @@ export default function GTOQuestionCard({
     return (
         <div
             data-training-question-card="true"
+            data-training-question-id={question.id}
             data-training-option-count={shuffledOptions.length}
             style={{ ...styles.container, position: 'relative' }}
         >
@@ -439,7 +449,7 @@ export default function GTOQuestionCard({
                             {scenarioText}
                         </div>
                     )}
-                    <div style={styles.questionText}>{formatTrainingQuestionPrompt(question.question)}</div>
+                    <div data-training-question-text="true" style={styles.questionText}>{question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise ? question.question : formatTrainingQuestionPrompt(question.question)}</div>
                 </div>
             </div>
 
@@ -460,7 +470,7 @@ export default function GTOQuestionCard({
                             onMouseLeave={() => setHoveredId(null)}
                             disabled={showFeedback || answerSaveState !== 'ready'}
                         >
-                            <span style={styles.answerLetter}>{LETTERS[index]}</span>
+                            <span style={styles.answerLetter}>{question.scenario?.isSuitComparison ? index + 1 : LETTERS[index]}</span>
                             <span>{option.text}</span>
                         </button>
                     ))}

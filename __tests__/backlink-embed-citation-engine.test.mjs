@@ -628,12 +628,12 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   assert.equal(SERIES_GUIDES.length, 10, '10 major poker series strategy guides');
   assert.equal(getSeriesGuideBySlug('wsop-las-vegas')?.shortName, 'WSOP Las Vegas');
 
-  assert.equal(MCP_TOOLS.length, 70, '70 zero-auth MCP tools');
+  assert.equal(MCP_TOOLS.length, 73, '73 zero-auth MCP tools');
   assert.equal(MCP_RESOURCE_TEMPLATES.length, 24, '24 MCP resource templates');
 
   const a2a = buildA2AAgentCard();
   assert.equal(a2a.schemaVersion, '1.0');
-  assert.equal(a2a.capabilities.mcpTools, 70);
+  assert.equal(a2a.capabilities.mcpTools, 73);
   assert.equal(a2a.capabilities.mcpResources, 24);
 
   const taxRes = await executeMcpTool('calculate_poker_taxes_w2g', {
@@ -803,10 +803,10 @@ test('Phase 6 Partner Installation Suite: oEmbed 1.0 Provider, 1-Line JS Widget 
   const llmsFullTxt = read('public/llms-full.txt');
   const aiPluginJson = read('public/.well-known/ai-plugin.json');
   const openApiJson = read('public/api/openapi.json');
-  assert.ok(llmsTxt.includes('All 70 Zero-Auth MCP Tools'));
+  assert.ok(llmsTxt.includes('All 73 Zero-Auth MCP Tools'));
   assert.ok(llmsTxt.includes('!tax, !stake, !iso, !series'));
-  assert.ok(llmsFullTxt.includes('All 70 Zero-Auth MCP Tools'));
-  assert.ok(aiPluginJson.includes('70 zero-auth MCP tools'));
+  assert.ok(llmsFullTxt.includes('All 73 Zero-Auth MCP Tools'));
+  assert.ok(aiPluginJson.includes('73 zero-auth MCP tools'));
   assert.ok(openApiJson.includes('70 Tools'));
 
   const embedsMd = renderEmbedsMarkdown();

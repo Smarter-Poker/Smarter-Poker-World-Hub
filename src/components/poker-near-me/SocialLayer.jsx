@@ -7,6 +7,7 @@ import { getFreshAccessToken } from '../../lib/authUtils';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 // Friend check-ins older than this are history, not "at the venue right now".
 const CHECKIN_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -23,21 +24,6 @@ function timeAgo(dateStr) {
     if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
     if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
     return `${Math.floor(diff / 86400)}d ago`;
-}
-
-// Generate a deterministic color from a string
-function stringToColor(str) {
-    let hash = 0;
-    for (let i = 0; i < (str || '').length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const h = Math.abs(hash) % 360;
-    return `hsl(${h}, 60%, 55%)`;
-}
-
-function getInitials(name) {
-    if (!name) return '?';
-    return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
 }
 
 export default function SocialLayer({ userId, userLocation, venues = [], authToken, requireOnline }) {
@@ -415,8 +401,13 @@ export default function SocialLayer({ userId, userLocation, venues = [], authTok
                                     const name = c.user_name || c.friend?.display_name || 'Player';
                                     return (
                                         <div key={ci} className="sl-friend-card">
-                                            <div className="sl-avatar" style={{ background: stringToColor(name) }}>
-                                                {getInitials(name)}
+                                            <div className="sl-avatar">
+                                                <img
+                                                    src={resolveAvatarDisplay(c.avatar_url || c.friend?.avatar_url, name)}
+                                                    alt={name}
+                                                    onError={handleAvatarImageError}
+                                                    loading="lazy"
+                                                />
                                             </div>
                                             <div className="sl-friend-info">
                                                 <div className="sl-friend-name">{name}</div>

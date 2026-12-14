@@ -187,11 +187,12 @@ export async function notifyClubMembers(supabaseAdmin, {
       .map(m => m.user_id)
       .filter(id => id !== excludeUserId);
 
-    // In-app: batch insert
+    // In-app: batch insert with _push: 'inline' so the DB push_outbox mirror trigger
+    // does not enqueue a duplicate push alongside the inline /api/notifications/send call.
     const inserts = targets.map(userId => ({
       user_id: userId, type, title,
       message: message || title,
-      data: { ...data, clubId, source: 'club_arena' },
+      data: { ...data, clubId, source: 'club_arena', _push: 'inline' },
       read: false,
     }));
 

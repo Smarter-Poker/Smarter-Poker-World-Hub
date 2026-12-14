@@ -90,6 +90,129 @@ const SERIES_EVENT_PAGE_SIZE = 1000;
 const SERIES_EVENT_MAX_ROWS = 50000;
 const SERIES_UID_CHUNK_SIZE = 100;
 
+const TOURNAMENT_SERIES_SELECT = [
+  'id',
+  'name',
+  'short_name',
+  'location',
+  'start_date',
+  'end_date',
+  'main_event_buyin',
+  'main_event_guaranteed',
+  'total_events',
+  'series_type',
+  'is_featured',
+  'venue_name',
+  'website',
+  'scrape_url',
+  'last_scraped',
+  'events_count',
+  'series_uid',
+  'tour_code',
+  'venue',
+  'city',
+  'state',
+  'source_url',
+  'last_scraped_at',
+  'data_quality',
+  'scrape_html_hash',
+  'scrape_timestamp',
+  'scrape_confidence',
+  'scrape_batch_id',
+  'is_suppressed',
+].join(', ');
+
+const POKER_SERIES_SELECT = [
+  'id',
+  'series_uid',
+  'series_name',
+  'short_name',
+  'tour',
+  'tour_code',
+  'tier',
+  'series_type',
+  'venue_name',
+  'venue_id',
+  'city',
+  'state',
+  'start_date',
+  'end_date',
+  'total_events',
+  'events_count',
+  'event_count',
+  'buy_in_min',
+  'buy_in_max',
+  'total_guaranteed',
+  'main_event_buyin',
+  'main_event_guaranteed',
+  'source_url',
+  'scrape_url',
+  'website',
+  'schedule_pdf_url',
+  'structure_pdf_url',
+  'is_featured',
+  'logo_url',
+  'last_scraped',
+  'scrape_timestamp',
+  'updated_at',
+  'data_quality',
+  'scrape_html_hash',
+  'scrape_confidence',
+  'scrape_batch_id',
+  'is_suppressed',
+].join(', ');
+
+const POKER_EVENTS_FULL_SELECT = [
+  'id',
+  'event_uid',
+  'series_uid',
+  'event_name',
+  'event_number',
+  'series_event_number',
+  'event_type',
+  'buy_in',
+  'fee',
+  'starting_stack',
+  'blind_levels',
+  'level_duration_minutes',
+  'number_of_levels',
+  'guarantee',
+  'prize_pool',
+  'entries',
+  'start_date',
+  'start_time',
+  'end_date',
+  'day_of_week',
+  'day_number',
+  'flight',
+  'late_reg_levels',
+  're_entry',
+  're_entry_limit',
+  'unlimited_re_entry',
+  'rebuy_addon',
+  'bounty_amount',
+  'satellite_to',
+  'payout_levels',
+  'structure_sheet_url',
+  'max_entries',
+  'min_players_to_run',
+  'registration_opens',
+  'online_registration_url',
+  'age_requirement',
+  'is_special_event',
+  'is_recurring',
+  'game_type',
+  'format',
+  'venue_name',
+  'city',
+  'state',
+  'timezone',
+  'notes',
+  'source',
+  'data_quality',
+  'scrape_timestamp',
+].join(', ');
+
 function decodeSeriesEventPayload(event) {
   if (!event || typeof event !== 'object') return event;
   const eventName = decodeScrapedTournamentText(event.event_name);
@@ -157,7 +280,7 @@ async function fetchPokerEventsForSeries(seriesUids, { includeEvents = false } =
     const result = await fetchAllRows(
       () => getSupabase()
         .from('poker_events')
-        .select(includeEvents ? '*' : 'id, series_uid, event_name, venue_name, start_date')
+        .select(includeEvents ? POKER_EVENTS_FULL_SELECT : 'id, series_uid, event_name, venue_name, start_date')
         .in('series_uid', uidChunk)
         .in('data_quality', SERVABLE_EVENT_QUALITIES)
         // Generic dollar-sign HTML scanning cannot prove which currency value
@@ -422,7 +545,7 @@ async function handler(req, res) {
             ? { data: null, error: null }
             : await getSupabase()
                 .from('tournament_series')
-                .select('*')
+                .select(TOURNAMENT_SERIES_SELECT)
                 .eq('id', numericId)
                 .maybeSingle();
 
@@ -458,7 +581,7 @@ async function handler(req, res) {
             if (ts.series_uid) {
               const { data: psTwinRows, error: psTwinError } = await getSupabase()
                 .from('poker_series')
-                .select('*')
+                .select(POKER_SERIES_SELECT)
                 .eq('series_uid', ts.series_uid)
                 .or('is_suppressed.is.null,is_suppressed.eq.false')
                 .in('data_quality', SERVABLE_SERIES_QUALITIES)
@@ -490,7 +613,7 @@ async function handler(req, res) {
           if (!singleSeries) {
             const { data: ps, error: psErr } = await getSupabase()
               .from('poker_series')
-              .select('*')
+              .select(POKER_SERIES_SELECT)
               .eq('id', pokerSeriesId)
               .maybeSingle();
 
@@ -677,18 +800,22 @@ async function handler(req, res) {
       let degraded = false;
       const sourceWarnings = [];
       try {
+        const rawStateForLimit = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
+        const hasStateFilterForLimit = Boolean(rawStateForLimit && /^[A-Z]{2}$/.test(rawStateForLimit));
+        const rawMinGtdForLimit = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
+        const hasMinGtdFilterForLimit = Number.isFinite(rawMinGtdForLimit) && rawMinGtdForLimit > 0;
         // Query both tournament_series AND poker_series tables for maximum coverage
         let query = getSupabase()
           .from('tournament_series')
-          .select('*')
+          .select(TOURNAMENT_SERIES_SELECT)
           // [S-BUG-1 FIX] .eq('is_suppressed', false) excluded rows where is_suppressed=NULL.
           // Use .or() to match both NULL and false — never serve explicitly suppressed series.
           .or('is_suppressed.is.null,is_suppressed.eq.false')
           .in('data_quality', SERVABLE_SERIES_QUALITIES)
           .order('start_date', { ascending: true })
-          // A venue scope filters after the merge, so it reads the whole
-          // window rather than the first page of the national list.
-          .limit(venueFilterId ? 999 : Math.min(parsedLimit, 999));
+          // Post-merge filters (venue/state/minGuaranteed) read the full window
+          // rather than truncating the first page of the national list.
+          .limit((venueFilterId || hasStateFilterForLimit || hasMinGtdFilterForLimit) ? 999 : Math.min(parsedLimit, 999));
 
         if (upcoming === 'true') {
           const today = getTodayCST(); // Phase 77 — CST anchor: "upcoming" filter doesn't drop today's series at 6pm CST
@@ -733,7 +860,7 @@ async function handler(req, res) {
         // Promise.all reduces API latency by ~80ms (two independent DB round trips → one).
         let psQuery = getSupabase()
           .from('poker_series')
-          .select('*')
+          .select(POKER_SERIES_SELECT)
           // [S-BUG-1 FIX] Same is_suppressed NULL fix for poker_series
           .or('is_suppressed.is.null,is_suppressed.eq.false')
           .in('data_quality', SERVABLE_SERIES_QUALITIES)
@@ -1042,7 +1169,7 @@ async function handler(req, res) {
           state: s.state ?? null,
           start_date: s.start_date ?? null,
           end_date: s.end_date ?? null,
-          events_count: s.events_count ?? s.event_count ?? s.total_events ?? 0,
+          events_count: s.events_count ?? s.event_count ?? s.total_events ?? null,
           main_event_buyin: s.main_event_buyin ?? null,
           main_event_guaranteed: s.main_event_guaranteed ?? null,
           total_guaranteed: s.total_guaranteed ?? null,
@@ -1056,7 +1183,7 @@ async function handler(req, res) {
       const listPayload = {
         success: true,
         data: limited,
-        total: (stateFilter || (Number.isFinite(minGtdRaw) && minGtdRaw > 0)) ? limited.length : total,
+        total,
         untruncatedTotal: total,
         hasMore: total > limited.length,
         meta: {

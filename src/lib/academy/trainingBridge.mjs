@@ -14,6 +14,7 @@
  * ===========================================================================
  */
 
+import { reviewedGameId } from '../training/trainingReviewCoverage.mjs';
 import { lessonSlotForId, topicForLessonId } from '../../content/academy/lessonRegistry.mjs';
 
 export const DRILL_CTA_LABEL = 'Drill This Spot In Training';
@@ -59,7 +60,7 @@ export const PHASE_TRAINING_BRIDGES = Object.freeze({
   }),
   'phase-2': buildBridge({
     gameId: 'cash-020',
-    gameName: 'Table Selection',
+    gameName: 'Table Selection Math',
     packId: 'live-rules',
     packLabel: 'Live Casino Rules And Etiquette',
     clipSlug: 'first-live-table',
@@ -69,7 +70,7 @@ export const PHASE_TRAINING_BRIDGES = Object.freeze({
   }),
   'phase-3': buildBridge({
     gameId: 'cash-001',
-    gameName: 'Preflop Blueprint',
+    gameName: 'Preflop Math',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'open-raising-by-position',
@@ -102,7 +103,7 @@ export const PHASE_TRAINING_BRIDGES = Object.freeze({
 export const COURSE_TRAINING_BRIDGES = Object.freeze({
   'course-1-1': buildBridge({
     gameId: 'cash-001',
-    gameName: 'Preflop Blueprint',
+    gameName: 'Preflop Math',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'deal-to-pot',
@@ -112,7 +113,7 @@ export const COURSE_TRAINING_BRIDGES = Object.freeze({
   }),
   'course-1-2': buildBridge({
     gameId: 'hand-lab',
-    gameName: 'Hand Lab V2',
+    gameName: 'Hand Math Lab',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'best-five',
@@ -133,7 +134,7 @@ export const COURSE_TRAINING_BRIDGES = Object.freeze({
   'course-1-4': PHASE_TRAINING_BRIDGES['phase-1'],
   'course-2-1': buildBridge({
     gameId: 'cash-001',
-    gameName: 'Preflop Blueprint',
+    gameName: 'Preflop Math',
     packId: 'live-rules',
     packLabel: 'Live Casino Rules And Etiquette',
     clipSlug: 'table-talk-decoded',
@@ -164,7 +165,7 @@ export const COURSE_TRAINING_BRIDGES = Object.freeze({
   'course-2-4': PHASE_TRAINING_BRIDGES['phase-2'],
   'course-3-1': buildBridge({
     gameId: 'cash-001',
-    gameName: 'Preflop Blueprint',
+    gameName: 'Preflop Math',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'starting-hand-chart-and-dominance',
@@ -215,7 +216,7 @@ export const COURSE_TRAINING_BRIDGES = Object.freeze({
   'course-4-2': PHASE_TRAINING_BRIDGES['phase-4'],
   'course-4-3': buildBridge({
     gameId: 'cash-004',
-    gameName: 'Value Extractor',
+    gameName: 'River Value',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'value-betting-pot-control-and-raises',
@@ -269,7 +270,7 @@ export const COURSE_TRAINING_BRIDGES = Object.freeze({
 export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   'meet-the-cards': buildBridge({
     gameId: 'cash-001',
-    gameName: 'Preflop Blueprint',
+    gameName: 'Preflop Math',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'meet-the-cards',
@@ -279,7 +280,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'the-five-actions': buildBridge({
     gameId: 'cash-001',
-    gameName: 'Preflop Blueprint',
+    gameName: 'Preflop Math',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'your-turn',
@@ -289,7 +290,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'spot-a-pair': buildBridge({
     gameId: 'hand-lab',
-    gameName: 'Hand Lab V2',
+    gameName: 'Hand Math Lab',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'hand-rankings-ladder',
@@ -299,7 +300,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'where-an-ace-fits': buildBridge({
     gameId: 'hand-lab',
-    gameName: 'Hand Lab V2',
+    gameName: 'Hand Math Lab',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'hand-rankings-ladder',
@@ -309,7 +310,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'choose-a-game-format': buildBridge({
     gameId: 'cash-020',
-    gameName: 'Table Selection',
+    gameName: 'Table Selection Math',
     packId: 'nine-max',
     packLabel: '9-Max Live Ring',
     clipSlug: 'poker-formats-and-goals',
@@ -329,7 +330,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'before-your-first-visit': buildBridge({
     gameId: 'cash-005',
-    gameName: 'PLO Cash Decisions',
+    gameName: 'Omaha Pot Limits',
     packId: 'plo',
     packLabel: '4-Card PLO',
     clipSlug: 'first-live-table',
@@ -339,7 +340,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'optional-rules': buildBridge({
     gameId: 'cash-019',
-    gameName: 'Straddle Games',
+    gameName: 'Live Straddles',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'etiquette-and-floor-safety',
@@ -369,7 +370,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'raise-after-raise-and-call': buildBridge({
     gameId: 'mtt-010',
-    gameName: 'Squeeze Master',
+    gameName: 'Squeeze Math',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'facing-raises-3bets-and-squeezes',
@@ -389,7 +390,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'several-opponents': buildBridge({
     gameId: 'cash-016',
-    gameName: 'Multi-way Pots',
+    gameName: 'Multiway Pots',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'continuation-betting-and-multiway',
@@ -409,7 +410,7 @@ export const TOPIC_TRAINING_BRIDGES = Object.freeze({
   }),
   'bluff-candidate': buildBridge({
     gameId: 'adv-002',
-    gameName: 'Blocker Logic',
+    gameName: 'Suit & Blocker Lab',
     packId: 'multiway',
     packLabel: 'Multiway And Straddle Pots',
     clipSlug: 'semi-bluffs-blockers-and-river-reads',
@@ -536,11 +537,11 @@ export function getActionLinksForLesson({ lessonId = '', pageTitle = '' } = {}) 
       label: `Practice In Felt Lab: ${bridge.packLabel}`,
       href: bridge.feltLabHref,
     },
-    {
+    ...(reviewedGameId(bridge.gameId) ? [{
       kind: 'training',
       label: `${bridge.drillLabel}: ${bridge.gameName}`,
       href: bridge.drillHref,
-    },
+    }] : []),
     {
       kind: 'glossary',
       label: `Glossary: ${bridge.lingoTerm}`,

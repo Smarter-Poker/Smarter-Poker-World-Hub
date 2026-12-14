@@ -29,7 +29,7 @@ import AcademyLessonCard from './AcademyLessonCard';
 import { getLessonMetaById } from '../../../content/academy/curriculum';
 import { lessonHrefForTopic } from '../../../content/academy/lessonRegistry.mjs';
 import { course2LessonHref } from '../../../content/academy/course2/course2Curriculum.mjs';
-import { resolveWarmupOptionShortcut } from '../../../lib/academy/readerShortcuts.mjs';
+import { hasOpenModalDialog, resolveWarmupOptionShortcut } from '../../../lib/academy/readerShortcuts.mjs';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { authedFetch, getAuthUser } from '../../../lib/authUtils';
 import { applyLanguageSwitch, createExamRequestGuard } from '../../../lib/academy/examRequestGuard.mjs';
@@ -184,9 +184,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
     const onKeyDown = (event) => {
       const state = warmupKeyStateRef.current;
       if (state.loading || !state.questions.length) return;
-      const modalOpen =
-        typeof document !== 'undefined' &&
-        Boolean(document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]'));
+      const modalOpen = hasOpenModalDialog();
       const domFocusedQid =
         typeof document !== 'undefined'
           ? document.activeElement?.closest?.('[data-warmup-question]')?.getAttribute?.('data-warmup-question') || null

@@ -11,21 +11,126 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../../src/components/seo/HubPageSummary';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
-import { Trophy, Users, Calendar, ChevronRight, Search, DollarSign } from 'lucide-react';
+import { Trophy, Users, Calendar, ChevronRight, Search, DollarSign, Award, Layers, AlertCircle, RefreshCw, Crown } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
-import { getAccessToken } from '../../../../src/lib/authUtils';
-import { supabase } from '../../../../src/lib/supabase';
+import { getFreshAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import {
+  parseScoringConfig,
+  getScoringLabel,
+  formatShortDate,
+  formatPrizePoolSummary,
+  safeText,
+  formatOrdinal,
+  mapMyLeagueRows,
+  formatMyLeagueRank,
+  normalizeLeagueRankings,
+  LeagueLoadError,
+} from '../../../../src/lib/commanderLeagueDisplay';
+
+const LEAGUE_RANKINGS_URL = '/api/commander/public/league-rankings?limit=50';
+const RANKINGS_SHOWN = 25;
+
+// Public, no auth: the Smarter.Poker Rankings across every league.
+async function fetchLeagueRankings(url) {
+  const res = await fetch(url).catch(() => null);
+  if (!res?.ok) throw new LeagueLoadError(res?.status || 0);
+  const body = await res.json();
+  return normalizeLeagueRankings(body?.success === false ? {} : (body?.data ?? body), RANKINGS_SHOWN);
+}
+
+function ErrorPanel({ message, onRetry }) {
+  return (
+    <div className="cmd-panel p-6 text-center space-y-3" role="alert">
+      <div className="cmd-icon-box mx-auto">
+        <AlertCircle className="w-7 h-7" aria-hidden="true" />
+      </div>
+      <p className="text-white font-medium">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="cmd-btn cmd-btn-primary h-11 px-5 font-semibold inline-flex items-center justify-center gap-2"
+      >
+        <RefreshCw className="w-4 h-4" aria-hidden="true" />
+        Retry
+      </button>
+    </div>
+  );
+}
+
+function LeagueRankingsSection({ data, error, loading, onRetry }) {
+  if (loading && !data) return null;
+  if (error && !data) {
+    return (
+      <section aria-label="Smarter.Poker Rankings">
+        <h2 className="font-semibold text-white mb-3">Smarter.Poker Rankings</h2>
+        <ErrorPanel message="Rankings Could Not Load" onRetry={onRetry} />
+      </section>
+    );
+  }
+  const rankings = data?.rankings || [];
+  if (rankings.length === 0) return null;
+  return (
+    <section aria-label="Smarter.Poker Rankings">
+      <div className="flex items-baseline justify-between gap-2 mb-3">
+        <h2 className="font-semibold text-white">Smarter.Poker Rankings</h2>
+        {data.players_ranked > 0 && (
+          <span className="text-xs text-[#9FB3C8]">
+            {data.players_ranked.toLocaleString()} Players / {data.leagues_counted.toLocaleString()} Leagues
+          </span>
+        )}
+      </div>
+      <div className="cmd-panel overflow-hidden p-0">
+        <ol className="divide-y divide-[#445E77]/60">
+          {rankings.map(r => (
+            <li key={`${r.rank}-${r.name}`} className="flex items-center justify-between gap-3 p-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${r.rank === 1
+                  ? 'bg-[#22D3EE] text-[#040D18]'
+                  : 'bg-[#0D192E] text-[#9FB3C8] border border-[#445E77]/60'
+                  }`}>
+                  {r.rank}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-medium text-white truncate">{r.name}</p>
+                  <p className="text-xs text-[#9FB3C8] truncate">
+                    {r.leagues} {r.leagues === 1 ? 'League' : 'Leagues'} · {r.events} Events · {r.wins} Wins
+                    {r.league_leads > 0 ? ` · Leads ${r.league_leads}` : ''}
+                  </p>
+                  {r.best_finish && (
+                    <p className="text-[11px] text-[#8FA6BE] truncate">
+                      Best: {formatOrdinal(r.best_finish.rank)}{r.best_finish.field ? ` Of ${r.best_finish.field}` : ''}
+                      {r.best_finish.league ? ` In ${r.best_finish.league}` : ''}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <p className="font-bold text-[#22D3EE] shrink-0">
+                {r.rating.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
 
 function LeagueCard({ league, onView }) {
   const statusConfig = {
-    upcoming: { className: 'cmd-badge cmd-badge-primary', label: 'upcoming' },
-    active: { className: 'cmd-badge cmd-badge-live', label: 'active' },
-    completed: { className: 'cmd-badge cmd-badge-chrome', label: 'completed' }
+    upcoming: { className: 'cmd-badge cmd-badge-primary', label: 'Upcoming' },
+    active: { className: 'cmd-badge cmd-badge-live', label: 'Active' },
+    completed: { className: 'cmd-badge cmd-badge-chrome', label: 'Completed' }
   };
 
   const badge = statusConfig[league.status] || statusConfig.upcoming;
+  const cfg = parseScoringConfig(league.scoring_system);
+  const scoringLabel = getScoringLabel(league.scoring_system);
+  // The public list sends prize_pool only (no accrued pool, organizer or venue).
+  const prize = formatPrizePoolSummary({ prize_pool: league.prize_pool });
+  const seasonLabel = safeText(league.season, '').trim();
+  const championName = safeText(league.champion_name, '').trim();
 
   return (
     <button
@@ -42,45 +147,72 @@ function LeagueCard({ league, onView }) {
       <div className="absolute bottom-3 left-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
       <div className="absolute bottom-3 right-3"><span className="cmd-rivet cmd-rivet-sm" /></div>
 
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className="cmd-icon-box w-12 h-12">
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="cmd-icon-box w-12 h-12 shrink-0">
             <Trophy className="w-6 h-6" />
           </div>
-          <div>
-            <h3 className="font-semibold text-white">{league.name}</h3>
-            <p className="text-sm text-[#9FB3C8]">{league.organizer_name || 'League Organizer'}</p>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-white truncate">{safeText(league.name, 'Poker League')}</h3>
+            {seasonLabel && (
+              <p className="text-sm text-[#9FB3C8] truncate">{seasonLabel}</p>
+            )}
           </div>
         </div>
-        <span className={`${badge.className} capitalize`}>
-          {league.status}
+        <span className={`${badge.className} capitalize shrink-0`}>
+          {badge.label}
         </span>
       </div>
 
-      <p className="text-sm text-[#9FB3C8] mb-3 line-clamp-2">{league.description}</p>
-
-      <div className="flex items-center gap-4 text-sm text-[#9FB3C8] mb-3">
-        <span className="flex items-center gap-1">
-          <Users className="w-4 h-4" />
-          {league.player_count || 0} Players
+      {/* Season, Scoring Formula & Championship Badges */}
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#0D192E] text-[#CBD5E1] border border-[#445E77]">
+          <Layers className="w-3 h-3 text-[#22D3EE]" aria-hidden="true" />
+          {scoringLabel}
         </span>
-        <span className="flex items-center gap-1">
-          <Calendar className="w-4 h-4" />
-          {league.events_count || 0} Events
-        </span>
-        {league.prize_pool > 0 && (
-          <span className="flex items-center gap-1 text-[#10B981]">
-            <DollarSign className="w-4 h-4" />
-            {league.prize_pool.toLocaleString()}
+        {cfg.championship_enabled && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
+            <Award className="w-3 h-3" aria-hidden="true" />
+            Championship Final
+          </span>
+        )}
+        {championName && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+            <Crown className="w-3 h-3" aria-hidden="true" />
+            {league.status === 'completed' ? 'Champion' : 'Reigning Champion'}: {championName}
           </span>
         )}
       </div>
 
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-[#9FB3C8]">
-          {league.season_start ? new Date(league.season_start).toLocaleDateString() : 'TBD'} - {league.season_end ? new Date(league.season_end).toLocaleDateString() : 'TBD'}
+      {league.description && (
+        <p className="text-sm text-[#9FB3C8] mb-3 line-clamp-2">{safeText(league.description)}</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-[#9FB3C8] mb-3">
+        <span className="flex items-center gap-1">
+          <Users className="w-4 h-4" aria-hidden="true" />
+          {(Number(league.player_count) || 0).toLocaleString()} Players
         </span>
-        <ChevronRight className="w-5 h-5 text-[#9FB3C8]" />
+        <span className="flex items-center gap-1">
+          <Calendar className="w-4 h-4" aria-hidden="true" />
+          {(Number(league.events_count) || 0).toLocaleString()} Events
+        </span>
+        {prize.primaryText && (
+          <span className="flex items-center gap-1 text-[#10B981] font-medium">
+            <DollarSign className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{prize.primaryText}</span>
+            {prize.detailText && (
+              <span className="text-xs text-[#9FB3C8] font-normal">/ {prize.detailText}</span>
+            )}
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between pt-2 border-t border-[#445E77]/40">
+        <span className="text-xs text-[#9FB3C8]">
+          {formatShortDate(league.season_start)} - {formatShortDate(league.season_end)}
+        </span>
+        <ChevronRight className="w-5 h-5 text-[#9FB3C8] group-hover:text-[#22D3EE] transition-colors" />
       </div>
     </button>
   );
@@ -92,15 +224,26 @@ function MyLeagueCard({ league, onView }) {
       onClick={() => onView(league.id)}
       className="w-full cmd-panel p-4 text-left text-white border-[#22D3EE]/30 shadow-[0_0_20px_rgba(34,211,238,0.15)]"
     >
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="font-semibold">{league.name}</h3>
-        <span className="px-2 py-1 bg-[#22D3EE]/20 rounded text-xs text-[#22D3EE]">
-          Rank #{league.my_rank || '--'}
-        </span>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h3 className="font-semibold truncate">{safeText(league.name, 'League')}</h3>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {league.clinched ? (
+            <span className="px-2 py-0.5 bg-[#10B981]/20 border border-[#10B981]/40 rounded text-xs font-medium text-[#10B981]">
+              Clinched
+            </span>
+          ) : league.qualified ? (
+            <span className="px-2 py-0.5 bg-[#22D3EE]/20 border border-[#22D3EE]/40 rounded text-xs font-medium text-[#22D3EE]">
+              Qualified
+            </span>
+          ) : null}
+          <span className="px-2 py-1 bg-[#22D3EE]/20 rounded text-xs text-[#22D3EE] font-semibold">
+            {formatMyLeagueRank(league.rank, league.total_players)}
+          </span>
+        </div>
       </div>
       <div className="flex items-center gap-4 text-sm text-[#CBD5E1]">
-        <span>{league.my_points || 0} Pts</span>
-        <span>{league.events_played || 0} Events Played</span>
+        <span>{league.points.toLocaleString()} Pts</span>
+        <span>{league.events_played} Events Played</span>
       </div>
     </button>
   );
@@ -115,8 +258,10 @@ export default function LeaguesPage() {
   useEffect(() => { setMounted(true); }, []);
 
   // Gate SWR until mounted so swrLocalStorageProvider never hydrates ahead of SSR.
-  const { data: swrData, isLoading: loading, mutate: refreshLeagues } = useSWR(mounted ? '/api/commander/leagues' : null, async () => {
-    const token = getAccessToken();
+  const { data: swrData, error: leaguesError, isLoading: loading, mutate: refreshLeagues } = useSWR(mounted ? '/api/commander/leagues' : null, async () => {
+    // getFreshAccessToken refreshes an expired session through the Supabase SDK
+    // instead of sending a dead token from storage (which silently 401'd).
+    const token = await getFreshAccessToken();
     const [allRes, myRes] = await Promise.all([
       // Public league list (no auth). /api/commander/leagues is staff-only
       // and answered 401 to every player.
@@ -124,55 +269,58 @@ export default function LeaguesPage() {
       token ? fetch('/api/commander/leagues/my', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
         : Promise.resolve(null)
     ]);
-    if (!allRes?.ok) throw new Error(`Request failed (${allRes?.status || 'network error'})`);
+    if (!allRes?.ok) throw new LeagueLoadError(allRes?.status || 0);
     const all = await allRes.json();
-    // Safely parse /my - it may 500 if the Commander backend has an issue
+    // /my failing must not hide the public list; it only hides My Leagues.
     let my = { success: false };
     try { if (myRes?.ok) my = await myRes.json(); } catch (_) { /* show leagues without personal data */ }
-    // 2026-07-25 audit fix: /leagues/my returns raw commander_league_standings
-    // rows (points/rank + nested commander_leagues) - map them into the shape
-    // MyLeagueCard renders (id/name/my_rank/my_points/events_played). Before,
-    // league.name/my_rank/my_points were always undefined and the card click
-    // navigated with the standings-row id instead of the league id.
-    const myRows = my.success ? (my.data?.leagues || []) : [];
-    const myLeaguesMapped = myRows.map(row => ({
-      id: row.league_id || row.commander_leagues?.id,
-      name: row.commander_leagues?.name || 'League',
-      my_rank: row.rank ?? null,
-      my_points: row.points ?? 0,
-      events_played: row.events_played ?? 0
-    })).filter(l => l.id);
     return {
       leagues: all.success ? (all.data?.leagues || []) : [],
-      myLeagues: myLeaguesMapped
+      myLeagues: my.success ? mapMyLeagueRows(my.data?.leagues) : [],
     };
-  });
+  }, { refreshInterval: 60000, revalidateOnFocus: true });
   const leagues = swrData?.leagues || [];
   const myLeagues = swrData?.myLeagues || [];
 
-  // Realtime listener - live updates when leagues are created/updated
-  useEffect(() => {
-    const ch = supabase
-      .channel(`leagues-list-${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_leagues' }, () => { refreshLeagues(); })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
-  }, [refreshLeagues]);
+  const {
+    data: rankingsData,
+    error: rankingsError,
+    isLoading: rankingsLoading,
+    mutate: refreshRankings,
+  } = useSWR(mounted ? LEAGUE_RANKINGS_URL : null, fetchLeagueRankings);
+
+  // Live updates come from polling the API routes (refreshInterval above).
+  // The raw commander_leagues table is not publicly readable, so there is no
+  // realtime subscription here.
 
   function handleViewLeague(leagueId) {
     router.push(`/hub/commander/leagues/${leagueId}`);
   }
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredLeagues = leagues
     .filter(l => {
       if (filter === 'active') return l.status === 'active';
       if (filter === 'upcoming') return l.status === 'upcoming';
+      if (filter === 'completed') return l.status === 'completed';
       return true;
     })
-    .filter(l =>
-      l.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      l.description?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    .filter(l => {
+      if (!normalizedQuery) return true;
+      const nameMatch = safeText(l.name).toLowerCase().includes(normalizedQuery);
+      const descMatch = safeText(l.description).toLowerCase().includes(normalizedQuery);
+      const seasonMatch = safeText(l.season).toLowerCase().includes(normalizedQuery);
+      const formulaMatch = getScoringLabel(l.scoring_system).toLowerCase().includes(normalizedQuery);
+      return nameMatch || descMatch || seasonMatch || formulaMatch;
+    });
+
+  const sectionHeading = filter === 'active'
+    ? 'Active Leagues'
+    : filter === 'upcoming'
+      ? 'Upcoming Leagues'
+      : filter === 'completed'
+        ? 'Completed Leagues'
+        : 'All Leagues';
 
   return (
     <CommanderPageShell>
@@ -236,11 +384,12 @@ export default function LeaguesPage() {
                 className="cmd-input pl-12"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {[
                 { value: 'all', label: 'All' },
                 { value: 'active', label: 'Active' },
-                { value: 'upcoming', label: 'Upcoming' }
+                { value: 'upcoming', label: 'Upcoming' },
+                { value: 'completed', label: 'Completed' }
               ].map(f => (
                 <button
                   key={f.value}
@@ -257,10 +406,12 @@ export default function LeaguesPage() {
           </div>
 
           {/* Leagues List */}
-          {(loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={4} /></div>) : filteredLeagues.length > 0 ? (
+          {(loading) ? (<div style={{ padding: 24 }}><SkeletonLoader variant="card" count={4} /></div>) : (leaguesError && !swrData) ? (
+            <ErrorPanel message="Leagues Could Not Load" onRetry={() => refreshLeagues()} />
+          ) : filteredLeagues.length > 0 ? (
             <section>
               <h2 className="font-semibold text-white mb-3">
-                {filter === 'all' ? 'All Leagues' : filter === 'active' ? 'Active Leagues' : 'Upcoming Leagues'}
+                {sectionHeading}
               </h2>
               <div className="space-y-3">
                 {filteredLeagues.map(league => (
@@ -280,6 +431,13 @@ export default function LeaguesPage() {
               <p className="text-[#9FB3C8]">No Leagues Found</p>
             </div>
           )}
+
+          <LeagueRankingsSection
+            data={rankingsData}
+            error={rankingsError}
+            loading={rankingsLoading}
+            onRetry={() => refreshRankings()}
+          />
         </main>
       </div>
       {/* Server rendered, outside every client-only wrapper: measured on

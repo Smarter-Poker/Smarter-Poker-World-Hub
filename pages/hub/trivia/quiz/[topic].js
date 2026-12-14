@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import QuestionShow, { useQuestionRace } from '../../../../src/components/trivia/QuestionShow';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -127,6 +128,16 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
     }, [hasServerDeck, routeSlug, serverTopic]);
 
     const questionList = Array.isArray(topic?.questions) ? topic.questions : [];
+    const [timed, setTimed] = useState(false);
+    const current = questionList.find(q => answers[q.id] === undefined);
+    const race = useQuestionRace({
+        mode: 'preview', question: current, active: timed,
+        onExpire: () => setAnswers(prev => prev[current.id] === undefined ? { ...prev, [current.id]: -1 } : prev),
+    });
+    useEffect(() => { setTimed(false); }, [topic?.slug]);
+    useEffect(() => {
+        if (timed && current) document.querySelector('[data-show]')?.scrollIntoView({ block: 'center' });
+    }, [timed, current]);
     const answeredCountForHandoff = hasServerDeck
         ? topic.questions.filter((q) => answers[q.id] !== undefined).length
         : questionList.filter((q) => answers[q.id] !== undefined).length;
@@ -292,6 +303,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                             </div>
                         ) : null}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13, color: '#86daff', alignItems: 'center' }}>
+                            {!timed && !allAnswered && <button type="button" className="sd-button" onClick={() => setTimed(true)}>Play Timed Quiz</button>}
                             <span>Free Interactive Preview ({topic.questions.length} Questions)</span>
                             <span>|</span>
                             <span>Score: {correctCount} / {topic.questions.length}</span>
@@ -345,6 +357,7 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
 
                     <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
                         {topic.questions.map((q, qIdx) => {
+                            if (timed && current && current !== q) return null;
                             const selected = answers[q.id];
                             const hasAnswered = selected !== undefined;
                             const isCorrect = selected === q.correctIndex;
@@ -363,7 +376,8 @@ export default function PublicPokerQuizTopicPage({ topic: serverTopic, nextTopic
                                     }}
                                 >
                                     <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
-                                        Question {qIdx + 1} Of {topic.questions.length}
+                                        {timed && current === q && <QuestionShow race={race} index={qIdx} total={questionList.length} />}
+                                        {selected === -1 && 'Time Up · '}Question {qIdx + 1} Of {topic.questions.length}
                                     </div>
                                     <h2 style={{ margin: 0, fontSize: 17, lineHeight: 1.4, color: '#f2f7ff' }}>
                                         <TriviaCardText text={q.question} cardStyle="pill" />

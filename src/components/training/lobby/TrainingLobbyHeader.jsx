@@ -1,3 +1,4 @@
+import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Play, X } from 'lucide-react';
@@ -8,13 +9,14 @@ import { trainingLobbyReplayFocus } from '../../../lib/training/trainingPresets.
 
 export default function TrainingLobbyHeader({
   heroGame,
-  continueTarget,
+  continueTarget: savedTarget,
   onPlayGame,
   jarvisImageSrc = '/images/jarvis-avatar.webp',
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
-  const primaryGame = continueTarget?.game || heroGame;
-  const actionLabel = continueTarget?.game ? 'Play Again' : 'Quick Play';
+  const continueTarget = canStartTrainingGame(savedTarget?.game) ? savedTarget : null;
+  const primaryGame = continueTarget?.game || (canStartTrainingGame(heroGame) ? heroGame : null);
+  const actionLabel = continueTarget ? 'Play Again' : primaryGame ? 'Quick Play' : 'Under Review';
 
   return (
     <section aria-labelledby="hero-h" className={styles.lobbyHeader} data-tutorial="hero">
@@ -36,7 +38,7 @@ export default function TrainingLobbyHeader({
           type="button"
           className={`${styles.chromeButton} ${styles.primaryButton} ${styles.quickPlay}`}
           data-start-training-cta="true"
-          data-continue-training-cta={continueTarget?.game ? 'true' : undefined}
+          data-continue-training-cta={continueTarget ? 'true' : undefined}
           disabled={!primaryGame}
           title={primaryGame?.name}
           onClick={() => onPlayGame(primaryGame, trainingLobbyReplayFocus(continueTarget))}

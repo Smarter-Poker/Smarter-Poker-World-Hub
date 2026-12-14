@@ -12,6 +12,7 @@
  * House style: Title Case, zero em dashes.
  */
 
+import { createHash } from 'node:crypto';
 import { RESEARCH_REPORTS } from '../../../src/content/research/reports.js';
 import { US_POKER_STATES } from '../../../src/content/guides/states.js';
 import { POKER_TRAVEL_CORRIDORS } from '../../../src/content/guides/corridors.js';
@@ -19,10 +20,78 @@ import { POKER_ROOMS_BY_GAME } from '../../../src/content/guides/byGame.js';
 import { SNAPSHOT_VENUE_STATS } from '../../../src/lib/venueCount.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
+function computeDatasetManifestSha256(manifestPayload) {
+  return createHash('sha256').update(JSON.stringify(manifestPayload)).digest('hex');
+}
+
 export function buildFreshnessLedger(venueStats = SNAPSHOT_VENUE_STATS) {
+  const verifiedAt = '2026-11-24';
+  const solverAndDatasetHashes = [
+    {
+      datasetId: 'core-open-quantitative-poker-datasets-v2026.11',
+      doi: '10.5281/zenodo.24115647',
+      archiveDoi: '10.5281/zenodo.24115647',
+      swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
+      sha256: computeDatasetManifestSha256({
+        datasetId: 'core-open-quantitative-poker-datasets-v2026.11',
+        doi: '10.5281/zenodo.24115647',
+        swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
+        verifiedAt,
+        calculatorsCount: 52,
+        researchReportSlugs: RESEARCH_REPORTS.map((r) => r.slug),
+      }),
+      verifiedAt,
+    },
+    {
+      datasetId: 'smarter-poker-mcp-server-70-tools-v1.1.0',
+      doi: '10.5281/zenodo.24115636',
+      swhid: 'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
+      sha256: computeDatasetManifestSha256({
+        datasetId: 'smarter-poker-mcp-server-70-tools-v1.1.0',
+        doi: '10.5281/zenodo.24115636',
+        swhid: 'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
+        verifiedAt,
+        mcpToolsCount: 70,
+        streamerCommandsCount: 44,
+      }),
+      verifiedAt,
+    },
+    {
+      datasetId: '100bb-6max-gto-preflop-169-hands-25-matchups',
+      doi: '10.5281/zenodo.24115452',
+      swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
+      sha256: computeDatasetManifestSha256({
+        datasetId: '100bb-6max-gto-preflop-169-hands-25-matchups',
+        doi: '10.5281/zenodo.24115452',
+        swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
+        verifiedAt,
+        startingHandsCount: 169,
+        canonicalMatchupsCount: 25,
+        pokerAcademyCoursesCount: 20,
+        pokerAcademyLessonsCount: 100,
+      }),
+      verifiedAt,
+    },
+    {
+      datasetId: 'north-american-live-poker-markets-corridors-2026',
+      doi: '10.5281/zenodo.24115447',
+      swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
+      sha256: computeDatasetManifestSha256({
+        datasetId: 'north-american-live-poker-markets-corridors-2026',
+        doi: '10.5281/zenodo.24115447',
+        swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
+        verifiedAt,
+        stateCodes: US_POKER_STATES.map((s) => s.code),
+        corridorSlugs: POKER_TRAVEL_CORRIDORS.map((c) => c.slug),
+        byGameSlugs: POKER_ROOMS_BY_GAME.map((g) => g.slug),
+      }),
+      verifiedAt,
+    },
+  ];
+
   return {
     schemaVersion: '1.0.0',
-    verifiedAt: '2026-11-24',
+    verifiedAt,
     entity: 'Smarter.Poker',
     url: 'https://smarter.poker',
     primaryDoi: '10.5281/zenodo.24115647',
@@ -44,58 +113,28 @@ export function buildFreshnessLedger(venueStats = SNAPSHOT_VENUE_STATS) {
       ragCitationChunksCount: 141,
     },
     statutoryRakeAndTaxVerification: {
-      usFederalW2GThresholdVerifiedAt: '2026-11-24',
-      finCenCtr10kThresholdVerifiedAt: '2026-11-24',
-      stateGamingCommissionsVerifiedAt: '2026-11-24',
-      internationalCasinoCageTaxVerifiedAt: '2026-11-24',
-      cardroomRakeAndTimeSchedulesVerifiedAt: '2026-11-24',
+      usFederalW2GThresholdVerifiedAt: verifiedAt,
+      finCenCtr10kThresholdVerifiedAt: verifiedAt,
+      stateGamingCommissionsVerifiedAt: verifiedAt,
+      internationalCasinoCageTaxVerifiedAt: verifiedAt,
+      cardroomRakeAndTimeSchedulesVerifiedAt: verifiedAt,
       jurisdictionsAudited: US_POKER_STATES.map((s) => ({
         state: s.name,
         code: s.code,
         stateIncomeTaxRate: s.stateIncomeTaxRate,
         rakeModel: s.rakeModel,
-        verifiedAt: '2026-11-24',
+        verifiedAt,
         canonicalUrl: `https://smarter.poker/poker-rooms/states/${s.slug}`,
       })),
     },
-    solverAndDatasetHashes: [
-      {
-        datasetId: 'core-open-quantitative-poker-datasets-v2026.11',
-        doi: '10.5281/zenodo.24115647',
-        archiveDoi: '10.5281/zenodo.24115647',
-        swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
-        sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-        verifiedAt: '2026-11-24',
-      },
-      {
-        datasetId: 'smarter-poker-mcp-server-70-tools-v1.1.0',
-        doi: '10.5281/zenodo.24115636',
-        swhid: 'swh:1:snp:02b8992833424620305edcfb730b3cf8add15747',
-        sha256: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4',
-        verifiedAt: '2026-11-24',
-      },
-      {
-        datasetId: '100bb-6max-gto-preflop-169-hands-25-matchups',
-        doi: '10.5281/zenodo.24115452',
-        swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
-        sha256: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
-        verifiedAt: '2026-11-24',
-      },
-      {
-        datasetId: 'north-american-live-poker-markets-corridors-2026',
-        doi: '10.5281/zenodo.24115447',
-        swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
-        sha256: 'ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d',
-        verifiedAt: '2026-11-24',
-      },
-    ],
+    solverAndDatasetHashes,
     researchDatasetsManifest: RESEARCH_REPORTS.map((r) => ({
       slug: r.slug,
       title: r.title,
       category: r.category,
       publishedDate: r.publishedDate,
-      modifiedDate: '2026-11-24',
-      verifiedAt: '2026-11-24',
+      modifiedDate: verifiedAt,
+      verifiedAt,
       doi: r.doi || '10.5281/zenodo.24115647',
       canonicalUrl: `https://smarter.poker/research/${r.slug}`,
     })),

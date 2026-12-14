@@ -71,12 +71,20 @@ async function playNightly(page, crashes) {
     // Keep the page open and visible; the page itself must open Round 1.
     const deadline = Date.now() + 25 * 60_000;
     let answered = 0;
+    const tapped = new Set();
+    const timings = [];
+    report.timings = timings;
+    let sample;
     let lastState = '';
     while (Date.now() < deadline) {
-        const state = await run.getAttribute('data-view-state').catch(() => '');
+        // The play stage unmounts My Run. A locator waiting for that
+        // absent panel can sit out an entire 20-second question.
+        const state = await page.evaluate(() => document.querySelector('section.tt-play')
+            ? 'play' : document.querySelector('section.tt-run')?.getAttribute('data-view-state') || '');
+
         if (state !== lastState) { console.log(`view-state ${state}`); lastState = state; }
         if (['eliminated', 'paid', 'champion', 'settled', 'advance', 'waiting', 'settling'].includes(state) && answered > 0) break;
-        const option = page.locator('.tt-options button:not([disabled])').first();
+        const option = page.locator('section.tt-play .tt-options button:not([disabled])').first();
         if (await option.count()) {
             // Wait for the NEXT question, not for a disabled state: the stage
             // moves straight to the next question after the server records an
@@ -84,18 +92,45 @@ async function playNightly(page, crashes) {
             // question's whole 20-second clock (2026-12-06: 5 taps, 5 expiries).
             const counter = page.locator('.trivia-play-topbar__count').first();
             const before = await counter.textContent().catch(() => '');
+            const clock = await page.evaluate(() => {
+                const show = document.querySelector('section.tt-play [data-phase]');
+                const text = show?.querySelector('[role="timer"]')?.textContent || '';
+                return { phase: show?.dataset.phase, seconds: /^\d+$/.test(text) ? Number(text) : null };
+            });
+            if (!sample || sample.question !== before) {
+                sample = { question: before, observedRead: false, first: null, next: null };
+                timings.push(sample);
+            }
+            if (clock.phase === 'read') {
+                sample.observedRead = true;
+                assert.equal(clock.seconds, null, 'Countdown during narration');
+            }
+            if (clock.phase !== 'race' || clock.seconds === null) {
+                await sleep(100);
+                continue;
+            }
+            sample.first ??= clock.seconds;
+            if (sample.first === clock.seconds && clock.seconds > 2) {
+                await sleep(100);
+                continue;
+            }
+            sample.next = clock.seconds;
+            assert(before && !tapped.has(before), 'Expected a distinct question before tapping');
+            tapped.add(before);
             await option.click();
             answered += 1;
             await page.waitForFunction((prev) => {
                 const now = document.querySelector('.trivia-play-topbar__count')?.textContent || '';
-                return now !== prev || !document.querySelector('.tt-options button:not([disabled])');
-            }, before, { timeout: 25_000, polling: 100 }).catch(() => {});
+                return now !== prev || !document.querySelector('section.tt-play');
+            }, before, { timeout: 25_000, polling: 100 });
             continue;
         }
-        await sleep(3000);
+        await sleep(state === 'play' ? 150 : 1000);
     }
     await shot(page, 'nightly-after-round-390');
     assert(answered >= 10, `answered ${answered} questions; Round 1 has 10`);
+    assert.equal(timings.length, 10);
+    assert(timings.every(t => t.observedRead && t.first > t.next && t.next > 0), 'Expected reading then a decreasing timer for every question');
     assert.deepEqual(crashes, []);
     pass('Round 1 opened by itself and every question was answered by tapping', { answered, finalViewState: lastState });
 }
@@ -104,10 +139,23 @@ async function playPvp(page, crashes) {
     await page.goto(`${base}/hub/trivia/pvp`, { waitUntil: 'domcontentloaded' });
     const root = page.locator('[data-pvp-state]');
     await root.first().waitFor({ timeout: 45_000 });
+    report.initialState = await root.first().getAttribute('data-pvp-state');
+    await shot(page, 'pvp-entry-390');
+    // A prior settled match or expired search survives signing out.
+    // Return to the quote without accepting a rematch or duplicating a join.
+    if (['result', 'search_ended'].includes(report.initialState)) {
+        const label = report.initialState === 'result' ? 'Play Again' : 'New Search';
+        await root.getByRole('button', { name: label, exact: true }).click();
+    }
+    await page.locator('[data-pvp-state="idle"]').waitFor({ timeout: 15_000 });
     const join = page.getByRole('button', { name: /^Join For / });
     await join.first().waitFor({ timeout: 45_000 });
     await shot(page, 'pvp-idle-390');
     await noOverflow(page);
+    const stakes = page.locator('.trivia-pvp-stake');
+    assert.equal(await stakes.first().getAttribute('aria-checked'), 'true', 'Expected default first stake');
+    assert.equal(await stakes.first().getAttribute('data-affordable'), 'true', 'Test identity cannot afford entry');
+    assert(await join.first().isEnabled(), 'Server quote unavailable for entry');
     await join.first().click();
     pass('Joined a 1v1 through the real button');
     const deadline = Date.now() + 8 * 60_000;
@@ -117,7 +165,7 @@ async function playPvp(page, crashes) {
         state = await root.first().getAttribute('data-pvp-state').catch(() => '');
         if (state === 'result') break;
         const option = page.locator('button.trivia-pvp-answer:not([disabled])').first();
-        if (state === 'playing' && await option.count()) {
+        if (state === 'playing' && await root.locator('[data-phase="race"] [role="timer"]').isVisible() && await option.count()) {
             await option.click();
             answered += 1;
             await sleep(1500);
@@ -128,6 +176,7 @@ async function playPvp(page, crashes) {
     await shot(page, 'pvp-result-390');
     assert.equal(state, 'result', `1v1 ended in state ${state}`);
     assert(answered > 0, 'no 1v1 question was answered');
+    assert(await root.getByRole('button', { name: 'Play Again', exact: true }).isVisible());
     assert.deepEqual(crashes, []);
     pass('A full 1v1 was played by tapping and reached a settled result', { answered });
 }

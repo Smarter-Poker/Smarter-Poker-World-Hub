@@ -14,6 +14,7 @@
  * draws a ring, gauge, bar, card or gradient. Styles: trivia-console-play.css.
  */
 
+import QuestionShow, { useQuestionRace } from './QuestionShow';
 import { useState, useEffect, useRef } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import HintButtons, { applyHint } from './HintButtons';
@@ -960,6 +961,12 @@ export default function TriviaGame({
     };
 
     const integrityIssue = questionIntegrityIssue(currentQuestion);
+    const race = useQuestionRace({
+        mode, question: currentQuestion, sessionId: reportSessionId,
+        active: isGameActive && !integrityIssue,
+        locked: selectedAnswer !== null || isLocked || isAnswerPending,
+        onExpire: () => { if (!completedRef.current) selectAnswer(-1); },
+    });
     if (integrityIssue) {
         return (
             <div className="trivia-game" data-question-state="invalid">
@@ -1113,6 +1120,7 @@ export default function TriviaGame({
                     </div>
                 )}
 
+                <QuestionShow race={race} index={currentIndex} total={questions.length} streak={streak} outcome={verdicts[currentIndex]?.wasCorrect} />
                 {/* Question Text */}
                 <h2 className="question-text">
                     <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />

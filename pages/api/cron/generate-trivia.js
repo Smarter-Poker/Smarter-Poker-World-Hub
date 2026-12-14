@@ -98,6 +98,7 @@ import {
     verifiedMathDailySeed,
     VERIFIED_MATH_KIND_CELLS,
 } from '../../../src/lib/trivia/verifiedMathQuestions.mjs';
+import { answerClues } from '../../../src/lib/trivia/questionQualityLinter.mjs';
 import { checkVerifiedQuestion } from '../../../src/lib/trivia/verifiedMathSolver.mjs';
 
 // Node.js runtime (Pages Router req/res API). Long job: 300s ceiling, with an
@@ -1253,7 +1254,8 @@ async function catchUpRefillReviews(supabase, deadline) {
     const ok = [];
     for (const row of data || []) {
         const check = checkVerifiedQuestion({ ...row, verify: row?.engine_metadata?.verify });
-        if (check.ok) ok.push(row);
+        if (check.ok) check.reasons.push(...answerClues(row.question, row.options, row.correct_index, row.explanation));
+        if (check.ok && !check.reasons.length) ok.push(row);
         else {
             out.rejected += 1;
             console.warn(`[GenerateTrivia] refill catch-up refused ${row.id}: ${check.reasons.join(', ')}`);
@@ -1294,7 +1296,8 @@ function buildRefillCandidates(plan, day) {
         for (const q of built) {
             const check = checkVerifiedQuestion(q);
             const inCell = q.verify?.kind === kind && q.category === cells.category && Boolean(cells.shares[q.difficulty]);
-            if (check.ok && inCell) {
+            if (check.ok) check.reasons.push(...answerClues(q.question, q.options, q.correct_index, q.explanation));
+            if (check.ok && !check.reasons.length && inCell) {
                 verified.push(q);
                 continue;
             }

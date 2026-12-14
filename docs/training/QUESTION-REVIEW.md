@@ -4,14 +4,71 @@ Every displayed question requires both the existing source authority checks and 
 
 ## Current content release state
 
-The checked-in ledger contains twenty individually reviewed, rewritten Cooler
+The checked-in ledger contains thirty individually reviewed, rewritten Cooler
 Cage (`psy-003`) standalone concepts. The exact canonical questions, reviewer
 identity, review time, per-question rationale, checksums and validation results
-are retained in [the December 9 review evidence](reviews/2026-12-09-cooler-cage.json).
+are retained in [the December 9 evidence](reviews/2026-12-09-cooler-cage.json) and [the December 13 evidence](reviews/2026-12-13-cooler-cage.json).
 The reviewer is an independent AI agent, not a human reviewer or a licensed
 solver certificate. The record follows inspection of every question, each of
 its four alternatives, the selected answer and its explanation; mechanical
 validation alone did not create an approval.
+
+[Session Stamina, Bankroll Mind and Winners Tilt](reviews/2026-12-13-session-limits.json)
+each add thirty individually reviewed exercises on respecting limits, tracking
+attention and evaluating decisions after wins. The scenarios use stated
+personal limits and simple arithmetic. They supply no stake recommendations,
+medical diagnoses or solver advice. The shared packet keeps separate proposal
+and rehearsal hashes for each game in `banks`.
+
+Tilt Control (`psy-001`) has thirty additional [individually reviewed concepts](reviews/2026-12-13-tilt-control.json).
+Combo Counting (`adv-013`) has sixty [individually reviewed arithmetic exercises](reviews/2026-12-13-combo-counting.json).
+Each v3 prompt lists the cards to remove and the hand classes to count. The
+independent verifier enumerates unordered pairs in the remaining deck and
+checks every class, the four choices, the answer and the explanation. Run
+`node --test __tests__/training-combo-arithmetic.test.mjs` to reproduce it.
+The older v2 cache entries include unrelated betting metadata and remain
+outside this approval. [Autopilot Escape](reviews/2026-12-13-autopilot-escape.json) and
+[Mind Master](reviews/2026-12-13-mind-master.json) each add thirty reviewed
+mental-game exercises. Their option IDs are balanced across independently
+ordered slots. Each signed submission determines the visible order without
+changing the ID used to grade the answer. None of these eight banks supplies
+solver action advice.
+
+[EV Calculations](reviews/2026-12-13-ev-calculations.json) adds 60 individually
+reviewed river arithmetic questions. Thirty ask for break-even equity and
+thirty ask for call EV relative to folding with stated equity. The pot is
+given before the opponent bets. The call closes action and rake is zero.
+The independent test settles the winning and losing outcomes in chips for
+each option. There is no solver strategy or estimated equity. The fixed bank
+is shared across unlocked levels, with the requested level bound to grading.
+Run `node --test __tests__/training-ev-arithmetic.test.mjs` to reproduce the checks.
+
+[C-Bet Academy](reviews/2026-12-13-flop.json) adds 35 individually reviewed
+flop decisions from licensed PioSOLVER 3.8.0 on M1. Each question uses one
+distinct six-handed cash board at 80 BB effective on the flop, no rake and
+authored preflop ranges. The recorded starting stacks vary. Each pot includes
+the posted blinds and the opening and calling contributions. The opener
+acts after the caller checks. Reach is conditional on the specific flop and
+holding. The measured exploitability ceiling is 0.5% of the root pot.
+Review was performed by AI agents. The source is the exact artifact ID and
+checksum in each packet, in solved_spots_gold under training.cash.six.srp.80.20261213.
+This is a postflop solve and makes no claim about optimal preflop play.
+Regular credit starts at 5% unrounded frequency. Randomizer mode tests the
+assigned roll. EV loss is measured separately and can be zero on a miss.
+
+[Mixed Strategies](reviews/2026-12-13-mixed-strategies.json) uses 34 distinct
+approved boards from the same 80 BB source with a different holding on every
+board. At least two actions have 20% frequency or more. A regular answer
+earns credit at 5% or more. The most frequent action can differ from the
+highest EV action. The signed randomizer checks the assigned roll separately.
+This is a second use of existing sources and adds no new solves.
+
+[Position Power](reviews/2026-12-13-position-power.json) and
+[Texture Reading](reviews/2026-12-13-texture-reading.json) each draw on the
+35 recorded M1 flops. Their holdings differ from those already covered on
+each board. Position Power asks about acting last and explains pot size after
+a call. Texture Reading examines suits and flush possibilities. Regular and
+randomizer scoring use the same frequency rules as Mixed Strategies.
 
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
@@ -40,6 +97,12 @@ The runtime imports approvedQuestionReviews.mjs directly. Neither browser metada
 6. Append the completed review record to the trusted ledger through the normal protected source review route. Include the exact question/source evidence in the change review. No command automatically edits the production ledger or database.
 7. Audit approved content against the current canonical export:
    node scripts/training-question-review.mjs audit canonical-questions.json
+
+Psychology campaign levels share individually reviewed curated scenario IDs.
+The imported level orders candidates and stays intact in the cache. Campaign
+access, signed targets, progress, and recovery use the requested unlocked level.
+C-Bet Academy also reuses its fixed bank across unlocked levels. Other
+hand and chart queries retain their own level restrictions.
 
 An approved subset can be released without approving the legacy warehouse.
 Initial batch and single-question cache reads select nonrevoked candidate IDs
@@ -82,3 +145,59 @@ Complete the revoking reviewer identity and timestamp, then append the resulting
 ## Verification
 
 Focused tests are in __tests__/training-question-review.test.mjs. Existing receipt cryptography and persistence protocol tests use explicitly bound fixture services, isolated from the runtime static ledger. Runtime exports always bind the actual reviewer. There is no test mode or request-controlled bypass.
+
+## Suit comparison source scope
+
+Only the 38 ordered pairs in suitComparison.mjs are eligible for the adv-002
+comparison lesson. Their 76 holdings use the M1 dataset above on 34 boards.
+The comparison asks which holding checks back more frequently after a check.
+Both positive frequencies being equal and both being zero are separate answers.
+The authored preflop ranges and fixed no-rake model limit each observation to
+that solve. A change in frequency alone cannot establish its cause.
+
+The phase 6 authority test pins the projection to the replay digest. To verify
+the original inputs on a machine with the licensed archive, run
+`node __tests__/training-suit-comparisons.test.mjs --m1-archive PATH`.
+This scope permits no action grading, new model use or holdout access.
+Every comparison still requires its own reviewed prompt, choices and feedback.
+
+[Suit & Blocker Lab](reviews/2026-12-13-suit-comparisons.json) uses 30 pairs
+with a difference of at least 48 percentage points, four pairs that always
+check and four pairs that never check in the recorded solution. The two
+hands are alternatives. They may share a card with each other, never with
+the flop. Each answer compares the recorded rates before display rounding.
+The signed level uses the same reviewed bank at each unlocked level.
+The cache stores conceptual answer keys separately from the evidence used
+to derive them. The UI labels the holdings A and B and numbers the shuffled
+answers to avoid confusing an answer shortcut with a holding.
+
+## December 13 catalog expansion
+
+The remaining thirteen mental-game banks contain thirty questions apiece.
+The [mental skills records](reviews/2026-12-13-mental-skills.json) bind the
+scenario, four responses, answer and coaching. An aligned one-hot answer
+key is a grading representation. Its percentages do not describe poker
+strategy. The cache preserves the original reconciliation metadata.
+
+Eighty former drills now teach calculation skills under explicit assumptions.
+They contain thirty exercises each in the [tournament](reviews/2026-12-13-catalog-mtt.json),
+[cash](reviews/2026-12-13-catalog-cash.json), [Spin](reviews/2026-12-13-catalog-spins.json)
+and [advanced](reviews/2026-12-13-catalog-adv.json) packets. An exercise's
+PIO cache kind is a legacy storage discriminator. Its source classification
+is CURATED. Neither the given fold rates nor assumed equities are estimates
+of an optimal policy. Standard ICM exercises calculate finishing probabilities
+and payouts from the stated stacks and prizes. They do not recommend actions.
+
+AI review covered the templates, game rules and option construction. Each
+record includes the exact presented alternatives and an independent numerical
+check from the displayed inputs. The process includes programmatic checks and
+does not constitute human certification. The trusted server ledger imports
+these individual reviews from catalogExerciseReviews.mjs. Source order and
+slots identify fixed questions. Never reshuffle the lesson registry or edit
+an approved example without reviewing its replacement.
+
+Run `node --test __tests__/training-catalog-exercises.test.mjs` for independent
+recalculation, grading and tampering checks. The standalone delivery tests
+exercise both endpoints with signed receipts and enforce the requested level.
+For these finite libraries, earlier attempts inform rotation only. Within
+a live attempt its allocated questions remain excluded.

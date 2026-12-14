@@ -81,7 +81,7 @@ test('PvP reports live match rooms honestly and routes to verified practice', ()
   const source = read('pages/hub/training/pvp-lobby.js');
 
   assert.match(source, /Ranked Elo Ratings', 'Live/);
-  assert.match(source, /Auto-Queue Matchmaking', 'Room Code \/ Invite/);
+  assert.match(source, /Auto-Pair Matchmaking Queue', 'Live/);
   assert.match(source, /arena\/mtt-015\?level=1/);
   assert.doesNotMatch(source, /save-session|session-complete/);
   assert.doesNotMatch(source, /237\s*\+\s*Math\.floor\(Math\.random/);

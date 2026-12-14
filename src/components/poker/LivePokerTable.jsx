@@ -29,6 +29,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PokerSoundManager } from './PokerSoundManager';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 import ThrowableEmojis from './ThrowableEmojis';
 import BBJTicker from './BBJTicker';
 import { getHandStrength } from '../../lib/handStrength';
@@ -2464,9 +2465,9 @@ function PlayerSeat({
         >
           {isEmpty ? (
             <span style={{ fontSize: 28, color: 'rgba(255,255,255,0.3)' }}>+</span>
-          ) : resolvedAvatar ? (
+          ) : (
             <img
-              src={resolvedAvatar}
+              src={resolvedAvatar || resolveAvatarDisplay(player?.avatarUrl, player?.displayName || 'Player')}
               alt={player?.displayName || 'Player'}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               onError={(e) => {
@@ -2476,18 +2477,14 @@ function PlayerSeat({
                   // Step 1: try original avatar path
                   e.target.src = player.avatarUrl;
                 } else if (errors <= 1) {
-                  // Step 2: this seat's assigned deterministic fallback portrait
+                  // Step 2: this seat's assigned deterministic fallback portrait or Shadow Ninja
                   e.target.src = fallbackAvatar || HERO_DEFAULT_AVATAR;
                 } else {
-                  // Step 3: inline SVG — cannot fail
-                  e.target.src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="%23374151"/><text x="40" y="52" text-anchor="middle" fill="white" font-size="32" font-family="sans-serif">' + ((player?.displayName || '?')[0] || '?').toUpperCase() + '</text></svg>')}`;
+                  // Step 3: Shadow Ninja once without looping
+                  handleAvatarImageError(e);
                 }
               }}
             />
-          ) : (
-            <span style={{ fontSize: 24, fontWeight: 700, color: '#fff' }}>
-              {(player?.displayName || '?')[0].toUpperCase()}
-            </span>
           )}
         </div>
 
@@ -2983,19 +2980,19 @@ function PotDisplay({ potTotal, pots = [], formatFn, seats = [] }) {
                     {pot.playerIds.slice(0, 3).map((pid, pi) => {
                       const pSeat = seats?.find(s => s.player && String(s.player.id) === String(pid));
                       return (
-                        <div
+                        <img
                           key={pi}
+                          src={resolveAvatarDisplay(pSeat?.player?.avatarUrl, pSeat?.player?.displayName || `Player ${pi + 1}`)}
+                          alt=""
                           title={pSeat?.player?.displayName || `Player ${pi + 1}`}
+                          onError={handleAvatarImageError}
                           style={{
                             width: 16, height: 16, borderRadius: '50%',
-                            background: pSeat?.player?.avatarUrl ? `url(${pSeat.player.avatarUrl}) center/cover` : `hsl(${pi * 120}, 60%, 45%)`,
+                            objectFit: 'cover',
                             border: `1px solid ${potColor}80`,
                             marginLeft: pi > 0 ? -4 : 0,
-                            fontSize: 7, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
                           }}
-                        >
-                          {!pSeat?.player?.avatarUrl && (pSeat?.player?.displayName?.[0]?.toUpperCase() || '?')}
-                        </div>
+                        />
                       );
                     })}
                     {pot.playerIds.length > 3 && (

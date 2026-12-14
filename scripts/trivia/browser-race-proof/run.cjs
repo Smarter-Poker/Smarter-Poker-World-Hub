@@ -543,6 +543,32 @@ const snapshot = (owner, state) => ({
       );
       await ctx.close();
     }
+    {
+      const { ctx, page, go } = await fresh('strategy-mtt');
+      await page.addInitScript(() => {
+        window.speechSynthesis.getVoices = () => [{ lang: 'en-US', localService: true, name: 'Test' }];
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+        window.speechSynthesis.speak = utterance => { window.dealt = utterance; };
+      });
+      await page.route('**/api/trivia/session-start', route => route.fulfill({ json: {
+        ok: true, sessionId: require('crypto').randomUUID(), entryCost: 0, entryState: 'free',
+        expiresAt: '2099-01-01T00:00:00Z', contract: { timer: { kind: 'untimed' } },
+        questions: [{ id: require('crypto').randomUUID(), question: 'You hold As Kd. What is your play?',
+          options: ['Call', 'Raise', 'Fold', 'All In'], difficulty: 'medium', category: 'mtt_situations' }],
+      } }));
+      await go();
+      await page.getByText('Start Challenge', { exact: true }).first().click();
+      await page.waitForFunction(() => window.dealt);
+      await expect(page.locator('[data-show="table"]')).toHaveAttribute('data-phase', 'read');
+      expect(await page.evaluate(() => window.dealt.text)).toContain('ace of spades');
+      await page.evaluate(() => window.dealt.onend());
+      await expect(page.locator('[data-show="table"] [role=timer]')).toHaveText('25');
+      await expect(page.locator('[data-show="table"] [role=timer]')).toHaveText('24');
+      await page.evaluate(() => window.dealt.onend());
+      await expect(page.locator('[data-show="table"] [role=timer]')).toHaveText('23');
+      results.push('MTT starts the full decision clock once, after speech completion');
+      await ctx.close();
+    }
     expect(pageErrors).toEqual([]);
     console.log(JSON.stringify({ status: 'passed', results, evidenceDirectory: output }, null, 2));
     fs.writeFileSync(

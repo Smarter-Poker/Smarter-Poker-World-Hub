@@ -1,21 +1,26 @@
+import { isCatalogLesson } from '../../src/lib/training/catalogLessons.mjs';
+import { buildCatalogExercise } from '../../src/lib/training/catalogExercises.mjs';
+import { buildEvArithmeticQuestion } from '../../src/lib/training/evArithmetic.mjs';
+import { buildComboArithmeticQuestion } from '../../src/lib/training/comboArithmetic.mjs';
 import {
   DISTINCT_MATH_CURRICULUM_SIZE, distinctMathCurriculumSuffix, distinctMathQuestionId,
 } from '../../src/lib/training/cacheContract.mjs';
 import {
-  buildClockManagementDrill, buildComboCountingDrill, buildLateRegIcmDrill,
+  buildClockManagementDrill, buildLateRegIcmDrill,
   buildMultiwayPostflopDrill, buildPlo4CashMathDrill,
 } from '../../src/lib/training/deterministicMathGames.mjs';
 import { formatTrainingQuestionPrompt } from '../../src/lib/training/formatQuestionPrompt.mjs';
 
 const defaultCurricula = new Map([
-  ['adv-013', ['nlh', buildComboCountingDrill]],
+  ['adv-006', ['nlh', buildEvArithmeticQuestion]],
+  ['adv-013', ['nlh', buildComboArithmeticQuestion]],
   ['cash-005', ['plo4', buildPlo4CashMathDrill]],
   ['cash-016', ['nlh', buildMultiwayPostflopDrill]],
   ['mtt-022', ['nlh', buildClockManagementDrill]],
   ['mtt-023', ['nlh', buildLateRegIcmDrill]],
 ]);
 
-export const requiresCatalogMathProof = gameId => defaultCurricula.has(gameId);
+export const requiresCatalogMathProof = gameId => isCatalogLesson(gameId) || defaultCurricula.has(gameId);
 
 function normalizedText(value) {
   return typeof value === 'string' ? value.replace(/\s+/gu, ' ').trim() : '';
@@ -24,6 +29,18 @@ function normalizedText(value) {
 // Catalog Play starts a level-one full round. Compare what the browser actually
 // displayed and submitted with the authored slot, without publishing either.
 export function catalogMathProof(gameId, openingHands) {
+  if (!isCatalogLesson(gameId)) return historicalCatalogMathProof(gameId, openingHands);
+  const promptsById = new Map();
+  for (let slot = 0; slot < 30; slot++) {
+    const question = buildCatalogExercise(gameId, slot);
+    promptsById.set(question.id, normalizedText(question.question));
+  }
+  return compareOpeningHands(promptsById, openingHands);
+}
+
+// Reproduce prior evidence for superseded drills. The live collector must
+// never accept an old curriculum for a game that now has catalog exercises.
+export function historicalCatalogMathProof(gameId, openingHands) {
   const [variant, build] = defaultCurricula.get(gameId);
   const revision = distinctMathCurriculumSuffix(gameId, variant);
   const promptsById = new Map();
@@ -31,6 +48,10 @@ export function catalogMathProof(gameId, openingHands) {
     const id = distinctMathQuestionId(gameId, 1, slot, revision);
     promptsById.set(id, normalizedText(formatTrainingQuestionPrompt(build(slot, 1).question)));
   }
+  return compareOpeningHands(promptsById, openingHands);
+}
+
+function compareOpeningHands(promptsById, openingHands) {
   const canonicalIds = new Set();
   const renderedPrompts = new Set();
   let canonicalHands = 0;

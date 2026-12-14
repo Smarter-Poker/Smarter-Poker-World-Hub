@@ -583,3 +583,10 @@ export function playFinalTableSting() {
         // Ignore Web Audio scheduling errors on locked/interrupted contexts.
     }
 }
+
+// Short envelopes, no looping media or scheduled notes after the answer locks.
+export function raceMusicBeat(step, urgent) {
+    const bass = [110, 110, 146.83, 98, 110, 164.81, 146.83, 123.47][step % 8];
+    playTone(bass, urgent ? 0.19 : 0.36, 'triangle', 0.11);
+    if (step % 2 === 0) playTone(bass * 3, 0.18, 'sine', 0.045);
+}

@@ -85,6 +85,7 @@ import { persistMarkAllNotificationsRead } from '../../../src/lib/notificationRe
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
+  listMutedNotificationTargets,
   resolveNotificationMuteTarget,
   fetchMutedNotificationTypes,
   setNotificationTypeEnabled,
@@ -175,6 +176,7 @@ function videoPostExplicitlyRevoked(post) {
 }
 
 import { createLatestRequestGuard } from '../../../src/lib/latestRequestGuard.mjs';
+import { isVisibleNotification } from '../../../src/lib/notificationVisibility.mjs';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
@@ -3724,6 +3726,7 @@ function SocialMediaPage() {
   const [mutedNotifKeys, setMutedNotifKeys] = useState(() => new Set());
   const [mutingNotifKey, setMutingNotifKey] = useState(null);
   const [notifUndoMute, setNotifUndoMute] = useState(null);
+  const [showSocialMutedPanel, setShowSocialMutedPanel] = useState(false);
   const notifLongPressRef = useRef(null);
   const notifTouchOriginRef = useRef({ x: 0, y: 0 });
   const notifSuppressClickRef = useRef(false);
@@ -3736,6 +3739,13 @@ function SocialMediaPage() {
   }, []);
 
   useEffect(() => () => clearNotifLongPress(), [clearNotifLongPress]);
+
+  // Auto-dismiss Undo bar after 8s so it does not linger across a session
+  useEffect(() => {
+    if (!notifUndoMute) return;
+    const timer = setTimeout(() => setNotifUndoMute(null), 8000);
+    return () => clearTimeout(timer);
+  }, [notifUndoMute]);
 
   // Hydrate muted notification types whenever the drawer opens & sync across tabs/surfaces
   useEffect(() => {
@@ -4664,6 +4674,7 @@ function SocialMediaPage() {
           },
           async (payload) => {
             const n = payload.new;
+            if (!n || !isVisibleNotification(n, user.id)) return;
             // Enrich with actor profile
             let actorProfile = null;
             const actorId =
@@ -4672,7 +4683,7 @@ function SocialMediaPage() {
               try {
                 const { data: prof } = await supabase
                   .from('profiles')
-                  .select('id, username, avatar_url')
+                  .select('id, username, display_name, avatar_url')
                   .eq('id', actorId)
                   .maybeSingle();
                 actorProfile = prof;
@@ -4680,13 +4691,17 @@ function SocialMediaPage() {
                 /* non-critical */
               }
             }
+            if (cancelled) return;
             const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
+            const normalizedRead = n.read === true || n.is_read === true;
             setNotifications((prev) => {
               // Deduplicate — skip if this notification ID is already in the list
               if (prev.some((existing) => existing.id === n.id)) return prev;
               return [
                 {
                   ...n,
+                  read: normalizedRead,
+                  is_read: normalizedRead,
                   actor_avatar_url: actorProfile?.avatar_url || n.data?.actor_avatar || null,
                   actor_name: actorProfile?.username || actorProfile?.display_name || displayName,
                   actor_username: actorProfile?.username || null,
@@ -4707,12 +4722,29 @@ function SocialMediaPage() {
           (payload) => {
             const updated = payload.new;
             if (!updated?.id) return;
+            if (!isVisibleNotification(updated, user.id)) {
+              setNotifications((prev) => prev.filter((item) => item.id !== updated.id));
+              return;
+            }
             const isReadNow = updated.read === true || updated.is_read === true;
             setNotifications((prev) =>
               prev.map((item) =>
                 item.id === updated.id ? { ...item, read: isReadNow, is_read: isReadNow } : item
               )
             );
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            if (!payload.old?.id) return;
+            setNotifications((prev) => prev.filter((item) => item.id !== payload.old.id));
           }
         )
         .subscribe();
@@ -4988,9 +5020,10 @@ function SocialMediaPage() {
                   return;
                 }
                 if (notifs && notifs.length > 0) {
+                  const visibleNotifs = notifs.filter((n) => isVisibleNotification(n, authUser.id));
                   const actorIds = [
                     ...new Set(
-                      notifs
+                      visibleNotifs
                         .map(
                           (n) =>
                             n.data?.commenter_id ||
@@ -5018,7 +5051,7 @@ function SocialMediaPage() {
                     profileById[p.id] = p;
                   });
 
-                  const enrichedNotifs = notifs.map((n) => {
+                  const enrichedNotifs = visibleNotifs.map((n) => {
                     const actorId =
                       n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
                     const profile = actorId ? profileById[actorId] : null;
@@ -5027,8 +5060,11 @@ function SocialMediaPage() {
                       n.data?.sender_name ||
                       n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
                       n.title;
+                    const normalizedRead = n.read === true || n.is_read === true;
                     return {
                       ...n,
+                      read: normalizedRead,
+                      is_read: normalizedRead,
                       actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
                       actor_name: profile?.username || profile?.display_name || dispName,
                       actor_username: profile?.username || null,
@@ -5282,7 +5318,8 @@ function SocialMediaPage() {
           console.warn('[Social] Notification refresh error:', error);
           return;
         }
-        if (!notifs || notifs.length === 0) {
+        const visibleNotifs = (notifs || []).filter((n) => isVisibleNotification(n, user.id));
+        if (visibleNotifs.length === 0) {
           setNotifications([]);
           return;
         }
@@ -5290,7 +5327,7 @@ function SocialMediaPage() {
         // Enrich with actor profiles
         const actorIds = [
           ...new Set(
-            notifs
+            visibleNotifs
               .map(
                 (n) => n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id
               )
@@ -5301,14 +5338,14 @@ function SocialMediaPage() {
         if (actorIds.length > 0) {
           const { data: profiles } = await supabase
             .from('profiles')
-            .select('id, username, avatar_url')
+            .select('id, username, display_name, avatar_url')
             // in-list: bounded by the .limit(50) notification read above
             .in('id', actorIds);
           (profiles || []).forEach((p) => {
             profileById[p.id] = p;
           });
         }
-        const enriched = notifs.map((n) => {
+        const enriched = visibleNotifs.map((n) => {
           const actorId =
             n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
           const profile = actorId ? profileById[actorId] : null;
@@ -5317,8 +5354,11 @@ function SocialMediaPage() {
             n.data?.sender_name ||
             n.title?.match(/^([A-Za-z]+\s+[A-Za-z]+)/)?.[1] ||
             n.title;
+          const normalizedRead = n.read === true || n.is_read === true;
           return {
             ...n,
+            read: normalizedRead,
+            is_read: normalizedRead,
             actor_avatar_url: profile?.avatar_url || n.data?.actor_avatar || null,
             actor_name: profile?.username || profile?.display_name || displayName,
             actor_username: profile?.username || null,
@@ -5341,7 +5381,7 @@ function SocialMediaPage() {
       return;
     }
     if (!user || notifications.length === 0) return;
-    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+    const unreadIds = notifications.filter((n) => !(n.read || n.is_read)).map((n) => n.id);
     if (unreadIds.length === 0) return; // Nothing to mark — skip entirely
     if (markReadFiredRef.current) return; // Already fired this open cycle
     markReadFiredRef.current = true;
@@ -5359,7 +5399,10 @@ function SocialMediaPage() {
           },
           body: JSON.stringify({ ids: unreadIds }),
         });
-        if (!res.ok) throw new Error(`mark-read HTTP ${res.status}`);
+        const receipt = await res.json().catch(() => null);
+        if (!res.ok || receipt?.success !== true) {
+          throw new Error(receipt?.error || `mark-read HTTP ${res.status}`);
+        }
         const markedSet = new Set(unreadIds);
         setNotifications((prev) =>
           prev.map((n) => (markedSet.has(n.id) ? { ...n, read: true, is_read: true } : n))
@@ -5373,7 +5416,9 @@ function SocialMediaPage() {
         );
         busEmit.dataMutated('notifications');
       } catch (e) {
+        markReadFiredRef.current = false;
         console.warn('[Social] Notification mark-read failed:', e);
+        toast.error('Could Not Mark Notifications Read. Please Try Again.');
       }
     })();
   }, [showNotifications, notifications.length, user]);
@@ -6763,7 +6808,7 @@ function SocialMediaPage() {
                   </Link>
                 </div>
                 {(() => {
-                  const unread = notifications.filter((n) => !n.read).length;
+                  const unread = notifications.filter((n) => !(n.read || n.is_read)).length;
                   if (!unread || isClubMode) return null; // Notifications are for personal right now
                   return (
                     <div
@@ -7446,6 +7491,9 @@ function SocialMediaPage() {
                 try {
                   localStorage.removeItem('sp-notif-count');
                 } catch (_) {}
+                try {
+                  localStorage.removeItem('sp-notif-cache');
+                } catch (_) {}
                 window.top.location.href = '/';
               });
             }}
@@ -7764,15 +7812,47 @@ function SocialMediaPage() {
                     Notifications
                   </h3>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    {notifications.some((n) => !n.read) && (
+                    {(() => {
+                      const mutedCount = listMutedNotificationTargets(mutedNotifKeys).length;
+                      if (mutedCount === 0) return null;
+                      return (
+                        <button
+                          type="button"
+                          data-testid="social-muted-manager-trigger"
+                          onClick={() => setShowSocialMutedPanel((p) => !p)}
+                          style={{
+                            background: '#E4E6EB',
+                            border: 'none',
+                            borderRadius: 14,
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            color: C.text,
+                            fontWeight: 600,
+                            padding: '4px 10px',
+                          }}
+                        >
+                          {`Muted (${mutedCount})`}
+                        </button>
+                      );
+                    })()}
+                    {notifications.some((n) => !(n.read || n.is_read)) && (
                       <button
+                        type="button"
                         onClick={async () => {
                           const unreadIds = notifications.filter((n) => !(n.read || n.is_read)).map((n) => n.id);
                           if (unreadIds.length === 0) return;
                           try {
-                            await persistMarkAllNotificationsRead(getAccessToken());
+                            const token = getAccessToken();
+                            if (!token) {
+                              toast.error('Sign In Again To Mark Notifications Read');
+                              return;
+                            }
+                            await persistMarkAllNotificationsRead(token);
                             setNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
-                            try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
+                            try {
+                              localStorage.setItem('sp-notif-count', '0');
+                              localStorage.removeItem('sp-notif-cache');
+                            } catch (_) {}
                             broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read', tabId: BROADCAST_TAB_ID });
                             eventBus.emit(
                               EventType.NOTIFICATIONS_READ,
@@ -7799,6 +7879,8 @@ function SocialMediaPage() {
                       </button>
                     )}
                     <button
+                      type="button"
+                      aria-label="Close Notifications"
                       onClick={() => setShowNotifications(false)}
                       style={{
                         background: C.bg,
@@ -7818,6 +7900,56 @@ function SocialMediaPage() {
                     </button>
                   </div>
                 </div>
+                {/* Muted Notifications quick-manager inside Social Media drawer */}
+                {showSocialMutedPanel && (() => {
+                  const mutedTargets = listMutedNotificationTargets(mutedNotifKeys);
+                  if (mutedTargets.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="social-muted-manager-panel"
+                      style={{
+                        padding: '10px 16px',
+                        background: '#F7F8FA',
+                        borderBottom: `1px solid ${C.border}`,
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: C.textSec, marginBottom: 6 }}>
+                        Muted Notifications
+                      </div>
+                      {mutedTargets.map((target) => (
+                        <div
+                          key={target.key}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '5px 0',
+                          }}
+                        >
+                          <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{target.label}</span>
+                          <button
+                            type="button"
+                            disabled={mutingNotifKey === target.key}
+                            onClick={() => void handleToggleNotifTypeMute(target, true)}
+                            style={{
+                              background: C.blue,
+                              border: 'none',
+                              borderRadius: 8,
+                              color: '#FFFFFF',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              padding: '5px 10px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Turn On
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 {/* Undo bar for per-type notification mute */}
                 {notifUndoMute && (
                   <div
@@ -7971,7 +8103,13 @@ function SocialMediaPage() {
                               // renderers, five answers" split that made taps
                               // silently fail in the first place.
                               const target = resolveNotificationRoute(n);
-                              if (target) router.push(target);
+                              if (target) {
+                                if (target.startsWith('http://') || target.startsWith('https://')) {
+                                  window.open(target, '_blank', 'noopener,noreferrer');
+                                } else {
+                                  router.push(target);
+                                }
+                              }
                             }
                           }}
                           style={{
@@ -7980,16 +8118,16 @@ function SocialMediaPage() {
                             gap: 14,
                             alignItems: 'flex-start',
                             cursor: 'pointer',
-                            background: n.read ? 'transparent' : 'rgba(24, 119, 242, 0.06)',
+                            background: (n.read || n.is_read) ? 'transparent' : 'rgba(24, 119, 242, 0.06)',
                             transition: 'background 0.15s',
                           }}
                           onMouseEnter={(e) =>
-                            (e.currentTarget.style.background = n.read
+                            (e.currentTarget.style.background = (n.read || n.is_read)
                               ? 'rgba(0,0,0,0.03)'
                               : 'rgba(24,119,242,0.1)')
                           }
                           onMouseLeave={(e) =>
-                            (e.currentTarget.style.background = n.read
+                            (e.currentTarget.style.background = (n.read || n.is_read)
                               ? 'transparent'
                               : 'rgba(24,119,242,0.06)')
                           }
@@ -7999,6 +8137,7 @@ function SocialMediaPage() {
                               src={
                                 n.actor_avatar_url || n.data?.actor_avatar || '/default-avatar.png'
                               }
+                              alt={n.actor_name || n.data?.actor_name || 'Notification avatar'}
                               style={{
                                 width: 56,
                                 height: 56,
@@ -8036,9 +8175,9 @@ function SocialMediaPage() {
                             <div
                               style={{
                                 fontSize: 12,
-                                color: n.read ? C.textSec : C.blue,
+                                color: (n.read || n.is_read) ? C.textSec : C.blue,
                                 marginTop: 4,
-                                fontWeight: n.read ? 400 : 600,
+                                fontWeight: (n.read || n.is_read) ? 400 : 600,
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: 8,
@@ -8084,7 +8223,7 @@ function SocialMediaPage() {
                                 ⋯
                               </button>
                             )}
-                            {!n.read && (
+                            {!(n.read || n.is_read) && (
                               <div
                                 style={{
                                   width: 12,

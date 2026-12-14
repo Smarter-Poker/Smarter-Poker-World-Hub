@@ -3,11 +3,11 @@ import { isVerifiedSolverQuestion } from './solverDecisionEvidence.js';
 
 const normalize = (value) => String(value || '').trim().toUpperCase();
 
-// Single canonical list of catalog games whose default variant is PLO4.
-// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
-export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+export { DEFAULT_PLO4_GAME_IDS, isDefaultPlo4Game } from './defaultVariants.mjs';
 export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
 
+import { buildEvArithmeticQuestion, EV_ARITHMETIC_REVISION } from './evArithmetic.mjs';
+import { buildComboArithmeticQuestion, COMBO_ARITHMETIC_REVISION } from './comboArithmetic.mjs';
 import { buildFiniteMathDrill, DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
 export { DISTINCT_MATH_CURRICULUM_SIZE };
 
@@ -15,14 +15,22 @@ export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, be
   if (targetStreet || bettingStructure === 'fixed_limit') return '';
   if (gameId === 'cash-005' && variant === 'plo4') return PLO4_CASH_MATH_QUESTION_SUFFIX;
   if (variant !== 'nlh') return '';
-  if (gameId === 'adv-013') return '_combo_math_v2';
+  if (gameId === 'adv-006') return EV_ARITHMETIC_REVISION;
+  if (gameId === 'adv-013') return COMBO_ARITHMETIC_REVISION;
   if (gameId === 'cash-016') return '_multiway_math_v2';
   if (gameId === 'mtt-022') return '_clock_math_v2';
   if (gameId === 'mtt-023') return '_registration_math_v2';
   return '';
 }
 
+function exactBuilder(gameId, revision) {
+  if (gameId === 'adv-006' && revision === EV_ARITHMETIC_REVISION) return buildEvArithmeticQuestion;
+  if (gameId === 'adv-013' && revision === COMBO_ARITHMETIC_REVISION) return buildComboArithmeticQuestion;
+  return null;
+}
+
 export function distinctMathQuestionId(gameId, level, slot, revision) {
+  if (exactBuilder(gameId, revision)) level = 1;
   // Only this PLO problem changed its choices. Preserve the other 59 ids
   // so existing seen history still describes exactly the same questions.
   const optionRevision = gameId === 'cash-005' && slot === 58 && revision === PLO4_CASH_MATH_QUESTION_SUFFIX
@@ -38,6 +46,19 @@ export function matchesFiniteMathCampaign(question, gameId, level, revision) {
   const id = String(question?.id || '');
   const match = /_math_(\d+)_/.exec(id);
   const slot = match ? Number(match[1]) : -1;
+  const build = exactBuilder(gameId, revision);
+  if (build) {
+    const expected = build(slot);
+    const scenario = question?.scenario;
+    return Boolean(expected && scenario && !question.heroCards && !question.boardCards && !question.stackDepth &&
+      ['id','gameId','source','type','dataQuality','evidenceDisclosure','question','correctAnswer','correctAnswerText','explanation']
+        .every(key => question[key] === expected[key]) &&
+      Object.entries(expected.scenario).every(([key,value]) => scenario[key] === value) &&
+      Object.keys(scenario).every(key => Object.hasOwn(expected.scenario,key) ||
+        (['action','context'].includes(key) && scenario[key] === '')) &&
+      Array.isArray(question.options) && question.options.length === 4 &&
+      expected.options.every((choice,i) => Object.entries(choice).every(([key,value]) => question.options[i]?.[key] === value)));
+  }
   if (slot < 0 || slot >= DISTINCT_MATH_CURRICULUM_SIZE ||
       id !== distinctMathQuestionId(gameId, level, slot, revision) ||
       !question.scenario?.exactMathMetrics) return false;
@@ -98,8 +119,22 @@ export function isStandalonePsychologyQuestion(question, gameConfig) {
 
 // Each of these curricula always deals the same seat. Explain an incompatible
 // new selection before spending a request rebuilding the same unusable pool.
+export function suitComparisonSelectionError(selection, positions) {
+  if (positions?.length || selection.targetStreet || selection.gameMode !== 'full' ||
+      selection.handSelection !== 'all' || (selection.variant && selection.variant !== 'nlh') ||
+      (selection.format && selection.format !== 'cash') ||
+      (selection.bettingStructure && selection.bettingStructure !== 'no_limit')) {
+    return 'Suit & Blocker Lab uses recorded no-limit Hold’em cash flops. Clear table filters to start.';
+  }
+  return '';
+}
+
 export function fixedMathSeatError(revision, targetPositions) {
   if (!targetPositions?.length) return '';
+  if (revision === EV_ARITHMETIC_REVISION) return 'EV Calculations uses stated pot sizes. Clear the seat selection to start this drill.';
+  if (revision === COMBO_ARITHMETIC_REVISION) {
+    return 'Combo Counting uses known cards only. Clear the seat selection to start this drill.';
+  }
   if (revision === '_registration_math_v2' && !targetPositions.includes('BTN')) {
     return 'Registration Edge is played from the button. Select BTN to start this drill.';
   }
@@ -107,10 +142,6 @@ export function fixedMathSeatError(revision, targetPositions) {
     return 'Multi-way Pot Defense is played from the big blind. Select BB to start this drill.';
   }
   return '';
-}
-
-export function isDefaultPlo4Game(gameId) {
-  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
 }
 
 // Audited tournament BBA push/fold & PKO chart families (rejects older no-ante 'Tournament').
@@ -138,6 +169,9 @@ export function isAuditedTournamentChartScenarioHash(hash) {
  */
 export function hydrateMissingPIOScenarioContract(question, gameConfig) {
   if (!question || typeof question !== 'object') return question;
+  if (question.scenario?.isCatalogExercise === true && question.source === 'CURATED_SCENARIO') return question;
+  if (gameConfig?.id === 'adv-002' && question.scenario?.isSuitComparison) return question;
+  if (['adv-006', 'adv-013'].includes(gameConfig?.id) && question.scenario?.isExactArithmetic) return question;
   const source = normalize(gameConfig?.sourceOfTruth);
   if (source === 'ICMIZER' || source === 'SCENARIO') return question;
   const scenario = question.scenario && typeof question.scenario === 'object'
@@ -259,12 +293,22 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   const street = normalize(scenario.street || question.street);
   const source = normalize(question.source);
 
+  if (gameConfig?.id === 'adv-002') {
+    return engineType === 'PIO' && source === 'CURATED_SCENARIO' &&
+      scenario.isSuitComparison === true && scenario.isConceptQuestion === true &&
+      scenario.variant === 'nlh' && street === 'FLOP' && question.gameId === gameConfig.id &&
+      (!row.question_id || row.question_id === question.id);
+  }
   if (source === 'CURATED_SCENARIO' && !scenario.exactMathMetrics &&
       !conceptFitsPokerRules(scenario.spotType, scenario.variant, scenario.bettingStructure)) return false;
 
   // Keep old identities for issued attempts. New allocations for these exact
   // math curricula use stable slots with a distinct player-visible problem.
   const mathRevision = distinctMathCurriculumSuffix(gameConfig?.id, scenario.variant);
+  if (exactBuilder(gameConfig?.id, mathRevision) && scenario.isExactArithmetic) {
+    return engineType === 'PIO' && (!row.question_id || row.question_id === question.id) &&
+      matchesFiniteMathCampaign(question, gameConfig.id, 1, mathRevision);
+  }
   if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics) {
     const id = String(row?.question_id || question.id || '');
     if (!id.endsWith(mathRevision)) return false;
@@ -315,6 +359,15 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
  * and psychology games, where a mismatched row changes the lesson itself.
  */
 export function filterCachedRowsForGame(rows, gameConfig, options = {}) {
+  if (options.exerciseGameId) {
+    return rows.filter(row => {
+      const q = row?.question_data;
+      return row?.engine_type === 'PIO' && row.source_classification === 'CURATED' &&
+        q?.gameId === options.exerciseGameId && q.id === row.question_id &&
+        q.source === 'CURATED_SCENARIO' && q.scenario?.isCatalogExercise === true &&
+        q.scenario.isConceptQuestion === true;
+    });
+  }
   const streetCompatible = filterRowsToDeclaredStreet(rows, gameConfig);
   const source = normalize(gameConfig?.sourceOfTruth);
 

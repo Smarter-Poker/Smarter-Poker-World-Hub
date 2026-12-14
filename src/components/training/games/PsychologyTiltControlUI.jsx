@@ -19,7 +19,7 @@ function recordedAmount(value) {
 const normalizeText = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
- * Mental-game concepts retain their authored context and signed choices.
+ * Mental-game and card-counting concepts retain their authored context and signed choices.
  * A Club Arena hand readout appears only for recorded hand fields; a missing
  * position, balance, pot or holding never acquires a sample value.
  */
@@ -90,7 +90,8 @@ export default function PsychologyTiltControlUI({
         if (promptText.includes(normalized) || contextParts.some(part => normalizeText(part).includes(normalized))) continue;
         contextParts.push(value.trim());
     }
-    const scenarioDescription = contextParts.join('\n\n');
+    const isComparison = gameId === 'adv-002' && scenario.isSuitComparison === true;
+    const scenarioDescription = isComparison ? '' : contextParts.join('\n\n');
     const seats = [
         { role: 'Opponent', position: villainPos, stack: villainStackBb, avatar: '/avatars/table/free_business.webp' },
         { role: 'Hero', position: heroPos, stack: heroStackBb, avatar: arenaAvatarUrl || '/avatars/table/free_cowboy.webp' },
@@ -114,6 +115,9 @@ export default function PsychologyTiltControlUI({
             }}>
                 <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--sd-white-ink)' }}>{gameName}</span>
+                    {gameId === 'adv-013' && scenario.isExactArithmetic === true && (
+                        <span style={{ fontSize: 13, color: 'var(--sd-ice)' }}>AKs = Suited · AKo = Offsuit</span>
+                    )}
                     {tiltMeta.tiltLevel && (
                         <span data-psychology-tilt-badge="true" style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-ice)' }}>
                             {[`Pressure: ${tiltMeta.tiltLevel}`, tiltMeta.emotionalState, tiltMeta.triggerType].filter(Boolean).join(' · ')}
@@ -180,6 +184,25 @@ export default function PsychologyTiltControlUI({
                             </div>
                         )}
                     </section>
+                )}
+                {isComparison && (
+                    <div role="group" aria-label="Flop And Alternative Holdings" style={{
+                        display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center',
+                        background: '#071929', padding: '10px 4px', borderRadius: 6,
+                    }}>
+                        {[['Flop', scenario.flopText], ['A', scenario.holdingA], ['B', scenario.holdingB]].map(([label, text]) => (
+                            <div key={label} role="group" aria-label={label + ' ' + text}
+                                data-comparison-cards={text}
+                                style={{ display: 'grid', gap: 4, justifyItems: 'center', color: 'var(--sd-ice)', fontWeight: 800 }}>
+                                <span>{label}</span>
+                                <div style={{ display: 'flex', gap: 2 }}>
+                                    {String(text || '').split(' ').map(card => (
+                                        <PlayingCard arena key={card} card={card} width={32} style={{ boxShadow: 'none' }} />
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 )}
                 <GTOQuestionCard
                     gameId={gameId}

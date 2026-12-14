@@ -72,10 +72,39 @@ export function createTrainingReviewedCandidateReader(ledger) {
 
 export const readReviewedTrainingQuestionCandidates = createTrainingReviewedCandidateReader(APPROVED_TRAINING_QUESTION_REVIEWS);
 
+// A legacy game may have an unrelated chart or solver contract. Switch to
+// the exercise reader only for an exclusively reviewed exercise bank.
+export function hasReviewedExerciseBank(gameId, ledger = APPROVED_TRAINING_QUESTION_REVIEWS) {
+  const ids = reviewedTrainingQuestionCandidateIds(ledger, gameId);
+  return ids.length > 0 && ids.every(id => id.startsWith('curated_' + gameId + '_L1_exercise_'));
+}
+
 export function trainingGameHasReviewedQuestions(gameId) {
   return reviewedTrainingQuestionCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, gameId).length > 0;
 }
 
 export function trainingQuestionReviewUnavailableBody() {
   return { success: false, code: TRAINING_QUESTION_REVIEW_REQUIRED, error: TRAINING_QUESTION_REVIEW_MESSAGE };
+}
+
+// Authored psychology IDs are shared across campaign levels. The stored level
+// is the original import bucket, not a restriction on an approved concept.
+// Preserve it on cache writes. Attempt level and unlocks remain independent.
+export function reviewedCacheScope(query, engine, level, includeHarder = false) {
+  if (engine === 'SCENARIO') {
+    return query.eq('question_kind', 'SCENARIO').eq('source_classification', 'CURATED');
+  }
+  return includeHarder
+    ? query.gte('level', level).order('level', { ascending: false })
+    : query.eq('level', level);
+}
+
+export function reviewedCacheLevel(engine, row, level) {
+  return engine === 'SCENARIO' && row?.question_kind === 'SCENARIO'
+    && row.source_classification === 'CURATED' ? row.level ?? level : level;
+}
+
+export function preferReviewedLevel(rows, engine, level) {
+  if (engine !== 'SCENARIO') return rows;
+  return rows.sort((a, b) => Number(b.level === level) - Number(a.level === level));
 }

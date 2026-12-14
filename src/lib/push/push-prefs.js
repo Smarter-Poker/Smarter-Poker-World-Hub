@@ -356,6 +356,20 @@ const EVENT_ALIASES = {
     club_invite_verified: 'club_announcement',
     weekly_wire_published: 'system',
     monthly_magazine_published: 'system',
+
+    // Additional live API & SQL event aliases audited 2026-12-13
+    page_like: 'like',
+    post_like: 'like',
+    page_comment: 'comment',
+    post_comment: 'comment',
+    reply: 'comment',
+    page_mention: 'mention',
+    tag: 'mention',
+    follow_request: 'new_follow',
+    club_member_left: 'club_announcement',
+    club_security: 'system',
+    ticket_cancelled: 'bonus',
+    diamond_spin_owner_credit: 'cashier',
 };
 
 // Test pushes are never gated by per-type preferences -- if a user clicks
@@ -456,7 +470,7 @@ export const LEGACY_PREF_COLUMN = {
 };
 
 /** Every legacy column the gate may need to read. */
-export const LEGACY_PREF_COLUMNS = Array.from(new Set(Object.values(LEGACY_PREF_COLUMN)));
+export const LEGACY_PREF_COLUMNS = Array.from(new Set([...Object.values(LEGACY_PREF_COLUMN), 'daily_challenges']));
 
 /**
  * Legacy gate. Same default-on semantics: only an explicit `false` suppresses.
@@ -465,6 +479,7 @@ export function legacyPrefAllowed(legacyRow, key) {
     if (!key || !legacyRow) return true;
     const col = LEGACY_PREF_COLUMN[key];
     if (!col) return true;
+    if (key === 'daily_challenge' && legacyRow.daily_challenges === false) return false;
     return legacyRow[col] !== false;
 }
 

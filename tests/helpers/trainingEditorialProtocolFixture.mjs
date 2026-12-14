@@ -4,6 +4,8 @@
 // and the real-gate cases in training-runtime-wiring / completion / daily.
 export * from '../../src/lib/training/questionReviewGate.mjs';
 export function assertTrainingQuestionReviewed() {}
+// This fixture has no approved exercise bank. Preserve the original engine paths.
+export function hasReviewedExerciseBank() { return false; }
 export function trainingGameHasReviewedQuestions() { return true; }
 export function trainingRoundReviewEligibility() { return { eligible: true, reason: 'isolated_protocol_fixture' }; }
 // Isolate only editorial candidate membership for historical source/geometry
@@ -12,3 +14,4 @@ export async function readReviewedTrainingQuestionCandidates(_gameId, buildQuery
   return Array.isArray(cachedRows) ? { data: cachedRows, error: null }
     : runQuery(() => buildQuery().limit(300));
 }
+export { hasReviewedExerciseBank as ledgerHasReviewedExerciseBank } from '../../src/lib/training/questionReviewGate.mjs';

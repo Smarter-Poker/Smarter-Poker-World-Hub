@@ -29,6 +29,9 @@
  * PIO_V31_SERVABLE_DATASETS are refused. Pure: no database, no network.
  */
 
+import { isFixedFlopGame } from './pioV31GameIds.mjs';
+import { FLOP_PRACTICE_DATASET, FLOP_PRACTICE_TERMS, matchesFixedFlopScope } from './fixedFlopPractice.mjs';
+import { PIO_V31_RECORDED_LINE_SCHEMA } from './pioV31RecordedSource.mjs';
 import { createHash } from 'node:crypto';
 import {
   pioV31AnswerForHolding,
@@ -51,14 +54,21 @@ export const PIO_V31_TABLE_START_SCHEMA = 'smarter-poker.pio-table-start.v1';
 export const PIO_V31_EXACT_DISCLOSURE = 'Provenance-sealed PioSOLVER export; frequencies and per-action EV are exact for this recorded node, solved to within 1% of the pot.';
 
 /**
- * The datasets whose solves Training may serve. Both are cash chip-EV solves
- * on PioSOLVER 3.8.0 with zero rake. The r8 dataset was rejected at the
+ * These source families remain subject to individual review.
+ * The r8 dataset was rejected at the
  * horse-model stage (held-out policy EV error of the fitted model), with zero
  * invalid source rows; the raw solves it holds are what is served here, and
  * every holding is re-reconciled (frequencies sum to one, policy EV equals
  * the frequency-weighted action EV) before it becomes a question.
  */
 export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
+  [FLOP_PRACTICE_DATASET]: Object.freeze({
+    label: '6-Max Cash, 80 BB Effective On The Flop',
+    families: Object.freeze({
+      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([6]), format: 'cash',
+        catalogFormat: 'cash_flop_80', objective: 'cash_ev' }),
+    }),
+  }),
   'horse-v31-public215-cash-r8-20261107': Object.freeze({
     label: 'R8 Cash',
     families: Object.freeze({
@@ -734,6 +744,28 @@ function startPotsByStreet(state) {
   return pots;
 }
 
+export function positionExample(villainSeat, startPotBb, exampleBet) {
+  return `You act last against the ${seatWords(villainSeat)}. Checking back ends the flop with ${formatBb(startPotBb)} BB in the pot. If you bet ${formatBb(exampleBet)} BB and the blind calls, the turn pot is ${formatBb(startPotBb + 2 * exampleBet)} BB.`;
+}
+
+// Describe visible cards only. These are draw possibilities, not claims
+// about why an action earns its measured frequency.
+export function flopTexture(board, holding) {
+  const suits = { c: 'clubs', d: 'diamonds', h: 'hearts', s: 'spades' };
+  const distinct = new Set(board.map(c => c[1])).size;
+  const pattern = ['', 'monotone', 'two-tone', 'rainbow'][distinct];
+  const paired = new Set(board.map(c => c[0])).size === 2;
+  const texture = 'The flop is ' + (paired ? 'paired and ' : '') + pattern + '. ';
+  const visible = [...board, ...holding];
+  for (const [suit, name] of Object.entries(suits)) {
+    const count = visible.filter(card => card[1] === suit).length;
+    if (count === 5) return texture + 'All five cards are ' + name + '. You already have a flush.';
+    if (count === 4) return texture + 'Four of your five visible cards are ' + name + '. One more gives you a flush.';
+    if (count === 3) return texture + 'Three of your five visible cards are ' + name + '. You need two more of that suit for a flush.';
+  }
+  return texture + 'No suit appears more than twice across your cards and the flop. You cannot make a flush by the river.';
+}
+
 /**
  * Build the canonical SOLVER_EXACT question for one row and one holding.
  * `row` is a full `solved_spots_gold` row (provenance columns included).
@@ -747,6 +779,16 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   if (!read.ok) return fail(`spot_${read.reason}`);
   const { spot, node } = read;
   const state = node.complete_public_state;
+  const fixedFlop = dataset === FLOP_PRACTICE_DATASET;
+  if (fixedFlop && (!isFixedFlopGame(gameId) || row.machine_id !== 'M1'
+    || Number(row.stack_depth) !== 80 || node.line_proof?.preflop_aggressor_solver_player !== 1
+    || state.public_history?.[0]?.solver_player !== 0 || state.to_call_chips !== 0
+    || node.line_proof?.schema !== PIO_V31_RECORDED_LINE_SCHEMA
+    || node.line_proof.effective_stack_chips !== 8000 || state.chips_per_bb !== 100
+    || node.node_context.node_role !== 'cbet' || state.node !== 'r:0:c'
+    || state.street !== 'flop' || state.acting_solver_player !== 1
+    || state.public_history?.length !== 1 || state.public_history[0]?.family !== 'check'
+    || spot.actions.length !== 4 || spot.nodelockProfile)) return fail('fixed_flop_source_mismatch');
   if (spot.servingBlockers.length > 0) return fail(`blocked_${spot.servingBlockers[0]}`);
   const allowedObjectives = family.objectives || [family.objective];
   if (!allowedObjectives.includes(spot.objective)) return fail('objective_not_servable_for_family');
@@ -813,6 +855,13 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
 
   const actions = nodeActions(read, startPotBb, cpb);
   if (!actions) return fail('action_unsupported');
+  if (fixedFlop) {
+    const chips = actions.filter(action => action.family === 'bet').map(action => action.chips).sort((a,b) => a-b);
+    if (!actions.some(action => action.family === 'check') || chips.length !== 3 ||
+      chips.some((size, i) => Math.abs(size - startPotChips * (i + 1) / 4) > 0.5)) {
+      return fail('fixed_flop_action_mismatch');
+    }
+  }
   if (new Set(actions.map((action) => action.id)).size !== actions.length) return fail('action_ids_collide');
   const facing = state.to_call_chips > 0;
   if (facing !== actions.some((action) => action.family === 'call')) return fail('node_semantics_inconsistent');
@@ -1058,11 +1107,23 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       : `the ${seatWords(preflop.callerSeat)} calls`;
     preflopLine = `Preflop: ${openerWords}${foldedWords}, and ${callerWords}.`;
   }
+  if (fixedFlop) {
+    const line = preflop.actions.map(({ actor, action }) => {
+      if (action === 'fold') return actor + ' folds';
+      if (action === 'raise' && actor === heroSeat) return 'You raise to ' + formatBb(preflop.raiseBb) + ' BB ' + (heroSeat === 'UTG' ? 'from under the gun' : 'from the ' + seatWords(heroSeat));
+      if (action === 'call' && actor === preflop.callerSeat) return 'the ' + seatWords(actor) + ' calls';
+      return null;
+    });
+    if (line.includes(null)) return fail('fixed_flop_history_mismatch');
+    preflopLine = 'Preflop: ' + line.join(', ') + '.';
+  }
   const facingAllIn = facing && actions.length === 2
     && preflop.rootBehindBySeat[villainSeat] - spentByPlayer[villain] === 0;
   const nodelockNote = spot.nodelockSummary ? `Exploitative Node-Lock: ${spot.nodelockSummary}` : null;
   const actionLine = [
-    `${tableWords}, ${formatBb(startBb)} BB hero stack, ${termsWords}.`,
+    fixedFlop
+      ? `${tableWords}. You started with ${formatBb(startBb)} BB. ${FLOP_PRACTICE_TERMS}`
+      : `${tableWords}, ${formatBb(startBb)} BB hero stack, ${termsWords}.`,
     ...(nodelockNote ? [nodelockNote] : []),
     preflopLine,
     ...postflop.lines,
@@ -1088,23 +1149,33 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const evUnitShort = isIcm ? 'BB eq.' : 'BB';
   const actionEVs = Object.fromEntries(policy.actions.map((action) => [action.id, +actionEvOf(action).toFixed(4)]));
   const evText = ranked
-    .map((action) => `${action.label} ${Math.round(action.frequency * 100)}% (EV ${actionEvOf(action) >= 0 ? '+' : ''}${actionEvOf(action).toFixed(2)} ${evUnitShort})`)
+    .map((action) => `${action.label} ${percent(action.frequency)}% (EV ${actionEvOf(action) >= 0 ? '+' : ''}${actionEvOf(action).toFixed(2)} ${evUnitShort})`)
     .join(', ');
   const bestEv = Math.max(...policy.actions.map(actionEvOf));
   const mixed = ranked.filter((action) => action.frequency >= 0.05).length > 1;
+
   const fieldStacksBb = isIcm ? icmSnap.fieldStacksChips.map((chips) => +(chips / cpb).toFixed(2)) : null;
+  const exampleBet = fixedFlop && gameId === 'cash-006'
+    ? ranked.find(action => action.family === 'bet').size.bigBlinds : null;
   const explanation = [
     `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
-    mixed
-      ? `The solver mixes here; ${best.label} is its most frequent action, and any action within ${answer.toleranceBb.toFixed(2)} ${evUnitShort} EV of the optimal line (max(0.05 BB, 0.5% pot)) is graded as best.`
-      : `${best.label} is the solver's play with this hand.`,
+    ...(fixedFlop && gameId === 'cash-006'
+      ? [positionExample(villainSeat, startPotBb, exampleBet)]
+      : []),
+    ...(fixedFlop && gameId === 'cash-022' ? [flopTexture(spot.board, heroCards)] : []),
+    ...(fixedFlop && gameId === 'cash-021'
+      ? [`The two most frequent plays are ${best.label} and ${ranked[1].label}. Both earn full regular credit. Use their individual frequencies when practicing the mix.`]
+      : []),
+    `${best.label} has the highest frequency. For these exact choices, regular scoring uses unrounded frequencies. Best means the highest frequency or at least 20%. Other plays at 5% or higher also earn credit. A rarer play can miss credit even with zero EV loss. Randomizer mode scores the assigned roll.`,
     isIcm
-      ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`
-      : `EV is in big blinds, measured for every action against the solved ranges; the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
+      ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the highest measured EV is ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`
+      : `EV is in big blinds, measured for every action against the solved ranges; the highest measured EV is ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
   ].join(' ');
 
   const scenarioHash = row.scenario_hash;
   // Deterministic: the same game, artifact and holding is the same question.
+  const lesson = fixedFlop && gameId === 'cash-006' ? ' You act last on this street.'
+    : fixedFlop && gameId === 'cash-022' ? ' Look at how your suits connect with this flop.' : '';
   const canonicalId = questionId
     || `pio31:${gameId || 'any'}:${row.id}:${normalizeHolding(heroCards).join('')}`;
   const options = policy.actions.map((action) => ({
@@ -1121,7 +1192,12 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     type: 'PIO',
     source: 'DETERMINISTIC_SOLVER',
     generatorVersion: PIO_V31_GENERATOR_VERSION,
-    question: prompt,
+    ...(fixedFlop ? { gameId } : {}),
+    question: fixedFlop && gameId === 'cash-021'
+      ? actionLine + ' The solver mixes actions here. Choose one play it uses at least 5% of the time.'
+      : fixedFlop
+      ? actionLine + lesson + ' Which play does the solver use at least 5% of the time? Choose one.'
+      : prompt,
     heroHand,
     heroCards,
     boardCards: [...spot.board],
@@ -1251,6 +1327,9 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       isMixedStrategy: mixed,
     },
   };
+  if (fixedFlop && !matchesFixedFlopScope(question)) {
+    return fail(gameId === 'cash-021' ? 'mixed_flop_scope_mismatch' : 'fixed_flop_scope_mismatch');
+  }
   const effectiveBehindBb = Math.min(startStreetBehind(actor), startStreetBehind(villain)) / cpb;
   const spr = startPotBb > 0 ? +(effectiveBehindBb / startPotBb).toFixed(2) : null;
   return {

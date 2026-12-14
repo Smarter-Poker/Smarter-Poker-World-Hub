@@ -4,6 +4,7 @@
  * Used in the StoriesBar and as a share preview on my-status.
  */
 import React from 'react';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const STORY_TYPE_CONFIG = {
     registered: {
@@ -115,20 +116,16 @@ export default function TournamentStoryCard({
                     padding: '24px 8px 8px',
                     background: 'linear-gradient(transparent, rgba(0,0,0,0.7))'
                 }}>
-                    {authorAvatar ? (
-                        <img src={authorAvatar} alt="" style={{
-                            width: 24, height: 24, borderRadius: '50%',
-                            border: '2px solid #fff', marginBottom: 4
-                        }} />
-                    ) : authorName ? (
-                        <div style={{
-                            width: 24, height: 24, borderRadius: '50%',
-                            background: 'rgba(255,255,255,0.2)', display: 'flex',
-                            alignItems: 'center', justifyContent: 'center',
-                            fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4
-                        }}>
-                            {authorName.charAt(0).toUpperCase()}
-                        </div>
+                    {authorName ? (
+                        <img
+                            src={resolveAvatarDisplay(authorAvatar, authorName)}
+                            alt=""
+                            onError={handleAvatarImageError}
+                            style={{
+                                width: 24, height: 24, borderRadius: '50%', objectFit: 'cover',
+                                border: '2px solid #fff', marginBottom: 4, background: '#1a1a2e'
+                            }}
+                        />
                     ) : null}
                     <div style={{
                         fontSize: 10, fontWeight: 600, color: '#fff',
@@ -255,21 +252,15 @@ export default function TournamentStoryCard({
                     position: 'absolute', bottom: 20, left: 0, right: 0,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
                 }}>
-                    {authorAvatar ? (
-                        <img src={authorAvatar} alt="" style={{
-                            width: 28, height: 28, borderRadius: '50%',
-                            border: '2px solid rgba(255,255,255,0.5)'
-                        }} />
-                    ) : (
-                        <div style={{
-                            width: 28, height: 28, borderRadius: '50%',
-                            background: 'rgba(255,255,255,0.2)', display: 'flex',
-                            alignItems: 'center', justifyContent: 'center',
-                            fontSize: 12, fontWeight: 700, color: '#fff'
-                        }}>
-                            {authorName.charAt(0).toUpperCase()}
-                        </div>
-                    )}
+                    <img
+                        src={resolveAvatarDisplay(authorAvatar, authorName)}
+                        alt=""
+                        onError={handleAvatarImageError}
+                        style={{
+                            width: 28, height: 28, borderRadius: '50%', objectFit: 'cover',
+                            border: '2px solid rgba(255,255,255,0.5)', background: '#1a1a2e'
+                        }}
+                    />
                     <span style={{
                         fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.8)'
                     }}>

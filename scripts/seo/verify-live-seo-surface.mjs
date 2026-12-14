@@ -1677,13 +1677,18 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 68. Wave 19: Commercial compare + Training PvP Markdown mirrors return 200 text/markdown
+  // 68. Wave 19/20: Commercial compare, Training PvP, PLO/Push-Fold, PA Review & ES/PT Markdown mirrors return 200 text/markdown
   {
     const paths = [
       '/compare/best-free-gto-wizard-alternatives.md',
       '/compare/best-free-plo-trainers-and-calculators.md',
       '/compare/best-free-pko-bounty-calculators.md',
       '/hub/training/pvp-lobby.md',
+      '/tools/plo-matchups/aakk-ds-vs-jt98-ds.md',
+      '/tools/push-fold/10bb-btn-push-fold.md',
+      '/hub/personal-assistant/review.md',
+      '/es/herramientas-poker.md',
+      '/pt/ferramentas-poker.md',
     ];
     const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
     const all200 = responses.every((r) => r.status === 200);
@@ -1765,6 +1770,123 @@ export async function runPhase8Wave22FortressCanary({
       'wave19-cron-indexnow-fail-closed',
       ok,
       `status=${r.status}`,
+    );
+  }
+
+  // 73. Wave 20: /hub/training/gto-vs-exploitative & /hub/personal-assistant/leaks emit Edge CDN s-maxage Cache-Control headers
+  {
+    const paths = [
+      '/hub/training/gto-vs-exploitative',
+      '/hub/personal-assistant/leaks',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const all200 = responses.every((r) => r.status === 200);
+    const edgeCached = responses.every((r) => {
+      const cc = (r.headers.get('cache-control') || '').toLowerCase();
+      return cc.includes('public') && cc.includes('s-maxage=') && !cc.includes('no-store');
+    });
+    record(
+      'wave20-gto-exploitative-and-pa-leaks-edge-cache',
+      all200 && edgeCached,
+      `statuses=${responses.map((r) => r.status).join(',')} cacheControls=${responses.map((r) => r.headers.get('cache-control') || '').join(' | ')}`,
+    );
+  }
+
+  // 74. Phase 22: Zero 404s on new .md mirrors (/daily-tournaments.md, /daily-tournaments/nevada.md, /poker-series/2027.md, /compare/best-free-poker-courses.md)
+  {
+    const [dtMd, nvMd, s27Md, cmpMd] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments.md`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/daily-tournaments/nevada.md`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/poker-series/2027.md`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/compare/best-free-poker-courses.md`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+    ]);
+    const ok =
+      dtMd.status === 200 &&
+      (dtMd.headers.get('content-type') || '').includes('text/markdown') &&
+      nvMd.status === 200 &&
+      (nvMd.headers.get('content-type') || '').includes('text/markdown') &&
+      s27Md.status === 200 &&
+      (s27Md.headers.get('content-type') || '').includes('text/markdown') &&
+      cmpMd.status === 200 &&
+      (cmpMd.headers.get('content-type') || '').includes('text/markdown');
+    record(
+      'phase22-markdown-mirrors-zero-404',
+      ok,
+      `dt=${dtMd.status} nv=${nvMd.status} s27=${s27Md.status} cmp=${cmpMd.status}`,
+    );
+  }
+
+  // 69. Phase 22: Live .ics calendar feeds + embeddable daily tournaments widget
+  {
+    const [dtIcs, s27Ics, embedRes] = await Promise.all([
+      fetchImpl(`${origin}/api/calendar/daily-tournaments.ics?state=NV`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/api/calendar/series-2027.ics?slug=wsop-2027-schedule`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/embed/daily-tournaments?state=NV`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+    ]);
+    const [dtIcsTxt, s27IcsTxt, embedHtml] = await Promise.all([
+      dtIcs.status === 200 ? dtIcs.text() : Promise.resolve(''),
+      s27Ics.status === 200 ? s27Ics.text() : Promise.resolve(''),
+      embedRes.status === 200 ? embedRes.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      dtIcs.status === 200 &&
+      dtIcsTxt.includes('BEGIN:VCALENDAR') &&
+      s27Ics.status === 200 &&
+      s27IcsTxt.includes('BEGIN:VCALENDAR') &&
+      embedRes.status === 200 &&
+      embedHtml.includes('Smarter.Poker Live Tournament Directory');
+    record(
+      'phase22-ics-calendar-feeds-and-embed-widget',
+      ok,
+      `dtIcs=${dtIcs.status} s27Ics=${s27Ics.status} embed=${embedRes.status}`,
+    );
+  }
+
+  // 70. Phase 22: U.S. City Daily Tournament SSR hubs + city sitemap coverage
+  {
+    const [lvRes, austinRes, smRes] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments/nevada/las-vegas`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' } }),
+      fetchImpl(`${origin}/daily-tournaments/texas/austin`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' } }),
+      fetchImpl(`${origin}/sitemap-tournaments.xml`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+    ]);
+    const [lvHtml, austinHtml, smTxt] = await Promise.all([
+      lvRes.status === 200 ? lvRes.text() : Promise.resolve(''),
+      austinRes.status === 200 ? austinRes.text() : Promise.resolve(''),
+      smRes.status === 200 ? smRes.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      lvRes.status === 200 &&
+      lvHtml.includes('Las Vegas') &&
+      austinRes.status === 200 &&
+      austinHtml.includes('Austin') &&
+      smRes.status === 200 &&
+      smTxt.includes('/daily-tournaments/nevada/las-vegas');
+    record(
+      'phase22-us-city-daily-tournament-hubs',
+      ok,
+      `lv=${lvRes.status} austin=${austinRes.status} smCity=${smTxt.includes('/daily-tournaments/nevada/las-vegas')}`,
+    );
+  }
+
+  // 71. Phase 22: High-intent 2027 vanity 308 redirects & MCP 73-tool manifest parity
+  {
+    const [wsopRedir, tournRedir, mcpManifest] = await Promise.all([
+      fetchImpl(`${origin}/wsop-2027`, { redirect: 'manual', headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/tournaments`, { redirect: 'manual', headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+      fetchImpl(`${origin}/.well-known/mcp.json`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/22.0' } }),
+    ]);
+    const mcpJson = mcpManifest.status === 200 ? await mcpManifest.json().catch(() => null) : null;
+    const ok =
+      wsopRedir.status === 308 &&
+      (wsopRedir.headers.get('location') || '').includes('/poker-series/2027/wsop-2027-schedule') &&
+      tournRedir.status === 308 &&
+      (tournRedir.headers.get('location') || '').includes('/daily-tournaments') &&
+      mcpManifest.status === 200 &&
+      Number(mcpJson?.tools_count) >= 73;
+    record(
+      'phase22-vanity-308s-and-mcp-73-tools',
+      ok,
+      `wsop2027=${wsopRedir.status} tourn=${tournRedir.status} mcpTools=${mcpJson?.tools_count || 0}`,
     );
   }
 

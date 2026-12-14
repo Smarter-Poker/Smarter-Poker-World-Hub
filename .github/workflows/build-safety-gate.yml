@@ -150,7 +150,7 @@ jobs:
           node scripts/ci/check-actions-pinned.mjs
           node scripts/ci/check-lockfile-integrity.mjs
           node --test __tests__/supply-chain-and-sensitive-paths.test.mjs
-          node --test __tests__/independent-security-review.test.mjs
+          node --test __tests__/agents-merge-their-own-work.law.test.mjs
           node --test __tests__/emergency-money-freeze-route.test.mjs
 
       - name: sensitive-paths-reviewed
@@ -1794,6 +1794,7 @@ jobs:
             __tests__/native-push-fcm.test.mjs \
             __tests__/login-bridge-probe-relay.test.mjs \
             __tests__/commander-floor-call-alerts-relay.test.mjs \
+            __tests__/commander-tournament-watch-relay.test.mjs \
             scripts/ci/test-world-hub-schema-contract.mjs \
             scripts/ci/test-migration-column-safety.mjs \
             __tests__/revenuecat-webhook.test.mjs \
@@ -1923,6 +1924,7 @@ jobs:
           __tests__/trivia-tournament-containment.test.mjs
           __tests__/trivia-phase-11-ci-hardening.test.mjs
           __tests__/trivia-pwa-rollback.test.mjs
+          __tests__/trivia-narration-watchdog.test.mjs
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 6: Cron governance — enforce CLAUDE.md section 11

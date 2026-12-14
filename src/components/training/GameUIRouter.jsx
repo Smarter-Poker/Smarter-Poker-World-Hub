@@ -165,8 +165,11 @@ export default function GameUIRouter({
     const isPsychologyGame = PSYCHOLOGY_GAMES.includes(gameId) || gameId?.startsWith('psy-');
     const gameType = GAME_TYPE_MAP[gameId] || '6max'; // Default to 6-max
 
-    // Psychology games render on the 1:1 Club Arena poker table stage with scenario decisions
-    if (isPsychologyGame) {
+    // Card removal is a counting question. Only a recorded hand can supply
+    // the seats, pot and action controls of a strategy table.
+    const isCountingExercise = ['adv-006', 'adv-013'].includes(gameId) && question?.scenario?.isExactArithmetic === true;
+    const isCatalogExercise = question?.scenario?.isCatalogExercise === true && question?.scenario?.isConceptQuestion === true;
+    if (isCatalogExercise || isPsychologyGame || isCountingExercise || (gameId === 'adv-002' && question?.scenario?.isSuitComparison === true)) {
         return (
             <PsychologyTiltControlUI
                 gameId={gameId}

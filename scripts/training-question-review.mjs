@@ -47,9 +47,16 @@ export function validateReviewPackage(input) {
   if (!question || !review) throw new Error('Expected a candidate package containing question and review.');
   const ledger = {
     contractVersion: TRAINING_QUESTION_REVIEW_VERSION,
-    reviews: [...APPROVED_TRAINING_QUESTION_REVIEWS.reviews, review],
+    // An installed approval must neither stand in for a pending submission
+    // nor count twice when its exact evidence is revalidated. Keep revocations.
+    reviews: [...APPROVED_TRAINING_QUESTION_REVIEWS.reviews.filter(entry =>
+      entry.status !== 'approved' || entry.reviewId !== review.reviewId), review],
   };
-  const editorial = evaluateTrainingQuestionReview(question, ledger, review.gameId);
+  const editorial = review.status !== 'approved' || review.questionId !== String(question.id)
+    || review.questionFingerprint !== trainingQuestionReviewFingerprints(question).questionFingerprint
+    || (question.gameId && question.gameId !== review.gameId)
+    ? { eligible: false, reason: 'submitted_approval_required_for_game' }
+    : evaluateTrainingQuestionReview(question, ledger, review.gameId);
   const sourceAuthority = trainingQuestionCampaignEligibility(question);
   const presentation = Object.fromEntries(['simple', 'grouped', 'exact'].map((mode) => [
     mode, reviewedPresentationMatches(question, applyDifficultyToQuestion(question, mode)),
@@ -69,7 +76,7 @@ export function runReviewCommand(argv) {
   const flag = (name) => { const index = rest.indexOf(name); return index < 0 ? null : rest[index + 1]; };
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
   if (command === 'candidate') {
-    const question = input.question || input;
+    const question = input.question && typeof input.question === 'object' ? input.question : input;
     const packet = candidateReviewPackage(question, flag('--game-id') || question.gameId);
     if (flag('--artifact')) {
       const digest = createHash('sha256').update(fs.readFileSync(flag('--artifact'))).digest('hex');

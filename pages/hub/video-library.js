@@ -2816,7 +2816,7 @@ export default function VideoLibraryPage() {
                                         body: JSON.stringify({ ref: 'video-library', vid: ctx.vid, title: ctx.title, source: ctx.source, tags, matchedGameIds: gameIds.slice(0, 3) }),
                                     }).catch(error => reportVideoLibraryIssue('training_log_request', error));
                                 }}
-                                title="Open GTO Trainer with AI-matched drills from this video"
+                                title="Find training drills related to this video"
                             >
                                 <span className="vl-hud-command">Train This Spot</span>
                             </button>
@@ -3088,7 +3088,7 @@ export default function VideoLibraryPage() {
                             </div>
                         </div>
                         <div className="vl-tts-drills">
-                            <div className="vl-tts-label">AI Recommended Drills</div>
+                            <div className="vl-tts-label">{ttsOverlay.games.length ? 'Related Drills' : 'No Matching Drill Is Available For This Video.'}</div>
                             <div className="vl-tts-drill-list">
                                 {ttsOverlay.games.map((game, idx) => (
                                     <button key={game.id} data-best-match={idx === 0 ? 'true' : 'false'} onClick={() => { setTtsOverlay(null); router.push(`/hub/training?autoLaunch=${game.id}`); }}>
@@ -3107,7 +3107,6 @@ export default function VideoLibraryPage() {
                             <button onClick={() => { setTtsOverlay(null); router.push('/hub/training?source=video-library'); }}>
                                 Open Verified Training
                             </button>
-                            <button onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</button>
                         </div>
                     </div>
                 </div>

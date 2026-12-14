@@ -370,3 +370,85 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
     background: var(--sd-cobalt) !important;
   }
 }
+
+/* ── Shared Light Mode Semantic Tokens (synced with Club Commander sp_theme) ──
+   Scoped strictly to Light-Mode-complete World Hub surfaces (.bankroll-page,
+   .bankroll-modal) and always guarded by :where(body:not(.world-trivia)) so
+   Trivia and dark photographic worlds (Diamond Store, Toke Tracker, Training,
+   Poker Near Me) never render isolated white buttons on dark canvases, while
+   Bankroll Manager flips cohesively from canvas to cards to typography. */
+@media screen {
+  /* Trivia uses fixed pale game text and dark steel controls, including in dialogs. */
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page.smarterdesign,
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal {
+    --sd-ink: #e4ecf5;
+    --sd-surface: #f7fafd;
+    --sd-text: #0b1c2e;
+    --sd-silver: #334d68;
+    --sd-ice: #1054ae;
+    --sd-line: #8ea7c0;
+    --sd-navy: linear-gradient(180deg, #ffffff 0%, #f5f9fd 88%, #e4edf6 100%);
+    --sd-control: linear-gradient(180deg, #ffffff 0%, #edf3f9 85%, #d5e2ef 100%);
+    background: #eaf0f7 !important;
+    color: #0b1c2e !important;
+    color-scheme: light;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(.sd-panel, .sd-metric),
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal {
+    border: 1px solid #b4c7da !important;
+    border-image: none !important;
+    border-radius: 12px;
+    background: var(--sd-navy) !important;
+    color: #0b1c2e !important;
+    box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(11, 28, 46, 0.08);
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page .sd-metric > span:first-child {
+    color: #334d68 !important;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page .sd-metric :is(span, div),
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(.sd-section-title, h1, h2, h3, label),
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal :is(h1, h2, h3, label, p) {
+    color: #0b1c2e;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(.sd-panel, .sd-metric) [style*="color: rgb(255, 255, 255)"],
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(.sd-panel, .sd-metric) [style*="color:#fff" i],
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(.sd-panel, .sd-metric) [style*="color: #fff" i],
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal [style*="color: rgb(255, 255, 255)"],
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal [style*="color:#fff" i],
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal [style*="color: #fff" i] {
+    color: #0b1c2e !important;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(.sd-panel, .sd-metric) [style*="color: rgba(255, 255, 255"],
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal [style*="color: rgba(255, 255, 255"] {
+    color: #334d68 !important;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page .sd-button:not(.sd-primary, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]),
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal .sd-button:not(.sd-primary, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+    border: 1px solid #8ea7c0 !important;
+    border-image: none !important;
+    border-radius: 8px;
+    background: var(--sd-control) !important;
+    color: #0b1c2e !important;
+    text-shadow: none;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page .sd-button:is(.sd-primary, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]),
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal .sd-button:is(.sd-primary, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+    border: 1px solid #1054ae !important;
+    border-image: none !important;
+    border-radius: 8px;
+    background: #1054ae !important;
+    color: #ffffff !important;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page :is(input, select, textarea),
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-modal :is(input, select, textarea) {
+    background: #ffffff !important;
+    color: #0b1c2e !important;
+    border-color: #8ea7c0 !important;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page .sp-head-note {
+    color: #334d68;
+  }
+  html[data-sd-theme="light"] :where(body:not(.world-trivia)) .bankroll-page .sp-head-note strong {
+    color: #1054ae;
+  }
+}

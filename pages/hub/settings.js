@@ -7,6 +7,7 @@
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { VipUpgradePrompt } from '../../src/components/vip/VipKit';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/resolveAvatarDisplay';
 import { useState, useEffect, useRef } from 'react';
 import { enrollmentReturnUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 import Switch from '../../src/components/ui/Switch';
@@ -907,10 +908,10 @@ export default function SettingsPage() {
         setNotificationPrefs(newPrefs); // Optimistic UI
         
         if (user?.id) {
+            // Upsert so first-time users without a row never silently update 0 rows.
             const { error } = await supabase
                 .from('user_notification_preferences')
-                .update({ [key]: value })
-                .eq('user_id', user.id);
+                .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
                 
             if (error) {
                 console.warn('[Settings] Failed to save push preference:', error);
@@ -2400,13 +2401,13 @@ export default function SettingsPage() {
                                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                         overflow: 'hidden', flexShrink: 0,
                                                     }}>
-                                                        {entry.blocked?.avatar_url ? (
-                                                            <img src={entry.blocked.avatar_url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                        ) : (
-                                                            <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 16, fontWeight: 600 }}>
-                                                                {(entry.blocked?.display_name || entry.blocked?.username || '?')[0].toUpperCase()}
-                                                            </span>
-                                                        )}
+                                                        <img
+                                                            src={resolveAvatarDisplay(entry.blocked?.avatar_url, entry.blocked?.display_name || entry.blocked?.username || 'Player')}
+                                                            alt=""
+                                                            loading="lazy"
+                                                            onError={handleAvatarImageError}
+                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                        />
                                                     </div>
                                                     <div style={{ flex: 1, minWidth: 0 }}>
                                                         <div style={{ fontSize: 14, fontWeight: 600, color: '#e4e6eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

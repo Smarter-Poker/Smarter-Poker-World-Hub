@@ -12,7 +12,7 @@ import { beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acqui
    Vanguard Silver | Next.js Unified
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
@@ -37,6 +37,11 @@ import {
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
 import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
+import {
+  claimPendingCommanderInvite,
+  readPendingCommanderInvite,
+  safePostAuthInvitePath,
+} from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
@@ -91,6 +96,7 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(true); // Default to checked
   const [existingUser, setExistingUser] = useState(null); // Track if already signed in
   const [oauthLoading, setOauthLoading] = useState(''); // Google OAuth loading state
+  const commanderClaimDestRef = useRef(null);
 
   // The provider's own words, carried here in sessionStorage by /auth/callback.
   // Rendered under the headline message; never comes from the URL, so it cannot
@@ -198,7 +204,8 @@ export default function LoginPage() {
     // Only allow internal redirects (prevent open redirect attacks).
     // '//evil.com' is protocol-relative and WOULD leave the site — block it.
     if (r && typeof r === 'string' && isSafeRelativePath(r)) return r;
-    return typeof safeRedirectPath === 'function' ? safeRedirectPath(r, '/hub') : '/hub';
+    const fallback = commanderClaimDestRef.current || '/hub';
+    return typeof safeRedirectPath === 'function' ? safeRedirectPath(r, fallback) : fallback;
   }, [router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
 
   // /auth/callback with ?next= when this page was given somewhere to return
@@ -366,8 +373,43 @@ export default function LoginPage() {
         localStorage.removeItem('smarter-poker-remember-me');
       }
 
+      // Reset any prior invite destination before MFA/redirect resolution.
+      if (typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
+        commanderClaimDestRef.current = null;
+      }
+
       // ── Step 2: second factor, if this browser isn't already trusted ──
-      if (await needsMfaChallenge(data?.session?.access_token)) {
+      // Must run BEFORE claiming any pending Club Commander invite so an
+      // MFA-protected account is never mutated with a pre-MFA (AAL1) session.
+      let requireMfaRedirect = await needsMfaChallenge(data?.session?.access_token);
+
+      // ── Step 2.5: Claim any pending Club Commander member invite ──
+      // Non-blocking: a failure here must never interrupt sign-in.
+      if (!requireMfaRedirect) {
+        try {
+          const accessToken = data?.session?.access_token;
+          if (
+            accessToken
+            && typeof readPendingCommanderInvite === 'function'
+            && typeof claimPendingCommanderInvite === 'function'
+            && readPendingCommanderInvite()
+          ) {
+            const claimResult = await claimPendingCommanderInvite(accessToken);
+            if (claimResult?.requiresMfa === true) {
+              requireMfaRedirect = true;
+            } else if (claimResult?.ok && typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
+              const safeClaimDest = typeof safePostAuthInvitePath === 'function'
+                ? safePostAuthInvitePath(claimResult.profile_edit_url)
+                : null;
+              commanderClaimDestRef.current = safeClaimDest || '/hub/profile-edit?welcome=club';
+            }
+          }
+        } catch (_inviteErr) {
+          /* non-blocking */
+        }
+      }
+
+      if (requireMfaRedirect) {
         const dest = getRedirectUrl();
         await opening;
         navigateWithFreshAuth(

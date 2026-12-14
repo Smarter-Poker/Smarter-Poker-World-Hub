@@ -161,10 +161,12 @@ function extractTags(question) {
 // CACHE LOOKUP
 // ═══════════════════════════════════════════════════════════════════════════
 
+const GEEVES_CACHE_SELECT = 'id, answer, times_served, avg_rating';
+
 async function checkExactCache(questionHash) {
     const { data, error } = await getSupabase()
         .from('geeves_knowledge_cache')
-        .select('*')
+        .select(GEEVES_CACHE_SELECT)
         .eq('question_hash', questionHash)
         .maybeSingle();
 
@@ -217,7 +219,7 @@ async function saveToCache(question, answer, questionType, userId) {
             times_served: 1,
             last_served_at: new Date().toISOString()
         })
-        .select()
+        .select('id')
         .maybeSingle();
 
     if (error) {

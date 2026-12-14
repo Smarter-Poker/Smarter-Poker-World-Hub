@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 // ────────────────────────────────────────
 // Design Tokens
@@ -582,7 +583,6 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                         const profile = review.profile || {};
                         const displayName = review.reviewer_name || profile.username || 'Anonymous';
                         const avatarUrl = profile.avatar_url;
-                        const initial = (displayName || 'A').charAt(0).toUpperCase();
                         const isOwn = currentUser?.id === review.user_id;
                         const hasVoted = votedReviews[review.id];
                         const hasCats = CATEGORIES.some(c => review[c.key + '_rating']);
@@ -592,11 +592,12 @@ export default function VenueReviews({ venueId, venueName, defaultOpen = false, 
                                 {/* Header Row */}
                                 <div className="vr-review-header">
                                     <div className="vr-review-avatar-area">
-                                        {avatarUrl ? (
-                                            <img src={avatarUrl} alt="" className="vr-review-avatar" />
-                                        ) : (
-                                            <div className="vr-review-avatar vr-avatar-fallback">{initial}</div>
-                                        )}
+                                        <img
+                                            src={resolveAvatarDisplay(avatarUrl, displayName)}
+                                            alt=""
+                                            className="vr-review-avatar"
+                                            onError={handleAvatarImageError}
+                                        />
                                     </div>
                                     <div className="vr-review-meta">
                                         <div className="vr-review-name-row">

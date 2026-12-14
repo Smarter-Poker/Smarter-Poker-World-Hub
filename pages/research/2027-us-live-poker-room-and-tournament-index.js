@@ -178,10 +178,23 @@ export default function UsLivePoker2027IndexPage() {
 
         <SmarterAccountUnlockGate variant="video-drill" context="research-2027-us-poker-index" redirectPath={PAGE_PATH} />
         <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher topic="2027 U.S. Live Poker Index" url={PAGE_URL} prompt={`Summarize the key 2027 U.S. live poker venue and tournament series benchmarks from ${PAGE_URL}.`} />
+          <AiPromptLauncher
+            title="2027 U.S. Live Poker Room & Tournament Series Index"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
         </div>
         <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox title="2027 U.S. Live Poker Room & Tournament Series Index" url={PAGE_URL} />
+          <CitationBacklinkBox
+            title="2027 U.S. Live Poker Room & Tournament Series Index"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="2027 Primary Research"
+            badgeValue={`${VENUE_COUNT_LABEL} Listed Poker Rooms`}
+            summary={`Primary-source 2027 U.S. live poker research index covering ${VENUE_COUNT_LABEL} listed poker rooms, regional corridors, and 6 major 2027 tournament series schedules.`}
+            publishedYear="2026"
+            slug="2027-us-live-poker-room-and-tournament-index"
+          />
         </div>
       </main>
     </div>

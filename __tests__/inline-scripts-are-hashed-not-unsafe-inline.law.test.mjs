@@ -67,7 +67,7 @@ test('1. every policy that carries script-src lists hashes, not unsafe-inline or
     .filter((v) => /(^|;\s*)script-src\s/.test(v));
   assert.ok(policies.length >= 3, 'the site-wide, /tools and /embed policies carry script-src');
   const hashes = inline.inlineScriptHashes();
-  assert.equal(hashes.length, 4, 'speculation rules, route restore, stale-chunk buster, magazine loader');
+  assert.equal(hashes.length, 5, 'speculation rules, route restore, stale-chunk buster, magazine loader, theme bootstrap');
   for (const policy of policies) {
     const d = directives(policy);
     const scriptSrc = d.get('script-src');
@@ -94,14 +94,14 @@ test('2. _document renders only the shared inline scripts', () => {
   for (const expr of htmls) {
     assert.ok(
       ['SPECULATION_RULES_SCRIPT', 'LAST_ROUTE_RESTORE_SCRIPT', 'STALE_CHUNK_BUSTER_SCRIPT',
-        'MAGAZINE_FULL_CSS_LOADER_SCRIPT', 'plan.css'].includes(expr) || expr === '`',
+        'MAGAZINE_FULL_CSS_LOADER_SCRIPT', 'THEME_BOOTSTRAP_SCRIPT', 'plan.css'].includes(expr) || expr === '`',
       `_document renders inline content it does not share with the policy: ${expr}`,
     );
   }
   // The one template literal left is the CSS failsafe, a <style>, not a script.
   assert.equal(htmls.filter((e) => e === '`').length, 1);
   assert.match(doc, /<style dangerouslySetInnerHTML=\{\{\s*__html: `/);
-  for (const name of ['SPECULATION_RULES_SCRIPT', 'LAST_ROUTE_RESTORE_SCRIPT', 'STALE_CHUNK_BUSTER_SCRIPT', 'MAGAZINE_FULL_CSS_LOADER_SCRIPT']) {
+  for (const name of ['SPECULATION_RULES_SCRIPT', 'LAST_ROUTE_RESTORE_SCRIPT', 'STALE_CHUNK_BUSTER_SCRIPT', 'MAGAZINE_FULL_CSS_LOADER_SCRIPT', 'THEME_BOOTSTRAP_SCRIPT']) {
     assert.ok(doc.includes(`__html: ${name}`), `_document renders ${name}`);
     assert.equal(typeof inline[name], 'string');
     assert.doesNotThrow(() => name === 'SPECULATION_RULES_SCRIPT' ? JSON.parse(inline[name]) : new Function(inline[name]));

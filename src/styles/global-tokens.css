@@ -55,6 +55,93 @@
   --world-transition: 0.3s ease;
 }
 
+/* Shared Light Mode world token overrides (approved global header stays #000) */
+@media screen {
+  html[data-sd-theme="light"] {
+    color-scheme: light;
+    --world-primary: #1054ae;
+    --world-primary-rgb: 16, 84, 174;
+    --world-primary-glow: rgba(16, 84, 174, 0.22);
+    --world-secondary: #0c4796;
+    --world-secondary-rgb: 12, 71, 150;
+    --world-bg-start: #e4ecf5;
+    --world-bg-mid: #f3f6fb;
+    --world-bg-end: #dce6f2;
+    --world-surface: rgba(255, 255, 255, 0.92);
+    --world-surface-elevated: #ffffff;
+    --world-border: rgba(16, 84, 174, 0.25);
+    --world-border-subtle: rgba(11, 28, 46, 0.12);
+    --world-text-primary: #0b1c2e;
+    --world-text-secondary: #334d68;
+    --world-text-muted: #4b6580;
+  }
+  /* /hub/settings cohesive Light Mode (Dark Mode stays 100% untouched) */
+  html[data-sd-theme="light"] body:has(.bankroll-page),
+  html[data-sd-theme="light"] body:has(.settings-page) {
+    background: #eaf0f7 !important;
+  }
+  html[data-sd-theme="light"] .settings-page {
+    background: #eaf0f7 !important;
+    color: #0b1c2e !important;
+  }
+  html[data-sd-theme="light"] .settings-page nav[role="tablist"] {
+    background: #ffffff !important;
+    border-color: #c2d3e4 !important;
+  }
+  html[data-sd-theme="light"] .settings-page nav[role="tablist"] button[role="tab"] {
+    color: #334d68 !important;
+    font-weight: 600;
+  }
+  html[data-sd-theme="light"] .settings-page nav[role="tablist"] button[role="tab"][aria-selected="true"] {
+    background: #e4effb !important;
+    color: #1054ae !important;
+    font-weight: 700;
+  }
+  html[data-sd-theme="light"] .settings-page [style*="background: rgba(255, 255, 255, 0.05)"],
+  html[data-sd-theme="light"] .settings-page [style*="background: rgba(255, 255, 255, 0.03)"] {
+    background: #ffffff !important;
+    border-color: #c2d3e4 !important;
+    box-shadow: 0 2px 10px rgba(11, 28, 46, 0.06);
+  }
+  html[data-sd-theme="light"] .settings-page :is(h1, h2, h3, label) {
+    color: #0b1c2e !important;
+  }
+  html[data-sd-theme="light"] .settings-page [style*="color: rgb(255, 255, 255)"],
+  html[data-sd-theme="light"] .settings-page [style*="color:#fff" i],
+  html[data-sd-theme="light"] .settings-page [style*="color: #fff" i] {
+    color: #0b1c2e !important;
+  }
+  html[data-sd-theme="light"] .settings-page :is(p, li, span):not(nav[role="tablist"] *):not([data-settings-theme-toggle] *):not(button[style*="linear-gradient"] *) {
+    color: #334d68;
+  }
+  html[data-sd-theme="light"] .settings-page :is(p, span, div)[style*="rgba(255, 255, 255"],
+  html[data-sd-theme="light"] .settings-page :is(p, span, div)[style*="rgba(255,255,255"] {
+    color: #334d68 !important;
+  }
+  html[data-sd-theme="light"] .settings-page button[style*="00D4FF" i],
+  html[data-sd-theme="light"] .settings-page button[style*="0, 212, 255"] {
+    color: #0c4796 !important;
+    background: #e4effb !important;
+    border-color: #8ea7c0 !important;
+  }
+  html[data-sd-theme="light"] .settings-page button[style*="linear-gradient"] {
+    color: #ffffff !important;
+  }
+  html[data-sd-theme="light"] .settings-page [style*="border-bottom: 1px solid rgba(255, 255, 255"],
+  html[data-sd-theme="light"] .settings-page [style*="border: 1px solid rgba(255, 255, 255"] {
+    border-color: #d6e2ee !important;
+  }
+  html[data-sd-theme="light"] .settings-page :is(input, select, textarea) {
+    background: #ffffff !important;
+    color: #0b1c2e !important;
+    border-color: #8ea7c0 !important;
+  }
+  html[data-sd-theme="light"] .settings-page [data-settings-theme-option][aria-pressed="true"] {
+    background: #1054ae !important;
+    color: #ffffff !important;
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    THEMED UTILITY CLASSES
    Use these classes for elements that should adapt to the current world theme

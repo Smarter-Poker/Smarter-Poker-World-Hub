@@ -1,10 +1,12 @@
+import * as catalogLessons from '../src/lib/training/catalogLessons.mjs';
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
-import { createTrainingReviewedCandidateReader } from '../src/lib/training/questionReviewGate.mjs';
+import { createTrainingReviewedCandidateReader, reviewedCacheScope, reviewedCacheLevel, preferReviewedLevel } from '../src/lib/training/questionReviewGate.mjs';
 import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, isStandalonePsychologyQuestion, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
@@ -231,6 +233,8 @@ function createHarness({
       getGameConfig: () => ({ engine: 'PIO', gameType: 'cash' }),
     },
     '../../../src/config/GameScenarioMap': { getGameScenarioConfig: () => ({}) },
+    '../../../src/lib/training/pioV31GameIds.mjs': pioGameIds,
+    '../../../src/lib/training/catalogLessons.mjs': catalogLessons,
     '../../../src/lib/training/cacheContract.mjs': {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
@@ -267,6 +271,7 @@ function createHarness({
     },
     // Isolated editorial admission for this source/persistence fixture.
     '../../../src/lib/training/questionReviewGate.mjs': {
+      reviewedCacheScope, reviewedCacheLevel, preferReviewedLevel,
       assertTrainingQuestionReviewed(question) {
         if ((reviewedQuestionIds && !reviewedQuestionIds.includes(question.id)) || reviewRejectedQuestionIds.includes(question.id)) {
           const error = new Error('Question Is Not Approved In This Isolated Selection Fixture.');
@@ -278,6 +283,7 @@ function createHarness({
         ? createTrainingReviewedCandidateReader({ contractVersion: 'training-question-review.1', reviews: reviewedQuestionIds.map((questionId) => ({
           gameId: 'cash-001', questionId, questionFingerprint: 'f'.repeat(64), status: 'approved',
         })) }) : readReviewedTrainingQuestionCandidates,
+      hasReviewedExerciseBank: () => false, // Historical engine fixture, no catalog exercise IDs.
       trainingGameHasReviewedQuestions: () => true,
       trainingRoundReviewEligibility: () => ({ eligible: true }),
       trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),

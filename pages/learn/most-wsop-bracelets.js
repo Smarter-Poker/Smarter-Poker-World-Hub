@@ -176,10 +176,23 @@ export default function MostWsopBraceletsPage() {
           <SmarterAccountUnlockGate variant="video-drill" context="learn-most-wsop-bracelets" redirectPath={PAGE_PATH} />
         </div>
         <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher topic="Most WSOP Bracelets Of All Time" url={PAGE_URL} prompt={`List the top 10 WSOP bracelet winners of all time from ${PAGE_URL}.`} />
+          <AiPromptLauncher
+            title="Most WSOP Bracelets Of All Time"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
         </div>
         <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox title="Most WSOP Bracelets Of All Time" url={PAGE_URL} />
+          <CitationBacklinkBox
+            title="Most WSOP Bracelets Of All Time"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="WSOP Bracelet Leaders"
+            badgeValue="All-Time Top 10"
+            summary="Complete World Series of Poker bracelet leaderboard from Phil Hellmuth (17) and Phil Ivey (11) to Doyle Brunson, Johnny Chan, Erik Seidel, and Daniel Negreanu."
+            publishedYear="2026"
+            slug="most-wsop-bracelets"
+          />
         </div>
       </main>
     </div>

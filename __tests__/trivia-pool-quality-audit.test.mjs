@@ -537,3 +537,146 @@ test('/admin/trivia-pool UI exposes Thin Categories First toggle, structural pre
     assert.doesNotMatch(pool, /fontSize:\s*(?:9|10|11)(?:\D|$)/, 'trivia-pool.js must keep fontSize >= 12');
     assert.doesNotMatch(pool, /from ['"](?:lucide-react|react-icons|@heroicons|@fortawesome)/);
 });
+
+test('curation rejects answer-bearing phrasing, lone explanations and duplicate deals', () => {
+    const flags = (question, options, correct_index = 0) =>
+        auditTriviaQuestionStructure({ question, options, correct_index }).issues;
+    assert.ok(flags('Who was the 1996 inductee admitted in what year?', ['1996','1999']).includes('answer_disclosed'));
+    assert.ok(flags('Who won when the correct answer is Jane Doe?', ['Other', 'Jane Doe'], 1).includes('answer_disclosed'));
+    assert.ok(flags('Who is allowed to win the side pot?', ['Both (all active players)', 'Nobody']).includes('correct_option_parenthetical_leak'));
+    assert.ok(flags('You hold A♦Q♦ on a Q♦Q♠8♦ flop. How many outs?', ['Four','Six']).includes('repeated_card_review'));
+    assert.ok(!flags('You hold A♦Q♦ on a Q♥Q♠8♦ flop. Is A♦ a blocker?', ['Yes','No']).includes('repeated_card_review'));
+    assert.ok(!flags('Player A shoves and B folds. Who wins?', ['Player A','Player B']).includes('answer_disclosed'));
+});
+
+test('every public quiz passes the answer clue screen', async () => {
+    const { listPublicQuizTopics } = await import('../src/lib/trivia/publicQuizTopics.mjs');
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    for (const topic of listPublicQuizTopics()) {
+        for (const q of topic.questions) assert.deepEqual(answerClues(q.question, q.options, q.correctIndex), [], q.id);
+    }
+});
+
+test('display capitalization preserves poker notation, line breaks and acronyms', async () => {
+    const { toTitleCase } = await import('../src/lib/trivia/titleCase.js');
+    assert.equal(toTitleCase('in the pot\ncall/fold with AKs and QhJh at the WSOP'), 'In The Pot\nCall/Fold With AKs And QhJh At The WSOP');
+});
+
+test('approval rejects labeled or position-dependent options and equivalent values', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const flags = (...options) => answerClues('How many chips should be in the pot?', options, 0);
+    assert.ok(flags('100 chips', '100.0 chips', '150 chips').includes('equivalent_choices'));
+    assert.ok(flags('1,000', '1000', '1500').includes('equivalent_choices'));
+    assert.ok(flags('10 BB', '10 big blinds', '12 BB').includes('equivalent_choices'));
+    assert.ok(flags('10', '15 (Correct)', '20').includes('grading_label'));
+    assert.ok(flags('10', '15', 'Both A and B').includes('position_dependent_answer'));
+    assert.ok(flags('The small blind must act before any other bettor', 'Call', 'Fold', 'Raise').includes('length_giveaway'));
+    assert.deepEqual(flags('1.47', '14.7', '147'), []);
+    assert.deepEqual(flags('A♣', 'A♠', 'A♥', 'A♦'), []);
+    assert.deepEqual(flags('Fold', 'Jam all-in'), []);
+});
+
+test('Omaha enumerates legal two-plus-three straights, counting only unblocked nut outs', async () => {
+    const { omahaWrap, omahaDefects } = await import('../src/lib/trivia/omahaQuestionCheck.mjs');
+    assert.deepEqual(omahaWrap('KQ92', 'JT4'), { total: 17, nuts: 11 });
+    assert.deepEqual(omahaWrap('AKQ9', 'JT3'), { total: 16, nuts: 16 });
+    assert.deepEqual(omahaWrap('JT72', '983'), { total: 17, nuts: 11 });
+    assert.deepEqual(omahaWrap('KQJ2', 'T94'), { total: 13, nuts: 13 });
+    assert.equal(omahaWrap('KQ98', 'JT3').total, 20);
+    assert.equal(omahaWrap('AA23', '456'), null);
+    const deal = 'PLO holding J♠ T♥ 7♦ 2♣ on 9♣ 8♠ 3♦. How many straight outs?';
+    assert.deepEqual(omahaDefects(deal, '17 straight outs with 13 outs to the nuts'), ['wrong_wrap_count']);
+    assert.deepEqual(omahaDefects(deal, '17 straight outs with 11 outs to the nuts'), []);
+    assert.deepEqual(omahaDefects('PLO K♥ 8♦ 6♣ 2♠ on K♠ K♦ K♣ 9♥ 4♦', 'Three of a kind'), ['missed_quads']);
+    assert.deepEqual(omahaDefects('Omaha K♠ K♦ J♣ T♥ on Q♠ 9♠ 2♣', 'A King-high flush draw'), ['impossible_flush_draw']);
+    assert.deepEqual(omahaDefects('Omaha K♠ K♦ J♠ T♥ on Q♠ 9♠ 2♣', 'A King-high flush draw'), []);
+    assert.deepEqual(omahaDefects('In PLO, J♥ T♦ 8♠ 7♣ on K♠ Q♦ 9♣ 6♥ 2♦. Is bluffing best?', 'Blocks missed straight draws'), ['made_straight_as_bluff']);
+});
+
+test('sweeping distractors and forced decisions are returned for editorial review', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const choices = ['Always raise', 'Never call', 'Check sometimes', 'Every hand must fold'];
+    assert.ok(answerClues('What is the preferred play?', choices, 2).includes('absolute_distractors'));
+    assert.ok(answerClues('Why is calling mandatory?', choices, 2).includes('ambiguous_obligation'));
+    assert.deepEqual(answerClues('How should you respond?', ['Go all-in', 'Check', 'Fold', 'Raise'], 1), []);
+});
+
+test('public wrap explanation agrees with the rank enumeration', async () => {
+    const { omahaWrap } = await import('../src/lib/trivia/omahaQuestionCheck.mjs');
+    const { listPublicQuizTopics } = await import('../src/lib/trivia/publicQuizTopics.mjs');
+    const wrap = listPublicQuizTopics().flatMap(t => t.questions).find(q => q.id === 'plo-wrap-q3');
+    const { total, nuts } = omahaWrap('KQ92', 'JT4');
+    assert.deepEqual(wrap.options.filter(o => o.includes(total + ' total straight outs')), [wrap.options[wrap.correctIndex]]);
+    assert.ok(wrap.explanation.includes(nuts + ' outs to the nut straight'));
+});
+
+test('preflop action questions distinguish overlapping seat names', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const check = context => answerClues(context + ', which seat acts first pre-flop?',
+        ['The small blind', 'The big blind', 'The button', 'Under the gun'], 3);
+    assert.ok(check('In Texas hold’em with blinds').includes('unspecified_table_size'));
+    assert.deepEqual(check('At a nine-handed table with no straddle'), []);
+});
+
+test('popularity needs a metric and MDF includes raises', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const check = q => answerClues(q, ['10%', '20%', '30%', '40%'], 1);
+    assert.ok(check('Which is the most popular?').includes('unqualified_superlative'));
+    assert.deepEqual(check('Which is the most popular by entries?'), []);
+    assert.ok(check('At MDF what fraction calls down?').includes('defense_not_call_frequency'));
+    assert.deepEqual(check('At MDF with no raises what fraction calls down?'), []);
+});
+
+test('choice review detects dead cards and overlapping showdown possibilities', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const choices = ['A♥K♣', '10♦J♣', '3♠4♣', 'A♣K♠'];
+    assert.ok(answerClues('Facing T♦5♠, what did the caller hold?', choices, 0).includes('choice_reuses_exposed_card'));
+    assert.deepEqual(answerClues('Facing T♥5♠, what did the caller hold?', choices, 0), []);
+    const board = "In hold'em, the board is A-K-Q-J-3. Who wins?";
+    const outcomes = ['Small blind', 'Big blind', 'Button', 'Split pot'];
+    assert.ok(answerClues(board, outcomes, 3).includes('missing_showdown_suits'));
+    assert.deepEqual(answerClues(board + ' No flush is possible.', outcomes, 3), []);
+});
+
+test('single raised Omaha pots include the folded small blind and exclude unmentioned extra money', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const check = (pot, extra = '') => answerClues(
+        'In $2/$5 Pot-Limit Omaha ' + extra + 'you open BTN, BB calls, and on the flop BB leads $10 into a $' + pot + ' pot.',
+        ['$66', '$50', '$45', '$70'], 0);
+    assert.deepEqual(check(36), []);
+    assert.ok(check(37).includes('impossible_single_raised_pot'));
+    assert.deepEqual(check(50, 'with antes, '), []);
+});
+
+test('choice tone and missing strategy inputs cannot single out a key', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    assert.ok(answerClues('Is this allowed?', ['Yes, on request', 'Yes, in turn', 'No, at no time', 'Yes, heads-up'], 2)
+        .includes('unique_yes_no_key'));
+    assert.ok(answerClues('Why raise?', ['It forces folds', 'It builds a pot', 'It prevents calls', 'Calling is prohibited'], 1)
+        .includes('absolute_distractors'));
+    const opts = ['About 25%', 'About 35%', 'About 45%', 'About 60%'];
+    assert.ok(answerClues('What percentage of hands should you open?', opts, 1).includes('unspecified_strategy_or_house_rule'));
+    assert.deepEqual(answerClues('According to this chart, what percentage of hands should you open?', opts, 1), []);
+    const effects = ['Lower risk premium for calling', 'Higher risk premium for calling', 'No change in risk premium', 'Less prize money for first place'];
+    assert.ok(answerClues('Does a bounty affect ICM?', effects, 0).includes('missing_bounty_eligibility'));
+    assert.deepEqual(answerClues('Does a bounty affect ICM if you cover the player?', effects, 0), []);
+});
+
+test('public answers keep hand domination and random bounty payouts accurate', async () => {
+    const { listPublicQuizTopics } = await import('../src/lib/trivia/publicQuizTopics.mjs');
+    const keys = new Map(listPublicQuizTopics().flatMap(t => t.questions.map(q => [q.id, q.options[q.correctIndex]])));
+    assert.doesNotMatch(keys.get('pf-q2'), /dominate weaker Ace/i);
+    assert.match(keys.get('bty-q4'), /expectation/);
+});
+
+test('Review isolated notation and missing assumptions before approval', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const flags = (prompt, choices = ['Call', 'Raise', 'Fold', 'Check']) => answerClues(prompt, choices, 0);
+    assert.ok(flags('Equity?', ['25%', 'Half', 'None', 'All']).includes('unique_answer_notation'));
+    assert.ok(flags('Ratio?', ['s/(s+1)', 'Half', 'None', 'All']).includes('unique_answer_notation'));
+    assert.ok(!flags('Equity?', ['25%', '50%', '75%', '100%']).includes('unique_answer_notation'));
+    assert.ok(flags('Multiple chips go in. Does the 50% rule apply?').includes('unspecified_chip_breakdown'));
+    assert.ok(!flags('Multiple chips, each worth 500. Does the 50% rule apply?').includes('unspecified_chip_breakdown'));
+    assert.ok(flags('What hands should you typically open raise?').includes('unspecified_opening_model'));
+    assert.ok(flags('What happens?', ['Call', 'Award double chips for folding']).includes('implausible_fold_reward'));
+});

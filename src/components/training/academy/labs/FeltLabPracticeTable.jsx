@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import SandboxPokerTable from '../../../sandbox/SandboxPokerTable';
 import { preflopContributions, feltWagerLimits } from '../../../../lib/academy/feltWagers.mjs';
+import { hasOpenModalDialog } from '../../../../lib/academy/readerShortcuts.mjs';
 import {
   requiredEquity,
   priceOfCall,
@@ -1777,7 +1778,7 @@ export default function FeltLabPracticeTable({
   const keyHandlerRef = useRef(null);
   keyHandlerRef.current = (e) => {
     if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+    if (hasOpenModalDialog()) return;
     if (e.key === 'Enter' && e.target?.closest?.('a, button, summary')) return;
     if (e.key === 'Escape' && (inspectedArchetype || themePickerOpen)) {
       e.preventDefault();

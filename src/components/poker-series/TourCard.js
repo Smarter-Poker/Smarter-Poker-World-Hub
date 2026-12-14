@@ -247,7 +247,17 @@ function TourCard({
             {(() => {
                 const matchedStops = getMatchingStops(tour);
                 const displayStops = matchedStops || (series.length > 0 ? series : null);
-                if (!displayStops || displayStops.length === 0) return null;
+                if (!displayStops || displayStops.length === 0) {
+                    if (searchQuery || dateRangeCutoff != null) return null;
+                    return (
+                        <div className="tour-card-series" data-testid="tour-schedule-tba">
+                            <div className="tour-series-header">
+                                <PokerNearMeConsoleIcon name="calendar" className="tour-card-glyph" />
+                                Schedule TBA
+                            </div>
+                        </div>
+                    );
+                }
 
                 const isDateSet = dateRangeCutoff != null;
                 const isHighlighted = !!matchedStops && (!!searchQuery || isDateSet);

@@ -34,8 +34,7 @@ import {
     makeCallRoomName, parseCallRoomConversation, callReceiptContent, normalizeCallType, isConversationId,
     CALL_RING_TIMEOUT_MS,
 } from '../../lib/calls/callRoom.mjs';
-import IncomingCallScreen from './IncomingCallScreen';
-
+const IncomingCallScreen = dynamic(() => import('./IncomingCallScreen'), { ssr: false, loading: () => null });
 const CallScreen = dynamic(() => import('./CallScreen'), { ssr: false, loading: () => null });
 
 const CallContext = createContext(null);

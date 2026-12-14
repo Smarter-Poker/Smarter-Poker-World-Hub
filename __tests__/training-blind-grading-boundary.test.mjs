@@ -892,3 +892,15 @@ test('audited chart percentages bind to answer ids including a measured zero, an
     assert.equal(decisionCoaching.measuredActionFrequencies({ ...q, frequencies: { push: 1, fold: absent } }, true), null);
   }
 });
+
+test('feedback bands and Strict RNG use the same saved evidence even if a new hand preloads', () => {
+  const table = read('src/components/training/games/UniversalDynamicTable.jsx');
+  const hook = read('src/hooks/useGTOTrainer.js');
+  assert.match(hook, /roll: serverEvidence\.rng\?\.roll/);
+  assert.match(hook, /polarity: serverEvidence\.rng\?\.mode/);
+  assert.match(table, /recordedRngFeedback\(infoPanelQuestion\)/);
+  assert.match(table, /recordedRng\.ranges\.map/);
+  assert.match(table, /strictRngMode \? recordedRng : null/);
+  assert.match(table, /data-training-rng-polarity="true"\s+disabled=\{rngLocked\}/);
+  assert.doesNotMatch(table, /gradeStrictRngAction|Number\(preActionRngRoll\)|setRngRoll/);
+});

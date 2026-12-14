@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
+  canStartTrainingGame,
+  reviewedFirst,
   DEFAULT_LOBBY_FILTERS,
   LOBBY_CATEGORY_META,
   countAdvancedFilters,
@@ -24,18 +26,21 @@ export default function TrainingLobbyResults({
   const [expandedShelfId, setExpandedShelfId] = useState(null);
   const headingRef = useRef(null);
   const focusAfterPaging = useRef(false);
-  const items = useMemo(() => sections.flatMap((section) => section.items), [sections]);
+  const items = useMemo(() => {
+    const catalog = sections.flatMap((section) => section.items);
+    return filters.sortKey === 'recommended' ? reviewedFirst(catalog) : catalog;
+  }, [sections, filters.sortKey]);
   const shelfGroups = useMemo(() => {
     const TARGET_RECOMMENDED_COUNT = 6;
     const featured = sections.find((section) => section.id === 'featured');
-    const baseFeatured = featured ? [...featured.items] : [];
+    const baseFeatured = featured ? featured.items.filter(item => canStartTrainingGame(item.game)) : [];
     const featuredIds = new Set(baseFeatured.map((item) => item.game.id));
 
     // Top up the Recommended shelf to 6 high-value, non-VIP essentials across formats
     // so players never see an almost-empty single-card Recommended shelf.
     if (baseFeatured.length < TARGET_RECOMMENDED_COUNT) {
       const seenCategories = new Set(baseFeatured.map((item) => item.meta.category));
-      const pool = items.filter((item) => !featuredIds.has(item.game.id) && !item.meta.vipOnly);
+      const pool = items.filter((item) => canStartTrainingGame(item.game) && !featuredIds.has(item.game.id) && !item.meta.vipOnly);
       // First pass: one top-ranked game from each unrepresented category for breadth
       for (const candidate of pool) {
         if (baseFeatured.length >= TARGET_RECOMMENDED_COUNT) break;
@@ -54,9 +59,11 @@ export default function TrainingLobbyResults({
       }
     }
 
-    if (baseFeatured.length === 0) return sections;
+    const pending = featured?.items.filter(item => !canStartTrainingGame(item.game)) || [];
+    if (baseFeatured.length === 0 && !featured) return sections;
     return [
-      { id: 'featured', label: 'Recommended', items: baseFeatured, basis: featured ? 'personalized-and-curated' : 'curated-value' },
+      ...(baseFeatured.length ? [{ id: 'featured', label: 'Recommended', items: baseFeatured, basis: featured ? 'personalized-and-curated' : 'curated-value' }] : []),
+      ...(pending.length ? [{ id: 'pending', label: 'Under Review', items: pending }] : []),
       ...sections
         .filter((section) => section.id !== 'featured')
         .map((section) => ({

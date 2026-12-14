@@ -141,18 +141,31 @@ export async function countSentTodayBatch(supabase, userIds, { strict = false } 
     if (!supabase || ids.length === 0) return counts;
     try {
         const since = new Date(Date.now() - 86400_000).toISOString();
-        const { data, error } = await supabase
-            .from('push_outbox')
-            .select('recipient_user_id')
-            .in('recipient_user_id', ids)
-            .eq('status', 'sent')
-            .gte('sent_at', since);
-        if (error) {
-            if (strict) throw new Error('Push daily count lookup failed');
-            return counts;
-        }
-        for (const row of data || []) {
-            counts.set(row.recipient_user_id, (counts.get(row.recipient_user_id) || 0) + 1);
+        const pageSize = 1000;
+        const maxPages = 10;
+        for (let page = 0; page < maxPages; page += 1) {
+            let query = supabase
+                .from('push_outbox')
+                .select('recipient_user_id')
+                .in('recipient_user_id', ids)
+                .eq('status', 'sent')
+                .gte('sent_at', since);
+            if (typeof query.order === 'function') {
+                query = query.order('id', { ascending: true });
+            }
+            if (typeof query.range === 'function') {
+                query = query.range(page * pageSize, (page + 1) * pageSize - 1);
+            }
+            const { data, error } = await query;
+            if (error) {
+                if (strict) throw new Error('Push daily count lookup failed');
+                return counts;
+            }
+            const rows = data || [];
+            for (const row of rows) {
+                counts.set(row.recipient_user_id, (counts.get(row.recipient_user_id) || 0) + 1);
+            }
+            if (rows.length < pageSize || typeof query.range !== 'function') break;
         }
         return counts;
     } catch (error) {

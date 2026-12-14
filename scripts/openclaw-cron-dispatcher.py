@@ -114,6 +114,9 @@ REQUEST_TIMEOUT = 120  # seconds — cron jobs can be slow
 # flat 120s stays the default for everything else.
 JOB_TIMEOUTS = {
     '/api/internal/login-bridge-probe': 90,   # relay: Commander's two-leg probe takes 10-30s, relay caps at 50s
+    '/api/internal/commander-tournament-watch-live': 90,   # relay caps at 55s
+    '/api/internal/commander-tournament-watch-money': 90,  # relay caps at 55s
+    '/api/cron/seo-indexnow':           45,   # fetches 5 XML sitemaps (6s cap) + IndexNow submission (8s/endpoint)
     '/api/internal/provider-account-watch': 90, # ~40 read-only provider calls, route caps at 60s
     '/api/internal/pnm-integrity-refresh': 300, # exact venue queue rebuild, including polygon assessment
     '/api/cron/trivia-theme-backfill': 300,
@@ -587,6 +590,16 @@ ALL_CRONS = [
     # above; Commander never repeats an alert stage, so an overlapping or
     # repeated run sends nothing twice.
     ('/api/internal/commander-floor-call-alerts',   dict(minute='*')),     # every minute
+    # Club Commander tournament watch (2026-12-14). Read-only checks of every
+    # real room's tournaments through a hub relay with a SUPABASE_JWT_SECRET
+    # relay ticket, like the floor call alerts above. LIVE (hourly at :13): each
+    # running event's money report still loads, the cage has not paid out more
+    # than the prize pool, and no more chips are on the tables than were ever
+    # issued. MONEY (daily 09:29 UTC, 3:29 AM Chicago, after the rooms close):
+    # every event finished in the last 36 hours closes out with nothing over or
+    # short. Commander answers 500 when a check fails, which is what pages.
+    ('/api/internal/commander-tournament-watch-live',  dict(minute=13)),
+    ('/api/internal/commander-tournament-watch-money', dict(hour=9, minute=29)),
     # Club Arena table-socket probe (2026-09-06, Realtime Programme phase 6).
     # A synthetic client that does what a PLAYER does: signs in, opens a real
     # WebSocket to a table that is dealing, and waits for the first SNAPSHOT.
@@ -2008,6 +2021,8 @@ def _workers_dispatch(path: str) -> bool:
 CRITICAL_JOBS = {
     '/api/internal/login-bridge-probe': 2,   # hourly; 2 = ~2h of broken sign-in, never a single blip
     '/api/internal/commander-floor-call-alerts': 5,  # every minute; 5 = five minutes in which an unclaimed urgent call could page nobody
+    '/api/internal/commander-tournament-watch-live': 2,   # hourly; 2 = a tournament problem for two hours running
+    '/api/internal/commander-tournament-watch-money': 1,  # daily; a closeout that does not balance pages the next morning
     '/api/internal/pnm-integrity-refresh': 2, # daily; two missed exact queue rebuilds page once
     # 2026-09-04: the video-library scraper exited 1 at 06:00 UTC on five
     # consecutive days and every run was logged "executed successfully". A
@@ -2035,6 +2050,7 @@ CRITICAL_JOBS = {
     # settlement), so two consecutive minutes page. Inert until enabled.
     '/api/cron/trivia-nightly-tournament': 2,
     '/api/cron/signup-welcome-back':    3,   # hourly; 3 = three hours of sign-ups not getting their 25 chips
+    '/api/cron/seo-indexnow':           2,   # daily 06:17 UTC; 2 = two consecutive days of failed IndexNow search pings
 }
 CRITICAL_RUNBOOKS = {
     '/api/internal/login-bridge-probe': 'smarter-poker-commander/docs/runbooks/login-bridge.md',
@@ -2051,6 +2067,7 @@ CRITICAL_RUNBOOKS = {
     '/api/cron/table-socket-probe':     'club-arena/docs/runbooks/tables-say-reconnecting.md',
     '/api/cron/trivia-nightly-tournament': 'World-Hub docs/trivia/PHASE-6-RELEASE-REPORT.md (runbook) + trivia_tournament_health_v1()',
     '/api/cron/signup-welcome-back':    'club-arena docs/changelog/2026-11-04-new-signups-in-the-digest-and-welcome-back-chips.md + journalctl -u openclaw | grep signup-welcome-back',
+    '/api/cron/seo-indexnow':           'World-Hub pages/api/cron/seo-indexnow.js + src/lib/seo/indexingService.mjs + journalctl -u openclaw | grep seo-indexnow',
 }
 _critical_state = {}
 

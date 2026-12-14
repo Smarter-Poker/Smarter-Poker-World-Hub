@@ -1,3 +1,4 @@
+import { reviewedGameId } from '../../lib/training/trainingReviewCoverage.mjs';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -22,8 +23,8 @@ const toTitle = (value) => String(value || '')
  * cobalt Play action, and a short how-it-works panel.
  */
 export default function TrainingGameEntry({
-  title,
-  description,
+  title: entryTitle,
+  description: entryDescription,
   gameId,
   gameHref,
   allowAutoRedirect = false,
@@ -31,15 +32,21 @@ export default function TrainingGameEntry({
   indexable = false,
 }) {
   const router = useRouter();
+  const hrefGameId = String(gameHref || '').match(/\/arena\/([^?/]+)/)?.[1];
+  const playable = reviewedGameId(hrefGameId);
   const [navigationFailed, setNavigationFailed] = useState(false);
   useEffect(() => {
+    if (!playable) {
+      void router.replace('/hub/training');
+      return undefined;
+    }
     if (!allowAutoRedirect || !router.isReady || router.query.autoRedirect !== '1') return undefined;
     let active = true;
     router.replace(gameHref).catch(() => {
       if (active) setNavigationFailed(true);
     });
     return () => { active = false; };
-  }, [allowAutoRedirect, gameHref, router]);
+  }, [allowAutoRedirect, gameHref, router, playable]);
 
   // Click anywhere on the briefing (outside its own controls) opens the game.
   const handleCardClick = (event) => {
@@ -48,13 +55,16 @@ export default function TrainingGameEntry({
   };
 
   // Each entry page has its own header art keyed by its route.
+  if (!playable) return null;
   const slug = 'training-' + String(router.pathname || '').split('/').pop();
-  const hrefGameId = String(gameHref || '').match(/\/arena\/([^?/]+)/)?.[1];
   const game = getGameById(gameId) || getGameById(hrefGameId) || null;
   const config = GAME_CONFIGS[gameId] || GAME_CONFIGS[hrefGameId] || null;
   const category = game ? Object.values(CATEGORIES).find((c) => c.id === String(game.category).toLowerCase()) : null;
   const difficulty = Math.max(0, Math.min(5, Number(game?.difficulty) || 0));
-  const facts = [
+  const title = game?.isCatalogExercise ? game.name : entryTitle;
+  const description = game?.isCatalogExercise ? game.focus
+    : hrefGameId === 'adv-006' ? 'Calculate Break-Even Equity And Call EV For River Bets With Stated Odds.' : entryDescription;
+  const facts = game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
     config?.format && { label: 'Table Format', value: config.format },
     config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
   ].filter(Boolean);
@@ -90,7 +100,7 @@ export default function TrainingGameEntry({
               </p>
             )}
             <p className={s.entryLead}>{description}</p>
-            {game?.focus && (
+            {game?.focus && !game.isCatalogExercise && hrefGameId !== 'adv-006' && (
               <p className={s.copy}>
                 Focus: <span className={s.ice}>{toTitle(game.focus)}</span>
               </p>
@@ -128,8 +138,25 @@ export default function TrainingGameEntry({
           <section className={`sd-panel ${s.panel}`} aria-labelledby="training-game-how">
             <h2 id="training-game-how" className={s.sectionTitle}>How It Works</h2>
             <ol className={s.steps}>
+              {game?.isCatalogExercise ? <>
+                <li><span><strong>Read The Inputs.</strong> Use The Numbers And Assumptions Given In Each Question.</span></li>
+                <li><span><strong>Check Your Math.</strong> Choose An Answer And Review The Calculation.</span></li>
+              </> : game?.category === 'PSYCHOLOGY' ? <>
+                <li><span><strong>Review The Situation.</strong> Find The Response That Fits The Stated Goal.</span></li>
+                <li><span><strong>Check Your Reasoning.</strong> Read The Explanation After Each Choice.</span></li>
+              </> : hrefGameId === 'adv-013' ? <>
+                <li><span><strong>Remove Known Cards.</strong> Count Only Available Two-Card Holdings.</span></li>
+                <li><span><strong>Check Your Count.</strong> Review The Breakdown By Hand Class.</span></li>
+              </> : hrefGameId === 'adv-002' ? <>
+                <li><span><strong>Compare The Suits.</strong> Both Holdings Have The Same Ranks And Face The Same Check.</span></li>
+                <li><span><strong>Compare Check Rates.</strong> Choose The Higher Rate, An Equal Positive Rate Or Two Zero Rates.</span></li>
+              </> : hrefGameId === 'adv-006' ? <>
+                <li><span><strong>Read The Pot.</strong> Start With The Amount Before The Bet. Add The Bet And Your Call.</span></li>
+                <li><span><strong>Check Your Math.</strong> Choose The Break-Even Equity Or Call EV And Review The Calculation.</span></li>
+              </> : <>
               <li><span><strong>Open The Table.</strong> Play Starts Level 1 On The Club Arena Training Table.</span></li>
               <li><span><strong>Make Each Decision.</strong> Every Hand Is Graded With An Explanation Of The Best Line.</span></li>
+              </>}
               <li><span><strong>Climb The Levels.</strong> Pass A Level To Advance To The Next One.</span></li>
             </ol>
           </section>
@@ -137,7 +164,7 @@ export default function TrainingGameEntry({
           <SmarterConversionCta
             compact
             eyebrow="Free GTO Training Account"
-            title={`Track Your ${title} Progress & Unlock 107 Free GTO Games`}
+            title={`Track Your ${title} Progress & Play Reviewed Games`}
             description="Create A Free Smarter.Poker Account To Save Session Accuracy, Track Skill Tree Mastery, And Earn Daily Training Rewards."
             primaryLabel="Create Free Account"
             primaryHref={`/auth/signup?redirect=${encodeURIComponent(gameHref || '/hub/training')}&src=training-entry`}

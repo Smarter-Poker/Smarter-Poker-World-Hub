@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { authedFetch } from '../../lib/authUtils';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const PERIODS = [
     { key: 'daily', label: 'Today' },
@@ -90,13 +91,12 @@ export function TrainingLeaderboard({ userId, compact = false }) {
                                     {getRankEmoji(entry.rank)}
                                 </div>
                                 <div style={styles.avatar}>
-                                    {entry.avatarUrl ? (
-                                        <img src={entry.avatarUrl} alt="" style={styles.avatarImg} />
-                                    ) : (
-                                        <div style={styles.avatarPlaceholder}>
-                                            {entry.username?.charAt(0)?.toUpperCase() || '?'}
-                                        </div>
-                                    )}
+                                    <img
+                                        src={resolveAvatarDisplay(entry.avatarUrl, entry.username)}
+                                        alt=""
+                                        style={styles.avatarImg}
+                                        onError={handleAvatarImageError}
+                                    />
                                 </div>
                                 <div style={styles.info}>
                                     <div style={styles.username}>{entry.username}</div>

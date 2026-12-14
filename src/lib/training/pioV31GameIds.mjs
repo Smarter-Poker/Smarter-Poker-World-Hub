@@ -15,8 +15,8 @@ export const PIO_V31_CATALOG_GAME_IDS = Object.freeze([
   // MTT chip-EV, Squeeze Pots, Stop & Go & ICM (17)
   'mtt-002', 'mtt-003', 'mtt-004', 'mtt-006', 'mtt-007', 'mtt-010', 'mtt-012', 'mtt-013', 'mtt-014',
   'mtt-015', 'mtt-017', 'mtt-019', 'mtt-021', 'mtt-024', 'mtt-025', 'tournament-prep', 'final-table-sim',
-  // Advanced strategy, node-locked exploits, solver scripts & labs (24)
-  'adv-001', 'adv-002', 'adv-003', 'adv-004', 'adv-005', 'adv-006', 'adv-007', 'adv-008', 'adv-009',
+  // Advanced strategy, node-locked exploits, solver scripts & labs (23)
+  'adv-001', 'adv-003', 'adv-004', 'adv-005', 'adv-007', 'adv-008', 'adv-009',
   'adv-010', 'adv-011', 'adv-012', 'adv-014', 'adv-015', 'adv-016', 'adv-017', 'adv-018', 'adv-019', 'adv-020',
   'hand-lab', 'bluff-catcher', 'mixed-strategy-lab', 'quiz-gauntlet', 'study-group',
 ]);
@@ -49,4 +49,10 @@ export function trainThisHandHref(hand, { source = null } = {}) {
   const gameId = tournament ? 'mtt-002' : (pioV31DrillGameForStreet(streetOfHand(hand)) || 'cash-002');
   const query = [`level=1`, ...(source ? [`source=${encodeURIComponent(source)}`] : []), `syncedHandId=${encodeURIComponent(String(hand?.id ?? ''))}`];
   return `/hub/training/arena/${gameId}?${query.join('&')}`;
+}
+
+// Fixed, level-independent postflop banks. This selects presentation and
+// query scope only. Individual review and exact source checks remain mandatory.
+export function isFixedFlopGame(gameId) {
+  return ['cash-002', 'cash-006', 'cash-021', 'cash-022'].includes(gameId);
 }

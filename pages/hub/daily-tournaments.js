@@ -289,6 +289,26 @@ export default function DailyTournaments() {
         setSelectedDay(day => day || DAYS[now.getDay()]);
         setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
         try {
+            const urlParams = new URLSearchParams(window.location.search || '');
+            const sharedPlanRaw = urlParams.get('plan');
+            if (sharedPlanRaw) {
+                const decoded = JSON.parse(sharedPlanRaw);
+                if (Array.isArray(decoded) && decoded.length > 0) {
+                    const sanitized = decoded.slice(0, 12).map((p) => ({
+                        _planKey: String(p._planKey || `${p.venue_id || p.venue_name || ''}|${p.start_time || ''}|${p.tournament_name || ''}|${p.buy_in || ''}`),
+                        venue_id: p.venue_id ?? null,
+                        venue_name: String(p.venue_name || '').slice(0, 120),
+                        tournament_name: String(p.tournament_name || 'Daily Tournament').slice(0, 140),
+                        start_time: String(p.start_time || '').slice(0, 32),
+                        event_date: p.event_date ? String(p.event_date).slice(0, 10) : null,
+                        buy_in: Number(p.buy_in) || 0,
+                        guaranteed: Number(p.guaranteed) || 0,
+                    }));
+                    setPlannedEvents(sanitized);
+                    window.localStorage?.setItem('sp_pnm_daily_plan_v1', JSON.stringify(sanitized));
+                    return;
+                }
+            }
             const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
             if (savedPlan) {
                 const parsed = JSON.parse(savedPlan);
@@ -306,9 +326,11 @@ export default function DailyTournaments() {
                 ? prev.filter((p) => p._planKey !== key)
                 : [...prev.slice(0, 11), {
                     _planKey: key,
+                    venue_id: t.venue_id ?? null,
                     venue_name: t.venue_name || '',
                     tournament_name: t.tournament_name || 'Daily Tournament',
                     start_time: t.start_time || '',
+                    event_date: t.event_date || null,
                     buy_in: Number(t.buy_in) || 0,
                     guaranteed: Number(t.guaranteed) || 0,
                 }];
@@ -323,6 +345,59 @@ export default function DailyTournaments() {
     }, []);
 
     const plannedKeySet = useMemo(() => new Set(plannedEvents.map((p) => p._planKey)), [plannedEvents]);
+    const [planLinkCopied, setPlanLinkCopied] = useState(false);
+
+    const plannedConflicts = useMemo(() => {
+        if (plannedEvents.length < 2) return [];
+        const toMins = (timeStr) => {
+            const m = String(timeStr || '').trim().match(/^(\d{1,2})(?::(\d{2})(?::\d{2})?)?\s*(am|pm)?$/i);
+            if (!m || (!m[2] && !m[3])) return null;
+            let h = parseInt(m[1], 10);
+            const mins = m[2] ? parseInt(m[2], 10) : 0;
+            const ap = (m[3] || '').toLowerCase();
+            if (ap === 'pm' && h < 12) h += 12;
+            if (ap === 'am' && h === 12) h = 0;
+            if (h < 0 || h > 23 || mins < 0 || mins > 59) return null;
+            return h * 60 + mins;
+        };
+        const out = [];
+        for (let i = 0; i < plannedEvents.length; i += 1) {
+            for (let j = i + 1; j < plannedEvents.length; j += 1) {
+                const a = plannedEvents[i];
+                const b = plannedEvents[j];
+                const sameDay = !a.event_date || !b.event_date || a.event_date === b.event_date;
+                if (!sameDay) continue;
+                const ma = toMins(a.start_time);
+                const mb = toMins(b.start_time);
+                if (ma !== null && mb !== null && Math.abs(ma - mb) <= 90) {
+                    out.push(`${a.venue_name || a.tournament_name} (${a.start_time}) vs ${b.venue_name || b.tournament_name} (${b.start_time})`);
+                }
+            }
+        }
+        return out;
+    }, [plannedEvents]);
+
+    const handleCopyPlanLink = useCallback(() => {
+        if (typeof window === 'undefined' || plannedEvents.length === 0) return;
+        try {
+            const compact = plannedEvents.slice(0, 12).map((p) => ({
+                venue_id: p.venue_id ?? null,
+                venue_name: p.venue_name || '',
+                tournament_name: p.tournament_name || 'Daily Tournament',
+                start_time: p.start_time || '',
+                event_date: p.event_date || null,
+                buy_in: Number(p.buy_in) || 0,
+                guaranteed: Number(p.guaranteed) || 0,
+            }));
+            const url = new URL(window.location.href);
+            url.searchParams.set('plan', JSON.stringify(compact));
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(url.toString()).catch(() => {});
+            }
+            setPlanLinkCopied(true);
+            setTimeout(() => setPlanLinkCopied(false), 2500);
+        } catch { /* non-fatal */ }
+    }, [plannedEvents]);
 
     const menuConfig = useMemo(() => getMenuConfig('tournaments', null, {}, {}), []);
 
@@ -416,7 +491,7 @@ export default function DailyTournaments() {
     // Lightweight live cash-table counts by venue_id so busted tournament players
     // immediately see live cash action running in the same room.
     const { data: liveTablesData } = useSWR(
-        '/api/poker/live-tables?compact=1',
+        '/api/poker/live-tables?countsOnly=1',
         async (url) => {
             try {
                 const r = await fetch(url);
@@ -433,8 +508,9 @@ export default function DailyTournaments() {
         const rows = Array.isArray(liveTablesData?.venues) ? liveTablesData.venues : (Array.isArray(liveTablesData?.data) ? liveTablesData.data : []);
         for (const v of rows) {
             const vid = Number(v?.venue_id ?? v?.id);
-            const count = Number(v?.total_tables ?? v?.table_count ?? (Array.isArray(v?.games) ? v.games.reduce((s, g) => s + Number(g?.tables || 1), 0) : 0));
-            if (Number.isFinite(vid) && vid > 0 && count > 0) {
+            const isHonestLive = v?.live_count_known === true && !v?.is_simulated && v?.data_mode === 'live';
+            const count = Number(v?.tables_running_total ?? 0);
+            if (Number.isFinite(vid) && vid > 0 && isHonestLive && Number.isFinite(count) && count > 0) {
                 m.set(vid, count);
             }
         }
@@ -728,15 +804,29 @@ export default function DailyTournaments() {
 
     const handleExportPlanIcs = useCallback(() => {
         if (typeof window === 'undefined' || !plannedEvents.length) return;
-        const todayIso = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN'];
+        const now = new Date();
+        const dtstamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+        const localFallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const nextYmd = (iso) => {
+            const [y, m, d] = iso.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d + 1));
+            return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+        };
+        const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/[\r\n]+/g, ' ').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smarter.Poker//Daily Session Plan//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
         plannedEvents.forEach((p, idx) => {
+            const rawDate = typeof p?.event_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p.event_date)
+                ? p.event_date.slice(0, 10)
+                : localFallbackDate;
+            const ymd = rawDate.replace(/-/g, '');
             lines.push('BEGIN:VEVENT');
-            lines.push(`UID:sp-plan-${todayIso}-${idx}@smarter.poker`);
-            lines.push(`DTSTART;VALUE=DATE:${todayIso}`);
-            lines.push(`SUMMARY:${String(p.tournament_name || 'Daily Tournament').replace(/[\r\n,;]/g, ' ')} (${p.start_time || 'TBD'})`);
-            lines.push(`LOCATION:${String(p.venue_name || '').replace(/[\r\n,;]/g, ' ')}`);
-            lines.push(`DESCRIPTION:Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`);
+            lines.push(`UID:sp-plan-${ymd}-${idx}@smarter.poker`);
+            lines.push(`DTSTAMP:${dtstamp}`);
+            lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+            lines.push(`DTEND;VALUE=DATE:${nextYmd(rawDate)}`);
+            lines.push(`SUMMARY:${escIcs(`${p.tournament_name || 'Daily Tournament'} (${p.start_time || 'TBD'})`)}`);
+            lines.push(`LOCATION:${escIcs(p.venue_name || '')}`);
+            lines.push(`DESCRIPTION:${escIcs(`Buy-In $${p.buy_in || 0}${p.guaranteed ? ` | GTD $${p.guaranteed}` : ''}`)}`);
             lines.push('END:VEVENT');
         });
         lines.push('END:VCALENDAR');
@@ -1256,6 +1346,14 @@ export default function DailyTournaments() {
                                         </a>
                                         <button
                                             type="button"
+                                            data-testid="daily-plan-copy-link"
+                                            onClick={handleCopyPlanLink}
+                                            style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#e0f2fe', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                                        >
+                                            {planLinkCopied ? 'Plan Link Copied' : 'Copy Plan Link'}
+                                        </button>
+                                        <button
+                                            type="button"
                                             data-testid="daily-plan-export-ics"
                                             onClick={handleExportPlanIcs}
                                             style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#e0f2fe', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
@@ -1263,7 +1361,7 @@ export default function DailyTournaments() {
                                             Export Plan ICS
                                         </button>
                                         <a
-                                            href={`webcal://smarter.poker/api/poker/calendar-feed?${plannedEvents.some((p) => p.venue_id) ? `venue_ids=${encodeURIComponent([...new Set(plannedEvents.map((p) => p.venue_id).filter(Boolean))].slice(0, 12).join(','))}` : `state=${encodeURIComponent(selectedState || 'NV')}&day=today`}`}
+                                            href={`webcal://smarter.poker/api/poker/calendar-feed?${plannedEvents.some((p) => p.venue_id) ? `venue_ids=${encodeURIComponent([...new Set(plannedEvents.map((p) => p.venue_id).filter(Boolean))].slice(0, 12).join(','))}` : `state=${encodeURIComponent(selectedState?.abbr || 'NV')}&day=today`}`}
                                             data-testid="daily-subscribe-feed-link"
                                             style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#bae6fd', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
                                         >
@@ -1300,6 +1398,16 @@ export default function DailyTournaments() {
                                         </button>
                                     </div>
                                 </div>
+                                {plannedConflicts.length > 0 && (
+                                    <div
+                                        data-testid="daily-plan-conflict-alert"
+                                        role="status"
+                                        aria-live="polite"
+                                        style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(248, 113, 113, 0.5)', background: 'rgba(127, 29, 29, 0.45)', color: '#fee2e2', fontSize: '12px', fontWeight: 600 }}
+                                    >
+                                        Schedule Overlap Warning: {plannedConflicts[0]}{plannedConflicts.length > 1 ? ` (+${plannedConflicts.length - 1} More)` : ''}
+                                    </div>
+                                )}
                                 {(() => {
                                     const backups = findBustOutBackups(plannedEvents, sortedTournaments, 3);
                                     if (!backups.length) return null;
@@ -2219,6 +2327,8 @@ export default function DailyTournaments() {
                         transition: all 0.2s ease;
                         height: 100%;
                         box-sizing: border-box;
+                        content-visibility: auto;
+                        contain-intrinsic-size: 240px;
                     }
                     .tournament-card:hover {
                         border-color: rgba(255, 255, 255, 0.25);

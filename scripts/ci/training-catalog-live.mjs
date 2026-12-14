@@ -1,5 +1,12 @@
+import { formatTrainingQuestionPrompt } from '../../src/lib/training/formatQuestionPrompt.mjs';
+import { lessons } from '../../src/lib/training/catalogLessons.mjs';
+import { gradeCanonicalPolicyDecision } from '../../src/lib/training/cacheTruthContract.mjs';
+import { applyDifficultyToQuestion } from '../../src/lib/training/difficultyQuestionContract.mjs';
+import { trainingQuestionDigest } from '../../src/lib/training/gradingReceipt.mjs';
+import { readablePokerCard } from '../../src/lib/pokerCardMarkup.js';
+import { trainingCardImage } from '../../src/lib/training/questionPresentation.mjs';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { TRAINING_LIBRARY } from '../../src/data/TRAINING_LIBRARY.js';
 import { createSlidingWindowRequestPacer, readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
 
@@ -189,6 +196,10 @@ async function verifyCoachingReveal(surface, verdict, receipt, request) {
   if (!(await verdict.evaluate(node => node.classList.contains('sp-training-feedback')))) return 'verdict';
   const expand = surface.getByRole('button', { name: 'Show Coaching Details', exact: true });
   if (await expand.isVisible()) await expand.click();
+  return verifyStrategyChart(surface, feedback);
+}
+
+async function verifyStrategyChart(surface, feedback) {
   const chart = surface.locator('[data-training-feedback="strategy"]');
   await chart.waitFor({ timeout: ANSWER_TIMEOUT });
   const state = await chart.getAttribute('data-frequency-state');
@@ -283,7 +294,184 @@ export function assertPracticeCompletion(completion, hands) {
     && completion.correct === hands && completion.diamondsEarned === 0, 'expected a passing, zero-Diamond practice replay');
 }
 
+const flopFiles = new Map([
+  ['cash-002', ['2026-12-13-flop']],
+  ['cash-021', ['2026-12-13-mixed-strategies']],
+  ['cash-006', ['2026-12-13-position-power']],
+  ['cash-022', ['2026-12-13-texture-reading']],
+]);
+
+const reviewedFiles = new Map([
+  ...flopFiles,
+  ...Object.keys(lessons).map(id => {
+    const game = TRAINING_LIBRARY.find(item => item.id === id);
+    const group = { ADVANCED: 'adv', CASH: 'cash', MTT: 'mtt', SPINS: 'spins' }[game.category];
+    assert.ok(group, 'missing exercise packet group');
+    return [id, ['2026-12-13-catalog-' + group]];
+  }),
+  ...TRAINING_LIBRARY.filter(game => game.category === 'PSYCHOLOGY')
+    .map(game => [game.id, ['2026-12-13-mental-skills']]),
+  ['psy-003', ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']],
+  ['psy-001', ['2026-12-13-tilt-control']],
+  ['adv-002', ['2026-12-13-suit-comparisons']],
+  ['adv-006', ['2026-12-13-ev-calculations']],
+  ['adv-013', ['2026-12-13-combo-counting']],
+  ['psy-019', ['2026-12-13-autopilot-escape']],
+  ['psy-020', ['2026-12-13-mind-master']],
+  ...['psy-011', 'psy-014', 'psy-015'].map(id => [id, ['2026-12-13-session-limits']]),
+]);
+
+export function catalogReviewFiles(gameId) {
+  const files = reviewedFiles.get(gameId);
+  assert.ok(files, 'missing catalog review files');
+  return [...files];
+}
+
+async function loadReviewedPackets(gameId) {
+  const files = catalogReviewFiles(gameId);
+  const bank = new Map();
+  for (const file of files) {
+    const url = new URL('../../docs/training/reviews/' + file + '.json', import.meta.url);
+    for (const packet of JSON.parse(await readFile(url, 'utf8')).packets) {
+      const { question } = packet;
+      if (question.gameId !== gameId) continue;
+      assert.ok(!bank.has(question.id), 'duplicate reviewed question');
+      bank.set(question.id, packet);
+    }
+  }
+  assert.ok(bank.size >= 20, 'incomplete reviewed bank');
+  return bank;
+}
+
+// Bind the question before the click. The public report keeps only counts.
+export function verifyCatalogDisplay(question, shown) {
+  const clean = text => String(text || '').replace(/\s+/gu, ' ').trim();
+  assert.ok(question?.id && question.id === shown?.displayedId, 'incorrect visible question');
+  const expected = question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise
+    ? question.question : formatTrainingQuestionPrompt(question.question);
+  assert.ok(clean(expected) && clean(shown.text) === clean(expected), 'incorrect visible prompt');
+  if (question.scenario?.isPsychology) {
+    const visible = clean(shown.context + ' ' + shown.text).toLowerCase();
+    for (const value of [question.scenario.description, question.scenario.context, question.scenario.action]) {
+      if (clean(value)) assert.ok(visible.includes(clean(value).toLowerCase()), 'missing mental exercise context');
+    }
+  }
+  const choices = new Map(shown.options.map(option => [option.id, clean(option.text)]));
+  assert.ok(shown.options.length === 4 && choices.size === 4 && question.options.length === 4
+    && question.options.every(option => clean(option.text) && choices.get(option.id) === clean(option.text)),
+    'incorrect visible choices');
+}
+
+// Compare the actual signed submission and visible coaching with the independent
+// editorial packet. Do not store a private answer or token in public evidence.
+export function verifyCatalogConcept(question, request, receipt, visibleExplanation) {
+  const clean = value => String(value || '').replace(/\s+/gu, ' ').trim();
+  assert.ok(question && question.gameId === request.gameId && question.id === request.questionId,
+    'unreviewed or mismatched concept');
+  assert.ok(question.options.some(option => option.id === request.selectedAnswer), 'unknown choice');
+  assert.equal(receipt.evidence?.isCorrect, request.selectedAnswer === question.correctAnswer, 'incorrect grade');
+  assert.ok(receipt.feedback?.correctAnswer === question.correctAnswer, 'incorrect answer key');
+  assert.ok(clean(question.explanation) && clean(receipt.feedback.explanation) === clean(question.explanation)
+    && clean(visibleExplanation) === clean(question.explanation), 'coaching differs from reviewed explanation');
+  assert.ok(receipt.evidence.solverVerified === false && receipt.evidence.evLossMeasured === false,
+    'concept was graded as a measured solver hand');
+}
+
+// The API validates the signature. Independently bind the accepted envelope to
+// the reviewed packet and the decision on screen, without reporting its contents.
+export function verifyCatalogFlop(packet, request, receipt, shown) {
+  const question = packet?.question;
+  const checksum = packet?.review?.evidence?.policyChecksum;
+  const valid = (value, label) => assert.ok(value, 'flop verification failed: ' + label);
+  valid(flopFiles.has(question?.gameId) && request.gameId === question.gameId
+    && request.questionId === question.id && receipt.success === true, 'reviewed question');
+  valid(/^[a-f0-9]{64}$/.test(checksum) && checksum === request.policyChecksum
+    && checksum === question.policyChecksum, 'policy checksum');
+  const { evidence, feedback } = receipt;
+  const mode = request.gradingMode;
+  valid(['simple', 'grouped', 'exact'].includes(mode) && evidence?.difficultyMode === mode
+    && evidence.gradeMode === 'solver-decision' && !evidence.rng && !request.rng, 'standard grading');
+  valid(/^[\w-]+\.[\w-]+$/.test(request.gradingReceipt), 'missing signed envelope');
+  let signed;
+  try {
+    signed = JSON.parse(Buffer.from(request.gradingReceipt.split('.')[0], 'base64url').toString());
+  } catch {
+    assert.fail('unreadable signed envelope');
+  }
+  valid(signed?.jti && signed.jti === request.submissionId && signed.jti === receipt.submissionId
+    && signed.gameId === request.gameId && signed.questionId === request.questionId
+    && signed.difficultyMode === mode && signed.decisionOrdinal === 1
+    && signed.questionDigest === trainingQuestionDigest(applyDifficultyToQuestion(question, mode)), 'signed decision');
+  for (const key of ['attemptId', 'sessionId', 'snapshotKey', 'handOrdinal', 'decisionOrdinal']) {
+    valid(signed[key] && signed[key] === request[key] && signed[key] === receipt[key], key);
+  }
+  for (const key of ['artifactId', 'scenarioHash']) {
+    const source = question.solverProvenance?.[key] ?? question.scenario?.[key];
+    valid(source && receipt[key] === source && feedback?.[key] === source, key);
+  }
+
+  const policy = question.solverPolicy;
+  const actions = policy?.actions || [];
+  const ids = new Set(actions.map(action => action.id));
+  valid(ids.size === 4 && actions.length === 4 && ids.has(request.selectedAnswer)
+    && Array.isArray(shown.options) && shown.options.length === ids.size && new Set(shown.options).size === ids.size
+    && shown.options.every(id => ids.has(id)), 'legal action controls');
+  valid(evidence.solverVerified === true && feedback.solverVerified === true
+    && evidence.evLossMeasured === true && policy.chipEv?.measuredByAction === true
+    && feedback.evData?.actionEVsMeasured === true && feedback.evData.unit === 'big_blinds', 'measured EV');
+  for (const [key, map] of Object.entries({
+    frequencies: feedback.frequencies, gtoFrequencies: feedback.gtoFrequencies,
+    actionEVs: feedback.actionEVs, measured: feedback.evData.actionEVs,
+  })) {
+    valid(map && Object.keys(map).length === ids.size && actions.every(({ id, frequency, chipEvBb, legal }) => {
+      if (!legal || !Number.isFinite(map[id])) return false;
+      if (key === 'frequencies') return map[id] === question.frequencies[id] && Math.abs(map[id] - frequency) < 1e-7;
+      if (key === 'gtoFrequencies') return map[id] === question.gtoFrequencies[id] && Math.abs(map[id] - frequency * 100) < 1e-5;
+      return map[id] === question.actionEVs[id] && chipEvBb === policy.chipEv.byAction[id]
+        && Math.abs(map[id] - chipEvBb) <= 0.00005001;
+    }), key);
+  }
+  const canonical = gradeCanonicalPolicyDecision(policy, request.selectedAnswer);
+  valid(canonical.valid && canonical.solverVerified && canonical.evLossMeasured
+    && evidence.canonicalSolverClassification === canonical.classification, 'canonical grade');
+  for (const key of ['optimalAction', 'evLoss', 'classification', 'isCorrect', 'selectedFrequency', 'optimalFrequency']) {
+    valid(evidence[key] === canonical[key], key);
+  }
+  const selected = actions.find(action => action.id === request.selectedAnswer);
+  const modal = actions.find(action => action.id === canonical.optimalAction);
+  valid(evidence.isCorrect === (selected.frequency >= 0.05) && shown.selected === selected.id
+    && shown.key === modal.id && feedback.correctAnswer === modal.id && modal.id === question.correctAnswer
+    && feedback.correctAnswerText === modal.label && shown.verdict?.includes('Most Frequent')
+    && shown.result === (evidence.isCorrect ? 'Correct Answer Result' : 'Incorrect Answer Result')
+    && shown.verdict.includes(modal.label), 'frequency verdict');
+  const clean = text => String(text || '').replace(/\s+/gu, ' ').trim();
+  valid(feedback.structuredExplanation === null && clean(question.explanation) && clean(question.explanation) === clean(feedback.explanation)
+    && clean(shown.explanation) === clean(question.explanation), 'reviewed explanation');
+}
+
+// QuestionCardText renders a card pair as images, while glossary prose uses
+// literal notation. Verify the actual artwork and alternative text in the former.
+export async function readFlopExplanation(coaching, question) {
+  const cards = question.heroCards.map(code => ({
+    code, alt: readablePokerCard(...code), path: trainingCardImage(code),
+  }));
+  return coaching.evaluate(async (node, expected) => {
+    if (!node.querySelector('img')) return node.innerText;
+    const images = [...node.querySelectorAll('img')];
+    await Promise.all(images.map(img => img.decode()));
+    if (images.length !== expected.length || !images.every((img, i) =>
+      img.alt === expected[i].alt && img.getClientRects().length &&
+      [expected[i].path, expected[i].path.replace('.webp', '.png')].includes(new URL(img.src).pathname)
+    )) return '';
+    const copy = node.cloneNode(true);
+    [...copy.querySelectorAll('img')].forEach((img, i) => img.replaceWith(expected[i].code + ' '));
+    return copy.textContent;
+  }, cards);
+}
+
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery, verifyReplay) {
+  const flop = flopFiles.has(game.id);
+  const reviewed = flop || (throughResults && !verifyReplay) ? await loadReviewedPackets(game.id) : null;
   if (throughResults) await page.addInitScript(installCatalogTiming, { origin, gameId: game.id, decisionSelector: DECISION_SELECTOR });
   entry.stage = 'open';
   const url = new URL('/hub/training/arena/' + encodeURIComponent(game.id), origin);
@@ -463,16 +651,30 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
 
     // Capture the visible prompt before clicking. The later grading receipt
     // independently binds this observation to the question actually answered.
+    const comparison = game.id === 'adv-002' && reviewed ? {
+      prompt: await surface.locator('[data-training-question-text]:visible').textContent({ timeout: ANSWER_TIMEOUT }),
+      cards: await surface.locator('[data-comparison-cards]:visible').evaluateAll(
+        nodes => nodes.map(node => node.getAttribute('data-comparison-cards'))),
+    } : null;
     let displayedMath;
-    if (mathHands) {
+    if (mathHands || (reviewed && !flop)) {
       entry.stage = 'curriculum-prompt';
       const prompt = surface.locator('[data-training-question-text]:visible');
-      displayedMath = await prompt.evaluate(node => ({
-        displayedId: node.closest('[data-training-question-id]')?.getAttribute('data-training-question-id'),
-        text: node.innerText,
-      }), undefined, { timeout: ANSWER_TIMEOUT });
+      displayedMath = await prompt.evaluate(node => {
+        const card = node.closest('[data-training-question-id]');
+        return {
+          displayedId: card?.getAttribute('data-training-question-id'),
+          text: node.innerText,
+          context: card?.querySelector('[data-training-scenario-context]')?.innerText || '',
+          options: [...(card?.querySelectorAll('button[data-training-answer-option]') || [])]
+            .filter(button => button.getClientRects().length && !button.disabled)
+            .map(button => ({ id: button.getAttribute('data-training-option-id'), text: button.lastElementChild?.innerText })),
+        };
+      }, undefined, { timeout: ANSWER_TIMEOUT });
     }
     entry.stage = 'answer-action';
+    const flopOptions = flop ? await surface.locator('button[data-training-option-id]:enabled:visible')
+      .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-training-option-id'))) : null;
     let choice = decision;
     if (practiceAnswers) {
       const correct = practiceAnswers[seen.size];
@@ -553,6 +755,38 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
     entry.stage = 'verdict';
     const verdict = surface.locator('[data-training-feedback="verdict"]');
     await verdict.waitFor({ timeout: ANSWER_TIMEOUT });
+    if (reviewed) {
+      entry.stage = 'reviewed-coaching';
+      const coaching = verdict.locator('[data-training-feedback="explanation"]:visible');
+      await coaching.waitFor({ timeout: ANSWER_TIMEOUT });
+      const packet = reviewed.get(request.questionId);
+      const key = await verdict.getAttribute('data-correct-action');
+      const selected = await verdict.getAttribute('data-selected-action');
+      if (flop) {
+        assert.ok(packet, 'unreviewed solver hand');
+        verifyCatalogFlop(packet, request, receipt, {
+          key, selected, options: flopOptions, result: await verdict.getAttribute('aria-label'),
+          verdict: await verdict.innerText(),
+          explanation: await readFlopExplanation(coaching, packet.question),
+        });
+        const toggle = verdict.locator('[data-result-details-toggle][aria-expanded="false"]');
+        if (await toggle.isVisible()) await toggle.click();
+        entry.coaching = await verifyStrategyChart(surface, receipt.feedback);
+        if (!throughResults) return;
+      } else {
+        verifyCatalogDisplay(packet?.question, displayedMath);
+        assert.equal(key, receipt.feedback?.correctAnswer);
+        assert.equal(selected, request.selectedAnswer);
+        if (comparison) {
+          const { flopText, holdingA, holdingB } = packet.question.scenario;
+          assert.equal(comparison.prompt, packet.question.question, 'comparison prompt mismatch');
+          assert.deepEqual(comparison.cards, [flopText, holdingA, holdingB], 'comparison cards mismatch');
+          entry.comparisonsVerified = (entry.comparisonsVerified || 0) + 1;
+        }
+        verifyCatalogConcept(packet?.question, request, receipt, await coaching.textContent({ timeout: ANSWER_TIMEOUT }));
+      }
+      entry.reviewedDecisions = (entry.reviewedDecisions || 0) + 1;
+    }
     if (practiceAnswers && practiceAnswers.length > 1 && seen.size === 1) {
       await resumePractice();
       continue;

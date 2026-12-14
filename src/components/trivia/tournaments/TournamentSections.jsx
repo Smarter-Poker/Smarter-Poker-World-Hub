@@ -1,3 +1,4 @@
+import QuestionShow, { useQuestionRace } from '../QuestionShow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
 import TriviaCardText from '../TriviaCardText';
@@ -1308,6 +1309,10 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
     const [confirmFinish, setConfirmFinish] = useState(false);
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
+    const race = useQuestionRace({
+        mode: 'tournaments', question, active: secondsLeft > 0, external: true,
+        locked: selected !== null || pending || syncing,
+    });
     const unansweredCount = Math.max(0, progress.total - progress.complete);
 
     useEffect(() => {
@@ -1326,7 +1331,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
         <section
             className="tt-play"
             aria-labelledby="tt-question-title"
-            data-final-seconds={Number.isFinite(secondsLeft) && secondsLeft <= 5 && selected === null ? 'true' : undefined}
+            data-final-seconds={!race.reading && Number.isFinite(secondsLeft) && secondsLeft <= 5 && selected === null ? 'true' : undefined}
         >
             <div className="trivia-play-topbar">
                 <div className="trivia-play-topbar__row">
@@ -1334,7 +1339,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         Question {exactDiamonds(question?.position)} Of {exactDiamonds(progress.total)}
                     </span>
                     <div className="trivia-play-topbar__badges">
-                        <ShotClockRing secondsLeft={secondsLeft} totalSeconds={shotClockSeconds} />
+                        {!race.reading && <ShotClockRing secondsLeft={secondsLeft} totalSeconds={shotClockSeconds} />}
                     </div>
                 </div>
                 {progress.total > 0 ? (
@@ -1356,6 +1361,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                 </div>
             ) : null}
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
+            <QuestionShow race={{ ...race, seconds: shotClockSeconds }} remaining={secondsLeft} index={activeIndex} total={progress.total} />
             <h2
                 id="tt-question-title"
                 className="tt-question"

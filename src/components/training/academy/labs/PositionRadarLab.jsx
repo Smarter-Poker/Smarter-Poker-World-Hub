@@ -24,6 +24,7 @@ import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
 import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { hasOpenModalDialog } from '../../../../lib/academy/readerShortcuts.mjs';
 import SandboxPokerTable from '../../../sandbox/SandboxPokerTable';
 
 /**
@@ -656,7 +657,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner =
     const keyHandlerRef = useRef(null);
     keyHandlerRef.current = (e) => {
         if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+        if (hasOpenModalDialog()) return;
         if (e.key === 'Enter' && e.target?.closest?.('a, button, summary')) return;
         if (
             e.target &&

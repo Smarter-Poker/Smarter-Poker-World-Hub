@@ -979,7 +979,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     setVisibleCount(50);
   }, [dayOfWeek, eventType, gameType, searchQuery]);
 
-  // Calendar grid data
+  // Calendar grid data (respects active dayOfWeek / weekend filter)
   const calendarCells = useMemo(() => {
     const daysInMonth = getDaysInMonth(calYear, calMonth);
     const firstDay = getFirstDayOfMonth(calYear, calMonth);
@@ -987,10 +987,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     for (let i = 0; i < firstDay; i++) cells.push({ day: null, key: `empty-${i}` });
     for (let d = 1; d <= daysInMonth; d++) {
       const dateKey = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, dateKey, count: dateCounts[dateKey] || 0, isToday: dateKey === todayKey, key: dateKey });
+      let matchesDay = true;
+      if (dayOfWeek) {
+        const dt = new Date(dateKey + 'T12:00:00');
+        const dayName = dt.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        matchesDay = dayOfWeek === 'weekend'
+          ? (dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday')
+          : dayName === dayOfWeek.toLowerCase();
+      }
+      cells.push({ day: d, dateKey, count: matchesDay ? (dateCounts[dateKey] || 0) : 0, isToday: dateKey === todayKey, key: dateKey });
     }
     return cells;
-  }, [calYear, calMonth, dateCounts, todayKey]);
+  }, [calYear, calMonth, dateCounts, todayKey, dayOfWeek]);
 
   const selectedCalEvents = useMemo(() => {
     if (!selectedCalDate) return [];
@@ -1511,35 +1519,56 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 <button type="button" className="ec-today-btn" onClick={goToToday} aria-label="Jump To Today">Today</button>
               </div>
 
-              <div className="ec-grid-header">
-                {DAYS_SHORT.map(d => <div key={d} className="ec-day-hdr">{d}</div>)}
-              </div>
+              <div role="grid" aria-label={`${MONTH_NAMES[calMonth]} ${calYear} Calendar`}>
+                <div className="ec-grid-header" role="row">
+                  {DAYS_SHORT.map(d => <div key={d} className="ec-day-hdr" role="columnheader">{d}</div>)}
+                </div>
 
-              <div className="ec-grid">
-                {calendarCells.map(cell => (
-                  cell.day ? (
-                    <button
-                      key={cell.key}
-                      type="button"
-                      className={`ec-cell has-day ${cell.isToday ? 'today' : ''} ${cell.dateKey === selectedCalDate ? 'selected' : ''}`}
-                      onClick={() => setSelectedCalDate(cell.dateKey === selectedCalDate ? null : cell.dateKey)}
-                      aria-pressed={cell.dateKey === selectedCalDate}
-                      aria-label={`${MONTH_NAMES[calMonth]} ${cell.day}, ${calYear}${cell.count > 0 ? ` - ${cell.count} event${cell.count !== 1 ? 's' : ''}` : ''}`}
-                    >
-                      <span className={`ec-day-num ${cell.isToday ? 'today' : ''}`}>{cell.day}</span>
-                      {cell.count > 0 && (
-                        <div className="ec-dot-row">
-                          {Array.from({ length: Math.min(cell.count, 3) }).map((_, i) => (
-                            <span key={i} className="ec-dot" aria-hidden />
-                          ))}
-                          {cell.count > 3 && <span className="ec-dot-more">+{cell.count - 3}</span>}
+                <div
+                  className="ec-grid"
+                  onKeyDown={(e) => {
+                    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 7 : e.key === 'ArrowUp' ? -7 : 0;
+                    if (!step) return;
+                    const buttons = Array.from(e.currentTarget.querySelectorAll('button.ec-cell.has-day'));
+                    const idx = buttons.indexOf(document.activeElement);
+                    if (idx === -1) return;
+                    const target = buttons[idx + step];
+                    if (target) {
+                      e.preventDefault();
+                      target.focus();
+                    }
+                  }}
+                >
+                  {Array.from({ length: Math.ceil(calendarCells.length / 7) }).map((_, weekIdx) => (
+                    <div key={`week-${weekIdx}`} role="row" style={{ display: 'contents' }}>
+                      {calendarCells.slice(weekIdx * 7, weekIdx * 7 + 7).map(cell => (
+                        <div key={cell.key} role="gridcell" style={{ display: 'contents' }}>
+                          {cell.day ? (
+                            <button
+                              type="button"
+                              className={`ec-cell has-day ${cell.isToday ? 'today' : ''} ${cell.dateKey === selectedCalDate ? 'selected' : ''}`}
+                              onClick={() => setSelectedCalDate(cell.dateKey === selectedCalDate ? null : cell.dateKey)}
+                              aria-pressed={cell.dateKey === selectedCalDate}
+                              aria-label={`${MONTH_NAMES[calMonth]} ${cell.day}, ${calYear}${cell.count > 0 ? ` - ${cell.count} event${cell.count !== 1 ? 's' : ''}` : ''}`}
+                            >
+                              <span className={`ec-day-num ${cell.isToday ? 'today' : ''}`}>{cell.day}</span>
+                              {cell.count > 0 && (
+                                <div className="ec-dot-row">
+                                  {Array.from({ length: Math.min(cell.count, 3) }).map((_, i) => (
+                                    <span key={i} className="ec-dot" aria-hidden />
+                                  ))}
+                                  {cell.count > 3 && <span className="ec-dot-more">+{cell.count - 3}</span>}
+                                </div>
+                              )}
+                            </button>
+                          ) : (
+                            <div className="ec-cell empty" aria-hidden="true" />
+                          )}
                         </div>
-                      )}
-                    </button>
-                  ) : (
-                    <div key={cell.key} className="ec-cell empty" role="presentation" />
-                  )
-                ))}
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {selectedCalDate && (

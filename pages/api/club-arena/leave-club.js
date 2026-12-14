@@ -389,53 +389,47 @@ export default async function handler(req, res) {
       type: 'club_member_left',
       title: notifTitle,
       message: notifMessage,
-      data: notifMetadata,
+      data: { ...notifMetadata, _push: 'inline' },
       read: false,
     });
     if (ownerNotifErr) console.warn('[leave-club] Owner notification error:', ownerNotifErr.message);
 
+    if (member.agent_id && member.agent_id !== club.owner_id) {
       const { error: agentNotifErr } = await supabaseAdmin.from('notifications').insert({
         user_id: member.agent_id,
         type: 'club_member_left',
         title: notifTitle,
         message: notifMessage,
-        data: notifMetadata,
+        data: { ...notifMetadata, _push: 'inline' },
         read: false,
       });
       if (agentNotifErr) console.warn('[leave-club] Agent notification error:', agentNotifErr.message);
+    }
 
-    // Push notifications — fire-and-forget
+    // Push notifications — fire-and-forget (uses canonical externalUserIds contract)
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL
       || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '');
 
     if (baseUrl) {
-      const pushPayload = {
-        title: notifTitle,
-        message: notifMessage,
-        url: '/hub/club-arena/admin?tab=members',
-      };
+      const pushRecipients = [club.owner_id];
+      if (member.agent_id && member.agent_id !== club.owner_id) {
+        pushRecipients.push(member.agent_id);
+      }
 
-      // Push to owner
       fetch(`${baseUrl}/api/notifications/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-secret': process.env.ADMIN_ROUTE_SECRET || '',
         },
-        body: JSON.stringify({ ...pushPayload, userId: club.owner_id }),
+        body: JSON.stringify({
+          title: notifTitle,
+          message: notifMessage,
+          url: '/hub/club-arena/admin?tab=members',
+          externalUserIds: pushRecipients,
+          data: { ...notifMetadata, type: 'club_member_left' },
+        }),
       }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-
-      // Push to agent
-      if (member.agent_id && member.agent_id !== club.owner_id) {
-        fetch(`${baseUrl}/api/notifications/send`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-secret': process.env.ADMIN_ROUTE_SECRET || '',
-          },
-          body: JSON.stringify({ ...pushPayload, userId: member.agent_id }),
-        }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-      }
     }
 
     // ═══════════════════════════════════════════════════════════════

@@ -1,3 +1,4 @@
+import { toTitleCase } from '../../lib/trivia/titleCase';
 import { Fragment, useMemo } from 'react';
 import {
     expandPokerPositionsForDisplay,
@@ -113,7 +114,7 @@ function renderInlineTokens(tokens, { formatText, cardStyle = 'pill', cardSize =
  */
 export default function TriviaCardText({
     text,
-    formatText,
+    formatText = toTitleCase,
     structured = false,
     cardStyle = 'pill',
     showMiniTable = false,

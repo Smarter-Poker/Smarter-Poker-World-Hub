@@ -11,6 +11,10 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { TRAINING_JOURNEY_STAGES } from '../../../src/lib/training/trainingJourneyContract.mjs';
+
+const CANONICAL_STAGE_SET = new Set(TRAINING_JOURNEY_STAGES);
+const FAILURE_STAGE_SET = new Set(TRAINING_JOURNEY_STAGES.filter((s) => s.endsWith('-failed')));
 
 let _supabase = null;
 function getSupabase() {
@@ -56,16 +60,28 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
+    const isAdmin = Boolean(
+      user?.app_metadata?.role === 'admin'
+      || user?.app_metadata?.is_admin === true
+      || user?.role === 'service_role',
+    );
+
+    let eventsQuery = supabase
+      .from('training_events')
+      .select('id, session_id, event_data, created_at')
+      .eq('event_type', 'training_journey')
+      .order('created_at', { ascending: false })
+      .limit(500);
+    if (!isAdmin) {
+      eventsQuery = eventsQuery.eq('user_id', user.id);
+    }
+
     const [eventsOutcome, reportsOutcome] = await Promise.all([
-      supabase
-        .from('training_events')
-        .select('id, session_id, event_data, created_at')
-        .eq('event_type', 'training_journey')
-        .order('created_at', { ascending: false })
-        .limit(500),
+      eventsQuery,
       supabase
         .from('training_question_reports')
         .select('id, game_id, question_id, reason, created_at, resolved_at')
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(250)
         .then((result) => result)
@@ -82,7 +98,8 @@ export default async function handler(req, res) {
       ? reportsOutcome.data
       : [];
 
-    const elapsedSamples = [];
+    const decisionLatencySamples = [];
+    const sessionDurationSamples = [];
     const stages = {};
     const gameStats = new Map();
     let launchFailureTotal = 0;
@@ -90,33 +107,44 @@ export default async function handler(req, res) {
 
     for (const row of events) {
       const payload = row?.event_data && typeof row.event_data === 'object' ? row.event_data : {};
-      const stage = String(payload.stage || 'unknown').trim() || 'unknown';
+      const rawStage = String(payload.stage || 'unknown').trim() || 'unknown';
+      const stage = CANONICAL_STAGE_SET.has(rawStage) ? rawStage : 'unknown';
       const gameId = String(payload.game_id || '').trim() || 'unknown';
       const elapsedMs = Number(payload.elapsed_ms);
 
       stages[stage] = (stages[stage] || 0) + 1;
-      if (Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs <= 120_000) {
-        elapsedSamples.push(elapsedMs);
+      if (stage === 'decision-ready' && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs <= 120_000) {
+        decisionLatencySamples.push(elapsedMs);
+      } else if (stage === 'results' && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs <= 600_000) {
+        sessionDurationSamples.push(elapsedMs);
       }
 
       if (!gameStats.has(gameId)) {
-        gameStats.set(gameId, { gameId, launches: 0, completions: 0, failureCount: 0 });
+        gameStats.set(gameId, { gameId, launches: 0, readyCount: 0, completions: 0, failureCount: 0 });
       }
       const stat = gameStats.get(gameId);
-      if (/launch|start|open|init/i.test(stage)) stat.launches += 1;
-      if (/complete|finish|graded|first_answer|ready/i.test(stage)) stat.completions += 1;
-      if (/fail|error|timeout|abort/i.test(stage)) {
+      if (stage === 'play') stat.launches += 1;
+      if (stage === 'decision-ready') stat.readyCount += 1;
+      if (stage === 'results') stat.completions += 1;
+      if (FAILURE_STAGE_SET.has(stage)) {
         stat.failureCount += 1;
         launchFailureTotal += 1;
         failureByStage[stage] = (failureByStage[stage] || 0) + 1;
       }
     }
 
-    elapsedSamples.sort((a, b) => a - b);
+    decisionLatencySamples.sort((a, b) => a - b);
     const latency = {
-      p50Ms: percentile(elapsedSamples, 50),
-      p95Ms: percentile(elapsedSamples, 95),
-      sampleCount: elapsedSamples.length,
+      p50Ms: percentile(decisionLatencySamples, 50),
+      p95Ms: percentile(decisionLatencySamples, 95),
+      sampleCount: decisionLatencySamples.length,
+    };
+
+    sessionDurationSamples.sort((a, b) => a - b);
+    const sessionDuration = {
+      p50Ms: percentile(sessionDurationSamples, 50),
+      p95Ms: percentile(sessionDurationSamples, 95),
+      sampleCount: sessionDurationSamples.length,
     };
 
     const topGames = [...gameStats.values()]
@@ -162,7 +190,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
+      scope: isAdmin ? 'global' : 'user',
       latency,
+      sessionDuration,
       stages,
       launchFailures: {
         total: launchFailureTotal,

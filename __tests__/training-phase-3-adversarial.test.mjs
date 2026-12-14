@@ -161,7 +161,11 @@ test('Training deployment verification is read-only and checks exact release ide
 test('Training callbacks cannot retain stale difficulty or adaptive-analysis state', () => {
   const source = read('src/hooks/useGTOTrainer.js');
 
-  assert.match(source, /updateWeakSpotMap,\s*getWeakSpots,\s*prefetchNextLevel,\s*gameId,/);
+  const save = source.slice(source.indexOf('const saveProgress = useCallback'), source.indexOf('completeResumedAttemptRef.current = saveProgress'));
+  assert.equal(source.match(/prefetchNextLevel\(\)/g)?.length, 1);
+  assert.match(save, /await postAttempt\('\/api\/training\/save-session'[\s\S]+if \(mastery.nextLevelUnlocked && completionLevel === selectedLevel\) \{\s*void Promise.resolve\(prefetchNextLevel\(\)\)/);
+  assert.match(save, /isTrainingLeaseActive, prefetchNextLevel, resumeKey, selectedLevel, userId\]\)/);
+  assert.match(source, /updateWeakSpotMap,\s*getWeakSpots,\s*gameId,/);
   assert.match(source, /resolveDifficultyMode,\s*getWeakSpots,\s*trainingSessionId,\s*userId,\s*activateFreshTrainingSession,\s*activateNewTrainingQuestion,\s*captureTrainingLease,\s*isTrainingLeaseActive,\s*recoverTerminalAttempt,\s*\]\);/);
   assert.match(source, /effectiveQuestionsPerLevel,\s*selectedLevel,\s*currentQuestion,\s*persistPendingAnswer,\s*trainerConfig,\s*activateNewTrainingQuestion,\s*activateFreshTrainingSession,\s*captureTrainingLease,\s*isTrainingLeaseActive,\s*\]\);/);
 });

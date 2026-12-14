@@ -56,15 +56,20 @@ function buildEightWeekSkeleton(now = new Date()) {
 }
 
 function computeCorrelationDirection(formattedWeeks) {
-  const overlap = formattedWeeks.filter(
+  const overlapAll = formattedWeeks.filter(
     (w) => w.handsTrained > 0 && w.bankrollSessions > 0 && w.accuracyPct !== null,
   );
-  if (overlap.length < 2) return 'insufficient_data';
+  if (overlapAll.length < 2) return 'insufficient_data';
 
-  const xs = overlap.map((w) => (
-    w.avgEvLossBb !== null ? -w.avgEvLossBb : w.accuracyPct
-  ));
-  const ys = overlap.map((w) => w.bankrollNetUsd);
+  const evOverlap = overlapAll.filter(
+    (w) => w.avgEvLossBb !== null && Number.isFinite(Number(w.avgEvLossBb)),
+  );
+  const useEvMetric = evOverlap.length >= 2;
+  const sample = useEvMetric ? evOverlap : overlapAll;
+
+  // Never mix -avgEvLossBb and accuracyPct in the same Pearson r vector.
+  const xs = sample.map((w) => (useEvMetric ? -Number(w.avgEvLossBb) : Number(w.accuracyPct)));
+  const ys = sample.map((w) => Number(w.bankrollNetUsd));
   const meanX = xs.reduce((s, v) => s + v, 0) / xs.length;
   const meanY = ys.reduce((s, v) => s + v, 0) / ys.length;
 

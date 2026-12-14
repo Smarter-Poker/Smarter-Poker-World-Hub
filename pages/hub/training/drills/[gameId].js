@@ -7,6 +7,8 @@
  * #SMARTERDESIGN layout, strict Title Case, zero em/en dashes.
  */
 
+import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
+import { reviewedGameId } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -90,19 +92,51 @@ function buildSeoDescription(game, config) {
   const name = toTitleCase(game.name).replace(/&/g, 'And');
   const format = toTitleCase(config.format || '6-Max Cash').replace(/&/g, 'And');
   const stack = String(config.stackDepth || '100BB');
-  const focus = toTitleCase(game.description || game.focus || 'Practice Solver-Backed Decisions');
-  const raw = `Practice ${name} Free On Smarter.Poker (${format}, ${stack}). ${focus}. Instant Solver Feedback, EV Verdicts, Zero Subscription.`;
-  if (raw.length >= 125 && raw.length <= 156) return raw;
-  if (raw.length > 156) {
-    const cut = raw.slice(0, 155).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '');
-    const withPeriod = `${cut}.`;
-    if (withPeriod.length >= 125 && withPeriod.length <= 156) return withPeriod;
-    return `${raw.slice(0, 155).trim()}.`.slice(0, 156);
+  const focus = toTitleCase(game.description || game.focus || 'Practice Solver-Backed Decisions')
+    .replace(/&/g, 'And')
+    .replace(/[.!?\s]+$/, '');
+
+  const leadWithMeta = `Practice ${name} Free On Smarter.Poker (${format}, ${stack}).`;
+  const leadCompact = `Practice ${name} Free On Smarter.Poker (${stack}).`;
+  const leadMinimal = `Train ${name} Free On Smarter.Poker.`;
+
+  const suffixes = [
+    'Instant Solver Frequencies, EV Verdicts, And Zero Subscriptions Forever.',
+    'Instant Solver Feedback, EV Verdicts, And Zero Monthly Subscriptions.',
+    'Instant Solver Feedback, EV Verdicts, Zero Subscriptions.',
+    'Instant Solver Feedback And EV Verdicts At $0 Forever.',
+    'Instant Solver Grading And EV Verdicts Free Online.',
+    'Instant Solver Feedback And EV Verdicts Free.',
+    'Instant Solver Grading Free In Any Browser.',
+    'Graded With Instant Solver EV Verdicts.',
+    'Free Solver Grading In Any Browser.',
+    'Instant Solver EV Feedback Free.',
+    'Free Solver Feedback Online.',
+    '100% Free Solver Grading.',
+    'Free In Any Browser.',
+    'Free At $0 Forever.',
+    'Play Free Online.',
+    '100% Free.',
+    '',
+  ];
+
+  const bases = [
+    `${leadWithMeta} ${focus}.`,
+    `${leadCompact} ${focus}.`,
+    `${leadMinimal} ${focus}.`,
+    leadWithMeta,
+  ];
+
+  for (const base of bases) {
+    for (const suffix of suffixes) {
+      const candidate = suffix ? `${base} ${suffix}` : base;
+      if (candidate.length >= 125 && candidate.length <= 156) {
+        return candidate;
+      }
+    }
   }
-  const padded = `${raw} Train In Any Desktop Or Mobile Browser At $0 Forever.`;
-  if (padded.length <= 156) return padded;
-  const cut = padded.slice(0, 155).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '');
-  return `${cut}.`;
+
+  return `${leadMinimal} Instant Solver Feedback, Frequency Breakdowns, And EV Verdicts Free Online.`.slice(0, 156);
 }
 
 function buildMasteryBullets(game, config) {
@@ -117,7 +151,7 @@ function buildMasteryBullets(game, config) {
 
   const categoryDetail = {
     MTT: 'Calibrate Chip-EV Versus ICM Payout Pressure, Stack Coverage, And Ante Thresholds Across Every Tournament Stage.',
-    CASH: 'Balance Value Combos, Semi-Bluffs, And Bet Sizing Across Flop, Turn, And River Board Textures.',
+    CASH: 'Balance Value Combos, Semi-Bluffs, And Bet Sizing On Six-Handed Cash Flops With No Rake.',
     SPINS: 'Adapt Aggression, Button Limps, And Short-Stack All-In Thresholds Across Fast Three-Handed And Heads-Up Endgames.',
     PSYCHOLOGY: 'Interrupt Tilt Triggers, Enforce Consistent Decision Timing, And Separate EV Process From Short-Term Variance.',
     ADVANCED: 'Apply Blocker Removal, Minimum Defense Frequency, And Mixed-Strategy Weighting Against Balanced Opponent Ranges.',
@@ -143,7 +177,7 @@ function buildFaqs(game, config) {
     },
     {
       q: `Is The ${name} Poker Training Drill Free To Play Online?`,
-      a: `Yes. You Can Launch ${name} Directly In Any Desktop Or Mobile Browser With Zero Monthly Subscription Required, Alongside 107 Interactive GTO Training Games And Pro Spot Lab.`,
+      a: `Yes. You Can Launch ${name} Directly In Any Desktop Or Mobile Browser With Zero Monthly Subscription Required.`,
     },
     {
       q: `How Should I Review Mistakes After Completing ${name}?`,
@@ -160,11 +194,20 @@ export async function getServerSideProps({ params, res }) {
     return { notFound: true };
   }
 
+  if (!reviewedGameId(game.id)) {
+    return { redirect: { destination: '/hub/training', permanent: false } };
+  }
+
+  // Concept and arithmetic exercises have no solver strategy or effective stack.
+  if (!isFixedFlopGame(game.id)) {
+    return { redirect: { destination: `/hub/training/play/${game.id}`, permanent: false } };
+  }
+
   setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
 
   const config = getGameConfig(game.id);
   const related = getGamesByCategory(game.category)
-    .filter((item) => item.id !== game.id)
+    .filter((item) => item.id !== game.id && reviewedGameId(item.id))
     .slice(0, 6)
     .map((item) => ({
       id: item.id,
@@ -188,7 +231,7 @@ export async function getServerSideProps({ params, res }) {
       config: {
         players: config.players || 6,
         format: config.format || '6-Max Cash',
-        stackDepth: config.stackDepth || '100BB',
+        stackDepth: '80BB',
         gameType: config.gameType || 'cash',
         engine: config.engine || 'PIO',
       },
@@ -512,7 +555,7 @@ export default function DrillBriefingPage({ game, config, related }) {
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
             <li>
               <Link href={`/hub/training?src=drills-${game.id}`} style={{ color: '#38BDF8' }}>
-                Browse All 107 Free GTO Training Games
+                Browse Reviewed Training Games
               </Link>
             </li>
             <li>

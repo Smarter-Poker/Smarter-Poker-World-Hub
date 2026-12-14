@@ -5547,3 +5547,11 @@ body.world-training :where([data-setup-art-launch], [data-level-art-launch]):foc
     outline: 3px solid #8de6ff !important;
     outline-offset: 3px;
 }
+
+/* Delivery notices sit on a dark surface even in the light application theme. */
+body .smarterdesign h2.training-delivery-heading {
+    color: #f2f7ff !important;
+    -webkit-text-fill-color: #f2f7ff !important;
+    background: none !important;
+    text-shadow: none !important;
+}

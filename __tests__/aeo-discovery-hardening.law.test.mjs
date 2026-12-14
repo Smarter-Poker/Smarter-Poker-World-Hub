@@ -287,7 +287,7 @@ test('Law 6: Zero Stale Platform Counts Across Discovery, Corpus, Knowledge Grap
     /mcp_tools:\s*MCP_TOOLS\.length\b/,
     'corpus_inventory.mcp_tools in pages/api/ai/crawler-status.js must equal MCP_TOOLS.length'
   );
-  assert.equal(MCP_TOOLS.length, 70, 'MCP_TOOLS.length must equal 70');
+  assert.equal(MCP_TOOLS.length, 73, 'MCP_TOOLS.length must equal 73');
 });
 
 test('Law 7: 52-Calculator Feature, Schema, OG Preset & ShareBar Completeness Law', async () => {

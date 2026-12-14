@@ -543,8 +543,10 @@ test('Phase 17 full suite: PLO8/Fixed-Limit specialized curriculum, Shared Drill
   assert.ok(godModeSrc.includes('data-drill-missed-spots-now="true"'), 'GodModeArena review screen must render 1-tap Drill My Missed Spots Now CTA');
 
   const udtSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.ok(udtSrc.includes('data-voice-coach-toggle="true"'), 'UniversalDynamicTable must include Voice Coach toggle');
-  assert.ok(udtSrc.includes('data-offline-outbox-status="true"'), 'UniversalDynamicTable must include Offline Queue status badge');
+  const toolbarSrc = read('src/components/training/games/ArenaUtilityToolbar.jsx');
+  assert.ok(udtSrc.includes('ArenaUtilityToolbar'), 'UniversalDynamicTable must wire ArenaUtilityToolbar');
+  assert.ok(toolbarSrc.includes('data-voice-coach-toggle="true"'), 'ArenaUtilityToolbar must include Voice Coach toggle');
+  assert.ok(toolbarSrc.includes('data-offline-outbox-status="true"'), 'ArenaUtilityToolbar must include Offline Queue status badge');
   assert.ok(udtSrc.includes('data-next-hand-prefetched='), 'UniversalDynamicTable Next button must expose data-next-hand-prefetched');
   assert.ok(udtSrc.includes('data-mobile-quick-action-bar="true"'), 'UniversalDynamicTable action bar must expose data-mobile-quick-action-bar');
   assert.ok(udtSrc.includes('data-drill-similar-spot-cta="true"'), 'UniversalDynamicTable must expose 1-tap Drill Similar Spot CTA');
@@ -888,10 +890,10 @@ test('Phase 21 deep forensic root-cause hardening: 9max Launch Contract, Duel To
   const icmPressure = calculateICMPressure(200, [200, 50, 50], [50, 30, 20], 3);
   assert.ok(Number.isFinite(icmPressure.bubbleFactor) && icmPressure.bubbleFactor >= 1.0);
 
-  // 4. trainingPresets: mtt-018 resolves to PLO4, BB heroPosition selects BTN villainPosition, and aliases normalize cleanly
+  // 4. trainingPresets: mtt-018 resolves to NLH, BB heroPosition selects BTN villainPosition, and aliases normalize cleanly
   const { validateTrainingPreset, resolvePresetForGame } = await import('../src/lib/training/trainingPresets.mjs');
   const mtt018Preset = resolvePresetForGame('mtt-018');
-  assert.equal(mtt018Preset.variant, 'plo4', 'mtt-018 must resolve to PLO4 preset');
+  assert.equal(mtt018Preset.variant, 'nlh', 'Button opening math uses NLH');
   const bbHeroPreset = validateTrainingPreset({ variant: 'plo-8', bettingStructure: 'fixed-limit', format: '9-max', heroPosition: 'BB' });
   assert.equal(bbHeroPreset.preset.variant, 'plo8');
   assert.equal(bbHeroPreset.preset.bettingStructure, 'fixed_limit');

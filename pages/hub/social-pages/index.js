@@ -289,7 +289,7 @@ export default function SocialPagesHub({ initialPages = [] }) {
     useTrainingBus('social-pages');
 
     // Persisted filters for tab and typeFilter
-    const { filters, setFilter } = usePersistedFilters('social-pages', {
+    const { filters, setFilter, setFilters } = usePersistedFilters('social-pages', {
         tab: 'discover',
         typeFilter: 'all'
     });
@@ -314,6 +314,20 @@ export default function SocialPagesHub({ initialPages = [] }) {
         if (typeof window !== 'undefined') return localStorage.getItem('sp_cat_filter') || 'all';
         return 'all';
     });
+
+    // When navigating directly to ?tab=following (e.g. from Club Invite "View My Clubs"),
+    // reset stale localStorage typeFilter and categoryFilter so newly followed clubs are visible.
+    const rawQueryTab = Array.isArray(router.query?.tab) ? router.query.tab[0] : router.query?.tab;
+    useEffect(() => {
+        if (!router.isReady) return;
+        if (rawQueryTab === 'following') {
+            setFilters({ tab: 'following', typeFilter: 'all' });
+            setCategoryFilter('all');
+            if (typeof window !== 'undefined') {
+                try { localStorage.setItem('sp_cat_filter', 'all'); } catch { /* ignore */ }
+            }
+        }
+    }, [router.isReady, rawQueryTab, setFilters]);
     // #4: Suggested pages
     const [suggestedPages, setSuggestedPages] = useState([]);
 

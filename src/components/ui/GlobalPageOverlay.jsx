@@ -90,11 +90,20 @@ export default function GlobalPageOverlay() {
    */
   const handleNotifCleared = useCallback(
     (count) => {
-      setNotifClearedCount(count);
+      const normalized = typeof count === 'number' ? Math.max(0, count) : 0;
+      setNotifClearedCount(normalized);
       try {
-        localStorage.setItem('sp-notif-count', String(count));
+        localStorage.setItem('sp-notif-count', String(normalized));
       } catch (_) {
         /* private browsing — ignore */
+      }
+      // Sync UnreadProvider directly on routes without UniversalHeader (e.g. Commander).
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('sp:notif-cleared', { detail: { count: normalized } }));
+        }
+      } catch (_) {
+        /* non-DOM environment */
       }
     },
     [setNotifClearedCount]

@@ -136,9 +136,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState(null);
     const hasCacheRef = useRef(false);
-    const [swipedId, setSwipedId] = useState(null);
-    const [confirmDeleteId, setConfirmDeleteId] = useState(null);
     const [deletingIds, setDeletingIds] = useState(new Set());
+    const deleteTimersRef = useRef(new Map());
     const processingReadIds = useRef(new Set());
     const failedReadIds = useRef(new Set());
     const touchStartRef = useRef({ x: 0, y: 0, id: null });
@@ -234,16 +233,25 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     useEffect(() => () => clearLongPressTimer(), [clearLongPressTimer]);
 
+    // Auto-dismiss Undo bar after 8s so it does not linger across a session
+    useEffect(() => {
+        if (!undoMute) return;
+        const timer = setTimeout(() => setUndoMute(null), 8000);
+        return () => clearTimeout(timer);
+    }, [undoMute]);
+
     useEffect(() => {
         if (!actionSheetNotif && !showMutedManager) return;
         const onKeyDown = (e) => {
             if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
                 setActionSheetNotif(null);
                 setShowMutedManager(false);
             }
         };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
     }, [actionSheetNotif, showMutedManager]);
 
     const openActionSheet = useCallback((notif) => {
@@ -352,6 +360,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
         try {
             const token = await getAccessToken();
+            if (!token) {
+                if (current()) setLoading(false);
+                return;
+            }
 
             // ── Single unified API call: social + poker + actor profiles server-side ──
             const res = await fetch('/api/notifications/feed?limit=60&bust=1' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), {
@@ -414,79 +426,139 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // ── Delete notification ──────────────────────────────────────
     const handleDelete = useCallback(async (notifId, e) => {
         if (e) { e.stopPropagation(); e.preventDefault(); }
-        // [Audit#5] Skip synthetic poker-prefixed IDs — they have no DB row
+        const actor = getAuthUser()?.id || user?.id;
+        // [Audit#5] Synthetic poker-prefixed rows live in shared page_notifications and
+        // cannot be deleted per user — mark them read instead of dropping them ephemerally.
         const isPokerNotif = typeof notifId === 'string' && notifId.startsWith('poker-');
-        setConfirmDeleteId(null);
-        setSwipedId(null);
-        // [AUDIT-PASS1] FIX: Read wasUnread from the setState updater to get the CURRENT
-        // snapshot, not from the closure (which is stale due to useCallback([])).
-        let wasUnread = false;
-        let snapshot;
-        setNotifications(prev => {
-            snapshot = prev;
-            wasUnread = prev.some(n => n.id === notifId && !n.read);
-            return prev;
-        });
-        // Defer badge + broadcast work to after React flushes the setState above
-        // so wasUnread has the correct value from the updater.
-        // Using queueMicrotask ensures the setState updater has executed.
-        await new Promise(resolve => queueMicrotask(resolve));
+        const wasUnread = notificationsRef.current.some(n => n.id === notifId && !n.read);
+
+        if (isPokerNotif) {
+            try {
+                const token = await getAccessToken();
+                if (!token) {
+                    if (mounted.current) toast.error('Sign In Again To Dismiss This Notification.');
+                    return;
+                }
+                await persistNotificationReads([notifId], token);
+                if (!mounted.current) return;
+                const next = notificationsRef.current.filter(n => n.id !== notifId);
+                notificationsRef.current = next;
+                setNotifications(next);
+                try {
+                    if (actor) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
+                } catch (_) { /* storage unavailable */ }
+                if (wasUnread && typeof setLiveNotificationCount === 'function') {
+                    setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
+                }
+                const fresh = await refreshNotifications({ force: true, invalidate: true });
+                if (fresh && typeof fresh.notificationCount === 'number') {
+                    publishCount(fresh.notificationCount);
+                    try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin); } catch (_) {}
+                }
+            } catch (err) {
+                console.warn('[Delete Notif] Could not dismiss page notification:', err?.message || err);
+                if (mounted.current) toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+            }
+            return;
+        }
 
         // If deleting an unread notification, decrement header badge immediately
         if (wasUnread) {
-            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1 }, 'NotificationsPage');
+            if (typeof setLiveNotificationCount === 'function') {
+                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
+            }
+            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
             let newCount = 0;
-            try { 
+            try {
                 newCount = Math.max(0, parseInt(localStorage.getItem('sp-notif-count') || '0', 10) - 1);
-                localStorage.setItem('sp-notif-count', String(newCount)); 
+                localStorage.setItem('sp-notif-count', String(newCount));
             } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
             try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: newCount }, window.location.origin); } catch (_) {}
             publishCount(newCount);
         }
 
-        // Optimistic removal with fade
+        // Optimistic removal with cancellable fade timer (cancelled if server refuses)
         setDeletingIds(prev => new Set([...prev, notifId]));
-        setTimeout(() => {
-            setNotifications(prev => prev.filter(n => n.id !== notifId));
+        const existingTimer = deleteTimersRef.current.get(notifId);
+        if (existingTimer) clearTimeout(existingTimer);
+        const fadeTimer = setTimeout(() => {
+            deleteTimersRef.current.delete(notifId);
+            if (!mounted.current) return;
+            const next = notificationsRef.current.filter(n => n.id !== notifId);
+            notificationsRef.current = next;
+            setNotifications(next);
             setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-            // [Audit#4] Sync localStorage cache on delete so deleted items don't reappear
+            // [Audit#4] Sync localStorage cache with full version/user/timestamp metadata
             try {
-                const cached = localStorage.getItem('sp-notif-cache');
-                if (cached) {
-                    const parsed = JSON.parse(cached).filter(n => n.id !== notifId);
-                    localStorage.setItem('sp-notif-cache', JSON.stringify(parsed));
-                }
+                if (actor) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
             } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
         }, 300);
+        deleteTimersRef.current.set(notifId, fadeTimer);
+
         // [Audit#11] Broadcast delete to other tabs so they remove it too
-        broadcastSync('smarter_poker_notif_sync', { action: 'delete', id: notifId, tabId: BROADCAST_TAB_ID });
-        if (isPokerNotif) return; // [Audit#5] Don't hit API for synthetic IDs
+        broadcastSync('smarter_poker_notif_sync', { action: 'delete', id: notifId, tabId: BROADCAST_TAB_ID, userId: actor });
         try {
-            // [Audit#1] getAccessToken() is async — was missing await
+            // [Audit#1] getAccessToken() is async — await and refuse null tokens
             const token = await getAccessToken();
+            if (!token) throw new Error('Missing auth token');
             const resp = await fetch('/api/notifications/delete', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-                body: JSON.stringify({ id: notifId })
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ id: notifId }),
             });
-            // [Audit#2] Re-fetch on API failure instead of manual rollback
-            if (!resp.ok && mounted.current) {
-                console.warn('[Delete Notif] API error, syncing state from server');
-                fetchNotifications();
-                setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-                // [Pass4-Fix] Trigger header re-fetch to restore badge count we decremented
-                if (wasUnread) {
-                    broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });
+            const data = await resp.json().catch(() => null);
+            const deleteRefused = !resp.ok || data?.success === false || (typeof data?.deleted === 'number' && data.deleted === 0);
+            // [Audit#2] Cancel pending fade timer, restore list, and refresh badge on refusal
+            if (deleteRefused) {
+                const pendingTimer = deleteTimersRef.current.get(notifId);
+                if (pendingTimer) {
+                    clearTimeout(pendingTimer);
+                    deleteTimersRef.current.delete(notifId);
                 }
+                if (mounted.current) {
+                    console.warn('[Delete Notif] API refused deletion, syncing state from server');
+                    toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+                    setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
+                    fetchNotifications();
+                }
+                const fresh = await refreshNotifications({ force: true, invalidate: true });
+                if (fresh && typeof fresh.notificationCount === 'number') {
+                    if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                    publishCount(fresh.notificationCount);
+                }
+                if (wasUnread) {
+                    broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
+                }
+                return;
             }
-        } catch (err) { console.warn('[App] Handled exception:', err?.message || err);
-            // [Pass4-Fix] Trigger header re-fetch to restore badge count we decremented
+            const fresh = await refreshNotifications({ force: true, invalidate: true });
+            if (fresh && typeof fresh.notificationCount === 'number') {
+                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                publishCount(fresh.notificationCount);
+                try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin); } catch (_) {}
+            }
+        } catch (err) {
+            console.warn('[App] Handled exception:', err?.message || err);
+            const pendingTimer = deleteTimersRef.current.get(notifId);
+            if (pendingTimer) {
+                clearTimeout(pendingTimer);
+                deleteTimersRef.current.delete(notifId);
+            }
+            if (mounted.current) {
+                toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+                setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
+                fetchNotifications();
+            }
+            const fresh = await refreshNotifications({ force: true, invalidate: true });
+            if (fresh && typeof fresh.notificationCount === 'number') {
+                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                publishCount(fresh.notificationCount);
+            }
             if (wasUnread) {
-                broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID });
+                broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
             }
-            fetchNotifications();
         }
-    }, [fetchNotifications]);
+    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id]);
 
     // 🛡️ INSTANT UI: Hydrate from localStorage AFTER mount (prevents SSR mismatch)
     // [Audit#20] Added 5-minute TTL — discard stale cache to prevent old data flashing
@@ -513,7 +585,12 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const mounted = useRef(true);
     useEffect(() => {
         mounted.current = true;
-        return () => { mounted.current = false; feedRequestSequence.current++; };
+        return () => {
+            mounted.current = false;
+            feedRequestSequence.current++;
+            for (const t of deleteTimersRef.current.values()) clearTimeout(t);
+            deleteTimersRef.current.clear();
+        };
     }, []);
 
     useTrainingBus('notifications');
@@ -587,13 +664,11 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 // [Audit#3] Subscribe to DELETE events so other-device deletes sync to this tab
                 .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
                     if (payload.old?.id && mounted.current) {
-                        setNotifications(prev => prev.filter(n => n.id !== payload.old.id));
+                        const next = notificationsRef.current.filter(n => n.id !== payload.old.id);
+                        notificationsRef.current = next;
+                        setNotifications(next);
                         try {
-                            const cached = localStorage.getItem('sp-notif-cache');
-                            if (cached) {
-                                const parsed = JSON.parse(cached).filter(n => n.id !== payload.old.id);
-                                localStorage.setItem('sp-notif-cache', JSON.stringify(parsed));
-                            }
+                            localStorage.setItem('sp-notif-cache', notificationCache(next, user.id));
                         } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
                     }
                 })
@@ -642,8 +717,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         if (!ids.length) return !requested.some(id => notificationsRef.current.some(n => n.id === id && !n.read));
         ids.forEach(id => { processingReadIds.current.add(id); failedReadIds.current.delete(id); });
         try {
+            const token = await getAccessToken();
+            if (!token) throw new Error('Read Status Could Not Be Saved');
             let savedIds, failure;
-            try { savedIds = await persistNotificationReads(ids, await getAccessToken()); }
+            try { savedIds = await persistNotificationReads(ids, token); }
             catch (error) { savedIds = error.savedIds || []; failure = error; }
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             if (failure) ids.filter(id => !savedIds.includes(id)).forEach(id => failedReadIds.current.add(id));
@@ -660,7 +737,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             if (typeof setLiveNotificationCount === 'function') {
                 setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - savedIds.length));
             }
-            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: savedIds.length }, 'NotificationsPage');
+            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: savedIds.length, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
             busEmit.dataMutated('notifications');
             broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
@@ -703,7 +780,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         const actor = getAuthUser()?.id;
         if (!actor || actor !== user?.id || document.visibilityState === 'hidden') return false;
         try {
-            await persistMarkAllNotificationsRead(await getAccessToken());
+            const token = await getAccessToken();
+            if (!token) throw new Error('Read Status Could Not Be Saved');
+            await persistMarkAllNotificationsRead(token);
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             feedRequestSequence.current++;
             paginationRef.current.loading = false;
@@ -768,45 +847,42 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             }
 
             if (requestId) {
-                // EAGER STATE SYNCHRONIZATION
-                if (mounted.current) {
-                    setNotifications(prev => {
-                        const next = prev.map(n =>
-                            n.id === notification.id
-                                ? { ...n, message: 'Is Now Your Friend!', type: 'friend_accepted', handled: true, read: true }
-                                : n
-                        );
-                        try { localStorage.setItem('sp-notif-cache', JSON.stringify(next.slice(0, 30))); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-                        return next;
-                    });
-                    toast.success('Friend request accepted!');
+                const token = await getAccessToken();
+                // ACCEPT THROUGH THE DEFINER DOOR (2026-11-26). `friendships`
+                // has no UPDATE grant for authenticated. Verify { error } before
+                // showing success so a failed RPC never lies to the player.
+                const accepted = await supabase.rpc('accept_friendship', { p_friendship_id: requestId });
+                if (accepted?.error || accepted?.data?.success === false) {
+                    console.warn('[notifications] Friend accept refused:', accepted?.error?.message || accepted?.data?.error);
+                    if (mounted.current) toast.error('Failed to accept friend request. Try again.');
+                    fetchNotifications();
+                    return;
                 }
 
-                // ACCEPT THROUGH THE DEFINER DOOR (2026-11-26). `friendships`
-                // has no UPDATE grant for authenticated, so the direct update
-                // and the accepted reverse upsert were both refused (42501 /
-                // RLS) while the card said the friend was added. A Supabase
-                // refusal resolves with { error } rather than rejecting, so the
-                // old .catch never saw it. accept_friendship checks that the
-                // caller is the recipient; reads are two-direction, so no
-                // reverse row is written.
-                Promise.all([
-                    supabase.rpc('accept_friendship', { p_friendship_id: requestId }),
-                    supabase.from('notifications').update({ read: true, is_read: true }).eq('id', notification.id)
-                ]).then(([accepted]) => {
-                    if (accepted?.error || accepted?.data?.success === false) {
-                        console.warn('[notifications] Friend accept refused:', accepted?.error?.message || accepted?.data?.error);
-                        if (mounted.current) toast.error('Failed to accept friend request. Try again.');
-                        fetchNotifications();
-                    }
-                }).catch(e => {
-                    console.warn('Exception:', e);
-                    fetchNotifications();
-                });
+                if (token) {
+                    try { await persistNotificationReads([notification.id], token); } catch (_) { /* best-effort read receipt */ }
+                }
+                if (mounted.current) {
+                    const next = notificationsRef.current.map(n =>
+                        n.id === notification.id
+                            ? { ...n, message: 'Is Now Your Friend!', type: 'friend_accepted', handled: true, read: true, is_read: true }
+                            : n
+                    );
+                    notificationsRef.current = next;
+                    setNotifications(next);
+                    try { localStorage.setItem('sp-notif-cache', notificationCache(next, user.id)); } catch (_) { /* storage unavailable */ }
+                    toast.success('Friend request accepted!');
+                }
+                const fresh = await refreshNotifications({ force: true, invalidate: true });
+                if (fresh && typeof fresh.notificationCount === 'number') {
+                    if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                    publishCount(fresh.notificationCount);
+                }
 
                 // Sync friends page cross-tab + EventBus
                 busEmit.dataMutated('friends');
                 broadcastSync('smarter_poker_friends_sync', 'refresh');
+                broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, instanceId, userId: user.id });
             } else {
                 console.warn('Could not find friendship to accept');
                 toast.error('Could not find friend request.');
@@ -831,37 +907,43 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         }
 
         try {
-            // EAGER STATE SYNCHRONIZATION
-            if (mounted.current) {
-                setNotifications(prev => {
-                    const next = prev.map(n =>
-                        n.id === notification.id
-                            ? { ...n, message: 'Is Now Following You', type: 'new_follow', handled: true, read: true }
-                            : n
-                    );
-                    try { localStorage.setItem('sp-notif-cache', JSON.stringify(next.slice(0, 30))); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-                    return next;
-                });
-                toast.success('Request declined - they now follow you.');
-            }
-
-            // Fire-and-forget DB updates with fetch-on-failure
-            const p1 = friendshipId
+            const deleteQuery = friendshipId
                 ? supabase.from('friendships').delete().eq('id', friendshipId)
                 : supabase.from('friendships').delete().eq('user_id', requesterId).eq('friend_id', user.id).eq('status', 'pending');
-            
-            Promise.all([
-                p1,
-                supabase.from('social_follows').upsert({ follower_id: requesterId, following_id: user.id }, { onConflict: 'follower_id,following_id' }),
-                supabase.from('notifications').update({ read: true, is_read: true }).eq('id', notification.id)
-            ]).catch(e => {
-                console.warn('Exception:', e);
+            const { error: deleteErr } = await deleteQuery;
+            if (deleteErr) {
+                console.warn('[notifications] Friend decline failed:', deleteErr.message);
+                if (mounted.current) toast.error('Failed to decline request. Try again.');
                 fetchNotifications();
-            });
+                return;
+            }
+
+            const token = await getAccessToken();
+            if (token) {
+                try { await persistNotificationReads([notification.id], token); } catch (_) { /* best-effort read receipt */ }
+            }
+
+            if (mounted.current) {
+                const next = notificationsRef.current.map(n =>
+                    n.id === notification.id
+                        ? { ...n, message: 'Friend Request Declined', handled: true, read: true, is_read: true }
+                        : n
+                );
+                notificationsRef.current = next;
+                setNotifications(next);
+                try { localStorage.setItem('sp-notif-cache', notificationCache(next, user.id)); } catch (_) { /* storage unavailable */ }
+                toast.success('Friend request declined.');
+            }
+            const fresh = await refreshNotifications({ force: true, invalidate: true });
+            if (fresh && typeof fresh.notificationCount === 'number') {
+                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+                publishCount(fresh.notificationCount);
+            }
 
             // Sync friends page cross-tab + EventBus
             busEmit.dataMutated('friends');
             broadcastSync('smarter_poker_friends_sync', 'refresh');
+            broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, instanceId, userId: user.id });
         } catch (err) {
             console.warn('Error declining friend request:', err);
             toast.error('Failed to decline request. Try again.');
@@ -983,6 +1065,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                         })()}
                         {Math.max(unreadCount, liveNotificationCount || 0) > 0 && (
                             <button
+                                type="button"
                                 onClick={async () => {
                                     const saved = await markAllAsRead();
                                     if (saved) toast.success('All Notifications Marked As Read');
@@ -1054,11 +1137,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     </div>
                 )}
 
-                {/* Notifications List — [Audit#17] tap anywhere to dismiss open swipes */}
+                {/* Notifications List */}
                 <div
                     className="notifications-list"
                     style={{ maxWidth: 680, margin: '0 auto' }}
-                    onClick={() => { if (swipedId) setSwipedId(null); }}
                 >
                     {notifications.length === 0 ? (
                         <div style={{ padding: 40, textAlign: 'center' }}>
@@ -1177,8 +1259,6 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                 }
                                 // [Audit#18] Mark as read on click-through
                                 if (!n.read) markAsRead(n.id);
-                                // [Audit#17] Dismiss any open swipe
-                                setSwipedId(null);
 
                                 const navigate = (path) => {
                                     if (!path) return;
@@ -1288,9 +1368,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                 (n.type && (n.type.startsWith('live') || n.type.startsWith('home_') || n.type === 'member_joined'))
                             );
 
-                            const isSwiped = swipedId === n.id;
                             const isDeleting = deletingIds.has(n.id);
-                            const isConfirming = confirmDeleteId === n.id;
 
                             return (
                                 <div
@@ -1308,7 +1386,15 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                 >
                                     {/* Main notification row */}
                                     <div
+                                        role={isClickable ? 'button' : undefined}
+                                        tabIndex={isClickable ? 0 : undefined}
                                         onClick={handleClick}
+                                        onKeyDown={isClickable ? (e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                e.preventDefault();
+                                                handleClick();
+                                            }
+                                        } : undefined}
                                         onTouchStart={(e) => startLongPress(n, e)}
                                         onTouchMove={moveLongPress}
                                         onTouchEnd={clearLongPressTimer}
@@ -1478,9 +1564,11 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 <MoreHorizontal size={18} color={C.textSec} />
                                             </button>
                                             <button
-                                                onClick={(e) => { 
-                                                    e.stopPropagation(); 
-                                                    handleDelete(n.id, e); 
+                                                type="button"
+                                                aria-label="Delete Notification"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleDelete(n.id, e);
                                                 }}
                                                 style={{
                                                     background: 'none', border: 'none', cursor: 'pointer',

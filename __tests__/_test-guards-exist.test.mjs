@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import './commander-league-display.test.mjs';
+import './commander-league-player-hardening.test.mjs';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
@@ -39,6 +41,7 @@ import './video-library-help-steps.test.mjs';
 import './auth-network-deadline.test.mjs';
 import './notification-feed-recovery.test.mjs';
 import './union-leave-read-errors.test.mjs';
+import './union-wallet-exact-cents-and-duplicate.test.mjs';
 import './delete-account-closes-the-account.test.mjs';
 import './poker-arena-is-always-first.law.test.mjs';
 import './world-hub-cards-are-never-hidden.law.test.mjs';
@@ -108,6 +111,7 @@ import './pnm-phase15-us-coverage-all-details.law.test.mjs';
 import './pnm-phase16-complete-platform.law.test.mjs';
 import './pnm-phase17-forensic-hardening.law.test.mjs';
 import './pnm-phase18-complete-platform.law.test.mjs';
+import './pnm-phase19-deep-forensic-hardening.law.test.mjs';
 import './us-poker-directory-completeness.test.mjs';
 import './phase10-us-directory-batching-scrapers-completeness.test.mjs';
 import './phase11-enrichment-propagation-and-calendar-details.test.mjs';
@@ -206,6 +210,7 @@ import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
 import './phase7-polling-and-cdn-egress.test.mjs';
 import './phase8-root-cache-and-select-slim.test.mjs';
 import './phase12-edge-cache-select-slim-polling.test.mjs';
+import './phase15-egress-cdn-select-and-polling.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -1087,6 +1092,7 @@ import './digest-shows-the-fix.test.mjs';
 import './digest-commander-failed-saves.test.mjs';
 import './digest-commander-room-health.test.mjs';
 import './commander-email-relay.test.mjs';
+import './commander-sms-relay.test.mjs';
 import './commander-billing.test.mjs';
 import './live-floor-never-shows-stale-play.test.mjs';
 import './player-hub-signed-out-no-waitlist-call.test.mjs';
@@ -1589,12 +1595,19 @@ import './world-hub-phase18-us-tournaments-tours-series.law.test.mjs';
 import './world-hub-phase19-complete-us-series-tours.law.test.mjs';
 import './world-hub-phase20-homepage-pagerank-and-ai-manifests.law.test.mjs';
 import './world-hub-phase21-forensic-hardening-and-wiring.law.test.mjs';
+import './world-hub-phase22-md-mcp-cities-ics-embeds.law.test.mjs';
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
 import './academy-seo-quick-check-and-digest.test.mjs';
 // 2026-12-11 (Academy Tier 3 Lane C): guest Lesson 1 carryover, World Hub resume bar, fast-track offer, GTO training bridge, and anonymized coaching hand replayer.
 import './academy-tier3-growth-and-coaching.test.mjs';
+// 2026-12-12: World Hub allows Web Serial and USB only on /commander proxy routes.
+import './commander-web-serial-policy.test.mjs';
+// 2026-12-12: World Hub proxies /zxing/:path* to Club Commander so iPad ID PDF417 WASM never 404s.
+import './commander-zxing-proxy.test.mjs';
+// 2026-12-13: Club Commander member invite claim, club auto-connect, and post-auth profile photo redirect.
+import './commander-member-invite.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
@@ -1623,10 +1636,22 @@ test('every guard in __tests__ is reachable by CI', () => {
 import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
-import './independent-security-review.test.mjs';
+import './agents-merge-their-own-work.law.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
 // Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
 import './wave3-routes-proxy-webhooks-redaction.test.mjs';
+// Poker Near Me Phase 20: countsOnly projection, int4 clamping, shareable My Plan + conflict detection, calendar ARIA grid, Schedule TBA, and E2E/budget gates.
+import './pnm-phase20-perf-ux-hardening.law.test.mjs';
+// Poker Near Me Phase 21: 18 forensic root-cause fixes (webcal state abbr, ?plan= decode, time parser, ARIA grid hierarchy, tours reset, compare Null Island, API cache keys/clamping/route_id/total).
+import './pnm-phase21-forensic-hardening.law.test.mjs';
+// 2026-12-13: Supabase Postgrest builders implement PromiseLike (.then only, no .catch/.finally).
+import './no-supabase-builder-catch.law.test.mjs';
+// 2026-12-13: Vendored MemberDetailPanel PIN override, role parity, and 5xx/429 PIN preservation.
+import './commander-member-detail-panel-hardening.test.mjs';
+// 2026-12-13: World Hub <-> Club Commander shared sp_theme cookie, CSP-hashed theme bootstrap, and 44px Appearance drawer toggle.
+import './world-hub-theme-sync.law.test.mjs';
+// 2026-12-13: Real-time social live cash & tournament poker tables with black-rail felt, avatars, and chip stacks.
+import './social-live-tables-tournaments.law.test.mjs';
 // 2026-12-12 (Trivia Wave J 24-Hour Forensic Bug Hunt & Hardening): Postgrest thenable safety, 8 live SQL RPCs, OBS isolation, guest handoff, offline runner, unified SRS & PvP rematch.
 import './trivia-master-wave-j-forensic-hardening-20261212.test.mjs';
 import './trivia-master-wave-k-laws-20261212.test.mjs';

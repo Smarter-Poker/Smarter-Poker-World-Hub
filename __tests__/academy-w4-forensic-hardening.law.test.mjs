@@ -37,6 +37,7 @@ import {
 import { sentenceTimeline } from '../src/lib/academy/readAlong.mjs';
 import {
   READER_SHORTCUT_EVENTS,
+  hasOpenModalDialog,
   resolveReaderShortcut,
 } from '../src/lib/academy/readerShortcuts.mjs';
 import { VOICE } from '../src/lib/academy/narrationScript.mjs';
@@ -359,4 +360,120 @@ test('TODO #3 Law: desktop reader R shortcut replays narration from 0s and respe
   const voiceBar = read('src/components/training/academy/LessonVoiceBar.jsx');
   assert.match(voiceBar, /sp-academy-shortcut-replay/);
   assert.match(voiceBar, /audio\.currentTime = 0/);
+});
+
+// ─── Bug #8: Visible Modal Dialog Detection (UniversalHeader Command Menu) ──
+
+test('Bug #8 Law: hasOpenModalDialog ignores hidden/off-screen dialogs and all Academy keyboard handlers use it', () => {
+  const makeNode = ({
+    hidden = false,
+    inert = false,
+    ariaHidden = null,
+    display = 'flex',
+    visibility = 'visible',
+    opacity = '1',
+    pointerEvents = 'auto',
+    rect = { left: 0, top: 0, right: 400, bottom: 800, width: 400, height: 800 },
+  } = {}) => ({
+    hidden,
+    inert,
+    getAttribute(attr) {
+      if (attr === 'aria-hidden') return ariaHidden;
+      if (attr === 'inert') return inert ? '' : null;
+      return null;
+    },
+    getBoundingClientRect() {
+      return rect;
+    },
+    _cs: { display, visibility, opacity, pointerEvents },
+  });
+
+  const makeWin = (innerWidth = 1280, innerHeight = 800) => ({
+    innerWidth,
+    innerHeight,
+    getComputedStyle(el) {
+      return el._cs;
+    },
+  });
+
+  const makeDoc = (nodes) => ({
+    querySelectorAll() {
+      return nodes;
+    },
+  });
+
+  // Closed UniversalHeader command menu (#sp-world-command-menu-global)
+  const closedGlobalMenu = makeNode({
+    visibility: 'hidden',
+    rect: { left: -400, top: 0, right: 0, bottom: 800, width: 400, height: 800 },
+  });
+  assert.equal(hasOpenModalDialog(makeDoc([closedGlobalMenu]), makeWin()), false);
+
+  // Off-screen drawer even without visibility: hidden
+  const offscreenDrawer = makeNode({
+    visibility: 'visible',
+    rect: { left: -400, top: 0, right: 0, bottom: 800, width: 400, height: 800 },
+  });
+  assert.equal(hasOpenModalDialog(makeDoc([offscreenDrawer]), makeWin()), false);
+
+  // Hidden by display: none, aria-hidden, hidden attr, inert, or zero size
+  assert.equal(hasOpenModalDialog(makeDoc([makeNode({ display: 'none' })]), makeWin()), false);
+  assert.equal(hasOpenModalDialog(makeDoc([makeNode({ ariaHidden: 'true' })]), makeWin()), false);
+  assert.equal(hasOpenModalDialog(makeDoc([makeNode({ hidden: true })]), makeWin()), false);
+  assert.equal(hasOpenModalDialog(makeDoc([makeNode({ inert: true })]), makeWin()), false);
+  assert.equal(
+    hasOpenModalDialog(
+      makeDoc([makeNode({ rect: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } })]),
+      makeWin()
+    ),
+    false
+  );
+
+  // Truly open visible modal dialog returns true (even alongside closedGlobalMenu)
+  const openModal = makeNode({ visibility: 'visible', display: 'flex' });
+  assert.equal(hasOpenModalDialog(makeDoc([closedGlobalMenu, openModal]), makeWin()), true);
+  assert.equal(hasOpenModalDialog(null, makeWin()), false);
+
+  // Every Academy component/page file must NEVER use raw document.querySelector('[role="dialog"]...')
+  const walkAcademyFiles = (dir) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    assert.ok(entries.length > 0, `expected non-empty directory ${dir}`);
+    const out = [];
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkAcademyFiles(full));
+      else if (/\.(?:js|jsx|ts|tsx|mjs)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+
+  const scannedFiles = [
+    ...walkAcademyFiles(path.join(ROOT, 'src/components/training/academy')),
+    ...walkAcademyFiles(path.join(ROOT, 'pages/hub/poker-academy')),
+    ...walkAcademyFiles(path.join(ROOT, 'pages/hub/training/academy')),
+  ];
+  assert.ok(scannedFiles.length >= 40, `expected >= 40 Academy files scanned, got ${scannedFiles.length}`);
+
+  const rawDialogQueryRe = /document\.querySelector\([^)]*role=["']dialog["']/;
+  for (const full of scannedFiles) {
+    const src = fs.readFileSync(full, 'utf8');
+    const rel = path.relative(ROOT, full);
+    assert.doesNotMatch(
+      src,
+      rawDialogQueryRe,
+      `${rel} must use hasOpenModalDialog() instead of raw document.querySelector('[role="dialog"]...')`
+    );
+  }
+
+  // Confirm all 6 fixed surfaces explicitly call hasOpenModalDialog()
+  for (const rel of [
+    'src/components/training/academy/LessonCanvas.jsx',
+    'src/components/training/academy/MistakeVaultWarmup.jsx',
+    'pages/hub/poker-academy/lingo.js',
+    'src/components/training/academy/labs/FeltLabPracticeTable.jsx',
+    'src/components/training/academy/labs/PositionRadarLab.jsx',
+    'src/components/training/academy/labs/TableFlowSimulatorLab.jsx',
+  ]) {
+    assert.match(read(rel), /hasOpenModalDialog\(/, `${rel} must call hasOpenModalDialog()`);
+  }
 });

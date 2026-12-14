@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import SPImage from '../../common/SPImage';
+import { resolveAvatarDisplay } from '../../../lib/resolveAvatarDisplay';
 
 const ACTION_COLORS = {
   fold: 'bg-gray-500',
@@ -139,13 +140,7 @@ export default function PlayerSeat({
                 : 'border-gray-600'
           } ${dimmed ? 'opacity-40 grayscale' : ''}`}
         >
-          {avatarUrl ? (
-            <SPImage src={avatarUrl} alt={name} fill style={{ objectFit: 'cover' }} />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-gray-600 to-gray-800 flex items-center justify-center text-white font-bold text-lg sm:text-xl">
-              {name.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <SPImage src={resolveAvatarDisplay(avatarUrl, name)} alt={name || 'Player'} fill style={{ objectFit: 'cover' }} />
         </div>
 
         {/* Position badges */}

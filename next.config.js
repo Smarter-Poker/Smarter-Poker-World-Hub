@@ -575,6 +575,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
     '!images/**/*',
     '!avatars/**/*',
     '!videos/**/*',
+    '!audio/**/*',
     '!cards/**/*',
     '!hub/club-arena/**/*',
     '!gto-panels/**/*',
@@ -1060,14 +1061,18 @@ const nextConfig = {
     // Connections: Supabase, Giphy, LiveKit, platform subdomains, PostHog,
     // Meta/Reddit pixels, HIBP k-anonymity password breach check on /auth/signup
     // (api.pwnedpasswords.com), Esri ArcGIS venue map basemap tiles
-    // (server.arcgisonline.com), and Club Arena table blob:/data: fetches.
+    // (server.arcgisonline.com), Club Commander Desktop's origin-locked local
+    // companion print bridge (strictly IPv4 loopback http://127.0.0.1:18100,
+    // single fixed port, no bare http: or LAN CIDR), and Club Arena table
+    // blob:/data: fetches.
     const connectSrcDirective =
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com data: blob:";
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com https://api.pwnedpasswords.com https://server.arcgisonline.com http://127.0.0.1:18100 data: blob:";
     const mediaSrcDirective = (() => {
       const cdnOrigin = getStorageCdnOrigin();
-      return cdnOrigin
+      const base = cdnOrigin
         ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
         : "media-src 'self' blob: data: https://*.supabase.co";
+      return `${base} https://commander.smarter.poker`;
     })();
     const workerSrcDirective = "worker-src 'self' blob:";
     // Frames: self + YouTube embeds + Meta Pixel hidden POST-fallback iframe
@@ -1478,6 +1483,58 @@ const nextConfig = {
           { key: 'Access-Control-Allow-Origin', value: 'https://smarter.poker' },
         ],
       },
+      // Club Commander routes rewritten onto smarter.poker/commander/* require
+      // Web Serial and WebUSB for front-desk hardware ID scanners (E-Seek M280v2,
+      // TokenWorks, USB-COM readers) and payment hardware. Keep usb=() / serial=()
+      // disabled on all other World Hub routes.
+      {
+        source: '/commander',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: [
+              'geolocation=(self)',
+              'microphone=(self)',
+              'camera=(self)',
+              'display-capture=(self)',
+              'payment=(self)',
+              'usb=(self)',
+              'serial=(self)',
+              'midi=()',
+              'magnetometer=()',
+              'gyroscope=()',
+              'accelerometer=()',
+              'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+            ].join(', '),
+          },
+        ],
+      },
+      {
+        source: '/commander/:path*',
+        headers: [
+          {
+            key: 'Permissions-Policy',
+            value: [
+              'geolocation=(self)',
+              'microphone=(self)',
+              'camera=(self)',
+              'display-capture=(self)',
+              'payment=(self)',
+              'usb=(self)',
+              'serial=(self)',
+              'midi=()',
+              'magnetometer=()',
+              'gyroscope=()',
+              'accelerometer=()',
+              'autoplay=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'fullscreen=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+              'picture-in-picture=(self "https://www.youtube-nocookie.com" "https://www.youtube.com")',
+            ].join(', '),
+          },
+        ],
+      },
       // ─── CLUB ARENA CACHE POLICY (perf pass 2026-08-22) ─────────────────────
       //
       // ⚠ READ BEFORE EDITING ANYTHING BELOW: for `/hub/**`, THESE RULES DO
@@ -1621,6 +1678,55 @@ const nextConfig = {
           },
         ],
       },
+      // Club Commander member invite links carry private tokens and must never be indexed.
+      {
+        source: '/club-invite/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      // Club Commander member pass tokens, QR registration pre-fill links,
+      // counter iPad companion displays, and Apple/Google Wallet pass endpoints
+      // carry private member/venue context and must never be indexed.
+      {
+        source: '/commander/pass/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      {
+        source: '/commander/prefill',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      {
+        source: '/commander/desk-display',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
+      {
+        source: '/api/commander/public/member-pass-wallet',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
       // [AEO Phases 35 & 48] Explicit AI Snippet & Content-Negotiation Headers
       // Guarantees max-snippet:-1, max-image-preview:large, max-video-preview:-1
       // and Vary: Accept across all public AEO content and Markdown endpoints.
@@ -1739,7 +1845,9 @@ const nextConfig = {
         '/hub/training/custom-solve',
         '/hub/training/daily-challenge',
         '/hub/training/gto-preloader',
+        '/hub/training/gto-vs-exploitative',
         '/hub/training/drills/:gameId',
+        '/hub/personal-assistant/leaks',
       ].map((source) => ({
         source,
         headers: [
@@ -2193,6 +2301,37 @@ const nextConfig = {
         destination: '/hub/poker-academy/lingo',
         permanent: true,
       },
+      // Phase 22 high-intent 2027 series & tournament vanity shortcuts
+      {
+        source: '/2027-poker-series',
+        destination: '/poker-series/2027',
+        permanent: true,
+      },
+      {
+        source: '/wsop-2027',
+        destination: '/poker-series/2027/wsop-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/wpt-2027',
+        destination: '/poker-series/2027/wpt-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/rungood-2027',
+        destination: '/poker-series/2027/rungood-poker-series-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/mspt-2027',
+        destination: '/poker-series/2027/mspt-2027-schedule',
+        permanent: true,
+      },
+      {
+        source: '/tournaments',
+        destination: '/daily-tournaments',
+        permanent: true,
+      },
       {
         source: '/poker-dictionary',
         destination: '/hub/poker-academy/lingo',
@@ -2470,7 +2609,7 @@ const nextConfig = {
     const rewritesConfig = {
       // Club Arena (rewritten 2026-09-03). The Vite SPA no longer lives in this
       // repo's public/ tree. It is published by its own repo to a static
-      // origin (Caddy on estate-ci-1, ca-static.smarter.poker), and this ONE
+      // origin (Caddy on ca-static-origin-cpx11, 5.161.121.210, ca-static.smarter.poker), and this ONE
       // rewrite proxies it: the player is still on smarter.poker - the browser
       // never sees the origin's hostname, so the shared Supabase session
       // (localStorage key smarter-poker-auth) is untouched - but Vercel fetches
@@ -2537,6 +2676,46 @@ const nextConfig = {
           source: '/hub/training/gto-vs-exploitative',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/hub/training/gto-vs-exploitative',
+        },
+        {
+          source: '/hub/training/drills/:gameId',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/drills/:gameId',
+        },
+        {
+          source: '/hub/personal-assistant/review',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/personal-assistant/review',
+        },
+        {
+          source: '/es/herramientas-poker',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/es/herramientas-poker',
+        },
+        {
+          source: '/pt/ferramentas-poker',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/pt/ferramentas-poker',
+        },
+        {
+          source: '/es/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/es/poker-academy',
+        },
+        {
+          source: '/pt/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/pt/poker-academy',
+        },
+        {
+          source: '/tools/plo-matchups/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/plo-matchups/:slug',
+        },
+        {
+          source: '/tools/push-fold/:slug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/tools/push-fold/:slug',
         },
         {
           source: '/compare',
@@ -2747,6 +2926,31 @@ const nextConfig = {
           source: '/hub/daily-tournaments',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/discovery-markdown?slug=daily-tournaments',
+        },
+        {
+          source: '/daily-tournaments',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments-national',
+        },
+        {
+          source: '/daily-tournaments/:state',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
+        },
+        {
+          source: '/daily-tournaments/:state/:city',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=daily-tournaments-city&state=:state&city=:city',
+        },
+        {
+          source: '/poker-series/2027',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=series-2027-index',
+        },
+        {
+          source: '/poker-series/2027/:seriesSlug',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/discovery-markdown?slug=series-2027-detail&seriesSlug=:seriesSlug',
         },
         {
           source: '/hub/daily-tournaments',
@@ -3087,6 +3291,11 @@ const nextConfig = {
           source: '/research/benchmarks',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/research/benchmarks',
+        },
+        {
+          source: '/research/2027-us-live-poker-room-and-tournament-index',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/research/2027-us-live-poker-room-and-tournament-index',
         },
         {
           source: '/facts',
@@ -3968,6 +4177,10 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/research/benchmarks',
         },
         {
+          source: '/research/2027-us-live-poker-room-and-tournament-index.md',
+          destination: '/api/hub-tool-markdown?path=/research/2027-us-live-poker-room-and-tournament-index',
+        },
+        {
           source: '/facts.md',
           destination: '/api/hub-tool-markdown?path=/facts',
         },
@@ -4436,6 +4649,22 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/pt/ferramentas-poker',
         },
         {
+          source: '/es/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/es/poker-academy',
+        },
+        {
+          source: '/pt/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/pt/poker-academy',
+        },
+        {
+          source: '/tools/plo-matchups/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/tools/plo-matchups/:slug',
+        },
+        {
+          source: '/tools/push-fold/:slug.md',
+          destination: '/api/hub-tool-markdown?path=/tools/push-fold/:slug',
+        },
+        {
           source: '/hub/training/drills/:gameId.md',
           destination: '/api/hub-tool-markdown?path=/hub/training/drills/:gameId',
         },
@@ -4454,6 +4683,26 @@ const nextConfig = {
         {
           source: '/hub/daily-tournaments.md',
           destination: '/api/discovery-markdown?slug=daily-tournaments',
+        },
+        {
+          source: '/daily-tournaments.md',
+          destination: '/api/discovery-markdown?slug=daily-tournaments-national',
+        },
+        {
+          source: '/daily-tournaments/:state.md',
+          destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
+        },
+        {
+          source: '/daily-tournaments/:state/:city.md',
+          destination: '/api/discovery-markdown?slug=daily-tournaments-city&state=:state&city=:city',
+        },
+        {
+          source: '/poker-series/2027.md',
+          destination: '/api/discovery-markdown?slug=series-2027-index',
+        },
+        {
+          source: '/poker-series/2027/:seriesSlug.md',
+          destination: '/api/discovery-markdown?slug=series-2027-detail&seriesSlug=:seriesSlug',
         },
         {
           source: '/hub/events-calendar.md',

@@ -10,6 +10,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../lib/resolveAvatarDisplay';
 
 const C = {
     bg: '#18191a',
@@ -232,19 +233,12 @@ export default function ShareStreakLeaderboard({ currentUserId }) {
 
                                 {/* Avatar */}
                                 <div style={{ flexShrink: 0 }}>
-                                    {avatar ? (
-                                        <img src={avatar} alt={name} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${isMe ? '#818cf8' : C.border}` }} />
-                                    ) : (
-                                        <div style={{
-                                            width: 36, height: 36, borderRadius: '50%',
-                                            background: `linear-gradient(135deg, ${tier.color}55, ${tier.color}33)`,
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            fontSize: 15, fontWeight: 700, color: tier.color,
-                                            border: `2px solid ${isMe ? '#818cf8' : C.border}`,
-                                        }}>
-                                            {name[0]?.toUpperCase() || '?'}
-                                        </div>
-                                    )}
+                                    <img
+                                        src={resolveAvatarDisplay(avatar, name)}
+                                        alt={name}
+                                        onError={handleAvatarImageError}
+                                        style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${isMe ? '#818cf8' : C.border}` }}
+                                    />
                                 </div>
 
                                 {/* Name + streak bar */}

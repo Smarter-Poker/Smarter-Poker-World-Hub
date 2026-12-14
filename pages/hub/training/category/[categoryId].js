@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { ArrowLeft, Atom, DollarSign, Rocket, Trophy, Brain, Search, X, SlidersHorizontal, Star } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import { countLabel } from '../../../../src/lib/format/countLabel.mjs';
 import { getGamesByCategory } from '../../../../src/data/TRAINING_LIBRARY';
 import useTrainingProgress from '../../../../src/hooks/useTrainingProgress';
 import useTrainingFavorites from '../../../../src/hooks/useTrainingFavorites';
@@ -19,8 +20,9 @@ const TrainingFiltersSheet = dynamic(
 );
 import TrainingSortBar from '../../../../src/components/training/lobby/TrainingSortBar';
 import lobbyStyles from '../../../../src/components/training/lobby/TrainingLobby.module.css';
-import { resolvePresetForGame, VARIANT_METADATA } from '../../../../src/lib/training/trainingPresets.mjs';
+import { VARIANT_METADATA } from '../../../../src/lib/training/trainingPresets.mjs';
 import {
+  canStartTrainingGame,
   DEFAULT_LOBBY_FILTERS,
   buildLobbyGameMeta,
   countAdvancedFilters,
@@ -35,19 +37,19 @@ const CATEGORY_META = {
     title: 'Tournaments',
     Icon: Trophy,
     accent: '#86daff',
-    description: 'Tournament pressure, stack survival, ICM and final-table execution.',
+    description: 'Calculate stack depths, payout jumps, bounty splits and ICM probabilities.',
   },
   CASH: {
     title: 'Cash Games',
     Icon: DollarSign,
     accent: '#62e9a6',
-    description: 'Street-by-street range discipline for deep, repeatable cash-game decisions.',
+    description: 'Practice pot math and study specific flop decisions from solved hands.',
   },
   SPINS: {
     title: 'Spins & SNGs',
     Icon: Rocket,
     accent: '#86daff',
-    description: 'Fast stack transitions, heads-up pressure and hyper-turbo execution.',
+    description: 'Calculate prize pools, blind costs and heads-up payouts.',
   },
   PSYCHOLOGY: {
     title: 'Mental Game',
@@ -59,7 +61,7 @@ const CATEGORY_META = {
     title: 'Poker Strategy',
     Icon: Atom,
     accent: '#68d8ff',
-    description: 'Range construction, equilibrium mechanics and high-resolution strategic theory.',
+    description: 'Count combinations, compare check rates and calculate expected value.',
   },
 };
 
@@ -73,7 +75,7 @@ export default function CategoryPage() {
 
   const { user: authUser, initializing } = useAvatar();
 
-  const { favoriteIds, favoriteCount, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
+  const { favoriteIds, favoritesLoading, favoritesError, retryFavorites, toggleFavorite } =
     useTrainingFavorites(authUser, initializing);
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
   const [categoryFilters, setCategoryFilters] = useState(DEFAULT_LOBBY_FILTERS);
@@ -104,8 +106,9 @@ export default function CategoryPage() {
     />
   );
 
-  const games = useMemo(() => (category ? getGamesByCategory(categoryId) : []), [category, categoryId]);
+  const games = useMemo(() => (category ? getGamesByCategory(categoryId).filter(canStartTrainingGame) : []), [category, categoryId]);
 
+  const favoriteCount = games.filter(game => favoriteIds.has(game.id)).length;
   const metaMap = useMemo(() => {
     const map = new Map();
     for (const g of games) map.set(g.id, buildLobbyGameMeta(g));
@@ -123,8 +126,7 @@ export default function CategoryPage() {
 
   if (!router.isReady) return pageHead;
 
-  const featuredGame = games[0] || null;
-  const featuredPreset = featuredGame ? resolvePresetForGame(featuredGame) : null;
+  const featuredGame = items.find(item => canStartTrainingGame(item.game))?.game || null;
 
   if (!category || games.length === 0) {
     return (
@@ -140,10 +142,10 @@ export default function CategoryPage() {
     );
   }
 
-  const playGame = (game, overrides = variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+  const playGame = (game, overrides = variant !== 'ALL' && !game.isCatalogExercise && game.category !== 'PSYCHOLOGY' && !['adv-002', 'adv-006', 'adv-013'].includes(game.id)
     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
     : null) => {
-    if (!game) return;
+    if (!canStartTrainingGame(game)) return;
     const focusPosition = overrides?.heroPosition || overrides?.position || (Array.isArray(overrides?.targetPositions) ? overrides.targetPositions[0] : overrides?.targetPositions) || null;
     const journeySession = startTrainingJourney(game.id);
     const returnTo = rememberTrainingCatalog(categoryPath, authUser?.id, { ...categoryFilters, viewMode });
@@ -186,7 +188,7 @@ export default function CategoryPage() {
               </button>
             </div>
             <TrainingImageHeader slug={`training-category-${String(categoryId).toLowerCase()}`} title={category.title} help={category.description}>
-              <p className="sp-head-note"><strong className="sp-num">{games.length}</strong> Games</p>
+              <p className="sp-head-note"><strong className="sp-num">{countLabel(games.length, 'Game')}</strong></p>
             </TrainingImageHeader>
           </div>
 
@@ -203,7 +205,7 @@ export default function CategoryPage() {
               <div className="sp-arena-quickbar__copy">
                 <span className="sp-arena-quickbar__tag">Top Drill</span>
                 <span className="sp-arena-quickbar__text">
-                  {featuredGame.name} · {featuredPreset?.summary || 'Preset Ready'}
+                  {featuredGame.name} · {featuredGame.focus}
                 </span>
               </div>
               <button
@@ -283,7 +285,7 @@ export default function CategoryPage() {
                 basis: 'daily-warmup',
                 title: `10-Hand Warmup: ${featuredGame.name}`,
                 overrides: {
-                  ...(variant !== 'ALL' && featuredGame.category !== 'PSYCHOLOGY'
+                  ...(variant !== 'ALL' && !featuredGame.isCatalogExercise && featuredGame.category !== 'PSYCHOLOGY' && !['adv-002', 'adv-006', 'adv-013'].includes(featuredGame.id)
                     ? { variant, bettingStructure: VARIANT_METADATA[variant]?.defaultStructure }
                     : {}),
                   questionsCount: 10,

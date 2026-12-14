@@ -150,6 +150,14 @@ const COMBO_DRILL_SPOTS = Object.freeze([
   ].flatMap((range) => COMBO_EXAMPLES.map((example) => ({ ...example, range }))),
 ]);
 
+// The v3 counting exercise uses only the authored card-removal inputs.
+// Preserve the older hand-shaped v2 builder for historical snapshots.
+export function comboArithmeticInputs(slot) {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= COMBO_DRILL_SPOTS.length) return null;
+  const { heroCards, boardCards, range } = COMBO_DRILL_SPOTS[slot];
+  return { heroCards: [...heroCards], boardCards: [...boardCards], range: [...range] };
+}
+
 const LATE_REG_EXAMPLES = [
   { heroStack: 10000, opponentCount: 9, opponentStack: 25000, payouts: [500, 300, 200], label: '10-Left Bubble Late Reg' },
   { heroStack: 10000, opponentCount: 11, opponentStack: 22000, payouts: [600, 360, 240, 150], label: '12-Left Shallow Late Reg' },

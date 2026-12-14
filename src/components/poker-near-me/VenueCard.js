@@ -27,6 +27,7 @@ import { PnmPlateLabel } from './TourCard';
 import { acquireScrollLock } from '../../lib/scrollLock';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
 import { venuePlateUrl, venuePlateTone } from './venuePlates';
+import { fetchVenueOfferings } from '../../lib/poker-near-me/venueOfferings.mjs';
 
 const formatMoney = (amount) => {
     if (!amount) return '$0';
@@ -195,6 +196,42 @@ function buildCharityEventBlock(venue) {
     return null;
 }
 
+
+// Club Commander rooms that publish Membership Plans or an Earned Rewards ladder
+// get one chip on their card. Fetched only once the card scrolls into view.
+function VenueOfferingsChip({ venueId }) {
+    const ref = useRef(null);
+    const [label, setLabel] = useState('');
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || !venueId) return undefined;
+        let alive = true;
+        const load = () => fetchVenueOfferings(venueId).then((o) => {
+            if (!alive || !o) return;
+            const parts = [];
+            if (o.plans.length) parts.push('Memberships');
+            if (o.rewards) parts.push('Rewards');
+            setLabel(parts.join(' & '));
+        });
+        if (typeof IntersectionObserver !== 'function') {
+            load();
+            return () => { alive = false; };
+        }
+        const io = new IntersectionObserver((entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+                io.disconnect();
+                load();
+            }
+        }, { rootMargin: '200px' });
+        io.observe(el);
+        return () => { alive = false; io.disconnect(); };
+    }, [venueId]);
+    return (
+        <span ref={ref} data-testid="venue-offerings-chip" className={label ? 'pnm-commander-badge pnm-commander-badge--offerings' : undefined} hidden={!label}>
+            {label}
+        </span>
+    );
+}
 
 function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNavigate, onOpenWaitlistModal, checkinCount, reviewStats, index = 0 }) {
     // === ALL HOOKS MUST BE UNCONDITIONAL — before any early return ===
@@ -739,6 +776,9 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                             >
                                 Live · {liveTables} {liveTables === 1 ? 'Table' : 'Tables'} · {liveWaiting} Waiting
                             </span>
+                        )}
+                        {venue.commander_enabled === true && venue.venue_type !== 'home_game' && /^[1-9]\d*$/.test(String(venue.id ?? '')) && (
+                            <VenueOfferingsChip venueId={venue.id} />
                         )}
                         {venue.venue_type === 'home_game' && (
                             <span className="pnm-commander-badge pnm-commander-badge--privacy">

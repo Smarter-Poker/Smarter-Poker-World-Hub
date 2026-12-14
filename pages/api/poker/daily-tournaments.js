@@ -342,17 +342,23 @@ async function handler(req, res) {
               }
               if (safeVenue) query = query.ilike('venue_name', `%${safeVenue}%`);
               if (safeGameType) query = query.ilike('game_type', `%${safeGameType}%`);
-              if (minGuaranteed) {
+              if (minGuaranteed !== undefined && minGuaranteed !== '') {
                   const parsedMinGtd = parseInt(minGuaranteed, 10);
-                  if (Number.isFinite(parsedMinGtd) && parsedMinGtd >= 0) query = query.gte('guaranteed', parsedMinGtd);
+                  if (Number.isFinite(parsedMinGtd) && parsedMinGtd >= 0) {
+                      query = query.gte('guaranteed', Math.min(parsedMinGtd, 10000000));
+                  }
               }
               if (minBuyin !== undefined && minBuyin !== '') {
                   const parsedMinBuyin = parseInt(minBuyin, 10);
-                  if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+                  if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) {
+                      query = query.gte('buy_in', Math.min(parsedMinBuyin, 10000000));
+                  }
               }
               if (maxBuyin !== undefined && maxBuyin !== '') {
                   const parsedMaxBuyin = parseInt(maxBuyin, 10);
-                  if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+                  if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) {
+                      query = query.lte('buy_in', Math.min(parsedMaxBuyin, 10000000));
+                  }
               }
               return query.order('buy_in', { ascending: true }).order('id', { ascending: true });
           };
@@ -889,6 +895,15 @@ async function handler(req, res) {
               );
           }
 
+          // Filter by minGuaranteed post-UNION so $0-guaranteed home games are excluded
+          if (minGuaranteed !== undefined && minGuaranteed !== '') {
+              const parsedMinGtdPost = parseInt(minGuaranteed, 10);
+              if (Number.isFinite(parsedMinGtdPost) && parsedMinGtdPost > 0) {
+                  const clampedMinGtd = Math.min(parsedMinGtdPost, 10000000);
+                  tournaments = tournaments.filter(t => (Number(t.guaranteed) || 0) >= clampedMinGtd);
+              }
+          }
+
           // ═══════════════════════════════════════════════════════════
           // VENUE LOGO ENRICHMENT: Reuse already-fetched chunked poker_venues rows
           // and only query any remaining uncached numeric IDs in bounded chunks.
@@ -1086,7 +1101,7 @@ async function handler(req, res) {
                   }
               }
           };
-          if (includeGroups && !compactMode) {
+          if (includeGroups && !effectiveCompactMode) {
               payload.byTimeSlot = groupByTimeSlot(publicTournaments);
           }
           if (!hasDegradedWarning && !req.query._rt) {

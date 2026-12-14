@@ -84,7 +84,6 @@ const BASELINE = new Set([
   'settle-period.js',
   'smart-recommendations.js',
   'spin-activation.js',
-  'union-wallet.js',
 ]);
 
 if (!existsSync(ROUTE_DIR)) {

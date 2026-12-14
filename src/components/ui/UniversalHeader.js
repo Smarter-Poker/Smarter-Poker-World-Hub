@@ -46,7 +46,7 @@ import { useDiamondBalance } from '../../hooks/useDiamondBalance';
 import useCurrentUser from '../../hooks/useCurrentUser';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { eventBus, EventType } from '../../engine/EventBus';
-import { listenBroadcast } from '../../lib/broadcastSync';
+import { listenBroadcast, BROADCAST_TAB_ID } from '../../lib/broadcastSync';
 import { getHeaderStats } from '../../lib/headerStats';
 import { resolveWorldMenu } from '../../config/worldMenuNavigation';
 import { resolveActiveVip, resolveHeaderPortrait } from '../../lib/headerPortrait';
@@ -555,19 +555,21 @@ export default function UniversalHeader({
     refreshNotifications,
   } = useUnreadCount();
 
-  // Header keeps a localStorage-cached `notificationCount` for first-paint
-  // (avoids a 0→N flicker on hard reload). Once the realtime hook reports
-  // a non-null number, we trust it as the source of truth. setNotificationCount
-  // remains for the overlay-close path which still re-fetches via API to
-  // capture both social + poker counts the bare `notifications` table query
-  // does not include.
+  // Track whether an authoritative notification count has been loaded or mutated
+  // so the initial unhydrated `0` in UnreadProvider does not clobber `sp-notif-count`
+  // in localStorage before getHeaderStats resolves.
+  const hasAuthoritativeNotifCountRef = useRef(false);
+
   useEffect(() => {
     if (typeof liveNotificationCount === 'number') {
-      setNotificationCount(liveNotificationCount);
-      try {
-        localStorage.setItem('sp-notif-count', String(liveNotificationCount));
-      } catch (_) {
-        /* private browsing - ignore */
+      if (liveNotificationCount > 0 || hasAuthoritativeNotifCountRef.current) {
+        hasAuthoritativeNotifCountRef.current = true;
+        setNotificationCount(liveNotificationCount);
+        try {
+          localStorage.setItem('sp-notif-count', String(liveNotificationCount));
+        } catch (_) {
+          /* private browsing - ignore */
+        }
       }
     }
   }, [liveNotificationCount]);
@@ -600,7 +602,9 @@ export default function UniversalHeader({
   // the full file. Pinned by __tests__/site-wide-payload-budget.test.mjs.
   const displayAvatar = isMounted ? resolvedPortrait || HEADER_DEFAULT_AVATAR : null;
   const safeUnreadCount = isMounted ? unreadCount : 0;
-  const safeNotificationCount = isMounted ? liveNotificationCount : 0;
+  const safeNotificationCount = isMounted
+    ? (hasAuthoritativeNotifCountRef.current ? liveNotificationCount : notificationCount)
+    : 0;
   const safeIsVip = isMounted ? isVip : false;
 
   // Live Help state
@@ -629,6 +633,7 @@ export default function UniversalHeader({
   // the bridge misses is reconciled by useUnreadCount's realtime subscription.
   useEffect(() => {
     if (notifCleared && typeof notifCleared.count === 'number') {
+      hasAuthoritativeNotifCountRef.current = true;
       setNotificationCount(notifCleared.count);
       setLiveNotificationCount(notifCleared.count);
       try {
@@ -980,9 +985,14 @@ export default function UniversalHeader({
           // navigation, each still hitting the API forever.
           if (!mounted) return;
           cleanupNotifSync = listenBroadcast('smarter_poker_notif_sync', (msg) => {
+            // Ignore same-tab echoes so we do not issue redundant concurrent fetches.
+            if (msg && typeof msg === 'object' && msg.tabId && msg.tabId === BROADCAST_TAB_ID) {
+              return;
+            }
             // Support both legacy string and new object payloads
             const action = typeof msg === 'string' ? msg : msg?.action;
             if (action === 'mark_all_read') {
+              hasAuthoritativeNotifCountRef.current = true;
               setNotificationCount(0);
               setLiveNotificationCount(0);
               try { localStorage.setItem('sp-notif-count', '0'); } catch (_) {}
@@ -1023,6 +1033,7 @@ export default function UniversalHeader({
   // The actual count lives at event.payload.count
   useEffect(() => {
     const unsub = eventBus.on(EventType.NOTIFICATIONS_READ, (event) => {
+      hasAuthoritativeNotifCountRef.current = true;
       if (event?.payload?.allRead === true) {
         setNotificationCount(0);
         setLiveNotificationCount(0);
@@ -1030,12 +1041,13 @@ export default function UniversalHeader({
         return;
       }
       const count = event?.payload?.count || 1;
+      // If the emitter already applied the decrement directly to UnreadProvider's
+      // liveNotificationCount, do not decrement a second time.
+      if (event?.payload?.liveCountApplied === true) {
+        return;
+      }
       setNotificationCount((prev) => Math.max(0, prev - count));
-      setLiveNotificationCount((prev) => {
-        const next = Math.max(0, (typeof prev === 'number' ? prev : 0) - count);
-        try { localStorage.setItem('sp-notif-count', String(next)); } catch (_) {}
-        return next;
-      });
+      setLiveNotificationCount((prev) => Math.max(0, (typeof prev === 'number' ? prev : 0) - count));
     });
     return () => unsub();
   }, [setLiveNotificationCount]);

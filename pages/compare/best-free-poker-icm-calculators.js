@@ -154,8 +154,25 @@ export default function BestFreeIcmCalculatorsPage() {
         </section>
 
         <SmarterAccountUnlockGate variant="video-drill" context="compare-best-free-icm-calculators" redirectPath={PAGE_PATH} />
-        <div style={{ marginTop: 20 }}><AiPromptLauncher topic="Best Free Poker ICM Calculators" url={PAGE_URL} prompt={`Compare the best free poker ICM calculators from ${PAGE_URL}.`} /></div>
-        <div style={{ marginTop: 20 }}><CitationBacklinkBox title="Best Free Poker ICM Calculators" url={PAGE_URL} /></div>
+        <div style={{ marginTop: 20 }}>
+          <AiPromptLauncher
+            title="Best Free Poker ICM Calculators"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
+          />
+        </div>
+        <div style={{ marginTop: 20 }}>
+          <CitationBacklinkBox
+            title="Best Free Poker ICM Calculators"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="2027 ICM Comparison"
+            badgeValue="Smarter.Poker Benchmarks"
+            summary="Side-by-side comparison of Smarter.Poker unlimited free Malmuth-Harville ICM calculator against ICMIZER 3 and HoldemResources Calculator."
+            publishedYear="2026"
+            slug="best-free-poker-icm-calculators"
+          />
+        </div>
       </main>
     </div>
   );

@@ -8,6 +8,7 @@
  * Route: /hub/training/arena/[gameId]?level=X&session=Y
  */
 
+import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
@@ -15,6 +16,7 @@ import Head from 'next/head';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { authedFetch } from '../../../../src/lib/authUtils.js';
+import { canStartTrainingGame } from '../../../../src/lib/training/trainingLobbyFilter.mjs';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import ErrorBanner from '../../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../../src/components/training/ConnectionToast';
@@ -148,6 +150,24 @@ class ArenaErrorBoundary extends React.Component {
 
 export default function TrainingArenaPage() {
     const router = useRouter();
+    const { gameId } = router.query;
+    const game = typeof gameId === 'string' && isCanonicalTrainingGameId(gameId)
+        ? getGameById(gameId)
+        : null;
+
+    // A saved link can outlive a question bank. Keep session allocation,
+    // sign-in redirects and resume writes behind the same gate as the lobby.
+    const hidden = router.isReady && game && !canStartTrainingGame(game);
+    useEffect(() => {
+        if (hidden) void router.replace('/hub/training');
+    }, [hidden, router]);
+
+    if (hidden) return <a href="/hub/training">Return To Training</a>;
+
+    return <TrainingArenaSession router={router} game={game} />;
+}
+
+function TrainingArenaSession({ router, game }) {
     const { gameId, level: queryLevel, session: querySession, sessionId: querySessionId } = router.query;
     const sessionId = querySession || querySessionId;
     useTrainingBus('training-arena', { gameId });
@@ -293,8 +313,13 @@ export default function TrainingArenaPage() {
             const exploitPreset = typeof router.query.preset === 'string' ? router.query.preset.trim() : '';
             const rawExploitArchetype = typeof router.query.exploitArchetype === 'string' && router.query.exploitArchetype.trim()
                 ? router.query.exploitArchetype.trim()
-                : (typeof router.query.archetype === 'string' ? router.query.archetype.trim() : '');
+                : (typeof router.query.archetype === 'string' && router.query.archetype.trim()
+                    ? router.query.archetype.trim()
+                    : (typeof router.query.exploit === 'string' ? router.query.exploit.trim() : ''));
             const exploitArchetype = rawExploitArchetype || null;
+            if (isFixedFlopGame(gameId) && (exploitArchetype || exploitPreset)) {
+                return { config: null, error: 'This Flop Exercise Uses Fixed Ranges And Does Not Support Exploit Profiles.' };
+            }
             const rawRitual = typeof router.query.ritual === 'string' ? router.query.ritual.trim().toLowerCase() : '';
             const ritualMode = rawRitual === 'warmup' || rawRitual === 'cooldown' ? rawRitual : null;
             const replayHandId = typeof router.query.replayHandId === 'string' && router.query.replayHandId.trim()
@@ -361,7 +386,7 @@ export default function TrainingArenaPage() {
                 error: error?.message || 'This Focused Training Configuration Is Invalid.',
             };
         }
-    }, [router.isReady, router.asPath, sharedDrillPack, coopStudyRoom, clubCoachAssignment]);
+    }, [router.isReady, router.asPath, gameId, sharedDrillPack, coopStudyRoom, clubCoachAssignment]);
 
     useEffect(() => {
         if (!router.isReady || !gameId) return;
@@ -406,10 +431,6 @@ export default function TrainingArenaPage() {
     // Clear a stale body lock on exit when no arena owns it.
     useEffect(() => () => { clearBodyScrollLockIfUnheld(); }, []);
 
-    // Resolve game name from TRAINING_LIBRARY
-    const game = typeof gameId === 'string' && isCanonicalTrainingGameId(gameId)
-        ? getGameById(gameId)
-        : null;
     const gameName = game?.name || 'Training Game';
     const presetLaunch = !['custom', 'pack', 'coopRoom', 'assignment', 'duelToken', 'duelRole', 'syncedHandId']
             .some((key) => router.query[key] !== undefined);
@@ -640,7 +661,9 @@ export default function TrainingArenaPage() {
         ? router.query.exploitArchetype.trim()
         : (typeof router.query.archetype === 'string' && router.query.archetype.trim()
             ? router.query.archetype.trim()
-            : null);
+            : (typeof router.query.exploit === 'string' && router.query.exploit.trim()
+                ? router.query.exploit.trim()
+                : null));
     const queryMatchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
         ? router.query.matchCode.trim().toUpperCase()
         : null;

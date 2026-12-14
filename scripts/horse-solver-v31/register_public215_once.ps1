@@ -16,7 +16,9 @@ function SHA([string]$path){(Get-FileHash -LiteralPath $path -Algorithm SHA256).
 function NewJson([string]$path,$value){$b=[Text.UTF8Encoding]::new($false).GetBytes(($value|ConvertTo-Json -Depth 8 -Compress));$f=[IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read);try{$f.Write($b,0,$b.Length);$f.Flush($true)}finally{$f.Dispose()}}
 Need ((SHA $PinsPath) -ceq $PinsSha256) 'Registration pins differ'
 $Pins=[IO.File]::ReadAllText($PinsPath)|ConvertFrom-Json
-Need ($Pins.format -ceq 'public215_registration_pins_v1') 'Registration pins format'
+Need ($Pins.format -ceq 'public215_registration_pins_v1' -or
+      ($Pins.format -ceq 'training_recorded_registration_pins_v1' -and $Pins.dataset_key -cmatch '^training\.cash\.' -and
+       $Pins.coverage_sha256 -cmatch '^[0-9a-f]{64}$')) 'Registration pins format'
 $task=$Pins.task_root;$repo=Join-Path $task 'pipeline';$git=$Pins.git;$python=$Pins.python
 $controller=Join-Path $repo 'scripts\horse-solver-v31\register_public215_once.py'
 $operation=Join-Path $task 'register-once';$claim=Join-Path $task 'register-once.claim.json'

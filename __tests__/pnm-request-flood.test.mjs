@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../src/lib/resolveAvatarDisplay.js';
 
 const require = createRequire(import.meta.url);
 const React = require('react');
@@ -130,6 +131,7 @@ test('Social Feed requests friends once after the token settles and never re-fet
     '../../lib/authUtils': { getFreshAccessToken: () => new Promise((resolve) => { resolveToken = resolve; }) },
     '../../hooks/useModalHistory': { useModalHistory: () => {} },
     '../../hooks/useScrimDismiss': { useScrimDismiss: () => ({}) },
+    '../../lib/resolveAvatarDisplay': { resolveAvatarDisplay, handleAvatarImageError },
     './PokerNearMeConsole': consoleStub,
   });
   const Social = social.default;

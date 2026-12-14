@@ -58,6 +58,21 @@ const AUTH_ALWAYS_ALLOW = [
   // Referral entry and profile completion are part of account creation.
   '/i/',
   '/r/',
+  '/club-invite',
+  '/club-invite/',
+  '/api/commander-invite/',
+  // Club Commander public QR registration pre-fill, member digital pass,
+  // counter iPad companion display, and Apple/Google Wallet pass routes.
+  // Live poker-club players and counter displays in restricted US states and
+  // international venues must reach these routes without a 307 to
+  // /jurisdiction-blocked before vercel.json proxies them to Club Commander.
+  '/commander/prefill',
+  '/commander/pass',
+  '/commander/pass/',
+  '/commander/desk-display',
+  '/api/commander/public/member-prefill',
+  '/api/commander/public/member-pass',
+  '/api/commander/public/member-pass-wallet',
   '/api/profile/signup-details',
   '/api/sms/send-otp',
   '/api/sms/verify-otp',

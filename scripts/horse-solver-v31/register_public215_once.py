@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import replace
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,8 @@ import re
 import sys
 
 PINS_FORMAT = 'public215_registration_pins_v1'
+TRAINING_PINS = 'training_recorded_registration_pins_v1'
+TRAINING_READBACK = 'smarter-poker.training-recorded-registered-contract-readback.v1'
 READBACK_CONTRACT = 'smarter-poker.public215-registered-contract-readback.v1'
 PIN_KEYS = {'format', 'host', 'account', 'task_root', 'python', 'python_sha256', 'git', 'recipient_root',
             'gateway_url', 'controller_sha256', 'manifest_relative', 'manifest_sha256', 'input_bundle_id',
@@ -43,7 +46,12 @@ def _hex(value, n):
 
 def validate_pins(value):
     """Exact public pins; refuses R7's dataset key so R7 is never re-registered."""
-    need(isinstance(value, dict) and set(value) == PIN_KEYS and value['format'] == PINS_FORMAT, 'EXACT_PIN_KEYS')
+    need(isinstance(value, dict) and value.get('format') in (PINS_FORMAT, TRAINING_PINS), 'EXACT_PIN_KEYS')
+    recorded = value['format'] == TRAINING_PINS
+    need(set(value) == (PIN_KEYS | {'coverage_sha256'} if recorded else PIN_KEYS), 'EXACT_PIN_KEYS')
+    if recorded:
+        need(_hex(value['coverage_sha256'], 64) and str(value['dataset_key']).startswith('training.cash.'),
+             'PIN_TRAINING_SCOPE')
     need(all(_hex(value[k], 64) for k in ('manifest_sha256', 'input_bundle_checksum', 'pipeline_bundle_checksum',
                                             'controller_sha256', 'python_sha256')) and _hex(value['pipeline_commit'], 40),
          'PIN_CHECKSUMS')
@@ -61,7 +69,6 @@ def validate_pins(value):
 
 
 def load_pins(path, expected_sha256):
-    import hashlib
     payload = Path(path).read_bytes()
     need(len(payload) <= 64 * 1024 and _hex(expected_sha256, 64) and hashlib.sha256(payload).hexdigest() == expected_sha256,
          'PINS_SHA256')
@@ -77,7 +84,26 @@ def register(manifest, pins, client, declared_coverage, registration_receipt_is_
     need(manifest.raw['input_bundle_id'] == pins['input_bundle_id'] and
          manifest.raw['input_bundle_checksum'] == pins['input_bundle_checksum'], 'APPROVED_INPUT_IDENTITY')
     coverage = declared_coverage(manifest)
-    need(len(coverage) == pins['contexts'] == len(manifest.raw.get('public215_contexts', [])), 'COMPLETE_CONTEXT_CENSUS')
+    recorded = pins['format'] == TRAINING_PINS
+    if recorded:
+        # load_manifest has already checked every recorded table, range, child and file.
+        # Bind the exact registered census, not just the number of distinct contexts.
+        from gateway import canonical_json
+        from contract import RECORDED_SCENARIO_FIELDS
+        validate_pins(pins)
+        need('public215_contexts' not in manifest.raw and
+             manifest.raw.get('policy_export_schema') == 'smarter-poker.pio-policy.v4' and
+             len(coverage) == pins['contexts'] and
+             hashlib.sha256(canonical_json(coverage)).hexdigest() == pins['coverage_sha256'],
+             'COMPLETE_RECORDED_CONTEXT_CENSUS')
+        harvest = [s for s in manifest.raw['scenarios'] if s.get('purpose', 'harvest') == 'harvest']
+        need(harvest and all(s.get('range_construction') == 'natural' and
+             RECORDED_SCENARIO_FIELDS <= s.keys() and
+             all(len(t['expected_children']) == 4 for t in s['targets']) for s in harvest) and
+             all(c['game_family'] == 'cash' and c['street'] == 'flop' and c['node_role'] == 'cbet'
+                 for c in coverage), 'RECORDED_NATURAL_CASH_CBET_REQUIRED')
+    else:
+        need(len(coverage) == pins['contexts'] == len(manifest.raw.get('public215_contexts', [])), 'COMPLETE_CONTEXT_CENSUS')
     need(manifest.raw['dataset_key'] == pins['dataset_key'] and manifest.raw['pipeline_commit'] == pins['pipeline_commit'] and
          manifest.raw['pipeline_bundle_checksum'] == pins['pipeline_bundle_checksum'], 'PRODUCER_IDENTITY')
     need(not Path(readback_path).exists(), 'REGISTERED_READBACK_EXISTS')
@@ -92,7 +118,7 @@ def register(manifest, pins, client, declared_coverage, registration_receipt_is_
          contract.get('input_bundle_checksum') == manifest.raw['input_bundle_checksum'] and
          contract.get('pipeline_commit') == manifest.raw['pipeline_commit'] and
          contract.get('input_approval_status') == 'approved', 'FRESH_REGISTERED_CONTRACT')
-    receipt = {'contract': READBACK_CONTRACT, 'dataset_id': registration['dataset_id'],
+    receipt = {'contract': TRAINING_READBACK if recorded else READBACK_CONTRACT, 'dataset_id': registration['dataset_id'],
                'dataset_key': manifest.raw['dataset_key'], 'input_bundle_checksum': manifest.raw['input_bundle_checksum'],
                'input_bundle_id': manifest.raw['input_bundle_id'], 'manifest_checksum': manifest.checksum,
                'observed_at': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'state': 'building'}

@@ -83,6 +83,7 @@ export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onN
 
         const handleKey = (e) => {
             if (e.key === 'Escape') {
+                if (e.defaultPrevented) return;
                 onClose();
                 return;
             }

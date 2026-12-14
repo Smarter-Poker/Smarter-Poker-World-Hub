@@ -7,12 +7,12 @@ const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
 
 /**
  * Smarter.Poker Ecosystem Flywheel Card for Venue Detail pages:
- * 1) "Warm Up Before You Sit" -> launches a matching GTO Cash or MTT drill.
+ * 1) "Warm Up Before You Sit" -> opens the available training games.
  * 2) "Share My Poker Passport" -> opens the dynamic Edge Passport OG Card.
  * 3) Zero-Friction Post-Session Return Prompt -> if the player visited this room 3+ hours ago,
  *    surfaces a 1-tap Bankroll Manager log prompt.
  */
-export default function VenueWarmupAndSessionCard({ venue, hasTournaments = false }) {
+export default function VenueWarmupAndSessionCard({ venue }) {
   const [returnPrompt, setReturnPrompt] = useState(null);
 
   useEffect(() => {
@@ -40,19 +40,6 @@ export default function VenueWarmupAndSessionCard({ venue, hasTournaments = fals
   }, [venue?.id, venue?.name]);
 
   if (!venue) return null;
-
-  const isPloRoom = Array.isArray(venue.games_offered)
-    && venue.games_offered.some((g) => /plo|omaha/i.test(String(g)));
-  const warmupHref = hasTournaments
-    ? '/hub/training/daily-challenge'
-    : isPloRoom
-      ? '/hub/training/play/cash-005'
-      : '/hub/training/play/cash-001';
-  const warmupLabel = hasTournaments
-    ? '5-Min Tournament Warm-Up'
-    : isPloRoom
-      ? '5-Min PLO Cash Warm-Up'
-      : '5-Min 100bb Cash Warm-Up';
 
   const passportHref = `/api/og/passport-card?player=${encodeURIComponent('Smarter.Poker Player')}&rooms=1&states=1&badges=1&statesList=${encodeURIComponent(String(venue.state || 'NV').toUpperCase().slice(0, 2))}`;
   const bankrollHref = `/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(String(venue.id || ''))}&venue_name=${encodeURIComponent(venue.name || '')}`;
@@ -121,7 +108,7 @@ export default function VenueWarmupAndSessionCard({ venue, hasTournaments = fals
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <Link
-            href={warmupHref}
+            href="/hub/training"
             data-testid="venue-gto-warmup-link"
             style={{
               minHeight: '44px',
@@ -137,7 +124,7 @@ export default function VenueWarmupAndSessionCard({ venue, hasTournaments = fals
               textDecoration: 'none',
             }}
           >
-            {warmupLabel}
+            Browse Training Games
           </Link>
           <a
             href={passportHref}

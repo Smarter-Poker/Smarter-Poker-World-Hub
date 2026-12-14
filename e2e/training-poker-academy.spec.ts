@@ -901,9 +901,20 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.getByText('Graduation & Next Steps', { exact: true }).click();
     // Tracked Days 31-60 Graduate Bridge checkbox persistence
     await expect(page.getByText(/0\/6 Graduate Bridge Drills Completed/i)).toBeVisible();
-    const firstBridgeCheckbox = page
-      .locator('section[aria-labelledby="grad-bridge-tracker-h"] input[type="checkbox"]')
-      .first();
+    const tracker = page.locator('section[aria-labelledby="grad-bridge-tracker-h"]');
+    await expect(tracker.getByRole('link')).toHaveCount(6);
+    await expect(tracker.getByRole('link', { name: 'Open Flop C-Betting' }))
+      .toHaveAttribute('href', '/hub/training?autoLaunch=cash-002');
+    await expect(tracker.getByRole('link', { name: 'Open Live Transition' }))
+      .toHaveAttribute('href', '/hub/training/academy/felt-lab?tier=5');
+    for (const [name, id] of [['Preflop Discipline','cash-001'], ['Blind Defense','cash-003'],
+      ['Turn Play','cash-024'], ['River Decisions','cash-012']]) {
+      await expect(tracker.getByRole('link', { name: 'Open ' + name }))
+        .toHaveAttribute('href', '/hub/training?autoLaunch=' + id);
+    }
+    const boxes = tracker.getByRole('checkbox');
+    await expect(boxes).toHaveCount(6);
+    const firstBridgeCheckbox = boxes.first();
     await firstBridgeCheckbox.check();
     await expect(page.getByText(/1\/6 Graduate Bridge Drills Completed/i)).toBeVisible();
 

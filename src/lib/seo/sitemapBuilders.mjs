@@ -43,6 +43,7 @@ import { POKER_POSITIONS, POSITIONS_AS_OF, positionPath } from '../../content/le
 import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../../content/learn/stakes.js';
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../../content/learn/famousHands.js';
 import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../../content/learn/roadmaps.js';
+import { reviewedGameId } from '../training/trainingReviewCoverage.mjs';
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 import { PLO_MATCHUP_SPOTS, PUSH_FOLD_SPOTS } from '../../content/tools/ploAndPushFoldSpots.mjs';
 import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../../content/guides/states.js';
@@ -88,6 +89,8 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
   { path: '/hub/poker-academy', priority: '0.95', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/es/poker-academy', priority: '0.88', changefreq: 'weekly', lastmod: '2026-12-11' },
+  { path: '/pt/poker-academy', priority: '0.88', changefreq: 'weekly', lastmod: '2026-12-11' },
   { path: '/hub/poker-academy/lingo', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
   { path: '/hub/training/academy/felt-lab', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
   { path: PUBLIC_LESSONS_PATH, priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-11' },
@@ -111,6 +114,10 @@ export const LEARN_PAGES = [
   { path: '/learn/live-poker-tells', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/mental-game', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/best-poker-players', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/best-poker-players-of-all-time', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/most-wsop-bracelets', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/best-cash-game-poker-players', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/best-tournament-poker-players', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/poker-as-a-business', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/formulas', priority: '0.85', changefreq: 'monthly', lastmod: FORMULAS_AS_OF },
   ...POKER_FORMULAS.map((f) => ({ path: formulaPath(f.slug), priority: '0.8', changefreq: 'monthly', lastmod: FORMULAS_AS_OF })),
@@ -145,6 +152,7 @@ export const LEARN_PAGES = [
 export const RESEARCH_PAGES = [
   { path: '/research', priority: '0.85', changefreq: 'monthly' },
   { path: '/research/annual-state-of-poker-2026', priority: '0.9', changefreq: 'monthly' },
+  { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.9', changefreq: 'monthly', lastmod: '2026-12-11' },
   { path: '/research/benchmarks', priority: '0.85', changefreq: 'monthly' },
   ...RESEARCH_REPORTS.map((r) => ({ path: `/research/${r.slug}`, priority: '0.8', changefreq: 'monthly', lastmod: r.updated })),
 ];
@@ -302,6 +310,7 @@ export const STATIC_PAGES = [
   { path: '/hub/install', priority: '0.7', changefreq: 'monthly' },
   { path: '/hub/personal-assistant', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/personal-assistant/leaks', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/personal-assistant/review', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/personal-assistant/sandbox', priority: '0.7', changefreq: 'monthly' },
   { path: '/hub/merch-store', priority: '0.7', changefreq: 'weekly' },
   { path: '/hub/smarter-rewards', priority: '0.7', changefreq: 'weekly' },
@@ -394,7 +403,7 @@ export const STATIC_PAGES = [
   { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
   { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
-  ...TRAINING_LIBRARY.map((game) => ({
+  ...TRAINING_LIBRARY.filter(game => reviewedGameId(game.id)).map((game) => ({
     path: `/hub/training/drills/${game.id}`,
     priority: '0.78',
     changefreq: 'monthly',

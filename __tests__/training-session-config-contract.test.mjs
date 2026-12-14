@@ -1,3 +1,4 @@
+import { isFixedFlopGame } from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -83,7 +84,20 @@ test('catalog presets keep signed delivery and hand games retain their default o
       ...resolveArenaPresetForGame(game),
       configType: 'catalog-preset',
     });
-    if (game.category === 'PSYCHOLOGY') {
+    if (game.isCatalogExercise) {
+      assert.equal(config.heroPosition, undefined);
+      assert.equal(config.villainPosition, undefined);
+      assert.equal(config.stackDepthBb, undefined);
+      assert.equal(config.variant, game.id === 'cash-005' ? 'plo4' : 'nlh');
+      assert.equal(config.format, game.category === 'MTT' ? 'mtt' : game.category === 'SPINS' ? 'spins' : 'cash');
+    } else if (isFixedFlopGame(game.id)) {
+      assert.equal(config.heroPosition, undefined);
+      assert.equal(config.villainPosition, undefined);
+      assert.equal(config.variant, 'nlh');
+      assert.equal(config.stackDepthBb, 80);
+      assert.equal(config.format, 'cash');
+      assert.equal(config.handSelection, 'all');
+    } else if (game.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(game.id)) {
       assert.equal(config.heroPosition, undefined, game.id);
       assert.equal(config.villainPosition, undefined, game.id);
       assert.equal(config.variant, null, game.id);

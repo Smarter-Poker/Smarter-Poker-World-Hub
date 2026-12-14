@@ -4,6 +4,7 @@
  * Cycles through: History → Rules → Pro → History → ...
  */
 
+import QuestionShow, { useQuestionRace } from '../../../src/components/trivia/QuestionShow';
 import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
 const VipUpgradePrompt = dynamic(
@@ -159,8 +160,14 @@ export default function MixedModePage() {
     settingsRef.current = settings;
 
     // TRAIN-WIRE-TRIVIA-TIMER-2 - first shared shot-clock hook adopter
+    const race = useQuestionRace({
+        mode: 'mixed', question: questions[currentQuestionIndex],
+        active: gameState === 'playing' && !authLoading, external: true,
+        locked: trivia.showResult || trivia.selectedAnswer !== null,
+    });
     const timer = useTriviaTimer({
-        initialTime: 24,
+        initialTime: race.seconds,
+        hold: race.reading,
         showResult: trivia.showResult || settings.timerEnabled === false,
         gameState: settings.timerEnabled === false ? 'paused' : gameState,
         onTimeout: handleTimeout,
@@ -1158,7 +1165,8 @@ export default function MixedModePage() {
                                         />
                                     </div>
 
-                                    <h2 id="mixed-question-title" className="trivia-challenge-question">
+                                    <QuestionShow race={race} remaining={timer.timeLeft} index={currentQuestionIndex} total={questions.length} streak={streak} outcome={verdict?.wasCorrect} />
+                                        <h2 id="mixed-question-title" className="trivia-challenge-question">
                                         <TriviaCardText text={currentQuestion.question} formatText={toTitleCase} structured />
                                     </h2>
 

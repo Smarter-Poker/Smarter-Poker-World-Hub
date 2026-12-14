@@ -132,7 +132,7 @@ export default function BestFreeGtoWizardAlternativesPage() {
         title="Best Free GTO Wizard Alternatives (2027)"
         description="Compare The Best Free GTO Wizard Alternatives In 2027. Smarter.Poker Offers 107 GTO Games, PioSOLVER 3.8.0 V31 Solutions, And Pro Spot Lab 100% Free Forever."
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=gto&title=Best+Free+GTO+Wizard+Alternatives&subtitle=107+GTO+Games%2C+PioSOLVER+3.8.0+V31+%26+Pro+Spot+Lab+Free&badge=2027+Comparison"
+        ogImage="/api/og/tool-card?tool=compare&title=Best+Free+GTO+Wizard+Alternatives&subtitle=107+GTO+Games%2C+PioSOLVER+3.8.0+V31+%26+Pro+Spot+Lab+Free&badge=2027+Comparison"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />

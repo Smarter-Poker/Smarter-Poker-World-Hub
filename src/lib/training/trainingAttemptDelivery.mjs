@@ -1,3 +1,23 @@
+import { matchesCatalogExercise } from './catalogExercises.mjs';
+import { buildSuitComparisonQuestion } from './suitComparison.mjs';
+
+function matchesSuitComparison(question) {
+  const slot = /^curated_adv-002_L1_suit_(\d+)_v1$/.exec(question.id)?.[1];
+  const expected = buildSuitComparisonQuestion(Number(slot));
+  return Boolean(expected && !question.heroCards && !question.boardCards &&
+    ['id', 'gameId', 'source', 'type', 'dataQuality', 'question', 'correctAnswer',
+      'correctAnswerText', 'evidenceDisclosure', 'explanation'].every(k => question[k] === expected[k]) &&
+    Object.entries(expected.scenario).every(([k,v]) => question.scenario[k] === v) &&
+    Object.keys(question.scenario).every(k => Object.hasOwn(expected.scenario, k) ||
+      (['action','context'].includes(k) && question.scenario[k] === '')) &&
+    question.options?.length === 4 && expected.options.every((o,i) =>
+      Object.entries(o).every(([k,v]) => question.options[i]?.[k] === v)));
+}
+
+import { matchesFiniteMathCampaign } from './cacheContract.mjs';
+import { EV_ARITHMETIC_REVISION } from './evArithmetic.mjs';
+import { COMBO_ARITHMETIC_REVISION } from './comboArithmetic.mjs';
+
 import { createHash } from 'node:crypto';
 
 import { selectInBatches } from '../inBatches.mjs';
@@ -362,7 +382,13 @@ export function trainingQuestionCampaignEligibility(question) {
       && normalizeAuthorityValue(question.dataQuality) === 'CURATED'
       && sourceClassification === 'CURATED'
       && canonicalCuratedPolicyMatchesQuestion(question)
-      && String(question.evidenceDisclosure || '') === CURATED_CONCEPT_DISCLOSURE
+      && (scenario.isCatalogExercise === true ? matchesCatalogExercise(question)
+        : question.gameId === 'adv-002' || scenario.isSuitComparison
+        ? matchesSuitComparison(question)
+        : scenario.isExactArithmetic === true
+        ? matchesFiniteMathCampaign(question, question.gameId, 1,
+            question.gameId === 'adv-006' ? EV_ARITHMETIC_REVISION : COMBO_ARITHMETIC_REVISION)
+        : String(question.evidenceDisclosure || '') === CURATED_CONCEPT_DISCLOSURE)
       ? eligibility(true, 'curated_concept')
       : eligibility(false, 'concept_authority_missing');
   }

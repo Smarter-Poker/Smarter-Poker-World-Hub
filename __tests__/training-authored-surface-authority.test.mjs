@@ -147,3 +147,33 @@ test('legacy shared Scenario links never hydrate or forward an unsealed browser 
   assert.doesNotMatch(source, /state_json|sessionStorage|loadShared|compressToEncodedURIComponent/);
   assert.doesNotMatch(source, /href=.*personal-assistant\/sandbox|window\.location\.replace/);
 });
+
+test('media only recommends related playable drills and venue warmups open the available catalog', () => {
+  // Exercise the same lazy CommonJS catalog import used by the browser bundle.
+  const ts = require('typescript');
+  const mapper = 'src/utils/videoToTrainingMapper.js';
+  const { outputText } = ts.transpileModule(read(mapper), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  });
+  const exports = {};
+  new Function('require', 'exports', outputText)(createRequire(join(ROOT, mapper)), exports);
+  const { findBestGames } = exports;
+  assert.deepEqual(findBestGames(), []);
+  assert.deepEqual(findBestGames({ title: 'Event review' }), []);
+  assert.deepEqual(findBestGames({ title: 'River call EV' }), ['cash-012', 'adv-006', 'bluff-catcher']);
+  assert.deepEqual(findBestGames({ title: 'Tournament ICM', source: 'Reels' }), ['mtt-002', 'mtt-004', 'final-table-sim']);
+  assert.deepEqual(findBestGames({ title: 'Preflop open raise and flop cbet' }), ['cash-001', 'cash-002', 'cash-022']);
+  assert.deepEqual(findBestGames({ title: 'Chip review', source: 'HCL' }), []);
+  assert.deepEqual(findBestGames({ title: 'Pot-Limit Omaha' }), ['cash-005']);
+  assert.deepEqual(findBestGames({ title: 'River bluff catch' }), ['cash-012', 'bluff-catcher', 'adv-016']);
+  assert.deepEqual(findBestGames({ title: 'Combo counting' }), ['adv-013']);
+  assert.deepEqual(findBestGames({ tags: ['tilt'] }), ['psy-001', 'psy-003']);
+  for (const source of [read(FILES.videoLibrary), read(FILES.reels)]) {
+    assert.match(source, /findBestGames\(ctx\)/);
+    assert.match(source, /No Matching Drill Is Available/);
+    assert.doesNotMatch(source, /Browse All 107 Training Games/);
+  }
+  const venue = read('src/components/poker-near-me/VenueWarmupAndSessionCard.jsx');
+  assert.match(venue, /href="\/hub\/training"\s+data-testid="venue-gto-warmup-link"/);
+  assert.doesNotMatch(venue, /\/hub\/training\/play\//);
+});

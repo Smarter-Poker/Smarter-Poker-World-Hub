@@ -8,6 +8,8 @@
  * contains four meaningful alternatives.
  */
 
+import { buildEvArithmeticQuestion, EV_ARITHMETIC_REVISION } from './evArithmetic.mjs';
+import { buildComboArithmeticQuestion, COMBO_ARITHMETIC_REVISION } from './comboArithmetic.mjs';
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
 import { isDefaultPlo4Game } from './trainingPresets.mjs';
@@ -293,6 +295,17 @@ export function generateCuratedPokerConceptBatch({
   const isFixedLimit = explicitStructure === 'fixed_limit';
   const allowExactMath = !isFixedLimit && !forcedStreet;
   const mathRevision = allowExactMath ? distinctMathCurriculumSuffix(String(gameId).toLowerCase(), effectiveVariant) : '';
+  if (mathRevision === COMBO_ARITHMETIC_REVISION || mathRevision === EV_ARITHMETIC_REVISION) {
+    const build = mathRevision === EV_ARITHMETIC_REVISION ? buildEvArithmeticQuestion : buildComboArithmeticQuestion;
+    const seen = new Set(seenIds || []);
+    const wanted = Math.max(1, Math.min(Number(count) || 1, DISTINCT_MATH_CURRICULUM_SIZE));
+    const questions = [];
+    for (let slot = 0; slot < DISTINCT_MATH_CURRICULUM_SIZE && questions.length < wanted; slot++) {
+      const question = build(slot);
+      if (question && !seen.has(question.id)) questions.push(question);
+    }
+    return questions;
+  }
   const requested = family.includes('_icm')
     ? ['icm']
     : (spotTypes.length > 0 ? spotTypes.map(normalizedTopic) : ['rfi']);

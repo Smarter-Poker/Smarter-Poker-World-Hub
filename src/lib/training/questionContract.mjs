@@ -1042,6 +1042,10 @@ function validateFrequenciesAndEv(question, options, issues) {
     }
     for (const [key, rawVal] of Object.entries(evMap)) {
       if (rawVal === null || rawVal === undefined) continue;
+      if (typeof rawVal === 'boolean' || (typeof rawVal === 'string' && rawVal.trim() === '')) {
+        issues.push(`${label}["${key}"] is not a finite number.`);
+        continue;
+      }
       const numeric = typeof rawVal === 'number' ? rawVal : Number(rawVal);
       if (!Number.isFinite(numeric)) {
         issues.push(`${label}["${key}"] is not a finite number.`);
@@ -1053,6 +1057,10 @@ function validateFrequenciesAndEv(question, options, issues) {
     ['evData.evLoss', question?.evData?.evLoss],
   ]) {
     if (rawLoss === undefined || rawLoss === null) continue;
+    if (typeof rawLoss === 'boolean' || (typeof rawLoss === 'string' && rawLoss.trim() === '')) {
+      issues.push(`${label} must be a non-negative finite number.`);
+      continue;
+    }
     const numeric = typeof rawLoss === 'number' ? rawLoss : Number(rawLoss);
     if (!Number.isFinite(numeric) || numeric < 0) {
       issues.push(`${label} must be a non-negative finite number.`);

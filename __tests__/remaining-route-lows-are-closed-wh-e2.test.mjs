@@ -522,3 +522,44 @@ for (const [routePath, query] of PUBLIC_READS) {
     assert.deepEqual(touched.filter((name) => !/apiErrorHandler/.test(name)), []);
   });
 }
+
+test('Club schedule only lists explicitly published venue events and public cover fields', async () => {
+  const routePath = 'pages/api/social/pages/schedule.js';
+  const reads = [];
+  const db = {
+    from(table) {
+      const filters = {};
+      if (table === 'commander_tournaments') reads.push(filters);
+      const chain = {
+        eq(k, v) { filters[k] = v; return this; },
+        is(k, v) { filters[k] = v; return this; },
+        in() { return this; }, order() { return this; }, or() { return this; },
+        gte() { return this; }, select() { return this; },
+        maybeSingle() { return { data: { linked_venue_id: '88', is_public: true } }; },
+        limit() { return { data: [
+          { id: A, calendar_cover: 'trophy', settings: { clock_state: 'private' } },
+          { id: B, calendar_cover: 'https://other.invalid/image.webp' },
+        ] }; },
+      };
+      return chain;
+    },
+  };
+  const imports = await stubbedImports(routePath, {
+    apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
+    supabaseServerClient: { createClient: () => db },
+    serviceRoleKey: { requireServiceRoleKey: () => 'test', sendServiceKeyMissing: () => false },
+  }, []);
+  const route = await loadRoute(routePath, { imports, globals: { process: { env: ENV } } });
+  const res = fakeRes();
+  await route.default({ method: 'GET', query: { page_id: A } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(reads.length, 2);
+  for (const filter of reads) {
+    assert.equal(filter.venue_id, 88);
+    assert.equal(filter.broadcast_to_smarter, true);
+    assert.equal(filter['settings->>test_batch'], null);
+  }
+  assert.match(res.body.data[0].cover_url, /trophy\.webp$/);
+  assert.equal(res.body.data[1].cover_url, null);
+  assert.equal(JSON.stringify(res.body).includes('clock_state'), false);
+});

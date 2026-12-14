@@ -6,6 +6,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -38,17 +39,18 @@ export default async function handler(req, res) {
           return res.status(401).json({ success: false, error: 'Auth required' });
       }
       const userId = serverUser.id;
-      // Private cache: browser can reuse within 10s, revalidate for 30s.
-      // User-specific data — never shared via CDN (private directive).
-      res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+      // User-specific notification list must never serve stale read state.
+      res.setHeader('Cache-Control', 'private, no-store');
 
       try {
-          const limit = parseInt(req.query.limit || '50', 10);
+          const parsedLimit = Number.parseInt(req.query.limit || '50', 10);
+          const limit = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 50, 1), 100);
           // BUG-31 FIX: Validate ?blocked= param against allowlist to prevent PostgREST injection.
           // Previously: blockedTypes were passed unsanitized into .not('type', 'in', '(type1,type2)')
           // A malicious value like "like),user_id.eq.(select..." could leak other users' notifications.
           const VALID_NOTIFICATION_TYPES = new Set([
-              'like', 'comment', 'mention', 'reply', 'friend_request', 'friend_accept', 'friend_accepted',
+              'like', 'comment', 'mention', 'reply', 'share', 'tag', 'hand_reaction',
+              'friend_request', 'friend_accept', 'friend_accepted',
               'new_follow', 'home_group_friend_joined', 'home_group_announcement', 'home_game_new',
               'home_game_update', 'home_game_invite', 'venue_claim_approved', 'venue_claim_rejected',
               'system', 'achievement', 'bonus', 'tournament', 'training', 'trivia', 'live',
@@ -56,34 +58,40 @@ export default async function handler(req, res) {
           ]);
           const blockedParam = req.query.blocked;
           const blockedTypes = blockedParam
-              ? [...new Set(blockedParam.split(',').map(t => t.trim()).filter(t => VALID_NOTIFICATION_TYPES.has(t)))]
+              ? [...new Set(String(blockedParam).split(',').map(t => t.trim()).filter(t => VALID_NOTIFICATION_TYPES.has(t)))]
               : [];
 
-          // Fetch notifications
-          let query = getSupabase()
+          // Fetch notifications through callerSupabase so list matches mark-read/delete RLS.
+          // Fold blockedTypes into a null-safe OR filter so rows with type IS NULL are not
+          // dropped by SQL `type NOT IN (...)` evaluating to UNKNOWN.
+          const baseHiddenTypes = FEED_VISIBLE_TYPE_OR_FILTER.match(/type\.not\.in\.\(([^)]+)\)/)?.[1]?.split(',') || [];
+          const combinedExcluded = [...new Set([...baseHiddenTypes, ...blockedTypes])];
+          const typeVisibilityOr = combinedExcluded.length > 0
+              ? `type.is.null,type.not.in.(${combinedExcluded.join(',')})`
+              : FEED_VISIBLE_TYPE_OR_FILTER;
+
+          const { data, error } = await callerSupabase(req)
               .from('personal_notifications')
               .select('*')
               .eq('user_id', userId)
-              .or(FEED_VISIBLE_TYPE_OR_FILTER)
+              .or(typeVisibilityOr)
               .order('created_at', { ascending: false })
               .limit(limit);
-
-          if (blockedTypes.length > 0) {
-              // in-list: bounded by VALID_NOTIFICATION_TYPES (deduplicated allowlist)
-              query = query.not('type', 'in', `(${blockedTypes.join(',')})`);
-          }
-
-          const { data, error } = await query;
 
           if (error) {
               console.warn('[Notifications List] Error:', error);
               return res.status(503).json({ success: false, error: 'Notifications Unavailable' });
           }
 
+          const normalized = (data || []).map((n) => ({
+              ...n,
+              read: n.read === true || n.is_read === true,
+          }));
+
           return res.status(200).json({
               success: true,
-              notifications: data || [],
-              count: (data || []).length
+              notifications: normalized,
+              count: normalized.length,
           });
 
       } catch (err) {

@@ -1,3 +1,5 @@
+import * as catalogLessons from '../src/lib/training/catalogLessons.mjs';
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
 import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { applyDifficultyToQuestion } from '../src/lib/training/difficultyQuestionContract.mjs';
@@ -131,6 +133,8 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
       reconcileAnswerKey() {},
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/training/pioV31GameIds.mjs': pioGameIds,
+    '../../../src/lib/training/catalogLessons.mjs': catalogLessons,
     '../../../src/lib/training/cacheContract.mjs': {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
@@ -139,7 +143,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
       matchesFiniteMathCampaign,
       filterCachedRowsForGame: (rows) => rows,
       hydrateMissingPIOScenarioContract: (question) => question,
-      isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
+      isDefaultPlo4Game: (gameId) => gameId === 'cash-005',
       isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),
     },
     '../../../src/lib/training/solverSpotTypes.mjs': solverSpotTypesModule,
@@ -162,6 +166,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
     '../../../src/lib/training/questionReviewGate.mjs': reviewGate || {
       assertTrainingQuestionReviewed() {},
       readReviewedTrainingQuestionCandidates,
+      hasReviewedExerciseBank: () => false, // Historical engine fixture, no catalog exercise IDs.
       trainingGameHasReviewedQuestions: () => true,
       trainingRoundReviewEligibility: () => ({ eligible: true }),
       trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
@@ -237,7 +242,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
     },
     '../../../src/data/TRAINING_LIBRARY': {
       __esModule: true,
-      default: [{ id: 'cash-001' }],
+      default: [{ id: 'cash-001' }, { id: 'cash-999' }],
     },
     '../../../src/lib/training/drillPackSigner.mjs': {
       verifyDrillPackToken: () => ({ ok: false, reason: 'not_used' }),
@@ -501,7 +506,9 @@ test('both cache readers select engine_type and apply the exact cache contract',
   assert.match(batch, /\.in\('quality_status', \['active', 'active_fallback'\]\)/);
   assert.match(batch, /filterCachedRowsForGame/);
   assert.doesNotMatch(single, /\.not\('question_id', 'in'/);
-  assert.match(single, /filter\(\(row\) => cacheRowIsServingEligible\(row\)\s+&& !seenQuestionIds\.includes\(row\.question_id\) && !allocatedQuestionIds\.has\(row\.question_id\)\)/);
+  assert.match(single, /filter\(\(row\) => cacheRowIsServingEligible\(row\)\s+&& !allocatedQuestionIds\.has\(row\.question_id\)/);
+  assert.match(single, /const unseen = eligibleCached\.filter\(row => !seenQuestionIds\.includes\(row\.question_id\)\)/);
+  assert.match(single, /let pool = unseen\.length \? unseen : eligibleCached/);
 });
 
 test('single-question canonicalization preserves mastery levels eleven and twelve', () => {
@@ -955,7 +962,7 @@ test('training hub keeps its signed-out primary action live and uses canonical l
   assert.doesNotMatch(surface, /pathname: '\/login'|query: \{ next: '\/hub\/training' \}/);
   assert.match(header, /onClick=\{\(\) => onPlayGame\(primaryGame/);
   assert.match(hub, /onPlayGame=\{playGame\}/);
-  assert.match(hub, /const heroGame = jarvisPick \|\| TRAINING_LIBRARY\[0\]/);
+  assert.match(hub, /const heroGame = canStartTrainingGame\(jarvisPick\) \? jarvisPick : TRAINING_LIBRARY\.find\(canStartTrainingGame\)/);
   const arena = fs.readFileSync(path.join(ROOT, 'pages/hub/training/arena/[gameId].js'), 'utf8');
   assert.match(hub, /pathname: '\/hub\/training\/arena\/\[gameId\]'/);
   assert.match(arena, /router\.replace\(`\/auth\/login\?redirect=\$\{encodeURIComponent\(router\.asPath\)\}`\)/);
@@ -1395,7 +1402,7 @@ test('retired heuristic trainers route to the matching authored Club Arena games
     'player-profiles': 'adv-015',
     'three-way-postflop': 'cash-016',
     'frequency-locking': 'adv-005',
-    'bluff-catcher': 'cash-005',
+    'bluff-catcher': 'bluff-catcher',
     'spr-trainer': 'adv-011',
     'preflop-advisor': 'cash-001',
     'villain-range': 'adv-008',
@@ -1477,7 +1484,7 @@ test('both real delivery routes return review-required without touching sources 
   for (const route of ['get-question', 'batch-preload']) {
     const { handler, captured } = loadTrainingDeliveryHandler('pages/api/training/' + route + '.js', { reviewGate: actualQuestionReviewGate });
     const res = createApiResponse();
-    await handler({ method: 'GET', headers: { authorization: 'Bearer fixture' }, query: { gameId: 'cash-001', level: '1', count: '20' } }, res);
+    await handler({ method: 'GET', headers: { authorization: 'Bearer fixture' }, query: { gameId: 'cash-999', level: '1', count: '20' } }, res);
     assert.equal(res.statusCode, 422);
     assert.deepEqual(res.body, actualQuestionReviewGate.trainingQuestionReviewUnavailableBody());
     assert.deepEqual(captured.sourceTables, []);

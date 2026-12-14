@@ -1,3 +1,5 @@
+import { isFixedFlopGame } from '../../../lib/training/pioV31GameIds.mjs';
+import { canStartTrainingGame } from '../../../lib/training/trainingLobbyFilter.mjs';
 import { useEffect, useState } from 'react';
 import { X, Play, Star, Layers } from 'lucide-react';
 import TrainingGameArt from '../TrainingGameArt';
@@ -26,7 +28,8 @@ export default function TrainingGamePreviewSheet({
   const [targetStreet, setTargetStreet] = useState('');
   const game = item?.game || null;
   const meta = item?.meta || null;
-  const supportsVariants = meta?.category !== 'PSYCHOLOGY';
+  const available = canStartTrainingGame(game);
+  const supportsVariants = available && !game?.isCatalogExercise && meta?.category !== 'PSYCHOLOGY' && !['adv-002', 'adv-006', 'adv-013'].includes(game?.id) && !isFixedFlopGame(game?.id);
 
   useEffect(() => {
     if (!item) return;
@@ -36,7 +39,7 @@ export default function TrainingGamePreviewSheet({
   }, [item, defaultVariant]);
 
   const handleStart = () => {
-    if (!game) return;
+    if (!available) return;
     const variantMeta = VARIANT_METADATA[variant] || VARIANT_METADATA.nlh;
     const overrides = {
       variant,
@@ -44,7 +47,7 @@ export default function TrainingGamePreviewSheet({
       ...(targetStreet ? { targetStreet } : {}),
     };
     onClose();
-    onLaunch(game, overrides);
+    onLaunch(game, supportsVariants ? overrides : {});
   };
 
   return (
@@ -63,7 +66,8 @@ export default function TrainingGamePreviewSheet({
               type="button"
               className={styles.previewArtButton}
               onClick={handleStart}
-              aria-label={`Play ${game.name}`}
+              disabled={!available}
+              aria-label={available ? `Play ${game.name}` : `${game.name} Under Review`}
               data-preview-art-launch={game.id}
             >
               <TrainingGameArt gameId={game.id} loading="eager" sizes="(max-width: 600px) calc(100vw - 48px), 620px" className={styles.previewArt} />
@@ -73,8 +77,13 @@ export default function TrainingGamePreviewSheet({
               <span>Level {meta.difficulty}/5</span>
               <span>{Math.round(Number(item.progress) || 0)}% Complete</span>
             </div>
-            <p className={styles.previewFocus}>{game.focus}</p>
-            {meta.preset?.summary && <p className={styles.previewSummary}>{meta.preset.summary}</p>}
+            <p className={styles.previewFocus}>{game.exerciseTitle && <strong>{game.exerciseTitle}. </strong>}{game.focus}</p>
+            {!available && <p className={styles.previewSummary}>Questions Under Review. You Can Save This Game To Favorites.</p>}
+            {available && game.id === 'adv-002' && <p className={styles.previewSummary}>Compare Two Holdings On The Same Flop. Choose Which Checks Back More Often, Or Identify A Tie. Review Both PioSOLVER Frequencies After Each Answer.</p>}
+            {available && game.id === 'adv-006' && <p className={styles.previewSummary}>Calculate Break-Even Equity Or The Value Of Calling A River Bet. Each Question Gives The Pot Before The Bet And Assumes No Rake.</p>}
+            {available && game.id === 'adv-013' && <p className={styles.previewSummary}>Remove The Visible Cards, Then Count Each Possible Two-Card Holding Once. Review The Breakdown By Hand Class After Each Answer.</p>}
+            {available && isFixedFlopGame(game.id) && <p className={styles.previewSummary}>Six-Handed Hold’em, No Rake. The Solver Uses Specified Preflop Ranges. Choose Any Action Played At Least 5% Of The Time. EV Loss Is Shown Separately.</p>}
+            {available && meta.category !== 'PSYCHOLOGY' && !game.isCatalogExercise && !isFixedFlopGame(game.id) && !['adv-002', 'adv-006', 'adv-013'].includes(game.id) && meta.preset?.summary && <p className={styles.previewSummary}>{meta.preset.summary}</p>}
             {supportsVariants && (
               <>
                 <fieldset className={styles.filterGroup}>
@@ -94,7 +103,7 @@ export default function TrainingGamePreviewSheet({
           </div>
           <footer className={styles.dialogFooter}>
             <button type="button" className={styles.chromeButton} aria-pressed={Boolean(isFavorite)} disabled={favoritesUnavailable} onClick={() => onToggleFavorite(game.id)}><Star size={19} aria-hidden="true" fill={isFavorite ? 'currentColor' : 'none'} /> {isFavorite ? 'Favorited' : 'Favorite'}</button>
-            <button type="button" className={`${styles.chromeButton} ${styles.primaryButton}`} onClick={handleStart}><Play size={21} aria-hidden="true" /> Play Drill</button>
+            {available && <button type="button" className={`${styles.chromeButton} ${styles.primaryButton}`} onClick={handleStart}><Play size={21} aria-hidden="true" /> Play Drill</button>}
           </footer>
         </>
       )}

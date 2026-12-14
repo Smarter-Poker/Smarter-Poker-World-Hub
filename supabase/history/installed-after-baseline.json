@@ -1381,6 +1381,36 @@
       "sha256": "8bca8bb6bf864b9e3abbb88d350dad5d5de8dc321b284fe847b02c9219be8496",
       "installedVersion": "20261212182400",
       "installedName": "trivia_wave_k_operator_edit_v2"
+    },
+    {
+      "path": "supabase/migrations/20261213163500_trivia_question_clue_review.sql",
+      "sha256": "c77378abb8126dc12903dfe072ed02f8e07078d5c5a3e7e74c4c3aaab3df8aba",
+      "installedVersion": "20261213163601",
+      "installedName": "trivia_question_clue_review"
+    },
+    {
+      "path": "supabase/migrations/20261213172100_trivia_answer_integrity_review.sql",
+      "sha256": "53adbda8a0ab1424f854e81c05cb9a3a6acea0ac29f61da94dde90b90f04aeed",
+      "installedVersion": "20261213172141",
+      "installedName": "trivia_answer_integrity_review"
+    },
+    {
+      "path": "supabase/migrations/20261213180000_trivia_context_review.sql",
+      "sha256": "e7b1f0236ec22e74bc8e22be87e4e373d31d4ce10808a4b94b6ccbdb190d694f",
+      "installedVersion": "20261213180136",
+      "installedName": "trivia_context_review"
+    },
+    {
+      "path": "supabase/migrations/20261213202700_trivia_distractor_review.sql",
+      "sha256": "65fd5ba85c28e1f5c1882fbc7290a6107cfa277bb13d4a7bb1662f493fc3469e",
+      "installedVersion": "20261213202741",
+      "installedName": "trivia_distractor_review"
+    },
+    {
+      "path": "supabase/migrations/20261213205300_trivia_choice_signals.sql",
+      "sha256": "28d538073929456ee390dd4fce1926739b0c32054f8a4d72338f7ee685f4d356",
+      "installedVersion": "20261213205359",
+      "installedName": "trivia_choice_signals"
     }
   ]
 }

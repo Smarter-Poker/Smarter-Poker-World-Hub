@@ -1,10 +1,12 @@
+import { buildEvArithmeticQuestion } from '../src/lib/training/evArithmetic.mjs';
+import { buildComboArithmeticQuestion } from '../src/lib/training/comboArithmetic.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
+import { verifyCatalogDisplay, catalogReviewFiles, readFlopExplanation, verifyCatalogFlop, verifyCatalogConcept, assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
@@ -14,9 +16,10 @@ import {
   buildTrainingReleaseJobs, resolveTrainingReleasePlan, validateTrainingReleaseRequest,
   writeTrainingReleaseOutputs,
 } from '../scripts/ci/training-catalog-release-plan.mjs';
-import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from '../scripts/ci/training-catalog-math-proof.mjs';
+import { lessons, buildCatalogExercise } from '../src/lib/training/catalogExercises.mjs';
+import { historicalCatalogMathProof, catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from '../scripts/ci/training-catalog-math-proof.mjs';
 import {
-  buildClockManagementDrill, buildComboCountingDrill, buildLateRegIcmDrill,
+  buildClockManagementDrill, buildLateRegIcmDrill,
   buildMultiwayPostflopDrill, buildPlo4CashMathDrill,
 } from '../src/lib/training/deterministicMathGames.mjs';
 import { formatTrainingQuestionPrompt } from '../src/lib/training/formatQuestionPrompt.mjs';
@@ -504,14 +507,15 @@ test('manual certificate inputs keep their public artifact name and stay pinned 
 
 test('full-default curriculum receipts bind the visible problem to the graded authored slot', () => {
   const families = [
-    ['adv-013', '_combo_math_v2', buildComboCountingDrill],
+    ['adv-006', '_ev_math_v3', buildEvArithmeticQuestion],
+    ['adv-013', '_combo_math_v3', buildComboArithmeticQuestion],
     ['cash-005', '_plo4_cash_math_v3', buildPlo4CashMathDrill],
     ['cash-016', '_multiway_math_v2', buildMultiwayPostflopDrill],
     ['mtt-022', '_clock_math_v2', buildClockManagementDrill],
     ['mtt-023', '_registration_math_v2', buildLateRegIcmDrill],
   ];
-  assert.equal(requiresCatalogMathProof('cash-001'), false);
-  assert.equal(requiresCatalogMathProof('mtt-018'), false);
+  assert.equal(requiresCatalogMathProof('cash-001'), true);
+  assert.equal(requiresCatalogMathProof('mtt-018'), true);
   const complete = { openingHands: 20, canonicalHands: 20, distinctSlots: 20, matchingPrompts: 20, distinctPrompts: 20 };
   for (const [gameId, suffix, build] of families) {
     assert.equal(requiresCatalogMathProof(gameId), true);
@@ -521,7 +525,8 @@ test('full-default curriculum receipts bind the visible problem to the graded au
       const id = 'curated_' + gameId + '_L1_math_' + slot + revision + suffix;
       return { displayedId: id, gradedId: id, text: formatTrainingQuestionPrompt(build(slot, 1).question) };
     });
-    const proof = edited => catalogMathProof(gameId, edited);
+    const proof = edited => historicalCatalogMathProof(gameId, edited);
+    assert.equal(completeCatalogMathProof(catalogMathProof(gameId, hands)), !Object.hasOwn(lessons, gameId));
     assert.deepEqual(proof(hands), complete);
     assert.equal(completeCatalogMathProof(proof(hands)), true);
     const replaceLast = change => [...hands.slice(0, -1), { ...hands[19], ...change }];
@@ -539,7 +544,7 @@ test('full-default curriculum receipts bind the visible problem to the graded au
 });
 
 test('resume requires curriculum evidence before crediting a finite game on either width', () => {
-  const games = ['mtt-023', 'cash-001'];
+  const games = ['mtt-023', 'cash-002'];
   const rows = games.map(gameId => ({ gameId, status: 'passed', recordedHands: 20,
     recordedDecisions: 20, diamondsEarned: 0, diamondDailyCapRefused: true }));
   for (const viewport of ['mobile', 'desktop']) {
@@ -568,6 +573,21 @@ test('browser timing starts on trusted pointer or keyboard activation, survives 
   const { installCatalogTiming, readCatalogTiming, summarizeCatalogTiming } = await import('../scripts/ci/training-catalog-timing.mjs');
   const browser = await chromium.launch();
   t.after(() => browser.close());
+  await t.test('flop explanation retains visible card identity and accessible names', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.route('https://cards.test/**', route => route.fulfill({
+        contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="30"/>',
+      }));
+      await page.setContent(`<div>With <span><img alt="Ace of spades" src="https://cards.test/hub/club-arena/cards/4color/spades_a.webp"><img alt="King of diamonds" src="https://cards.test/hub/club-arena/cards/4color/diamonds_k.png"></span>check.</div>`);
+      const reveal = () => readFlopExplanation(page.locator('div'), { heroCards: ['As', 'Kd'] });
+      assert.equal(await reveal(), 'With As Kd check.');
+      await page.locator('img').first().evaluate(img => { img.alt = 'Ace of clubs'; });
+      assert.equal(await reveal(), '');
+    } finally {
+      await page.close();
+    }
+  });
   const origin = 'http://timing.test';
   const options = { origin, gameId: 'fixture', decisionSelector: 'button[data-training-answer-option]' };
   const samples = [];
@@ -634,4 +654,138 @@ test('browser timing starts on trusted pointer or keyboard activation, survives 
   assert.deepEqual(Object.keys(summary), ['sampleCount', 'playToFirstVisibleDecisionMs', 'finalActivationToVisibleResultsMs']);
   assert.equal(summary.sampleCount, 2);
   for (const field of Object.keys(samples[0])) assert.equal(Object.values(summary[field]).reduce((a, b) => a + b, 0), 2);
+});
+
+
+test('live catalog compares the signed grade and rendered concept coaching to reviewed source', () => {
+  const question = { id: 'q', gameId: 'psy-003', options: [{ id: 'a' }, { id: 'b' }], correctAnswer: 'b', explanation: 'Known answer' };
+  const request = { gameId: question.gameId, questionId: 'q', selectedAnswer: 'a' };
+  const feedback = { correctAnswer: 'b', explanation: question.explanation };
+  const evidence = { isCorrect: false, solverVerified: false, evLossMeasured: false };
+  const check = (selection = request, grade = evidence, shown = question.explanation, reply = feedback) =>
+    verifyCatalogConcept(question, selection, { evidence: grade, feedback: reply }, shown);
+  check();
+  check({ ...request, selectedAnswer: 'b' }, { ...evidence, isCorrect: true });
+  for (const key of Object.keys(evidence)) assert.throws(() => check(request, { ...evidence, [key]: true }));
+  for (const key of Object.keys(request)) assert.throws(() => check({ ...request, [key]: 'wrong' }));
+  assert.throws(() => check(request, evidence, 'stale'));
+  for (const key of Object.keys(feedback)) assert.throws(() => check(request, evidence, question.explanation, { ...feedback, [key]: 'stale' }));
+});
+
+test('flop certificate binds the signed policy, measured EV, coaching and displayed decisions', async () => {
+  const { randomBytes } = await import('node:crypto');
+  const { sealCanonicalTrainingQuestion } = await import('../tests/helpers/canonicalTrainingPolicyFixture.mjs');
+  const { createTrainingGradingReceiptService } = await import('../src/lib/training/gradingReceipt.mjs');
+  const { coachingForServedAnswer } = await import('../src/lib/training/decisionCoaching.mjs');
+  const actionEVs = { check: 1.2, b25: 1.25, b50: 1.23, b75: 1.1 };
+  const question = sealCanonicalTrainingQuestion({
+    id: 'four-action-flop', gameId: 'cash-002', generatorVersion: 'training-pio-v31-question.1',
+    question: 'Which play is used at least 5% of the time?', source: 'PIO',
+    heroCards: ['As', 'Kd'], boardCards: ['Qs', 'Jh', '2c'],
+    scenario: { street: 'flop', heroPosition: 'BTN', villainPosition: 'BB', nodeType: 'checked_to_hero', pot: 10, stackDepth: 100 },
+    options: ['Check', 'Bet 25% Pot', 'Bet 50% Pot', 'Bet 75% Pot'].map((text, i) => ({ id: Object.keys(actionEVs)[i], text })),
+    correctAnswer: 'b50', gtoFrequencies: { check: 5, b25: 0.5, b50: 94.5, b75: 0 },
+    evData: { actionEVs, actionEVsMeasured: true, unit: 'big_blinds' }, actionEVs,
+    explanation: 'The quarter-pot bet has the highest EV but falls below the 5% threshold.',
+  }, { measuredActionEv: true, sourceArtifactSystem: 'solved_spots_gold_v2' });
+  const { artifactId, scenarioHash } = question.solverPolicy.sourceArtifact;
+  question.solverProvenance = { artifactId, scenarioHash };
+  const packet = { question, review: { evidence: { policyChecksum: question.policyChecksum } } };
+  const { prepareTrainingQuestionForDelivery } = createTrainingGradingReceiptService({
+    assertQuestionReviewed: q => assert.equal(q.id, question.id),
+  });
+  const identity = { attemptId: 'attempt', sessionId: 'session', snapshotKey: 'snapshot', handOrdinal: 1, decisionOrdinal: 1 };
+  const delivered = prepareTrainingQuestionForDelivery({ ...identity, gameId: question.gameId, userId: 'fixture',
+    canonicalQuestion: question, level: 1, sessionTargetHands: 20, difficultyMode: 'exact', secret: randomBytes(32).toString('hex') });
+  const { receipt: gradingReceipt, submissionId } = delivered._gradingContext;
+  const request = { ...identity, gameId: question.gameId, questionId: question.id, policyChecksum: delivered.policyChecksum,
+    selectedAnswer: 'b25', gradingMode: 'exact', gradingReceipt, submissionId };
+  const coach = q => coachingForServedAnswer(q, true, q.gtoFrequencies);
+  assert.equal(coach(question).explanation, question.explanation);
+  for (const change of [{ gameId: 'cash-003' }, { generatorVersion: 'legacy' }]) {
+    assert.match(coach({ ...question, ...change }).explanation, /^The solver uses/);
+  }
+  const feedback = { ...coach(question), solverVerified: true, correctAnswer: 'b50', artifactId, scenarioHash,
+    frequencies: question.frequencies, gtoFrequencies: question.gtoFrequencies, actionEVs, evData: question.evData };
+  const evidence = { solverVerified: true, evLossMeasured: true, evLoss: 0, selectedFrequency: 0.5, optimalFrequency: 94.5,
+    optimalAction: 'b50', classification: 'blunder', canonicalSolverClassification: 'blunder', isCorrect: false,
+    difficultyMode: 'exact', gradeMode: 'solver-decision' };
+  const receipt = { ...identity, success: true, submissionId, artifactId, scenarioHash, feedback, evidence };
+  const shown = { key: 'b50', selected: 'b25', result: 'Incorrect Answer Result', verdict: 'Most Frequent Bet 50% Pot',
+    options: Object.keys(actionEVs), explanation: question.explanation };
+  verifyCatalogFlop(packet, request, receipt, shown);
+  verifyCatalogFlop(packet, { ...request, selectedAnswer: 'check' }, { ...receipt, evidence: { ...evidence,
+    selectedFrequency: 5, isCorrect: true, classification: 'correct', canonicalSolverClassification: 'correct', evLoss: 0.05,
+  } }, { ...shown, result: 'Correct Answer Result', selected: 'check' });
+  const forged = structuredClone(packet);
+  forged.question.question = 'A different prompt';
+  assert.throws(() => verifyCatalogFlop(forged, request, receipt, shown), /signed decision/);
+  for (const subject of [request, identity, feedback, evidence, shown]) {
+    for (const key of Object.keys(subject)) {
+      const copy = structuredClone({ request, receipt, shown });
+      const target = subject === identity ? copy.receipt : subject === request ? copy.request : subject === shown
+        ? copy.shown : subject === evidence ? copy.receipt.evidence : copy.receipt.feedback;
+      delete target[key];
+      assert.throws(() => verifyCatalogFlop(packet, copy.request, copy.receipt, copy.shown), undefined, key);
+    }
+  }
+  assert.throws(() => verifyCatalogFlop(packet, request, { ...receipt, evidence: { ...evidence, evLoss: 0.02 } }, shown));
+  assert.throws(() => verifyCatalogFlop(packet, request, { ...receipt, feedback: {
+    ...feedback, actionEVs: { ...actionEVs, check: 0 },
+  } }, shown));
+  assert.throws(() => verifyCatalogFlop(packet, request, receipt, { ...shown, options: ['check', 'b25', 'b50', 'b50'] }));
+});
+
+test('catalog evidence selects the exact review banks and binds 80 current curricula', async () => {
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const ids = Object.keys(lessons);
+  assert.equal(ids.length, 80);
+  assert.equal(TRAINING_LIBRARY.length, 107);
+  const files = TRAINING_LIBRARY.map(game => catalogReviewFiles(game.id));
+  assert.equal(files.filter(names => names.includes('2026-12-13-mental-skills')).length, 13);
+  assert.deepEqual(catalogReviewFiles('cash-006'), ['2026-12-13-position-power']);
+  assert.deepEqual(catalogReviewFiles('cash-022'), ['2026-12-13-texture-reading']);
+  assert.deepEqual(catalogReviewFiles('psy-003'), ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']);
+  assert.throws(() => catalogReviewFiles('unknown'));
+  for (const id of ids) {
+    const group = ['tournament-prep', 'final-table-sim'].includes(id) ? 'mtt'
+      : /^(mtt|spins|cash)-/.exec(id)?.[1] || 'adv';
+    assert.deepEqual(catalogReviewFiles(id), ['2026-12-13-catalog-' + group]);
+    assert.equal(requiresCatalogMathProof(id), true);
+    const hands = Array.from({ length: 30 }, (_, i) => {
+      const question = buildCatalogExercise(id, i);
+      return { displayedId: question.id, gradedId: question.id, text: question.question };
+    });
+    const complete = batch => completeCatalogMathProof(catalogMathProof(id, batch));
+    assert(complete(hands.slice(0, 20)), id);
+    assert(complete(hands.slice(10)), id);
+    for (const edit of [hands[0], { displayedId: 'stale' }, { gradedId: 'wrong' }, { text: hands[20].text }]) {
+      assert(!complete([...hands.slice(0, 19), { ...hands[19], ...edit }]), id);
+    }
+  }
+});
+
+test('catalog binds visible context, prompt and choice text after shuffling', () => {
+  const question = {
+    id: 'mental-sample', question: 'Which cue matters?', scenario: { isPsychology: true, description: 'Plan A', context: 'Situation B' },
+    options: ['a', 'b', 'c', 'd'].map(id => ({ id, text: 'Choice ' + id })),
+  };
+  const shown = {
+    displayedId: question.id, context: 'Plan A\nSituation B', text: formatTrainingQuestionPrompt(question.question),
+    options: [...question.options].reverse(),
+  };
+  verifyCatalogDisplay(question, shown);
+  for (const patch of [
+    { displayedId: 'different' }, { context: 'Plan A' }, { text: 'unrelated question' },
+    { options: shown.options.slice(1) }, { options: [...shown.options.slice(1), shown.options[1]] },
+    { options: shown.options.map((o, i) => ({ ...o, text: question.options[i].text })) },
+  ]) assert.throws(() => verifyCatalogDisplay(question, { ...shown, ...patch }));
+});
+
+test('calculated prompts preserve casing and stated units even when the general formatter would rewrite them', () => {
+  const source = buildCatalogExercise('mtt-001', 0);
+  const question = { ...source, question: 'What is the cost in bb?' };
+  const shown = { displayedId: question.id, text: question.question, options: question.options };
+  verifyCatalogDisplay(question, shown);
+  assert.throws(() => verifyCatalogDisplay(question, { ...shown, text: 'What Is The Cost In BB?' }));
 });

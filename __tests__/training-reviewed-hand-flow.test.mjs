@@ -1,8 +1,10 @@
+import * as catalogLessons from '../src/lib/training/catalogLessons.mjs';
+import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { exactTrainingCards, reviewedHandPresentation } from '../src/lib/training/reviewedHandPresentation.mjs';
+import { exactTrainingCards, reviewedHandPresentation, flopFrequencyFeedback, FLOP_FREQUENCY_LABELS } from '../src/lib/training/reviewedHandPresentation.mjs';
 
 function hand(overrides = {}) {
   return {
@@ -175,7 +177,9 @@ async function mountArena(t, gameId, initialQuestion) {
     '../../lib/authUtils': {},
     '../../lib/training/handHistoryEntry': {},
     '../../lib/training/sessionConfigContract.mjs': sessionConfig,
-    '../../lib/training/reviewedHandPresentation.mjs': { reviewedHandPresentation },
+    '../../lib/training/reviewedHandPresentation.mjs': { reviewedHandPresentation, flopFrequencyFeedback, FLOP_FREQUENCY_LABELS },
+    '../../lib/training/pioV31GameIds.mjs': pioGameIds,
+    '../../lib/training/catalogLessons.mjs': catalogLessons,
     '../../lib/training/trainingPresets.mjs': {},
     './LeaderboardPanel': nothing,
     './SessionShareCard': nothing,
@@ -293,3 +297,21 @@ for (const gameId of ['psy-003', 'isolated-default-layout']) {
     }
   });
 }
+
+test('C-Bet Academy announces a missed frequency with zero EV loss and distinguishes an assigned roll', async t => {
+  const arena = await mountArena(t, 'cash-002', hand());
+  const announce = () => textOf(arena.view.root.findByProps({ 'data-arena-live-announcer': 'true' }));
+  const question = hand({ correctAnswer: 'c', selectedAnswer: 'r' });
+  arena.update({
+    currentQuestion: { ...question, frequencyGrade: { mode: 'solver-decision', isCorrect: false } },
+    showFeedback: true, moveClassification: 'blunder', feedbackResult: 'wrong', evLoss: 0, evLossMeasured: true,
+  });
+  assert.match(announce(), /Below the 5% frequency threshold.*EV loss 0\.00 big blinds/);
+  assert.doesNotMatch(announce(), /blunder/i);
+  arena.update({
+    currentQuestion: { ...question, frequencyGrade: { mode: 'rng-adherence', isCorrect: false, assignedAction: 'a' } },
+    moveClassification: 'wrong', evLoss: 0.03,
+  });
+  assert.match(announce(), /Missed the assigned roll.*EV loss 0\.03 big blinds/);
+  assert.doesNotMatch(announce(), /threshold/i);
+});

@@ -357,6 +357,36 @@ class RegistrationTests(unittest.TestCase):
             with self.assertRaises(reg.Refusal):  # existing readback: never a second registration
                 reg.register(manifest, REG_PINS, FakeRegistrationClient(self.contract(manifest)), coverage, lambda r: True, readback)
 
+    def test_recorded_training_registration_pins_exact_natural_coverage(self):
+        cells = [{"street": "flop", "node_role": "cbet", "game_family": "cash"}]
+        checksum = hashlib.sha256(json.dumps(cells, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        pins = dict(REG_PINS, format="training_recorded_registration_pins_v1", contexts=1,
+                    dataset_key="training.cash.test", coverage_sha256=checksum)
+        manifest = registration_manifest()
+        del manifest.raw["public215_contexts"]
+        manifest.raw.update(dataset_key=pins["dataset_key"], policy_export_schema="smarter-poker.pio-policy.v4",
+                            scenarios=[dict(range_construction="natural", table_start={}, preflop_line={},
+                                            icm_source_snapshot=None, targets=[{"expected_children": ["b75", "b50", "b25", "c"]}])])
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "contract.json"
+            for bad in [dict(pins, coverage_sha256="e"*64), dict(pins, contexts=2), REG_PINS]:
+                client = FakeRegistrationClient(self.contract(manifest))
+                with self.assertRaises(reg.Refusal):
+                    reg.register(manifest, bad, client, lambda m: cells, lambda r: True, path)
+                self.assertEqual(client.calls, [])
+            for change in [dict(public215_contexts=[{}]), dict(policy_export_schema=None),
+                           dict(scenarios=[dict(range_construction="forced")])]:
+                bad = copy.deepcopy(manifest)
+                bad.raw.update(change)
+                client = FakeRegistrationClient(self.contract(bad))
+                with self.assertRaises(reg.Refusal):
+                    reg.register(bad, pins, client, lambda m: cells, lambda r: True, path)
+                self.assertEqual(client.calls, [])
+            client = FakeRegistrationClient(self.contract(manifest))
+            receipt = reg.register(manifest, reg.validate_pins(pins), client, lambda m: cells, lambda r: True, path)
+            self.assertEqual(receipt["contract"], "smarter-poker.training-recorded-registered-contract-readback.v1")
+            self.assertEqual([c[0] for c in client.calls], ["register_dataset", "dataset_contract"])
+
     def test_identity_or_census_mismatch_refuses_before_any_gateway_call(self):
         coverage = lambda m: [{'cell': i} for i in range(3)]
         for mutate in [lambda m: setattr(m, 'checksum', '9' * 64), lambda m: m.raw.update(dataset_key='other-key'),
@@ -379,7 +409,7 @@ class RegistrationTests(unittest.TestCase):
 class SupervisorScriptTests(unittest.TestCase):
     def test_registration_supervisor_keeps_every_r7_guard_with_pinned_identity(self):
         source = (HERE / 'register_public215_once.ps1').read_text()
-        for required in ['(SHA $PinsPath) -ceq $PinsSha256', "public215_registration_pins_v1", 'rev-parse HEAD',
+        for required in ['(SHA $PinsPath) -ceq $PinsSha256', "training_recorded_registration_pins_v1", "public215_registration_pins_v1", 'rev-parse HEAD',
                          'status --porcelain', 'never retry', "'COMPACTOR'", 'RSA-4096-OAEP-SHA256-MGF1-SHA256',
                          '[IO.FileMode]::CreateNew', '$env:HORSE_SOLVER_V31_HMAC_SECRET=$null',
                          '[Array]::Clear($plain,0,$plain.Length)', 'register_public215_once.py', 'promotion_requested=$false']:
@@ -389,7 +419,9 @@ class SupervisorScriptTests(unittest.TestCase):
 
     def test_m1_capture_supervisor_keeps_every_r7_guard_with_pinned_identity(self):
         source = (HERE / 'capture_public215_m1_once.ps1').read_text()
-        for required in ['(SHA $PinsPath) -ceq $PinsSha256', 'public215_m1_capture_pins_v1', "$Pins.pipeline_files.Count -eq 9",
+        for required in ['(SHA $PinsPath) -ceq $PinsSha256', 'public215_m1_capture_pins_v1',
+                         'training_recorded_m1_capture_pins_v1', 'Six exact Training producer files required',
+                         'smarter-poker.training-recorded-registered-contract-readback.v1', "$Pins.pipeline_files.Count -eq 9",
                          'Protected producer HEAD differs', 'Producer must be clean', 'Actual registered readback differs',
                          'smarter-poker.public215-registered-contract-readback.v1', 'never retry',
                          'The bundle UUID is never the dataset UUID', "'-Machine','M1'", 'APPROVED_PIO_BINARY_CHECKSUM',

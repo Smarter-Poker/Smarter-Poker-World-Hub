@@ -1,0 +1,4022 @@
+{
+  "contractVersion": "training-question-review.1",
+  "gameId": "psy-003",
+  "scope": "Ten rewritten standalone Cooler Cage questions. Seven authored concepts and three arithmetic exercises. No solver hand or GTO action certification.",
+  "reviewerType": "AI agent /root/content authored and reviewed each lesson. AI agent /root independently reviewed all ten raw scenarios, answers, alternatives and explanations before binding. No human or solver certificate.",
+  "canonicalBindingVerifiedAt": "2026-12-13T11:03:26.464Z",
+  "canonicalSource": "Normal-trigger readback from rolled-back ten-row database rehearsal. Installation and serving verification are separate.",
+  "proposalSHA256": "dc1f720876eeab0a758d4d76cfb36cfdafc2ad66c795d8e3eef1f7b112e26a49",
+  "rollbackRehearsalSQLSHA256": "733c15aec4bd0c472e0c9548ae6a4e93adfd0d7ff0884f51d8e4eccc075d06e5",
+  "packets": [
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_1",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "The Chance Was 2 In 44 Before The Card Was Dealt",
+            "frequency": 100
+          },
+          {
+            "id": "b",
+            "text": "The Chance Was 1 In 44 Because One Card Arrived",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "The Chance Was 2 In 42 Because 42 Cards Would Lose",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "The Chance Was 1 In 2 Because Either Player Could Win",
+            "frequency": 0
+          }
+        ],
+        "question": "Which Statement Describes The River Chance Before The Deal?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "Exactly Two Of The 44 Unseen Cards Would Win For Your Opponent. Each Card Was Equally Likely, And One Of Those Two Cards Arrived.",
+          "isPsychology": true
+        },
+        "difficulty": 2,
+        "dataQuality": "CURATED",
+        "explanation": "Count Both Winning Cards And Divide By All 44 Possible Cards. Seeing The Result Does Not Change That Earlier Probability. This Calculation Alone Does Not Establish The Value Of A Call.",
+        "frequencies": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Chance Was 2 In 44 Before The Card Was Dealt",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Chance Was 1 In 44 Because One Card Arrived",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Chance Was 2 In 42 Because 42 Cards Would Lose",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Chance Was 1 In 2 Because Either Player Could Win",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_1",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "a",
+        "gtoFrequencies": {
+          "a": 100,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "The Chance Was 2 In 44 Before The Card Was Dealt",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "561ce60e22925aaf8d8b62f3f0474ef74ae9e62830f0b6ebb2284e915385e702"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-1-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_1",
+        "status": "approved",
+        "questionFingerprint": "89014231dcdbc11a423e15dbe84809ca5fca1386cd069448ea352d49c6e974de",
+        "solutionFingerprint": "ba5847e35bebbffcd46d3dc302069ca00171f034a1f5fb3bd8eca7826559f3f5",
+        "sourceFingerprint": "fd0f77aa915b1009d4ea70d0e60955e5256c30203c309fd2b031b7f0e25c7763",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "exact_arithmetic",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_1",
+          "rationale": "The prompt supplies exactly 44 equally likely cards and two winners. The ratio is 2/44. Using one counts just the realized winner, 42 excludes favorable cards, and two possible players do not imply equal probabilities. No price or strategy is inferred.",
+          "policyChecksum": "561ce60e22925aaf8d8b62f3f0474ef74ae9e62830f0b6ebb2284e915385e702",
+          "contentChecksum": "446f8fc969b809280536a9c91a8db62311595ee5f1498fa090a2a4b533c0aec2",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_10",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "One In Two Pairs Of Trials On Average",
+            "frequency": 0
+          },
+          {
+            "id": "b",
+            "text": "One In Four Pairs Of Trials On Average",
+            "frequency": 100
+          },
+          {
+            "id": "c",
+            "text": "Three In Four Pairs Of Trials On Average",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "One In Eight Pairs Of Trials On Average",
+            "frequency": 0
+          }
+        ],
+        "question": "How Often Would Both Trials Be Losses In This Model?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "A Practice Exercise Uses Two Independent Trials. Each Has A 50% Chance Of Losing. After Losing Both, A Player Calls The Sequence Impossible.",
+          "isPsychology": true
+        },
+        "difficulty": 2,
+        "dataQuality": "CURATED",
+        "explanation": "Multiply 0.5 By 0.5 Because The Trials Are Independent. The Probability Is 0.25. This Is A Long-Run Proportion And Does Not Predict A Particular Pair Of Results.",
+        "frequencies": {
+          "a": 0,
+          "b": 1,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "One In Two Pairs Of Trials On Average",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "One In Four Pairs Of Trials On Average",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Three In Four Pairs Of Trials On Average",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "One In Eight Pairs Of Trials On Average",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 0,
+            "b": 1,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_10",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "b",
+        "gtoFrequencies": {
+          "a": 0,
+          "b": 100,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "One In Four Pairs Of Trials On Average",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "d99d0608c01680a8c5b82fa3ca2e6f1f3f989160abc2f1cca07307e9d6a1a3c3"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-10-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_10",
+        "status": "approved",
+        "questionFingerprint": "d5f23eb6805e8400b66d9e19e73b995bde07b494b376c02e383d062c480e9704",
+        "solutionFingerprint": "2421ad55022f8f1574e136f9f1fb56df41dbc59356e083a7c093ee9c0e5de209",
+        "sourceFingerprint": "31c3f1b420ded9f62911aae4856962089373dd3abcd0f595ed448a0035db32f2",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "exact_arithmetic",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_10",
+          "rationale": "Each independent trial has a 1/2 loss probability, so the joint event has probability 1/4. One half describes a single loss probability, three quarters describes at least one loss, and one eighth would require three such losses. The explanation avoids promising a particular result.",
+          "policyChecksum": "d99d0608c01680a8c5b82fa3ca2e6f1f3f989160abc2f1cca07307e9d6a1a3c3",
+          "contentChecksum": "83f7b00f62ba49e1c30d14c90a70ed59c56a5905f63a72096c8d2abbb345d411",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_17",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ask The Dealer To Confirm The Bet Before Acting",
+            "frequency": 100
+          },
+          {
+            "id": "b",
+            "text": "Estimate The Bet From The Previous Pot Size",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "Use The Amount That Player Usually Opens To",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "Assume The Visible Chips Are The Full Bet",
+            "frequency": 0
+          }
+        ],
+        "question": "Which Step Restores The Missing Information?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "After A Large Loss You Miss The Opening Action In A New Hand. It Is Your Turn And The Rules Allow You To Ask The Dealer To Confirm The Current Bet.",
+          "isPsychology": true
+        },
+        "difficulty": 1,
+        "dataQuality": "CURATED",
+        "explanation": "The Dealer Can Confirm The Current Bet Under The Stated Rules. Past Hands And Visible Chips Alone May Give An Incomplete Picture. This Question Does Not Recommend A Betting Action.",
+        "frequencies": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Ask The Dealer To Confirm The Bet Before Acting",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Estimate The Bet From The Previous Pot Size",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Use The Amount That Player Usually Opens To",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Assume The Visible Chips Are The Full Bet",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_17",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "a",
+        "gtoFrequencies": {
+          "a": 100,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "Ask The Dealer To Confirm The Bet Before Acting",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "ffa3ec17916ecd05033dc822d45a657e0b159476bc353948fddba273a414c46b"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-17-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_17",
+        "status": "approved",
+        "questionFingerprint": "0ac33fb01c17765d0c169b9060e24921897762913e61138bb7c5b20bef61ca91",
+        "solutionFingerprint": "d7e4f8e74cfb5575f35d54d39d21696f9fb9a0800b4538df11fda523a1a04025",
+        "sourceFingerprint": "079b916753ed5cd63b27e8ef55797663edf282339cff3b1256dc6ef7b578694b",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_17",
+          "rationale": "The rules specifically allow confirmation by the dealer. The preceding pot and historical opening size are unrelated observations, and visible chips may omit part of the action. The question asks for verification, without prescribing a play.",
+          "policyChecksum": "ffa3ec17916ecd05033dc822d45a657e0b159476bc353948fddba273a414c46b",
+          "contentChecksum": "bad6d5884528c57e5540aae9b81d2b60baf9db4987a4ff6b3fa6d865fd44ca4c",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_2",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "Record A Loss Reflecting The Stronger Emotional Reaction",
+            "frequency": 0
+          },
+          {
+            "id": "b",
+            "text": "Record A Net Change Of Zero Across The Two Pots",
+            "frequency": 100
+          },
+          {
+            "id": "c",
+            "text": "Record A Gain By Removing The Unusual Losing Runout",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "Record A Loss By Excluding The Earlier Winning Pot",
+            "frequency": 0
+          }
+        ],
+        "question": "How Should The Two Results Appear In Your Chip Record?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "You Won 80 Chips In One Pot And Lost 80 Chips In Another. Both Figures Are Net Changes After All Costs. The Loss Felt Much Larger.",
+          "isPsychology": true
+        },
+        "difficulty": 1,
+        "dataQuality": "CURATED",
+        "explanation": "The Net Changes Add To Zero. You Can Record The Emotional Impact In A Separate Note Without Changing Either Chip Result.",
+        "frequencies": {
+          "a": 0,
+          "b": 1,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Record A Loss Reflecting The Stronger Emotional Reaction",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Record A Net Change Of Zero Across The Two Pots",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Record A Gain By Removing The Unusual Losing Runout",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Record A Loss By Excluding The Earlier Winning Pot",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 0,
+            "b": 1,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_2",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "b",
+        "gtoFrequencies": {
+          "a": 0,
+          "b": 100,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "Record A Net Change Of Zero Across The Two Pots",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "70cd353a92423606c3471f37ba586f0a8f5b9480f6d9347d9a11bc8a8374cdcf"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-2-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_2",
+        "status": "approved",
+        "questionFingerprint": "0867f2d0674bc33839b9916b345e724e228c8be246842ce6d3e451ee3cb6de8c",
+        "solutionFingerprint": "588fc1fe513432d28bacdcf4ca13043dda99cef3bf2336c441514bbfbbd27b6d",
+        "sourceFingerprint": "2a62cf4a5fab38b93c319caca591c680bb8483db48e2cdfa0856b4f0a964aa4c",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "exact_arithmetic",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_2",
+          "rationale": "The two net changes are +80 and -80, whose sum is zero. Adjusting a monetary record by subjective distress or omitting either result changes the quantity being measured. The explanation separates the note from the arithmetic.",
+          "policyChecksum": "70cd353a92423606c3471f37ba586f0a8f5b9480f6d9347d9a11bc8a8374cdcf",
+          "contentChecksum": "381fd7e11042d1eef0aa1438a72fabfd90bfa264197c861b9c8c52394947cc6c",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_22",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "Use The Lost Pots And Count Higher Sets At Showdown",
+            "frequency": 0
+          },
+          {
+            "id": "b",
+            "text": "Use All 40 Records And Count Higher Sets On The Flop",
+            "frequency": 100
+          },
+          {
+            "id": "c",
+            "text": "Use The Raised Pots And Count Higher Sets On The Flop",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "Use All 40 Records And Count Every Loss By The River",
+            "frequency": 0
+          }
+        ],
+        "question": "Which Sample Can Measure How Often You Faced A Higher Set?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "You Want The Fraction Of Your 40 Recorded Flop Sets That Faced A Higher Set On The Flop. Both Hands Are Known In Every Record.",
+          "isPsychology": true
+        },
+        "difficulty": 3,
+        "dataQuality": "CURATED",
+        "explanation": "Use All 40 Flop Sets As The Denominator. Count Only Opponents Who Already Held A Higher Set On That Flop, Counting Each Hand Once. Later Runouts And Other Losses Answer A Different Question.",
+        "frequencies": {
+          "a": 0,
+          "b": 1,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Use The Lost Pots And Count Higher Sets At Showdown",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Use All 40 Records And Count Higher Sets On The Flop",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Use The Raised Pots And Count Higher Sets On The Flop",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Use All 40 Records And Count Every Loss By The River",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 0,
+            "b": 1,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_22",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "b",
+        "gtoFrequencies": {
+          "a": 0,
+          "b": 100,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "Use All 40 Records And Count Higher Sets On The Flop",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "b3cd7fe2e10e8e00682724ec5b546a8e63f7a43e64e22cb94c3391ec0e67b170"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-22-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_22",
+        "status": "approved",
+        "questionFingerprint": "a7fa33b192d91ed25034a36c49b05361cd4d0a470b23f6b7dd896d01b3612b82",
+        "solutionFingerprint": "0bd8c743254a6c761f516447f94cfed7c13194bfcfc845c623986772ca561de3",
+        "sourceFingerprint": "aee7a3225ffd8d6841f5d52aa740502372ac6846400ebd82ae07dee1349d31fa",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_22",
+          "rationale": "The requested fraction uses all forty hands and counts higher sets already present on the flop. Restricting the denominator to losses or raises introduces selection bias, and all river losses include other causes. Counting a hand once handles multiple opponents.",
+          "policyChecksum": "b3cd7fe2e10e8e00682724ec5b546a8e63f7a43e64e22cb94c3391ec0e67b170",
+          "contentChecksum": "66827a55412f6b6116d1f6e1fa73906d8e5fccb1a4f920d25c52c3aa4825bcb3",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_24",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "After A Large Loss, I Hope To Feel More Confident",
+            "frequency": 0
+          },
+          {
+            "id": "b",
+            "text": "During This Event, I Want To Stay In Control",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "I Will Try To Have Fewer Difficult Hands Today",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "If I Miss The Action, I Will Ask For Clarification",
+            "frequency": 100
+          }
+        ],
+        "question": "Which Plan Includes Both A Trigger And A Specific Response?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "You Want To Prepare For The Moment After A Large Tournament Loss. Your Coach Asks You To Name A Situation You Can Recognize And An Action You Can Take.",
+          "isPsychology": true
+        },
+        "difficulty": 2,
+        "dataQuality": "CURATED",
+        "explanation": "Missing The Action Is An Observable Cue And Asking For Clarification Is A Concrete Response. The Other Choices Express Hopes Without Specifying What To Do When A Problem Occurs.",
+        "frequencies": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "d": 1
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "After A Large Loss, I Hope To Feel More Confident",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "During This Event, I Want To Stay In Control",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "I Will Try To Have Fewer Difficult Hands Today",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "If I Miss The Action, I Will Ask For Clarification",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 0,
+            "b": 0,
+            "c": 0,
+            "d": 1
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_24",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "d",
+        "gtoFrequencies": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "d": 100
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "If I Miss The Action, I Will Ask For Clarification",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "cd74421c7b827792aecd7b6336b92cf40f5d373a3a954cc90bf0bfa06d803c84"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-24-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_24",
+        "status": "approved",
+        "questionFingerprint": "8f19a3bc8bfe249522758c3bef116be0689c99d1aa211cb15c6032fa225785d9",
+        "solutionFingerprint": "510af9686a944b9eed817d036ff64edf9f1fe42775303dccfb95a228323e72d9",
+        "sourceFingerprint": "0b3db66a12bc0c83fada6bc1975145acca62c442cab8f768d8394ab153a24381",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_24",
+          "rationale": "The coach requests an observable condition and a concrete action. Missing the action and asking for clarification supplies both. Confidence, control and fewer difficult hands are goals without a specified response. No emotional or performance outcome is promised.",
+          "policyChecksum": "cd74421c7b827792aecd7b6336b92cf40f5d373a3a954cc90bf0bfa06d803c84",
+          "contentChecksum": "dd38a97d3e2516f57f0ef0aa58ebcc8d041de1d0c7d4646fe3d4057e2aed68a2",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_25",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "The Result Stands And I Can Still Examine My Choices",
+            "frequency": 100
+          },
+          {
+            "id": "b",
+            "text": "The Result Stands So There Is No Reason To Study It",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "I Need To Win The Chips Back Before I Can Review It",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "I Will Accept The Loss If My Coach Agrees I Played Well",
+            "frequency": 0
+          }
+        ],
+        "question": "Which Statement Separates Acceptance From Giving Up On Review?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "A Player Wants To Accept A Finished Result And Still Learn From A Difficult Hand At Tomorrow's Study Session.",
+          "isPsychology": true
+        },
+        "difficulty": 1,
+        "dataQuality": "CURATED",
+        "explanation": "The Settled Result And The Quality Of The Decision Are Separate Questions. Reviewing Your Choices Does Not Require Recovering Chips Or Securing A Favorable Verdict.",
+        "frequencies": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Result Stands And I Can Still Examine My Choices",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Result Stands So There Is No Reason To Study It",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "I Need To Win The Chips Back Before I Can Review It",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "I Will Accept The Loss If My Coach Agrees I Played Well",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_25",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "a",
+        "gtoFrequencies": {
+          "a": 100,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "The Result Stands And I Can Still Examine My Choices",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "a9e6dda376a9d9c638bb358365bb6c0e2f78570f9f268f524be42dda6b3e0952"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-25-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_25",
+        "status": "approved",
+        "questionFingerprint": "cb730fb2c10281e5d777fcb3ff84f86eeaacfaf8a74506328879d22e54edaa3b",
+        "solutionFingerprint": "87c58b2ca73c93a2bf7effbbf2aa986c50f5817126292177635c3af318b372f6",
+        "sourceFingerprint": "f69c4d2ad5e1ef68cca2caf86b39142d67eeda1ee17ff4d3e9bc600be5b993b9",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_25",
+          "rationale": "Accepting a settled outcome while examining the choice fulfills both goals. Skipping study discards the learning objective, and winning chips back or obtaining agreement adds unnecessary preconditions. The explanation leaves the original play open to review.",
+          "policyChecksum": "a9e6dda376a9d9c638bb358365bb6c0e2f78570f9f268f524be42dda6b3e0952",
+          "contentChecksum": "d909d9df4aa11c36f5d4185ffb752de83f7e9132bf21aad4f55e1ec404202dee",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_5",
+        "level": 2,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "The Player Requested A Break After The Loss",
+            "frequency": 100
+          },
+          {
+            "id": "b",
+            "text": "The Player Had Regained Focus Before The Break",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "The Player Was Hiding Anger During The Pause",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "The Player Had Decided The Hand Was Misplayed",
+            "frequency": 0
+          }
+        ],
+        "question": "Which Observation Can You Verify From This Recording?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "A Video Shows A Player Lose A Large Pot, Remain Silent For A Minute, Then Ask To Sit Out. The Player Has Not Explained Why.",
+          "isPsychology": true
+        },
+        "difficulty": 1,
+        "dataQuality": "CURATED",
+        "explanation": "You Can Confirm The Request From The Recording. Silence And A Break Do Not Tell You What The Player Felt Or Thought About The Hand.",
+        "frequencies": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Player Requested A Break After The Loss",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Player Had Regained Focus Before The Break",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Player Was Hiding Anger During The Pause",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Player Had Decided The Hand Was Misplayed",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_5",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "a",
+        "gtoFrequencies": {
+          "a": 100,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "The Player Requested A Break After The Loss",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "cd332da464d827dba4d175ac768b5291ecc3d9ebb48ee7d0483a4209f4d36fb5"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-5-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_5",
+        "status": "approved",
+        "questionFingerprint": "51f6c88462eb9b057ce9006c04aed8592849cfdacacb2abad1d0f54133795823",
+        "solutionFingerprint": "e9ca003eecb1b963327b44022077b6131c0433fdc688816e03af71876613a0a4",
+        "sourceFingerprint": "c357d1277a5f6702fb2edc631f9bdae5096ea50e26e7681b905c79e589969e82",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_5",
+          "rationale": "The recording explicitly shows the request to sit out. The player's focus, concealed anger and private judgment about the decision are all unknown. The explanation limits the inference to observed behavior.",
+          "policyChecksum": "cd332da464d827dba4d175ac768b5291ecc3d9ebb48ee7d0483a4209f4d36fb5",
+          "contentChecksum": "5be6697189fce61c4012c54cc3f1fd86b75c6ed484d04a74f88d2cabf61f5e91",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_8",
+        "level": 1,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "The Pot Was Small Relative To The Stacks",
+            "frequency": 0
+          },
+          {
+            "id": "b",
+            "text": "The Losing Player Acted First On The River",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "The Winner Made A Poor Call On The Turn",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "Both Players Showed Very Strong Hands",
+            "frequency": 100
+          }
+        ],
+        "question": "Which Detail Explains The Label In This Review?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "Your Study Group Uses Cooler To Describe A Collision Of Two Very Strong Hands. A Full House Lost To Four Of A Kind In A Small Pot.",
+          "isPsychology": true
+        },
+        "difficulty": 1,
+        "dataQuality": "CURATED",
+        "explanation": "The Two Hands Fit The Definition Your Group Uses. Neither Pot Size Nor Action Order Defines The Term Here. The Showdown Does Not Establish That Either Player Made A Mistake.",
+        "frequencies": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "d": 1
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Pot Was Small Relative To The Stacks",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Losing Player Acted First On The River",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "The Winner Made A Poor Call On The Turn",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Both Players Showed Very Strong Hands",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 0,
+            "b": 0,
+            "c": 0,
+            "d": 1
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_8",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "d",
+        "gtoFrequencies": {
+          "a": 0,
+          "b": 0,
+          "c": 0,
+          "d": 100
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "Both Players Showed Very Strong Hands",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "0446deda41f55a4ffb584d04f259520c82d419a0468330a8cbaa9d773a256071"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-8-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_8",
+        "status": "approved",
+        "questionFingerprint": "90587dc21b2363658495ea80a36ed025cea6d62419ec3989dc88c67b7b6ff233",
+        "solutionFingerprint": "ef949b6ff58caf86d24681847d285340768e9804e9d8328a0370b6a273a260cd",
+        "sourceFingerprint": "5909c811469cc035e923fc90cb7de107fa24c93e52cc5dd17b40e8a88919002d",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_8",
+          "rationale": "Under the group's stated definition the full house and four of a kind qualify together. Pot size is immaterial and neither river order nor a bad turn call is supplied. The answer deliberately leaves strategic evaluation open.",
+          "policyChecksum": "0446deda41f55a4ffb584d04f259520c82d419a0468330a8cbaa9d773a256071",
+          "contentChecksum": "90c747c0f84e3961f073822be5735d03295ba52cef34ca8b742be3d57636f1e3",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    },
+    {
+      "contractVersion": "training-question-review.1",
+      "question": {
+        "id": "psych_psy-003_9",
+        "level": 1,
+        "gameId": "psy-003",
+        "source": "PSYCHOLOGY_BANK",
+        "options": [
+          {
+            "id": "a",
+            "text": "Hide The Opponent's Cards And Stop Before The River",
+            "frequency": 100
+          },
+          {
+            "id": "b",
+            "text": "Hide The Final Pot And Keep Both Hands Visible",
+            "frequency": 0
+          },
+          {
+            "id": "c",
+            "text": "Hide The Opponent's Cards And Show The Full Board",
+            "frequency": 0
+          },
+          {
+            "id": "d",
+            "text": "Hide The River And Leave Both Hands Face Up",
+            "frequency": 0
+          }
+        ],
+        "question": "Which Change Would Keep The Result Hidden During Review?",
+        "scenario": {
+          "action": "",
+          "context": "",
+          "description": "You Want To Study A Turn Decision Without Seeing The River Or The Opponent's Cards. Your Replay Shows Both At The Start.",
+          "isPsychology": true
+        },
+        "difficulty": 2,
+        "dataQuality": "CURATED",
+        "explanation": "The First Pass Should Include Only The Information Available At The Turn Decision. Hiding The River And The Opponent's Cards Removes Both Specified Clues. You Can Reveal Them Later.",
+        "frequencies": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "solverPolicy": {
+          "key": {
+            "rake": {
+              "capBb": null,
+              "percent": null,
+              "capChips": null,
+              "complete": false,
+              "noFlopNoDrop": false
+            },
+            "board": [],
+            "blinds": {
+              "ante": 0,
+              "bigBlind": null,
+              "complete": false,
+              "straddles": [],
+              "smallBlind": null,
+              "bigBlindAnte": 0
+            },
+            "street": "preflop",
+            "holding": [],
+            "payouts": [],
+            "variant": "nlh",
+            "bounties": [],
+            "positions": {
+              "hero": "UNKNOWN",
+              "button": "UNKNOWN",
+              "bigBlind": "UNKNOWN",
+              "villains": [],
+              "smallBlind": "UNKNOWN"
+            },
+            "tableSize": null,
+            "stackVector": [
+              {
+                "seat": 0,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              },
+              {
+                "seat": 1,
+                "allIn": false,
+                "active": true,
+                "stackBb": null,
+                "position": "UNKNOWN",
+                "stackChips": null,
+                "committedChips": 0
+              }
+            ],
+            "legalActions": [
+              {
+                "allIn": false,
+                "action": "a",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "b",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "c",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              },
+              {
+                "allIn": false,
+                "action": "d",
+                "maxChips": null,
+                "minChips": null,
+                "exactChips": null
+              }
+            ],
+            "contractVersion": "smarter-poker.solver-policy.v1",
+            "bettingStructure": "no_limit",
+            "tournamentUtility": {
+              "mode": "cash",
+              "model": null,
+              "complete": false,
+              "entrants": null,
+              "handForHand": false,
+              "playersRemaining": null
+            },
+            "sidePotEligibility": {
+              "pots": [],
+              "complete": false
+            },
+            "publicActionHistory": {
+              "actions": [],
+              "complete": false
+            }
+          },
+          "kind": "curated",
+          "node": {
+            "actor": "UNKNOWN",
+            "potBb": null,
+            "semantics": "check_or_bet",
+            "sourceNode": null,
+            "facingBetBb": null
+          },
+          "chipEv": {
+            "unit": "big_blinds",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          },
+          "actions": [
+            {
+              "id": "a",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Hide The Opponent's Cards And Stop Before The River",
+              "legal": true,
+              "family": "a",
+              "chipEvBb": null,
+              "frequency": 1,
+              "sourceCode": "a",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "b",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Hide The Final Pot And Keep Both Hands Visible",
+              "legal": true,
+              "family": "bet",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "b",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "c",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Hide The Opponent's Cards And Show The Full Board",
+              "legal": true,
+              "family": "check",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "c",
+              "tournamentUtilityEv": null
+            },
+            {
+              "id": "d",
+              "size": {
+                "unit": "unknown",
+                "chips": null,
+                "exact": false,
+                "bigBlinds": null,
+                "potFraction": null
+              },
+              "label": "Hide The River And Leave Both Hands Face Up",
+              "legal": true,
+              "family": "d",
+              "chipEvBb": null,
+              "frequency": 0,
+              "sourceCode": "d",
+              "tournamentUtilityEv": null
+            }
+          ],
+          "confidence": {
+            "level": "medium",
+            "score": 0.65
+          },
+          "legalSizes": [
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "a",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "b",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "c",
+              "bigBlinds": null,
+              "potFraction": null
+            },
+            {
+              "unit": "unknown",
+              "chips": null,
+              "exact": false,
+              "actionId": "d",
+              "bigBlinds": null,
+              "potFraction": null
+            }
+          ],
+          "qualitySeal": "CURATED",
+          "validDomain": {
+            "exclusions": [],
+            "completeKey": false,
+            "exactMatchDimensions": [],
+            "missingKeyDimensions": [
+              "tableSize",
+              "positions.hero",
+              "positions.table",
+              "stackVector",
+              "blinds",
+              "rake",
+              "holding",
+              "publicActionHistory",
+              "sidePotEligibility",
+              "tournamentUtility"
+            ],
+            "approximatedDimensions": []
+          },
+          "distribution": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "d": 0
+          },
+          "policyVersion": "solver-policy-service.1.0.1",
+          "fallbackReason": "authored_curated_policy",
+          "sourceArtifact": {
+            "system": "PSYCHOLOGY_BANK",
+            "auditedAt": null,
+            "machineId": null,
+            "artifactId": "psych_psy-003_9",
+            "scenarioHash": null,
+            "qualityStatus": null,
+            "solverVersion": null,
+            "pipelineCommit": null,
+            "manifestVersion": null,
+            "manifestChecksum": null,
+            "provenanceComplete": false,
+            "solverBinaryChecksum": null,
+            "sourceArtifactChecksum": null
+          },
+          "contractVersion": "smarter-poker.solver-policy.v1",
+          "rangeDistribution": null,
+          "tournamentUtilityEv": {
+            "unit": "utility",
+            "policy": null,
+            "byAction": {
+              "a": null,
+              "b": null,
+              "c": null,
+              "d": null
+            },
+            "measuredByAction": false
+          }
+        },
+        "correctAnswer": "a",
+        "gtoFrequencies": {
+          "a": 100,
+          "b": 0,
+          "c": 0,
+          "d": 0
+        },
+        "questionContract": {
+          "valid": true,
+          "issues": [],
+          "version": 1,
+          "decisionType": "four-choice"
+        },
+        "correctAnswerText": "Hide The Opponent's Cards And Stop Before The River",
+        "answerKeyReconciled": true,
+        "sourceClassification": "CURATED",
+        "policyChecksum": "7e1b5b8ccc071d82e9206e768bdbead269775444dac192b77530b4bddb9317fb"
+      },
+      "review": {
+        "reviewId": "review-20261213-cooler-cage-9-v1",
+        "gameId": "psy-003",
+        "questionId": "psych_psy-003_9",
+        "status": "approved",
+        "questionFingerprint": "b6fd56d36df0d4d4e311331b1bba3d3cdec0e579c80c4540a406293b04912990",
+        "solutionFingerprint": "2610b47c40f4307115a7d2526455fb18a1f3ba7f003c8ed37a5afc2ee3695a50",
+        "sourceFingerprint": "32a212d95dad517f524694291a849b0ce3aebc4444dd1a077d39cb096c1fce56",
+        "reviewer": {
+          "id": "chatgpt:/root/content",
+          "name": "ChatGPT authored-content review agent"
+        },
+        "reviewedAt": "2026-12-13T11:03:26.464Z",
+        "evidence": {
+          "kind": "authored_concept",
+          "reference": "docs/training/reviews/2026-12-13-cooler-cage.json#psych_psy-003_9",
+          "rationale": "The review demands that both the river and the other holding remain concealed. Hiding only the final pot, only the holding or only the river leaves at least one explicit spoiler. The selected control hides both before the turn decision is reviewed.",
+          "policyChecksum": "7e1b5b8ccc071d82e9206e768bdbead269775444dac192b77530b4bddb9317fb",
+          "contentChecksum": "d01356b173555c0976cce9eb97df10d8feef9fbd6bf3311e31f200042e52a325",
+          "checks": {
+            "choices": true,
+            "answer": true,
+            "explanation": true,
+            "source": true
+          }
+        }
+      },
+      "automatedChecks": {
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "reviewPrerequisites": {
+          "eligible": true,
+          "reason": "authored_concept_ready_for_individual_review"
+        }
+      },
+      "validation": {
+        "eligible": true,
+        "editorial": {
+          "eligible": true,
+          "reason": "individually_reviewed_concept"
+        },
+        "sourceAuthority": {
+          "eligible": true,
+          "reason": "curated_psychology"
+        },
+        "presentation": {
+          "simple": true,
+          "grouped": true,
+          "exact": true
+        },
+        "note": "Validation checks the supplied evidence binding. It does not perform a solver analysis or approve the question."
+      }
+    }
+  ]
+}

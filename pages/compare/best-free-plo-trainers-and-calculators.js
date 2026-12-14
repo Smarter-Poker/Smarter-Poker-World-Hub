@@ -125,7 +125,7 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
         title="Best Free PLO Trainers + Calculators"
         description="Compare The Best Free PLO4, PLO5, PLO6, And PLO8 Trainers And Calculators. Analyze Exact Wrap Outs, Multiway Equity, And Pot-Limit Max Bets On Smarter.Poker."
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=plo&title=Best+Free+PLO+Trainers+%26+Calculators&subtitle=PLO4%2FPLO5%2FPLO6%2FPLO8+Wrap+Outs%2C+Equity+%26+GTO+Drills&badge=2027+Comparison"
+        ogImage="/api/og/tool-card?tool=compare&title=Best+Free+PLO+Trainers+%26+Calculators&subtitle=PLO4%2FPLO5%2FPLO6%2FPLO8+Wrap+Outs%2C+Equity+%26+GTO+Drills&badge=2027+Comparison"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />

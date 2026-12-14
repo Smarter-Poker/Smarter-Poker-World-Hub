@@ -3543,7 +3543,7 @@ null
           primary={{ label: 'Open Audited Hand Review', onClick: () => { setTtsOverlay(null); router.push('/hub/training/hand-history-upload?source=reels'); } }}>
           {(videoId || currentReel?.thumbnail_url) && <img src={videoId ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg` : currentReel.thumbnail_url} className={styles.media} alt="Training Source Reel" />}
           <p className={styles.copy}>{ttsOverlay.ctx.title || `${currentTopicLabel} Reel`}</p>
-          <ConsoleCopy>AI-Matched Drills For This Reel</ConsoleCopy>
+          <ConsoleCopy>{ttsOverlay.games.length ? 'Related Drills' : 'No Matching Drill Is Available For This Reel.'}</ConsoleCopy>
           {ttsOverlay.games.map((game, index) => (
             <div key={game.id} className={styles.comment}>
               <ConsoleDataRow label={index === 0 ? 'Best Match' : `Match ${index + 1}`} value={consoleText(game.name)} />
@@ -3551,7 +3551,7 @@ null
               <ReelAction onClick={() => { setTtsOverlay(null); router.push(`/hub/training?autoLaunch=${game.id}`); }}>Start Drill</ReelAction>
             </div>
           ))}
-          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse All 107 Training Games</ReelAction>
+          <ReelAction onClick={() => { setTtsOverlay(null); router.push('/hub/training'); }}>Browse Training Games</ReelAction>
         </ReelsConsoleDialog>
       )}
       {/* Server rendered: measured on production this page returned

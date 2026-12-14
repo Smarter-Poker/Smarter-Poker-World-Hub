@@ -13,29 +13,29 @@ const DEDICATED_SCENARIO_GAMES = [
 ];
 
 const AUDITED_COMPOUND_ANSWERS = {
-  'psych_psy-001_6': 'Desperation tilt; restore standard ranges immediately or quit',
+  'psych_psy-001_6': 'I Opened Outside My Range To Chase The Session Loss',
   'psych_psy-003_4': 'Compare The Complete Records With The Relevant Probabilities',
-  'psych_psy-004_0': 'Cash-value thinking; refocus on big blinds and decision quality',
-  'psych_psy-005_7': 'Fatigue is eroding standards; use written ranges or end the session',
-  'psych_psy-006_0': 'Put the phone away and block distracting sites',
-  'psych_psy-006_4': 'A 10-15 minute warm-up with review, visualization, and settling',
-  'psych_psy-008_1': 'Earned confidence rests on skill; false confidence rests on recent results',
-  'psych_psy-008_2': 'Keep acting on strong reads; demand better evidence for thin ones',
-  'psych_psy-009_1': 'Fear of embarrassment; judge the bluff by decision quality, not outcome',
-  'psych_psy-009_6': 'He cedes range EV and rehearses the belief that he cannot compete',
-  'psych_psy-010_2': 'Fixed mindset defends identity; growth mindset uses the leak to improve',
-  'psych_psy-010_6': 'It shields mistakes from review, so real leaks remain uncorrected',
-  'psych_psy-010_7': 'Keep seeking outside feedback because winning does not reveal blind spots',
-  'psych_psy-011_2': 'Plan sleep, meals, water, movement, breaks, and late-stage caffeine',
-  'psych_psy-012_1': 'Instinct is trained pattern recognition; impulse is emotion bypassing analysis',
-  'psych_psy-012_7': 'Pre-built ranges, rehearsed rules, and study of similar spots',
-  'psych_psy-013_4': 'A staged signal; discount it and trust hard-to-fake betting patterns',
-  'psych_psy-013_7': 'Use baseline strategy and population data; resist stereotypes and one-hand reads',
-  'psych_psy-014_3': 'A bounded experiment with fixed buy-ins, stop-loss, and preplanned retreat',
-  'psych_psy-014_6': 'Top-heavy payouts mean long droughts; deep rolls fund and steady them',
-  'psych_psy-015_2': 'Hot-hand fallacy; obeying it loosens standards and creates worse decisions',
-  'psych_psy-015_5': 'Bank the score, keep proven stakes and routines, and move up only on evidence',
-  'psych_psy-017_6': 'Expose blind spots, test reasoning aloud, and provide accountability',
+  'psych_psy-004_0': "The Confirmed Wager",
+  'psych_psy-005_7': "End The Session",
+  'psych_psy-006_0': "The Raise Amount",
+  'psych_psy-006_4': "Your Current Position",
+  'psych_psy-008_1': "Fifty Percent",
+  'psych_psy-008_2': "One Example",
+  'psych_psy-009_1': "A Stated Financial Limit",
+  'psych_psy-009_6': "The Amount To Call",
+  'psych_psy-010_2': "Correct The Count And Revisit The Decision",
+  'psych_psy-010_6': "Decline The Match",
+  'psych_psy-010_7': "Decisions Others Questioned",
+  'psych_psy-011_2': 'Set An Alarm And Stop At The Cutoff',
+  'psych_psy-012_1': "The Player Count",
+  'psych_psy-012_7': "The Preceding Action",
+  'psych_psy-013_4': "The Statement Was Made",
+  'psych_psy-013_7': "Their Actions In Comparable Hands",
+  'psych_psy-014_3': 'End The Session And Decline The Loan',
+  'psych_psy-014_6': 'Count 50 And Skip This Event',
+  'psych_psy-015_2': 'Drop The Prediction And Check The Actual Cards',
+  'psych_psy-015_5': 'Decline The Invite And Keep Your Limit',
+  'psych_psy-017_6': "Give Your Reasoning Before Reading Mine",
 };
 
 const GIVEAWAY_OPTION_PATTERNS = [
@@ -61,40 +61,40 @@ const GIVEAWAY_OPTION_PATTERNS = [
 ];
 
 const AUDITED_NON_HINT_DISTRACTORS = {
-  'psych_psy-001_0': 'Move up one stake to rebuild confidence against a more predictable player pool',
-  'psych_psy-001_1': 'Because emotional control depends more on temperament than on rehearsed responses',
-  'psych_psy-001_4': 'It keeps the player from feeling the loss because the maximum amount is known in advance',
-  'psych_psy-001_7': 'It shifts attention away from the lost pot long enough for the next hand to begin',
-  'psych_psy-004_10': 'It lets you memorize an emotional script that can replace live analysis under pressure',
-  'psych_psy-006_29': 'Extending each uninterrupted focus block until breaks in attention become rare',
-  'psych_psy-008_25': 'By avoiding that opponent until a winning session against softer players restores the feeling',
-  'psych_psy-013_20': 'Online reads are too noisy to justify deviations, so stay near baseline strategy',
-  'psych_psy-019_24': 'Treat the existing notes as expired at the start of a session and rebuild from the opening orbit',
-  'psych_psy-020_0': 'Unconscious competence depends mostly on natural pattern-recognition speed',
-  'psych_psy-020_22': 'Seasoned players should manage visible emotion rather than the feeling itself',
+  'psych_psy-001_0': 'Change Stakes To Try To Restore Confidence',
+  'psych_psy-001_1': 'A Prediction Of The Size Of The Next Lost Pot',
+  'psych_psy-001_4': 'How Strongly You Will React To A Loss',
+  'psych_psy-001_7': 'Count How Often Your Next Hand Won The Pot',
+  'psych_psy-004_10': "The Dealer's Next Move",
+  'psych_psy-006_29': "Total Misses Per Set",
+  'psych_psy-008_25': "A Hit Because Action Ended",
+  'psych_psy-013_20': "Ten Checks",
+  'psych_psy-019_24': 'Apply The Old Label Without Checking',
+  'psych_psy-020_0': 'Recite The Steps Without A Clock',
+  'psych_psy-020_22': 'How Often You Conceal Your Frustration',
   'psych_cash-020_29': 'Match more of his aggression across marginal spots to deny him table control before his growing stack pressures the lineup',
 };
 
 const AUDITED_SEMANTIC_REPAIRS = {
   'psych_psy-002_23': {
-    correct: 'Because the performance is a pattern, and observant opponents learn it faster than it earns',
-    distractor: 'Because the delay costs enough hands per hour to outweigh any extra value calls',
+    correct: "The Pause Tracks One Action Type",
+    distractor: "The Delay Changes The Pot Size",
   },
   'psych_psy-013_4': {
-    correct: 'A staged signal; discount it and trust hard-to-fake betting patterns',
-    distractor: 'Mirror the performance on a later hand so the opponent cannot tell whether the signal worked',
+    correct: "The Statement Was Made",
+    distractor: "The Statement Was Deceptive",
   },
   'psych_psy-014_22': {
-    correct: 'Reassess the effective roll and adjust the stake if the money is no longer free',
-    distractor: 'Use a tighter, lower-variance style at the same stake until the obligation is funded',
+    correct: 'Reserve It For The Bill And Skip Play',
+    distractor: 'Keep The Same Budget And Play Tighter',
   },
   'psych_psy-016_16': {
-    correct: 'That results converge toward expectation, with no date attached',
-    distractor: 'That after enough hands, the current win rate predicts the next month\'s result within a narrow range',
+    correct: "A Decline In Recorded Results",
+    distractor: "A Confirmed Strategy Defect",
   },
   'psych_psy-018_17': {
-    correct: 'Keep opening based on his real defense rate, not your assumed image',
-    distractor: 'Reduce steals for an orbit to preserve the tight image for a later, larger pot',
+    correct: "They Defended Frequently",
+    distractor: "You Hoped For Folds",
   },
 };
 
@@ -164,10 +164,10 @@ test('the canonical mapping for psych_psy-001_0 remains pinned', () => {
   }, {
     id: 'psych_psy-001_0',
     options: [
-      { id: 'a', text: 'Tighten up to only premium hands until the feeling passes on its own' },
-      { id: 'b', text: 'Take a deep breath, name the emotion' },
-      { id: 'c', text: 'Play the next few hands faster to get past the bad memory quickly' },
-      { id: 'd', text: 'Move up one stake to rebuild confidence against a more predictable player pool' },
+      { id: 'a', text: 'Restrict Your Next Few Hands To Premium Pairs' },
+      { id: 'b', text: 'Take A Slow Breath And Name The Feeling' },
+      { id: 'c', text: 'Play Faster To Get Past The Lost Pot' },
+      { id: 'd', text: 'Change Stakes To Try To Restore Confidence' },
     ],
     correctAnswer: 'b',
     gtoFrequencies: { a: 0, b: 100, c: 0, d: 0 },
@@ -287,5 +287,16 @@ test('option text, ids and grading stay stable across level, repetition and seen
       `${gameId}: level drift`);
     assert.deepEqual(mapping(getPsychologyQuestions(gameId, 12, 30, seenIds)), mapping(baseline),
       `${gameId}: seen-id drift`);
+  }
+});
+
+test('reviewed attention banks cannot disclose a fixed answer cycle through their slot numbers', () => {
+  for (const gameId of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) {
+    const questions = getPsychologyQuestions(gameId, 1, 30);
+    const keys = Array.from({ length: 30 }, (_, i) =>
+      questions.find(question => question.id === 'psych_' + gameId + '_' + i).correctAnswer);
+    for (let period = 1; period <= 8; period++) {
+      assert.ok(keys.some((key, index) => keys[index % period] !== key), gameId + ' answer cycle ' + period);
+    }
   }
 });

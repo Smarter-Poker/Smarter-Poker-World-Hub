@@ -6,8 +6,8 @@
 
 import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/router';
+import { resolveAvatarDisplay, handleAvatarImageError } from '../../src/lib/resolveAvatarDisplay';
 import { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -90,31 +90,16 @@ function getRankDisplay(rank) {
 }
 
 function Avatar({ src, name, size = 48 }) {
-    const initials = (name || 'P').charAt(0).toUpperCase();
-    const colors = ['#3b82f6', '#22c55e', '#ef4444', '#8b5cf6', '#f59e0b', '#06b6d4'];
-    const bgColor = colors[initials.charCodeAt(0) % colors.length];
-
-    if (src) {
-        return (
-            <div style={{ position: 'relative', width: size, height: size, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-                <Image
-                    src={src}
-                    alt={name || 'Player'}
-                    fill
-                    sizes={`${size}px`}
-                    style={{ objectFit: 'cover' }}
-                    priority={size >= 50}
-                />
-            </div>
-        );
-    }
+    const resolvedSrc = resolveAvatarDisplay(src, name);
     return (
-        <div style={{
-            width: size, height: size, borderRadius: '50%', background: bgColor,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: size * 0.4, fontWeight: 700, color: 'white', flexShrink: 0
-        }}>
-            {initials}
+        <div style={{ position: 'relative', width: size, height: size, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: '#1a1a2e' }}>
+            <img
+                src={resolvedSrc}
+                alt={name || 'Player'}
+                onError={handleAvatarImageError}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                loading={size >= 50 ? 'eager' : 'lazy'}
+            />
         </div>
     );
 }

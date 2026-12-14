@@ -19,6 +19,8 @@ export const SITEMAP_SOURCES = Object.freeze([
   `${SITE_ORIGIN}/sitemap-core.xml`,
   `${SITE_ORIGIN}/sitemap-compare.xml`,
   `${SITE_ORIGIN}/sitemap-tools.xml`,
+  `${SITE_ORIGIN}/sitemap-authority.xml`,
+  `${SITE_ORIGIN}/sitemap-learn.xml`,
 ]);
 
 export const PRIORITY_WAVE_PATHS = Object.freeze([
@@ -113,6 +115,25 @@ async function handler(req, res) {
       SITEMAP_SOURCES.map((sourceUrl) => fetchSitemapUrls(sourceUrl))
     );
 
+    const anySitemapSucceeded = sitemapResults.some((s) => s.ok);
+    if (!anySitemapSucceeded) {
+      return res.status(502).json({
+        ok: false,
+        error: 'all_sitemaps_failed',
+        dry_run: dryRun,
+        submitted_count: 0,
+        upstream_status: 502,
+        results: [],
+        sitemaps: sitemapResults.map((s) => ({
+          source: s.source,
+          ok: s.ok,
+          status: s.status,
+          count: s.urls.length,
+        })),
+        checked_at: new Date().toISOString(),
+      });
+    }
+
     const urlSet = new Set();
     for (const p of PRIORITY_WAVE_PATHS) {
       urlSet.add(`${SITE_ORIGIN}${p}`);
@@ -130,8 +151,10 @@ async function handler(req, res) {
     return res.status(ok ? 200 : 502).json({
       ok,
       dry_run: dryRun,
-      submitted_count: urls.length,
+      submitted_count: dryRun ? 0 : (pingResult?.submittedCount ?? 0),
+      discovered_count: urls.length,
       upstream_status: Number(pingResult?.status || (ok ? 200 : 502)),
+      results: pingResult?.results || [],
       sitemaps: sitemapResults.map((s) => ({
         source: s.source,
         ok: s.ok,

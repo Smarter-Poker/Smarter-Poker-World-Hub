@@ -103,7 +103,7 @@ function assertHonestCuratedBatch({ response, db, refusalLine }, gameId, { stree
     assert.equal(new Set(question.options.map((option) => option.text)).size, 4, `${gameId}/${question.id}`);
     assert.equal(question.sourceClassification, 'CURATED', `${gameId}/${question.id}`);
     assert.equal(question.dataQuality, 'CURATED', `${gameId}/${question.id}`);
-    assert.equal(question.evidenceDisclosure, CURATED_DISCLOSURE, `${gameId}/${question.id}`);
+    assert.equal(question.evidenceDisclosure, gameId === 'adv-006' ? 'Exact pot arithmetic under the stated assumptions. No solver strategy or equity estimate.' : ['adv-006', 'adv-013'].includes(gameId) ? 'Exact card count. No solver strategy, frequencies or EV are claimed.' : CURATED_DISCLOSURE, `${gameId}/${question.id}`);
     assert.notEqual(question.solverProvenance?.verified, true, `${gameId}/${question.id} must not claim a solve`);
     if (street) assert.equal(question.scenario?.street, street, `${gameId}/${question.id}`);
     assert.ok(question._gradingContext?.receipt, `${gameId}/${question.id}: no receipt`);
@@ -124,12 +124,12 @@ test('cash-001 Level 1 (the production smoke request) delivers a full honest cam
 });
 
 test('Distinct math allocations replace serving eligibility, preserve predecessor rows, and redact answer metrics', async () => {
-  for (const [gameId, variant] of [['cash-005', 'plo4'], ['mtt-022', 'nlh'], ['mtt-023', 'nlh'], ['adv-013', 'nlh'], ['cash-016', 'nlh']]) {
+  for (const [gameId, variant] of [['cash-005', 'plo4'], ['mtt-022', 'nlh'], ['mtt-023', 'nlh'], ['adv-006', 'nlh'], ['adv-013', 'nlh'], ['cash-016', 'nlh']]) {
     const suffix = distinctMathCurriculumSuffix(gameId, variant);
     const initial = await requestCampaignBatch(gameId, 1);
     assertHonestCuratedBatch(initial, gameId);
     const currentRows = initial.db.tables.get('training_question_cache');
-    assert.ok(currentRows.every((row) => row.question_data.scenario.exactMathMetrics), gameId);
+    assert.ok(currentRows.every((row) => ['adv-006', 'adv-013'].includes(gameId) ? row.question_data.scenario.isExactArithmetic === true : row.question_data.scenario.exactMathMetrics), gameId);
     const legacyRows = currentRows.map((row, index) => {
       assert.ok(row.question_id.endsWith(suffix), row.question_id);
       const priorSuffix = gameId === 'cash-005' ? '_plo4_cash_math_v2' : '';
@@ -181,7 +181,7 @@ test('Distinct math allocations replace serving eligibility, preserve predecesso
 
 for (const [gameId, variant] of [
   ['mtt-023', 'nlh'], ['cash-016', 'nlh'], ['mtt-022', 'nlh'],
-  ['adv-013', 'nlh'], ['cash-005', 'plo4'],
+  ['adv-006', 'nlh'], ['adv-013', 'nlh'], ['cash-005', 'plo4'],
 ]) {
   test(`${gameId} deals 20 distinct signed problems after the player's finite math curriculum runs out`, async (t) => {
     const suffix = distinctMathCurriculumSuffix(gameId, variant);
@@ -268,7 +268,8 @@ const mathDrills = await load('src/lib/training/deterministicMathGames.mjs');
 const FINITE_DRILLS = [
   ['mtt-023', 'nlh', 'preflop', mathDrills.buildLateRegIcmDrill],
   ['cash-016', 'nlh', 'preflop', mathDrills.buildMultiwayPostflopDrill],
-  ['adv-013', 'nlh', 'preflop', mathDrills.buildComboCountingDrill],
+  ['adv-006', 'nlh', 'river', (await load('src/lib/training/evArithmetic.mjs')).buildEvArithmeticQuestion],
+  ['adv-013', 'nlh', 'preflop', (await load('src/lib/training/comboArithmetic.mjs')).buildComboArithmeticQuestion],
   ['mtt-022', 'nlh', 'preflop', mathDrills.buildClockManagementDrill],
   ['cash-005', 'plo4', 'flop', mathDrills.buildPlo4CashMathDrill],
 ];
@@ -318,7 +319,7 @@ for (const [gameId, variant, street, buildDrill] of FINITE_DRILLS) {
         assert.equal(new Set(questions.map((q) => q.id)).size, questions.length);
         assert.equal(new Set(questions.map((q) => q.question)).size, questions.length);
         const snapshots = db.tables.get('training_question_snapshots');
-        assert.ok(snapshots.every((row) => row.question_data.scenario.exactMathMetrics));
+        assert.ok(snapshots.every((row) => ['adv-006', 'adv-013'].includes(gameId) ? row.question_data.scenario.isExactArithmetic === true : row.question_data.scenario.exactMathMetrics));
       });
     }
   });

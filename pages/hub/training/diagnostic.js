@@ -9,11 +9,18 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
-import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import { formatCoachDossierCsv, formatCoachDossierJson } from '../../../src/lib/training/wave9Logic.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
+
+const HEATMAP_STREET_GAME_IDS = Object.freeze({
+  preflop: 'cash-001',
+  flop: 'cash-002',
+  turn: 'cash-024',
+  river: 'cash-012',
+});
 
 const RADAR_PILLARS = [
   { id: 'preflop', label: 'Preflop', streetKey: 'preflop', academyHref: '/hub/poker-academy', academyTitle: 'Preflop Open, 3-Bet & Range Construction' },
@@ -223,7 +230,9 @@ export default function DiagnosticPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
 
-    if (getAccessToken()) {
+    (async () => {
+      const token = await getFreshAccessToken();
+      if (controller.signal.aborted || !token) return;
       setRoiAuth(true);
       setRoiLoading(true);
       authedFetch('/api/training/leak-review-queue', { signal: controller.signal })
@@ -253,7 +262,7 @@ export default function DiagnosticPage() {
         .finally(() => {
           if (!controller.signal.aborted) setRoiLoading(false);
         });
-    }
+    })();
 
     return () => controller.abort();
   }, []);
@@ -269,8 +278,17 @@ export default function DiagnosticPage() {
     const apiPillarMap = new Map(
       (data?.pillars || []).map((p) => [String(p.id || '').toLowerCase(), p]),
     );
+    const icmSource = lp?.icmPillar || (() => {
+      const mttRows = recentAnswers.filter((a) => /^(mtt|icm|sng|spin)/i.test(String(a?.gameId || '')));
+      if (mttRows.length === 0) return null;
+      const correctCount = mttRows.filter((a) => Boolean(a?.correct)).length;
+      return {
+        hands: mttRows.length,
+        accuracyPct: +((correctCount / mttRows.length) * 100).toFixed(1),
+      };
+    })();
     return RADAR_PILLARS.map((pillar) => {
-      const st = streetMap.get(pillar.streetKey);
+      const st = pillar.id === 'icm' ? icmSource : streetMap.get(pillar.streetKey);
       const apiP = apiPillarMap.get(pillar.id);
       const acc = st?.accuracyPct !== undefined && st?.accuracyPct !== null
         ? Number(st.accuracyPct)
@@ -284,7 +302,7 @@ export default function DiagnosticPage() {
         hands: handsCount,
       };
     });
-  }, [lp, data?.pillars]);
+  }, [lp, data?.pillars, recentAnswers]);
 
   const weakestPillar = useMemo(() => {
     const measured = radarAxes.filter((a) => a.accuracyPct !== null);
@@ -376,7 +394,6 @@ export default function DiagnosticPage() {
   const diagnosticShareCardPath = useMemo(() => {
     const pillarById = Object.fromEntries(radarAxes.map((a) => [a.id, a.accuracyPct]));
     const params = new URLSearchParams({
-      bb100: lp?.evLossBbPer100 !== null && lp?.evLossBbPer100 !== undefined ? String(lp.evLossBbPer100) : '0',
       preflop: pillarById.preflop !== null && pillarById.preflop !== undefined ? String(Math.round(pillarById.preflop)) : '0',
       flop: pillarById.flop !== null && pillarById.flop !== undefined ? String(Math.round(pillarById.flop)) : '0',
       turn: pillarById.turn !== null && pillarById.turn !== undefined ? String(Math.round(pillarById.turn)) : '0',
@@ -384,6 +401,10 @@ export default function DiagnosticPage() {
       icm: pillarById.icm !== null && pillarById.icm !== undefined ? String(Math.round(pillarById.icm)) : '0',
       hands: String(Number(lp?.totalHands || 0)),
     });
+    if (lp?.evLossBbPer100 !== null && lp?.evLossBbPer100 !== undefined && Number.isFinite(Number(lp.evLossBbPer100))) {
+      const absLoss = Math.abs(Number(lp.evLossBbPer100));
+      params.set('bb100', String(absLoss === 0 ? 0 : -absLoss));
+    }
     return `/api/og/training-diagnostic-card?${params.toString()}`;
   }, [radarAxes, lp]);
 
@@ -577,7 +598,7 @@ export default function DiagnosticPage() {
                 <Link
                   key={p.id}
                   role="listitem"
-                  href={`${p.recommendedRoute}?source=diagnostic&mode=adaptive`}
+                  href={`${p.recommendedRoute}${String(p.recommendedRoute || '').includes('?') ? '&' : '?'}source=diagnostic&mode=adaptive`}
                   className="sd-button"
                   aria-label={`Launch ${p.label} Calibration Arena`}
                   style={{ display: 'flex', flexDirection: 'column', gap: 4, textDecoration: 'none', alignItems: 'flex-start', padding: '10px 12px' }}
@@ -697,10 +718,11 @@ export default function DiagnosticPage() {
                           : acc >= 60
                             ? '1px solid #38BDF8'
                             : '1px solid #EF4444';
+                      const heatmapGameId = HEATMAP_STREET_GAME_IDS[st] || 'cash-002';
                       return (
                         <Link
                           key={`${pos}-${st}`}
-                          href={`/hub/training/arena/cash-002?level=1&mode=adaptive&hands=10&position=${encodeURIComponent(pos)}&street=${encodeURIComponent(st)}`}
+                          href={`/hub/training/arena/${encodeURIComponent(heatmapGameId)}?level=1&mode=adaptive&hands=10&position=${encodeURIComponent(pos)}&street=${encodeURIComponent(st)}`}
                           style={{
                             display: 'grid',
                             gap: 2,

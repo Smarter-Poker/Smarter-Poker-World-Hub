@@ -19,7 +19,7 @@ test.describe('Training Wave 13 Interactive Surfaces & Public APIs', () => {
     expect(healthJson.observability?.rateLimitedApiCoverage).toBe('100%');
   });
 
-  test('/hub/training renders Consolidated 7-Workspace Navigation Dock, Auto-Pilot Curriculum, 60s Skill Placement, and JSON-LD', async ({ page }) => {
+  test('/hub/training renders Consolidated 7-Workspace Navigation Dock, Auto-Pilot Curriculum, Choose A Drill, and JSON-LD', async ({ page }) => {
     await page.goto(`${BASE_URL}/hub/training`, { waitUntil: 'domcontentloaded' });
     const jsonLdCount = await page.locator('script[type="application/ld+json"]').count();
     expect(jsonLdCount).toBeGreaterThan(0);
@@ -32,7 +32,13 @@ test.describe('Training Wave 13 Interactive Surfaces & Public APIs', () => {
     await page.goto(`${BASE_URL}/hub/training?tab=plan`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-autopilot-curriculum="true"]')).toBeVisible();
     await expect(page.locator('[data-open-placement-modal="true"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: '60s Skill Placement', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Choose A Drill', exact: true }).click();
+    const chooser = page.getByRole('dialog', { name: 'Choose A Drill' });
+    await expect(chooser).toBeVisible();
+    await expect(chooser.locator('[data-study-game="cash-002"]')).toBeVisible();
+    await expect(chooser.locator('[data-study-game="cash-001"]')).toHaveCount(0);
+    await chooser.getByRole('button', { name: 'Close' }).click();
+    await expect(chooser).toBeHidden();
   });
 
   test('/hub/training/spot-lab renders Population Exploit Nodelock Presets, Equity-CDF Curve, Range String IO, and Play Full Hand Vs. Pio', async ({ page }) => {

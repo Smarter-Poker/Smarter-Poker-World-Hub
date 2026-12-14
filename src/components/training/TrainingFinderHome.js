@@ -4,20 +4,22 @@ import { ArrowRight, ChevronRight, Search, X, Zap } from 'lucide-react';
 import TrainingGameArt from './TrainingGameArt';
 import TrainingLobbyDialog from './lobby/TrainingLobbyDialog';
 import { SD_HEADER_HELP_ICON } from '../smarterdesign/headerHelp';
-import { filterAndSortTrainingGames, LOBBY_CATEGORY_META } from '../../lib/training/trainingLobbyFilter.mjs';
+import { canStartTrainingGame, reviewedFirst, filterAndSortTrainingGames, LOBBY_CATEGORY_META } from '../../lib/training/trainingLobbyFilter.mjs';
 import { countLabel } from '../../lib/format/countLabel.mjs';
 import dialogStyles from './lobby/TrainingLobby.module.css';
 import styles from './TrainingFinder.module.css';
 
-const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
-export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, children }) {
+export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, onWarmup, children }) {
+  const games = useMemo(() => catalog.filter(canStartTrainingGame), [catalog]);
   const [query, setQuery] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   const searching = Boolean(query.trim());
   const list = useMemo(() => searching
-    ? filterAndSortTrainingGames(games, { query }).map(({ game }) => game)
+    ? reviewedFirst(filterAndSortTrainingGames(games, { query })).map(({ game }) => game)
     : [], [games, query, searching]);
+  const available = games;
   const categories = useMemo(() => finderCategories.map(id => ({
     id,
     label: LOBBY_CATEGORY_META[id].label,
@@ -68,7 +70,18 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
             {list.length ? countLabel(list.length, 'Matching Game') : 'No Matching Games'}
           </p>
         )}
-        {!searching && <p className={styles.categoryHint}>Choose A Category To See Every Game</p>}
+        {!searching && (
+          <details open={available.length <= 12}>
+            <summary className={styles.categoryHint}>{available.length ? countLabel(available.length, 'Game') + ' Ready To Play' : 'Choose A Category To See Every Game'}</summary>
+            <div className={styles.availableGames} role="group" aria-label="Ready To Play">
+              {available.length ? available.map(game => (
+                <button type="button" key={game.id} data-reviewed-game={game.id} onClick={() => onGame(game)}>
+                  {game.name} <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              )) : <span>All Games Under Review</span>}
+            </div>
+          </details>
+        )}
         <div className={styles.grid} data-finder-view={searching ? 'search' : 'categories'}>
           {searching ? list.map(game => (
             <button key={game.id} type="button" className={styles.tile}
@@ -102,7 +115,7 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
         }}>
           Browse All Games <ArrowRight size={23} aria-hidden="true" />
         </a>
-        <button type="button" className={styles.warmup} onClick={onWarmup} data-start-training-cta="true">
+        <button type="button" className={styles.warmup} disabled={!available.length} onClick={available.length ? onWarmup : undefined} data-start-training-cta="true">
           <Zap size={21} aria-hidden="true" /> 10-Hand Warmup <ChevronRight size={23} aria-hidden="true" />
         </button>
       </section>
@@ -114,6 +127,7 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
             onClick={() => setHelpOpen(false)}><X size={21} aria-hidden="true" /></button>
         </header>
         <div className={dialogStyles.dialogBody}>
+          <p>Only Games With Enough Reviewed Questions Appear Here.</p>
           <p>Choose A Category To See All Of Its Games. Search By Game Name Or Poker Topic To Find A Specific Drill.</p>
           <p>All Games Opens The Full Catalog. Tools Has Preflop Charts And Labs. Study Plan Shows Your Next Practice Blocks. Progress Shows Your Results.</p>
           <p>Fix My Leaks Opens Your Personal Assistant For A Post-Session Review.</p>

@@ -10,6 +10,7 @@
 
 // TRAIN-CSS-TOKENS-BATCH5-53 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-46 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
+import { reviewedGameId } from '../../../src/lib/training/trainingReviewCoverage.mjs';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -90,7 +91,7 @@ function BranchIcon({ branchId, size = 16, color = 'currentColor' }) {
 // SKILL TREE DATA
 // ═══════════════════════════════════════════════════════════════════════════
 
-const SKILL_BRANCHES = [
+const ALL_SKILL_BRANCHES = [
   {
     id: 'preflop',
     name: 'Preflop Foundations',
@@ -231,6 +232,10 @@ function computeSkillData(sessions) {
   });
   return stats;
 }
+
+const SKILL_BRANCHES = ALL_SKILL_BRANCHES.map(branch => ({
+  ...branch, nodes: branch.nodes.filter(node => reviewedGameId(node.gameId)),
+})).filter(branch => branch.nodes.length > 0);
 
 function getNodeStatus(node, stats, unlockedNodes) {
   // Check prerequisite

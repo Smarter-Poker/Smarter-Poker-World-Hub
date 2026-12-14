@@ -11,7 +11,10 @@
  * and served from /images/og-poker-arena.jpg here.
  */
 import { useRouter } from 'next/router';
-import SharedSEOHead, { schemas } from '@smarter-poker/commander-shared/components/seo/SEOHead';
+import SharedSEOHead, {
+  schemas,
+  normalizeCanonicalUrl,
+} from '@smarter-poker/commander-shared/components/seo/SEOHead';
 import { productOgImage } from '../../lib/seo/productOgImage';
 
 const SOLVED_SPOT_QUERY_SCHEMAS = {
@@ -651,7 +654,21 @@ export default function SEOHead(props) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : undefined;
     } else if (pathname === '/hub/tours/[code]' || /^\/hub\/tours\/[^/]+$/.test(pathname)) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : undefined;
+    } else if (pathname === '/research/2027-us-live-poker-room-and-tournament-index') {
+      resolvedMarkdownUrl = 'https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index.md';
     } else if (pathname === '/research' || pathname.startsWith('/research/')) {
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
+    } else if (pathname === '/es/herramientas-poker') {
+      resolvedMarkdownUrl = 'https://smarter.poker/es/herramientas-poker.md';
+    } else if (pathname === '/pt/ferramentas-poker') {
+      resolvedMarkdownUrl = 'https://smarter.poker/pt/ferramentas-poker.md';
+    } else if (pathname === '/es/poker-academy') {
+      resolvedMarkdownUrl = 'https://smarter.poker/es/poker-academy.md';
+    } else if (pathname === '/pt/poker-academy') {
+      resolvedMarkdownUrl = 'https://smarter.poker/pt/poker-academy.md';
+    } else if (pathname === '/tools/plo-matchups/[slug]' || pathname.startsWith('/tools/plo-matchups/')) {
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
+    } else if (pathname === '/tools/push-fold/[slug]' || pathname.startsWith('/tools/push-fold/')) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/editorial-standards') {
       resolvedMarkdownUrl = 'https://smarter.poker/editorial-standards.md';
@@ -714,6 +731,8 @@ export default function SEOHead(props) {
       resolvedMarkdownUrl = 'https://smarter.poker/hub/install.md';
     } else if (pathname === '/hub/vip-membership/compare') {
       resolvedMarkdownUrl = 'https://smarter.poker/hub/vip-membership/compare.md';
+    } else if (pathname === '/hub/training/drills/[gameId]' || pathname.startsWith('/hub/training/drills/')) {
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (/^\/hub\/training\/[a-z0-9-]+$/.test(pathname)) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (/^\/hub\/trivia\/[a-z0-9-]+$/.test(pathname)) {
@@ -819,8 +838,32 @@ export default function SEOHead(props) {
   const resolvedDescription =
     typeof props.description === 'string' ? clampMetaDescription(props.description) : props.description;
 
+  const normalizedCanonical = normalizeCanonicalUrl(props.canonical || props.path);
+  const canonicalRoutePath = normalizedCanonical
+    ? normalizedCanonical.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0]
+    : typeof pathname === 'string'
+      ? pathname.split(/[?#]/)[0]
+      : '';
+  const isSpanishRoute = canonicalRoutePath === '/es' || canonicalRoutePath.startsWith('/es/');
+  const isPortugueseRoute = canonicalRoutePath === '/pt' || canonicalRoutePath.startsWith('/pt/');
+  const isLocalizedRoute = isSpanishRoute || isPortugueseRoute;
+  const customHreflangAlternates = Array.isArray(props.hreflangAlternates)
+    ? props.hreflangAlternates.filter((alt) => alt && alt.hrefLang && alt.href)
+    : [];
+  const suppressDefaultHreflang = Boolean(
+    props.disableDefaultHreflang || customHreflangAlternates.length > 0 || isLocalizedRoute
+  );
+  const localizedOgLocale = isSpanishRoute ? 'es_ES' : isPortugueseRoute ? 'pt_BR' : null;
+
   return (
-    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={normalizedJsonLd}>
+    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={normalizedJsonLd} {...(suppressDefaultHreflang ? { canonical: undefined, path: undefined } : {})}>
+      {suppressDefaultHreflang && normalizedCanonical && (
+        <>
+          <link key="canonical" rel="canonical" href={normalizedCanonical} />
+          <meta key="og-url" property="og:url" content={normalizedCanonical} />
+        </>
+      )}
+      {localizedOgLocale && <meta key="og-locale" property="og:locale" content={localizedOgLocale} />}
       {imageMetadata.type && <meta key="og-image-type" property="og:image:type" content={imageMetadata.type} />}
       {imageMetadata.width && <meta key="og-image-width" property="og:image:width" content={String(imageMetadata.width)} />}
       {imageMetadata.height && <meta key="og-image-height" property="og:image:height" content={String(imageMetadata.height)} />}
@@ -832,12 +875,21 @@ export default function SEOHead(props) {
           <meta key="icbm" name="ICBM" content={geoPosition.replace(';', ', ')} />
         </>
       )}
-      {!props.noindex && cleanCanonForCal && (
+      {!props.noindex && cleanCanonForCal && !suppressDefaultHreflang && (
         <>
           <link key="hreflang-en" rel="alternate" hrefLang="en" href={cleanCanonForCal} />
           <link key="hreflang-default" rel="alternate" hrefLang="x-default" href={cleanCanonForCal} />
         </>
       )}
+      {!props.noindex &&
+        customHreflangAlternates.map((alt) => (
+          <link
+            key={`hreflang-alt-${alt.hrefLang}`}
+            rel="alternate"
+            hrefLang={alt.hrefLang}
+            href={alt.href}
+          />
+        ))}
       {resolvedMarkdownUrl && (
         <link
           key="alternate-markdown"

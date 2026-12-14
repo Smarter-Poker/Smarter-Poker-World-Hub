@@ -188,6 +188,7 @@ export default async function handler(req, res) {
     const limitParam = safeParam(req.query.limit);
     const bboxParam = safeParam(req.query.bbox);
     const compactParam = safeParam(req.query.compact);
+    const countsOnlyParam = safeParam(req.query.countsOnly);
     const parsedState = stateParam ? resolveStateAbbrev(stateParam) : null;
     if (stateParam !== undefined && String(stateParam).trim() !== '' && !parsedState) {
       res.setHeader('Cache-Control', 'private, no-store');
@@ -214,6 +215,7 @@ export default async function handler(req, res) {
       parsedLimit = Math.min(500, parseInt(rawLim, 10));
     }
     const compactMode = compactParam === '1' || compactParam === 'true';
+    const countsOnlyMode = countsOnlyParam === '1' || countsOnlyParam === 'true';
     const targetVenueMeta = venueIdParam && /^\d+$/.test(String(venueIdParam).trim())
       ? VENUE_META_BY_ID.get(String(venueIdParam).trim()) || null
       : null;
@@ -695,10 +697,12 @@ export default async function handler(req, res) {
         mergedBaseVenues.push(v);
       }
     }
-    for (const cv of commanderBridge.commanderVenues || []) {
-      if (cv.venue_id != null && !seenVenueIds.has(String(cv.venue_id))) {
-        seenVenueIds.add(String(cv.venue_id));
-        mergedBaseVenues.push(cv);
+    if (!venue && !venueIdParam) {
+      for (const cv of commanderBridge.commanderVenues || []) {
+        if (cv.venue_id != null && !seenVenueIds.has(String(cv.venue_id))) {
+          seenVenueIds.add(String(cv.venue_id));
+          mergedBaseVenues.push(cv);
+        }
       }
     }
     for (const hgv of commanderBridge.homeGameVenues || []) {
@@ -888,7 +892,18 @@ export default async function handler(req, res) {
     if (parsedLimit && parsedLimit > 0) {
       outputVenues = outputVenues.slice(0, parsedLimit);
     }
-    if (compactMode) {
+    if (countsOnlyMode) {
+      outputVenues = outputVenues.map((v) => {
+        const knownLive = Boolean(v.live_count_known);
+        return {
+          venue_id: v.venue_id ?? null,
+          live_count_known: knownLive,
+          is_simulated: Boolean(v.is_simulated),
+          tables_running_total: knownLive ? (v.tables_running_total ?? 0) : null,
+          data_mode: v.data_mode || null,
+        };
+      });
+    } else if (compactMode) {
       outputVenues = outputVenues.map((v) => {
         const gamesList = Array.isArray(v.games) ? v.games : [];
         const knownLive = Boolean(v.live_count_known);
@@ -932,6 +947,7 @@ export default async function handler(req, res) {
           venue_id: venueIdParam ? String(venueIdParam).trim() : null,
           bbox: parsedBbox || null,
           compact: compactMode,
+          countsOnly: countsOnlyMode,
         },
         venues_with_live_data: observedVenueCount,
         venues_with_activity_rows: venues.length,
@@ -985,7 +1001,7 @@ export default async function handler(req, res) {
           duplicate_rows_removed: dedupedRows,
           final_venues: venues.length,
           filtered_venues: outputVenues.length,
-          filtered_tables: outputVenues.reduce((acc, v) => acc + (Number(v.total_tables_running ?? v.tables_running ?? 0) || 0), 0),
+          filtered_tables: outputVenues.reduce((acc, v) => acc + (Number(v.tables_running_total ?? v.total_tables_running ?? v.tables_running ?? 0) || 0), 0),
           live_tables: totalLiveTables,
           published_tables: totalTablesPublished,
           data_mode: dataMode,
