@@ -609,7 +609,10 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
     basePreset = TRAINING_PRESETS.mtt_nlh_icm;
   } else if (isFixedFlopGame(gameId)) {
-    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: gameId === 'cash-021' ? 'Mixed Flop Strategies' : 'Flop C-Bets' };
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: ({
+      'cash-002': 'Flop C-Bets', 'cash-006': 'Position Power',
+      'cash-021': 'Mixed Flop Strategies', 'cash-022': 'Texture Reading',
+    })[gameId] };
   } else if (gameId === 'cash-009') {
     basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 200, title: "Deep Stack Hold'em Cash (200 BB)" };
   } else if (gameId === 'cash-010') {
