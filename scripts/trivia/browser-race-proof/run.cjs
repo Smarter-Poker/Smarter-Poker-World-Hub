@@ -561,10 +561,11 @@ const snapshot = (owner, state) => ({
       await page.waitForFunction(() => window.dealt);
       await expect(page.locator('[data-show="table"]')).toHaveAttribute('data-phase', 'read');
       expect(await page.evaluate(() => window.dealt.text)).toContain('ace of spades');
-      await page.evaluate(() => window.dealt.onend());
+      // Preserve the browser callback as queued media events can outlive handler cleanup.
+      await page.evaluate(() => { window.dealtEnd = window.dealt.onend; window.dealtEnd(); });
       await expect(page.locator('[data-show="table"] [role=timer]')).toHaveText('25');
       await expect(page.locator('[data-show="table"] [role=timer]')).toHaveText('24');
-      await page.evaluate(() => window.dealt.onend());
+      await page.evaluate(() => { window.dealtEnd(); });
       await expect(page.locator('[data-show="table"] [role=timer]')).toHaveText('23');
       results.push('MTT starts the full decision clock once, after speech completion');
       await ctx.close();

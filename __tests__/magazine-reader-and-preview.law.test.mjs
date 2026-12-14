@@ -33,6 +33,7 @@ import {
     isMagazineFallbackImageUrl,
     stripMagazineDashes,
 } from '../src/lib/magazine/magazineSchema.mjs';
+import { optimizedImageUrl } from '../src/lib/images/optimizedSrcSet.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
@@ -91,14 +92,16 @@ function loadReaderHelpers() {
         'spreadMainImageUrls',
         'collectSpreadImageUrls',
         'adjacentSpreadImageUrls',
+        'magazineThumbUrl',
     ];
     const factory = new Function(
         'stripMagazineDashes',
         'formatChipsOnly',
         'isMagazineFallbackImageUrl',
+        'optimizedImageUrl',
         `${block}\nreturn { ${names.join(', ')} };`
     );
-    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl);
+    return factory(stripMagazineDashes, formatChipsOnly, isMagazineFallbackImageUrl, optimizedImageUrl);
 }
 
 const H = loadReaderHelpers();
@@ -552,4 +555,39 @@ test('LAW 5d: reader view body text and item summaries are 16px or larger', () =
     const paragraphSizes = [...card.matchAll(/<p style=\{\{[^}]*fontSize: '([\d.]+)px'[^}]*lineHeight/g)].map((m) => Number(m[1]));
     assert.ok(paragraphSizes.length >= 4, 'reader paragraphs found');
     for (const size of paragraphSizes) assert.ok(size >= 16, `reader body text is ${size}px`);
+});
+
+// ── Spread thumbnails only ask the image optimizer for sources it accepts ──
+// 2026-12-10: PageSpeed on /hub/magazine/2026-11 logged four 400s from
+// /_next/image and the strip painted those thumbnails blank. The optimizer
+// refuses a local source with a query string (Next 16 localPatterns default)
+// and a source that is already an /_next/image URL.
+test('Spread thumbnails never send the optimizer a source it answers 400 to', () => {
+    const supa = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/2026-11/a-web.jpg';
+    assert.equal(H.magazineThumbUrl(supa), `/_next/image?url=${encodeURIComponent(supa)}&w=256&q=75`);
+
+    const local = '/images/magazine/plate.webp';
+    assert.equal(H.magazineThumbUrl(local), `/_next/image?url=${encodeURIComponent(local)}&w=256&q=75`);
+
+    const signed = '/api/news/email-image?spot=btn-vs-bb-turn-overbet-brick-202611&s=abc';
+    assert.equal(H.magazineThumbUrl(signed), signed, 'a local source with a query is shown as is');
+
+    const yt = 'https://img.youtube.com/vi/_r2H_w5DB7E/hqdefault.jpg';
+    const wrapped = `/_next/image?url=${encodeURIComponent(yt)}&w=640&q=75`;
+    assert.equal(
+        H.magazineThumbUrl(wrapped),
+        `/_next/image?url=${encodeURIComponent(yt)}&w=256&q=75`,
+        'an optimizer URL is unwrapped and re-sized, never wrapped twice'
+    );
+
+    for (const src of [supa, local, signed, wrapped, yt]) {
+        const out = H.magazineThumbUrl(src);
+        if (!out.startsWith('/_next/image?')) continue;
+        const inner = new URLSearchParams(out.slice('/_next/image?'.length)).get('url');
+        assert.ok(!inner.startsWith('/_next/'), `${src} must not be double-wrapped`);
+        assert.ok(!(inner.startsWith('/') && inner.includes('?')), `${src} must not send a local query to the optimizer`);
+    }
+
+    assert.equal(H.magazineThumbUrl('//evil.example/x.jpg'), '');
+    assert.equal(H.magazineThumbUrl('https://unknown.example/x.jpg'), '');
 });

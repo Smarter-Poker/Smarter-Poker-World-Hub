@@ -214,6 +214,10 @@ async function handleGet(req, res, sb) {
         return res.status(404).json({ ok: false, success: false, error: 'deck_not_found' });
     }
 
+    if (Array.isArray(deck.question_ids) && deck.question_ids.length > MAX_DECK_QUESTIONS) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(409).json({ ok: false, success: false, error: 'invalid_question_count' });
+    }
     const questionIds = Array.isArray(deck.question_ids)
         ? deck.question_ids.filter((id) => isValidTriviaUuid(id))
         : [];
@@ -224,6 +228,7 @@ async function handleGet(req, res, sb) {
             ? sb
                 .from('trivia_questions')
                 .select('id, category, difficulty, question, options')
+                // in-list: bounded by MAX_DECK_QUESTIONS (25); oversized stored decks rejected above.
                 .in('id', questionIds)
             : Promise.resolve({ data: [], error: null }),
         fetchDeckLeaderboard(sb, deck.id),
@@ -320,6 +325,7 @@ async function handleCreate(req, res, sb, body) {
         const { data: eligibleRows, error: eligErr } = await sb
             .from(ELIGIBLE_SERVING_SOURCE)
             .select('id')
+            // in-list: bounded by MAX_DECK_QUESTIONS (25); validated before lookup.
             .in('id', uniqueIds);
 
         if (eligErr) {
@@ -479,6 +485,9 @@ async function handleSubmit(req, res, sb, body) {
         return res.status(404).json({ ok: false, success: false, error: 'deck_not_found' });
     }
 
+    if (Array.isArray(deck.question_ids) && deck.question_ids.length > MAX_DECK_QUESTIONS) {
+        return res.status(409).json({ ok: false, success: false, error: 'invalid_question_count' });
+    }
     const questionIds = Array.isArray(deck.question_ids)
         ? deck.question_ids.filter((id) => isValidTriviaUuid(id))
         : [];
@@ -489,6 +498,7 @@ async function handleSubmit(req, res, sb, body) {
     const { data: fullQuestions, error: qErr } = await sb
         .from('trivia_questions')
         .select('id, question, options, correct_index, explanation, category, difficulty')
+        // in-list: bounded by MAX_DECK_QUESTIONS (25); oversized stored decks rejected above.
         .in('id', questionIds);
 
     if (qErr) {
