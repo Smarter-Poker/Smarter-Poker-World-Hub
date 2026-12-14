@@ -138,7 +138,7 @@ export default function LiveClubFreerollsBanner({
               fontWeight: 700,
             }}
           >
-            Subscribe (.ics)
+            Subscribe (.Ics)
           </a>
           <Link
             href="/freerolls#live-cardroom-freerolls"

@@ -473,7 +473,7 @@ function LiveCardroomFreerollsSection() {
             }}
           >
             <Calendar size={14} />
-            <span>Subscribe (.ics)</span>
+            <span>Subscribe (.Ics)</span>
           </a>
 
           <Link
@@ -659,7 +659,7 @@ function LiveCardroomFreerollsSection() {
               }}
             >
               <Calendar size={14} />
-              <span>Subscribe (.ics)</span>
+              <span>Subscribe (.Ics)</span>
             </a>
           </div>
         </div>
@@ -920,7 +920,7 @@ function LiveCardroomFreerollsSection() {
                     }}
                   >
                     <Calendar size={13} />
-                    <span>Subscribe (.ics)</span>
+                    <span>Subscribe (.Ics)</span>
                   </a>
                 </div>
               </article>
