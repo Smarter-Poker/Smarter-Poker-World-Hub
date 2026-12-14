@@ -71,7 +71,7 @@ import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/N
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { buildClockAnchor, chooseClockAnchor, conservativeNowMs, displayNowMs, monotonicNow } from '../../../src/lib/trivia/nightlyClock.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
-import { clockHeartbeatTick, dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
+import { dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 import {
@@ -1507,11 +1507,9 @@ function TournamentPageExperience({ user, authLoading }) {
         }
         void submitAnswer(-1);
     }, [activeQuestion?.id, pending, playError, timeoutSeconds, refreshSession, selectedAnswer, submitAnswer]);
-    const lastHeartbeatSecRef = useRef(null);
     useEffect(() => {
         setSelectedAnswer(null);
         timeoutSentRef.current = null;
-        lastHeartbeatSecRef.current = null;
         if (pendingOfflineAnswerRef.current && pendingOfflineAnswerRef.current.questionId !== activeQuestion?.id) {
             pendingOfflineAnswerRef.current = null;
             setQueuedOfflineAnswer(null);
@@ -1520,17 +1518,6 @@ function TournamentPageExperience({ user, authLoading }) {
             try { questionSpotlightDeal(); } catch (_err) { /* audio optional */ }
         }
     }, [activeQuestion?.id]);
-
-    useEffect(() => {
-        if (!activeQuestion?.id || !Number.isFinite(questionSeconds)) return;
-        if (questionSeconds >= 1 && questionSeconds <= 5 && lastHeartbeatSecRef.current !== questionSeconds) {
-            lastHeartbeatSecRef.current = questionSeconds;
-            try { clockHeartbeatTick(questionSeconds); } catch (_err) { /* audio optional */ }
-            if (questionSeconds <= 3) {
-                triggerTriviaHaptic('tap');
-            }
-        }
-    }, [activeQuestion?.id, questionSeconds]);
 
     const signIn = useCallback(() => {
         const target = typeof router.asPath === 'string' && router.asPath.startsWith(PAGE_PATH)

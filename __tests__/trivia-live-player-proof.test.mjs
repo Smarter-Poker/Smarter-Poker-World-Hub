@@ -79,3 +79,11 @@ test('live PvP handles terminal screens, requires an affordable idle quote and w
     assert.ok(entry.includes("getAttribute('aria-checked'), 'true'"));
     assert.ok(pvp.slice(click, pvp.indexOf('await option.click()')).includes('[data-phase="race"] [role="timer"]'));
 });
+
+test('Nightly waits through reading and observes a positive countdown for each distinct question', () => {
+    const loop = proof.slice(proof.indexOf('async function playNightly'), proof.indexOf('async function playPvp'));
+    assert.ok(loop.indexOf("clock.phase !== 'race'") < loop.indexOf('await option.click()'));
+    assert.ok(loop.includes("assert.equal(clock.seconds, null, 'Countdown during narration')"));
+    assert.ok(loop.includes('timings.every(t => t.observedRead && t.first > t.next && t.next > 0)'));
+    assert.ok(loop.includes('assert.equal(timings.length, 10)'));
+});

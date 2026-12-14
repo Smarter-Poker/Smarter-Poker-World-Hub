@@ -184,7 +184,12 @@ test('Wave A Wiring & #SMARTERDESIGN Hygiene: all Wave A upgrades are wired clea
     assert.match(read('src/components/trivia/tournaments/TournamentLiveDeck.jsx'), /data-tie-break-callout="true"/);
     assert.match(files.tournamentSections, /data-copy-tournament-receipt="true"/);
     assert.match(files.tournamentSections, /data-copy-protected="true"/);
-    assert.match(files.tournamentsPage, /clockHeartbeatTick\(questionSeconds\)/);
+    const show = read('src/components/trivia/QuestionShow.jsx');
+    assert.ok(show.includes("reading || left <= 0 || (race.external && mode !== 'tournaments')"));
+    assert.ok(show.includes('sound.clockHeartbeatTick(left)'));
+    assert.ok(files.tournamentSections.includes('!race.reading && <ShotClockRing'));
+    assert.ok(files.tournamentSections.includes('seconds: shotClockSeconds'));
+    assert.doesNotMatch(files.tournamentsPage, /clockHeartbeatTick/);
     assert.match(files.reminderBtn, /data-push-recovery-guide="true"/);
 
     // Hub countdown banner + Guest 3-Question playable hook (zero DB writes)
