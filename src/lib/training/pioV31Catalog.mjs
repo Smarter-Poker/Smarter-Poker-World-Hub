@@ -1,4 +1,4 @@
-import { mixedFlopSourceId } from './fixedFlopPractice.mjs';
+import { mixedFlopSourceId, lessonSourceId } from './fixedFlopPractice.mjs';
 /**
  * WHICH VALIDATED PIO SPOTS EACH POSTFLOP CASH GAME SERVES
  * -----------------------------------------------------------------------------
@@ -118,7 +118,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-006': Object.freeze({
     title: 'Position Power',
-    acceptsSpot: (spot) => spot.heroIsInPosition,
+    formats: Object.freeze(['cash', 'cash_flop_80']),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (lessonSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && spot.heroIsInPosition,
   }),
   'cash-007': Object.freeze({
     title: '3-Bet Pots',
@@ -186,7 +188,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-022': Object.freeze({
     title: 'Texture Reading',
-    acceptsSpot: (spot) => spot.street === 'flop',
+    formats: Object.freeze(['cash', 'cash_flop_80']),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (lessonSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && spot.street === 'flop',
   }),
   'cash-025': Object.freeze({
     title: 'Cash King',

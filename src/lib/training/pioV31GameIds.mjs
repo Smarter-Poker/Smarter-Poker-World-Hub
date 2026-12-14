@@ -54,5 +54,5 @@ export function trainThisHandHref(hand, { source = null } = {}) {
 // Fixed, level-independent postflop banks. This selects presentation and
 // query scope only. Individual review and exact source checks remain mandatory.
 export function isFixedFlopGame(gameId) {
-  return gameId === 'cash-002' || gameId === 'cash-021';
+  return ['cash-002', 'cash-006', 'cash-021', 'cash-022'].includes(gameId);
 }

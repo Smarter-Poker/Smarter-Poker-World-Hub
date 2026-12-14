@@ -95,7 +95,7 @@ test('poker search understands common spellings and does not match PLO inside ex
     assert.deepEqual(new Set(find(query)), new Set(omaha.map((game) => game.id)));
   }
   const fiveCard = filterAndSortTrainingGames(TRAINING_LIBRARY, { variant: 'plo5' });
-  assert.deepEqual(new Set(fiveCard.map(({ game }) => game.id)), new Set([...omaha, ...TRAINING_LIBRARY.filter(g => g.category === 'CASH' && !['cash-002', 'cash-021'].includes(g.id))].map(g => g.id)));
+  assert.deepEqual(new Set(fiveCard.map(({ game }) => game.id)), new Set([...omaha, ...TRAINING_LIBRARY.filter(g => g.category === 'CASH' && !['cash-002', 'cash-006', 'cash-021', 'cash-022'].includes(g.id))].map(g => g.id)));
   for (const game of TRAINING_LIBRARY) {
     assert.ok(find(game.name).includes(game.id), game.name);
   }
