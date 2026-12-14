@@ -9,6 +9,7 @@ import {
   trainingQuestionReviewFingerprints, trainingQuestionHasFourChoices,
   trainingQuestionHasReviewedChoices, trainingQuestionReviewPrerequisites,
   reviewedHandAccounting, reviewedPresentationMatches, validateReviewedRoundVariety,
+  indexStaticTrainingReviewLedger,
 } from '../src/lib/training/questionReviewContract.mjs';
 import {
   assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions,
@@ -719,4 +720,74 @@ for (const gameId of Array.from({ length: 20 }, (_, i) => 'psy-' + String(i+1).p
   });
   assert.equal(new Set(questions.map(q => q.id)).size, 30);
   assert.equal(validateReviewedRoundVariety(questions).eligible, true);
+});
+
+
+test('static review index preserves exact review decisions, revocations and candidate order', () => {
+  const question = concept();
+  const approved = approval(question);
+  const otherGame = { ...approved, gameId: 'other-game' };
+  const changed = { ...approved, solutionFingerprint: 'b'.repeat(64) };
+  const cases = [
+    [approved],
+    [approved, otherGame],
+    [approved, { ...otherGame, status: 'revoked' }],
+    [approved, { ...approved }],
+    [changed],
+    [approved, { ...approved, questionFingerprint: 'c'.repeat(64), status: 'revoked' }],
+    [{ ...approved, questionId: 'different-question' }, approved],
+    [null, { ...approved, questionFingerprint: 'not-a-checksum' }, approved],
+    [{ ...approved, questionFingerprint: Object(approved.questionFingerprint) }],
+  ];
+  for (const records of cases) {
+    const mutable = ledger(...structuredClone(records));
+    const expected = evaluateTrainingQuestionReview(question, mutable);
+    const games = [question.gameId, 'other-game', 'absent'];
+    const before = games.map(game => reviewedTrainingQuestionCandidateIds(mutable, game));
+    const immutable = Object.freeze({ ...mutable, reviews: Object.freeze(mutable.reviews) });
+    indexStaticTrainingReviewLedger(immutable);
+    assert.deepEqual(evaluateTrainingQuestionReview(question, immutable), expected);
+    assert.deepEqual(games.map(game => reviewedTrainingQuestionCandidateIds(immutable, game)), before);
+    const detached = reviewedTrainingQuestionCandidateIds(immutable, question.gameId);
+    detached.push('fabricated');
+    assert.deepEqual(reviewedTrainingQuestionCandidateIds(immutable, question.gameId), before[0]);
+    assert.ok(immutable.reviews.filter(Boolean).every(Object.isFrozen));
+    assert.ok(Object.isFrozen(immutable.reviews.find(record => record?.evidence).evidence.checks));
+  }
+});
+
+test('unregistered mutable editorial ledgers immediately observe changes and revocations', () => {
+  const question = concept();
+  const approved = approval(question);
+  const mutable = ledger(approved);
+  assert.equal(evaluateTrainingQuestionReview(question, mutable).eligible, true);
+  assert.throws(() => indexStaticTrainingReviewLedger(mutable), /immutable static/);
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds(mutable, question.gameId), [question.id]);
+  mutable.reviews.push({ ...approved, status: 'revoked', gameId: 'other-game' });
+  assert.equal(evaluateTrainingQuestionReview(question, mutable).reason, 'question_review_revoked');
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds(mutable, question.gameId), []);
+});
+
+test('static index matches the live 107-game ledger and a 47500-record synthetic scale fixture', () => {
+  const actual = APPROVED_TRAINING_QUESTION_REVIEWS;
+  const actualGames = [...new Set(actual.reviews.map(entry => entry.gameId))];
+  const liveCopy = ledger(...actual.reviews);
+  for (const game of actualGames) {
+    assert.deepEqual(reviewedTrainingQuestionCandidateIds(actual, game), reviewedTrainingQuestionCandidateIds(liveCopy, game));
+  }
+  assert.ok(actualGames.length >= 107);
+  const synthetic = ledger(...Array.from({ length: 47_500 }, (_, i) => ({
+    questionId: 'synthetic-' + i, questionFingerprint: i.toString(16).padStart(64, '0'),
+    status: 'approved', gameId: 'scale-' + (i % 107),
+  })));
+  const victim = synthetic.reviews[0];
+  synthetic.reviews.push({ ...victim, status: 'revoked', gameId: 'other-game' });
+  synthetic.reviews.push({ ...synthetic.reviews[1] });
+  const immutable = Object.freeze({ ...synthetic, reviews: Object.freeze(synthetic.reviews) });
+  indexStaticTrainingReviewLedger(immutable);
+  for (const game of ['scale-0', 'scale-1', 'scale-106', 'missing']) {
+    assert.deepEqual(reviewedTrainingQuestionCandidateIds(immutable, game), reviewedTrainingQuestionCandidateIds(synthetic, game));
+  }
+  assert.equal(reviewedTrainingQuestionCandidateIds(immutable, 'scale-0').includes(victim.questionId), false);
+  assert.equal(reviewedTrainingQuestionCandidateIds(immutable, 'scale-1').includes('synthetic-1'), false);
 });
