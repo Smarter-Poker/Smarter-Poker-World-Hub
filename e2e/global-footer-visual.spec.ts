@@ -6,6 +6,7 @@ import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
 import { tournamentIntentInventory } from '../src/lib/poker-near-me/intentPages.mjs';
 import { weekendWindowDates } from '../src/lib/poker-near-me/intentPagesServer.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { localHttpsTest } from './fixtures/loopbackHttps';
 
 // This file plants a fabricated session. Keep it off live Supabase Realtime
 // and mark its Academy route visits synthetic so they never pollute production analytics.
@@ -1070,7 +1071,7 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     }
   });
 
-  test('Poker Arena lobby stays footerless and its probe route stays complete', async ({ page }) => {
+  localHttpsTest('Poker Arena lobby stays footerless and its probe route stays complete', async ({ page }) => {
     await visit(page, '/hub/club-arena');
     await expect(page.locator('[data-global-bottom-nav="true"]')).toHaveCount(0);
     // `name` matches a substring unless it is told not to, so the unqualified
@@ -1084,7 +1085,9 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
     await expect(page.locator('[data-footer-control]')).toHaveCount(0);
 
     const probePage = await page.context().newPage();
-    await probePage.goto('/hub/club-arena/dev/footer', { waitUntil: 'domcontentloaded' });
+    const probeResponse = await probePage.goto('/hub/club-arena/dev/footer', { waitUntil: 'domcontentloaded' });
+    expect(probeResponse?.status()).toBe(200);
+    expect(probeResponse?.headers()['content-security-policy']).toContain('upgrade-insecure-requests');
     const clubNav = probePage.getByRole('navigation', { name: 'Poker Arena', exact: true });
     await expect(clubNav).toHaveCount(1);
     await expect(clubNav).toHaveCSS('position', 'fixed');

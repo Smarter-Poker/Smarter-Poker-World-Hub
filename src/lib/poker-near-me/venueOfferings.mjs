@@ -69,7 +69,7 @@ export function planPerks(plan) {
 export function normalizeVenueOfferings(json) {
   const d = json && json.success === true ? json.data : null;
   if (!d) return null;
-  const plans = Array.isArray(d.membership_plans)
+  const plans = d.membership_plans_published === true && Array.isArray(d.membership_plans)
     ? d.membership_plans
         .map((p) => ({
           key: cleanText(p.tier || p.name, 40),
@@ -82,7 +82,7 @@ export function normalizeVenueOfferings(json) {
         .filter((p) => p.name)
     : [];
   const r = d.earned_rewards;
-  const rewards = r && Array.isArray(r.tiers) && r.tiers.length
+  const rewards = d.earned_rewards_published === true && r && Array.isArray(r.tiers) && r.tiers.length
     ? {
         name: cleanText(r.program_name, 48) || 'Earned Rewards',
         pointsPerHour: Number(r.points_per_hour || 0),
@@ -110,7 +110,7 @@ const TTL_MS = 60_000;
 /** One shared request per venue per minute, so many cards never stampede the feed. */
 export function fetchVenueOfferings(venueId, fetchImpl = (typeof fetch === 'function' ? fetch : null)) {
   const id = String(venueId ?? '');
-  if (!/^[1-9]\d{0,15}$/.test(id) || !fetchImpl) return Promise.resolve(null);
+  if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id)) || !fetchImpl) return Promise.resolve(null);
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.promise;
   const promise = fetchImpl(`/api/commander/public/venue-offerings?venue_id=${id}`)

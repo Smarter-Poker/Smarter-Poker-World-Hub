@@ -13,6 +13,7 @@ import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import { VIP_COMEBACK_OFFER } from '../src/lib/store/vipComebackOffer.mjs';
 import {
   readInitialInvoiceCardFingerprint,
+  readInitialInvoicePaymentInstrument,
   vipDiscountedAdmissionDecision,
 } from '../src/lib/store/vipDiscountedAdmission.mjs';
 
@@ -78,6 +79,10 @@ function harness({
   fingerprints = [],
   redemptions = [],
   fingerprint = 'fp_card_1',
+  paymentDetails = null,
+  paymentMethodId = 'pm_first',
+  linkEmail = 'player@example.com',
+  chargeFails = false,
   amountPaid = offer === 'comeback' ? 1000 : 100,
 }) {
   const sub = subscription({ userId, offer });
@@ -187,7 +192,18 @@ function harness({
     charges: {
       async retrieve(id) {
         reads.push({ kind: 'charge', id });
-        return { id, payment_method_details: { type: 'card', card: { fingerprint } } };
+        if (chargeFails) throw new Error('Stripe API connection error');
+        return {
+          id,
+          payment_method: paymentMethodId,
+          payment_method_details: paymentDetails || { type: 'card', card: { fingerprint } },
+        };
+      },
+    },
+    paymentMethods: {
+      async retrieve(id) {
+        reads.push({ kind: 'payment_method', id });
+        return { id, type: 'link', link: { email: linkEmail } };
       },
     },
     customers: { async retrieve() { return { id: CUSTOMER, metadata: { smarter_poker_id: userId } }; } },
@@ -270,11 +286,71 @@ test('another account paying $1 with the same card is refunded and ended, never 
   assert.equal(h.state.ledger, null);
 });
 
-test('an unreadable card fingerprint throws so Stripe retries; nothing is admitted or denied', async () => {
-  const h = harness({ fingerprint: null });
-  await assert.rejects(h.run(), /fingerprint is unreadable/);
+test('a charge that cannot be fetched throws so Stripe retries; nothing is admitted or denied', async () => {
+  const h = harness({ chargeFails: true });
+  await assert.rejects(h.run(), /Stripe API connection error/);
   assert.deepEqual(h.rpcCalls, []);
   assert.deepEqual(h.mutations, []);
+});
+
+/* REGRESSION, 2026-12-14: a player paid the $1 first month on Dec 11 and never
+   received VIP. The paid charge carried no card fingerprint, the guard threw
+   "fingerprint is unreadable; Stripe will retry", and every retry for three
+   days failed the same way because a paid charge never changes. A paid first
+   month must always reach an answer. */
+for (const [label, details] of [
+  ['a card without a fingerprint', { type: 'card', card: { fingerprint: null } }],
+  ['Amazon Pay', { type: 'amazon_pay', amazon_pay: {} }],
+  ['Revolut Pay', { type: 'revolut_pay', revolut_pay: {} }],
+  ['a charge with no method details', null],
+]) {
+  test(`a paid $1 month by ${label} is admitted on the account limit, not retried forever`, async () => {
+    const h = harness({
+      fingerprint: null,
+      paymentDetails: details === null ? { type: undefined } : details,
+    });
+    await h.run();
+    assert.ok(h.rpcCalls.includes('admit_vip_subscription_checkout'), 'admitted');
+    assert.deepEqual(stripeMutations(h), [], 'no refund, no cancel');
+    assert.deepEqual(h.state.fingerprints, [], 'no instrument identity to record');
+    assert.equal(h.state.ledger.status, 'active');
+  });
+}
+
+test('a paid $1 month by Link is admitted and its Link account is recorded once', async () => {
+  const h = harness({ paymentDetails: { type: 'link', link: { country: 'US' } } });
+  await h.run();
+  assert.ok(h.rpcCalls.includes('admit_vip_subscription_checkout'));
+  assert.deepEqual(stripeMutations(h), []);
+  const expected = `link:${createHash('sha256').update('player@example.com').digest('hex')}`;
+  assert.deepEqual(h.state.fingerprints, [
+    { fingerprint: expected, first_user_id: USER_A, first_subscription_id: SUB },
+  ]);
+  assert.ok(h.reads.some((r) => r.kind === 'payment_method' && r.id === 'pm_first'));
+});
+
+test('the same Link account on another account is refunded and ended, like a reused card', async () => {
+  const key = `link:${createHash('sha256').update('player@example.com').digest('hex')}`;
+  const h = harness({
+    userId: USER_B,
+    paymentDetails: { type: 'link', link: {} },
+    linkEmail: '  Player@Example.com ',
+    fingerprints: [{ fingerprint: key, first_user_id: USER_A, first_subscription_id: 'sub_old' }],
+  });
+  await h.run();
+  assert.deepEqual(h.rpcCalls, []);
+  assert.deepEqual(stripeMutations(h), ['refund', 'cancel']);
+  const refund = h.mutations.find((m) => m.kind === 'refund');
+  assert.equal(refund.params.metadata.smarter_poker_reason, 'vip_intro_card_reused');
+});
+
+test('Cash App Pay and bank debits are keyed by their own identity under a prefix', async () => {
+  const cash = harness({ paymentDetails: { type: 'cashapp', cashapp: { buyer_id: 'buyer_1' } } });
+  await cash.run();
+  assert.equal(cash.state.fingerprints[0].fingerprint, 'cashapp:buyer_1');
+  const bank = harness({ paymentDetails: { type: 'us_bank_account', us_bank_account: { fingerprint: 'fp_bank' } } });
+  await bank.run();
+  assert.equal(bank.state.fingerprints[0].fingerprint, 'us_bank_account:fp_bank');
 });
 
 test('a regular-price subscription is untouched: no card read, no ledger write', async () => {
@@ -340,6 +416,14 @@ test('the fingerprint comes from the charge, or the payment intent latest charge
   await assert.rejects(readInitialInvoiceCardFingerprint(wrongCharge, { ...invoice, charge: 'ch_1' }), /unreadable/);
   await assert.rejects(readInitialInvoiceCardFingerprint({}, { billing_reason: 'subscription_create' }), /unreadable/);
   await assert.rejects(readInitialInvoiceCardFingerprint({}, { billing_reason: 'subscription_cycle', charge: 'ch_1' }), /no exact initial invoice/);
+  await assert.rejects(readInitialInvoicePaymentInstrument({}, { billing_reason: 'subscription_create', amount_paid: 100 }), /charge is unreadable; Stripe will retry/);
+  assert.deepEqual(
+    await readInitialInvoicePaymentInstrument({}, { billing_reason: 'subscription_create', amount_paid: 0 }),
+    { key: null, type: 'none' },
+    'a first invoice settled by credit balance has no instrument'
+  );
+  const linkCard = { charges: { async retrieve(id) { return { id, payment_method_details: { type: 'card', card: { fingerprint: 'fp_l', wallet: { type: 'link' } } } }; } } };
+  assert.deepEqual(await readInitialInvoicePaymentInstrument(linkCard, { ...invoice, charge: 'ch_1' }), { key: 'fp_l', type: 'card' });
 });
 
 test('the ledger migration: two service-only tables, RLS on, no policies, no foreign keys, one transaction', async () => {

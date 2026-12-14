@@ -1926,6 +1926,7 @@ jobs:
           __tests__/trivia-tournament-containment.test.mjs
           __tests__/trivia-phase-11-ci-hardening.test.mjs
           __tests__/trivia-pwa-rollback.test.mjs
+          __tests__/trivia-narration-watchdog.test.mjs
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 6: Cron governance — enforce CLAUDE.md section 11

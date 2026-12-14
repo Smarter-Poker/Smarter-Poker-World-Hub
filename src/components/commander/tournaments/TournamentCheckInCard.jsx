@@ -28,84 +28,123 @@ export function describeChannels(channels) {
 }
 
 export default function TournamentCheckInCard({ tournamentId, refreshKey, className = '' }) {
+  // Navigation and a replacement registration must discard the old entry's
+  // QR immediately, before any new request or effect can finish.
+  return (
+    <TournamentCheckInCardState
+      key={JSON.stringify([tournamentId, refreshKey])}
+      tournamentId={tournamentId}
+      className={className}
+    />
+  );
+}
+
+function TournamentCheckInCardState({ tournamentId, className }) {
   // state: 'loading' | 'ready' | 'hidden' | 'error'
   const [state, setState] = useState('loading');
   const [checkin, setCheckin] = useState(null);
   const [qrUrl, setQrUrl] = useState(null);
+  const [qrError, setQrError] = useState(false);
+  const [qrAttempt, setQrAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
-  const alive = useRef(true);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
+  const loadController = useRef(null);
+  const saveController = useRef(null);
 
   const load = useCallback(async () => {
-    if (!tournamentId) return;
+    loadController.current?.abort();
+    saveController.current?.abort();
+    saveController.current = null;
+    const controller = new AbortController();
+    loadController.current = controller;
     setState('loading');
+    setCheckin(null);
+    setQrUrl(null);
+    setSaving(false);
+    setSaveError(null);
+    if (!tournamentId) { setState('hidden'); return; }
     try {
       const token = await getFreshAccessToken();
-      if (!token) { if (alive.current) setState('hidden'); return; }
+      if (controller.signal.aborted) return;
+      if (!token) { setState('hidden'); return; }
       const res = await fetch(`/api/commander/tournaments/${encodeURIComponent(tournamentId)}/my-checkin`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
-      if (!alive.current) return;
+      if (controller.signal.aborted) return;
       if (res.status === 404 || res.status === 401 || res.status === 403) { setState('hidden'); return; }
       const json = await res.json().catch(() => null);
-      if (!alive.current) return;
+      if (controller.signal.aborted) return;
       if (!res.ok || !json?.success || !json.data?.code) { setState('error'); return; }
       setCheckin(json.data);
       setState('ready');
     } catch (_err) {
-      if (alive.current) setState('error');
+      if (!controller.signal.aborted) setState('error');
     }
   }, [tournamentId]);
 
-  useEffect(() => { load(); }, [load, refreshKey]);
+  useEffect(() => {
+    load();
+    return () => {
+      loadController.current?.abort();
+      saveController.current?.abort();
+    };
+  }, [load]);
 
   // Render the opaque code as a real QR image (same qrcode package as the
   // player card). Dark on light so the cage scanner reads it reliably.
   const code = checkin?.code || null;
   useEffect(() => {
-    if (!code) { setQrUrl(null); return; }
+    setQrUrl(null);
+    setQrError(false);
+    if (!code) return;
     let cancelled = false;
     import('qrcode')
       .then((QRCode) => (QRCode.default || QRCode).toDataURL(code, { width: 220, margin: 1, errorCorrectionLevel: 'M' }))
       .then((url) => { if (!cancelled) setQrUrl(url); })
       .catch((err) => {
         console.warn('[checkin-card] QR render failed:', err?.message || err);
-        if (!cancelled) setQrUrl(null);
+        if (!cancelled) setQrError(true);
       });
     return () => { cancelled = true; };
-  }, [code]);
+  }, [code, qrAttempt]);
 
   async function toggleAlerts() {
-    if (!checkin || saving) return;
+    // A ref closes the same-tick double-tap gap before React disables the
+    // switch. Each request also owns its cancellation signal.
+    if (!checkin || saveController.current) return;
+    const controller = new AbortController();
+    saveController.current = controller;
     const next = !checkin.alerts?.on;
     setSaving(true);
     setSaveError(null);
     try {
       const token = await getFreshAccessToken();
+      if (controller.signal.aborted) return;
       if (!token) throw new Error('signed out');
       const res = await fetch(`/api/commander/tournaments/${encodeURIComponent(tournamentId)}/my-checkin`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ alerts: next }),
+        signal: controller.signal,
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success || !json.data) throw new Error(`Request failed (${res.status})`);
-      if (alive.current) setCheckin(json.data);
+      if (controller.signal.aborted) return;
+      if (!res.ok || !json?.success || !json.data?.code) throw new Error(`Request failed (${res.status})`);
+      setCheckin(json.data);
     } catch (_err) {
-      if (alive.current) setSaveError('Could Not Save Your Reminder Setting. Please Try Again.');
+      if (!controller.signal.aborted) setSaveError('Could Not Save Your Reminder Setting. Please Try Again.');
     } finally {
-      if (alive.current) setSaving(false);
+      if (saveController.current === controller && !controller.signal.aborted) {
+        saveController.current = null;
+        setSaving(false);
+      }
     }
   }
 
   if (state === 'hidden') return null;
 
-  if (state === 'loading' && !checkin) {
+  if (state === 'loading') {
     return (
       <div className={className}>
         <div className="flex items-center justify-center py-4">
@@ -115,12 +154,12 @@ export default function TournamentCheckInCard({ tournamentId, refreshKey, classN
     );
   }
 
-  if (state === 'error' && !checkin) {
+  if (state === 'error') {
     return (
       <div className={className}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-[#BDD0E2]">Your Check-In Code Could Not Load Right Now</p>
-          <button type="button" onClick={load} className="cmd-btn cmd-btn-secondary px-3 h-9 text-xs shrink-0">
+          <button type="button" onClick={load} className="cmd-btn cmd-btn-secondary px-3 min-h-11 text-xs shrink-0">
             Try Again
           </button>
         </div>
@@ -151,6 +190,13 @@ export default function TournamentCheckInCard({ tournamentId, refreshKey, classN
             height={220}
             className="rounded-lg bg-white p-2"
           />
+        ) : qrError ? (
+          <div role="alert" className="w-[220px] min-h-[220px] rounded-lg bg-[#0D192E] flex flex-col items-center justify-center gap-3 p-4 text-center">
+            <p className="text-sm text-[#BDD0E2]">Your Check-In QR Code Could Not Load</p>
+            <button type="button" onClick={() => setQrAttempt((attempt) => attempt + 1)} className="cmd-btn cmd-btn-secondary px-3 min-h-11 text-xs">
+              Try Again
+            </button>
+          </div>
         ) : (
           <div className="w-[220px] h-[220px] rounded-lg bg-[#0D192E] flex items-center justify-center">
             <Loader2 className="w-6 h-6 animate-spin text-[#22D3EE]" aria-hidden="true" />

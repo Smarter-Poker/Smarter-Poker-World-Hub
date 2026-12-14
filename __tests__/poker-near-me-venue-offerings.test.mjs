@@ -18,6 +18,8 @@ import {
 const FEED = {
   success: true,
   data: {
+    membership_plans_published: true,
+    earned_rewards_published: true,
     membership_plans: [
       { tier: 'monthly', name: 'Monthly', price_monthly: 49, comp_multiplier: 1.5, seat_fee_discount_pct: 10, priority_waitlist: true, color: '#1054AE', custom_perks: ['Free Coffee'] },
     ],
@@ -42,6 +44,11 @@ test('a room that opted in to nothing shows nothing', () => {
   assert.equal(normalizeVenueOfferings({ success: true, data: { membership_plans: null, earned_rewards: null } }), null);
   assert.equal(normalizeVenueOfferings({ success: false }), null);
   assert.equal(normalizeVenueOfferings(null), null);
+  assert.equal(normalizeVenueOfferings({ success: true, data: { ...FEED.data, membership_plans_published: false, earned_rewards_published: false } }), null);
+  const onlyPlans = normalizeVenueOfferings({ success: true, data: { ...FEED.data, earned_rewards_published: false } });
+  assert.equal(onlyPlans.rewards, null);
+  const onlyRewards = normalizeVenueOfferings({ success: true, data: { ...FEED.data, membership_plans_published: false } });
+  assert.deepEqual(onlyRewards.plans, []);
 });
 
 test('prices and colors are never invented', () => {
@@ -58,6 +65,7 @@ test('many cards for one room make one request, and a bad id makes none', async 
   await Promise.all([fetchVenueOfferings(42, fake), fetchVenueOfferings('42', fake), fetchVenueOfferings(42, fake)]);
   assert.equal(calls, 1);
   assert.equal(await fetchVenueOfferings('abc', fake), null);
+  assert.equal(await fetchVenueOfferings('9999999999999999', fake), null);
   assert.equal(calls, 1);
 });
 
@@ -67,4 +75,13 @@ test('the club page and the venue card are wired to the feed', () => {
   const card = fs.readFileSync(new URL('../src/components/poker-near-me/VenueCard.js', import.meta.url), 'utf8');
   assert.match(card, /<VenueOfferingsChip venueId=\{venue\.id\} \/>/);
   assert.match(card, /IntersectionObserver/);
+  assert.match(card, /data-testid="venue-card-rewards-cta"/);
+  const floor = fs.readFileSync(new URL('../src/components/social/LiveClubFloorPanel.jsx', import.meta.url), 'utf8');
+  assert.match(floor, /<VenueMembershipRewards venueId=\{resolvedVenueId\}/);
+  assert.match(floor, /showVenueOfferings && !compact/);
+  const social = fs.readFileSync(new URL('../pages/hub/social-pages/[pageId].js', import.meta.url), 'utf8');
+  assert.match(social, /<LiveClubFloorPanel\s+showVenueOfferings/);
+  const panel = fs.readFileSync(new URL('../src/components/poker-near-me/VenueMembershipRewards.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /receipt\?\.scope === scope/);
+  assert.match(panel, /data-testid="check-my-rewards-cta"/);
 });
