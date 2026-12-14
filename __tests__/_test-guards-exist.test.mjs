@@ -1634,7 +1634,7 @@ test('every guard in __tests__ is reachable by CI', () => {
 import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
-import './independent-security-review.test.mjs';
+import './agents-merge-their-own-work.law.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
 // Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
 import './wave3-routes-proxy-webhooks-redaction.test.mjs';
