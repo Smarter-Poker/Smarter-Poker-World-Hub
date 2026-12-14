@@ -19,7 +19,7 @@ function OutOfDiamondsModal({ isOpen, onClose, gameCost = 5, isVIP = false, user
     useModalHistory(!!isOpen, onClose);
     const scrim = useScrimDismiss(onClose);
     // Phone verification reward first (Dan, 2026-11-27): an eligible account
-    // sees the free month and welcome diamonds before the VIP price; Skip
+    // sees the free VIP month (VIP only, Dan 2026-12-14) before the VIP price; Skip
     // shows the popup below unchanged.
     const phoneStep = usePhoneOfferStep(userId, { enabled: !!isOpen && !isVIP });
 

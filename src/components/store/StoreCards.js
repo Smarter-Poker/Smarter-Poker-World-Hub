@@ -32,7 +32,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false }) {
       onClick={() => onSelect(plan.id)}
       aria-pressed={isSelected}
       aria-label={intro
-        ? `Select ${marketplaceCopy(plan.name)}, $1 First Month, Then ${regularPrice} Per Month`
+        ? `Select ${marketplaceCopy(plan.name)}, $1 First Month With 500 Diamonds And 25 Chips, Then ${regularPrice} Per Month`
         : `Select ${marketplaceCopy(plan.name)}, ${regularPrice} ${spokenTerm}`}
     >
       <span className={styles.vipCardCrown} aria-hidden="true">
@@ -45,7 +45,7 @@ export function VIPCard({ plan, isSelected, onSelect, introOffer = false }) {
           <strong>{intro ? '$1' : regularPrice}</strong>
           <span>{intro ? 'First Month' : term}</span>
         </span>
-        <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
+        <span className={styles.vipPlanDetail}>{lifetime ? 'Never Expires. No Renewal.' : plan.interval === 'year' ? 'A Full Year Of VIP. Cancel Anytime.' : intro ? `Includes 500 Diamonds + 25 Chips. Then ${regularPrice}/Month. Cancel Anytime.` : 'Flexible Monthly Access. Cancel Anytime.'}</span>
         {/* The Diamond route is its own price for its own term, never a
             conversion of the Card price above it. */}
         <span className={styles.vipDiamondPrice}>

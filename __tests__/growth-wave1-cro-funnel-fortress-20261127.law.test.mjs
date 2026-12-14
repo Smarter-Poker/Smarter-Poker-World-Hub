@@ -7,7 +7,7 @@
  *   1. Zero-dependency src/lib/seo/seoExperiment.js deterministic A/B bucket
  *      ('control-gto' vs 'welcome-vip-500' in sessionStorage sp_seo_exp_v1)
  *      and AI referral welcome detector (ChatGPT, Perplexity, Claude, Gemini).
- *   2. SmarterQuickSignupSheet pre-signup 30-Day VIP + 500 Diamonds offer badge,
+ *   2. SmarterQuickSignupSheet pre-signup free VIP month / $1 VIP offer badge,
  *      A/B experiment_variant telemetry, AI welcome eyebrow, and cached live
  *      /api/poker/platform-counts social proof with verified static fallback.
  *   3. SmarterAccountUnlockGate #SMARTERDESIGN pre-signup welcome-offer ribbon.
@@ -99,7 +99,8 @@ test('WAVE1 LAW 1: seoExperiment.js is zero-dependency, buckets deterministicall
 test('WAVE1 LAW 2: SmarterQuickSignupSheet wires pre-signup VIP+500 offer, A/B experiment_variant, AI welcome, and cached platform-counts proof', () => {
   const src = read('src/components/seo/SmarterQuickSignupSheet.jsx');
   assert.match(src, /import\s+\{\s*getSeoOfferExperiment,\s*getAiWelcomeContext\s*\}\s+from\s+['"]\.\.\/\.\.\/lib\/seo\/seoExperiment['"]/);
-  assert.match(src, /Includes Free 30-Day VIP \+ 500 Diamonds On Phone Verify/);
+  assert.match(src, /Free VIP Month On Phone Verify, Or \$1 VIP With 500 Diamonds \+ 25 Chips/);
+  assert.doesNotMatch(src, /500 Diamonds On Phone Verify/, 'phone verification pays the VIP month only (Dan, 2026-12-14)');
   assert.match(src, /data-testid="quick-signup-welcome-offer"/);
   assert.match(src, /data-testid="quick-signup-ai-welcome"/);
   assert.match(src, /data-testid="quick-signup-live-proof"/);
@@ -113,7 +114,7 @@ test('WAVE1 LAW 2: SmarterQuickSignupSheet wires pre-signup VIP+500 offer, A/B e
 test('WAVE1 LAW 3: SmarterAccountUnlockGate renders #SMARTERDESIGN pre-signup welcome-offer ribbon', () => {
   const src = read('src/components/seo/SmarterAccountUnlockGate.jsx');
   assert.match(src, /data-testid="unlock-gate-welcome-ribbon"/);
-  assert.match(src, /Bonus: Free 30-Day VIP \+ 500 Diamonds On Phone Verify/);
+  assert.match(src, /Bonus: Free VIP Month On Phone Verify/);
 });
 
 test('WAVE1 LAW 4: GuestConversionBar renders tailored AI-visitor copy and concise 30-Day VIP hook safely for 390px mobile', () => {

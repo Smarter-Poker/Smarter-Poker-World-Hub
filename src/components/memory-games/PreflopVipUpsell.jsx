@@ -225,7 +225,7 @@ export default function PreflopVipUpsell({
             handleVipUpgrade();
           }}
           disabled={vipCheckoutPending}
-          sub={vipIntro.display ? 'Then $20/Month. Cancel Anytime.' : 'Cancel Anytime.'}
+          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : 'Cancel Anytime.'}
         >
           {vipCheckoutPending
             ? 'Opening Checkout...'

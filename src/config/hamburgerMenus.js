@@ -267,16 +267,19 @@ export const MENU_CONFIGS = {
     'hub-home': (user, state, handlers) => ({
         menuItems: [
             // Shown to every player who has not verified a phone number
-            // (2026-10-07, Dan): verifying is what pays the welcome package.
+            // (2026-10-07, Dan). VIP SIGNUP PROMO (Dan, 2026-12-14): "allow them
+            // to verify there phone number and not get the free 25 chips by not
+            // signing up and only taking the free vip (no diamonds)". The item
+            // opens the phone-only path: the free VIP month, nothing else.
             ...(state?.phoneUnverified
                 ? [
                     createMenuItem.navigation(
                         'Verify Phone Number',
-                        '/hub/verify-phone',
+                        '/hub/verify-phone?choice=phone',
                         MenuIcons.shield,
                         null,
                         null,
-                        { id: 'verify-phone', description: 'Claim Your Welcome Package: 1 Month Free VIP + 500 Diamonds' }
+                        { id: 'verify-phone', description: 'Get 1 Month Of VIP Free' }
                     ),
                     createMenuItem.divider(),
                 ]

@@ -507,10 +507,10 @@ export const VIP_BENEFITS = [
     category: 'Smarter.Poker',
   },
   {
-    title: '500 Bonus Diamonds Credited Every Month',
+    title: '20 Promo Chips And 500 Diamonds Every Paid Renewal',
     description:
-      'Credited Automatically To Active Monthly And Yearly Subscriptions, And Yours To Keep Forever',
-    value: '500 Diamonds/Mo',
+      'Credited Automatically On Every Paid Monthly And Yearly Renewal, Starting With The First Full-Price Renewal. The Diamonds Are Yours To Keep Forever',
+    value: '20 Chips + 500 Diamonds',
     category: 'Smarter.Poker',
     plans: ['month', 'year'],
   },

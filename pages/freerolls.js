@@ -342,11 +342,11 @@ export default function FreerollsPage() {
       redirectPath: '/freerolls',
       eyebrow: 'Free Daily Freeroll Start Alert',
       title: `Get Reminded Before ${ev?.title || 'The Next Freeroll'}`,
-      subtitle: 'Create Your Free Smarter.Poker Account To Save Daily Freeroll Reminders, Reserve Your 3,000-Chip Seat & Claim 30-Day VIP + 500 Diamonds.',
+      subtitle: 'Create Your Free Smarter.Poker Account To Save Daily Freeroll Reminders, Reserve Your 3,000-Chip Seat & Claim A Free VIP Month On Phone Verify.',
       benefits: [
         '5 Free Daily No-Limit Hold\'em Tournaments With Zero Buy-In',
         '1-Tap Start Alerts & Instant Browser Play On Mobile Or Desktop',
-        'Free 30-Day VIP + 500 Diamonds On Phone Verification',
+        'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
       ],
     });
   };

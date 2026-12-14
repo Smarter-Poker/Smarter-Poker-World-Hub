@@ -7,7 +7,11 @@
  */
 
 export const PHONE_WELCOME_VIP_DAYS = 30;
-export const PHONE_WELCOME_DIAMONDS = 500;
+/* VIP SIGNUP PROMO (Dan, 2026-12-14): "if they verify there phone number they
+ * will still get 1 month vip, but only vip. no diamonds, no 25 chips." The 500
+ * Diamonds and 25 chips moved to the paid $1 first month of VIP
+ * (src/lib/store/vipSignupPromo.mjs). Phone verification pays no diamonds. */
+export const PHONE_WELCOME_DIAMONDS = 0;
 export const PHONE_VERIFY_PATH = '/hub/verify-phone';
 
 /** Session key: the member tapped Skip on the phone step this session. */
@@ -28,8 +32,8 @@ export function parsePhoneWelcomeOffer(ok, body) {
     return { ...NOT_ELIGIBLE, reason };
   }
   const vipDays = Number.isInteger(offer.vipDays) && offer.vipDays > 0 ? offer.vipDays : PHONE_WELCOME_VIP_DAYS;
-  const diamonds = Number.isInteger(offer.diamonds) && offer.diamonds > 0 ? offer.diamonds : 0;
-  return { eligible: true, reason: null, vipDays, diamonds };
+  // Phone verification pays the VIP month only, whatever an older route says.
+  return { eligible: true, reason: null, vipDays, diamonds: 0 };
 }
 
 /**
@@ -66,7 +70,7 @@ export function phoneOfferCopy({ vipDays = PHONE_WELCOME_VIP_DAYS, diamonds = 0 
     title: 'Claim Your Free VIP Month',
     copy: bonus
       ? `Verify Your Phone Number To Unlock VIP Free For Your ${month} And Get ${diamonds.toLocaleString('en-US')} Diamonds.`
-      : `Verify Your Phone Number To Unlock VIP Free For Your ${month}.`,
+      : `Verify Your Phone Number To Unlock VIP Free For Your ${month}. Join VIP For $1 To Also Get 500 Diamonds And 25 Chips.`,
     amount: 'Free',
     unit: month,
     bonus,
@@ -93,7 +97,7 @@ export function rememberPhoneOfferSkipped(storage, accountId) {
  *   - never to a lifetime card, never while a VIP term is still running
  *     (verify-otp would not extend a longer term; an active VIP meets no gate)
  *   - never to a temporary email domain (verify-otp withholds the package)
- *   - the 500 welcome diamonds only when the account was not already paid
+ *   - no diamonds: the 500 Diamonds belong to the paid $1 VIP signup now
  * `paid` is welcomePackageAlreadyPaid's answer; reason 'unknown' fails closed.
  */
 export function decidePhoneWelcomeOffer({ profile, email, disposable, paid, now = new Date() } = {}) {
@@ -113,6 +117,6 @@ export function decidePhoneWelcomeOffer({ profile, email, disposable, paid, now 
     eligible: true,
     reason: null,
     vipDays: PHONE_WELCOME_VIP_DAYS,
-    diamonds: paid.paid ? 0 : PHONE_WELCOME_DIAMONDS,
+    diamonds: PHONE_WELCOME_DIAMONDS,
   };
 }

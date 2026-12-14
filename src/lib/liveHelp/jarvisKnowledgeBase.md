@@ -289,11 +289,12 @@ Available bundles(prices may vary):
 - ** Ultimate Pack **: 50,000 💎
 
 ### VIP Membership Plans
-- ** Monthly VIP **: $20/month by card. The first month is $1 for a first-time card subscriber with a confirmed email (one time per account, card only)
+- ** Monthly VIP **: $20/month by card. The first month is $1 for a first-time card subscriber with a confirmed email (one time per account, card only). The $1 first month includes 500 Diamonds and 25 Chips (the 25 Chips are for new players, once per account).
 - ** Yearly VIP **: $200/year by card
 - ** Lifetime VIP **: $500, one payment, never renews
 - ** Diamond-funded month **: 2,000 Diamonds for 30 days, with no first-month discount
-- Cancel anytime. The 500 Diamond monthly stipend starts with the first full-price renewal
+- Cancel anytime. Every paid renewal gives 20 promo chips and 500 Diamonds; on the $1 offer it starts with the first full-price renewal
+- Verifying your phone number gives 1 month of VIP free, no card needed (VIP only, no Diamonds or chips).
 - Purchase at `/hub/vip-membership/monthly`
 
 ### How to Purchase

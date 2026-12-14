@@ -380,7 +380,7 @@ export const TAB_META = {
   vip: {
     title: 'VIP Membership: Smarter.Poker',
     description:
-      'Everything Included With VIP: Every Premium Day Pass, Higher Diamond Caps, 500 Bonus Diamonds A Month And The Full Club Arena Feature Set.',
+      'Everything Included With VIP: Every Premium Day Pass, Higher Diamond Caps, 20 Promo Chips + 500 Diamonds Each Renewal And The Full Club Arena Feature Set.',
   },
   merch: {
     title: 'Merch Store: Smarter.Poker',
@@ -3802,8 +3802,8 @@ export default function DiamondStorePage({
                   )}
 
                   {/* Phone verification reward first (Dan, 2026-11-27): an account
-                      that has not claimed its free VIP month and welcome
-                      diamonds sees that offer above the plans. Skip hides it;
+                      that has not claimed its free VIP month (VIP only, no
+                      Diamonds or chips; Dan, 2026-12-14) sees that offer above the plans. Skip hides it;
                       the plans below are unchanged either way. */}
                   {!isVip && !vipProduct?.gift && (
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>
@@ -3811,7 +3811,7 @@ export default function DiamondStorePage({
 
                   {!vipProduct?.gift && <section id="vip-plans" className={vipStyles.purchase} aria-labelledby="vip-plan-title">
                     <div className={vipStyles.sectionHeading}>
-                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your VIP Membership'}</h2>
+                      <h2 id="vip-plan-title">{vipProduct ? (vipProduct.plan === 'monthly' && !vipProduct.gift && vipIntro.display ? 'Monthly VIP: $1 First Month With 500 Diamonds + 25 Chips, Then $20/Month' : `${VIP_TERMS[vipProduct.plan].label} VIP: $${formatStoreUsd(VIP_MEMBERSHIP[vipProduct.plan].price)}`) : 'Choose Your VIP Membership'}</h2>
                       <p>{vipProduct ? vipMembershipTerms(vipProduct.plan) : 'Monthly Flexibility, A Year Of Access, Or Lifetime Membership.'}</p>
                     </div>
                     {!vipProduct && <>
@@ -3836,7 +3836,7 @@ export default function DiamondStorePage({
                             : selectedVIPPlan.oneTime
                               ? { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: 'One Payment' }
                               : { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: '/Year' })}
-                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month. Then $${formatStoreUsd(selectedVIPPlan.price)} Every Month. Cancel Anytime.` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
+                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. Then $${formatStoreUsd(selectedVIPPlan.price)} Every Month. Cancel Anytime.` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
                         />
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>

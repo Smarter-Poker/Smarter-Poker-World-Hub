@@ -56,6 +56,11 @@ test('the help assistants know the real VIP prices and terms', async () => {
     assert.match(source, /no first-month discount/i, `${name}: no diamond discount`);
     assert.match(source, /cancel anytime/i, `${name}: cancel`);
     assert.match(source, /starts with the first full-price renewal/i, `${name}: stipend`);
+    // Dan, 2026-12-14: the $1 month carries 500 Diamonds + 25 Chips, every paid
+    // renewal 20 promo chips + 500 Diamonds, and a phone verify only VIP.
+    assert.match(source, /including 500 Diamonds and 25 Chips|includes 500 Diamonds and 25 Chips/i, `${name}: $1 month contents`);
+    assert.match(source, /20 promo chips and 500 Diamonds/i, `${name}: renewal perk`);
+    assert.match(source, /1 month of VIP free, no card needed \(VIP only, no Diamonds or chips\)/, `${name}: phone verify`);
     assert.doesNotMatch(source, /Bronze, Silver, Gold|Bronze VIP|\$19\.99|\$199\.99/, `${name}: stale tiers or prices`);
   }
   assert.doesNotMatch(world, /\*\*Elite\*\* \| All Pro/);

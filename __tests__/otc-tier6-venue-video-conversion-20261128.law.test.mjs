@@ -233,7 +233,7 @@ test('OTC TIER 6 LAW 1: guest Follow tap on /hub/venues/[id] persists pending cl
   assert.equal(signupCalls[0].source, 'venue-follow-button');
   assert.equal(signupCalls[0].redirectPath, '/hub/venues/bellagio-las-vegas');
   assert.equal(signupCalls[0].title, 'Save Your Followed Room & Get Live Waitlist Alerts');
-  assert.match(signupCalls[0].subtitle, /30-Day Free VIP \+ 500 Diamonds/);
+  assert.match(signupCalls[0].subtitle, /30-Day Free VIP On Phone Verify/);
   assert.equal(fetchCalls.length, 0, 'Guest follow must not POST /api/poker/follow');
 
   // 2) Guest taps Unfollow (newState === false) -> localStorage removed, no modal/event

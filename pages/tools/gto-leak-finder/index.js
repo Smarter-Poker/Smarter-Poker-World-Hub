@@ -406,11 +406,11 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
       eyebrow: 'Full GTO Leak Diagnostic',
       title: 'Unlock Full Leak Report & 30-Day Free VIP',
       subtitle:
-        'Create Your Free Account To Unlock Your 5-Category Leak Matrix, Auto-Sync Your Diagnostic Score, And Claim Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+        'Create Your Free Account To Unlock Your 5-Category Leak Matrix, Auto-Sync Your Diagnostic Score, And Claim A Free VIP Month On Phone Verify.',
       benefits: [
         'Instant Access To Your Full 5-Category GTO Leak Matrix',
         'Custom 107-Game GTO Drill Plan Matched To Your Exact Leaks',
-        'Cloud Spot Sync + Free 30-Day VIP & 500 Diamonds On Phone Verify',
+        'Cloud Spot Sync + Free VIP Month On Phone Verify',
       ],
     });
   };
@@ -1102,7 +1102,7 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
                           lineHeight: 1.5,
                         }}
                       >
-                        Your 5-Hand Diagnostic Score Is Saved Locally And Syncs Automatically To Your Free Account. Includes Free 30-Day VIP + 500 Diamonds On Phone Verify.
+                        Your 5-Hand Diagnostic Score Is Saved Locally And Syncs Automatically To Your Free Account. Includes A Free VIP Month On Phone Verify.
                       </p>
                       <button
                         type="button"

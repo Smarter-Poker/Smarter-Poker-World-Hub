@@ -11,7 +11,7 @@ const crypto = require('crypto');
 // ═══════════════════════════════════════════════════════════════
 // DISPOSABLE EMAIL DOMAIN BLOCKLIST
 // Covers 60+ throwaway email providers. Users with these domains
-// will NOT receive the Welcome Package (500 Diamonds + VIP).
+// will NOT receive the free phone-verification VIP month.
 // ═══════════════════════════════════════════════════════════════
 const DISPOSABLE_DOMAINS = new Set([
     'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org',

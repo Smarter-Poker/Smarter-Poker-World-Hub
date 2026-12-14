@@ -181,7 +181,8 @@ test('OTC-T2 LAW 3: pages/hub/verify-phone.js exports describePendingDestination
   assert.match(src, /export function describePendingDestination\(/);
   assert.match(src, /export function appendSeoUnlockedParam\(/);
   assert.match(src, /data-testid="verify-phone-continuity-bar"/);
-  assert.match(src, /Claim Your Free 30-Day VIP \+ 500 Diamonds In 15 Seconds, Or Skip Straight There/);
+  // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month only.
+  assert.match(src, /Claim Your Free 30-Day VIP In 15 Seconds, Or Skip Straight There/);
   assert.doesNotMatch(src, BANNED_GOLD, 'verify-phone.js must not contain banned gold hexes');
 
   const compiled = ts.transpileModule(src, {

@@ -327,13 +327,13 @@ export default function PositionalPreflopRangeMatrixPage({
       unlockKey: 'solver-matrix',
       eyebrow: 'Free GTO Training Account',
       title: 'Save Your GTO Quiz Score & Play 107 Games Free',
-      subtitle: `You Scored ${score.correct}/${score.total} On ${pos} 100BB Preflop Spots. Create Your Free Account In 10 Seconds To Track Streaks And Claim 30-Day Free VIP + 500 Diamonds.`,
+      subtitle: `You Scored ${score.correct}/${score.total} On ${pos} 100BB Preflop Spots. Create Your Free Account In 10 Seconds To Track Streaks And Claim 30-Day Free VIP On Phone Verify.`,
       source: 'preflop-range-quiz',
       redirectPath: canonicalPath,
       benefits: [
         '100% Free Forever - Zero Credit Card Required',
         'Play 107 Interactive GTO Training Games & Track Accuracy',
-        'Claim 30-Day Free VIP + 500 Diamonds On Phone Verify',
+        'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
       ],
     });
   };

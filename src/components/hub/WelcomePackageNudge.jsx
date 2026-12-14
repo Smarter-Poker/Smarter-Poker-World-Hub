@@ -2,8 +2,8 @@
  * WELCOME PACKAGE NUDGE
  * ═══════════════════════════════════════════════════════════════════════════
  * A transient, tappable card for players who have not verified a phone number
- * and therefore have not claimed the welcome package (30-day VIP card + 500
- * diamonds). Shown on the hub once per session, in the same corner and with
+ * and therefore have not claimed the free VIP month (phone verification pays
+ * 1 month of VIP only, no Diamonds or chips; Dan, 2026-12-14). Shown on the hub once per session, in the same corner and with
  * the same lifetime as DiamondToast, so it never sits on the artwork for long
  * and never covers the featured cards permanently (Dan, 2026-08-29: no ads in
  * random places or overlapping images).
@@ -77,11 +77,11 @@ export default function WelcomePackageNudge({ eligible, userId }) {
                 }
             `}</style>
             <div style={styles.card}>
-                <button type="button" onClick={go} style={styles.body} aria-label="Claim your welcome package: verify your phone number">
+                <button type="button" onClick={go} style={styles.body} aria-label="Claim your free VIP month: verify your phone number">
                     <span style={styles.icon}><ShieldCheck size={18} strokeWidth={2} aria-hidden="true" /></span>
                     <span style={styles.text}>
-                        <span style={styles.title}>Claim Your Welcome Package</span>
-                        <span style={styles.sub}>Verify Your Phone For 1 Month Free VIP + 500 Diamonds</span>
+                        <span style={styles.title}>Claim Your Free VIP Month</span>
+                        <span style={styles.sub}>Verify Your Phone For A Free VIP Month</span>
                     </span>
                 </button>
                 <button type="button" onClick={dismiss} style={styles.close} aria-label="Not Now">

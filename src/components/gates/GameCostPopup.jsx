@@ -130,7 +130,7 @@ export default function GameCostPopup({ userId, pageKey, featureKey, isVip, cost
                 <VipCta
                     onClick={handleUpgrade}
                     data-vip-upgrade="monthly"
-                    sub={vipPrompt.state === 'intro' ? 'Then $20/Month. Cancel Anytime.' : 'Cancel Anytime.'}
+                    sub={vipPrompt.state === 'intro' ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : 'Cancel Anytime.'}
                 >
                     {vipPrompt.copy.cta}
                 </VipCta>

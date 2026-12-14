@@ -83,11 +83,15 @@ export function vipIntroOfferPublicTerms() {
   };
 }
 
-/* Display copy, written once so every surface says the same thing. */
+/* Display copy, written once so every surface says the same thing. The $1
+   month includes 500 Diamonds and, for new players, 25 Chips (Dan,
+   2026-12-14; terms in ./vipSignupPromo.mjs). */
 export const VIP_INTRO_COPY = Object.freeze({
   price: '$1 First Month',
   then: 'Then $20/Month. Cancel Anytime.',
-  full: '$1 First Month, Then $20/Month. Cancel Anytime.',
+  full: '$1 First Month With 500 Diamonds And 25 Chips, Then $20/Month. Cancel Anytime.',
+  includes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
+  chipsNote: '25 Chips Are For New Players, Once Per Account.',
   cta: 'Go VIP: $1 First Month',
   subscribe: 'Subscribe With Card: $1 First Month, Then $20/Month',
 });
