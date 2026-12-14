@@ -48,6 +48,7 @@ const {
   TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE,
 } = await load('src/services/SolverPolicyService.js');
 const {
+  isDefaultPlo4Game: cacheDefaultsToPlo4,
   filterCachedRowsForGame,
   isAuditedTournamentChartScenarioHash,
 } = await load('src/lib/training/cacheContract.mjs');
@@ -57,6 +58,9 @@ test('1. Single canonical PLO4 default list: cash-015 Overbetting is NLH everywh
   assert.equal(isDefaultPlo4Game('cash-015'), false);
   assert.equal(isDefaultPlo4Game('cash-005'), true);
   assert.equal(isDefaultPlo4Game('mtt-018'), false);
+  assert.equal(cacheDefaultsToPlo4('mtt-018'), false);
+  assert.equal(cacheDefaultsToPlo4('cash-005'), true);
+  assert.equal(resolvePresetForGame('mtt-018').variant, 'nlh');
 
   for (const gameId of PIO_V31_CATALOG_GAME_IDS) {
     assert.equal(isDefaultPlo4Game(gameId), false, `${gameId} is an NLH PioSOLVER catalog game and must not default to PLO4`);

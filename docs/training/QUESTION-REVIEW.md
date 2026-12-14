@@ -63,6 +63,13 @@ earns credit at 5% or more. The most frequent action can differ from the
 highest EV action. The signed randomizer checks the assigned roll separately.
 This is a second use of existing sources and adds no new solves.
 
+[Position Power](reviews/2026-12-13-position-power.json) and
+[Texture Reading](reviews/2026-12-13-texture-reading.json) each draw on the
+35 recorded M1 flops. Their holdings differ from those already covered on
+each board. Position Power asks about acting last and explains pot size after
+a call. Texture Reading examines suits and flush possibilities. Regular and
+randomizer scoring use the same frequency rules as Mixed Strategies.
+
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
 code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting

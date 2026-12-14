@@ -11,7 +11,7 @@ export default function FinalTableSimPage() {
       <UniversalHeader pageDepth={2} />
       <TrainingGameEntry
         title="Final Table Sim"
-        description="Practice Payout Jumps, ICM Prize Equity And Break-Even Win Rates At The Final Table."
+        description="Practice The Math Behind Final Table Pay-Jump Decisions. Calculate Payout Differences, ICM Prize Equity And Break-Even Win Rates On Smarter.Poker."
         gameId="final-table-sim"
         gameHref="/hub/training/arena/final-table-sim?level=1&source=final-table-sim"
         canonical="/hub/training/final-table-sim"
