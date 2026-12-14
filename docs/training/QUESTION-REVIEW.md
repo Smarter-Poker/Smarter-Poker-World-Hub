@@ -63,6 +63,13 @@ earns credit at 5% or more. The most frequent action can differ from the
 highest EV action. The signed randomizer checks the assigned roll separately.
 This is a second use of existing sources and adds no new solves.
 
+[Position Power](reviews/2026-12-13-position-power.json) and
+[Texture Reading](reviews/2026-12-13-texture-reading.json) each draw on the
+35 recorded M1 flops. Their holdings differ from those already covered on
+each board. Position Power asks about acting last and explains pot size after
+a call. Texture Reading examines suits and flush possibilities. Regular and
+randomizer scoring use the same frequency rules as Mixed Strategies.
+
 No legacy solver question has been certified under this process. A request
 without enough eligible individually reviewed questions returns HTTP 422 with
 code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting
@@ -163,3 +170,34 @@ The signed level uses the same reviewed bank at each unlocked level.
 The cache stores conceptual answer keys separately from the evidence used
 to derive them. The UI labels the holdings A and B and numbers the shuffled
 answers to avoid confusing an answer shortcut with a holding.
+
+## December 13 catalog expansion
+
+The remaining thirteen mental-game banks contain thirty questions apiece.
+The [mental skills records](reviews/2026-12-13-mental-skills.json) bind the
+scenario, four responses, answer and coaching. An aligned one-hot answer
+key is a grading representation. Its percentages do not describe poker
+strategy. The cache preserves the original reconciliation metadata.
+
+Eighty former drills now teach calculation skills under explicit assumptions.
+They contain thirty exercises each in the [tournament](reviews/2026-12-13-catalog-mtt.json),
+[cash](reviews/2026-12-13-catalog-cash.json), [Spin](reviews/2026-12-13-catalog-spins.json)
+and [advanced](reviews/2026-12-13-catalog-adv.json) packets. An exercise's
+PIO cache kind is a legacy storage discriminator. Its source classification
+is CURATED. Neither the given fold rates nor assumed equities are estimates
+of an optimal policy. Standard ICM exercises calculate finishing probabilities
+and payouts from the stated stacks and prizes. They do not recommend actions.
+
+AI review covered the templates, game rules and option construction. Each
+record includes the exact presented alternatives and an independent numerical
+check from the displayed inputs. The process includes programmatic checks and
+does not constitute human certification. The trusted server ledger imports
+these individual reviews from catalogExerciseReviews.mjs. Source order and
+slots identify fixed questions. Never reshuffle the lesson registry or edit
+an approved example without reviewing its replacement.
+
+Run `node --test __tests__/training-catalog-exercises.test.mjs` for independent
+recalculation, grading and tampering checks. The standalone delivery tests
+exercise both endpoints with signed receipts and enforce the requested level.
+For these finite libraries, earlier attempts inform rotation only. Within
+a live attempt its allocated questions remain excluded.

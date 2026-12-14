@@ -89,7 +89,8 @@ function loadReadApi(relativePath, resultsByTable) {
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/training/trainingReviewCoverage.mjs': reviewCoverage,
     '../../../src/data/TRAINING_LIBRARY': {
-      TRAINING_LIBRARY: [{ id: 'cash-001', name: 'Cash One', category: 'Cash', difficulty: 1 },
+      TRAINING_LIBRARY: [{ id: 'cash-999', name: 'Unreviewed', category: 'Cash', difficulty: 1 },
+        { id: 'cash-001', name: 'Preflop Math', category: 'Cash', difficulty: 2 },
         { id: 'cash-002', name: 'C-Bet Academy', category: 'Cash', difficulty: 2 }],
     },
     '../../../src/lib/training/questionAnalytics.mjs': { buildQuestionConfusion: () => [] },
@@ -198,7 +199,7 @@ test('New learners only receive playable recommendations', async () => {
   const response = createResponse();
   await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: {} }, response);
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(Array.from(response.body.recommendations, game => game.id), ['cash-002']);
+  assert.deepEqual(Array.from(response.body.recommendations, game => game.id), ['cash-001', 'cash-002']);
 });
 
 test('Training readers exclude legacy rows and fail closed on every database result', async () => {

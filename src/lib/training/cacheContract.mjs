@@ -3,9 +3,7 @@ import { isVerifiedSolverQuestion } from './solverDecisionEvidence.js';
 
 const normalize = (value) => String(value || '').trim().toUpperCase();
 
-// Single canonical list of catalog games whose default variant is PLO4.
-// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
-export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+export { DEFAULT_PLO4_GAME_IDS, isDefaultPlo4Game } from './defaultVariants.mjs';
 export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
 
 import { buildEvArithmeticQuestion, EV_ARITHMETIC_REVISION } from './evArithmetic.mjs';
@@ -146,10 +144,6 @@ export function fixedMathSeatError(revision, targetPositions) {
   return '';
 }
 
-export function isDefaultPlo4Game(gameId) {
-  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
-}
-
 // Audited tournament BBA push/fold & PKO chart families (rejects older no-ante 'Tournament').
 export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze([
   'Tournament_bba',
@@ -175,6 +169,7 @@ export function isAuditedTournamentChartScenarioHash(hash) {
  */
 export function hydrateMissingPIOScenarioContract(question, gameConfig) {
   if (!question || typeof question !== 'object') return question;
+  if (question.scenario?.isCatalogExercise === true && question.source === 'CURATED_SCENARIO') return question;
   if (gameConfig?.id === 'adv-002' && question.scenario?.isSuitComparison) return question;
   if (['adv-006', 'adv-013'].includes(gameConfig?.id) && question.scenario?.isExactArithmetic) return question;
   const source = normalize(gameConfig?.sourceOfTruth);
@@ -364,6 +359,15 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
  * and psychology games, where a mismatched row changes the lesson itself.
  */
 export function filterCachedRowsForGame(rows, gameConfig, options = {}) {
+  if (options.exerciseGameId) {
+    return rows.filter(row => {
+      const q = row?.question_data;
+      return row?.engine_type === 'PIO' && row.source_classification === 'CURATED' &&
+        q?.gameId === options.exerciseGameId && q.id === row.question_id &&
+        q.source === 'CURATED_SCENARIO' && q.scenario?.isCatalogExercise === true &&
+        q.scenario.isConceptQuestion === true;
+    });
+  }
   const streetCompatible = filterRowsToDeclaredStreet(rows, gameConfig);
   const source = normalize(gameConfig?.sourceOfTruth);
 

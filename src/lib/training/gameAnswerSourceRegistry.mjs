@@ -7,7 +7,19 @@ import { pioQueryService } from '../../services/PIOQueryService.js';
 import { getGameScenarioConfig } from '../../config/GameScenarioMap.ts';
 import { createGameAnswerSourceResolver } from './gameAnswerSource.mjs';
 
-export const getGameAnswerSource = createGameAnswerSourceResolver({
+import { isCatalogLesson } from './catalogLessons.mjs';
+
+const pokerMath = Object.freeze({
+  id: 'concepts_only',
+  label: 'Poker Math',
+  startNote: 'Calculate With The Given Numbers. Each Answer Applies To The Stated Assumptions.',
+});
+
+export function getGameAnswerSource(gameId) {
+  return isCatalogLesson(gameId) ? pokerMath : resolveSource(gameId);
+}
+
+const resolveSource = createGameAnswerSourceResolver({
   getGameConfig: (gameId) => pioQueryService.getGameConfig(gameId),
   getScenarioConfig: (gameId) => getGameScenarioConfig(gameId),
 });

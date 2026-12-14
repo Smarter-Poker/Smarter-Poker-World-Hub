@@ -193,6 +193,8 @@ export function apiLog(endpoint) {
 export function reconcileAnswerKey(q) {
     // A card-count key is encoded as one-hot for grading only. Applying solver
     // reconciliation changes the reviewed packet and can invent GTO advice.
+    if (q?.scenario?.isCatalogExercise === true && q.source === 'CURATED_SCENARIO'
+        && q.scenario.isConceptQuestion === true) return q;
     if (q?.gameId === 'adv-002' && q.source === 'CURATED_SCENARIO'
         && q.scenario?.isSuitComparison === true && q.scenario.isConceptQuestion === true) return q;
     if (['adv-006', 'adv-013'].includes(q?.gameId) && q.source === 'CURATED_SCENARIO'
@@ -226,6 +228,16 @@ export function reconcileAnswerKey(q) {
 
     const prevCorrectAnswer = q.correctAnswer;
     const prevBars = q.gtoFrequencies && typeof q.gtoFrequencies === 'object' ? q.gtoFrequencies : null;
+
+    // Sealed mental-skill answers use a one-hot key for grading, not solver advice.
+    // Preserve both generations of review evidence, including absence of the
+    // reconciliation marker, when the persisted key and all four bars agree.
+    if (q.source === 'PSYCHOLOGY_BANK' && q.scenario?.isPsychology === true
+        && q.sourceClassification === 'CURATED' && q.solverPolicy?.kind === 'curated'
+        && /^[a-f0-9]{64}$/.test(q.policyChecksum || '') && entries.length === 4
+        && prevCorrectAnswer === bestId && q.correctAnswerText === bestOption?.text
+        && entries.every(([id, value]) => value === Number(id === bestId)
+            && q.solverPolicy.distribution?.[id] === value && prevBars?.[id] === 100 * value)) return q;
 
     // Preserve an already consistent exact packet byte for byte. The
     // review and policy gates separately validate its source and contents.

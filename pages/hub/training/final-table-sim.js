@@ -11,7 +11,7 @@ export default function FinalTableSimPage() {
       <UniversalHeader pageDepth={2} />
       <TrainingGameEntry
         title="Final Table Sim"
-        description="Play Realistic Final Table ICM Poker Spots, Practice Bubble Pressure And Pay-Jump Decisions, And Review GTO EV Loss Free On Smarter.Poker."
+        description="Practice The Math Behind Final Table Pay-Jump Decisions. Calculate Payout Differences, ICM Prize Equity And Break-Even Win Rates On Smarter.Poker."
         gameId="final-table-sim"
         gameHref="/hub/training/arena/final-table-sim?level=1&source=final-table-sim"
         canonical="/hub/training/final-table-sim"

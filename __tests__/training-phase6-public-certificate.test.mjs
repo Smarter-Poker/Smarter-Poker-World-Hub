@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { validateConfig, AUDIT_UUID, collectPublic } from '../scripts/ci/training-phase6-public-certificate.mjs';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readFlopExplanation, verifyCatalogFlop, verifyCatalogConcept, assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
+import { verifyCatalogDisplay, catalogReviewFiles, readFlopExplanation, verifyCatalogFlop, verifyCatalogConcept, assertCatalogRecovery, checkStrategyReveal, orderCatalogGames, selectCatalogGames, summarizeCatalogTimeout } from '../scripts/ci/training-catalog-live.mjs';
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
 import { collectCourseViewReceipts, verifyLessonCoverage } from '../scripts/ci/academy-mobile-lessons.mjs';
 import { openWarmupProgress } from '../scripts/qa/academy-mobile-assessments.mjs';
@@ -16,7 +16,8 @@ import {
   buildTrainingReleaseJobs, resolveTrainingReleasePlan, validateTrainingReleaseRequest,
   writeTrainingReleaseOutputs,
 } from '../scripts/ci/training-catalog-release-plan.mjs';
-import { catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from '../scripts/ci/training-catalog-math-proof.mjs';
+import { lessons, buildCatalogExercise } from '../src/lib/training/catalogExercises.mjs';
+import { historicalCatalogMathProof, catalogMathProof, completeCatalogMathProof, requiresCatalogMathProof } from '../scripts/ci/training-catalog-math-proof.mjs';
 import {
   buildClockManagementDrill, buildLateRegIcmDrill,
   buildMultiwayPostflopDrill, buildPlo4CashMathDrill,
@@ -513,8 +514,8 @@ test('full-default curriculum receipts bind the visible problem to the graded au
     ['mtt-022', '_clock_math_v2', buildClockManagementDrill],
     ['mtt-023', '_registration_math_v2', buildLateRegIcmDrill],
   ];
-  assert.equal(requiresCatalogMathProof('cash-001'), false);
-  assert.equal(requiresCatalogMathProof('mtt-018'), false);
+  assert.equal(requiresCatalogMathProof('cash-001'), true);
+  assert.equal(requiresCatalogMathProof('mtt-018'), true);
   const complete = { openingHands: 20, canonicalHands: 20, distinctSlots: 20, matchingPrompts: 20, distinctPrompts: 20 };
   for (const [gameId, suffix, build] of families) {
     assert.equal(requiresCatalogMathProof(gameId), true);
@@ -524,7 +525,8 @@ test('full-default curriculum receipts bind the visible problem to the graded au
       const id = 'curated_' + gameId + '_L1_math_' + slot + revision + suffix;
       return { displayedId: id, gradedId: id, text: formatTrainingQuestionPrompt(build(slot, 1).question) };
     });
-    const proof = edited => catalogMathProof(gameId, edited);
+    const proof = edited => historicalCatalogMathProof(gameId, edited);
+    assert.equal(completeCatalogMathProof(catalogMathProof(gameId, hands)), !Object.hasOwn(lessons, gameId));
     assert.deepEqual(proof(hands), complete);
     assert.equal(completeCatalogMathProof(proof(hands)), true);
     const replaceLast = change => [...hands.slice(0, -1), { ...hands[19], ...change }];
@@ -542,7 +544,7 @@ test('full-default curriculum receipts bind the visible problem to the graded au
 });
 
 test('resume requires curriculum evidence before crediting a finite game on either width', () => {
-  const games = ['mtt-023', 'cash-001'];
+  const games = ['mtt-023', 'cash-002'];
   const rows = games.map(gameId => ({ gameId, status: 'passed', recordedHands: 20,
     recordedDecisions: 20, diamondsEarned: 0, diamondDailyCapRefused: true }));
   for (const viewport of ['mobile', 'desktop']) {
@@ -732,4 +734,58 @@ test('flop certificate binds the signed policy, measured EV, coaching and displa
     ...feedback, actionEVs: { ...actionEVs, check: 0 },
   } }, shown));
   assert.throws(() => verifyCatalogFlop(packet, request, receipt, { ...shown, options: ['check', 'b25', 'b50', 'b50'] }));
+});
+
+test('catalog evidence selects the exact review banks and binds 80 current curricula', async () => {
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const ids = Object.keys(lessons);
+  assert.equal(ids.length, 80);
+  assert.equal(TRAINING_LIBRARY.length, 107);
+  const files = TRAINING_LIBRARY.map(game => catalogReviewFiles(game.id));
+  assert.equal(files.filter(names => names.includes('2026-12-13-mental-skills')).length, 13);
+  assert.deepEqual(catalogReviewFiles('cash-006'), ['2026-12-13-position-power']);
+  assert.deepEqual(catalogReviewFiles('cash-022'), ['2026-12-13-texture-reading']);
+  assert.deepEqual(catalogReviewFiles('psy-003'), ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']);
+  assert.throws(() => catalogReviewFiles('unknown'));
+  for (const id of ids) {
+    const group = ['tournament-prep', 'final-table-sim'].includes(id) ? 'mtt'
+      : /^(mtt|spins|cash)-/.exec(id)?.[1] || 'adv';
+    assert.deepEqual(catalogReviewFiles(id), ['2026-12-13-catalog-' + group]);
+    assert.equal(requiresCatalogMathProof(id), true);
+    const hands = Array.from({ length: 30 }, (_, i) => {
+      const question = buildCatalogExercise(id, i);
+      return { displayedId: question.id, gradedId: question.id, text: question.question };
+    });
+    const complete = batch => completeCatalogMathProof(catalogMathProof(id, batch));
+    assert(complete(hands.slice(0, 20)), id);
+    assert(complete(hands.slice(10)), id);
+    for (const edit of [hands[0], { displayedId: 'stale' }, { gradedId: 'wrong' }, { text: hands[20].text }]) {
+      assert(!complete([...hands.slice(0, 19), { ...hands[19], ...edit }]), id);
+    }
+  }
+});
+
+test('catalog binds visible context, prompt and choice text after shuffling', () => {
+  const question = {
+    id: 'mental-sample', question: 'Which cue matters?', scenario: { isPsychology: true, description: 'Plan A', context: 'Situation B' },
+    options: ['a', 'b', 'c', 'd'].map(id => ({ id, text: 'Choice ' + id })),
+  };
+  const shown = {
+    displayedId: question.id, context: 'Plan A\nSituation B', text: formatTrainingQuestionPrompt(question.question),
+    options: [...question.options].reverse(),
+  };
+  verifyCatalogDisplay(question, shown);
+  for (const patch of [
+    { displayedId: 'different' }, { context: 'Plan A' }, { text: 'unrelated question' },
+    { options: shown.options.slice(1) }, { options: [...shown.options.slice(1), shown.options[1]] },
+    { options: shown.options.map((o, i) => ({ ...o, text: question.options[i].text })) },
+  ]) assert.throws(() => verifyCatalogDisplay(question, { ...shown, ...patch }));
+});
+
+test('calculated prompts preserve casing and stated units even when the general formatter would rewrite them', () => {
+  const source = buildCatalogExercise('mtt-001', 0);
+  const question = { ...source, question: 'What is the cost in bb?' };
+  const shown = { displayedId: question.id, text: question.question, options: question.options };
+  verifyCatalogDisplay(question, shown);
+  assert.throws(() => verifyCatalogDisplay(question, { ...shown, text: 'What Is The Cost In BB?' }));
 });

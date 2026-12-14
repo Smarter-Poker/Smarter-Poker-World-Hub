@@ -449,7 +449,7 @@ export default function GTOQuestionCard({
                             {scenarioText}
                         </div>
                     )}
-                    <div data-training-question-text="true" style={styles.questionText}>{question.scenario?.isSuitComparison ? question.question : formatTrainingQuestionPrompt(question.question)}</div>
+                    <div data-training-question-text="true" style={styles.questionText}>{question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise ? question.question : formatTrainingQuestionPrompt(question.question)}</div>
                 </div>
             </div>
 
