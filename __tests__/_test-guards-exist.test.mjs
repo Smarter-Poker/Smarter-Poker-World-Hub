@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import './commander-league-display.test.mjs';
+import './commander-league-player-hardening.test.mjs';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';

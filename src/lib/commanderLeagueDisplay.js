@@ -718,15 +718,21 @@ export function normalizeMySeason(raw) {
     }
     : null;
 
-  const history = (Array.isArray(raw.history) ? raw.history : [])
+  const rawHistory = Array.isArray(raw.history) ? raw.history : (Array.isArray(raw.rank_history) ? raw.rank_history : []);
+  const history = rawHistory
     .filter(h => h && typeof h === 'object')
-    .map(h => ({
-      event_date: h.event_date || null,
-      tournament_name: safeText(h.tournament_name, 'League Event'),
-      finish_position: toPositiveIntOrNull(h.finish_position),
-      points: toSafeNumber(h.points, 0),
-      rank_after: toPositiveIntOrNull(h.rank_after),
-    }));
+    .map(h => {
+      const played = isHistoryEntryPlayed(h);
+      return {
+        event_date: h.event_date || null,
+        tournament_id: h.tournament_id || null,
+        tournament_name: played ? safeText(h.tournament_name, 'League Event') : 'Did Not Play',
+        finish_position: played ? toPositiveIntOrNull(h.finish_position) : null,
+        points: played ? toSafeNumber(h.points, 0) : 0,
+        rank_after: toPositiveIntOrNull(h.rank_after),
+        played,
+      };
+    });
 
   const rawNeeded = raw.needed && typeof raw.needed === 'object' ? raw.needed : null;
   const neededMessage = rawNeeded ? safeText(rawNeeded.message, '').trim() : '';
@@ -752,8 +758,11 @@ export function normalizeMySeason(raw) {
   const rawProjection = raw.projection && typeof raw.projection === 'object' ? raw.projection : null;
   const projection = rawProjection
     ? {
-      make_final_pct: toSafeNumber(rawProjection.make_final_pct, null),
-      win_season_pct: toSafeNumber(rawProjection.win_season_pct, null),
+      // null means "this league has no cut": Number(null) is 0, so read it explicitly.
+      make_final_pct: rawProjection.make_final_pct === null || rawProjection.make_final_pct === undefined
+        ? null : toSafeNumber(rawProjection.make_final_pct, null),
+      win_season_pct: rawProjection.win_season_pct === null || rawProjection.win_season_pct === undefined
+        ? null : toSafeNumber(rawProjection.win_season_pct, null),
       simulations: Math.max(0, Math.trunc(toSafeNumber(rawProjection.simulations, 0))),
     }
     : null;
@@ -883,4 +892,293 @@ export function resolveLeagueTab({ persistedTab, pickedThisVisit, hasMySeason, v
   if (hasMySeason) return 'mine';
   if (valid.has(persistedTab) && persistedTab !== 'mine') return persistedTab;
   return 'standings';
+}
+
+// ---------------------------------------------------------------------------
+// Player league pages: response shapes and states (2026-12-13 hardening).
+// Each helper maps one Commander response field into what the hub renders, so
+// the pages never read a field the server does not send.
+// ---------------------------------------------------------------------------
+
+const VISIBLE_LEAGUE_STATUSES = new Set(['active', 'upcoming', 'completed']);
+
+/**
+ * Map /api/commander/leagues/my rows into My Leagues cards. Rows whose league
+ * is not active, upcoming or completed (draft, cancelled, archived, practice)
+ * never render, even if an older server sends them.
+ */
+export function mapMyLeagueRows(rows) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter(row => row && typeof row === 'object')
+    .map(row => {
+      const nested = row.commander_leagues && typeof row.commander_leagues === 'object' ? row.commander_leagues : {};
+      const status = String(nested.status || row.league_status || row.status || '').toLowerCase();
+      return {
+        id: row.league_id || nested.id || null,
+        name: safeText(nested.name || row.league_name || row.name, 'League'),
+        status,
+        is_practice: Boolean(nested.is_practice || row.is_practice),
+        rank: toPositiveIntOrNull(row.rank),
+        points: toSafeNumber(row.points, 0),
+        events_played: Math.max(0, Math.trunc(toSafeNumber(row.events_played, 0))),
+        total_players: Math.max(0, Math.trunc(toSafeNumber(row.total_players, 0))),
+        qualified: Boolean(row.qualified),
+        clinched: Boolean(row.clinched),
+      };
+    })
+    .filter(l => l.id && !l.is_practice && VISIBLE_LEAGUE_STATUSES.has(l.status));
+}
+
+/** 'Rank #4 Of 31', 'Rank #4' or 'Not Yet Ranked' (never 'Rank #--'). */
+export function formatMyLeagueRank(rank, totalPlayers = 0) {
+  const r = toPositiveIntOrNull(rank);
+  if (!r) return 'Not Yet Ranked';
+  const total = toPositiveIntOrNull(totalPlayers);
+  return total ? `Rank #${r} Of ${total.toLocaleString()}` : `Rank #${r}`;
+}
+
+/**
+ * What a non-OK HTTP status means on a player league read:
+ * 'ok' | 'sign_in' (401) | 'not_found' (404) | 'error' (5xx, network, anything else).
+ */
+export function classifyLeagueStatus(status) {
+  const s = Number(status) || 0;
+  if (s >= 200 && s < 300) return 'ok';
+  if (s === 401) return 'sign_in';
+  if (s === 404) return 'not_found';
+  return 'error';
+}
+
+/** Typed error thrown by the page fetchers so the screen can tell 404 from 5xx. */
+export class LeagueLoadError extends Error {
+  constructor(status) {
+    const kind = classifyLeagueStatus(status);
+    super(kind === 'not_found' ? 'League Not Found' : `Request Failed (${Number(status) || 'Network Error'})`);
+    this.status = Number(status) || 0;
+    this.kind = kind;
+  }
+}
+
+/** The screen a failed league read shows: 'not_found' or 'error'. */
+export function leagueErrorKind(err) {
+  if (!err) return null;
+  return err.kind === 'not_found' || Number(err.status) === 404 ? 'not_found' : 'error';
+}
+
+function isLiveStatus(status) {
+  return status === 'running' || status === 'live' || status === 'active' || status === 'in_progress';
+}
+
+/**
+ * Merge the scored events from public-standings
+ *   { tournament_id, status, name, date (YYYY-MM-DD), players, buyin, multiplier, winner_name, points_awarded }
+ * with the upcoming scheduled events from /leagues/[id]
+ *   { id, name, scheduled_start (ISO), buyin, status, multiplier }
+ * into one display list. A scored event wins over a scheduled one with the same id.
+ */
+export function normalizeLeagueEvents({ scored, scheduled } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const e of Array.isArray(scored) ? scored : []) {
+    if (!e || typeof e !== 'object') continue;
+    const id = e.tournament_id || e.id || null;
+    const status = String(e.status || 'completed').toLowerCase();
+    const live = isLiveStatus(status);
+    if (id) seen.add(String(id));
+    out.push({
+      key: id ? String(id) : `${safeText(e.name, 'event')}-${e.date || out.length}`,
+      tournament_id: id,
+      name: safeText(e.name, 'League Event'),
+      date: e.date || null,
+      scheduled_start: null,
+      has_time: false,
+      buyin: Math.max(0, toSafeNumber(e.buyin, 0)),
+      players: Math.max(0, Math.trunc(toSafeNumber(e.players, 0))),
+      multiplier: toSafeNumber(e.multiplier, 1) || 1,
+      winner_name: safeText(e.winner_name, '').trim(),
+      points_awarded: Math.max(0, toSafeNumber(e.points_awarded, 0)),
+      is_live: live,
+      is_completed: !live,
+    });
+  }
+  for (const e of Array.isArray(scheduled) ? scheduled : []) {
+    if (!e || typeof e !== 'object') continue;
+    const id = e.id || e.tournament_id || null;
+    if (id && seen.has(String(id))) continue;
+    const status = String(e.status || 'scheduled').toLowerCase();
+    if (status === 'completed' || status === 'finished' || status === 'cancelled') continue;
+    const start = e.scheduled_start || null;
+    const dt = start ? new Date(start) : null;
+    const hasTime = Boolean(dt && !Number.isNaN(dt.getTime()) && !/^\d{4}-\d{2}-\d{2}$/.test(String(start).trim()));
+    out.push({
+      key: id ? String(id) : `${safeText(e.name, 'event')}-${start || out.length}`,
+      tournament_id: id,
+      name: safeText(e.name, 'League Event'),
+      date: null,
+      scheduled_start: start,
+      has_time: hasTime,
+      buyin: Math.max(0, toSafeNumber(e.buyin, 0)),
+      players: 0,
+      multiplier: toSafeNumber(e.multiplier, 1) || 1,
+      winner_name: '',
+      points_awarded: 0,
+      is_live: isLiveStatus(status),
+      is_completed: false,
+    });
+  }
+  const when = ev => {
+    const raw = ev.scheduled_start || ev.date;
+    if (!raw) return 0;
+    const t = /^\d{4}-\d{2}-\d{2}$/.test(String(raw)) ? new Date(`${raw}T12:00:00`).getTime() : new Date(raw).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  };
+  const upcoming = out.filter(ev => !ev.is_completed).sort((a, b) => when(a) - when(b));
+  const completed = out.filter(ev => ev.is_completed).sort((a, b) => when(b) - when(a));
+  return { upcoming, completed };
+}
+
+/** The clock time for an upcoming event, or '' when the event has no time (never 'TBD' for a date-only event). */
+export function formatLeagueEventTime(ev) {
+  if (!ev?.has_time || !ev.scheduled_start) return '';
+  const dt = new Date(ev.scheduled_start);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** A rank-history entry the player sat out renders 'Did Not Play' with no points. */
+export function isHistoryEntryPlayed(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (entry.played === false) return false;
+  if (entry.played === true) return true;
+  // Older server: an entry with no tournament is a week the player missed.
+  return Boolean(entry.tournament_id || entry.tournament_name || entry.finish_position);
+}
+
+/** The Chance To Make The Final tile only exists when the league has a cut. */
+export function showMakeFinalChance(projection) {
+  return Boolean(projection) && projection.make_final_pct !== null && projection.make_final_pct !== undefined
+    && Number.isFinite(Number(projection.make_final_pct));
+}
+
+/** 'Based On 5,000 Simulated Finishes', or '' when fewer than two were run. */
+export function formatSimulationsLine(projection) {
+  const n = Math.trunc(toSafeNumber(projection?.simulations, 0));
+  if (n < 2) return '';
+  return `Based On ${n.toLocaleString()} Simulated Finishes`;
+}
+
+/** Final-standings banner text, or '' when the season is not finalized. */
+export function formatFinalizationBanner(summary, now = Date.now()) {
+  if (!summary || !summary.finalized) return '';
+  const until = summary.review_until ? new Date(summary.review_until) : null;
+  if (until && !Number.isNaN(until.getTime()) && until.getTime() > now) {
+    const when = until.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return `Final Standings Published - Questions Accepted Until ${when}`;
+  }
+  return 'Final Standings Published - Review Window Closed';
+}
+
+/** Only an absolute https URL becomes a link. */
+export function safeHttpsUrl(url) {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!/^https:\/\//i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Normalize data.league.sponsor; null when there is no sponsor name. */
+export function normalizeSponsor(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = safeText(raw.name, '').trim();
+  if (!name) return null;
+  return {
+    name,
+    tagline: safeText(raw.tagline, '').trim(),
+    logo_url: safeHttpsUrl(raw.logo_url),
+    url: safeHttpsUrl(raw.url),
+  };
+}
+
+/** Normalize data.payout_ladder [{ place, pct, amount, player_name }]. */
+export function normalizePayoutLadder(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter(r => r && typeof r === 'object' && toPositiveIntOrNull(r.place))
+    .map(r => ({
+      place: toPositiveIntOrNull(r.place),
+      pct: Math.max(0, toSafeNumber(r.pct, 0)),
+      amount: Math.max(0, toSafeNumber(r.amount, 0)),
+      player_name: safeText(r.player_name, '').trim(),
+    }))
+    .sort((a, b) => a.place - b.place);
+}
+
+/** Normalize hall_of_fame entries so each names its league and season. */
+export function normalizeHallOfFame(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter(h => h && typeof h === 'object')
+    .map((h, idx) => ({
+      key: safeText(h.id, '') || `${safeText(h.league_name, '')}-${safeText(h.season_label || h.season, '')}-${idx}`,
+      champion_name: safeText(h.champion_name || h.player_name, '').trim() || 'Champion',
+      league_name: safeText(h.league_name, '').trim(),
+      season_label: safeText(h.season_label || h.season, '').trim(),
+      points: Math.max(0, toSafeNumber(h.points, 0)),
+      prize: Math.max(0, toSafeNumber(h.prize_won ?? h.earnings, 0)),
+    }));
+}
+
+/** 'Spring League - Season 3', 'Spring League', 'Season 3' or 'Past Season'. */
+export function formatHallOfFameSubtitle(entry) {
+  const parts = [entry?.league_name, entry?.season_label].filter(Boolean);
+  return parts.length ? parts.join(' - ') : 'Past Season';
+}
+
+/** Normalize /api/commander/public/league-rankings to at most `limit` rows. */
+export function normalizeLeagueRankings(raw, limit = 25) {
+  const data = raw && typeof raw === 'object' ? raw : {};
+  const rankings = (Array.isArray(data.rankings) ? data.rankings : [])
+    .filter(r => r && typeof r === 'object' && safeText(r.name, '').trim())
+    .map((r, idx) => {
+      const best = r.best_finish && typeof r.best_finish === 'object' ? r.best_finish : null;
+      return {
+        rank: toPositiveIntOrNull(r.rank) || idx + 1,
+        name: safeText(r.name, '').trim(),
+        rating: toSafeNumber(r.rating, 0),
+        leagues: Math.max(0, Math.trunc(toSafeNumber(r.leagues, 0))),
+        league_leads: Math.max(0, Math.trunc(toSafeNumber(r.league_leads, 0))),
+        wins: Math.max(0, Math.trunc(toSafeNumber(r.wins, 0))),
+        events: Math.max(0, Math.trunc(toSafeNumber(r.events, 0))),
+        best_finish: best && toPositiveIntOrNull(best.rank)
+          ? { rank: toPositiveIntOrNull(best.rank), field: toPositiveIntOrNull(best.field), league: safeText(best.league, '').trim() }
+          : null,
+      };
+    })
+    .slice(0, Math.max(0, limit));
+  return {
+    leagues_counted: Math.max(0, Math.trunc(toSafeNumber(data.leagues_counted, 0))),
+    players_ranked: Math.max(0, Math.trunc(toSafeNumber(data.players_ranked, 0))),
+    rankings,
+  };
+}
+
+/** Join-league failure text a player can read. */
+export function joinErrorMessage(code, status) {
+  if (code === 'ALREADY_JOINED') return 'You Are Already In This League';
+  if (code === 'LEAGUE_CLOSED') return 'This League Is Closed To New Entries';
+  if (code === 'NOT_FOUND' || Number(status) === 404) return 'This League Is No Longer Available';
+  if (Number(status) === 401) return 'Sign In To Join This League';
+  return 'Could Not Join The League. Please Try Again';
+}
+
+/** Question My Points failure text a player can read. */
+export function disputeErrorMessage(code, status, serverMessage = '') {
+  if (code === 'NOT_IN_LEAGUE' || (Number(status) === 403 && !serverMessage)) {
+    return 'Only Players In This League Can Question Points';
+  }
+  if (Number(status) === 401) return 'Sign In To Ask The Director';
+  return safeText(serverMessage, '').trim() || 'Could Not Send Your Question';
 }

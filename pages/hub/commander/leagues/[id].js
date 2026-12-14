@@ -32,17 +32,17 @@ import {
   Target,
   Swords,
   MessageSquare,
+  RefreshCw,
+  Lock,
 } from 'lucide-react';
-import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
-import { supabase } from '../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import {
   parseScoringConfig,
   getScoringLabel,
   formatCurrency,
   formatShortDate,
-  formatEventTime,
   formatPrizePoolSummary,
   formatQualificationRule,
   formatStackConversionRule,
@@ -63,14 +63,30 @@ import {
   normalizeDisputes,
   resolveLeagueTab,
   DISPUTE_MAX_LENGTH,
+  classifyLeagueStatus,
+  LeagueLoadError,
+  leagueErrorKind,
+  normalizeLeagueEvents,
+  formatLeagueEventTime,
+  showMakeFinalChance,
+  formatSimulationsLine,
+  formatFinalizationBanner,
+  normalizeSponsor,
+  normalizePayoutLadder,
+  normalizeHallOfFame,
+  formatHallOfFameSubtitle,
+  joinErrorMessage,
+  disputeErrorMessage,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
 const VALID_TABS = new Set(['mine', 'standings', 'events', 'awards', 'scoring']);
 
 // Reads one of the signed-in player's endpoints. 401/404 (signed out, or an
 // older Commander deploy without the route) resolve to null so the section hides.
+// getFreshAccessToken refreshes an expired session through the Supabase SDK
+// rather than sending the stale token from storage.
 async function fetchMyLeagueJson(url) {
-  const token = getAccessToken();
+  const token = await getFreshAccessToken();
   if (!token) return null;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
     .catch(() => ({ ok: false, status: 0 }));
@@ -127,8 +143,9 @@ function ChanceTile({ label, value }) {
   );
 }
 
-function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent }) {
+function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [] }) {
   const [message, setMessage] = useState('');
+  const [tournamentId, setTournamentId] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
@@ -151,16 +168,17 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent }) {
       const res = await fetch(`/api/commander/leagues/${leagueId}/dispute`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: check.text }),
+        body: JSON.stringify(tournamentId ? { message: check.text, tournament_id: tournamentId } : { message: check.text }),
       });
       let body = null;
       try { body = await res.json(); } catch (_) { body = null; }
       if (!res.ok) {
-        setError(safeText(body?.error?.message, '') || 'Could Not Send Your Question');
+        setError(disputeErrorMessage(body?.error?.code || body?.code, res.status, safeText(body?.error?.message, '')));
         if (res.status === 409) onSent();
         return;
       }
       setMessage('');
+      setTournamentId('');
       setSent(true);
       onSent();
     } catch (_) {
@@ -185,6 +203,26 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent }) {
           <label htmlFor="league-dispute-message" className="block text-sm text-[#9FB3C8]">
             Think Your Points Are Wrong? Tell The Director What Looks Off.
           </label>
+          {events.length > 0 && (
+            <>
+              <label htmlFor="league-dispute-event" className="block text-sm text-[#9FB3C8]">
+                Which Event? (Optional)
+              </label>
+              <select
+                id="league-dispute-event"
+                value={tournamentId}
+                onChange={e => { setTournamentId(e.target.value); setError(''); setSent(false); }}
+                className="w-full h-12 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-base text-white focus:outline-none focus:border-[#22D3EE]"
+              >
+                <option value="">Whole Season</option>
+                {events.map(ev => (
+                  <option key={ev.key} value={ev.tournament_id}>
+                    {`${ev.name} - ${formatShortDate(ev.date)}`}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <textarea
             id="league-dispute-message"
             value={message}
@@ -236,7 +274,7 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent }) {
   );
 }
 
-function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSent }) {
+function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSent, disputeEvents }) {
   const { me, history, needed, rivals, projection, badges, alerts, titles } = season;
   const recentFirst = [...history].reverse();
   return (
@@ -269,7 +307,9 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
         <div className="grid grid-cols-3 gap-2">
           <div className="cmd-panel p-3 text-center">
             <p className="text-[11px] text-[#9FB3C8]">Rank</p>
-            <p className="text-base font-bold text-white">{me.rank ? `#${me.rank}` : '--'}</p>
+            <p className={me.rank ? 'text-base font-bold text-white' : 'text-sm font-semibold text-[#9FB3C8] leading-6'}>
+              {me.rank ? `#${me.rank}` : 'Not Yet Ranked'}
+            </p>
           </div>
           <div className="cmd-panel p-3 text-center">
             <p className="text-[11px] text-[#9FB3C8]">Events</p>
@@ -284,13 +324,16 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
 
       {projection && (
         <div className="space-y-1.5">
-          <div className="grid grid-cols-2 gap-2">
-            <ChanceTile label="Chance To Make The Final" value={projection.make_final_pct} />
+          {/* make_final_pct is null when the league has no cut: no tile at all. */}
+          <div className={`grid ${showMakeFinalChance(projection) ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+            {showMakeFinalChance(projection) && (
+              <ChanceTile label="Chance To Make The Final" value={projection.make_final_pct} />
+            )}
             <ChanceTile label="Chance To Win The Season" value={projection.win_season_pct} />
           </div>
-          {projection.simulations > 0 && (
+          {formatSimulationsLine(projection) && (
             <p className="text-[11px] text-[#8FA6BE] text-center">
-              Based On {projection.simulations.toLocaleString()} Simulated Finishes
+              {formatSimulationsLine(projection)}
             </p>
           )}
         </div>
@@ -307,14 +350,18 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
             {recentFirst.map((h, idx) => (
               <div key={`${h.event_date}-${h.tournament_name}-${idx}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-white truncate">{h.tournament_name}</p>
+                  <p className={`text-sm font-medium truncate ${h.played ? 'text-white' : 'text-[#9FB3C8]'}`}>
+                    {h.played ? h.tournament_name : 'Did Not Play'}
+                  </p>
                   <p className="text-xs text-[#9FB3C8]">
                     {formatShortDate(h.event_date)}
-                    {h.finish_position ? ` · Finished ${formatOrdinal(h.finish_position)}` : ''}
+                    {h.played && h.finish_position ? ` · Finished ${formatOrdinal(h.finish_position)}` : ''}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-sm font-semibold text-[#22D3EE]">+{h.points.toLocaleString()} Pts</p>
+                  {h.played && (
+                    <p className="text-sm font-semibold text-[#22D3EE]">+{h.points.toLocaleString()} Pts</p>
+                  )}
                   {h.rank_after && <p className="text-xs text-[#9FB3C8]">Rank #{h.rank_after}</p>}
                 </div>
               </div>
@@ -380,6 +427,7 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
         disputes={disputes}
         hasOpen={hasOpenDispute}
         onSent={onDisputeSent}
+        events={disputeEvents}
       />
     </section>
   );
@@ -513,32 +561,15 @@ function CutLineDivider({ cutLinePoints }) {
   );
 }
 
-function isEventCompleted(event) {
-  const status = String(event?.status || '').toLowerCase();
-  if (status === 'completed' || status === 'finished') return true;
-  if (status === 'running' || status === 'live' || status === 'active' || status === 'registering' || status === 'scheduled' || status === 'upcoming') {
-    return false;
-  }
-  const rawDate = event?.scheduled_start || event?.date;
-  if (!rawDate) return false;
-  const dt = new Date(rawDate);
-  return !Number.isNaN(dt.getTime()) && dt.getTime() < Date.now();
-}
-
+// `event` is one entry from normalizeLeagueEvents: scored events from
+// public-standings (date only, players, winner) or upcoming scheduled events
+// from /leagues/[id] (scheduled_start with a clock time).
 function EventCard({ event }) {
-  const status = String(event?.status || '').toLowerCase();
-  const isLive = status === 'running' || status === 'live' || status === 'active';
-  const isPast = isEventCompleted(event);
-  const multiplier = Number(event?.points_multiplier) || 1;
-  const isMajor = multiplier > 1;
-  const fieldSize = Number(event?.field_size) || 0;
-  const buyinAmount = Number(event?.buyin_amount);
-  const buyinText = Number.isFinite(buyinAmount) && buyinAmount > 0
-    ? formatCurrency(buyinAmount)
-    : (typeof event?.buyin === 'number' && event.buyin > 0
-      ? formatCurrency(event.buyin)
-      : (safeText(event?.buyin, '').trim() || 'Free'));
-  const dateSource = event?.scheduled_start || event?.date;
+  const isLive = event.is_live;
+  const isPast = event.is_completed;
+  const isMajor = event.multiplier > 1;
+  const buyinText = event.buyin > 0 ? formatCurrency(event.buyin) : 'Free';
+  const timeText = isPast ? '' : formatLeagueEventTime(event);
 
   return (
     <div className={`p-3 rounded-lg border ${isPast ? 'bg-[#0D192E] border-[#445E77]' : 'bg-[#132240] border-[#22D3EE]'}`}>
@@ -546,17 +577,17 @@ function EventCard({ event }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className={`font-medium ${isPast ? 'text-[#CBD5E1]' : 'text-white'}`}>
-              {safeText(event?.name, 'League Event')}
+              {event.name}
             </p>
             {isMajor && (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#22D3EE]/15 text-[#86DAFF] border border-[#22D3EE]/40">
                 <Zap className="w-3 h-3" aria-hidden="true" />
-                {multiplier}x Major
+                {event.multiplier}x Points
               </span>
             )}
           </div>
-          {event?.venue_name && (
-            <p className="text-sm text-[#9FB3C8] truncate">{safeText(event.venue_name)}</p>
+          {isPast && event.winner_name && (
+            <p className="text-sm text-[#9FB3C8] truncate">Winner: {event.winner_name}</p>
           )}
         </div>
         <span className={`px-2 py-1 rounded text-xs font-medium shrink-0 ${isLive
@@ -571,24 +602,56 @@ function EventCard({ event }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-[#9FB3C8]">
         <span className="flex items-center gap-1">
           <Calendar className="w-4 h-4" aria-hidden="true" />
-          {formatShortDate(dateSource)}
+          {formatShortDate(isPast ? event.date : event.scheduled_start)}
         </span>
-        <span className="flex items-center gap-1">
-          <Clock className="w-4 h-4" aria-hidden="true" />
-          {formatEventTime(event)}
-        </span>
+        {timeText && (
+          <span className="flex items-center gap-1">
+            <Clock className="w-4 h-4" aria-hidden="true" />
+            {timeText}
+          </span>
+        )}
         <span className="flex items-center gap-1">
           <DollarSign className="w-4 h-4" aria-hidden="true" />
           {buyinText}
         </span>
-        {fieldSize > 0 && (
+        {event.players > 0 && (
           <span className="flex items-center gap-1">
             <Users className="w-4 h-4" aria-hidden="true" />
-            {fieldSize.toLocaleString()} Players
+            {event.players.toLocaleString()} Players
+          </span>
+        )}
+        {isPast && event.points_awarded > 0 && (
+          <span className="flex items-center gap-1 text-[#86DAFF]">
+            {Math.round(event.points_awarded).toLocaleString()} Pts Awarded
           </span>
         )}
       </div>
     </div>
+  );
+}
+
+function StateMessage({ icon: Icon = AlertCircle, message, children }) {
+  return (
+    <div className="p-6 text-center space-y-3" role="status">
+      <div className="cmd-icon-box mx-auto">
+        <Icon className="w-6 h-6" aria-hidden="true" />
+      </div>
+      <p className="text-[#CBD5E1]">{message}</p>
+      {children}
+    </div>
+  );
+}
+
+function RetryButton({ onRetry }) {
+  return (
+    <button
+      type="button"
+      onClick={onRetry}
+      className="cmd-btn cmd-btn-primary h-11 px-5 font-semibold inline-flex items-center justify-center gap-2"
+    >
+      <RefreshCw className="w-4 h-4" aria-hidden="true" />
+      Retry
+    </button>
   );
 }
 
@@ -627,8 +690,10 @@ export default function LeagueDetailPage() {
   const router = useRouter();
   const { id } = router.query;
 
-  const [isJoined, setIsJoined] = useState(false);
+  const [justJoined, setJustJoined] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState('');
+  const [joinSuccess, setJoinSuccess] = useState('');
   const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
   const [pickedThisVisit, setPickedThisVisit] = useState(false);
   const setActiveTab = (tab) => { setPickedThisVisit(true); setPersistedTab(tab); };
@@ -643,96 +708,93 @@ export default function LeagueDetailPage() {
     if (authUser?.id) setCurrentUserId(authUser.id);
   }, [router.isReady]);
 
-  // SWR - parallel fetch of league details + public standings (with fallback to /standings if 404).
+  // SWR - parallel fetch of league details + public standings. Players only
+  // ever read public-standings: /leagues/[id]/standings is staff-only.
   // Gated until mounted so swrLocalStorageProvider never mismatches SSR on repeat visits.
   const swrKey = mounted && id ? `/api/commander/leagues/${id}` : null;
-  const { data: swrData, isLoading: loading, mutate: refreshLeague } = useSWR(swrKey, async () => {
-    const token = getAccessToken();
+  const { data: swrData, error: leagueError, isLoading: loading, mutate: refreshLeague } = useSWR(swrKey, async () => {
+    const token = await getFreshAccessToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-    const [leagueRes, initialStandingsRes] = await Promise.all([
+    const [leagueRes, standingsRes] = await Promise.all([
       fetch(`/api/commander/leagues/${id}`, { headers }).catch(() => ({ ok: false, status: 0 })),
       fetch(`/api/commander/leagues/${id}/public-standings`, { headers }).catch(() => ({ ok: false, status: 0 }))
     ]);
 
-    if (!leagueRes.ok) throw new Error(`Request failed (${leagueRes.status})`);
-
-    let standingsRes = initialStandingsRes;
-    if (standingsRes.status === 404) {
-      standingsRes = await fetch(`/api/commander/leagues/${id}/standings`, { headers })
-        .catch(() => ({ ok: false, status: 0 }));
-    }
+    // 404 (missing or practice league) and 5xx/network are different screens.
+    if (!leagueRes.ok) throw new LeagueLoadError(leagueRes.status);
 
     const leagueData = await leagueRes.json();
+    if (!leagueData?.success || !leagueData.data?.league) throw new LeagueLoadError(404);
+
+    // 401 = Public Standings off and nobody signed in; 404 = no standings for
+    // this league. Neither is "empty standings".
+    let standingsState = classifyLeagueStatus(standingsRes.status);
     let standingsData = { success: false, data: {} };
-    if (standingsRes?.ok) {
+    if (standingsState === 'ok') {
       try {
         standingsData = await standingsRes.json();
+        if (!standingsData?.success) standingsState = 'error';
       } catch (_) {
-        standingsData = { success: false, data: {} };
+        standingsState = 'error';
       }
     }
-
-    if (leagueData.success) setIsJoined(Boolean(leagueData.data?.is_joined));
-
-    const leagueObj = leagueData.success ? (leagueData.data?.league || null) : null;
-    const summaryObj = standingsData.success ? (standingsData.data?.summary || null) : null;
-    const accruedPool = summaryObj?.accrued_prize_pool
-      ?? leagueData.data?.accrued_prize_pool
-      ?? leagueObj?.accrued_prize_pool
-      ?? 0;
+    const sd = standingsState === 'ok' ? (standingsData.data || {}) : {};
+    const summaryObj = sd.summary || null;
 
     return {
-      league: leagueObj,
-      events: (standingsData.success && Array.isArray(standingsData.data?.events) && standingsData.data.events.length)
-        ? standingsData.data.events
-        : (leagueData.success ? (leagueData.data?.events || []) : []),
-      standings: standingsData.success ? (standingsData.data?.standings || []) : [],
+      league: leagueData.data.league,
+      isJoined: Boolean(leagueData.data.is_joined),
+      standingsState,
+      events: normalizeLeagueEvents({ scored: sd.events, scheduled: leagueData.data.events }),
+      standings: Array.isArray(sd.standings) ? sd.standings : [],
       summary: summaryObj,
-      secondaryAwards: standingsData.success ? (standingsData.data?.secondary_awards || null) : null,
-      teamStandings: standingsData.success ? (standingsData.data?.team_standings || []) : [],
-      hallOfFame: standingsData.success
-        ? (standingsData.data?.hall_of_fame || leagueData.data?.hall_of_fame || [])
-        : (leagueData.data?.hall_of_fame || []),
-      accruedPrizePool: Number(accruedPool) || 0,
+      secondaryAwards: sd.secondary_awards || null,
+      teamStandings: Array.isArray(sd.team_standings) ? sd.team_standings : [],
+      hallOfFame: normalizeHallOfFame(sd.hall_of_fame),
+      payoutLadder: normalizePayoutLadder(sd.payout_ladder),
+      sponsor: normalizeSponsor(sd.league?.sponsor ?? sd.sponsor),
+      accruedPrizePool: Number(summaryObj?.accrued_prize_pool) || 0,
     };
-  });
+    // Live updates: poll the API routes. The raw league and standings tables
+    // are not publicly readable, so there is no realtime subscription.
+  }, { refreshInterval: 30000, revalidateOnFocus: true });
 
   // My Season - signed-in only; any 401/404 hides the tab quietly.
-  const { data: mySeasonRaw } = useSWR(mounted && id && currentUserId ? `/api/commander/leagues/${id}/my-season` : null, fetchMyLeagueJson);
+  const { data: mySeasonRaw, mutate: refreshMySeason } = useSWR(mounted && id && currentUserId ? `/api/commander/leagues/${id}/my-season` : null, fetchMyLeagueJson);
   const mySeason = normalizeMySeason(mySeasonRaw);
   const hasMySeason = Boolean(mySeason?.me);
-  
-  const { data: disputeRaw, mutate: refreshDisputes } = useSWR(hasMySeason ? `/api/commander/leagues/${id}/dispute` : null, fetchMyLeagueJson);
+
+  const { data: disputeRaw, mutate: refreshDisputes } = useSWR(mounted && id && hasMySeason ? `/api/commander/leagues/${id}/dispute` : null, fetchMyLeagueJson);
   const { disputes, hasOpen: hasOpenDispute } = normalizeDisputes(disputeRaw?.disputes);
   const activeTab = resolveLeagueTab({ persistedTab, pickedThisVisit, hasMySeason, validTabs: VALID_TABS });
 
   const league = swrData?.league || null;
+  const isJoined = justJoined || Boolean(swrData?.isJoined) || hasMySeason;
+  const standingsState = swrData?.standingsState || 'ok';
   const standings = swrData?.standings || [];
-  const events = swrData?.events || [];
+  const upcomingEvents = swrData?.events?.upcoming || [];
+  const completedEvents = swrData?.events?.completed || [];
   const summary = swrData?.summary || null;
   const secondaryAwards = swrData?.secondaryAwards || null;
   const teamStandings = swrData?.teamStandings || [];
   const hallOfFame = swrData?.hallOfFame || [];
+  const payoutLadder = swrData?.payoutLadder || [];
+  const sponsor = swrData?.sponsor || null;
   const accruedPrizePool = swrData?.accruedPrizePool || 0;
 
-  // Realtime listener - live updates for league detail & standings
-  useEffect(() => {
-    if (!id) return;
-    const ch = supabase
-      .channel(`league-detail:${id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commander_leagues', filter: `id=eq.${id}` }, () => { refreshLeague(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_league_standings', filter: `league_id=eq.${id}` }, () => { refreshLeague(); })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
-  }, [id, refreshLeague]);
+  function goToSignIn() {
+    router.push(`/auth/login?redirect=/hub/commander/leagues/${id}`);
+  }
 
   async function handleJoinLeague() {
     setJoining(true);
+    setJoinError('');
+    setJoinSuccess('');
     try {
       const token = await getFreshAccessToken();
       if (!token) {
-        router.push(`/auth/login?redirect=/hub/commander/leagues/${id}`);
+        goToSignIn();
         return;
       }
 
@@ -740,34 +802,66 @@ export default function LeagueDetailPage() {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       });
+      let body = null;
+      try { body = await res.json(); } catch (_) { body = null; }
+      const code = body?.error?.code || body?.code || '';
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) {
-        setIsJoined(true);
-        refreshLeague();
+      if (res.ok && body?.success !== false) {
+        setJustJoined(true);
+        setJoinSuccess('You Joined The League');
+      } else if (code === 'ALREADY_JOINED') {
+        setJustJoined(true);
+        setJoinSuccess(joinErrorMessage(code, res.status));
+      } else {
+        setJoinError(joinErrorMessage(code, res.status));
+        return;
       }
-    } catch (err) {
-      console.warn('Join failed:', err);
+      refreshLeague();
+      refreshMySeason();
+    } catch (_) {
+      setJoinError(joinErrorMessage('', 0));
     } finally {
       setJoining(false);
     }
   }
 
-  if (!mounted || loading) return <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={3} /></div>;
+  if (!mounted || loading) {
+    return (
+      <CommanderPageShell>
+        <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={3} /></div>
+      </CommanderPageShell>
+    );
+  }
 
   if (!league) {
+    const failure = leagueErrorKind(leagueError) || 'not_found';
     return (
-      <div className="cmd-page">
-        <header className="cmd-header-bar">
-          <div className="max-w-lg mx-auto px-4 py-3">
-            <h1 className="text-lg font-bold text-white">League Details</h1>
-          </div>
-        </header>
-        <main className="max-w-lg mx-auto px-4 py-12 text-center">
-          <p className="text-[#9FB3C8]">League Not Found</p>
-        </main>
-      </div>
+      <CommanderPageShell>
+        <div className="cmd-page">
+          <header className="cmd-header-bar">
+            <div className="max-w-lg mx-auto px-4 py-3">
+              <h1 className="text-lg font-bold text-white">League Details</h1>
+            </div>
+          </header>
+          <main className="max-w-lg mx-auto px-4 py-12">
+            {failure === 'error' ? (
+              <div className="cmd-panel" role="alert">
+                <StateMessage message="This League Could Not Load. Check Your Connection And Try Again.">
+                  <RetryButton onRetry={() => refreshLeague()} />
+                </StateMessage>
+              </div>
+            ) : (
+              <div className="cmd-panel">
+                <StateMessage icon={Trophy} message="League Not Found">
+                  <button type="button" className="cmd-btn h-11 px-5 font-semibold" onClick={() => router.push('/hub/commander/leagues')}>
+                    All Leagues
+                  </button>
+                </StateMessage>
+              </div>
+            )}
+          </main>
+        </div>
+      </CommanderPageShell>
     );
   }
 
@@ -775,7 +869,8 @@ export default function LeagueDetailPage() {
   const scoringLabel = safeText(summary?.scoring_label, '') || getScoringLabel(league.scoring_system);
   const prize = formatPrizePoolSummary(league, accruedPrizePool);
   const totalPlayers = Number(summary?.total_players ?? league.player_count) || standings.length || 0;
-  const totalEvents = Number(summary?.total_events ?? league.events_count) || events.length || 0;
+  const totalEvents = Number(summary?.total_events ?? league.events_count) || completedEvents.length || 0;
+  const finalizationBanner = formatFinalizationBanner(summary);
   const cutLinePoints = summary?.cut_line_points !== undefined && summary?.cut_line_points !== null
     ? Number(summary.cut_line_points)
     : null;
@@ -807,7 +902,7 @@ export default function LeagueDetailPage() {
         cutLineStatusText = 'Inside Championship Cut Line';
       }
     } else {
-      const explicitGap = Number(myEntry.points_to_cut_line);
+      const explicitGap = Number(myEntry.points_from_cut);
       const computedGap = Number.isFinite(explicitGap) && explicitGap > 0
         ? Math.round(explicitGap)
         : (cutLinePoints !== null && cutLinePoints > myPoints ? Math.round(cutLinePoints - myPoints) : 0);
@@ -819,14 +914,6 @@ export default function LeagueDetailPage() {
       }
     }
   }
-
-  // Separate upcoming/live vs completed events without mutating SWR data
-  const upcomingEvents = [...events]
-    .filter(ev => !isEventCompleted(ev))
-    .sort((a, b) => new Date(a.scheduled_start || a.date || 0) - new Date(b.scheduled_start || b.date || 0));
-  const completedEvents = [...events]
-    .filter(ev => isEventCompleted(ev))
-    .sort((a, b) => new Date(b.scheduled_start || b.date || 0) - new Date(a.scheduled_start || a.date || 0));
 
   // Normalize secondary awards cards
   const awardCards = [
@@ -867,9 +954,9 @@ export default function LeagueDetailPage() {
               </div>
               <div className="min-w-0">
                 <h1 className="text-xl font-bold truncate">{safeText(league.name, 'Poker League')}</h1>
-                <p className="text-white/80 text-sm truncate">
-                  {safeText(league.organizer_name || league.venue_name || seasonLabel, 'Poker League')}
-                </p>
+                {seasonLabel && (
+                  <p className="text-white/80 text-sm truncate">{seasonLabel}</p>
+                )}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-white/80">
@@ -931,6 +1018,13 @@ export default function LeagueDetailPage() {
         )}
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          {finalizationBanner && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-[#22D3EE]/10 border border-[#22D3EE]/40 text-sm text-white" role="status">
+              <CheckCircle2 className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{finalizationBanner}</span>
+            </div>
+          )}
+
           {/* Overview & Metadata */}
           <section className="cmd-panel p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -953,6 +1047,26 @@ export default function LeagueDetailPage() {
             {league.description && (
               <p className="text-sm text-[#9FB3C8]">{safeText(league.description)}</p>
             )}
+            {sponsor && (
+              <div className="flex items-center gap-3 pt-2 border-t border-[#445E77]/50">
+                {sponsor.logo_url && (
+                  <img src={sponsor.logo_url} alt={`${sponsor.name} Logo`} className="w-10 h-10 rounded object-contain bg-[#0D192E] shrink-0" loading="lazy" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm text-[#CBD5E1]">
+                    Presented By{' '}
+                    {sponsor.url ? (
+                      <a href={sponsor.url} target="_blank" rel="noopener noreferrer sponsored" className="font-semibold text-[#22D3EE] underline-offset-2 hover:underline">
+                        {sponsor.name}
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-white">{sponsor.name}</span>
+                    )}
+                  </p>
+                  {sponsor.tagline && <p className="text-xs text-[#9FB3C8] truncate">{sponsor.tagline}</p>}
+                </div>
+              </div>
+            )}
             <div className="flex items-center gap-2 text-sm text-[#8FA6BE]">
               <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{formatShortDate(league.season_start)} - {formatShortDate(league.season_end)}</span>
@@ -968,6 +1082,15 @@ export default function LeagueDetailPage() {
             >
               {joining ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Join League'}
             </button>
+          )}
+          {joinError && (
+            <p className="text-sm text-[#EF4444] text-center" role="alert">{joinError}</p>
+          )}
+          {joinSuccess && !joinError && (
+            <p className="flex items-center justify-center gap-1.5 text-sm text-[#10B981]" role="status">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              {joinSuccess}
+            </p>
           )}
 
           {/* Tabs */}
@@ -1001,6 +1124,7 @@ export default function LeagueDetailPage() {
               disputes={disputes}
               hasOpenDispute={hasOpenDispute}
               onDisputeSent={() => { refreshDisputes(); }}
+              disputeEvents={completedEvents.filter(ev => ev.tournament_id)}
             />
           )}
 
@@ -1029,7 +1153,19 @@ export default function LeagueDetailPage() {
               )}
 
               <div className="cmd-panel overflow-hidden p-0">
-                {standings.length > 0 ? (
+                {standingsState === 'sign_in' ? (
+                  <StateMessage icon={Lock} message="Sign In To See Standings">
+                    <button type="button" className="cmd-btn cmd-btn-primary h-11 px-5 font-semibold" onClick={goToSignIn}>
+                      Sign In
+                    </button>
+                  </StateMessage>
+                ) : standingsState === 'not_found' ? (
+                  <StateMessage message="Standings Are Not Available For This League" />
+                ) : standingsState === 'error' ? (
+                  <StateMessage message="Standings Could Not Load">
+                    <RetryButton onRetry={() => refreshLeague()} />
+                  </StateMessage>
+                ) : standings.length > 0 ? (
                   <div className="divide-y divide-[#445E77]/60">
                     {standings.map((entry, index) => (
                       <React.Fragment key={entry.player_id || entry.player_key || `${entry.player_name}-${index}`}>
@@ -1061,7 +1197,7 @@ export default function LeagueDetailPage() {
                 <div className="space-y-3">
                   <h3 className="text-sm font-semibold text-[#86DAFF]">Upcoming Events</h3>
                   {upcomingEvents.map(event => (
-                    <EventCard key={event.id || `${event.name}-${event.scheduled_start || event.date}`} event={event} />
+                    <EventCard key={event.key} event={event} />
                   ))}
                 </div>
               )}
@@ -1069,7 +1205,7 @@ export default function LeagueDetailPage() {
                 <div className="space-y-3">
                   <h3 className="text-sm font-semibold text-[#9FB3C8]">Completed Events</h3>
                   {completedEvents.map(event => (
-                    <EventCard key={event.id || `${event.name}-${event.scheduled_start || event.date}`} event={event} />
+                    <EventCard key={event.key} event={event} />
                   ))}
                 </div>
               )}
@@ -1155,27 +1291,20 @@ export default function LeagueDetailPage() {
                   )}
                   {hallOfFame.length > 0 && (
                     <div className="divide-y divide-[#445E77]/60">
-                      {hallOfFame.map((champ, idx) => (
-                        <div key={champ.id || `${champ.season}-${champ.player_name}-${idx}`} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                      {hallOfFame.map(champ => (
+                        <div key={champ.key} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                           <div className="min-w-0">
-                            <p className="font-medium text-white truncate">
-                              {safeText(champ.player_name || champ.champion_name, 'Champion')}
-                            </p>
-                            <p className="text-xs text-[#9FB3C8]">
-                              {safeText(champ.season || champ.season_label, 'Past Season')}
-                              {Number(champ.wins) > 0 ? ` · ${Number(champ.wins)} Wins` : ''}
-                            </p>
+                            <p className="font-medium text-white truncate">{champ.champion_name}</p>
+                            <p className="text-xs text-[#9FB3C8] truncate">{formatHallOfFameSubtitle(champ)}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            {Number(champ.points) > 0 && (
+                            {champ.points > 0 && (
                               <p className="text-sm font-semibold text-[#22D3EE]">
-                                {Number(champ.points).toLocaleString()} Pts
+                                {champ.points.toLocaleString()} Pts
                               </p>
                             )}
-                            {Number(champ.prize_won || champ.earnings) > 0 && (
-                              <p className="text-xs text-[#10B981]">
-                                {formatCurrency(champ.prize_won || champ.earnings)}
-                              </p>
+                            {champ.prize > 0 && (
+                              <p className="text-xs text-[#10B981]">{formatCurrency(champ.prize)}</p>
                             )}
                           </div>
                         </div>
@@ -1297,7 +1426,24 @@ export default function LeagueDetailPage() {
                     <RuleRow label="Guaranteed Prize Pool" value={formatCurrency(prize.guaranteed)} />
                   )}
                 </div>
-                {cfg.payout_structure.length > 0 && (
+                {payoutLadder.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-[#445E77]/60">
+                    <p className="text-xs font-semibold text-[#9FB3C8]">Projected Season Payouts</p>
+                    {payoutLadder.map(row => (
+                      <div key={row.place} className="flex items-center justify-between gap-3 text-sm py-1">
+                        <span className="text-[#CBD5E1] min-w-0 truncate">
+                          {formatOrdinal(row.place)}
+                          {row.player_name ? <span className="text-[#9FB3C8]"> · {row.player_name}</span> : null}
+                        </span>
+                        <span className="font-semibold text-white shrink-0">
+                          {row.amount > 0 ? formatCurrency(row.amount) : '--'}
+                          {row.pct > 0 && <span className="text-[#9FB3C8] font-normal ml-1.5">({row.pct}%)</span>}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {payoutLadder.length === 0 && cfg.payout_structure.length > 0 && (
                   <div className="space-y-1.5 pt-2 border-t border-[#445E77]/60">
                     {cfg.payout_structure.map(tier => {
                       const estPayout = prize.displayTotal > 0 ? Math.round((prize.displayTotal * tier.pct) / 100) : 0;
