@@ -74,6 +74,7 @@ const AUTH_ALWAYS_ALLOW = [
   '/commander/rewards',
   '/api/commander/public/venue-offerings',
   '/api/commander/memberships/public-rewards',
+  '/api/commander/memberships/mobile-checkout',
   '/api/commander/public/member-prefill',
   '/api/commander/public/member-pass',
   '/api/commander/public/member-pass-wallet',

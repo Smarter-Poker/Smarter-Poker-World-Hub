@@ -148,6 +148,7 @@ JOB_TIMEOUTS = {
     # through yt-dlp (up to 60s each) and then enriches every new video, so a
     # real run is minutes, not two. The reels bridge is fast but shares the
     # discipline: never kill a writer at 120s.
+    '/api/internal/commander-member-messages': 90,
     '/api/cron/video-library-scraper':  1800,
     '/api/cron/video-library-reels':    1800,  #1650s publisher +150s final checkpoint reserve
 }
@@ -608,6 +609,11 @@ ALL_CRONS = [
     # records each reminder it sends, so an overlapping or repeated run sends
     # nothing twice.
     ('/api/internal/commander-tournament-alerts',    dict(minute='*/5')),  # every five minutes
+    # Club Commander automated member retention messages (2026-12-14). Sweeps
+    # opted-in rooms hourly at :37 (clear of :00/:15/:30/:45 and the :50-:03
+    # database break window) for almost-next-tier, tier-up, and membership
+    # expiring notifications while enforcing RG suppression and opt-outs.
+    ('/api/internal/commander-member-messages',      dict(minute=37)),     # hourly at :37
     # Club Arena table-socket probe (2026-09-06, Realtime Programme phase 6).
     # A synthetic client that does what a PLAYER does: signs in, opens a real
     # WebSocket to a table that is dealing, and waits for the first SNAPSHOT.
@@ -2032,6 +2038,7 @@ CRITICAL_JOBS = {
     '/api/internal/commander-tournament-watch-live': 2,   # hourly; 2 = a tournament problem for two hours running
     '/api/internal/commander-tournament-watch-money': 1,  # daily; a closeout that does not balance pages the next morning
     '/api/internal/commander-tournament-alerts': 3,       # every five minutes; 3 = fifteen minutes in which reminders could go unsent
+    '/api/internal/commander-member-messages': 3,         # hourly; 3 = three consecutive missed retention sweeps
     '/api/internal/pnm-integrity-refresh': 2, # daily; two missed exact queue rebuilds page once
     # 2026-09-04: the video-library scraper exited 1 at 06:00 UTC on five
     # consecutive days and every run was logged "executed successfully". A
