@@ -352,7 +352,9 @@ export default function LeagueDetailPage() {
 
     return {
       league: leagueObj,
-      events: leagueData.success ? (leagueData.data?.events || []) : [],
+      events: (standingsData.success && Array.isArray(standingsData.data?.events) && standingsData.data.events.length)
+        ? standingsData.data.events
+        : (leagueData.success ? (leagueData.data?.events || []) : []),
       standings: standingsData.success ? (standingsData.data?.standings || []) : [],
       summary: summaryObj,
       secondaryAwards: standingsData.success ? (standingsData.data?.secondary_awards || null) : null,
