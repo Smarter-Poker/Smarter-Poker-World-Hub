@@ -176,3 +176,18 @@ frequency. The grade comes from the unrounded distribution. EV loss is a
 separate measurement. An action with the same EV can be rare. The offline
 `gradePioV31Action` tolerance diagnostic does not determine the player's
 score. Randomizer mode grades adherence to the assigned roll.
+
+### Additional fixed-flop consumer scope
+
+Position Power (`cash-006`) and Texture Reading (`cash-022`) use the same
+signed M1 run as C-Bet Academy. Only the two separately listed holdings for
+each of the 35 exact artifact IDs and checksums in `lessonSources` are
+eligible, one per game in that order. All 70 are distinct from the other
+lessons on their respective boards. This read-only use adds no input,
+solution, holdout, model, or previous approval changes.
+
+Position Power covers acting last after a blind checks. Compare a check-back
+with a called bet using the exact chip amounts. Texture Reading describes
+the visible suits and pairing of each flop. Neither exercise supplies a turn
+strategy or explains solver frequencies by inferring a cause. Keep both
+behind their own game-specific question reviews and installation checks.
