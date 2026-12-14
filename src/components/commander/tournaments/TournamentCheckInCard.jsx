@@ -1,0 +1,194 @@
+/**
+ * "Your Check-In Code" card for the player tournament pages (2026-12-14,
+ * Club Commander Phase 6: pre-registration QR + player alerts).
+ *
+ * Shows the player's check-in QR for one tournament and a "Remind Me Before
+ * It Starts" switch. Both come from Commander through the hub proxy
+ * (pages/api/commander/tournaments/[[...path]].js):
+ *   GET /api/commander/tournaments/:id/my-checkin
+ *     -> { success, data: { entry_id, status, paid, code, alerts: { on, channels: { push, sms, email } } } }
+ *   PUT /api/commander/tournaments/:id/my-checkin  { alerts: true|false }  -> same shape
+ *
+ * The card never blocks the register / unregister flow: a player with no live
+ * entry (404) or no session (401) sees nothing, and any other failure is a
+ * small line with a Try Again button. `refreshKey` (the entry id) makes the
+ * card reload after the player registers or cancels.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { QrCode, Bell, Loader2 } from 'lucide-react';
+import { getFreshAccessToken } from '../../../lib/authUtils';
+
+const CHANNEL_LABELS = [['push', 'App'], ['sms', 'Text'], ['email', 'Email']];
+
+export function describeChannels(channels) {
+  const names = CHANNEL_LABELS.filter(([key]) => channels?.[key]).map(([, label]) => label);
+  if (names.length === 0) return null;
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(', ')} And ${names[names.length - 1]}`;
+}
+
+export default function TournamentCheckInCard({ tournamentId, refreshKey, className = '' }) {
+  // state: 'loading' | 'ready' | 'hidden' | 'error'
+  const [state, setState] = useState('loading');
+  const [checkin, setCheckin] = useState(null);
+  const [qrUrl, setQrUrl] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!tournamentId) return;
+    setState('loading');
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) { if (alive.current) setState('hidden'); return; }
+      const res = await fetch(`/api/commander/tournaments/${encodeURIComponent(tournamentId)}/my-checkin`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!alive.current) return;
+      if (res.status === 404 || res.status === 401 || res.status === 403) { setState('hidden'); return; }
+      const json = await res.json().catch(() => null);
+      if (!alive.current) return;
+      if (!res.ok || !json?.success || !json.data?.code) { setState('error'); return; }
+      setCheckin(json.data);
+      setState('ready');
+    } catch (_err) {
+      if (alive.current) setState('error');
+    }
+  }, [tournamentId]);
+
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  // Render the opaque code as a real QR image (same qrcode package as the
+  // player card). Dark on light so the cage scanner reads it reliably.
+  const code = checkin?.code || null;
+  useEffect(() => {
+    if (!code) { setQrUrl(null); return; }
+    let cancelled = false;
+    import('qrcode')
+      .then((QRCode) => (QRCode.default || QRCode).toDataURL(code, { width: 220, margin: 1, errorCorrectionLevel: 'M' }))
+      .then((url) => { if (!cancelled) setQrUrl(url); })
+      .catch((err) => {
+        console.warn('[checkin-card] QR render failed:', err?.message || err);
+        if (!cancelled) setQrUrl(null);
+      });
+    return () => { cancelled = true; };
+  }, [code]);
+
+  async function toggleAlerts() {
+    if (!checkin || saving) return;
+    const next = !checkin.alerts?.on;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) throw new Error('signed out');
+      const res = await fetch(`/api/commander/tournaments/${encodeURIComponent(tournamentId)}/my-checkin`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ alerts: next }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json.data) throw new Error(`Request failed (${res.status})`);
+      if (alive.current) setCheckin(json.data);
+    } catch (_err) {
+      if (alive.current) setSaveError('Could Not Save Your Reminder Setting. Please Try Again.');
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  }
+
+  if (state === 'hidden') return null;
+
+  if (state === 'loading' && !checkin) {
+    return (
+      <div className={className}>
+        <div className="flex items-center justify-center py-4">
+          <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" aria-label="Loading Your Check-In Code" />
+        </div>
+      </div>
+    );
+  }
+
+  if (state === 'error' && !checkin) {
+    return (
+      <div className={className}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-[#BDD0E2]">Your Check-In Code Could Not Load Right Now</p>
+          <button type="button" onClick={load} className="cmd-btn cmd-btn-secondary px-3 h-9 text-xs shrink-0">
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const alertsOn = Boolean(checkin?.alerts?.on);
+  const channelText = describeChannels(checkin?.alerts?.channels);
+
+  return (
+    <div className={className}>
+      <h3 className="font-semibold text-white mb-1 flex items-center gap-2">
+        <QrCode className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+        Your Check-In Code
+      </h3>
+      <p className="text-sm text-[#BDD0E2] mb-4">
+        {checkin?.paid
+          ? 'Show This At The Cage If Asked'
+          : 'Show This At The Cage To Pay Your Buy-In And Get Seated'}
+      </p>
+      <div className="flex justify-center mb-4">
+        {qrUrl ? (
+          <img
+            src={qrUrl}
+            alt="Your Check-In QR Code"
+            width={220}
+            height={220}
+            className="rounded-lg bg-white p-2"
+          />
+        ) : (
+          <div className="w-[220px] h-[220px] rounded-lg bg-[#0D192E] flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-[#22D3EE]" aria-hidden="true" />
+          </div>
+        )}
+      </div>
+
+      <div className="pt-4 border-t border-[#445E77]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Bell className="w-4 h-4 text-[#86DAFF] shrink-0" aria-hidden="true" />
+            <span id={`checkin-remind-${tournamentId}`} className="text-sm font-medium text-white">
+              Remind Me Before It Starts
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={alertsOn}
+            aria-labelledby={`checkin-remind-${tournamentId}`}
+            onClick={toggleAlerts}
+            disabled={saving}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${alertsOn ? 'bg-[#0C55C0]' : 'bg-[#445E77]'}`}
+          >
+            <span
+              className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${alertsOn ? 'translate-x-6' : 'translate-x-1'}`}
+            />
+          </button>
+        </div>
+        <p className="text-xs text-[#93A9C0] mt-2">
+          {!alertsOn
+            ? 'Reminders Are Off For This Tournament'
+            : channelText
+              ? `We Will Notify You By ${channelText}`
+              : 'Reminders Are On, But No Way To Reach You Is Set Up Yet'}
+        </p>
+        {saveError && <p className="text-xs text-[#EF4444] mt-2">{saveError}</p>}
+      </div>
+    </div>
+  );
+}
