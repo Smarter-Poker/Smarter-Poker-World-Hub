@@ -236,7 +236,7 @@ test('the race bar counts answered questions only and never a correct count', as
     assert.equal(buildRaceBarModel({ session, pulse: { answered: 99, questionCount: 10 } }).lanes[1].pct, 100);
     const sections = read('src/components/trivia/tournaments/TournamentSections.jsx');
     assert.match(sections, /<TournamentRaceBar session=\{session\} pulse=\{opponentPulse\} \/>/);
-    assert.match(sections, /data-final-seconds=\{Number\.isFinite\(secondsLeft\) && secondsLeft <= 5 && selected === null \? 'true' : undefined\}/);
+    assert.match(sections, /data-final-seconds=\{!race\.reading && Number\.isFinite\(secondsLeft\) && secondsLeft <= 5 && selected === null \? 'true' : undefined\}/);
 });
 
 test('the round-start splash only draws the server countdown and never holds a request', async () => {

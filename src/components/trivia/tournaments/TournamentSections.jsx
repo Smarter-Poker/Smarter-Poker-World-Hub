@@ -1147,7 +1147,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
         <section
             className="tt-play"
             aria-labelledby="tt-question-title"
-            data-final-seconds={Number.isFinite(secondsLeft) && secondsLeft <= 5 && selected === null ? 'true' : undefined}
+            data-final-seconds={!race.reading && Number.isFinite(secondsLeft) && secondsLeft <= 5 && selected === null ? 'true' : undefined}
         >
             <div className="trivia-play-topbar">
                 <div className="trivia-play-topbar__row">
@@ -1155,7 +1155,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         Question {exactDiamonds(question?.position)} Of {exactDiamonds(progress.total)}
                     </span>
                     <div className="trivia-play-topbar__badges">
-                        <ShotClockRing secondsLeft={secondsLeft} totalSeconds={shotClockSeconds} />
+                        {!race.reading && <ShotClockRing secondsLeft={secondsLeft} totalSeconds={shotClockSeconds} />}
                     </div>
                 </div>
                 {progress.total > 0 ? (
@@ -1177,7 +1177,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                 </div>
             ) : null}
             {error ? <TournamentStateBanner title="Answer Not Recorded" message={error} tone="red" role="alert" action={{ label: 'Retry From Server', onClick: onRetry }} /> : null}
-            <QuestionShow race={race} remaining={secondsLeft} index={activeIndex} total={progress.total} />
+            <QuestionShow race={{ ...race, seconds: shotClockSeconds }} remaining={secondsLeft} index={activeIndex} total={progress.total} />
             <h2
                 id="tt-question-title"
                 className="tt-question"
