@@ -573,6 +573,7 @@ export default async function handler(req, res) {
                 .from('trivia_user_study_srs')
                 .select('question_id, box, due_at, correct_streak, total_reviews, total_misses, bookmarked, last_reviewed_at')
                 .eq('user_id', userId)
+                // in-list: bounded by MAX_SEED_MISSES (100) before existing-ID filtering.
                 .in('question_id', validIds);
 
             if (readErr) {
@@ -704,6 +705,7 @@ export default async function handler(req, res) {
                 .from('trivia_user_study_srs')
                 .select('question_id, box, due_at, correct_streak, total_reviews, total_misses, bookmarked, last_reviewed_at, updated_at')
                 .eq('user_id', userId)
+                // in-list: bounded by MAX_MERGE_LOCAL (100) before deduplication/filtering.
                 .in('question_id', validIds);
 
             if (readErr) {

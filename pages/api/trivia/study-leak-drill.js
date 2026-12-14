@@ -299,6 +299,7 @@ export default async function handler(req, res) {
                     let q = sb
                         .from(ELIGIBLE_SERVING_SOURCE)
                         .select('id, category')
+                        // in-list: bounded by the 40-card SRS candidate cap above.
                         .in('id', srsIds);
                     if (categoryOverride) q = q.eq('category', categoryOverride);
                     return q.limit(targetCount);
@@ -307,6 +308,7 @@ export default async function handler(req, res) {
             sb
                 .from(ELIGIBLE_SERVING_SOURCE)
                 .select('id, category')
+                // in-list: bounded to one override or at most two weakest/fallback categories.
                 .in('category', targetCategories)
                 .limit(180),
         ]);
@@ -380,6 +382,7 @@ export default async function handler(req, res) {
         const { data: fullRows, error: hydrateErr } = await sb
             .from('trivia_questions')
             .select('id, question, options, correct_index, explanation, category, difficulty, subcategory, audit_verified')
+            // in-list: bounded by targetCount <= MAX_DRILL_COUNT (15) in every fill loop.
             .in('id', selectedIds)
             .eq('audit_verified', true);
 

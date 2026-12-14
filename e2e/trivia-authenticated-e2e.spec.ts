@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
- * Wave H Authenticated & Conversion Funnel E2E Verification Suite for Smarter.Poker Trivia.
+ * Trivia Waves H-K conversion, offline, distribution and authenticated checks.
  *
  * Covers:
  *  1. Guest SEO quiz completion -> sessionStorage Guest Handoff -> Lobby carry-over banner
@@ -12,20 +12,42 @@ import { test, expect } from '@playwright/test';
  *     otherwise verifies unauthenticated fail-closed API guards).
  */
 
-test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => {
-  test('guest SEO quiz persists handoff into /hub/trivia lobby and PLO quiz works end-to-end', async ({ page }) => {
+async function installLocalPublicReadFixtures(page: Page, baseURL?: string) {
+  if (!baseURL || !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(baseURL).hostname)) return;
+  // These are explicit empty public-read/third-party boundaries for the local
+  // production build. Quiz content, Save All, storage, grading, modal behavior,
+  // embeds and local API authorization all run their real application code.
+  // The credential-backed test deliberately does not install these fixtures.
+  const headers = { 'access-control-allow-origin': '*' };
+  for (const table of ['trivia_scores', 'trivia_streaks']) {
+    await page.route(`**/rest/v1/${table}?*`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [], headers }) : route.fallback());
+  }
+  await page.route('**/api/trivia/daily-leaderboard?*', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { entries: [], totalFinishers: 0, viewer: null } }) : route.fallback());
+  await page.route('**/auth/v1/health', route => route.fulfill({ json: { name: 'Local Auth Health Fixture' }, headers }));
+  await page.route('https://connect.facebook.net/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  // The global shell warms destinations outside this scoped Trivia build.
+  // A real navigation to them is never intercepted or represented as tested.
+  await page.route('**/hub/club-arena', route => route.request().isNavigationRequest()
+    ? route.fallback() : route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Prefetch Fixture</title>' }));
+  await page.route(/\/_next\/data\/[^/]+\/hub\.json(?:\?.*)?$/, route => route.fulfill({ json: { pageProps: {} } }));
+}
+
+test.describe('Trivia Waves H-K Conversion, Group Quiz, Overlay & Auth E2E', () => {
+  test('guest SEO quiz persists handoff into /hub/trivia lobby and PLO quiz works end-to-end', async ({ page, baseURL }) => {
+    await installLocalPublicReadFixtures(page, baseURL);
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     const ploResp = await page.goto('/hub/trivia/quiz/pot-limit-omaha-wraps-and-outs', { waitUntil: 'domcontentloaded' });
     expect(ploResp?.status()).toBe(200);
 
-    // Answer all 5 questions in the PLO quiz
+    // Every answer must be exercised; a missing selector must fail this journey.
     for (let i = 1; i <= 5; i++) {
       const opt = page.locator(`[data-quiz-option$="-q${i}-0"]`).first();
-      if (await opt.count()) {
-        await opt.click();
-      }
+      await expect(opt).toBeVisible();
+      await opt.click();
     }
 
     const handoffStored = await page.evaluate(() => {
@@ -53,22 +75,38 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     expect(pageErrors).toEqual([]);
   });
 
-  test('group mini-quiz builder renders cleanly and OBS live overlay works in 16:9 and 9:16', async ({ page }) => {
+  test('group mini-quiz builder renders cleanly and OBS live overlay works in 16:9 and 9:16', async ({ page, baseURL }) => {
+    await installLocalPublicReadFixtures(page, baseURL);
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     const groupResp = await page.goto('/hub/trivia/group-quiz', { waitUntil: 'domcontentloaded' });
     expect(groupResp?.status()).toBe(200);
+    await expect(page.locator('[data-group-quiz-share-url="true"]')).toContainText('/hub/trivia/group-quiz?');
+    await page.locator('[data-group-quiz-play="true"]').click();
+    const player = page.locator('[data-group-quiz-player="true"]');
+    for (let i = 1; i <= 5; i++) {
+      await expect(player).toContainText(`Question ${i} Of 5`);
+      await page.keyboard.press('1');
+      await expect(player.getByRole('region', { name: 'Answer Explanation' })).toBeVisible();
+      await player.getByRole('button', {
+        name: i === 5 ? 'View Score Breakdown' : 'Next Question', exact: true,
+      }).click();
+    }
+    await expect(page.locator('[data-group-quiz-results="true"]')).toContainText('Of 5 Correct');
 
     const overlay169 = await page.goto('/embed/trivia-live/00000000-0000-4000-8000-000000000000?aspect=16:9&theme=transparent', {
       waitUntil: 'domcontentloaded',
     });
     expect(overlay169?.status()).toBe(200);
+    await expect(page.locator('[data-trivia-live-embed]')).toBeVisible();
 
     const overlay916 = await page.goto('/embed/trivia-live/00000000-0000-4000-8000-000000000000?aspect=9:16&theme=dark', {
       waitUntil: 'domcontentloaded',
     });
     expect(overlay916?.status()).toBe(200);
+    await expect(page.locator('[data-trivia-live-embed]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
     expect(pageErrors).toEqual([]);
   });
 
@@ -90,8 +128,17 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     const unauthStudySrs = await request.get('/api/trivia/study-srs');
     expect(unauthStudySrs.status()).toBe(401);
 
-    const unauthStudyLeak = await request.get('/api/trivia/study-leak-drill');
+    const badStudyLeakMethod = await request.get('/api/trivia/study-leak-drill');
+    expect(badStudyLeakMethod.status()).toBe(405);
+    const unauthStudyLeak = await request.post('/api/trivia/study-leak-drill', { data: {} });
     expect(unauthStudyLeak.status()).toBe(401);
+
+    const unauthCoachDeck = await request.post('/api/trivia/coach-decks', { data: { action: 'create' } });
+    expect(unauthCoachDeck.status()).toBe(401);
+    const unauthWeeklyQuests = await request.get('/api/trivia/weekly-quests');
+    expect(unauthWeeklyQuests.status()).toBe(401);
+    const unauthEditor = await request.post('/api/admin/trivia-question-edit', { data: {} });
+    expect(unauthEditor.status()).toBe(401);
 
     const badAiMethod = await request.post('/api/ai/trivia', { data: {} });
     expect(badAiMethod.status()).toBe(405);
@@ -129,7 +176,8 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     expect(pageErrors).toEqual([]);
   });
 
-  test('offline quiz runner saves decks locally, runs completely offline, and grades answers', async ({ page, context }) => {
+  test('offline quiz runner saves decks locally, runs completely offline, and grades answers', async ({ page, context, baseURL }) => {
+    await installLocalPublicReadFixtures(page, baseURL);
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -138,34 +186,19 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     await expect(page.locator('[data-offline-ready-badge="true"]')).toBeVisible();
 
     const saveAllBtn = page.locator('[data-save-all-offline-btn="true"]');
-    if (await saveAllBtn.isEnabled()) {
-      await saveAllBtn.click();
-    }
-
-    // Wait for offline deck badges to hydrate; fallback-seed localStorage if dynamic import lags in headless mode
-    const playOfflineBtn = page.locator('[data-play-offline-quiz-btn]').first();
-    const becameVisible = await playOfflineBtn.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
-    if (!becameVisible) {
-      await page.evaluate(() => {
-        const deck = {
-          slug: 'icm-bubble-basics',
-          title: 'ICM Bubble Poker Quiz',
-          heading: 'ICM Bubble Poker Quiz',
-          questions: [
-            { id: 'icm-q1', question: 'Test Q1', options: ['A', 'B', 'C', 'D'], correctIndex: 0, explanation: 'Exp 1' },
-            { id: 'icm-q2', question: 'Test Q2', options: ['A', 'B', 'C', 'D'], correctIndex: 1, explanation: 'Exp 2' },
-            { id: 'icm-q3', question: 'Test Q3', options: ['A', 'B', 'C', 'D'], correctIndex: 2, explanation: 'Exp 3' },
-            { id: 'icm-q4', question: 'Test Q4', options: ['A', 'B', 'C', 'D'], correctIndex: 3, explanation: 'Exp 4' },
-            { id: 'icm-q5', question: 'Test Q5', options: ['A', 'B', 'C', 'D'], correctIndex: 0, explanation: 'Exp 5' },
-          ],
-          cachedAt: Date.now(),
-        };
-        window.localStorage.setItem('sp-trivia-offline-quiz:icm-bubble-basics', JSON.stringify(deck));
-        window.localStorage.setItem('sp-trivia-offline-quiz-index-v1', JSON.stringify(['icm-bubble-basics']));
-      });
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(playOfflineBtn).toBeVisible();
-    }
+    await expect(saveAllBtn).toBeEnabled();
+    await saveAllBtn.click();
+    // Only the application's Save All action may populate the deck. A broken
+    // import or persistence path must fail, never be concealed by fixture data.
+    const playOfflineBtn = page.locator('[data-play-offline-quiz-btn="icm-bubble-basics"]');
+    await expect(playOfflineBtn).toBeVisible();
+    await expect(saveAllBtn).toHaveText(/All \d+ Saved Offline/, { timeout: 15000 });
+    const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem('sp-trivia-offline-quizzes-v1') || '{}'));
+    const questions = saved['icm-bubble-basics'].questions;
+    expect(questions).toHaveLength(5);
+    // Reload while online to prove the app can read its persisted real deck.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(playOfflineBtn).toBeVisible();
 
     try {
       await context.setOffline(true);
@@ -174,9 +207,14 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
       const modal = page.locator('[data-offline-quiz-runner-modal="true"]');
       await expect(modal).toBeVisible();
 
-      const firstOption = modal.locator('ol li button').first();
-      await firstOption.click();
-      await expect(modal.locator('[role="status"]').first()).toBeVisible();
+      for (let i = 0; i < questions.length; i++) {
+        await modal.locator('ol > li').nth(i).getByRole('button').nth(questions[i].correctIndex).click();
+      }
+      await expect(modal).toContainText('Answered: 5 / 5');
+      await expect(modal).toContainText('Score: 5 / 5');
+      await expect(modal.getByRole('status').last()).toContainText('Offline Quiz Complete: 5 Of 5 Correct');
+      const handoff = await page.evaluate(() => JSON.parse(window.sessionStorage.getItem('sp-trivia-guest-quiz-handoff-v1') || 'null'));
+      expect(handoff).toMatchObject({ topicSlug: 'icm-bubble-basics', score: 5, total: 5, source: 'offline_quiz' });
     } finally {
       await context.setOffline(false);
     }
@@ -184,7 +222,8 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     expect(pageErrors).toEqual([]);
   });
 
-  test('embed builder, oEmbed API, compact OBS overlay, and ES/PT localized hubs work cleanly', async ({ page, request }) => {
+  test('embed builder, oEmbed API, compact OBS overlay, and ES/PT localized hubs work cleanly', async ({ page, request, baseURL }) => {
+    await installLocalPublicReadFixtures(page, baseURL);
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -224,39 +263,37 @@ test.describe('Trivia Wave H Conversion, Group Quiz, Overlay & Auth E2E', () => 
     expect(pageErrors).toEqual([]);
   });
 
-  test('keyboard accessibility smoke: Escape closes modals and 1-4 / Tab focus work without errors', async ({ page }) => {
+  test('keyboard accessibility: Escape closes the offline runner and Tab/Enter answers a public quiz', async ({ page, baseURL }) => {
+    await installLocalPublicReadFixtures(page, baseURL);
     const pageErrors: string[] = [];
     const consoleErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
+      if (msg.type() === 'error') consoleErrors.push(`${msg.text()} (${msg.location().url})`);
     });
 
     const resp = await page.goto('/hub/trivia/quiz', { waitUntil: 'domcontentloaded' });
     expect(resp?.status()).toBe(200);
 
     const saveAllBtn = page.locator('[data-save-all-offline-btn="true"]');
-    if (await saveAllBtn.isEnabled()) {
-      await saveAllBtn.click();
-    }
+    await expect(saveAllBtn).toBeEnabled();
+    await saveAllBtn.click();
     const playOfflineBtn = page.locator('[data-play-offline-quiz-btn]').first();
-    if (await playOfflineBtn.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false)) {
-      await playOfflineBtn.click();
-      await expect(page.locator('[data-offline-quiz-runner-modal="true"]')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.locator('[data-offline-quiz-runner-modal="true"]')).toHaveCount(0);
-    }
+    await expect(playOfflineBtn).toBeVisible();
+    await expect(saveAllBtn).toHaveText(/All \d+ Saved Offline/, { timeout: 15000 });
+    await playOfflineBtn.click();
+    await expect(page.locator('[data-offline-quiz-runner-modal="true"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-offline-quiz-runner-modal="true"]')).toHaveCount(0);
 
     const topicResp = await page.goto('/hub/trivia/quiz/icm-bubble-basics', { waitUntil: 'domcontentloaded' });
     expect(topicResp?.status()).toBe(200);
+    const firstAnswer = page.locator('[data-quiz-option="icm-q1-0"]');
+    await firstAnswer.focus();
     await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    const focusedTag = await page.evaluate(() => document.activeElement?.tagName || '');
-    expect(focusedTag.length).toBeGreaterThan(0);
-
-    for (const key of ['1', '2', '3', '4']) {
-      await page.keyboard.press(key);
-    }
+    await expect(page.locator('[data-quiz-option="icm-q1-1"]')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-quiz-explanation="icm-q1"]')).toBeVisible();
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

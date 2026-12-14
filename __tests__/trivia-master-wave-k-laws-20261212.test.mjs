@@ -2,10 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+
+const { load: loadYaml } = createRequire(import.meta.url)('js-yaml');
 
 import { buildDistractorCoachingNotes, DISTRACTOR_COACHING_TITLE } from '../src/lib/trivia/distractorCoaching.mjs';
 import { parsePokerMiniTable } from '../src/lib/trivia/pokerMiniTableParser.mjs';
-import { resolveSpotLevelTrainingLink } from '../src/lib/trivia/trainingSpotMap.mjs';
+import { resolveSpotLevelTrainingLink, TRIVIA_STUDY_CATEGORIES, getTrainingSpotForCategory } from '../src/lib/trivia/trainingSpotMap.mjs';
+import { isValidTriviaUuid } from '../src/lib/trivia/socialGrowthHelpers.mjs';
+import { ELIGIBLE_SERVING_SOURCE } from '../src/lib/trivia/phase3Engine.mjs';
+import * as spacedRepetition from '../src/lib/trivia/spacedRepetition.mjs';
 import {
   TRIVIA_SYNC_CHANNEL_NAME,
   TRIVIA_SYNC_STORAGE_KEY,
@@ -26,6 +33,133 @@ const ROOT = process.cwd();
 function read(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
+
+// Exercise the real route validation and query construction without credentials
+// or writes. Query builders deliberately expose only then(), as PostgREST does.
+function loadBoundedQueryRoute(route, db) {
+  const injected = {
+    crypto, isValidTriviaUuid, ELIGIBLE_SERVING_SOURCE,
+    TRIVIA_STUDY_CATEGORIES, getTrainingSpotForCategory, ...spacedRepetition,
+    process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://trivia-boundary.test' } },
+    applyRateLimit: () => true, LIMITS: { read: {}, write: {} },
+    reportApiError: () => {}, createClient: () => db,
+    serviceRoleKeyOrNull: () => 'local-test-placeholder', SERVICE_ROLE_KEY_MISSING: 'missing',
+    getServerUserWithFallback: async () => ({ user: { id: '10000000-0000-4000-8000-000000000001' } }),
+  };
+  const source = read(`pages/api/trivia/${route}.js`)
+    .replace(/^import\s+[\s\S]*?;\s*$/gm, '')
+    .replace('export default async function handler', 'async function handler');
+  return new Function(...Object.keys(injected), `${source}\nreturn handler;`)(...Object.values(injected));
+}
+
+function boundedQueryDb(resolve) {
+  const calls = [];
+  return {
+    calls,
+    from(table) {
+      const query = { table, limit: Infinity };
+      calls.push(query);
+      const builder = {
+        select() { return builder; }, eq() { return builder; }, order() { return builder; },
+        limit(count) { query.limit = count; return builder; },
+        in(column, ids) { query.column = column; query.ids = [...ids]; return builder; },
+        maybeSingle() { return Promise.resolve(resolve(query)); },
+        then(onFulfilled, onRejected) { return Promise.resolve(resolve(query)).then(onFulfilled, onRejected); },
+      };
+      return builder;
+    },
+  };
+}
+
+async function runBoundedQueryRoute(route, db, request) {
+  const response = {
+    statusCode: 200, body: null,
+    setHeader() {}, status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await loadBoundedQueryRoute(route, db)({ method: 'POST', query: {}, ...request }, response);
+  return response;
+}
+
+const boundaryIds = Array.from({ length: 500 }, (_, i) => `20000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+const boundaryFailure = { data: null, error: { code: 'BOUNDARY_TEST', message: 'Stop before writes' } };
+
+test('Trivia bounded IN exemptions retain the 25-question Coach Deck schema and request limits', async () => {
+  assert.match(read('supabase/migrations/20261212180403_trivia_wave_k_tables_rollup_and_indexes.sql'),
+    /question_ids uuid\[\] NOT NULL CHECK \(coalesce\(array_length\(question_ids, 1\), 0\) BETWEEN 3 AND 25\)/);
+  const deck = { id: boundaryIds[0], slug: 'boundary-deck', question_ids: boundaryIds.slice(0, 25), is_public: true };
+  const db = boundedQueryDb(({ table }) => table === 'trivia_coach_decks'
+    ? { data: deck, error: null }
+    : table === 'trivia_coach_deck_attempts' ? { data: [], error: null } : boundaryFailure);
+  let res = await runBoundedQueryRoute('coach-decks', db, {
+    body: { action: 'create', title: 'Boundary Deck', questionIds: boundaryIds.slice(0, 26) },
+  });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.error, 'invalid_question_count');
+  assert.equal(db.calls.length, 0, 'oversized decks stop before a database query');
+  for (const request of [
+    { body: { action: 'create', title: 'Boundary Deck', questionIds: deck.question_ids } },
+    { method: 'GET', query: { slug: deck.slug } },
+    { body: { action: 'submit', slug: deck.slug, answers: deck.question_ids.map(questionId => ({ questionId, selectedIndex: 0 })) } },
+  ]) {
+    res = await runBoundedQueryRoute('coach-decks', db, request);
+    assert.equal(res.statusCode, 503, 'the real route reaches the bounded read and preserves its error');
+  }
+  assert.deepEqual(db.calls.filter(q => q.ids).map(q => q.ids.length), [25, 25, 25]);
+  for (const request of [
+    { method: 'GET', query: { slug: deck.slug } },
+    { body: { action: 'submit', slug: deck.slug, answers: [{ questionId: boundaryIds[0], selectedIndex: 0 }] } },
+  ]) {
+    const invalidStoredDeckDb = boundedQueryDb(({ table }) => table === 'trivia_coach_decks'
+      ? { data: { ...deck, question_ids: boundaryIds.slice(0, 26) }, error: null }
+      : boundaryFailure);
+    const rejected = await runBoundedQueryRoute('coach-decks', invalidStoredDeckDb, request);
+    assert.equal(rejected.statusCode, 409);
+    assert.equal(rejected.body.error, 'invalid_question_count');
+    assert.deepEqual(invalidStoredDeckDb.calls.map(q => q.table), ['trivia_coach_decks'],
+      'oversized stored decks stop before question reads, grades or writes');
+  }
+});
+
+test('Trivia SRS fallback queries cap seeded misses and local merges at 100 IDs', async () => {
+  for (const action of ['seed_misses', 'merge_local']) {
+    const db = boundedQueryDb(query => query.table === 'trivia_questions'
+      ? { data: query.ids.map(id => ({ id })), error: null } : boundaryFailure);
+    const body = action === 'seed_misses'
+      ? { action, questionIds: boundaryIds }
+      : { action, entries: boundaryIds.slice(0, 100).map(questionId => ({ questionId })) };
+    const res = await runBoundedQueryRoute('study-srs', db, { body });
+    assert.equal(res.statusCode, 500);
+    assert.equal(res.body.error, action === 'seed_misses' ? 'study_srs_seed_failed' : 'study_srs_merge_failed');
+    assert.deepEqual(db.calls.filter(q => q.ids).map(q => q.ids.length), [50, 50, 100]);
+  }
+  const db = boundedQueryDb(() => boundaryFailure);
+  const res = await runBoundedQueryRoute('study-srs', db, {
+    body: { action: 'merge_local', entries: boundaryIds.slice(0, 101).map(questionId => ({ questionId })) },
+  });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.error, 'merge_limit_exceeded');
+  assert.equal(db.calls.length, 0);
+});
+
+test('Trivia leak drill fallback keeps 500 due cards and an oversized count within 40/2/15 query bounds', async () => {
+  const db = boundedQueryDb(query => {
+    if (query.table === 'trivia_user_study_srs') {
+      return { data: boundaryIds.map(question_id => ({ question_id, box: 1 })), error: null };
+    }
+    if (query.table === 'trivia_category_mastery') {
+      return { data: TRIVIA_STUDY_CATEGORIES.map(category => ({ category, total_answered: 20, correct_count: 1 })), error: null };
+    }
+    if (query.table === ELIGIBLE_SERVING_SOURCE) {
+      return { data: boundaryIds.slice(0, query.limit).map(id => ({ id, category: TRIVIA_STUDY_CATEGORIES[0] })), error: null };
+    }
+    return boundaryFailure;
+  });
+  const res = await runBoundedQueryRoute('study-leak-drill', db, { body: { count: 1000 } });
+  assert.equal(res.statusCode, 500);
+  assert.equal(res.body.error, 'leak_drill_lookup_failed');
+  assert.deepEqual(db.calls.filter(q => q.ids).map(q => q.ids.length), [40, 2, 15]);
+});
 
 // ============================================================================
 // WAVE K LAW 1 — SQL Scale, O(1) Rollup, Generated-Column Safety & Uniform Service Key
@@ -411,4 +545,23 @@ test('WAVE K LAW 6: oEmbed 1.0, Interactive Embed Builder, ES/PT localized SEO h
   assert.match(e2eSpec, /\/hub\/trivia\/embeds/);
   assert.match(e2eSpec, /\/es\/poker-trivia/);
   assert.match(e2eSpec, /\/pt\/poker-trivia/);
+});
+
+test('WAVE K browser journeys are selected and enforced by the required production-browser gate', () => {
+  const config = read('playwright.config.ts');
+  assert.match(config, /name: 'trivia-conversion',[\s\S]*?testMatch: \/trivia-authenticated-e2e\\\.spec\\\.ts\$\//);
+  const workflow = loadYaml(read('.github/workflows/global-footer-e2e.yml'));
+  const owningJob = workflow.jobs['required-browser-gates'];
+  assert.ok(owningJob, 'the browser file must be invoked by an actual job');
+  const step = owningJob.steps.find((step) => step.run?.includes('e2e/trivia-authenticated-e2e.spec.ts'));
+  assert.ok(step, 'the required browser gate must run the conversion journey');
+  assert.match(step.run, /--project=trivia-conversion/);
+  assert.equal(step['continue-on-error'], undefined, 'browser failure must fail the job');
+  assert.equal(owningJob['continue-on-error'], undefined, 'owning job must not suppress browser failure');
+  assert.match(step.if, /production_server_ready\.outcome == 'success'/);
+  assert.doesNotMatch(step.if, /secrets\.|E2E_TRIVIA_/, 'public journeys must run without credentials');
+  const e2eSpec = read('e2e/trivia-authenticated-e2e.spec.ts');
+  assert.doesNotMatch(e2eSpec, /fallback-seed|Test Q[1-5]|sp-trivia-offline-quiz-index-v1/,
+    'offline persistence must be exercised through the app, not a synthetic fallback');
+  assert.match(e2eSpec, /Offline Quiz Complete: 5 Of 5 Correct/);
 });
