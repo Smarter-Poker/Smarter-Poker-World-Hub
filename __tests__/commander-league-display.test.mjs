@@ -220,7 +220,7 @@ test('resolveRankDelta, findCutLineIndex, normalizeSecondaryAward, and formattin
   assert.equal(safeText({ nested: true }, 'Fallback'), 'Fallback');
 });
 
-test('league player pages never iterate raw scoring_system JSONB and wire public-standings with 404 fallback', () => {
+test('league player pages never iterate raw scoring_system JSONB and read only public-standings', () => {
   const listSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/commander/leagues/index.js'), 'utf8');
   const detailSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/commander/leagues/[id].js'), 'utf8');
 
@@ -228,8 +228,9 @@ test('league player pages never iterate raw scoring_system JSONB and wire public
   assert.match(detailSrc, /commanderLeagueDisplay/);
   assert.doesNotMatch(detailSrc, /Object\.entries\(\s*league\.scoring_system/);
   assert.match(detailSrc, /\/api\/commander\/leagues\/\$\{id\}\/public-standings/);
-  assert.match(detailSrc, /standingsRes\.status === 404/);
-  assert.match(detailSrc, /\/api\/commander\/leagues\/\$\{id\}\/standings/);
+  // /leagues/[id]/standings is staff-only: a player page never calls it, not even as a fallback.
+  assert.doesNotMatch(detailSrc, /\/api\/commander\/leagues\/\$\{id\}\/standings/);
+  assert.match(detailSrc, /classifyLeagueStatus\(standingsRes\.status\)/);
 });
 
 test('normalizeMySeason tolerates missing and partial payloads', () => {
