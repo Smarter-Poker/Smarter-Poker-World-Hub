@@ -72,6 +72,9 @@ async function playNightly(page, crashes) {
     const deadline = Date.now() + 25 * 60_000;
     let answered = 0;
     const tapped = new Set();
+    const timings = [];
+    report.timings = timings;
+    let sample;
     let lastState = '';
     while (Date.now() < deadline) {
         // The play stage unmounts My Run. A locator waiting for that
@@ -89,6 +92,29 @@ async function playNightly(page, crashes) {
             // question's whole 20-second clock (2026-12-06: 5 taps, 5 expiries).
             const counter = page.locator('.trivia-play-topbar__count').first();
             const before = await counter.textContent().catch(() => '');
+            const clock = await page.evaluate(() => {
+                const show = document.querySelector('section.tt-play [data-phase]');
+                const text = show?.querySelector('[role="timer"]')?.textContent || '';
+                return { phase: show?.dataset.phase, seconds: /^\d+$/.test(text) ? Number(text) : null };
+            });
+            if (!sample || sample.question !== before) {
+                sample = { question: before, observedRead: false, first: null, next: null };
+                timings.push(sample);
+            }
+            if (clock.phase === 'read') {
+                sample.observedRead = true;
+                assert.equal(clock.seconds, null, 'Countdown during narration');
+            }
+            if (clock.phase !== 'race' || clock.seconds === null) {
+                await sleep(100);
+                continue;
+            }
+            sample.first ??= clock.seconds;
+            if (sample.first === clock.seconds && clock.seconds > 2) {
+                await sleep(100);
+                continue;
+            }
+            sample.next = clock.seconds;
             assert(before && !tapped.has(before), 'Expected a distinct question before tapping');
             tapped.add(before);
             await option.click();
@@ -103,6 +129,8 @@ async function playNightly(page, crashes) {
     }
     await shot(page, 'nightly-after-round-390');
     assert(answered >= 10, `answered ${answered} questions; Round 1 has 10`);
+    assert.equal(timings.length, 10);
+    assert(timings.every(t => t.observedRead && t.first > t.next && t.next > 0), 'Expected reading then a decreasing timer for every question');
     assert.deepEqual(crashes, []);
     pass('Round 1 opened by itself and every question was answered by tapping', { answered, finalViewState: lastState });
 }

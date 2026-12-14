@@ -142,7 +142,7 @@ export default function QuestionShow({ race, remaining, streak = 0, outcome, ind
         return () => clearInterval(interval);
     }, [key, silent, locked, reading, music, urgent, left <= 0]);
     useEffect(() => {
-        if (!key || silent || locked || reading || left <= 0 || race.external) return;
+        if (!key || silent || locked || reading || left <= 0 || (race.external && mode !== 'tournaments')) return;
         const tick = key + ':' + left;
         if (previous.current === tick) return;
         previous.current = tick;
@@ -150,7 +150,7 @@ export default function QuestionShow({ race, remaining, streak = 0, outcome, ind
             sound.clockHeartbeatTick(left);
             triggerTriviaHaptic(left <= 3 ? 'lock' : 'tap');
         } else if (left <= 15 && sound.isShotClockTicksEnabled()) sound.timerTick();
-    }, [key, left, reading, locked, silent, race.external]);
+    }, [key, left, reading, locked, silent, race.external, mode]);
     if (!key) return null;
     const fraction = Math.max(0, Math.min(1, left / seconds));
     return (
