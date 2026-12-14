@@ -115,15 +115,15 @@ an unavailable original question is never replaced with an unrelated one.
 
 ## Mechanical constraints
 
-A hand question must expose exactly four distinct choices, each matched to one recorded legal solver action and its exact label. Difficulty grouping may not change the reviewed choices or answer mapping. Nodes with only fold/call are excluded from this four-action catalog. Never invent illegal actions or zero-evidence padding.
+An authored exercise must expose four distinct choices. A hand question may expose two, three or four distinct choices if each is matched to a recorded legal solver action and its exact label. For two- and three-action nodes the complete exact policy, quality seal, complete key, and all legal actions are mandatory; a truncated, padded, fallback, or altered action set is ineligible. Difficulty grouping may not change the reviewed choices or answer mapping. Never invent illegal actions or zero-evidence padding.
 
 ### Current difficulty eligibility
 
 The existing JavaScript and PostgreSQL difficulty contracts still group some four-action questions at beginner/standard difficulty. For example, Check plus bets in three different sizing bands becomes Check plus three renamed grouped choices. The individual-review gate refuses that changed presentation, and the review CLI refuses approval when any supported difficulty changes the reviewed IDs, labels, answer, frequencies or EV evidence. A question passing only the expert presentation is not eligible for the all-difficulty review workflow.
 
-Some genuine four-action questions already preserve their exact choices at every difficulty because the existing grouping would otherwise produce fewer than four choices and both contracts fall back to the original actions. This does not admit an original two- or three-choice question; the independent review gate still requires four distinct evidence-matched actions.
+Some genuine four-action questions preserve their exact choices at every difficulty because grouping would otherwise produce fewer than four choices. Complete two- and three-action nodes likewise retain the original action set through the existing JavaScript and PostgreSQL exact-action fallback. This preserves the difficulty bound to the attempt, rather than changing it to `exact`.
 
-Broader admission requires a coordinated change to `applyDifficultyToQuestion` and PostgreSQL `fn_training_grade_delivered_policy_v1`, qualified with actual database grading, EV and RNG parity checks before dependent application publication. Preserve the difficulty bound to the attempt, served event and signed receipt. Never force a receipt to `exact`, relabel its bound difficulty, change only the JavaScript grouping, or loosen review matching to work around this restriction. This release retains the existing grading contract and withholds questions whose presentations differ.
+Admission of a sparse node still requires the existing full per-question review, source authority, complete recorded hand/accounting, reach and convergence evidence, and identical presentation at every supported difficulty. The two- and three-action contract relies on the existing exact-action fallback in `applyDifficultyToQuestion` and PostgreSQL `fn_training_grade_delivered_policy_v1`; it does not change either grader. Any future grouping behavior change requires coordinated JavaScript and PostgreSQL parity qualification. Never relabel the signed difficulty or loosen source/review matching. See the focused regression cases in `__tests__/training-question-review.test.mjs`. No legacy question is approved by the action-count change.
 
 ### Recorded hand and round constraints
 
