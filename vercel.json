@@ -2343,6 +2343,10 @@
       "destination": "/api/home-games/groups/:id/posts"
     },
     {
+      "source": "/api/commander/tournaments/:id/my-checkin",
+      "destination": "/api/commander-player-checkin/:id"
+    },
+    {
       "source": "/api/commander/:path*",
       "destination": "https://commander.smarter.poker/api/:path*"
     },
