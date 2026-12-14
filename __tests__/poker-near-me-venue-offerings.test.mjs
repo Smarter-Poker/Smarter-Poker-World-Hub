@@ -78,6 +78,9 @@ test('the club page and the venue card are wired to the feed', () => {
   assert.match(card, /data-testid="venue-card-rewards-cta"/);
   const floor = fs.readFileSync(new URL('../src/components/social/LiveClubFloorPanel.jsx', import.meta.url), 'utf8');
   assert.match(floor, /<VenueMembershipRewards venueId=\{resolvedVenueId\}/);
+  assert.match(floor, /showVenueOfferings && !compact/);
+  const social = fs.readFileSync(new URL('../pages/hub/social-pages/[pageId].js', import.meta.url), 'utf8');
+  assert.match(social, /<LiveClubFloorPanel\s+showVenueOfferings/);
   const panel = fs.readFileSync(new URL('../src/components/poker-near-me/VenueMembershipRewards.jsx', import.meta.url), 'utf8');
   assert.match(panel, /receipt\?\.scope === scope/);
   assert.match(panel, /data-testid="check-my-rewards-cta"/);

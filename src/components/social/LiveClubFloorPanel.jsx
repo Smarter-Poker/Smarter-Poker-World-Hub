@@ -53,6 +53,7 @@ export default function LiveClubFloorPanel({
   seatActionBusy = null,
   friendsHere = null,
   compact = false,
+  showVenueOfferings = false,
 }) {
   const [liveFloorOverride, setLiveFloorOverride] = useState(null);
   const [watchAlert, setWatchAlert] = useState(null); // { id, active }
@@ -2059,7 +2060,7 @@ export default function LiveClubFloorPanel({
           </div>
         </div>
       )}
-      {!compact && /^[1-9]\d{0,15}$/.test(String(resolvedVenueId ?? '')) && (
+      {showVenueOfferings && !compact && /^[1-9]\d{0,15}$/.test(String(resolvedVenueId ?? '')) && (
         <VenueMembershipRewards venueId={resolvedVenueId} />
       )}
     </div>
