@@ -69,6 +69,35 @@ export function trainingQuestionHasFourChoices(question) {
     && ids.includes(text(question.correctAnswer));
 }
 
+// Authored lessons retain four choices. A sparse exact solver node instead
+// owns its entire recorded legal action set, never a padded or truncated subset.
+export function trainingQuestionHasReviewedChoices(question) {
+  if (trainingQuestionHasFourChoices(question)) return true;
+  const options = question?.options;
+  const policy = question?.solverPolicy;
+  if (!Array.isArray(options) || ![2, 3].includes(options.length)
+    || standaloneConcept(question)
+    || question.dataQuality !== 'SOLVER_EXACT' || policy?.kind !== 'exact'
+    || policy.qualitySeal !== 'SOLVER_EXACT' || policy.fallbackReason !== null
+    || policy.validDomain?.completeKey !== true || !Array.isArray(policy.actions)
+    || policy.actions.length !== options.length
+    || policy.actions.some((action) => action?.legal !== true)) return false;
+  const ids = options.map((option) => text(option?.id));
+  const labels = options.map((option) => text(option?.text).replace(/\s+/g, ' ').toLowerCase());
+  return ids.every(Boolean) && labels.every(Boolean)
+    && new Set(ids.map((id) => id.toLowerCase())).size === options.length
+    && new Set(labels).size === options.length
+    && ids.includes(text(question.correctAnswer))
+    && options.every((option) => option.contractDistractor !== true
+      && policy.actions.some((action) => action.id === option.id && action.label === option.text));
+}
+
+function reviewedChoiceFailureReason(question) {
+  return question?.solverPolicy?.kind === 'exact' && [2, 3].includes(question?.options?.length)
+    ? 'complete_reviewed_solver_choices_required'
+    : 'four_distinct_reviewed_choices_required';
+}
+
 export function reviewedPresentationMatches(canonical, served) {
   const content = (question) => ({
     question: question?.question,
@@ -84,7 +113,7 @@ export function reviewedPresentationMatches(canonical, served) {
     actionEVs: question?.actionEVs,
     evData: question?.evData,
   });
-  return trainingQuestionHasFourChoices(served)
+  return trainingQuestionHasReviewedChoices(canonical) && trainingQuestionHasReviewedChoices(served)
     && reviewDigest(content(canonical)) === reviewDigest(content(served));
 }
 
@@ -179,7 +208,7 @@ export function reviewedHandAccounting(question) {
 }
 
 export function trainingQuestionReviewPrerequisites(question) {
-  if (!trainingQuestionHasFourChoices(question)) return result(false, 'four_distinct_reviewed_choices_required');
+  if (!trainingQuestionHasReviewedChoices(question)) return result(false, reviewedChoiceFailureReason(question));
   if (!text(question?.question) || !text(question?.explanation)) return result(false, 'prompt_or_explanation_missing');
   if (standaloneConcept(question)) {
     if (question.solverPolicy?.kind !== 'curated') return result(false, 'concept_review_evidence_mismatch');
@@ -191,10 +220,11 @@ export function trainingQuestionReviewPrerequisites(question) {
   const actions = (Array.isArray(policy?.actions) ? policy.actions : []).filter((action) => action && action.legal !== false);
   const signatures = actions.map((action) => JSON.stringify([action.family, action.size?.chips ?? null])).sort();
   const legalSignatures = (Array.isArray(policy?.key?.legalActions) ? policy.key.legalActions : []).filter(Boolean).map((action) => JSON.stringify([action.action, action.exactChips ?? null])).sort();
-  if (policy?.kind !== 'exact' || actions.length !== 4
-    || new Set(actions.map((action) => action.id)).size !== 4 || new Set(signatures).size !== 4
+  const choiceCount = question.options.length;
+  if (policy?.kind !== 'exact' || actions.length !== choiceCount
+    || new Set(actions.map((action) => action.id)).size !== choiceCount || new Set(signatures).size !== choiceCount
     || question.options.some((option) => !actions.some((action) => action.id === option.id && action.label === option.text))
-    || JSON.stringify(signatures) !== JSON.stringify(legalSignatures)) return fail('four_evidence_matched_legal_actions_required');
+    || JSON.stringify(signatures) !== JSON.stringify(legalSignatures)) return fail(choiceCount === 4 ? 'four_evidence_matched_legal_actions_required' : 'complete_evidence_matched_legal_actions_required');
   const accounting = reviewedHandAccounting(question);
   if (!accounting.eligible) return accounting;
   const icmClaim = claimsIcmUtility(question);
@@ -207,7 +237,7 @@ export function trainingQuestionReviewPrerequisites(question) {
 /** Pure evaluator; runtime callers use the trusted static-ledger wrapper. */
 export function evaluateTrainingQuestionReview(question, ledger, gameId = question?.gameId) {
   const fail = (reason) => result(false, reason);
-  if (!text(question?.id) || !trainingQuestionHasFourChoices(question)) return fail('four_distinct_reviewed_choices_required');
+  if (!text(question?.id) || !trainingQuestionHasReviewedChoices(question)) return fail(reviewedChoiceFailureReason(question));
   if (ledger?.contractVersion !== TRAINING_QUESTION_REVIEW_VERSION || !Array.isArray(ledger.reviews)) return fail('review_ledger_invalid');
   const fingerprints = trainingQuestionReviewFingerprints(question);
   const matches = ledger.reviews.filter((entry) => entry.questionId === String(question.id)
