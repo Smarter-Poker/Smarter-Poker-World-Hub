@@ -71,12 +71,17 @@ async function playNightly(page, crashes) {
     // Keep the page open and visible; the page itself must open Round 1.
     const deadline = Date.now() + 25 * 60_000;
     let answered = 0;
+    const tapped = new Set();
     let lastState = '';
     while (Date.now() < deadline) {
-        const state = await run.getAttribute('data-view-state').catch(() => '');
+        // The play stage unmounts My Run. A locator waiting for that
+        // absent panel can sit out an entire 20-second question.
+        const state = await page.evaluate(() => document.querySelector('section.tt-play')
+            ? 'play' : document.querySelector('section.tt-run')?.getAttribute('data-view-state') || '');
+
         if (state !== lastState) { console.log(`view-state ${state}`); lastState = state; }
         if (['eliminated', 'paid', 'champion', 'settled', 'advance', 'waiting', 'settling'].includes(state) && answered > 0) break;
-        const option = page.locator('.tt-options button:not([disabled])').first();
+        const option = page.locator('section.tt-play .tt-options button:not([disabled])').first();
         if (await option.count()) {
             // Wait for the NEXT question, not for a disabled state: the stage
             // moves straight to the next question after the server records an
@@ -84,15 +89,17 @@ async function playNightly(page, crashes) {
             // question's whole 20-second clock (2026-12-06: 5 taps, 5 expiries).
             const counter = page.locator('.trivia-play-topbar__count').first();
             const before = await counter.textContent().catch(() => '');
+            assert(before && !tapped.has(before), 'Expected a distinct question before tapping');
+            tapped.add(before);
             await option.click();
             answered += 1;
             await page.waitForFunction((prev) => {
                 const now = document.querySelector('.trivia-play-topbar__count')?.textContent || '';
-                return now !== prev || !document.querySelector('.tt-options button:not([disabled])');
-            }, before, { timeout: 25_000, polling: 100 }).catch(() => {});
+                return now !== prev || !document.querySelector('section.tt-play');
+            }, before, { timeout: 25_000, polling: 100 });
             continue;
         }
-        await sleep(3000);
+        await sleep(state === 'play' ? 150 : 1000);
     }
     await shot(page, 'nightly-after-round-390');
     assert(answered >= 10, `answered ${answered} questions; Round 1 has 10`);
