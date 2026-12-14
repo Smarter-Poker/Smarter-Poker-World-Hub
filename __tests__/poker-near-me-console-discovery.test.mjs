@@ -32,6 +32,7 @@ function dailyHydrationFixture() {
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },
     '../../src/lib/poker-near-me/smartSearch.mjs': { parseSmartDiscoveryQuery: () => null },
+    '../../src/lib/poker-near-me/etagFetch.mjs': { etagFetchJson: async () => null },
     '../../src/lib/venueCount.mjs': venueCount,
     '../../src/lib/home-games/locationUtils': locationUtils,
     '../../src/hooks/useVenueRealtime': () => {},

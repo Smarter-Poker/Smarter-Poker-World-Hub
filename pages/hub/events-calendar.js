@@ -241,11 +241,23 @@ const SOURCE_LABELS = {
   home_game: 'Home Game',
 };
 
+const ecEtagCache = new Map();
 async function fetchCalendarData(url) {
-  const response = await fetch(url);
+  const cached = ecEtagCache.get(url);
+  const headers = cached?.etag ? { 'If-None-Match': cached.etag } : undefined;
+  const response = await fetch(url, headers ? { headers } : undefined);
+  if (response.status === 304 && cached) return cached.data;
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
   if (data?.success === false) throw new Error(data.error || 'Failed to fetch events');
+  const nextEtag = typeof response.headers?.get === 'function' ? response.headers.get('etag') : null;
+  if (nextEtag && data) {
+    if (!ecEtagCache.has(url) && ecEtagCache.size >= 80) {
+      const oldest = ecEtagCache.keys().next().value;
+      if (oldest !== undefined) ecEtagCache.delete(oldest);
+    }
+    ecEtagCache.set(url, { etag: nextEtag, data });
+  }
   return data;
 }
 
@@ -703,6 +715,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [distance, setDistance] = useState('50');
   const [dayOfWeek, setDayOfWeek] = useState('');
+  const [mapBounds, setMapBounds] = useState(null);
 
   // Location
   const [userLocation, setUserLocation] = useState(null);
@@ -795,17 +808,24 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (buyInConfig?.min != null) params.set('minBuyin', buyInConfig.min);
     if (buyInConfig?.max != null) params.set('maxBuyin', buyInConfig.max);
 
-    if (userLocation?.lat != null && userLocation?.lng != null) {
-      params.set('lat', userLocation.lat);
-      params.set('lng', userLocation.lng);
-      if (distance && distance !== 'any') params.set('radius', distance);
-    }
-    if (userLocation?.state) {
-      params.set('state', userLocation.state);
+    if (mapBounds) {
+      params.set('north', String(mapBounds.north));
+      params.set('south', String(mapBounds.south));
+      params.set('east', String(mapBounds.east));
+      params.set('west', String(mapBounds.west));
+    } else {
+      if (userLocation?.lat != null && userLocation?.lng != null) {
+        params.set('lat', userLocation.lat);
+        params.set('lng', userLocation.lng);
+        if (distance && distance !== 'any') params.set('radius', distance);
+      }
+      if (userLocation?.state) {
+        params.set('state', userLocation.state);
+      }
     }
 
     return `/api/poker/events-calendar?${params.toString()}`;
-  }, [dateRange, buyInTier, minGuaranteed, gameType, eventType, sortBy, deferredSearchQuery, userLocation, distance, viewMode, calYear, calMonth]);
+  }, [dateRange, buyInTier, minGuaranteed, gameType, eventType, sortBy, deferredSearchQuery, userLocation, distance, viewMode, calYear, calMonth, mapBounds]);
 
   const initSsrUrl = useMemo(
     () => `/api/poker/events-calendar?dateRange=week&limit=500&sort=date&compact=1`,
@@ -829,7 +849,23 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (typeof q.dateRange === 'string' && DATE_RANGES.some((r) => r.key === q.dateRange)) setDateRange(q.dateRange);
     if (typeof q.eventType === 'string' && EVENT_TYPES.some((t) => t.key === q.eventType)) setEventType(q.eventType);
     if (typeof q.gameType === 'string' && q.gameType) setGameType(q.gameType);
+    else if (typeof q.game === 'string' && q.game) setGameType(q.game);
     if (typeof q.buyInTier === 'string' && BUY_IN_TIERS.some((b) => b.key === q.buyInTier)) setBuyInTier(q.buyInTier);
+    else if (typeof q.maxBuyin === 'string' && /^\d+$/.test(q.maxBuyin)) {
+      const mb = Number(q.maxBuyin);
+      const matchedTier = BUY_IN_TIERS.find((b) => b.max != null && mb <= b.max);
+      if (matchedTier) setBuyInTier(matchedTier.key);
+    }
+    if (typeof q.state === 'string' && /^[a-z]{2}$/i.test(q.state.trim())) {
+      const abbr = q.state.trim().toUpperCase();
+      setUserLocation({ lat: null, lng: null, label: abbr, source: 'state', state: abbr });
+    }
+    if (typeof q.day === 'string' && q.day.trim()) {
+      const cleanDay = q.day.trim();
+      if (cleanDay.toLowerCase() === 'weekend' || ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].includes(cleanDay)) {
+        setDayOfWeek(cleanDay.toLowerCase() === 'weekend' ? 'weekend' : cleanDay);
+      }
+    }
     if (typeof q.minGuaranteed === 'string' && /^\d+$/.test(q.minGuaranteed)) setMinGuaranteed(q.minGuaranteed);
     if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
     if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
@@ -1455,6 +1491,18 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           {/* ── MAP VIEW ── */}
           {(!loading || Boolean(offlineFallbackData)) && (!error || Boolean(offlineFallbackData)) && viewMode === 'map' && (
             <div className="ec-map-view">
+              {mapBounds && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+                  <button
+                    type="button"
+                    data-testid="ec-clear-map-bounds-btn"
+                    onClick={() => setMapBounds(null)}
+                    style={{ minHeight: '44px', padding: '0 14px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.45)', background: 'rgba(15, 23, 42, 0.9)', color: '#e0f2fe', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Clear Map Area Filter
+                  </button>
+                </div>
+              )}
               <VenueMap 
                 venues={mapEvents}
                 userLocation={userLocation}
@@ -1464,6 +1512,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 mapEyebrow="Tournament Calendar Map"
                 mapTitle="Events Across The Country"
                 mapDetail={`${mapEvents.length} Scheduled Locations · Select A Marker For Event Details`}
+                onSearchBounds={(b) => setMapBounds({ north: b.north, south: b.south, east: b.east, west: b.west })}
               />
             </div>
           )}
@@ -2824,6 +2873,25 @@ const styles = `
 
     .ec-day-hdr {
       letter-spacing: 0;
+    }
+  }
+
+  @media print {
+    .pnm-console-family-nav,
+    .pnm-sd-top,
+    .ec-hero-search,
+    .ec-map-filter-disclosure,
+    .ec-map-view,
+    .ec-load-more,
+    .loc-overlay {
+      display: none !important;
+    }
+    body,
+    .ec-page,
+    .ev-card {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      box-shadow: none !important;
     }
   }
 `;

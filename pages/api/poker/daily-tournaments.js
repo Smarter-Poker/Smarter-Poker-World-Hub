@@ -55,6 +55,13 @@ import {
 import { PNM_DEFAULT_TIME_ZONE, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 
 let _supabase = null;
+const dtRouteCache = new Map();
+const DT_CACHE_TTL_MS = 60 * 1000;
+const DT_KNOWN_CACHE_KEYS = [
+    'day', 'exact_date', 'state', 'venue', 'type', 'minBuyin', 'maxBuyin',
+    'game_type', 'minGuaranteed', 'sort', 'venue_id', 'venue_ids',
+    'include_groups', 'compact', 'limit',
+];
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
@@ -189,6 +196,24 @@ async function handler(req, res) {
           const targetDay = targetDateStr ? weekdayOfIsoDate(targetDateStr) : 'all';
           const candidateDates = candidateAnchorDates(anchor, now);
           const candidateWeekdays = candidateAnchorWeekdays(anchor, now);
+
+          const canUseRouteCache = !req.query._rt && !startWindow.window;
+          const dtCacheKey = canUseRouteCache
+              ? `${candidateDates.join(',')}:${JSON.stringify(DT_KNOWN_CACHE_KEYS.filter((k) => req.query?.[k] !== undefined && req.query?.[k] !== '').map((k) => [k, req.query[k]]))}`
+              : null;
+          if (dtCacheKey && dtRouteCache.has(dtCacheKey)) {
+              const cached = dtRouteCache.get(dtCacheKey);
+              if (Math.abs(Date.now() - cached.time) < DT_CACHE_TTL_MS) {
+                  if (cached.etag) {
+                      res.setHeader('ETag', cached.etag);
+                      res.setHeader('Vary', 'Accept-Encoding');
+                      if (req.headers['if-none-match'] === cached.etag && typeof res.end === 'function') {
+                          return res.status(304).end();
+                      }
+                  }
+                  return res.status(200).json(cached.data);
+              }
+          }
 
           // venue_ids scopes the read to the caller's nearby rooms (Near Me Now).
           let requestedVenueIds = null;
@@ -366,8 +391,8 @@ async function handler(req, res) {
           let scheduleResult;
           if (isSpecificDay) {
               const [datedResult, recurringResult] = await Promise.all([
-                  fetchAllDailyTournamentRows(() => buildTournamentQuery('dated')),
-                  fetchAllDailyTournamentRows(() => buildTournamentQuery('recurring')),
+                  fetchAllDailyTournamentRows(() => buildTournamentQuery('dated'), { concurrency: 4 }),
+                  fetchAllDailyTournamentRows(() => buildTournamentQuery('recurring'), { concurrency: 4 }),
               ]);
               scheduleResult = combineDailyTournamentQueryResults({
                   dated: datedResult,
@@ -376,6 +401,7 @@ async function handler(req, res) {
           } else {
               const allResult = await fetchAllDailyTournamentRows(
                   () => buildTournamentQuery('all'),
+                  { concurrency: 4 },
               );
               scheduleResult = combineDailyTournamentQueryResults({ all: allResult });
           }
@@ -432,17 +458,19 @@ async function handler(req, res) {
           )];
           try {
               const CHUNK = 300;
+              const chunkSlices = [];
               for (let i = 0; i < scheduleVenueIds.length; i += CHUNK) {
+                  chunkSlices.push(scheduleVenueIds.slice(i, i + CHUNK));
+              }
+              const chunkResults = await Promise.all(chunkSlices.map(async (idSlice) => {
                   const { data: pvRows, error: pvError } = await applyListedRoomFilter(getSupabase()
                       .from('poker_venues')
-                      .select('id, state, city, timezone, venue_type, address, zip, source, data_quality, logo_url, profile_photo_url'))
-                      .in('id', scheduleVenueIds.slice(i, i + CHUNK));
+                      .select('id, slug, state, city, timezone, venue_type, address, zip, latitude, longitude, commander_enabled, source, data_quality, logo_url, profile_photo_url'))
+                      .in('id', idSlice);
                   if (pvError) throw pvError;
-                  // The room's street address and ZIP travel with its rows so
-                  // event structured data can name where the game is. They go
-                  // through the same privacy rule as every public venue
-                  // surface: an unverified self-registered listing keeps its
-                  // address private (publicVenuePrivacy.mjs).
+                  return pvRows || [];
+              }));
+              for (const pvRows of chunkResults) {
                   (pvRows || []).forEach(v => dbVenueInfoById.set(Number(v.id), redactPublicVenue(v)));
               }
           } catch (pvErr) {
@@ -604,10 +632,17 @@ async function handler(req, res) {
                       pokerAtlasUrl: venueInfo.pokerAtlasUrl || t.source_url
                   };
               }).filter(Boolean);
-              tournaments = tournaments.map((t) => ({
-                  ...t,
-                  guaranteed: normalizeTournamentGuarantee(t.guaranteed, t.buy_in, t.tournament_name),
-              }));
+              tournaments = tournaments.map((t) => {
+                  const dbExtra = dbVenueInfoById.get(Number(t.venue_id)) || {};
+                  return {
+                      ...t,
+                      latitude: t.latitude ?? dbExtra.latitude ?? null,
+                      longitude: t.longitude ?? dbExtra.longitude ?? null,
+                      venue_slug: t.venue_slug ?? dbExtra.slug ?? null,
+                      commander_enabled: Boolean(t.commander_enabled || dbExtra.commander_enabled),
+                      guaranteed: normalizeTournamentGuarantee(t.guaranteed, t.buy_in, t.tournament_name),
+                  };
+              });
           }
           if (error) {
               sourceWarnings.push(error.code === '57014' ? 'schedule_query_timeout' : 'schedule_query_unavailable');
@@ -1032,6 +1067,7 @@ async function handler(req, res) {
                   latitude: t.latitude ?? null,
                   longitude: t.longitude ?? null,
                   logo_url: t.logo_url ?? null,
+                  commander_enabled: Boolean(t.commander_enabled),
                   is_home_game: Boolean(t.is_home_game),
                   club_code: t.home_group_club_code ?? t.club_code ?? null,
                   slug: t.home_group_slug ?? t.slug ?? null,
@@ -1119,6 +1155,13 @@ async function handler(req, res) {
                   .digest('hex')
                   .slice(0, 24);
               const etag = `W/"dt-${etagHash}"`;
+              if (dtCacheKey) {
+                  if (!dtRouteCache.has(dtCacheKey) && dtRouteCache.size >= 120) {
+                      const oldest = dtRouteCache.keys().next().value;
+                      if (oldest !== undefined) dtRouteCache.delete(oldest);
+                  }
+                  dtRouteCache.set(dtCacheKey, { time: Date.now(), etag, data: payload });
+              }
               res.setHeader('ETag', etag);
               res.setHeader('Vary', 'Accept-Encoding');
               if (req.headers['if-none-match'] === etag) {

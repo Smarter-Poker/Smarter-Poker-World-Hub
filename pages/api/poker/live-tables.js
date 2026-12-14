@@ -900,6 +900,8 @@ export default async function handler(req, res) {
           live_count_known: knownLive,
           is_simulated: Boolean(v.is_simulated),
           tables_running_total: knownLive ? (v.tables_running_total ?? 0) : null,
+          tables_running_observed: knownLive ? (v.tables_running_observed ?? 0) : null,
+          tables_running_simulated: knownLive ? (v.tables_running_simulated ?? 0) : null,
           data_mode: v.data_mode || null,
         };
       });

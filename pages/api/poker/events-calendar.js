@@ -195,7 +195,7 @@ async function handler(req, res) {
       // so arbitrary random query parameters cannot evict the 200-entry routeCache.
       const KNOWN_EC_KEYS = [
         'date', 'calMonth', 'dateRange', 'day', 'eventType', 'gameType', 'state', 'city', 'search',
-        'minBuyin', 'maxBuyin', 'minGuaranteed', 'lat', 'lng', 'radius', 'sort',
+        'minBuyin', 'maxBuyin', 'minGuaranteed', 'lat', 'lng', 'radius', 'north', 'south', 'east', 'west', 'sort',
         'limit', 'offset', 'compact', 'tour', 'venue_id',
       ];
       const cacheDayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
@@ -263,6 +263,24 @@ async function handler(req, res) {
     day = safeString(day);
     date = safeString(date);
     dateRange = safeString(dateRange) || '30days';
+    const rawNorth = req.query?.north;
+    const rawSouth = req.query?.south;
+    const rawEast = req.query?.east;
+    const rawWest = req.query?.west;
+    const hasAnyBound = [rawNorth, rawSouth, rawEast, rawWest].some((v) => v !== undefined && v !== '');
+    let viewportBounds = null;
+    if (hasAnyBound) {
+      const n = Number(safeString(rawNorth));
+      const s = Number(safeString(rawSouth));
+      const e = Number(safeString(rawEast));
+      const w = Number(safeString(rawWest));
+      if (!Number.isFinite(n) || !Number.isFinite(s) || !Number.isFinite(e) || !Number.isFinite(w)
+          || n < -90 || n > 90 || s < -90 || s > 90 || n <= s || e < -180 || e > 180 || w < -180 || w > 180) {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(400).json({ success: false, error: 'Invalid map viewport bounds' });
+      }
+      viewportBounds = { north: n, south: s, east: e, west: w };
+    }
     state = safeString(state);
     city = safeString(city);
     lat = safeString(lat);
@@ -420,7 +438,7 @@ async function handler(req, res) {
       if (safeCity) query = query.ilike('city', `%${safeCity}%`);
       return query;
     };
-    const buildDailyQuery = () => {
+    const buildDailyQuery = (rowMode = 'all') => {
       let query = sb.from('venue_daily_tournaments')
         // Keep `is_recurring`: expanded child rows have concrete dates but
         // still depend on the freshness of their weekly source template.
@@ -429,6 +447,11 @@ async function handler(req, res) {
         .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .order('id', { ascending: true });
+      if (rowMode === 'dated') {
+        query = query.gte('event_date', rangeStartKey).lte('event_date', rangeEndKey);
+      } else if (rowMode === 'recurring') {
+        query = query.or('event_date.is.null,event_date.eq.1970-01-01');
+      }
       const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
       const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
       if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', Math.min(parsedMinBuyin, 10000000));
@@ -482,6 +505,8 @@ async function handler(req, res) {
         // Undated stop summaries belong on the tour detail surface; if
         // admitted here they appear in every requested calendar window.
         .not('start_date', 'is', null)
+        .gte('start_date', rangeStartKey)
+        .lte('start_date', rangeEndKey)
         .order('id', { ascending: true });
       if (safeState) query = query.ilike('stop_state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
       const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
@@ -519,7 +544,20 @@ async function handler(req, res) {
       prefetchedHomeResult,
     ] = await Promise.all([
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
-      includeDaily ? runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })) : Promise.resolve(null),
+      includeDaily
+        ? Promise.all([
+            runSafeFetch(() => fetchAllRows(() => buildDailyQuery('dated'), { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
+            runSafeFetch(() => fetchAllRows(() => buildDailyQuery('recurring'), { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
+          ]).then(([datedRes, recRes]) => {
+            if (datedRes?.__threw) return datedRes;
+            if (recRes?.__threw) return recRes;
+            return {
+              rows: [...(datedRes?.rows || []), ...(recRes?.rows || [])],
+              error: datedRes?.error || recRes?.error || null,
+              truncated: Boolean(datedRes?.truncated || recRes?.truncated),
+            };
+          })
+        : Promise.resolve(null),
       includeSeries ? runSafeFetch(() => fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
       includeSeries ? runSafeFetch(() => fetchAllRows(buildTournamentSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
       includeTour ? runSafeFetch(() => fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })) : Promise.resolve(null),
@@ -1024,6 +1062,18 @@ async function handler(req, res) {
     }
 
     let allEvents = [...dailyEvents, ...seriesEvents, ...tourEvents, ...homeEvents];
+
+    if (viewportBounds) {
+      allEvents = allEvents.filter((ev) => {
+        const lat = Number(ev.latitude);
+        const lng = Number(ev.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+        if (lat < viewportBounds.south || lat > viewportBounds.north) return false;
+        return viewportBounds.west <= viewportBounds.east
+          ? (lng >= viewportBounds.west && lng <= viewportBounds.east)
+          : (lng >= viewportBounds.west || lng <= viewportBounds.east);
+      });
+    }
 
     // Optional minimum guaranteed prize pool filter (?minGuaranteed=10000)
     const minGtdNum = Number(safeString(minGuaranteed));

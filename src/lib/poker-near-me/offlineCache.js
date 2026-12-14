@@ -92,6 +92,8 @@ export async function prewarmStateOffline(stateCode, { fetchImpl = globalThis.fe
         phone: v.phone || null,
         hours: v.hours || null,
         stakes_cash: v.stakes_cash || null,
+        commander_enabled: v.commander_enabled === true,
+        commander_venue_id: v.commander_venue_id || null,
       })),
       tournaments: tournaments.slice(0, 200).map((t) => ({
         id: t.id || null,
