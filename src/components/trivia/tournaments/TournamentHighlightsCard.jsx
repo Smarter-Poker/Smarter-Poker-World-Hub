@@ -46,10 +46,12 @@ export default function TournamentHighlightsCard({
     useEffect(() => {
         if (initialHighlights) {
             setHighlights(initialHighlights);
+            setLoading(false);
             return undefined;
         }
         if (!settled || !isValidTriviaUuid(tournamentId)) {
             setHighlights(null);
+            setLoading(false);
             return undefined;
         }
         const requestId = requestIdRef.current + 1;
@@ -57,6 +59,7 @@ export default function TournamentHighlightsCard({
         const controller = new AbortController();
         const { signal } = controller;
 
+        setHighlights(null);
         setLoading(true);
         (async () => {
             try {
@@ -123,6 +126,11 @@ export default function TournamentHighlightsCard({
     const slotHeading = highlights.slotKey === 'matinee'
         ? 'Matinee Highlight Reel'
         : 'Nightly Highlight Reel';
+    const toughestHeading = highlights.slotKey === 'matinee'
+        ? 'Toughest Question Of The Matinee'
+        : highlights.slotKey === 'nightly'
+            ? 'Toughest Question Of The Night'
+            : 'Toughest Question Of The Event';
 
     return (
         <section
@@ -187,7 +195,7 @@ export default function TournamentHighlightsCard({
                     >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#ff5b6e' }}>
-                                Toughest Question Of The Night
+                                {toughestHeading}
                             </span>
                             <span style={{ fontSize: '12px', fontWeight: 800, color: '#ff5b6e', fontVariantNumeric: 'tabular-nums' }}>
                                 {`${toughestQuestion.accuracyPct ?? 0}% Solved`}

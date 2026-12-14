@@ -48,7 +48,7 @@ test('the report route is operator-gated and read-only', () => {
     assert.doesNotMatch(route, /\.(insert|update|upsert|delete)\(/);
     const rpcs = [...route.matchAll(/\.rpc\('([a-z0-9_]+)'/g)].map(m => m[1]);
     assert.deepEqual(rpcs, ['trivia_operator_context_v1'], 'no engine function is called');
-    assert.match(read('pages/admin/trivia-operations.js'), /<NightlyShowUpPanel \/>/);
+    assert.match(read('pages/admin/trivia-operations.js'), /<NightlyShowUpPanel\b/);
 });
 
 test('engagement events are allow-listed, carry no identifiers and fire once per action', () => {

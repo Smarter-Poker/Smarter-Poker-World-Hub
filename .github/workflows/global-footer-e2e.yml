@@ -123,7 +123,9 @@ jobs:
             mkdir -p "$HOME/apt-archives/partial"
             sudo rm -f /etc/apt/apt.conf.d/docker-clean
             printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
-            npx playwright install --with-deps chromium webkit
+            node --test __tests__/playwright-hosted-dependencies.test.mjs
+            node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
+            npx playwright install chromium webkit
             sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
           fi
 
@@ -212,6 +214,27 @@ jobs:
           done
           tail -100 /tmp/required-gates-next-server.log || true
           exit 1
+
+      - name: Trivia conversion, offline playback and Wave K distribution
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/trivia-authenticated-e2e.spec.ts --project=trivia-conversion --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          E2E_TRIVIA_EMAIL: ${{ secrets.E2E_TRIVIA_EMAIL }}
+          E2E_TRIVIA_PASSWORD: ${{ secrets.E2E_TRIVIA_PASSWORD }}
+
+      - name: Retain Trivia conversion evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivia-conversion-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
       # Footer locked to the bottom (CLAUDE.md 10, rule 15): fixed at bottom 0
       # at all 16 viewports, the hide-on-scroll travel and the inner-scroller
@@ -413,7 +436,9 @@ jobs:
             mkdir -p "$HOME/apt-archives/partial"
             sudo rm -f /etc/apt/apt.conf.d/docker-clean
             printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
-            npx playwright install --with-deps chromium webkit
+            node --test __tests__/playwright-hosted-dependencies.test.mjs
+            node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
+            npx playwright install chromium webkit
             sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
           fi
 
@@ -671,7 +696,9 @@ jobs:
             mkdir -p "$HOME/apt-archives/partial"
             sudo rm -f /etc/apt/apt.conf.d/docker-clean
             printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
-            npx playwright install --with-deps chromium webkit
+            node --test __tests__/playwright-hosted-dependencies.test.mjs
+            node scripts/ci/install-playwright-hosted-deps.mjs chromium webkit
+            npx playwright install chromium webkit
             sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
           fi
 
@@ -908,7 +935,10 @@ jobs:
         # verification. The third job here already installed this way.
         run: npm ci --ignore-scripts
       - name: Install Chromium For Scoped Live Proof
-        run: npx playwright install --with-deps chromium
+        run: |
+          node --test __tests__/playwright-hosted-dependencies.test.mjs
+          node scripts/ci/install-playwright-hosted-deps.mjs chromium
+          npx playwright install chromium
       - name: Verify Published Phase 5 With The Existing CI Test Identity
         env:
           VIDEO_CHANNEL_EXPECTED_REVISION: ${{ inputs.expected_revision }}
@@ -946,7 +976,10 @@ jobs:
         # verification. The third job here already installed this way.
         run: npm ci --ignore-scripts
       - name: Install Chromium For Scoped Live Proof
-        run: npx playwright install --with-deps chromium
+        run: |
+          node --test __tests__/playwright-hosted-dependencies.test.mjs
+          node scripts/ci/install-playwright-hosted-deps.mjs chromium
+          npx playwright install chromium
       - name: Verify Published Phase 6 With The Existing CI Test Identity
         env:
           VIDEO_PHASE6_EXPECTED_REVISION: ${{ inputs.expected_revision }}
@@ -980,7 +1013,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install Native Verification Dependencies
         run: |
-          npx playwright install --with-deps chromium
+          node --test __tests__/playwright-hosted-dependencies.test.mjs
+          node scripts/ci/install-playwright-hosted-deps.mjs chromium
+          npx playwright install chromium
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
       - name: Verify Published Phase 8 With The Existing CI Identity
         env:
@@ -1019,7 +1054,10 @@ jobs:
       - name: Install Locked Verification Dependencies
         run: npm ci --ignore-scripts
       - name: Install Chromium For Scoped Live Proof
-        run: npx playwright install --with-deps chromium
+        run: |
+          node --test __tests__/playwright-hosted-dependencies.test.mjs
+          node scripts/ci/install-playwright-hosted-deps.mjs chromium
+          npx playwright install chromium
       - name: Verify A Non-Owner Cannot Read A Reliability Incident With The Existing CI Test Identity
         env:
           RELIABILITY_EXPECTED_REVISION: ${{ inputs.expected_revision }}
@@ -1051,7 +1089,10 @@ jobs:
       - name: Install Locked Verification Dependencies
         run: npm ci --ignore-scripts
       - name: Install Chromium For Scoped Live Proof
-        run: npx playwright install --with-deps chromium
+        run: |
+          node --test __tests__/playwright-hosted-dependencies.test.mjs
+          node scripts/ci/install-playwright-hosted-deps.mjs chromium
+          npx playwright install chromium
       - name: Play Trivia On Production As The Existing CI Test Identity
         env:
           TRIVIA_LIVE_MODE: ${{ inputs.trivia_live }}

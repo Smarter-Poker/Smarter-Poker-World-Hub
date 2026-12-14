@@ -27,15 +27,17 @@ import TriviaQuestionProgress from './TriviaQuestionProgress';
 import TriviaNetworkBanner from './TriviaNetworkBanner';
 import ReportQuestionButton from './ReportQuestionButton';
 import { isCardOnlyHandOption } from '../../lib/trivia/pokerCardText.mjs';
-import { isValidTriviaUuid } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
+import { recordWrongAnswerIntoSpacedRepetition } from '../../lib/trivia/spacedRepetition.mjs';
+import { isValidTriviaUuid } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import { getAccessToken } from '../../lib/authUtils';
 import * as audio from '../../lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import useVIP from '../../hooks/useVIP';
 import useTriviaTimer from '../../hooks/useTriviaTimer';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
-import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { isTriviaAutoAdvanceEnabled, isTriviaScreenShakeEnabled } from '../../hooks/useTriviaPreferenceRuntime';
 import { CASH_OUT_MIN_ANSWERED, STAKE_VALUES, computeStakePot } from '../../lib/trivia/arcadeStakes';
 
 const POST_ADVANCE_TAP_GUARD_MS = 220;
@@ -164,7 +166,7 @@ export default function TriviaGame({
     // Brief post-advance tap guard prevents an Arcade auto-advance tap slip.
     const postAdvanceGuardUntilRef = useRef(0);
     const { isVip } = useVIP();
-    const [reduceMotion] = useState(prefersReducedMotion);
+    const [reduceMotion, setReduceMotion] = useState(false);
 
     // Hint system state
     const [hintsUsed, setHintsUsed] = useState({ fifty_fifty: false, skip: false, extra_time: false });
@@ -201,19 +203,22 @@ export default function TriviaGame({
         return seeded;
     });
 
-    // ══ NEW: Audio mute ══
-    const [muted, setMuted] = useState(audio.isMuted());
+    // ══ NEW: Audio mute (SSR-safe default, hydrated in useEffect) ══
+    const [muted, setMuted] = useState(false);
 
-    // ══ Live Community Split (fail-open silent when unavailable or <25 answers) ══
+    // ══ Live Community Split (populated ONLY post-answer from session-answer verdict) ══
     const [communitySplits, setCommunitySplits] = useState({});
+    const communitySplitsSummaryRef = useRef([]);
 
     const startTimeRef = useRef(Date.now());
     const gameContainerRef = useRef(null);
     const opponentDataRef = useRef({ score: null, name: null });
+    const ghostSyncRef = useRef(null);
     const stakePotRef = useRef(recoveredStakePot); // Ref to avoid stale closure in advanceQuestion
     const confettiRef = useRef(null); // Lazy-loaded canvas-confetti
     const answersRef = useRef(answers); // Ref mirror of answers - avoids stale closure in auto-complete
     const streakRef = useRef(recoveredStreak); // Ref mirror of streak
+    const isFireModeRef = useRef(false);
     // A server answer is first-answer-wins. Keep the exact attempted answer
     // across an uncertain response so Retry can only replay that same answer;
     // unlocking the options here would let the screen claim a different choice
@@ -251,10 +256,13 @@ export default function TriviaGame({
         pendingTimeoutsRef.current.add(id);
         return id;
     };
-    useEffect(() => () => {
-        isMountedRef.current = false;
-        for (const id of pendingTimeoutsRef.current) clearTimeout(id);
-        pendingTimeoutsRef.current.clear();
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            for (const id of pendingTimeoutsRef.current) clearTimeout(id);
+            pendingTimeoutsRef.current.clear();
+        };
     }, []);
 
     // Lazy-load confetti on first use (reduces initial bundle)
@@ -295,11 +303,25 @@ export default function TriviaGame({
     };
 
     // ── Multiplier from streak ──
-    const getMultiplier = () => {
-        if (streak >= 7) return 5;
-        if (streak >= 5) return 3;
-        if (streak >= 3) return 2;
+    const getMultiplierForStreak = (streakVal) => {
+        if (streakVal >= 7) return 5;
+        if (streakVal >= 5) return 3;
+        if (streakVal >= 3) return 2;
         return 1;
+    };
+    const getMultiplier = () => getMultiplierForStreak(streak);
+
+    const resolveFinalOpponentData = () => {
+        if (enableGhostOpponent && typeof ghostSyncRef.current?.flush === 'function') {
+            const flushed = ghostSyncRef.current.flush();
+            if (flushed && typeof flushed === 'object') {
+                opponentDataRef.current = {
+                    score: flushed.score ?? opponentDataRef.current.score,
+                    name: flushed.name ?? opponentDataRef.current.name,
+                };
+            }
+        }
+        return opponentDataRef.current;
     };
 
     // ══ TIMER ══
@@ -368,47 +390,26 @@ export default function TriviaGame({
         setDiamonds(userDiamonds);
     }, [userDiamonds]);
 
-    // Mute is global state in triviaAudio; subscribe so a toggle in another
-    // component (or another tab) keeps this icon truthful.
-    useEffect(() => audio.onMuteChange(setMuted), []);
+    // Mute is global state in triviaAudio; hydrate on mount and subscribe so a toggle
+    // in another component (or another tab) keeps this icon truthful without SSR drift.
+    useEffect(() => {
+        setReduceMotion(prefersReducedMotion());
+        setMuted(audio.isMuted());
+        return audio.onMuteChange(setMuted);
+    }, []);
 
     // Keep refs in sync with state (for auto-complete closure)
     useEffect(() => { answersRef.current = answers; }, [answers]);
     useEffect(() => { streakRef.current = streak; }, [streak]);
+    useEffect(() => { isFireModeRef.current = isFireMode; }, [isFireMode]);
     useEffect(() => {
         preloadTriviaDeckAhead(questions, currentIndex);
     }, [questions, currentIndex]);
 
-    // Batch-fetch live community answer splits (<=25 valid UUIDs) fail-open silently.
+    // Reset post-answer community split cache whenever a fresh deck loads.
     useEffect(() => {
-        if (!Array.isArray(questions) || questions.length === 0) {
-            setCommunitySplits({});
-            return undefined;
-        }
-        const validIds = Array.from(new Set(
-            questions
-                .map((q) => (typeof q?.id === 'string' ? q.id.trim().toLowerCase() : ''))
-                .filter((id) => isValidTriviaUuid(id)),
-        )).slice(0, 25);
-        if (validIds.length === 0) {
-            setCommunitySplits({});
-            return undefined;
-        }
-        const controller = new AbortController();
-        fetch(`/api/trivia/community-split?ids=${encodeURIComponent(validIds.join(','))}`, {
-            method: 'GET',
-            signal: controller.signal,
-        })
-            .then((resp) => (resp.ok ? resp.json() : null))
-            .then((payload) => {
-                if (!controller.signal.aborted && payload?.ok === true && payload.splits && typeof payload.splits === 'object') {
-                    setCommunitySplits(payload.splits);
-                }
-            })
-            .catch(() => {
-                // Fail-open silent when offline or unavailable.
-            });
-        return () => controller.abort();
+        setCommunitySplits({});
+        communitySplitsSummaryRef.current = [];
     }, [questions]);
 
     // Auto-complete game when timer expires (arcade mode).
@@ -426,14 +427,16 @@ export default function TriviaGame({
         const timeSpent = Math.floor((Date.now() - startTimeRef.current) / 1000);
         const a = answersRef.current;
         const { correct, skipped, total } = scoreCurrent(a);
+        const finalOpponent = resolveFinalOpponentData();
         onComplete({
             answers: a, correctCount: correct, totalQuestions: total,
             skippedCount: skipped,
             timeSpent, timeRemaining: 0,
             stakePot: enableStakes ? stakePotRef.current : undefined,
             streak: streakRef.current,
-            opponentScore: opponentDataRef.current.score,
-            opponentName: opponentDataRef.current.name,
+            opponentScore: finalOpponent.score,
+            opponentName: finalOpponent.name,
+            communitySplitsSummary: [...communitySplitsSummaryRef.current],
         });
     // questions, onComplete, enableStakes are stable props - safe to omit from deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -456,7 +459,7 @@ export default function TriviaGame({
     // synchronous client-keyed one (correct_index) and the async serverGrader
     // one. Factored out so the server path replays exactly the same effects
     // once the verdict arrives instead of duplicating this block.
-    const applyVerdict = (correct, index, newAnswers) => {
+    const applyVerdict = (correct, index, newAnswers, verdict = null) => {
         audio.playCardSnap();
         setQuestionOutcomes((prev) => {
             const next = [...prev];
@@ -465,7 +468,9 @@ export default function TriviaGame({
         });
         if (correct) {
             // ── CORRECT ──
-            const newStreak = streak + 1;
+            const prevStreak = streakRef.current;
+            const newStreak = prevStreak + 1;
+            streakRef.current = newStreak;
             if (newStreak > 0 && newStreak % 5 === 0) {
                 audio.milestoneFanfare();
                 triggerTriviaHaptic('streak');
@@ -481,7 +486,8 @@ export default function TriviaGame({
             setCorrectCount(prev => prev + 1);
 
             // Fire mode activation
-            if (newStreak >= 3 && !isFireMode) {
+            if (newStreak >= 3 && !isFireModeRef.current) {
+                isFireModeRef.current = true;
                 setIsFireMode(true);
                 audio.fireWhoosh();
             }
@@ -495,12 +501,10 @@ export default function TriviaGame({
 
             // Stakes pot
             if (enableStakes) {
-                const stakeValue = STAKE_VALUES[Math.min(currentIndex, STAKE_VALUES.length - 1)] * getMultiplier();
-                setStakePot(prev => {
-                    const newPot = prev + stakeValue;
-                    stakePotRef.current = newPot;
-                    return newPot;
-                });
+                const stakeValue = STAKE_VALUES[Math.min(currentIndex, STAKE_VALUES.length - 1)] * getMultiplierForStreak(prevStreak);
+                const nextPot = stakePotRef.current + stakeValue;
+                stakePotRef.current = nextPot;
+                setStakePot(nextPot);
                 spawnFloatingDiamond(stakeValue);
             } else {
                 spawnFloatingDiamond(1);
@@ -508,7 +512,7 @@ export default function TriviaGame({
 
             // Confetti burst
             fireConfetti({
-                particleCount: isFireMode ? 36 : 18,
+                particleCount: isFireModeRef.current ? 36 : 18,
                 spread: 58,
                 origin: { y: 0.7 },
                 colors: ['#4ade80', '#86daff', '#f2f7ff'],
@@ -517,28 +521,43 @@ export default function TriviaGame({
 
         } else {
             // ── WRONG ──
+            const prevStreak = streakRef.current;
             audio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
-            setShowWrongShake(true);
-            safeSetTimeout(() => setShowWrongShake(false), 400);
-            busEmit.decisionIncorrect(streak);
-            busEmit.screenShake('light');
+            if (isTriviaScreenShakeEnabled()) {
+                setShowWrongShake(true);
+                safeSetTimeout(() => setShowWrongShake(false), 400);
+                busEmit.screenShake('light');
+            }
+            busEmit.decisionIncorrect(prevStreak);
+
+            // Auto-seed missed question into Box 1 of the canonical SRS deck
+            if (!verdict?.voided) {
+                const srsAccountId = reportAccountId || accountId;
+                const missedQuestionId = typeof currentQuestion?.id === 'string' ? currentQuestion.id.trim() : '';
+                if (srsAccountId && isValidTriviaUuid(missedQuestionId)) {
+                    const srsToken = reportToken || (typeof getAccessToken === 'function' ? getAccessToken() : null);
+                    recordWrongAnswerIntoSpacedRepetition(srsAccountId, missedQuestionId, srsToken);
+                }
+            }
 
             // Break streak
-            if (streak >= 2) {
+            if (prevStreak >= 2) {
                 setShowStreakLost(true);
                 safeSetTimeout(() => setShowStreakLost(false), 1500);
             }
+            streakRef.current = 0;
             setStreak(0);
+            isFireModeRef.current = false;
             setIsFireMode(false);
 
             // Stakes: bust!
-            if (enableStakes && stakePot > 0) {
+            if (enableStakes && stakePotRef.current > 0) {
                 audio.bustDrop();
                 setShowBust(true);
                 safeSetTimeout(() => setShowBust(false), 2000);
-                setStakePot(0);
                 stakePotRef.current = 0;
+                setStakePot(0);
             }
         }
 
@@ -573,6 +592,33 @@ export default function TriviaGame({
                 : attempt.displayIndex;
             setSelectedAnswer(storedIndex);
             storeVerdict(attempt.questionIndex, verdict);
+            if (verdict?.communitySplit && typeof verdict.communitySplit === 'object') {
+                const qidKey = typeof attempt.questionId === 'string'
+                    ? attempt.questionId.trim().toLowerCase()
+                    : '';
+                if (qidKey) {
+                    setCommunitySplits((prev) => ({ ...prev, [qidKey]: verdict.communitySplit }));
+                    const totalAnswers = Math.max(0, Number(verdict.communitySplit.totalAnswers) || 0);
+                    if (totalAnswers > 0) {
+                        const existingIdx = communitySplitsSummaryRef.current.findIndex(
+                            (entry) => entry.questionIndex === attempt.questionIndex,
+                        );
+                        const summaryEntry = {
+                            questionIndex: attempt.questionIndex,
+                            questionId: qidKey,
+                            wasCorrect: Boolean(verdict?.wasCorrect),
+                            correctPct: Math.max(0, Math.min(100, Math.round(Number(verdict.communitySplit.correctPct) || 0))),
+                            totalAnswers,
+                        };
+                        if (existingIdx >= 0) {
+                            communitySplitsSummaryRef.current[existingIdx] = summaryEntry;
+                        } else {
+                            communitySplitsSummaryRef.current.push(summaryEntry);
+                            communitySplitsSummaryRef.current.sort((a, b) => a.questionIndex - b.questionIndex);
+                        }
+                    }
+                }
+            }
             const newAnswers = [...answersRef.current];
             newAnswers[attempt.questionIndex] = storedIndex;
             answersRef.current = newAnswers;
@@ -580,7 +626,7 @@ export default function TriviaGame({
             pendingAnswerRef.current = null;
             answerRequestRef.current = false;
             setIsAnswerPending(false);
-            applyVerdict(!!verdict?.wasCorrect, storedIndex, newAnswers);
+            applyVerdict(!!verdict?.wasCorrect, storedIndex, newAnswers, verdict);
         } catch (err) {
             console.warn('[TriviaGame] serverGrader failed; the same answer remains locked for retry:', err?.message || err);
             if (!isMountedRef.current) return;
@@ -675,6 +721,7 @@ export default function TriviaGame({
             setIsGameActive(false);
             const timeSpent = Math.floor((Date.now() - startTimeRef.current) / 1000);
             const { correct, skipped, total } = scoreCurrent(currentAnswers);
+            const finalOpponent = resolveFinalOpponentData();
             if (correct === total) audio.victoryFanfare();
             onComplete({
                 answers: currentAnswers, correctCount: correct,
@@ -685,8 +732,9 @@ export default function TriviaGame({
                 timeRemaining: timeLimit ? Math.floor(getPreciseTimeLeft()) : 0,
                 stakePot: enableStakes ? stakePotRef.current : undefined,
                 streak: streakRef.current,
-                opponentScore: opponentDataRef.current.score,
-                opponentName: opponentDataRef.current.name,
+                opponentScore: finalOpponent.score,
+                opponentName: finalOpponent.name,
+                communitySplitsSummary: [...communitySplitsSummaryRef.current],
             });
         } else {
             audio.playChipRiffle();
@@ -783,14 +831,17 @@ export default function TriviaGame({
         const cashOutStreak = streakRef.current;
         const cashOutStakePot = stakePotRef.current;
         const cashOutTimeRemaining = timeLimit ? Math.floor(getPreciseTimeLeft()) : 0;
+        const finalOpponent = resolveFinalOpponentData();
+        const cashOutCommunitySplits = [...communitySplitsSummaryRef.current];
         safeSetTimeout(() => {
             onComplete({
                 answers: cashOutAnswers, correctCount: cashOutCC, totalQuestions: cashOutTotal,
                 skippedCount: cashOutSkipped,
                 timeSpent, timeRemaining: cashOutTimeRemaining,
                 stakePot: cashOutStakePot, cashedOut: true, streak: cashOutStreak,
-                opponentScore: opponentDataRef.current.score,
-                opponentName: opponentDataRef.current.name,
+                opponentScore: finalOpponent.score,
+                opponentName: finalOpponent.name,
+                communitySplitsSummary: cashOutCommunitySplits,
             });
         }, 2000);
     };
@@ -968,7 +1019,7 @@ export default function TriviaGame({
 
     return (
         <div
-            className={`trivia-game ${isFireMode ? 'fire-mode' : ''} ${showWrongShake && !reduceMotion ? 'screen-shake' : ''} ${showCorrectFlash ? 'correct-flash' : ''}`}
+            className={`trivia-game ${isFireMode ? 'fire-mode' : ''} ${showWrongShake && !reduceMotion && isTriviaScreenShakeEnabled() ? 'screen-shake' : ''} ${showCorrectFlash ? 'correct-flash' : ''}`}
             ref={gameContainerRef}
             tabIndex={0}
             onKeyDown={onGameKeyDown}
@@ -1038,6 +1089,10 @@ export default function TriviaGame({
                     // Ghost "thinking" time scales with question difficulty -
                     // without this it always used the flat 1-4s fallback.
                     questionDifficulty={currentQuestion?.difficulty}
+                    scoreStateRef={ghostSyncRef}
+                    onScoreUpdate={(score, name) => {
+                        opponentDataRef.current = { score, name };
+                    }}
                     onOpponentResult={(score, name) => {
                         opponentDataRef.current = { score, name };
                     }}
@@ -1253,9 +1308,11 @@ export default function TriviaGame({
                                     const qidKey = typeof currentQuestion?.id === 'string'
                                         ? currentQuestion.id.trim().toLowerCase()
                                         : '';
-                                    const split = qidKey ? communitySplits[qidKey] : null;
-                                    if (!split || !(Number(split.totalAnswers) >= 25)) return null;
-                                    const pcts = Array.isArray(split.optionPcts) ? split.optionPcts : [];
+                                    const split = verdicts[currentIndex]?.communitySplit
+                                        || (qidKey ? communitySplits[qidKey] : null);
+                                    const totalAnswers = Number(split?.totalAnswers) || 0;
+                                    if (!split || totalAnswers <= 0) return null;
+                                    const pcts = Array.isArray(split.displayOptionPcts) ? split.displayOptionPcts : [];
                                     let topIdx = 0;
                                     let topPct = -1;
                                     pcts.forEach((p, idx) => {
@@ -1266,6 +1323,7 @@ export default function TriviaGame({
                                         }
                                     });
                                     const topLetter = String.fromCharCode(65 + topIdx);
+                                    const correctPct = Math.max(0, Math.min(100, Math.round(Number(split.correctPct) || 0)));
                                     return (
                                         <div
                                             data-community-split="true"
@@ -1282,13 +1340,15 @@ export default function TriviaGame({
                                         >
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px' }}>
                                                 <strong className="tc-ink--cyan">
-                                                    {topPct >= 0
+                                                    {pcts.length > 0 && topPct >= 0
                                                         ? `${Math.round(topPct)}% Of Players Picked ${topLetter}`
-                                                        : `Field: ${Math.round(Number(split.correctPct) || 0)}% Correct`}
+                                                        : `Field: ${correctPct}% Correct (${totalAnswers} Answers)`}
                                                 </strong>
-                                                <span className="tc-ink--silver">
-                                                    Field: {Math.round(Number(split.correctPct) || 0)}% Correct ({split.totalAnswers} Answers)
-                                                </span>
+                                                {pcts.length > 0 ? (
+                                                    <span className="tc-ink--silver">
+                                                        Field: {correctPct}% Correct ({totalAnswers} Answers)
+                                                    </span>
+                                                ) : null}
                                             </div>
                                             {pcts.length > 0 ? (
                                                 <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pcts.length}, minmax(0, 1fr))`, gap: '6px' }}>

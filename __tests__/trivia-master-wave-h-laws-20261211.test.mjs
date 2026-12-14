@@ -160,7 +160,7 @@ test('WAVE H LAW 5: 32 PLO-expanded SEO quizzes, Guest Handoff, Seat Ticket Pill
     assert.match(modePage, /initTriviaRumTelemetry/, '[mode].js must wire first-party RUM telemetry');
 
     const preflightIds = buildPreflightSpecs('https://smarter.poker').map((s) => s.id);
-    assert.equal(preflightIds.length, 14);
+    assert.equal(preflightIds.length, 20);
     for (const id of ['embed_quiz_no_xfo', 'ai_trivia_accuracy', 'quiz_feed_json', 'plo_seo_quiz_topic']) {
         assert.ok(preflightIds.includes(id), `verify-nightly-preflight-http.mjs missing canary ${id}`);
     }

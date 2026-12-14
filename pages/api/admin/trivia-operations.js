@@ -14,6 +14,8 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled, verifyMfaCookie, verifyTrustedDevice, TRUSTED_DEVICE_MAX_AGE_SEC } from '../../../src/lib/mfaGate';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
+import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import {
     buildTriviaOperationsSnapshot,
     normalizeOperatorContext,
@@ -35,7 +37,7 @@ const TOURNAMENT_METRIC_COLUMNS = [
 let cachedClient = null;
 function serviceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const key = serviceRoleKeyOrNull('api/admin/trivia-operations');
     if (!url || !key) return null;
     if (!cachedClient) cachedClient = createClient(url, key, { auth: { persistSession: false } });
     return cachedClient;
@@ -111,6 +113,7 @@ async function getSnapshot(req, res, client, operator) {
         lookup = parsedLookup.value;
     }
 
+    const rollingBurnInStartDate = getTodayCST(new Date(Date.now() - (6 * 24 * 60 * 60 * 1000)));
     const reads = [
         client.rpc('trivia_question_health_v1', { p_record: false }),
         client.rpc('trivia_pvp_metrics_v2', { p_since: since }),
@@ -158,7 +161,7 @@ async function getSnapshot(req, res, client, operator) {
             .in('key', ['treasury_warning_level', 'treasury_floor', 'treasury_daily_subsidy_ceiling', 'treasury_exposure_ceiling']),
         client.rpc('trivia_integrity_review_queue_v1', { p_limit: 25 }),
         client.rpc('trivia_player_funnel_metrics_v1', { p_hours: 24 }),
-        client.rpc('trivia_nightly_burnin_scorecard_v1', { p_start_date: '2026-11-24', p_days: 7 }),
+        client.rpc('trivia_nightly_burnin_scorecard_v1', { p_start_date: rollingBurnInStartDate, p_days: 7 }),
         client.rpc('trivia_legacy_observation_status_v1', { p_record_baseline: false }),
         client.rpc('trivia_launch_readiness_v1'),
     ];
@@ -284,10 +287,20 @@ async function handler(req, res) {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
     }
-    if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
+    if (!applyRateLimit(req, res, {
+        ...(req.method === 'POST' ? LIMITS.write : LIMITS.read),
+        scope: 'admin-trivia-operations',
+    })) return;
 
     const client = serviceClient();
-    if (!client) return res.status(503).json({ success: false, error: 'server_misconfigured' });
+    if (!client) {
+        res.setHeader('Retry-After', '60');
+        return res.status(503).json({
+            success: false,
+            error: 'server_misconfigured',
+            code: SERVICE_ROLE_KEY_MISSING,
+        });
+    }
     try {
         const operator = await requireTriviaOperator(req, res, client);
         if (!operator) return;

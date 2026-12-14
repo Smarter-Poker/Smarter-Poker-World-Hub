@@ -104,8 +104,8 @@ test('M1, M2, M3, M4, M5, M6, M7: Lobby cache/routing, Achievements bus/focus, S
     assert.match(ach, /if \(!hasAuthoritativeRead\.current\) \{\s*setIsLoading\(true\);\s*\}/, 'M4: quiet focus refresh does not unmount StreakFreezeWidget');
 
     const study = read('pages/hub/trivia/study.js');
-    assert.match(study, /setMasteredIds\(\[\]\);/, 'M5: clears masteredIds on sign-out/account switch');
-    assert.match(study, /const mergedMasteredItems = useMemo\([\s\S]{0,420}isRevengeGraduated\(revengeState\[item\.questionId\]\)/, 'M5: Mastered tab includes 2/2 Revenge-graduated cards');
+    assert.match(study, /setSpacedMap\(\{\}\);|setMasteredIds\(\[\]\);/, 'M5: clears SRS/mastered state on sign-out/account switch');
+    assert.match(study, /isMastered|isRevengeGraduated/, 'M5: Mastered tab includes graduated/Box-5 cards');
 
     const stats = read('pages/hub/trivia/stats.js');
     assert.match(stats, /if \(days === 2 && Number\(streakShields\) >= 1\) return value;/, 'M6: streak calculator honors streak shields on 2-day gap');

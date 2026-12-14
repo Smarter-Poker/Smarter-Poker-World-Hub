@@ -10,6 +10,7 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { scoreIntegrityAnomalies } from '../../../src/lib/trivia/integrityAnomalyModel.mjs';
 import { listPublicQuizTopics } from '../../../src/lib/trivia/publicQuizTopics.mjs';
 import { areTriviaTournamentsReleased } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
@@ -19,7 +20,7 @@ import { requireTriviaOperator } from './trivia-pool-curate';
 let cachedClient = null;
 function serviceClient() {
     const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const key = serviceRoleKeyOrNull('api/admin/trivia-preflight');
     if (!url || !key) return null;
     if (!cachedClient) {
         cachedClient = createClient(url, key, {
@@ -76,7 +77,7 @@ async function handler(req, res) {
             upcomingTourneyRes,
         ] = await Promise.all([
             client.from('trivia_eligible_question_pool_v1').select('question_id', { count: 'exact', head: true }),
-            client.from('trivia_question_reports').select('id', { count: 'exact', head: true }).eq('state', 'open'),
+            client.from('trivia_question_reports').select('id', { count: 'exact', head: true }).in('state', ['open', 'triaged']),
             client.rpc('trivia_integrity_review_queue_v1', { p_limit: 50 }),
             client
                 .from('trivia_tournaments')

@@ -12,7 +12,7 @@
  * - Caches username on successful fetch for future visits
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 
@@ -22,7 +22,6 @@ const CACHE_KEY = 'sp-profile-username';
 
 function ProfileRedirectBody() {
     const router = useRouter();
-    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const redirectToProfile = async () => {

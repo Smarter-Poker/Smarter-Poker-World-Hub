@@ -9,8 +9,15 @@
 
 export const RUM_BEACON_ENDPOINT = '/api/trivia/rum-beacon';
 const MAX_API_SAMPLES = 20;
+const MAX_LCP_MS = 120_000;
+const MAX_INP_MS = 60_000;
+const MAX_CLS = 50;
+const CLS_SESSION_GAP_MS = 1000;
+const CLS_SESSION_WINDOW_MS = 5000;
 
 const apiTimingBuffer = [];
+let activeRumSurface = null;
+let activeRumInstanceId = 0;
 
 function sanitizeEndpoint(endpoint) {
     const raw = String(endpoint ?? '').trim();
@@ -61,6 +68,7 @@ export function getRecordedTriviaApiTimings() {
  */
 export function resetTriviaApiTimings() {
     apiTimingBuffer.length = 0;
+    activeRumSurface = null;
 }
 
 /**
@@ -73,6 +81,14 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
     }
 
     const cleanSurface = sanitizeSurface(surface);
+    // Scope buffered API timings to the active surface: drop stale timings when switching surfaces.
+    if (activeRumSurface !== null && activeRumSurface !== cleanSurface) {
+        apiTimingBuffer.length = 0;
+    }
+    activeRumSurface = cleanSurface;
+    activeRumInstanceId += 1;
+    const instanceId = activeRumInstanceId;
+
     const sendBeaconImpl = typeof options.sendBeacon === 'function'
         ? options.sendBeacon
         : (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function'
@@ -85,6 +101,9 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
         cls: 0,
         hasClsSample: false,
     };
+    let clsSessionValue = 0;
+    let clsSessionStart = 0;
+    let clsSessionPrev = 0;
 
     const observers = [];
     let sent = false;
@@ -110,15 +129,29 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
 
         attachObserver('largest-contentful-paint', {}, (entries) => {
             const last = entries[entries.length - 1];
-            if (last && Number.isFinite(last.startTime) && last.startTime >= 0) {
+            if (last && Number.isFinite(last.startTime) && last.startTime >= 0 && last.startTime <= MAX_LCP_MS) {
                 metrics.lcpMs = Math.round(last.startTime);
             }
         });
 
+        // Standard Core Web Vitals max 5s session-window CLS (1s max gap, 5s max window).
         attachObserver('layout-shift', {}, (entries) => {
             for (const entry of entries) {
                 if (entry && !entry.hadRecentInput && Number.isFinite(entry.value) && entry.value >= 0) {
-                    metrics.cls += entry.value;
+                    const startTime = Number.isFinite(entry.startTime) ? entry.startTime : 0;
+                    const withinGap = clsSessionValue > 0 && (startTime - clsSessionPrev) < CLS_SESSION_GAP_MS;
+                    const withinWindow = clsSessionValue > 0 && (startTime - clsSessionStart) < CLS_SESSION_WINDOW_MS;
+                    if (withinGap && withinWindow) {
+                        clsSessionValue += entry.value;
+                        clsSessionPrev = startTime;
+                    } else {
+                        clsSessionValue = entry.value;
+                        clsSessionStart = startTime;
+                        clsSessionPrev = startTime;
+                    }
+                    if (clsSessionValue > metrics.cls) {
+                        metrics.cls = clsSessionValue;
+                    }
                     metrics.hasClsSample = true;
                 }
             }
@@ -128,7 +161,7 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
             for (const entry of entries) {
                 if (entry && Number(entry.interactionId) > 0 && Number.isFinite(entry.duration) && entry.duration >= 0) {
                     const rounded = Math.round(entry.duration);
-                    if (metrics.inpMs === null || rounded > metrics.inpMs) {
+                    if (rounded <= MAX_INP_MS && (metrics.inpMs === null || rounded > metrics.inpMs)) {
                         metrics.inpMs = rounded;
                     }
                 }
@@ -138,8 +171,19 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
 
     const flush = () => {
         if (sent) return false;
-        const apiLatencies = apiTimingBuffer.splice(0, MAX_API_SAMPLES);
-        const hasVitals = metrics.lcpMs !== null || metrics.inpMs !== null || metrics.hasClsSample;
+        const apiLatencies = activeRumInstanceId === instanceId
+            ? apiTimingBuffer.splice(0, MAX_API_SAMPLES)
+            : [];
+        const safeLcpMs = metrics.lcpMs !== null && metrics.lcpMs >= 0 && metrics.lcpMs <= MAX_LCP_MS
+            ? metrics.lcpMs
+            : null;
+        const safeInpMs = metrics.inpMs !== null && metrics.inpMs >= 0 && metrics.inpMs <= MAX_INP_MS
+            ? metrics.inpMs
+            : null;
+        const safeCls = metrics.hasClsSample && Number.isFinite(metrics.cls) && metrics.cls >= 0 && metrics.cls <= MAX_CLS
+            ? Number(metrics.cls.toFixed(4))
+            : null;
+        const hasVitals = safeLcpMs !== null || safeInpMs !== null || safeCls !== null;
         if (!hasVitals && apiLatencies.length === 0) return false;
 
         sent = true;
@@ -147,9 +191,9 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
 
         const payload = {
             surface: cleanSurface,
-            lcpMs: metrics.lcpMs,
-            inpMs: metrics.inpMs,
-            cls: metrics.hasClsSample ? Number(metrics.cls.toFixed(4)) : null,
+            lcpMs: safeLcpMs,
+            inpMs: safeInpMs,
+            cls: safeCls,
             apiLatencies,
         };
 
@@ -178,6 +222,11 @@ export function initTriviaRumTelemetry(surface = 'trivia', options = {}) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+        flush();
+        if (activeRumInstanceId === instanceId) {
+            apiTimingBuffer.length = 0;
+            activeRumSurface = null;
+        }
         for (const observer of observers) {
             try {
                 observer.disconnect();

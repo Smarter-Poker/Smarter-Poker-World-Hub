@@ -65,6 +65,8 @@ const ALLOWLISTED_PAYLOAD_KEYS = Object.freeze([
     'matchId',
     'challengeCode',
     'tournamentId',
+    'stakeAmount',
+    'fromMatchId',
 ]);
 
 let lastEmittedSeq = 0;

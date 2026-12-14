@@ -36,6 +36,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { serviceClient } from './tournament-lifecycle';
 import {
     isTriviaPvpReleased,
@@ -53,6 +55,10 @@ import {
     v3ErrorStatus,
 } from '../../../src/lib/trivia/phase3Engine.mjs';
 import { sanitizeSolverAnalysis } from '../../../src/lib/trivia/strategyContextPolicy.mjs';
+import {
+    fetchPostAnswerCommunitySplit,
+    resolveSessionPermutation,
+} from '../../../src/lib/trivia/communitySplitRemap.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -91,6 +97,28 @@ function sequencingFields(value) {
     };
 }
 
+let cachedRouteServiceClient = null;
+function getRouteServiceClient() {
+    const key = serviceRoleKeyOrNull('api/trivia/session-answer');
+    if (!key) return null;
+    try {
+        const legacy = serviceClient();
+        if (legacy && (typeof legacy.from === 'function' || typeof legacy.rpc === 'function')) {
+            return legacy;
+        }
+    } catch (_) {
+        // Fallback below supports SUPABASE_SECRET_KEY when legacy env var is absent.
+    }
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    if (!url) return null;
+    if (!cachedRouteServiceClient) {
+        cachedRouteServiceClient = createClient(url, key, {
+            auth: { persistSession: false, autoRefreshToken: false },
+        });
+    }
+    return cachedRouteServiceClient;
+}
+
 export default async function handler(req, res) {
     const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
@@ -107,9 +135,17 @@ export default async function handler(req, res) {
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
         // Allow up to 60 answers per minute (a player tapping rapidly in Arcade mode)
-        if (!applyRateLimit(req, res, { max: 60, windowMs: 60 * 1000 })) return;
+        if (!applyRateLimit(req, res, { max: 60, windowMs: 60 * 1000, scope: 'trivia-session-answer' })) return;
 
-        const sb = serviceClient();
+        const sb = getRouteServiceClient();
+        if (!sb) {
+            res.setHeader('Retry-After', '60');
+            return res.status(503).json({
+                success: false,
+                error: 'server_configuration_unavailable',
+                code: SERVICE_ROLE_KEY_MISSING,
+            });
+        }
 
         // --- AUTH (identity from the token/cookie, never from the body) ---
         const { user: authUser, error: authErr } = await getServerUserWithFallback(req, sb);
@@ -262,6 +298,16 @@ export default async function handler(req, res) {
                     evData: analysis.ev,
                     source: analysis.source,
                 } : null;
+                const permutation = resolveSessionPermutation(session.permutations, questionId);
+                const canonicalOptionCount = Array.isArray(v3?.options)
+                    ? v3.options.length
+                    : (Array.isArray(permutation) && permutation.length > 0 ? permutation.length : null);
+                body.communitySplit = await fetchPostAnswerCommunitySplit(
+                    sb,
+                    questionId,
+                    permutation,
+                    { optionCount: canonicalOptionCount },
+                );
             }
             return res.status(200).json(body);
         }
@@ -371,8 +417,9 @@ export default async function handler(req, res) {
             source: analysis.source,
         } : null;
 
-        // The answer is locked, so revealing the explanation now leaks
-        // nothing the verdict does not already imply.
+        // The answer is locked, so revealing the explanation and display-ordered
+        // community split now leaks nothing the verdict does not already imply.
+        const communitySplit = await fetchPostAnswerCommunitySplit(sb, questionId, order, { optionCount });
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
         return res.status(200).json({
             success: true,
@@ -384,6 +431,7 @@ export default async function handler(req, res) {
             fresh: answerReceipt.fresh,
             explanation: typeof review.explanation === 'string' ? review.explanation : null,
             solverMetadata,
+            communitySplit,
             ...runBoundaryFields(recorded),
         });
     } catch (e) {

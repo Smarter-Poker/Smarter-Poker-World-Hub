@@ -4,12 +4,15 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { getTrainingSpotForCategory } from '../../../src/lib/trivia/trainingSpotMap.mjs';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getAuthUser, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaLeakProfileCard from '../../../src/components/trivia/TriviaLeakProfileCard';
+import TriviaReadinessCard from '../../../src/components/trivia/TriviaReadinessCard';
+import WeeklyTriviaQuestsCard from '../../../src/components/trivia/WeeklyTriviaQuestsCard';
+import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { eloTierForRating } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
@@ -184,6 +187,7 @@ export default function TriviaStats() {
     const [pvpHistoryItems, setPvpHistoryItems] = useState([]);
     const [pvpViewerRating, setPvpViewerRating] = useState(null);
     const [upheldReportCount, setUpheldReportCount] = useState(0);
+    const [dueLeaksCount, setDueLeaksCount] = useState(0);
     const [ledgerCopiedNote, setLedgerCopiedNote] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -325,6 +329,46 @@ export default function TriviaStats() {
             supabase.removeChannel(channel);
         };
     }, [avatarLoading, avatarUser?.id, loadStats, reloadKey]);
+
+    useEffect(() => {
+        if (!userId || typeof window === 'undefined') {
+            setDueLeaksCount(0);
+            return undefined;
+        }
+        let active = true;
+        const refreshDue = () => {
+            const map = readSpacedRepetitionMap(userId);
+            const now = Date.now();
+            let count = 0;
+            for (const qid of Object.keys(map)) {
+                const meta = getQuestionBoxMeta(map, qid, now);
+                if (meta.isDue && !meta.isMastered) count += 1;
+            }
+            setDueLeaksCount(count);
+        };
+        refreshDue();
+        authedFetch('/api/trivia/study-srs', {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+        })
+            .then((res) => (res.ok ? res.json().catch(() => null) : null))
+            .then((payload) => {
+                if (!active || !payload || payload.ok !== true) return;
+                const serverDue = Number(payload?.summary?.dueNow ?? payload?.dueCount);
+                if (Number.isFinite(serverDue) && serverDue >= 0) {
+                    setDueLeaksCount(Math.trunc(serverDue));
+                }
+            })
+            .catch(() => {
+                // Keep local count when offline or unavailable.
+            });
+        window.addEventListener('storage', refreshDue);
+        return () => {
+            active = false;
+            window.removeEventListener('storage', refreshDue);
+        };
+    }, [userId]);
 
     useEffect(() => {
         if (!userId) {
@@ -542,6 +586,18 @@ export default function TriviaStats() {
                                                 <ul>{partialReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
                                             </section>
                                         ) : null}
+
+                                        <TriviaReadinessCard
+                                            dailyStreak={currentStreak}
+                                            dailyCompleted={mergedDailyPlayedDates.includes(today)}
+                                            eloTier={pvpViewerRating && !pvpViewerRating.unrated ? (pvpViewerRating.tier || (Number.isFinite(Number(pvpViewerRating.elo)) ? eloTierForRating(Number(pvpViewerRating.elo)) : '')) : ''}
+                                            eloRating={pvpViewerRating && !pvpViewerRating.unrated ? (pvpViewerRating.elo ?? null) : null}
+                                            dueLeaksCount={dueLeaksCount}
+                                            signedIn={Boolean(userId)}
+                                            trophyCount={nightlyCareer?.titlesWon ?? 0}
+                                        />
+
+                                        <WeeklyTriviaQuestsCard userId={userId} />
 
                                         <section
                                             className="trivia-progress-section trivia-streak-calendar-panel"

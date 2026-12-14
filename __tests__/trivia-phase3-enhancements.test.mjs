@@ -179,7 +179,7 @@ test('poker card text tokenizer renders hands and boards accurately without mang
 test('keyboard shortcuts, card pills, segmented progress, and Study Your Misses CTA are wired across gameplay surfaces', () => {
     assert.match(read('src/components/trivia/TriviaGame.jsx'), /<TriviaQuestionProgress\b/);
     assert.match(read('src/components/trivia/TriviaGame.jsx'), /<TriviaCardText\b/);
-    assert.match(read('src/components/trivia/TriviaResult.jsx'), /Study Your Misses/);
+    assert.match(read('src/components/trivia/TriviaResult.jsx'), /Study Your Misses|Drill Today's Misses/);
     assert.match(read('src/components/trivia/phase9/Phase9SettlementReceipt.jsx'), /Study Your Misses/);
     assert.match(read('src/components/trivia/TimeAttackGame.jsx'), /useTriviaKeyboardControls\(/);
     assert.match(read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx'), /useTriviaKeyboardControls\(/);

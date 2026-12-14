@@ -3,7 +3,7 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 228.**
+**Total applicable physical routes: 229.**
 
 ## Coverage summary
 
@@ -12,7 +12,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | Personal Assistant | 4 | `footer-personal-assistant-v2.png` | PASS | PASS |
 | Training Games | 108 | `footer-training-games-v2.png` | PASS | PASS |
 | Poker News | 3 | `footer-poker-news-v2.png` | PASS | PASS |
-| Poker Trivia | 17 | `footer-poker-trivia-v2.png` | PASS | PASS |
+| Poker Trivia | 18 | `footer-poker-trivia-v2.png` | PASS | PASS |
 | Social Media | 20 | `footer-social-media-v2.png` | PASS | PASS |
 | My Clubs | 1 | `footer-my-clubs-v2.png` | PASS | PASS |
 | Video Library | 3 | `footer-video-library-v2.png` | PASS | PASS |
@@ -153,6 +153,7 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/trivia/[mode]` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/achievements` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/cash` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
+| `/hub/trivia/embeds` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/endless` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/group-quiz` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |
 | `/hub/trivia/gto` | Poker Trivia | App-shell legacy/generic footer | `footer-poker-trivia-v2.png` | PASS | PASS |

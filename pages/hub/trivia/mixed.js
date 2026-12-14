@@ -37,9 +37,13 @@ import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import {
     isTriviaAutoAdvanceEnabled,
+    isTriviaScreenShakeEnabled,
+    notifyTriviaPreferenceRuntime,
     TRIVIA_PREFERENCES_EVENT,
     TRIVIA_RUNTIME_SETTINGS_KEY,
 } from '../../../src/hooks/useTriviaPreferenceRuntime';
+import { recordWrongAnswerIntoSpacedRepetition } from '../../../src/lib/trivia/spacedRepetition.mjs';
+import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
@@ -151,6 +155,9 @@ export default function MixedModePage() {
     // once the server verdict arrives.
     const trivia = useTriviaQuestion(questions[currentQuestionIndex]);
     const { selectedAnswer, showResult } = trivia;
+    const [settings, setSettings] = useState({ timerEnabled: true, autoAdvanceOnCorrect: false });
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
 
     // TRAIN-WIRE-TRIVIA-TIMER-2 - first shared shot-clock hook adopter
     const race = useQuestionRace({
@@ -158,7 +165,21 @@ export default function MixedModePage() {
         active: gameState === 'playing' && !authLoading, external: true,
         locked: trivia.showResult || trivia.selectedAnswer !== null,
     });
-    const timer = useTriviaTimer({ initialTime: race.seconds, hold: race.reading, showResult: trivia.showResult, gameState, onTimeout: handleTimeout });
+    const timer = useTriviaTimer({
+        initialTime: race.seconds,
+        hold: race.reading,
+        showResult: trivia.showResult || settings.timerEnabled === false,
+        gameState: settings.timerEnabled === false ? 'paused' : gameState,
+        onTimeout: handleTimeout,
+    });
+
+    const resetShotClock = () => {
+        if (settingsRef.current?.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            return;
+        }
+        timer.resetTimer();
+    };
 
     // Per-category stats for current session
     const [categoryStats, setCategoryStats] = useState(emptyCategoryStats);
@@ -168,7 +189,7 @@ export default function MixedModePage() {
 
     const [totalCorrect, setTotalCorrect] = useState(0);
     const [streak, setStreak] = useState(0);
-    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const [muted, setMuted] = useState(false);
     const [diamondsEarned, setDiamondsEarned] = useState(0);
     const [capReached, setCapReached] = useState(false);
     const [earnedTodayCap, setEarnedTodayCap] = useState(0); // diamonds earned today (for cap display)
@@ -190,7 +211,6 @@ export default function MixedModePage() {
     const advanceTimeoutRef = useRef(null);
     const shareStatusTimeoutRef = useRef(null);
     const [shareStatus, setShareStatus] = useState('');
-    const [settings, setSettings] = useState({ timerEnabled: true, autoAdvanceOnCorrect: false });
     const streakRef = useRef(0);
     const lastHeartbeatTickRef = useRef(null);
     const reduceMotion = usePhase9ReducedMotion();
@@ -231,10 +251,20 @@ export default function MixedModePage() {
         }
     }, []);
 
-    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+    useEffect(() => {
+        setMuted(triviaAudio.isMuted());
+        return triviaAudio.onMuteChange(setMuted);
+    }, []);
 
     useEffect(() => {
-        if (gameState !== 'playing' || !timer.isTimerRunning || showResult || timer.timeLeft <= 0) {
+        if (settings.timerEnabled === false) {
+            timer.setIsTimerRunning(false);
+            lastHeartbeatTickRef.current = null;
+        }
+    }, [settings.timerEnabled, timer.setIsTimerRunning]);
+
+    useEffect(() => {
+        if (settings.timerEnabled === false || gameState !== 'playing' || !timer.isTimerRunning || showResult || timer.timeLeft <= 0) {
             lastHeartbeatTickRef.current = null;
             return;
         }
@@ -242,7 +272,7 @@ export default function MixedModePage() {
             lastHeartbeatTickRef.current = timer.timeLeft;
             triviaAudio.clockHeartbeatTick(timer.timeLeft);
         }
-    }, [gameState, timer.isTimerRunning, showResult, timer.timeLeft]);
+    }, [settings.timerEnabled, gameState, timer.isTimerRunning, showResult, timer.timeLeft]);
 
     useEffect(() => {
         // Wait for AvatarContext to resolve — with an empty dep array this
@@ -432,7 +462,7 @@ export default function MixedModePage() {
                 // Keep pendingAnswerRef locked to the originally tapped option so retries stay binding.
                 trivia.setSelectedAnswer(null);
                 answerLockRef.current = false;
-                if (timer.timeLeft > 0) timer.setIsTimerRunning(true);
+                if (settingsRef.current?.timerEnabled !== false && timer.timeLeft > 0) timer.setIsTimerRunning(true);
                 setAnswerError('Could Not Submit That Answer. Tap Again To Retry Your Locked Choice.');
             }
         } finally {
@@ -446,13 +476,13 @@ export default function MixedModePage() {
         timer.setIsTimerRunning(false);
         setVerdict(v);
         trivia.setShowResult(true);
-        recordAnswer(q, displayIndex, v?.wasCorrect === true);
+        recordAnswer(q, displayIndex, v?.wasCorrect === true, v);
         if (v?.wasCorrect === true && (settings.autoAdvanceOnCorrect === true || isTriviaAutoAdvanceEnabled())) {
             advanceOrFinish(operationScope);
         }
     }
 
-    function recordAnswer(q, displayIndex, wasCorrect) {
+    function recordAnswer(q, displayIndex, wasCorrect, verdictObj = null) {
         const category = q.displayCategory || 'poker_history';
         setCategoryStats(prev => ({
             ...prev,
@@ -481,7 +511,10 @@ export default function MixedModePage() {
             triviaAudio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(totalCorrect);
-            if (!reduceMotion) busEmit.screenShake('light');
+            if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
+            if (!verdictObj?.voided && userId && isValidTriviaUuid(q?.id)) {
+                recordWrongAnswerIntoSpacedRepetition(userId, q.id, accessToken || getAccessToken());
+            }
         }
     }
 
@@ -501,7 +534,7 @@ export default function MixedModePage() {
             setVerdict(null);
             trivia.reset();
             answerLockRef.current = false;
-            timer.resetTimer();
+            resetShotClock();
         }
     }
 
@@ -523,7 +556,7 @@ export default function MixedModePage() {
                 setVerdict(null);
                 trivia.reset();
                 answerLockRef.current = false;
-                timer.resetTimer();
+                resetShotClock();
             }
         }, 1200);
     }
@@ -609,7 +642,7 @@ export default function MixedModePage() {
             setSettlementResult(null);
             answerLockRef.current = false;
             trivia.reset();
-            timer.resetTimer();
+            resetShotClock();
 
             if (projection.complete) {
                 await finishGame({ roster: resumedQuestions, recordedAnswers: restoredAnswers });
@@ -705,7 +738,7 @@ export default function MixedModePage() {
         streakRef.current = 0;
         setStreak(0);
         setCategoryStats(emptyCategoryStats());
-        timer.resetTimer();
+        resetShotClock();
         setGameState('playing');
         } finally {
             if (startOperationRef.current === startOperation) {
@@ -717,6 +750,7 @@ export default function MixedModePage() {
 
     function handleTimeout() {
         timer.setIsTimerRunning(false);
+        if (settingsRef.current?.timerEnabled === false) return;
         gradeAnswer(-1); // records a skip server-side and reveals the answer
     }
 
@@ -1079,7 +1113,17 @@ export default function MixedModePage() {
                                         <button
                                             type="button"
                                             className="trivia-challenge-action trivia-sound-toggle"
-                                            onClick={() => triviaAudio.toggleMute()}
+                                            onClick={() => {
+                                                const nextMuted = triviaAudio.toggleMute();
+                                                try {
+                                                    const existing = JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}') || {};
+                                                    localStorage.setItem(TRIVIA_RUNTIME_SETTINGS_KEY, JSON.stringify({
+                                                        ...existing,
+                                                        soundEffects: !nextMuted,
+                                                    }));
+                                                    notifyTriviaPreferenceRuntime();
+                                                } catch {}
+                                            }}
                                             aria-label={muted ? 'Turn Sound On' : 'Turn Sound Off'}
                                             aria-pressed={muted}
                                         >
@@ -1094,7 +1138,7 @@ export default function MixedModePage() {
                                             </span>
                                             <div className="trivia-play-topbar__badges">
                                                 {(() => {
-                                                    const adaptiveTier = getAdaptiveDifficultyTier({ streak, questionIndex: currentQuestionIndex });
+                                                    const adaptiveTier = getAdaptiveDifficultyTier({ streak, questionIndex: currentQuestionIndex, totalQuestions: 10 });
                                                     return (
                                                         <span
                                                             className={`trivia-play-topbar__badge tc-ink--${adaptiveTier.consoleInk}`}
@@ -1153,6 +1197,50 @@ export default function MixedModePage() {
                                             {currentQuestionIndex + 1 >= questions.length ? 'See Results' : 'Next Question'}
                                         </button>
                                     )}
+
+                                    {showResult && verdict?.communitySplit && Number(verdict.communitySplit.totalAnswers) > 0 && (() => {
+                                        const split = verdict.communitySplit;
+                                        const totalAnswers = Number(split.totalAnswers) || 0;
+                                        const correctPct = Math.max(0, Math.min(100, Math.round(Number(split.correctPct) || 0)));
+                                        const pcts = Array.isArray(split.displayOptionPcts) ? split.displayOptionPcts : [];
+                                        return (
+                                            <div
+                                                data-community-split="true"
+                                                aria-label="Live Community Answer Split"
+                                                style={{
+                                                    marginTop: '10px',
+                                                    padding: '10px 12px',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid #243951',
+                                                    background: '#040d18',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: '6px',
+                                                }}
+                                            >
+                                                <strong className="tc-ink--cyan" style={{ fontSize: '12px' }}>
+                                                    Field: {correctPct}% Correct ({totalAnswers} Answers)
+                                                </strong>
+                                                {pcts.length > 0 ? (
+                                                    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pcts.length}, minmax(0, 1fr))`, gap: '6px' }}>
+                                                        {pcts.map((pct, idx) => {
+                                                            const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                                                            return (
+                                                                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px' }}>
+                                                                    <span className="tc-ink--silver" style={{ fontWeight: 700 }}>
+                                                                        {String.fromCharCode(65 + idx)}: {clamped}%
+                                                                    </span>
+                                                                    <div style={{ height: '5px', borderRadius: '999px', background: '#0e2236', overflow: 'hidden' }} aria-hidden="true">
+                                                                        <div style={{ width: `${Math.max(4, clamped)}%`, height: '100%', background: '#1981ec' }} />
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                        );
+                                    })()}
 
                                     {showResult && verdict?.explanation && (
                                         <section className="trivia-challenge-explanation" aria-labelledby="mixed-explanation-title">

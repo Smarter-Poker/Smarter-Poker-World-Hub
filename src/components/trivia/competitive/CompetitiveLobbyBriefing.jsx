@@ -228,7 +228,10 @@ export default function CompetitiveLobbyBriefing({
     );
     const [connectionState, setConnectionState] = useState('online');
     const [refreshVersion, setRefreshVersion] = useState(0);
-    const [clockNow, setClockNow] = useState(() => Date.now());
+    const [clockNow, setClockNow] = useState(0);
+    useEffect(() => {
+        setClockNow(Date.now());
+    }, []);
     const [viewerTimeZone, setViewerTimeZone] = useState(null);
     const latestAccountKeyRef = useRef(accountKey || null);
     latestAccountKeyRef.current = accountKey || null;
@@ -518,10 +521,10 @@ export default function CompetitiveLobbyBriefing({
             <div className={styles.layout}>
                 <TriviaConsole
                     className={`${styles.console} ${styles.tournamentConsole}`}
-                    eyebrow="Nightly Tournament"
+                    eyebrow="Trivia Tournament"
                     title={getTournamentHeadline(featuredTournament, scheduleNow)}
                     titleId="competitive-tournament-title"
-                    subtitle="America/Chicago / Official Nightly"
+                    subtitle="America/Chicago / Official Nightly & 1 PM Matinee"
                     pill={registrationLabel}
                     pillInk={registrationLabel === 'Registration Open' || registrationLabel.startsWith('Registered') ? 'green' : 'blue'}
                 >
@@ -573,13 +576,13 @@ export default function CompetitiveLobbyBriefing({
                         <p className={styles.zoneDetail}>
                             {featuredTournament
                                 ? firstNightlyFree
-                                    ? 'Your First Nightly Is Free. Single elimination. A full 256-seat bracket every night.'
+                                    ? 'Your First Nightly Is Free. Single Elimination With Full 256-Seat Brackets At 1 PM Matinee & 8 PM Nightly CT.'
                                     : seatTicketFree
-                                        ? 'Your Daily Score Earned You A Free Seat. Single elimination. A full 256-seat bracket every night.'
-                                        : 'Single elimination. A full 256-seat bracket every night.'
+                                        ? 'Your Daily Score Earned You A Free Seat. Single Elimination With Full 256-Seat Brackets At 1 PM Matinee & 8 PM Nightly CT.'
+                                        : 'Single Elimination. Full 256-Seat Brackets Daily At 1 PM Matinee & 8 PM Nightly CT.'
                                 : tournamentsEnabled
-                                    ? 'Waiting for the official nightly event to be posted.'
-                                    : 'Nightly tournament upgrades are in progress.'}
+                                    ? 'Waiting For The Official 1 PM Matinee Or 8 PM Nightly CT Event To Be Posted.'
+                                    : 'Trivia Tournament Upgrades Are In Progress.'}
                         </p>
                         {tournamentsEnabled && featuredTournament ? (
                             <div className={styles.actions}>

@@ -48,6 +48,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
 import { serviceClient } from './tournament-lifecycle';
 import { getDailyDiamondsEarned, clampToCap } from '../../../src/lib/trivia/diamondCap';
 import { getTodayCST, getTodayStartCST } from '../../../src/lib/trivia/getTodayCST';
@@ -72,6 +74,7 @@ import {
     expectedSoloTransactionReceipts,
     verifySoloTransactionReceipts,
 } from '../../../src/lib/trivia/settlementReceiptPolicy.mjs';
+import { fetchDailyPercentileForUser } from '../../../src/lib/trivia/dailyLeaderboardHelper.mjs';
 
 async function readSoloSettlementReceipt(sb, userId, sessionId, result) {
     const { data: settledSession, error: sessionError } = await sb
@@ -380,6 +383,13 @@ async function respondWithStoredLegacySettlement(res, sb, userId, session) {
         console.warn('[trivia session-submit] immutable high-score projection invalid:', normalizedProjection.error);
         return res.status(502).json({ success: false, error: normalizedProjection.error });
     }
+    const replayCreatedMs = session.created_at ? new Date(session.created_at).getTime() : NaN;
+    const replayPlayDate = Number.isFinite(replayCreatedMs)
+        ? getTodayCST(new Date(replayCreatedMs))
+        : getTodayCST();
+    const dailyPercentile = session.mode === 'daily'
+        ? await fetchDailyPercentileForUser(sb, userId, replayPlayDate)
+        : null;
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     return res.status(200).json({
         ...projected.response,
@@ -390,13 +400,14 @@ async function respondWithStoredLegacySettlement(res, sb, userId, session) {
         ...(normalizedProjection.projection
             ? { highScoreProjection: normalizedProjection.projection }
             : {}),
+        ...(dailyPercentile ? { dailyPercentile } : {}),
     });
 }
 
 async function reloadStoredLegacySession(sb, userId, sessionId) {
     const { data, error } = await sb
         .from('trivia_sessions')
-        .select('id, user_id, mode, question_ids, status, settlement_result, settlement_request_id, survival_level')
+        .select('id, user_id, mode, question_ids, status, created_at, settlement_result, settlement_request_id, survival_level')
         .eq('id', sessionId)
         .eq('user_id', userId)
         .maybeSingle();
@@ -542,12 +553,16 @@ async function submitV3(req, res, sb, userId, session) {
         console.warn('[trivia session-submit] settlement receipt unavailable:', evidence.error);
         return res.status(502).json({ success: false, error: evidence.error });
     }
+    const dailyPercentile = session.mode === 'daily'
+        ? await fetchDailyPercentileForUser(sb, userId, playDate)
+        : null;
     return res.status(200).json({
         ...response,
         receipt: evidence.receipt,
         ...(normalizedProjection.projection
             ? { highScoreProjection: normalizedProjection.projection }
             : {}),
+        ...(dailyPercentile ? { dailyPercentile } : {}),
     });
 }
 
@@ -622,6 +637,28 @@ async function sessionDiamondsForDay(sb, userId, mode, chicagoDate) {
     }
 }
 
+let cachedRouteServiceClient = null;
+function getRouteServiceClient() {
+    const key = serviceRoleKeyOrNull('api/trivia/session-submit');
+    if (!key) return null;
+    try {
+        const legacy = serviceClient();
+        if (legacy && (typeof legacy.from === 'function' || typeof legacy.rpc === 'function')) {
+            return legacy;
+        }
+    } catch (_) {
+        // Fallback below supports SUPABASE_SECRET_KEY when legacy env var is absent.
+    }
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    if (!url) return null;
+    if (!cachedRouteServiceClient) {
+        cachedRouteServiceClient = createClient(url, key, {
+            auth: { persistSession: false, autoRefreshToken: false },
+        });
+    }
+    return cachedRouteServiceClient;
+}
+
 export default async function handler(req, res) {
     const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
@@ -637,9 +674,17 @@ export default async function handler(req, res) {
             res.setHeader('Allow', 'POST');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
-        if (!applyRateLimit(req, res, LIMITS.write)) return;
+        if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-session-submit' })) return;
 
-        const sb = serviceClient();
+        const sb = getRouteServiceClient();
+        if (!sb) {
+            res.setHeader('Retry-After', '60');
+            return res.status(503).json({
+                success: false,
+                error: 'server_configuration_unavailable',
+                code: SERVICE_ROLE_KEY_MISSING,
+            });
+        }
 
         // --- AUTH (identity from the token/cookie, never from the body) ---
         const { user: authUser, error: authErr } = await getServerUserWithFallback(req, sb);
@@ -1008,6 +1053,9 @@ export default async function handler(req, res) {
             console.warn('[trivia session-submit] atomic high-score projection invalid:', normalizedProjection.error);
             return res.status(502).json({ success: false, error: normalizedProjection.error });
         }
+        const dailyPercentile = mode === 'daily'
+            ? await fetchDailyPercentileForUser(sb, userId, playDate)
+            : null;
         const completeResponse = {
             ...response,
             ...(mode === 'survival'
@@ -1017,6 +1065,7 @@ export default async function handler(req, res) {
             ...(normalizedProjection.projection
                 ? { highScoreProjection: normalizedProjection.projection }
                 : {}),
+            ...(dailyPercentile ? { dailyPercentile } : {}),
         };
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
         return res.status(200).json(completeResponse);

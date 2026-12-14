@@ -34,20 +34,23 @@ function readCacheMap(store) {
 }
 
 function writeCacheMap(store, map) {
-    if (!store || typeof store.setItem !== 'function') return false;
+    if (!store || typeof store.setItem !== 'function') return { ok: false, savedSlugs: new Set(), totalCached: 0 };
     try {
         const entries = Object.entries(map);
-        const bounded = entries.length > MAX_CACHED_TOPICS
-            ? Object.fromEntries(
-                entries
-                    .sort((a, b) => (Number(b[1]?.cachedAt) || 0) - (Number(a[1]?.cachedAt) || 0))
-                    .slice(0, MAX_CACHED_TOPICS),
-            )
-            : map;
+        const boundedEntries = entries.length > MAX_CACHED_TOPICS
+            ? entries
+                .sort((a, b) => (Number(b[1]?.cachedAt) || 0) - (Number(a[1]?.cachedAt) || 0))
+                .slice(0, MAX_CACHED_TOPICS)
+            : entries;
+        const bounded = Object.fromEntries(boundedEntries);
         store.setItem(OFFLINE_QUIZ_CACHE_KEY, JSON.stringify(bounded));
-        return true;
+        return {
+            ok: true,
+            savedSlugs: new Set(boundedEntries.map(([slug]) => slug)),
+            totalCached: boundedEntries.length,
+        };
     } catch {
-        return false;
+        return { ok: false, savedSlugs: new Set(), totalCached: 0 };
     }
 }
 
@@ -77,15 +80,20 @@ function normalizeQuizTopic(topic, existingEntry = null, nowMs = Date.now()) {
     const incomingQuestions = Array.isArray(topic.questions)
         ? topic.questions.map(normalizeQuizQuestion).filter(Boolean)
         : [];
-    const preservedQuestions = incomingQuestions.length > 0
+    const existingQuestions = Array.isArray(existingEntry?.questions)
+        ? existingEntry.questions.map(normalizeQuizQuestion).filter(Boolean)
+        : [];
+    // Never let a shorter deck (e.g., 3-question embed preview) clobber a longer
+    // cached full deck (e.g., 5-question topic page) for the same slug.
+    const preservedQuestions = incomingQuestions.length > 0 && incomingQuestions.length >= existingQuestions.length
         ? incomingQuestions
-        : (Array.isArray(existingEntry?.questions) ? existingEntry.questions : []);
+        : existingQuestions;
 
-    const questionCount = incomingQuestions.length > 0
-        ? incomingQuestions.length
+    const questionCount = preservedQuestions.length > 0
+        ? preservedQuestions.length
         : Number.isInteger(Number(topic.questionCount)) && Number(topic.questionCount) > 0
             ? Number(topic.questionCount)
-            : (preservedQuestions.length || 5);
+            : 5;
 
     return {
         slug,
@@ -112,7 +120,8 @@ export function cacheOfflineQuizTopic(topic, { storage = null, nowMs = Date.now(
     const normalized = normalizeQuizTopic(topic, current[slug] || null, nowMs);
     if (!normalized) return false;
     current[normalized.slug] = normalized;
-    return writeCacheMap(store, current);
+    const writeResult = writeCacheMap(store, current);
+    return writeResult.ok;
 }
 
 /**
@@ -149,17 +158,27 @@ export function syncAllStaticQuizTopicsOffline(topics, { storage = null, nowMs =
         return { synced: 0, totalCached: 0 };
     }
     const current = readCacheMap(store);
-    let synced = 0;
+    const attemptedSlugs = new Set();
     for (const topic of topics) {
         const slug = String(topic?.slug || '').trim().toLowerCase();
         const normalized = normalizeQuizTopic(topic, current[slug] || null, nowMs);
         if (!normalized) continue;
         current[normalized.slug] = normalized;
-        synced += 1;
+        attemptedSlugs.add(normalized.slug);
     }
-    const ok = writeCacheMap(store, current);
+    const writeResult = writeCacheMap(store, current);
+    if (!writeResult.ok) {
+        return {
+            synced: 0,
+            totalCached: listCachedOfflineQuizSlugs({ storage: store }).length,
+        };
+    }
+    let clampedSynced = 0;
+    for (const slug of attemptedSlugs) {
+        if (writeResult.savedSlugs.has(slug)) clampedSynced += 1;
+    }
     return {
-        synced: ok ? synced : 0,
-        totalCached: ok ? Object.keys(current).length : listCachedOfflineQuizSlugs({ storage: store }).length,
+        synced: clampedSynced,
+        totalCached: writeResult.totalCached,
     };
 }

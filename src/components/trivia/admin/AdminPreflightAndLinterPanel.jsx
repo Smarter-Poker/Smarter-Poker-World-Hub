@@ -12,13 +12,14 @@ function formatLintIssue(code) {
 }
 
 /**
- * Lazy-loaded 7:50 PM Go/No-Go Preflight Runner, Fair-Play Integrity Anomaly
- * Scorecard, and Pre-Publish Question Quality Linter for /admin/trivia-pool.
+ * Lazy-loaded 1 PM Matinee & 8 PM Nightly CT Go/No-Go Preflight Runner, Fair-Play
+ * Integrity Anomaly Scorecard, and Pre-Publish Question Quality Linter for /admin/trivia-pool.
  */
 export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
     const [preflight, setPreflight] = useState(null);
     const [preflightBusy, setPreflightBusy] = useState(false);
     const [preflightError, setPreflightError] = useState('');
+    const [preflightAuthExpired, setPreflightAuthExpired] = useState(false);
 
     // Pre-publish question linter sandbox state
     const [draftQuestion, setDraftQuestion] = useState('');
@@ -29,16 +30,22 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
     const runPreflight = async () => {
         setPreflightBusy(true);
         setPreflightError('');
+        setPreflightAuthExpired(false);
         try {
             const resp = await fetchWithAuth('/api/admin/trivia-preflight');
             const payload = await resp.json().catch(() => ({}));
+            if (resp.status === 401) {
+                setPreflightAuthExpired(true);
+                setPreflightError('Operator Session Expired. Please Sign In Again.');
+                return;
+            }
             if (!resp.ok || !payload?.success) {
-                setPreflightError(payload?.error || '7:50 PM Preflight Request Failed.');
+                setPreflightError(payload?.error || 'Tournament Preflight Request Failed.');
                 return;
             }
             setPreflight(payload);
         } catch {
-            setPreflightError('Could Not Reach The Nightly Preflight Service. Please Try Again.');
+            setPreflightError('Could Not Reach The Tournament Preflight Service. Please Try Again.');
         } finally {
             setPreflightBusy(false);
         }
@@ -67,22 +74,33 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
     const passPct = preflight && preflight.totalCount > 0
         ? Math.round((preflight.passedCount / preflight.totalCount) * 100)
         : 0;
+    const activeSlotBanner = useMemo(() => {
+        const instances = Array.isArray(preflight?.upcomingInstances) ? preflight.upcomingInstances : [];
+        if (instances.length === 0) return '1 PM MATINEE / 8 PM NIGHTLY CT';
+        const labels = new Set(instances.map((item) => String(item?.slotLabel || '').toUpperCase()).filter(Boolean));
+        const hasMatinee = [...labels].some((l) => l.includes('MATINEE') || l.includes('1:00 PM') || l.includes('1 PM'));
+        const hasNightly = [...labels].some((l) => l.includes('NIGHTLY') || l.includes('8:00 PM') || l.includes('8 PM'));
+        if (hasMatinee && hasNightly) return '1 PM MATINEE / 8 PM NIGHTLY CT';
+        if (hasMatinee) return '1 PM MATINEE CT';
+        if (hasNightly) return '8 PM NIGHTLY CT';
+        return '1 PM MATINEE / 8 PM NIGHTLY CT';
+    }, [preflight?.upcomingInstances]);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '16px' }}>
             <section
                 className="sd-panel"
                 data-admin-nightly-preflight-panel="true"
-                aria-label="7:50 PM Go/No-Go Preflight And Integrity Anomalies"
+                aria-label="1 PM Matinee & 8 PM Nightly CT Go/No-Go Preflight And Integrity Anomalies"
                 style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}
             >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                     <div>
                         <h3 style={{ margin: 0, fontSize: '1rem', color: '#f2f7ff' }}>
-                            7:50 PM CT Go/No-Go Preflight And Fair-Play Anomaly Scanner
+                            1 PM Matinee &amp; 8 PM Nightly CT Go/No-Go Preflight And Fair-Play Anomaly Scanner
                         </h3>
                         <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#bdd0e2' }}>
-                            Verifies Release Flags, Pool Depth, Open Reports, SEO Catalog, Active Nightly Instance, And Pre-Payout Fair-Play Anomalies In One Pass.
+                            Verifies Release Flags, Pool Depth, Open Reports, SEO Catalog, Active 1 PM Matinee &amp; 8 PM Nightly CT Instances, And Pre-Payout Fair-Play Anomalies In One Pass.
                         </p>
                     </div>
                     <button
@@ -93,12 +111,23 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                         onClick={() => void runPreflight()}
                         style={{ minHeight: '44px', padding: '8px 16px' }}
                     >
-                        {preflightBusy ? 'Running Preflight...' : 'Run 7:50 PM Preflight'}
+                        {preflightBusy ? 'Running Preflight...' : 'Run 1 PM / 8 PM CT Preflight'}
                     </button>
                 </div>
 
                 {preflightError ? (
-                    <p role="alert" style={{ margin: 0, color: '#ff5b6e', fontSize: '0.86rem' }}>{preflightError}</p>
+                    <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                        <p style={{ margin: 0, color: '#ff5b6e', fontSize: '0.86rem' }}>{preflightError}</p>
+                        {preflightAuthExpired ? (
+                            <a
+                                href="/auth/login?redirect=%2Fadmin%2Ftrivia-pool"
+                                className="sd-button sd-primary"
+                                style={{ minHeight: '44px', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', fontSize: '12.5px' }}
+                            >
+                                Sign In Again
+                            </a>
+                        ) : null}
+                    </div>
                 ) : null}
 
                 {preflight ? (
@@ -109,7 +138,7 @@ export default function AdminPreflightAndLinterPanel({ fetchWithAuth }) {
                             style={{ fontSize: '0.9rem', fontWeight: 700, color: preflight.ok ? '#4ade80' : '#ff5b6e' }}
                         >
                             {preflight.ok
-                                ? `GO FOR 8 PM CT (${preflight.passedCount}/${preflight.totalCount} Checks Passed In ${preflight.durationMs}ms)`
+                                ? `GO FOR ${activeSlotBanner} (${preflight.passedCount}/${preflight.totalCount} Checks Passed In ${preflight.durationMs}ms)`
                                 : `ATTENTION REQUIRED (${preflight.passedCount}/${preflight.totalCount} Checks Passed)`}
                         </div>
                         <div

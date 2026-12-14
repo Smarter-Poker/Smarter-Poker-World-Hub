@@ -829,63 +829,12 @@ test('(6) Visual Intelligence & Retention: SpotContextBar, DeterministicPotOddsB
     assert.match(lobbyIndexSrc, /import TriviaLobbyMasteryBar from '\.\.\/\.\.\/\.\.\/src\/components\/trivia\/TriviaLobbyMasteryBar'/);
     assert.match(lobbyIndexSrc, /<TriviaLobbyMasteryBar\s+userId=\{userId\}\s+authLoading=\{authLoading\}\s*\/>/);
 
-    // 6e. Spaced-Repetition Revenge Queue in pages/hub/trivia/study.js
-    const {
-        REVENGE_QUEUE_STORAGE_KEY: STUDY_REVENGE_KEY,
-        REVENGE_REVIEW_INTERVAL_MS,
-        REVENGE_MASTERY_TARGET,
-        recordRevengeReview,
-        isRevengeGraduated,
-        isRevengeDueNow,
-        getRevengeStatusLabel,
-    } = loadPureHelpersFromJsx(
-        'pages/hub/trivia/study.js',
-        [
-            'REVENGE_QUEUE_STORAGE_KEY',
-            'REVENGE_REVIEW_INTERVAL_MS',
-            'REVENGE_MASTERY_TARGET',
-            'recordRevengeReview',
-            'isRevengeGraduated',
-            'isRevengeDueNow',
-            'getRevengeStatusLabel',
-        ],
-    );
-
-    assert.equal(STUDY_REVENGE_KEY, 'sp.trivia.revenge-queue.v1');
-    assert.equal(REVENGE_REVIEW_INTERVAL_MS, 3 * 24 * 60 * 60 * 1000);
-    assert.equal(REVENGE_MASTERY_TARGET, 2);
-
-    const t0 = 1_700_000_000_000;
-    // Never reviewed => due now, 0/2
-    assert.equal(isRevengeDueNow(undefined, t0), true);
-    assert.equal(getRevengeStatusLabel(undefined), '0/2');
-    assert.equal(isRevengeGraduated(undefined), false);
-
-    // 1st correct answer => 1/2, not graduated, not due until 3 days later
-    const after1 = recordRevengeReview({}, 'q-101', true, t0);
-    assert.equal(after1['q-101'].consecutiveCorrect, 1);
-    assert.equal(getRevengeStatusLabel(after1['q-101']), '1/2');
-    assert.equal(isRevengeGraduated(after1['q-101']), false);
-    assert.equal(isRevengeDueNow(after1['q-101'], t0 + 2 * 24 * 60 * 60 * 1000), false);
-    assert.equal(isRevengeDueNow(after1['q-101'], t0 + 3 * 24 * 60 * 60 * 1000), true);
-
-    // Miss resets streak back to 0/2
-    const afterMiss = recordRevengeReview(after1, 'q-101', false, t0 + 10_000);
-    assert.equal(afterMiss['q-101'].consecutiveCorrect, 0);
-    assert.equal(getRevengeStatusLabel(afterMiss['q-101']), '0/2');
-    assert.equal(isRevengeGraduated(afterMiss['q-101']), false);
-
-    // Two consecutive correct answers => 2/2 Mastered & graduated (no longer due)
-    const afterRe1 = recordRevengeReview(afterMiss, 'q-101', true, t0 + 20_000);
-    const afterRe2 = recordRevengeReview(afterRe1, 'q-101', true, t0 + 30_000);
-    assert.equal(afterRe2['q-101'].consecutiveCorrect, 2);
-    assert.equal(getRevengeStatusLabel(afterRe2['q-101']), '2/2 Mastered');
-    assert.equal(isRevengeGraduated(afterRe2['q-101']), true);
-    assert.equal(isRevengeDueNow(afterRe2['q-101'], t0 + 30 * 24 * 60 * 60 * 1000), false);
-
+    // 6e. Unified 5-Box Spaced-Repetition & Revenge Queue routing in pages/hub/trivia/study.js
     const studySrc = read('pages/hub/trivia/study.js');
-    assert.match(studySrc, /id:\s*'revenge_queue',\s*label:\s*'Revenge Queue'/);
-    assert.match(studySrc, /router\.query\?\.queue/);
+    assert.match(studySrc, /spacedRepetition/);
+    assert.match(studySrc, /\/api\/trivia\/study-srs/);
+    assert.match(studySrc, /id:\s*'revenge_queue',\s*label:\s*'(?:Revenge Queue|Active Leaks)'/);
+    assert.match(studySrc, /studyQuery\.queue|router\.query\?\.queue/);
     assert.match(studySrc, /===\s*'revenge'/);
     assert.match(studySrc, /setStudyMode\('revenge_queue'\)/);
 });

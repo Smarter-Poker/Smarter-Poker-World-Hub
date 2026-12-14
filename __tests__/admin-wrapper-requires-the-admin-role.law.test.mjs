@@ -116,6 +116,10 @@ const HANDLER_AUTHORISED = Object.freeze({
     why: 'platform admin or trivia operator',
     check: /await requireTriviaOperator\(req, res, client\)/,
   },
+  'pages/api/admin/trivia-question-edit.js': {
+    why: 'platform admin or trivia operator (curator/supervisor) with MFA on save',
+    check: /await requireTriviaQuestionEditor\(req, res, client\)/,
+  },
   'pages/api/admin/trivia-question-reports.js': {
     why: 'a machine secret only, never a session',
     check: /if \(!requireAdminSecret\(req, res, \{ label: 'trivia-question-reports' \}\)\) return;/,
@@ -123,6 +127,14 @@ const HANDLER_AUTHORISED = Object.freeze({
   'pages/api/admin/trivia-reports-workbench.js': {
     why: 'platform admin or trivia operator',
     check: /await requireTriviaOperator\(req, res, client\)/,
+  },
+  'pages/api/admin/trivia-slo-and-integrity.js': {
+    why: 'platform admin, trivia operator or the machine secret',
+    check: /await requireTriviaAdminOperator\(req, res, client\)/,
+  },
+  'pages/api/admin/trivia-telemetry.js': {
+    why: 'platform admin, trivia operator or the machine secret',
+    check: /await requireTriviaAdminOperator\(req, res, client\)/,
   },
 });
 

@@ -381,7 +381,7 @@ test('reduced motion removes Phase 9 shake, haptics, loops and celebrations at t
         assert.match(source, /!reduceMotion && settings\.screenShake/);
         assert.match(source, /!reduceMotion && settings\.audio/);
     }
-    assert.match(read('src/components/trivia/TimeAttackGame.jsx'), /if \(!reduceMotion\) busEmit\.screenShake/);
+    assert.match(read('src/components/trivia/TimeAttackGame.jsx'), /if \(!reduceMotion(?: && isTriviaScreenShakeEnabled\(\))?\) busEmit\.screenShake/);
 });
 
 test('mobile survival bays and desktop Phase 9 composition have explicit breakpoints', () => {

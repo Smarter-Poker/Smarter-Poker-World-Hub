@@ -971,6 +971,7 @@ export default function ClubTriviaNightsPanel({
                             All Answers Are Graded Strictly On The Server. Keys 1-4 Select, Enter Advances. Correct Answers Unlock After Settlement.
                         </p>
                         <ReportQuestionButton
+                            key={activeQuestion.questionId || activeQuestion.id || activeQuestion.position}
                             questionId={activeQuestion.questionId || activeQuestion.id || null}
                             sessionId={activeRun.clubTournamentId}
                         />
@@ -1537,10 +1538,27 @@ export default function ClubTriviaNightsPanel({
                                     >
                                         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
                                             <strong className="tc-ink--blue" style={{ fontSize: '16px' }}>
-                                                {item.title}{isWeeklyClubNight(item) ? ' | Weekly Series' : ''}{isInvitedMatch ? ' | Invited Night' : ''}
+                                                {item.title}
+                                                {isWeeklyClubNight(item)
+                                                    ? ' | Weekly Series'
+                                                    : item.recurrence === 'one_time'
+                                                        ? ' | One-Time Event'
+                                                        : ''}
+                                                {isInvitedMatch ? ' | Invited Night' : ''}
                                             </strong>
-                                            <span className={`tc-ink--${statusInk(item.status)}`} style={{ fontSize: '13px', fontWeight: 700 }}>
-                                                {statusLabel(item.status)}
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                {item.recurrence ? (
+                                                    <span
+                                                        data-club-recurrence={item.recurrence}
+                                                        className="tc-ink--silver"
+                                                        style={{ fontSize: '12px', fontWeight: 700 }}
+                                                    >
+                                                        {item.recurrence === 'weekly' ? 'Weekly' : 'One-Time'}
+                                                    </span>
+                                                ) : null}
+                                                <span className={`tc-ink--${statusInk(item.status)}`} style={{ fontSize: '13px', fontWeight: 700 }}>
+                                                    {statusLabel(item.status)}
+                                                </span>
                                             </span>
                                         </div>
 

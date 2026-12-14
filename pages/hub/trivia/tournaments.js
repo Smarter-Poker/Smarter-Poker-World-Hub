@@ -10,6 +10,7 @@ import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
@@ -61,6 +62,10 @@ const TriviaKeyboardShortcutsModal = dynamic(
     () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
     { ssr: false },
 );
+const WatchFinalSpectatorPanel = dynamic(
+    () => import('../../../src/components/trivia/WatchFinalSpectatorPanel'),
+    { ssr: false },
+);
 import { TRIVIA_INTRO_ART_TOURNAMENTS } from '../../../src/config/triviaIntroArt.mjs';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -71,7 +76,7 @@ import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/N
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { buildClockAnchor, chooseClockAnchor, conservativeNowMs, displayNowMs, monotonicNow } from '../../../src/lib/trivia/nightlyClock.mjs';
 import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pvpModel.mjs';
-import { dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
+import { dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, playFinalTableSting, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 import {
@@ -1219,7 +1224,11 @@ function TournamentPageExperience({ user, authLoading }) {
             void router.push(`/auth/login?redirect=${encodeURIComponent(target)}`);
             return;
         }
-        const actionLease = beginTournamentAction();
+        if (explicitId && explicitId !== tournamentIdRef.current) {
+            tournamentIdRef.current = explicitId;
+            setTournamentId(explicitId);
+        }
+        const actionLease = createTournamentActionLease(requestAuthorityRef.current, targetId);
         setPending('enter');
         try {
             journeyTrackerRef.current.track('nightly_tournament', 'intent', {
@@ -1230,14 +1239,14 @@ function TournamentPageExperience({ user, authLoading }) {
             await nightlyRequest('enter', {
                 method: 'POST',
                 body: {
-                    tournamentId: actionLease.tournamentId,
-                    clientNonce: entryNonce(actionLease.tournamentId),
+                    tournamentId: targetId,
+                    clientNonce: entryNonce(targetId),
                 },
             });
             if (!canAdoptTournamentAction(actionLease)) return;
-            await loadCore(actionLease.tournamentId, { quiet: true });
+            await loadCore(targetId, { quiet: true });
             if (!canAdoptTournamentAction(actionLease)) return;
-            await loadReceipt(undefined, actionLease.tournamentId);
+            await loadReceipt(undefined, targetId);
             if (canAdoptTournamentAction(actionLease)) {
                 if (field !== null) void loadField(field?.offset || 0);
                 const narrowViewport = typeof window === 'undefined' || window.innerWidth < 900;
@@ -1248,14 +1257,14 @@ function TournamentPageExperience({ user, authLoading }) {
                 const code = error?.code || 'internal_error';
                 setDialogError({ code, message: displayError(error) });
                 if (code === 'participant_already_entered' || code === 'first_nightly_free_not_eligible') {
-                    void loadCore(actionLease.tournamentId, { quiet: true });
+                    void loadCore(targetId, { quiet: true });
                 }
             }
         } finally {
             setAnswerSyncing(false);
             if (canAdoptTournamentAction(actionLease)) setPending('');
         }
-    }, [beginTournamentAction, canAdoptTournamentAction, field, loadCore, loadField, loadReceipt, pending, router, signedIn, tournamentId]);
+    }, [canAdoptTournamentAction, field, loadCore, loadField, loadReceipt, pending, router, signedIn, tournamentId]);
 
     const refreshSession = useCallback(async () => {
         if (!tournamentId || pending) return;
@@ -1794,13 +1803,7 @@ function TournamentPageExperience({ user, authLoading }) {
         }
         if (activeTab === 'results') {
             return (
-                <>
-                    <TournamentHighlightsCard
-                        tournamentId={tournamentId}
-                        settled={tournament?.state === 'settled'}
-                    />
-                    <TournamentResults results={results} summary={summary} loading={loading.results} error={errors.results} onPage={offset => loadResults(offset)} onRetry={() => loadResults(results?.offset || 0)} />
-                </>
+                <TournamentResults results={results} summary={summary} loading={loading.results} error={errors.results} onPage={offset => loadResults(offset)} onRetry={() => loadResults(results?.offset || 0)} />
             );
         }
         if (activeTab === 'championship') {
@@ -1911,6 +1914,24 @@ function TournamentPageExperience({ user, authLoading }) {
     // Live browser tab caption so desktop players in background tabs never miss lock or round start.
     // Writes only when the computed title changes and never resets document.title inside the ticking cleanup
     // (which flickered the tab title every second and clobbered the destination route title on SPA navigation).
+    const finalTableStingPlayedRef = useRef('');
+    useEffect(() => {
+        if (!tournamentId || !myRun?.entered || tournament?.state !== 'live') return;
+        const liveRoundNumber = Number(myRun?.current?.roundNumber || summary?.currentRound || tournament?.currentRound || 0);
+        const totalRounds = Number(
+            summary?.field?.rounds
+            || tournament?.format?.rounds
+            || (tournament?.bracketCapacity ? Math.round(Math.log2(tournament.bracketCapacity)) : 0),
+        );
+        if (totalRounds >= 2 && liveRoundNumber >= totalRounds) {
+            const stingKey = `${tournamentId}:${liveRoundNumber}`;
+            if (finalTableStingPlayedRef.current !== stingKey) {
+                finalTableStingPlayedRef.current = stingKey;
+                try { playFinalTableSting(); } catch { /* audio optional */ }
+            }
+        }
+    }, [myRun?.current?.roundNumber, myRun?.entered, summary?.currentRound, summary?.field?.rounds, tournament?.bracketCapacity, tournament?.currentRound, tournament?.format?.rounds, tournament?.state, tournamentId]);
+
     useEffect(() => {
         if (typeof document === 'undefined') return undefined;
         const liveRoundNumber = Number(myRun?.current?.roundNumber || summary?.currentRound || tournament?.currentRound || 0);
@@ -1939,18 +1960,19 @@ function TournamentPageExperience({ user, authLoading }) {
     const sharedRoundNum = typeof router.query?.round === 'string' ? Number.parseInt(router.query.round, 10) : NaN;
     const isSharedInvite = router.query?.ref === 'trivia_invite';
     const dynamicOgTitle = Number.isInteger(sharedRoundNum) && sharedRoundNum >= 1 && sharedRoundNum <= 9
-        ? `Nightly Poker Trivia Round ${sharedRoundNum} Bracket`
+        ? `${slotTitleShort} Round ${sharedRoundNum} Bracket`
         : isSharedInvite
-            ? 'Join Me At 8 PM CT Nightly Poker Trivia'
-            : '8 PM CT Nightly Poker Trivia Tournament';
-    const dynamicOgImage = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=8+PM+CT+NIGHTLY&title=${encodeURIComponent(dynamicOgTitle)}&subtitle=${encodeURIComponent('First Nightly Free | 100 Diamonds Bracket | Server-Timed Rounds')}`;
+            ? 'Join Me At 1 PM Matinee & 8 PM Nightly CT Poker Trivia'
+            : '1 PM Matinee & 8 PM Nightly CT Poker Trivia Tournaments';
+    const dynamicOgBadge = isMatineeEvent ? '1+PM+CT+MATINEE' : '1+PM+%26+8+PM+CT';
+    const dynamicOgImage = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=${dynamicOgBadge}&title=${encodeURIComponent(dynamicOgTitle)}&subtitle=${encodeURIComponent('First Event Free | 100 Diamonds Bracket | 1 PM Matinee & 8 PM Nightly CT')}`;
 
     return (
         <TriviaErrorBoundary pageName="Tournaments">
             <PageTransition>
                 <SEOHead
-                    title="Nightly Trivia Tournament"
-                    description="The Smarter.Poker Nightly Trivia Tournament Starts At 8 PM Central With Server-Timed Rounds, A Full 256-Seat Bracket, Exact Diamond Terms, And Verifiable Settlement Receipts."
+                    title="Poker Trivia: 1 PM Matinee, 8 PM Nightly CT"
+                    description="Smarter.Poker Trivia Tournaments Run Daily At 1 PM Matinee And 8 PM Nightly Central With Server-Timed Rounds, Full 256-Seat Brackets, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
                     ogImage={dynamicOgImage}
                     calendarUrl="https://smarter.poker/api/trivia/nightly-calendar.ics"
@@ -1960,14 +1982,14 @@ function TournamentPageExperience({ user, authLoading }) {
                     <UniversalHeader pageDepth={2} />
                     <main className="tt-shell" aria-labelledby="trivia-tournaments-title">
                         {pageState === 'loading' ? (
-                            <TriviaConsole eyebrow="Nightly Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="8 PM Central Every Night" pill="Loading" pillInk="muted" headerAction={tournamentHelpAction}>
+                            <TriviaConsole eyebrow="Trivia Bracket" title="Trivia Tournament" titleAs="h1" titleId="trivia-tournaments-title" subtitle="1 PM Matinee & 8 PM Nightly CT" pill="Loading" pillInk="muted" headerAction={tournamentHelpAction}>
                                 <TournamentDeskSkeleton />
                             </TriviaConsole>
                         ) : null}
 
                         {pageState === 'error' ? (
                             <TriviaConsole
-                                eyebrow="Nightly Bracket"
+                                eyebrow="Trivia Bracket"
                                 title="Tournament Unavailable"
                                 titleAs="h1"
                                 titleId="trivia-tournaments-title"
@@ -1984,11 +2006,11 @@ function TournamentPageExperience({ user, authLoading }) {
 
                         {pageState === 'ready' && !tournament ? (
                             <TriviaConsole
-                                eyebrow="Nightly Bracket"
+                                eyebrow="Trivia Bracket"
                                 title="No Tournament Published"
                                 titleAs="h1"
                                 titleId="trivia-tournaments-title"
-                                subtitle="8 PM Central Every Night"
+                                subtitle="1 PM Matinee & 8 PM Nightly CT"
                                 pill="No Event"
                                 pillInk="muted"
                                 headerAction={tournamentHelpAction}
@@ -2011,6 +2033,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={roundSecondsLeft !== null && roundSecondsLeft <= 30 ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TriviaNetworkBanner />
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Your Answer State Remains On The Server. Reconnect And Resume Before Sending Another Action." tone="red" role="alert" /> : null}
                                 {queuedOfflineAnswer ? (
                                     <div data-offline-answer-queued="true">
@@ -2052,6 +2075,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                 pillInk={['open', 'entered', 'advance', 'champion', 'paid', 'refunded'].includes(viewState) ? 'green' : ['cancelled', 'refund', 'eliminated'].includes(viewState) ? 'red' : 'blue'}
                                 headerAction={tournamentHelpAction}
                             >
+                                <TriviaNetworkBanner />
                                 <TournamentEventSwitcher
                                     instances={scheduleInstances}
                                     selectedId={tournamentId}
@@ -2073,6 +2097,19 @@ function TournamentPageExperience({ user, authLoading }) {
                                         setActiveTab('bracket');
                                     }}
                                 />
+                                {tournament?.state === 'live' ? (
+                                    <WatchFinalSpectatorPanel
+                                        tournament={tournament}
+                                        summary={summary}
+                                        myRun={myRun}
+                                        matchups={spectatorMatchups.length > 0 ? spectatorMatchups : (bracket?.items || []).slice(0, 4)}
+                                        nowMs={nowMs}
+                                        onWatchRound={(round) => {
+                                            selectRound(round);
+                                            setActiveTab('bracket');
+                                        }}
+                                    />
+                                ) : null}
                                 {!online ? <TournamentStateBanner title="Connection Lost" message="Displayed Tournament Data May Be Stale. Reconnect Before Entering Or Playing." tone="red" role="alert" /> : null}
                                 {errors.core ? <TournamentStateBanner title="Run Refresh Delayed" message={errors.core} tone="red" role="alert" action={{ label: 'Retry Run', onClick: () => loadCore(tournamentId, { quiet: true }) }} /> : null}
                                 {playError ? (
@@ -2206,7 +2243,7 @@ function TournamentPageExperience({ user, authLoading }) {
                                         myBracketFocus={myBracketFocus}
                                         onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
                                         onReviewSession={setReviewSessionId}
-                                        onWatchFinalTable={() => {
+                                         onWatchFinalTable={() => {
                                             const finalRound = Number(
                                                 summary?.field?.rounds
                                                 || tournament?.format?.rounds
@@ -2215,10 +2252,32 @@ function TournamentPageExperience({ user, authLoading }) {
                                             selectRound(finalRound);
                                             setActiveTab('bracket');
                                         }}
+                                        roadToFinalSlot={
+                                            activeTab === 'run'
+                                            && myRun?.entered
+                                            && ['live', 'settling', 'settled'].includes(tournament?.state) ? (
+                                                <details className="tt-run-road" data-run-road-to-final="true">
+                                                    <summary className="tt-run-road__summary">My Road To The Final</summary>
+                                                    <div className="tt-run-road__body">
+                                                        <TournamentBracketTree
+                                                            tournament={tournament}
+                                                            summary={summary}
+                                                            myRun={myRun}
+                                                            currentMatch={currentMatch}
+                                                            bracket={bracket}
+                                                            session={session}
+                                                            rivalries={pvpRivalries}
+                                                            onSelectRound={selectRound}
+                                                            onJumpToMyMatch={myBracketFocus ? jumpToMyMatch : null}
+                                                        />
+                                                    </div>
+                                                </details>
+                                            ) : null
+                                        }
                                     />
                                 </div>
                                 </div>
-                                {tournament?.state === 'settled' && activeTab !== 'results' ? (
+                                {tournament?.state === 'settled' ? (
                                     <div style={{ marginTop: '12px' }}>
                                         <TournamentHighlightsCard
                                             tournamentId={tournamentId}

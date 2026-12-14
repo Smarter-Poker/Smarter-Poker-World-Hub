@@ -1,4 +1,5 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -15,8 +16,8 @@ const ALLOWED_STAKES = new Set([10, 25, 50, 100]);
 let cachedServiceClient = null;
 function serviceClient() {
     if (!cachedServiceClient) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const key = serviceRoleKeyOrNull('api/trivia/challenges');
         if (!url || !key) throw new Error('trivia challenges server configuration unavailable');
         cachedServiceClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     }
@@ -199,6 +200,100 @@ export default async function handler(req, res) {
                 return res.status(errorStatus(code)).json({ success: false, error: code });
             }
             return res.status(200).json(data);
+        }
+
+        if (action === 'rematch') {
+            const rawMatchId = typeof body.matchId === 'string'
+                ? body.matchId.trim()
+                : (typeof body.match_id === 'string' ? body.match_id.trim() : '');
+            if (!UUID_RE.test(rawMatchId)) {
+                return res.status(400).json({ success: false, error: 'invalid_match_id' });
+            }
+            const matchId = rawMatchId.toLowerCase();
+
+            const { data: priorMatch, error: matchErr } = await client
+                .from('trivia_pvp_matches')
+                .select('id, player1_id, player2_id, stake_amount, status, match_kind, horse_side')
+                .eq('id', matchId)
+                .maybeSingle();
+
+            if (matchErr) {
+                try { reportApiError(matchErr, { route: 'trivia/challenges', operation: 'rematch_lookup', userId: user.id, matchId }); } catch (_) {}
+                return res.status(500).json({ success: false, error: 'rematch_lookup_failed' });
+            }
+            if (!priorMatch) {
+                return res.status(404).json({ success: false, error: 'match_not_found' });
+            }
+            if (priorMatch.player1_id !== user.id && priorMatch.player2_id !== user.id) {
+                return res.status(403).json({ success: false, error: 'not_your_match' });
+            }
+            const normalizedStatus = String(priorMatch.status || '').trim().toLowerCase();
+            if (!['complete', 'completed', 'settled'].includes(normalizedStatus)) {
+                return res.status(409).json({ success: false, error: 'match_not_completed' });
+            }
+            const opponentId = priorMatch.player1_id === user.id ? priorMatch.player2_id : priorMatch.player1_id;
+            const isHorseMatch = priorMatch.match_kind === 'human_horse' || priorMatch.horse_side !== null && priorMatch.horse_side !== undefined;
+            if (isHorseMatch || !opponentId || !UUID_RE.test(opponentId) || opponentId === user.id) {
+                return res.status(409).json({ success: false, error: 'rematch_opponent_unavailable' });
+            }
+
+            const rawStake = Number(priorMatch.stake_amount);
+            const stakeAmount = Number.isInteger(rawStake) && ALLOWED_STAKES.has(rawStake) ? rawStake : 25;
+            const expiresMinutesRaw = Number(body.expiresMinutes ?? 30);
+            const expiresMinutes = Number.isFinite(expiresMinutesRaw)
+                ? Math.min(Math.max(Math.trunc(expiresMinutesRaw), 5), 1440)
+                : 30;
+
+            const { data, error } = await client.rpc('trivia_friend_challenge_create_v1', {
+                p_user_id: user.id,
+                p_stake_amount: stakeAmount,
+                p_expires_minutes: expiresMinutes,
+                p_challenged_user_id: opponentId,
+            });
+            if (error) {
+                try { reportApiError(error, { route: 'trivia/challenges', operation: 'rematch_create', userId: user.id, matchId }); } catch (_) {}
+                return res.status(500).json({ success: false, error: 'challenge_create_failed' });
+            }
+            if (!data || data.success !== true) {
+                const code = data?.error || 'challenge_create_failed';
+                return res.status(errorStatus(code)).json({ success: false, error: code });
+            }
+
+            const pvpHandoff = buildPvpHandoff(data.challenge, data.pvpHandoff);
+            const challengeCode = data.challenge?.challengeCode || pvpHandoff?.challengeCode || null;
+            const resolvedMatchId = data.challenge?.matchId || pvpHandoff?.matchId || matchId;
+            const rematchSignal = {
+                type: 'pvp_rematch_invite',
+                entityId: data.challenge?.id || challengeCode || matchId,
+                state: 'open',
+                action: 'rematch',
+                challengeCode,
+                matchId: resolvedMatchId,
+                fromMatchId: matchId,
+                stakeAmount,
+                updatedAt: new Date().toISOString(),
+            };
+            await emitTriviaRealtimeBroadcasts([
+                {
+                    channel: `trivia:pvp:user:${opponentId}`,
+                    event: 'state_update',
+                    payload: rematchSignal,
+                },
+                {
+                    channel: `trivia:pvp:match:${matchId}`,
+                    event: 'match_update',
+                    payload: rematchSignal,
+                },
+            ]);
+
+            return res.status(200).json({
+                ...data,
+                rematchFromMatchId: matchId,
+                challengedUserId: opponentId,
+                stakeAmount,
+                challengeCode,
+                pvpHandoff,
+            });
         }
 
         if (action === 'accept' || action === 'cancel') {

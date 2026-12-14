@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getAuthUser } from '../../../lib/authUtils';
+import { getAccessToken, getAuthUser } from '../../../lib/authUtils';
 import { useAvatar } from '../../../contexts/AvatarContext';
 import { formatTriviaDisplayNumber } from '../../../lib/trivia/formatTriviaDisplayNumber';
+import { isValidTriviaUuid } from '../../../lib/trivia/socialGrowthHelpers.mjs';
 import {
     loadStudyBookmarks,
     saveStudyBookmarks,
@@ -62,7 +63,25 @@ export default function Phase9RunReview({ questions = [], settlement, title = 'M
             explanation: item.explanation || '',
         });
         saveStudyBookmarks(uid, next);
+        const isNowBookmarked = next.some((entry) => entry.questionId === item.id);
         setBookmarkedIds(new Set(next.map((entry) => entry.questionId)));
+        if (isValidTriviaUuid(item.id)) {
+            const token = typeof getAccessToken === 'function' ? getAccessToken() : null;
+            const headers = { 'Content-Type': 'application/json' };
+            if (typeof token === 'string' && token.trim()) {
+                headers.Authorization = token.startsWith('Bearer ') ? token : `Bearer ${token.trim()}`;
+            }
+            fetch('/api/trivia/study-srs', {
+                method: 'POST',
+                headers,
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    action: 'bookmark',
+                    questionId: item.id,
+                    bookmarked: isNowBookmarked,
+                }),
+            }).catch(() => {});
+        }
     };
 
     const handleShareSpot = async (item) => {

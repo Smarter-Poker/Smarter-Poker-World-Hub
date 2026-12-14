@@ -8,6 +8,7 @@ import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import TriviaConsole from '../../../src/components/trivia/console/TriviaConsole';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import StreakFreezeWidget from '../../../src/components/trivia/StreakFreezeWidget';
+import WeeklyTriviaQuestsCard from '../../../src/components/trivia/WeeklyTriviaQuestsCard';
 import { TRIVIA_INTRO_ART } from '../../../src/config/triviaIntroArt.mjs';
 import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
@@ -419,6 +420,7 @@ export default function TriviaAchievements() {
                                             userId={userId}
                                             className="trivia-progress-section trivia-progress-streak-freeze"
                                         />
+                                        <WeeklyTriviaQuestsCard userId={userId} />
                                         {nextClosestUnlock ? (
                                             <section
                                                 className="trivia-progress-section"

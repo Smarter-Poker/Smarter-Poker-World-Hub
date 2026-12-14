@@ -154,6 +154,7 @@ function sanitizeHistoryItem(value) {
     const opponent = value.opponent && typeof value.opponent === 'object' ? value.opponent : {};
     const isHorse = opponent.is_horse === true || opponent.kind === 'horse';
     return {
+        matchId: uuid(value.match_id ?? value.matchId),
         settledAt: str(value.settled_at),
         rulesVersion: str(value.rules_version_id),
         opponent: {

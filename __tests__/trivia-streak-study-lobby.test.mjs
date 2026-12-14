@@ -172,7 +172,7 @@ test('TriviaLobby wires Study My Misses and retains the non-blocking account-iso
 
     assert.match(lobby, /import Link from 'next\/link'/);
     assert.match(lobby, /import \{ authedFetch \} from '\.\.\/\.\.\/lib\/authUtils'/);
-    assert.match(lobby, /href="\/hub\/trivia\/study"/);
+    assert.match(lobby, /\/hub\/trivia\/study/);
     assert.match(lobby, /Study My Misses/);
     assert.match(lobby, /\/api\/trivia\/pvp\/ratings\?limit=1/);
     assert.match(lobby, /setPvpEloBadge\(null\)/);
