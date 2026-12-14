@@ -360,7 +360,8 @@ export default function GTOQuestionCard({
                     return;
                 }
                 const upper = String(key || '').toUpperCase();
-                const letterIdx = LETTERS.indexOf(upper);
+                // A and B name the two holdings in this lesson. Use numeric answer keys only.
+                const letterIdx = question?.scenario?.isSuitComparison ? -1 : LETTERS.indexOf(upper);
                 if (letterIdx >= 0 && letterIdx < shuffledOptions.length) {
                     const opt = shuffledOptions[letterIdx];
                     if (opt) {
@@ -448,7 +449,7 @@ export default function GTOQuestionCard({
                             {scenarioText}
                         </div>
                     )}
-                    <div data-training-question-text="true" style={styles.questionText}>{formatTrainingQuestionPrompt(question.question)}</div>
+                    <div data-training-question-text="true" style={styles.questionText}>{question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise ? question.question : formatTrainingQuestionPrompt(question.question)}</div>
                 </div>
             </div>
 
@@ -469,7 +470,7 @@ export default function GTOQuestionCard({
                             onMouseLeave={() => setHoveredId(null)}
                             disabled={showFeedback || answerSaveState !== 'ready'}
                         >
-                            <span style={styles.answerLetter}>{LETTERS[index]}</span>
+                            <span style={styles.answerLetter}>{question.scenario?.isSuitComparison ? index + 1 : LETTERS[index]}</span>
                             <span>{option.text}</span>
                         </button>
                     ))}

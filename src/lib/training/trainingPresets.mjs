@@ -16,14 +16,7 @@
 import { isFixedFlopGame } from './pioV31GameIds.mjs';
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 
-// Single canonical list of catalog games whose default variant is PLO4.
-// Never duplicate this list in API routes, concept generators, or leak analyzers:
-// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
-export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
-
-export function isDefaultPlo4Game(gameId) {
-  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
-}
+export { DEFAULT_PLO4_GAME_IDS, isDefaultPlo4Game } from './defaultVariants.mjs';
 
 export const SUPPORTED_VARIANTS = Object.freeze(['nlh', 'plo4', 'plo5', 'plo6', 'plo8']);
 export const SUPPORTED_STRUCTURES = Object.freeze(['no_limit', 'pot_limit', 'fixed_limit']);
@@ -592,12 +585,6 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
     basePreset = TRAINING_PRESETS.spins_hyper_3max;
   } else if (['psy-005', 'psy-013', 'psy-018'].includes(gameId)) {
     basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, format: 'mtt', title: '9-Max Live Psychology' };
-  } else if (gameId === 'mtt-018') {
-    basePreset = {
-      ...TRAINING_PRESETS.plo4_pot_limit_cash,
-      format: 'mtt',
-      title: 'PLO4 MTT Button Warfare (9-Max)',
-    };
   } else if (gameId === 'cash-005') {
     basePreset = TRAINING_PRESETS.plo4_pot_limit_cash;
   } else if (gameId === 'mtt-023') {
@@ -609,7 +596,10 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
     basePreset = TRAINING_PRESETS.mtt_nlh_icm;
   } else if (isFixedFlopGame(gameId)) {
-    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: gameId === 'cash-021' ? 'Mixed Flop Strategies' : 'Flop C-Bets' };
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 80, title: ({
+      'cash-002': 'Flop C-Bets', 'cash-006': 'Position Power',
+      'cash-021': 'Mixed Flop Strategies', 'cash-022': 'Texture Reading',
+    })[gameId] };
   } else if (gameId === 'cash-009') {
     basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, stackDepthBb: 200, title: "Deep Stack Hold'em Cash (200 BB)" };
   } else if (gameId === 'cash-010') {
@@ -644,9 +634,13 @@ export function resolveArenaPresetForGame(gameOrId) {
     scope: 'full', gameMode: 'full', tables: '1', handSelection: 'all',
     coachingTiming: preset.coachingTiming, walletMutationAllowed: false,
   });
-  if (game?.category !== 'PSYCHOLOGY' && !['adv-006', 'adv-013'].includes(game?.id)) return preset;
+  if (!game?.isCatalogExercise && game?.category !== 'PSYCHOLOGY' && !['adv-002', 'adv-006', 'adv-013'].includes(game?.id)) return preset;
   return Object.freeze({
     id: `${game.id}_concept`, title: game.name,
+    ...(game.isCatalogExercise ? {
+      format: game.category === 'MTT' ? 'mtt' : game.category === 'SPINS' ? 'spins' : 'cash',
+      variant: preset.variant, bettingStructure: preset.bettingStructure,
+    } : {}),
     difficulty: preset.difficulty, timer: preset.timer,
     scope: 'full', gameMode: 'full', tables: '1', handSelection: 'all',
     coachingTiming: preset.coachingTiming, walletMutationAllowed: false,

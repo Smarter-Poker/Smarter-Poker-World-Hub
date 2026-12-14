@@ -21,6 +21,8 @@ import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
+import { getGameById } from '../../../src/data/TRAINING_LIBRARY';
+import { reviewedGameId } from '../../../src/lib/training/trainingReviewCoverage.mjs';
 import { normalizeTrainingSessionConfig } from '../../../src/lib/training/sessionConfigContract.mjs';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
@@ -60,30 +62,13 @@ const WARMUP_ARENA_CONFIG = Object.freeze(normalizeTrainingSessionConfig({
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 const WARMUP_DURATION = 300; // 5 minutes in seconds
-const WARMUP_GAMES = [
-  { id: 'cash-001', name: 'Preflop Blueprint' },
-  { id: 'cash-003', name: 'Defense Matrix' },
-  { id: 'cash-002', name: 'C-Bet Academy' },
-  { id: 'cash-024', name: 'Pot Control' },
-  { id: 'cash-012', name: 'River Decisions' },
-  { id: 'cash-007', name: '3-Bet Pots' },
-];
+function warmupPool(ids) {
+  return ids.filter(reviewedGameId).map(getGameById).filter(Boolean);
+}
 
-const POSITION_GAMES = [
-  { id: 'cash-003', name: 'Defense Matrix' },
-  { id: 'cash-006', name: 'Position Power' },
-  { id: 'cash-018', name: 'Blind Vs Blind' },
-  { id: 'cash-001', name: 'Preflop Blueprint' },
-  { id: 'cash-007', name: '3-Bet Pots' },
-];
-
-const POSTFLOP_GAMES = [
-  { id: 'cash-002', name: 'C-Bet Academy' },
-  { id: 'cash-024', name: 'Pot Control' },
-  { id: 'cash-012', name: 'River Decisions' },
-  { id: 'cash-013', name: 'Probe Betting' },
-  { id: 'cash-014', name: 'Check-Raise Art' },
-];
+const WARMUP_GAMES = warmupPool(['cash-001', 'cash-003', 'cash-002', 'cash-024', 'cash-012', 'cash-007']);
+const POSITION_GAMES = warmupPool(['cash-003', 'cash-006', 'cash-018', 'cash-001', 'cash-007']);
+const POSTFLOP_GAMES = warmupPool(['cash-002', 'cash-024', 'cash-012', 'cash-013', 'cash-014']);
 
 function selectWarmupGame(sessions, mode) {
   const pool = mode === 'position' ? POSITION_GAMES : mode === 'postflop' ? POSTFLOP_GAMES : WARMUP_GAMES;
@@ -203,6 +188,10 @@ export default function QuickWarmupPage() {
       return;
     }
     const game = selectWarmupGame(sessions, warmupMode);
+    if (!game) {
+      setFetchError('No Reviewed Drills Are Available In This Warmup. Choose Another Mode.');
+      return;
+    }
     setArenaSessionId(createWarmupRunId());
     setArenaUserId(user.id);
     setSelectedGame(game);

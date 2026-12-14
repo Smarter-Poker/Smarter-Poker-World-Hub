@@ -1,0 +1,227 @@
+{
+  "status": "installed_and_independently_verified",
+  "operation": "adv-002-suit-comparisons-v1",
+  "project": "kuklfnapbkmacvwxktbh",
+  "scopeCommit": "c11d7a0a76e1c825cec058c1a882eaffc57ffebf",
+  "owner": "/root/inventory",
+  "observedAt": "2026-12-13T23:16:31Z",
+  "insertAttempts": 1,
+  "inserted": 38,
+  "legacyRowsUpdated": 0,
+  "legacyRowsDeleted": 0,
+  "previousRows": 915,
+  "currentRows": 953,
+  "rehearsalsRolledBack": 1,
+  "triggerStamp": "2026-12-13 23:16:08.632761+00",
+  "historyBefore": [],
+  "historyAfter": [],
+  "exactReadback": true,
+  "gradesCheckedPostgres": 456,
+  "gradesCheckedJavaScript": 456,
+  "ledgerBindings": 38,
+  "presentationsChecked": 228,
+  "boards": 34,
+  "verifiedFrequencies": 76,
+  "rollbackSQLSHA256": "e1247891070f4a10104b80c94d1150561a4ed773c79d2f3cb197b861ff7b08f0",
+  "rehearsedRowsSHA256": "4ee717fd98374b8f837b6bbe0c5cf1de0d1ba04868d6197549292f3c4456f4c2",
+  "sqlFile": "docs/training/reviews/2026-12-13-suit-comparisons-install.sql",
+  "sqlSHA256": "729ff6cac7d0c224bf2694d0678b82c00b4a7399b3da128cf0a3164e17e6783f",
+  "ledgerSHA256": "bd9feeda5f5fd90f62e9adeae9393d41193f90a5f60c66fd3823d05ef25aa478",
+  "reviewPacketsSHA256": "4af56d3f99b4f8bbd62b704a28dfc560d865ac5fb504047dadfee10664547777",
+  "proposalSHA256": "db0bbe5ee14b70070b4beedb4dc37b5217c2e481769d33c8c1991775bfb71049",
+  "sourceSHA256": "b4d8a268674cd09ab2ebaa7b11a6a885fff909efc5758fd52523b5c1fc9a1b1a",
+  "installedRowsSHA256": "751e7432e00ade5300f93b762312ad6fd8125db0c176e2020a1406cdc8211abd",
+  "boundaries": "Curated comparisons of signed M1 check frequencies only. Separate application deployment and signed player QA required.",
+  "rows": [
+    {
+      "question_id": "curated_adv-002_L1_suit_0_v1",
+      "content_checksum": "36a939d25f5676b0fd630e863bb3afd6d0a6fcc68d19a6e6532b8a6bcf4b33d3",
+      "policy_checksum": "0b608a102adbeab93402de395eaf054e8f66f453cc8e85e5de29486667542906"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_1_v1",
+      "content_checksum": "113eeca2fe357c33a0fb1445a1cf6c55466eeaa5e78884b8655ce71c0773f5dc",
+      "policy_checksum": "04deafccfdc3b21a85ac68b0bf530466d9f0ebadb249b268b0217c036e366124"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_10_v1",
+      "content_checksum": "2f8799eb80b59cbc31d115e35f25aac229e9293424ce44c44fbf949c0f12fe02",
+      "policy_checksum": "bdfd9d33551410a0a69f6cb9e7f19aecbd6b7d9c6b4c2308dbd915721d85878d"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_11_v1",
+      "content_checksum": "a4ea6d7f43072f0901c273ebc300efe297a2f0806a918d7bfdfdd113a75d0510",
+      "policy_checksum": "c6acc57cea347debb6ffedb193d70439b00b9027883d7b7283e986e9f76306c4"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_12_v1",
+      "content_checksum": "4cb859a7a3d73bcacbeb1f578927b08eeff4476de0b89028d217dba5bf28b9a6",
+      "policy_checksum": "6f4ab327a656e1c294fb6e338ee60b0c8e567f29a33a48a9ea353e2bf9fe0d5b"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_13_v1",
+      "content_checksum": "86a3a9fd3fcc84b1c7b85251802865b00548e6768035d4168e86bb4bec4343f5",
+      "policy_checksum": "d4edfde3980c520734bc9eff85e6b0a982582c519d695e98d44a74a561b6d0dc"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_14_v1",
+      "content_checksum": "be90507be0969d224d0b5ab220da2f90ea1ff686b8a1d656a5772581fb6a51cd",
+      "policy_checksum": "056bf2e8bc8d6da579b75991a71d6874e422714d76df1e5b8619c0c848b439a3"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_15_v1",
+      "content_checksum": "3559d01e4e6d4c73b86dc55280b338367983b620887ea5c7a45ae4e47036d5a7",
+      "policy_checksum": "be5101c81a836b3e4c158d963470047fe71283f2425dc94808d381b06f0672ce"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_16_v1",
+      "content_checksum": "a496f7dabbb93dc70144bbbf23c83f29ff6890436286ec853379809c96810f1f",
+      "policy_checksum": "6edd7a9fb7c4b42b3c461954732b425aaffa42f2996e257303098bc676d300bd"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_17_v1",
+      "content_checksum": "45048bf1d5ebdc6276bb1a79c6ca8e15f70a56cf938f6790d8cae9ae24871dba",
+      "policy_checksum": "5785ddf8192c85a57c99814f982437412373c4bde49a1c4ba8dc493ee330973a"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_18_v1",
+      "content_checksum": "deaf72ed6ebe9c8864841b305700c8ddad61f223624c13aa97ee95c57b69e393",
+      "policy_checksum": "598f63d5708c59ce04ce1a9104283099ca7935667f7493a16b52393eec0d3859"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_19_v1",
+      "content_checksum": "98a60231e297ac2abb4cc979e33cfba3b8c5c375a62c6a9b09c148aa588bd214",
+      "policy_checksum": "979a959f21e8d4e2c5be7ba68853838096070329f98027e122e5a79e01039c9f"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_2_v1",
+      "content_checksum": "8ae84f969dc9d49e0f68cefd7506dcd3ba86fc7171e3681f2185f0b45f61fafb",
+      "policy_checksum": "ebc546cdf21a6647acce97692f6537bc2a165534f6589e7929a0f9ba0aac00d6"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_20_v1",
+      "content_checksum": "08e27b5b8a07b18a2007c0c8f0b7ee17ee221cb412b00a9ca1b01936f974f386",
+      "policy_checksum": "f42cfef4d616d1bef6460b56ba041a481899ea9dc0a92f3cb44b5dd7dbd2e7f6"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_21_v1",
+      "content_checksum": "9b41fd9704fce7efe9c348369c45e8470e220285090c8ab98a3521749e6ecf3e",
+      "policy_checksum": "b652fa9c7fc9c1e69b53b5f9e5a80fbf1a1ac85293df53002cdcb2c5ebea976c"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_22_v1",
+      "content_checksum": "0b9139fc8af5015fccfeabb17ffbd876dc27fa70e45ed4ffd335f0fb3d00e111",
+      "policy_checksum": "cec1ff9af9a966e9e8b800088dd39ea1f9c48a7d19adcf2fac434e6412d0ab42"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_23_v1",
+      "content_checksum": "5585b3a7870874a3790b91f13e60675b69516c8bb92b60496eedde6e02ef7a49",
+      "policy_checksum": "63be2f54a760151495580e64d945b90bdf0d9493b4f99f9a74d34388ddd177d8"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_24_v1",
+      "content_checksum": "0dd89290d141c97210050826ad9b3542d5067bee18653891ace97d3ed6e6e91d",
+      "policy_checksum": "91fdab9c8c2eb00123536c3192f16225b23092b534bdbcb1214e8cc6741feab5"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_25_v1",
+      "content_checksum": "4ed2fbe4b8e28cb0e0b21df16d97167b21adef53b4393325f65f2376bc91714e",
+      "policy_checksum": "4218cef3865dc867122627c875a4d8258568e8f3b3ab0751a1e3ea7d4175b6a3"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_26_v1",
+      "content_checksum": "0533eaf77dca541d32f711b50a2643c3dfff09af26d6adfe167b6aa7b3a7d3b5",
+      "policy_checksum": "07798f7825d506ab937de4b36e9b533f18fb3e8417712fe7e6b3fd431688ff43"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_27_v1",
+      "content_checksum": "fad3d86fcbb16da65a562df01b0e437e737039de85ad2c85f7d48ca97f9f7ad4",
+      "policy_checksum": "0256348a0393dbf00493de252713c843b258e4ff340148a6e0f87f8bc5429d70"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_28_v1",
+      "content_checksum": "606995220ed2b1e542cebd1bdb884968a6e2c3176dcc09da65ae69dbb3504ceb",
+      "policy_checksum": "2734d13d9d25e82ae79a2a2698ad8aa85eb8af11fc2745130ffd7f32f3a80f93"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_29_v1",
+      "content_checksum": "a51d6a10efd1c13e4d3f8cd28a5ad3f9e74153517936e0b52e5c2a62f912b761",
+      "policy_checksum": "50c16df6da9db9ea7605513894fe9685971b821402f9da0bb3a4a6a516a89321"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_3_v1",
+      "content_checksum": "7a7e6147906810c230b08532bcccae254ec22d529429c5281d96d954a34c7f3e",
+      "policy_checksum": "78de8dab39d71c64778bb3a70e0336d547204be44d75cf63efd895ef05d3bb4b"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_30_v1",
+      "content_checksum": "585d043ba4ab8cc6fca5e878d0070b33bbd8c6e89d221f145719a1c6234e1ac0",
+      "policy_checksum": "12c3747645ee13df993429bc6234b926a909634253e031e2656da50fa07039da"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_31_v1",
+      "content_checksum": "4fad0223118e13d714b0a4333567e826b5e6fc850b1fd39c28e8012a1f0bc390",
+      "policy_checksum": "ce6944cd1d844ce8dd165dc306829b07ec5f740b72e97e2a45d6fe7c6c8aadc2"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_32_v1",
+      "content_checksum": "a803976f5731f384a17e4aa47b9b800670153b99af24cb4b3451a5ffd746d2e2",
+      "policy_checksum": "9c7dc64c98b8db1d362ce9640f32439f3f9a799716a252ecf6c48f46f6a5103d"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_33_v1",
+      "content_checksum": "dedec4c27749a53243729e8fb9c1764675f89f14ab91fb420c02e4ce741b8ee9",
+      "policy_checksum": "eb4e7a4a31ac56365a6348499a1f34d446ded43cc76793f342eb34a8f01d2449"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_34_v1",
+      "content_checksum": "3bd3c23fb6aeef04c308531fec5c7f20c4f793f60315f44ae2d6feb1b7945cd3",
+      "policy_checksum": "6ebb9ddc6708b9c807ea4127fc039cc17084d982e36c32055f3eb9e6abb54aac"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_35_v1",
+      "content_checksum": "89353b4da2e9aff6961b8bc623008a7fca4b9116d42bdfd24c90166e054b7e03",
+      "policy_checksum": "673784ad632143a43a010e4a816325c4fa6c16897c3c0acfa4ab081dbe3de323"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_36_v1",
+      "content_checksum": "58032a09213fb0e612753f864ee7d432fe89a72a095542717226fbc23f55210e",
+      "policy_checksum": "2bf73e5b8a2ff4008cb2320edecf3d6a2c5c8e5f3c6dcf571eea5fd77edf7f1a"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_37_v1",
+      "content_checksum": "1f8e85aa2f9477f9e1936d831890ce4bde2b6d17d6f1b43d4d8edc385d10550d",
+      "policy_checksum": "34db3ce6f3539f4e4b8c8fd56f631db3ace8ce7c2b4d50e892ecf618709e16d9"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_4_v1",
+      "content_checksum": "be76f87226f97068579208f9fb9baf6f3aa943d0df135bd3b028ac60e57c3336",
+      "policy_checksum": "32c13d5bee777b0c7f09aac8b21d3006a66b762ccb20a4ff1f65b272b8b06a0e"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_5_v1",
+      "content_checksum": "228ff2aeb78b793a3ce6a31f50ca3551e31ebb54c0726e4a7c6c97dd9a367a5a",
+      "policy_checksum": "f6a3182a81b044afd52dae4764f0ed7e312831d3b03253d63bc48a46b23b49a8"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_6_v1",
+      "content_checksum": "04f9d345e6facbbf9783ed740e6b898870623cf28f973d25cb8ff6072f86ea22",
+      "policy_checksum": "979fac97b4fa111e637d8977439826f47ed31fd684ead7fe8672cca6ab691e1e"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_7_v1",
+      "content_checksum": "0a4adb98cf77a751305c1606fd36a2ea2c7b90b60fcbf4dbf450806c9989e187",
+      "policy_checksum": "d0cffcaa5f796fde90b5ef01e7fa6954cb3da793dc1ab49b22a934c8933a21a0"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_8_v1",
+      "content_checksum": "8796152e2b35f3d6d107830a13296d3b05c5cb8e5d7a99408a11771353b01bcc",
+      "policy_checksum": "d028e2c6fd767687d5b0b36b0b672627091dd493c59577036c0514db36ec8e28"
+    },
+    {
+      "question_id": "curated_adv-002_L1_suit_9_v1",
+      "content_checksum": "2362b57932f0f540cac435e753b9d0cb58ab203b20f9430b13920be5ba972562",
+      "policy_checksum": "62467841c76dad28dea0ea91b5da4b96067a9d3192af336993d20b291e1e9f40"
+    }
+  ]
+}

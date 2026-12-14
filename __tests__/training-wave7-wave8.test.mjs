@@ -31,7 +31,7 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readText = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('1. Last 5 non-solver/non-chart games all generate exact deterministic math or preflop-chart drills (107/107 coverage)', () => {
+test('1. Five legacy math generators retain exact drills with explicit tournament Omaha rules', () => {
   const preflop = buildPreflopBlueprintDrill(0, 1);
   assert.ok(preflop && preflop.options.length === 4);
   assert.ok(preflop.explanation.includes('Preflop Blueprint'));
@@ -64,7 +64,9 @@ test('1. Last 5 non-solver/non-chart games all generate exact deterministic math
       gameId: gid,
       count: 3,
       level: 1,
-      gameConfig: { pioGameType: 'hu_cash', pioStackDepth: 100 },
+      gameConfig: { pioGameType: 'hu_cash', pioStackDepth: 100,
+        ...(gid === 'mtt-018' ? { variant: 'plo4', bettingStructure: 'pot_limit' } : {}),
+      },
     });
     assert.equal(batch.length, 3, `${gid} should generate 3 deterministic math questions`);
     assert.ok(batch[0].scenario.exactMathMetrics, `${gid} must attach exactMathMetrics`);

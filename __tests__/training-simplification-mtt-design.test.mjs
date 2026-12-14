@@ -890,10 +890,10 @@ test('Phase 21 deep forensic root-cause hardening: 9max Launch Contract, Duel To
   const icmPressure = calculateICMPressure(200, [200, 50, 50], [50, 30, 20], 3);
   assert.ok(Number.isFinite(icmPressure.bubbleFactor) && icmPressure.bubbleFactor >= 1.0);
 
-  // 4. trainingPresets: mtt-018 resolves to PLO4, BB heroPosition selects BTN villainPosition, and aliases normalize cleanly
+  // 4. trainingPresets: mtt-018 resolves to NLH, BB heroPosition selects BTN villainPosition, and aliases normalize cleanly
   const { validateTrainingPreset, resolvePresetForGame } = await import('../src/lib/training/trainingPresets.mjs');
   const mtt018Preset = resolvePresetForGame('mtt-018');
-  assert.equal(mtt018Preset.variant, 'plo4', 'mtt-018 must resolve to PLO4 preset');
+  assert.equal(mtt018Preset.variant, 'nlh', 'Button opening math uses NLH');
   const bbHeroPreset = validateTrainingPreset({ variant: 'plo-8', bettingStructure: 'fixed-limit', format: '9-max', heroPosition: 'BB' });
   assert.equal(bbHeroPreset.preset.variant, 'plo8');
   assert.equal(bbHeroPreset.preset.bettingStructure, 'fixed_limit');

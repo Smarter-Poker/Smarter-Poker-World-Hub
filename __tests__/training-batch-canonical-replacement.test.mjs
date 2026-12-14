@@ -1,3 +1,4 @@
+import * as catalogLessons from '../src/lib/training/catalogLessons.mjs';
 import * as pioGameIds from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -233,6 +234,7 @@ function createHarness({
     },
     '../../../src/config/GameScenarioMap': { getGameScenarioConfig: () => ({}) },
     '../../../src/lib/training/pioV31GameIds.mjs': pioGameIds,
+    '../../../src/lib/training/catalogLessons.mjs': catalogLessons,
     '../../../src/lib/training/cacheContract.mjs': {
       DISTINCT_MATH_CURRICULUM_SIZE,
       distinctMathCurriculumSuffix,
@@ -281,6 +283,7 @@ function createHarness({
         ? createTrainingReviewedCandidateReader({ contractVersion: 'training-question-review.1', reviews: reviewedQuestionIds.map((questionId) => ({
           gameId: 'cash-001', questionId, questionFingerprint: 'f'.repeat(64), status: 'approved',
         })) }) : readReviewedTrainingQuestionCandidates,
+      hasReviewedExerciseBank: () => false, // Historical engine fixture, no catalog exercise IDs.
       trainingGameHasReviewedQuestions: () => true,
       trainingRoundReviewEligibility: () => ({ eligible: true }),
       trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),

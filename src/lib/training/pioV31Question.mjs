@@ -29,7 +29,8 @@
  * PIO_V31_SERVABLE_DATASETS are refused. Pure: no database, no network.
  */
 
-import { FLOP_PRACTICE_DATASET, FLOP_PRACTICE_TERMS, matchesMixedFlopScope } from './fixedFlopPractice.mjs';
+import { isFixedFlopGame } from './pioV31GameIds.mjs';
+import { FLOP_PRACTICE_DATASET, FLOP_PRACTICE_TERMS, matchesFixedFlopScope } from './fixedFlopPractice.mjs';
 import { PIO_V31_RECORDED_LINE_SCHEMA } from './pioV31RecordedSource.mjs';
 import { createHash } from 'node:crypto';
 import {
@@ -743,6 +744,28 @@ function startPotsByStreet(state) {
   return pots;
 }
 
+export function positionExample(villainSeat, startPotBb, exampleBet) {
+  return `You act last against the ${seatWords(villainSeat)}. Checking back ends the flop with ${formatBb(startPotBb)} BB in the pot. If you bet ${formatBb(exampleBet)} BB and the blind calls, the turn pot is ${formatBb(startPotBb + 2 * exampleBet)} BB.`;
+}
+
+// Describe visible cards only. These are draw possibilities, not claims
+// about why an action earns its measured frequency.
+export function flopTexture(board, holding) {
+  const suits = { c: 'clubs', d: 'diamonds', h: 'hearts', s: 'spades' };
+  const distinct = new Set(board.map(c => c[1])).size;
+  const pattern = ['', 'monotone', 'two-tone', 'rainbow'][distinct];
+  const paired = new Set(board.map(c => c[0])).size === 2;
+  const texture = 'The flop is ' + (paired ? 'paired and ' : '') + pattern + '. ';
+  const visible = [...board, ...holding];
+  for (const [suit, name] of Object.entries(suits)) {
+    const count = visible.filter(card => card[1] === suit).length;
+    if (count === 5) return texture + 'All five cards are ' + name + '. You already have a flush.';
+    if (count === 4) return texture + 'Four of your five visible cards are ' + name + '. One more gives you a flush.';
+    if (count === 3) return texture + 'Three of your five visible cards are ' + name + '. You need two more of that suit for a flush.';
+  }
+  return texture + 'No suit appears more than twice across your cards and the flop. You cannot make a flush by the river.';
+}
+
 /**
  * Build the canonical SOLVER_EXACT question for one row and one holding.
  * `row` is a full `solved_spots_gold` row (provenance columns included).
@@ -757,7 +780,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const { spot, node } = read;
   const state = node.complete_public_state;
   const fixedFlop = dataset === FLOP_PRACTICE_DATASET;
-  if (fixedFlop && (!['cash-002', 'cash-021'].includes(gameId) || row.machine_id !== 'M1'
+  if (fixedFlop && (!isFixedFlopGame(gameId) || row.machine_id !== 'M1'
     || Number(row.stack_depth) !== 80 || node.line_proof?.preflop_aggressor_solver_player !== 1
     || state.public_history?.[0]?.solver_player !== 0 || state.to_call_chips !== 0
     || node.line_proof?.schema !== PIO_V31_RECORDED_LINE_SCHEMA
@@ -1132,8 +1155,14 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const mixed = ranked.filter((action) => action.frequency >= 0.05).length > 1;
 
   const fieldStacksBb = isIcm ? icmSnap.fieldStacksChips.map((chips) => +(chips / cpb).toFixed(2)) : null;
+  const exampleBet = fixedFlop && gameId === 'cash-006'
+    ? ranked.find(action => action.family === 'bet').size.bigBlinds : null;
   const explanation = [
     `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
+    ...(fixedFlop && gameId === 'cash-006'
+      ? [positionExample(villainSeat, startPotBb, exampleBet)]
+      : []),
+    ...(fixedFlop && gameId === 'cash-022' ? [flopTexture(spot.board, heroCards)] : []),
     ...(fixedFlop && gameId === 'cash-021'
       ? [`The two most frequent plays are ${best.label} and ${ranked[1].label}. Both earn full regular credit. Use their individual frequencies when practicing the mix.`]
       : []),
@@ -1145,6 +1174,8 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
 
   const scenarioHash = row.scenario_hash;
   // Deterministic: the same game, artifact and holding is the same question.
+  const lesson = fixedFlop && gameId === 'cash-006' ? ' You act last on this street.'
+    : fixedFlop && gameId === 'cash-022' ? ' Look at how your suits connect with this flop.' : '';
   const canonicalId = questionId
     || `pio31:${gameId || 'any'}:${row.id}:${normalizeHolding(heroCards).join('')}`;
   const options = policy.actions.map((action) => ({
@@ -1165,7 +1196,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     question: fixedFlop && gameId === 'cash-021'
       ? actionLine + ' The solver mixes actions here. Choose one play it uses at least 5% of the time.'
       : fixedFlop
-      ? actionLine + ' Which play does the solver use at least 5% of the time? Choose one.'
+      ? actionLine + lesson + ' Which play does the solver use at least 5% of the time? Choose one.'
       : prompt,
     heroHand,
     heroCards,
@@ -1296,8 +1327,8 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       isMixedStrategy: mixed,
     },
   };
-  if (fixedFlop && gameId === 'cash-021' && !matchesMixedFlopScope(question)) {
-    return fail('mixed_flop_scope_mismatch');
+  if (fixedFlop && !matchesFixedFlopScope(question)) {
+    return fail(gameId === 'cash-021' ? 'mixed_flop_scope_mismatch' : 'fixed_flop_scope_mismatch');
   }
   const effectiveBehindBb = Math.min(startStreetBehind(actor), startStreetBehind(villain)) / cpb;
   const spr = startPotBb > 0 ? +(effectiveBehindBb / startPotBb).toFixed(2) : null;

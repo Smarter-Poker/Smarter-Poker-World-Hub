@@ -1,0 +1,482 @@
+{
+  "version": 1,
+  "reviewedScope": "mental-skills",
+  "installation": "verified",
+  "games": 13,
+  "rows": 390,
+  "gradesEachEngine": 4680,
+  "normalTriggers": true,
+  "historyUnchanged": true,
+  "verifiedReadback": true,
+  "attemptsPerGame": 1,
+  "records": [
+    {
+      "game": "psy-002",
+      "proposalSHA256": "5c78779d5757c0c36d2962a45f5486aaafcffb171d2ad583a66c69aa0158d90f",
+      "rollbackSHA256": "8a83b9f932ad4c60bca068b17d0ec4b19bf5901d2eb6020f59d2a9835a252cad",
+      "trialSHA256": "861acceab864bc41f6d44d45b2186a1eba675c52c25be6110158a3b5a762219d",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "31077186a04f390b67ac5159cb93a2a499c078c675a3b955305f355f5f2e0a36",
+      "installedRowsSHA256": "ea2cefec414f7853c3d773e4b442c06b6563ed501448e0aa5b8d4e0ec16ecd4a",
+      "observedAt": "2026-12-14 00:16:34.232613+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 280,
+          "rows_checksum": "f247844b66defec5b8777dd1030528c2deb544cfded0e82bb7b727220a19d806"
+        },
+        {
+          "kind": "events",
+          "row_count": 723,
+          "rows_checksum": "e0dae98fb027cbd2c174947a473ec4a2f16a21c088f01e89a837b1797aae6f41"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "9ee6d3e8a3ff99df6fe33733a2eab49fba808187783efd5147a186935f0bcdb9"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-004",
+      "proposalSHA256": "f195472c2c85fa61e77f22204f0a8e7baf63e01b28b32cc60a4781d3ebcec916",
+      "rollbackSHA256": "29203ca3cae2d3c785b9eb00ae338eaea637f1a4d8553468fae60810af89bac1",
+      "trialSHA256": "6cf4a8a85fb0cc3b3d9da0630d666b5233ad8570ad31abfad8f5a294c1584637",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "6fde3982ac69d217ae0aa77a211994cadc26d1e581a3083fc4344bd794ff732e",
+      "installedRowsSHA256": "4fc3d765995e24ef8889015faea188e66301ce2cfed7cb207ff37c45d095649c",
+      "observedAt": "2026-12-14 00:16:50.742878+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 260,
+          "rows_checksum": "5d2446fb7041d12df776d081a7ac635e5bbcafdf3dd806c9ff720ee2a039c2b9"
+        },
+        {
+          "kind": "events",
+          "row_count": 663,
+          "rows_checksum": "2973df92cb918b3e93556db2894c2ab86b2716e4cc30687989a50c9458434541"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "07bf74f091f77d296912dd0e6bc6456c24bb217979c0948633911d920151d4f5"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-005",
+      "proposalSHA256": "2e431339290318adbe3f42334404b2bc9019c6257271d50c1940bcd793cfaef7",
+      "rollbackSHA256": "c483e74ed76514be20269b1e8b865e8817ec61a22a00af946df5552db2cb7711",
+      "trialSHA256": "656139104e48f174b8b5552a86d7b7a568f3c6f6200093b71f28de795fdec835",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "7b66fd831252c9df31b72ca65ce6831c4c404067553a1214e138c7f9aa1414e9",
+      "installedRowsSHA256": "be328f8b114a41e71cb33d3babfe90378842af85d57f67a8121b5e991ace280e",
+      "observedAt": "2026-12-14 00:17:02.94621+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "913736d9c3f5024d8b3a344340cbbfde23f5508d5891f62384709e91b44f163d"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "ea17e60afd77671b6647d836e9d6b6cdab4d6662466af552cd3367a08140df2a"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "652667184c033b0ad297ce7ae497adb5d284bfae271edc4c510c7b6c574fb3cf"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-006",
+      "proposalSHA256": "601a9d7cdd6afea2edd42aefe555b1345b11f6944d86ed014b93d6558738e273",
+      "rollbackSHA256": "9b52720e421cbca847bfa18ae3aa439b1f96e04ebc69b22cca32ebb83bc4bddf",
+      "trialSHA256": "e3e9b09d12e5a11297c94e98467a0fca3e143faf5a644d969e93c54f1c628fd3",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "5ae6768a17738979d819c59c1c133bd96bc601649f181308555feb2babcf6629",
+      "installedRowsSHA256": "994a73a033e9b7f67e47490d1f8cf882038de6c3d8f3da78989f655ffc21f480",
+      "observedAt": "2026-12-14 00:17:13.553653+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 260,
+          "rows_checksum": "3daf6d9881543fc881cb83c3325d99f090e27c726aceb9f0efb914feae1749c7"
+        },
+        {
+          "kind": "events",
+          "row_count": 624,
+          "rows_checksum": "a62e1d4d47cb74278ad7a68c92dcb25a1b6e40cd45bd8e8043d73e1234ee8c1a"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "78655c2eaff56c81455760cb0383ccab9765d0f3cc3680dfa4919236175b6764"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-007",
+      "proposalSHA256": "248073962cb99d3d3e0a5b9548fb9efa7437e9c9158f850999645be554c1df0d",
+      "rollbackSHA256": "b5b1cff79c434141e0e55c99a0ae8d992662f6d6cc5a98d8b66e0e117c5d96e1",
+      "trialSHA256": "684dc808dc7e7f90c28aae9157559d50215c8cf446235c8b88877f4e70238d9f",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "dce97f96c6bcfca05a74e4b8f4ed4391e4f0210046533728b8e3e4edf5986a34",
+      "installedRowsSHA256": "017bc2656c9f8d9535b0cb7af16535c2b7c1152745d51132c12afb5f75d947fa",
+      "observedAt": "2026-12-14 00:17:27.838444+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "8245fe2f9aa0976b06519dcbdda7b203ecf6f13c5bd216c75ea6dbc269c94872"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "61189c52e743c5bd5cfcc7673b4947c7f3a696f21fecfe79faceae81440a24cf"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "152352c9307e31866fbe84f0f50664bcd31ece0fe4ab23126e401673bde4a746"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-008",
+      "proposalSHA256": "917d00750250b55c4980966157d5e0a00eec5804104df77ba8b08950e23f3d9b",
+      "rollbackSHA256": "c32a5da9c93046a2e4096081be176e26dc7a93a437313961ec4d50a68327e6f5",
+      "trialSHA256": "d242a7add8c899f6549acfde68fafc7c76d441a24cc188d304543b986c622135",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "dc377a1bfdad628613b2d84992148ba83230f9c15b53aa8da24143dfc1060251",
+      "installedRowsSHA256": "c2a4f1d7011ad772781a79359728dd48b0fa0e904c47a149815750ddec548ed5",
+      "observedAt": "2026-12-14 00:17:36.082103+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "b632a7a41dafe14a2807715cdd6bc57e1bd15ff3e28dc4f279d5b33d7f102116"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "1dcffe4757fd69564213b5436b0895c2f2e7bc0e74414027b8c24945fc9d5c0d"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "b9ca98784635e34f1a042266aa0986aa7aed7e8205db6a2b53d073a27e09aaf6"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-009",
+      "proposalSHA256": "6ac1e01dba65e60d260a6469a07de92a593c579c65d70385a488800027dcd261",
+      "rollbackSHA256": "f1fd342ffc924d0a8ed1326b556a26ceaa1983490c7f84fefcbae391f8406db2",
+      "trialSHA256": "1c204d31c24da3158156a26dfbd42df51ebe5053e47f8813d6dbcf3f5ab0f165",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "3384cbfdb248933d2782ee7491c06110f82fcabd29a46e346cf29609679d88c6",
+      "installedRowsSHA256": "679e87d9c2133982ae09f602091f96c9fec46617c41e47014fb39ea5753ccce5",
+      "observedAt": "2026-12-14 00:17:49.215906+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "73d90ee7a5266851cb5c6ad04e73bfac34f890ff0bfb6f498dea573799727803"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "2924cb986cb15f8d1580f32f6320983ffec5675ee19b4dcc245ee9bc30a5d637"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "e055e0ea33e6d11c945bf06686a14414d8a7722d0b2c5f7450d1763f4f11ad65"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-010",
+      "proposalSHA256": "e2dbde90bce8b5ae30c1151bf293c04e04f16efd17531fd4f24635b3d93ce541",
+      "rollbackSHA256": "f75121a769f3940904ab774ce3afc36d53b4acab113e24f4e8a63c3ee89f1473",
+      "trialSHA256": "db111c6b9eb6b02d4be27969d91cb4bcc70b3e2e11d89134853f2fddcc402a80",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "aedc2c20c927dda5acb52748a1befe4ffca214f53365d88c963c6966808384e3",
+      "installedRowsSHA256": "acf27e2990f8e027a08d9e998ae6ed30a1c39cea44c858e6c622d739c533d96b",
+      "observedAt": "2026-12-14 00:17:57.370852+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "bfc6bdad593e6d49c66ade9eba7a03cd27770a2b27dada27122bb45cd7645aed"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "a2db685a11f7c6aab2a1aeb0c32d71bfaa7c242ed725b850f663d105d19623a4"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "f995412e8d25252ded5bf4ecc24aaf84d969fe29cfbf3cf3e78f433253d0d823"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-012",
+      "proposalSHA256": "6bb24cfb13da314f47d2547bb5d607f1a8405aa71cfa1ea56f85db79c3e6a1d9",
+      "rollbackSHA256": "83fd25a3c96346ae814befd2fd252c9b5534db2a05ac06fd4e3084c35484f336",
+      "trialSHA256": "cb4bd165cc54c40ee29baef3c62c0a924140a73bc124fb54e92cd2a02f316fe5",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "860c9827436cb99e0e9e1e0810c1952cc5ce40ad63520e624a169df863c2edc9",
+      "installedRowsSHA256": "191d997e3a01fadf32505b6c77a2ce8d79cd66a05bdcc94281d40f5b0ac27878",
+      "observedAt": "2026-12-14 00:18:04.299189+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "8566d2deef62887d65301b85b288f3c301b405f106b657c80dc440432ab57e50"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "eb3be16d1d0fd5a17143b7be62db6ec4bda2c22fcbbee874eeafcbb75444bc6b"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "57fff017044ba5bba58132555817f4df3e7ad74f5e630d85e2928238792ee2ef"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-013",
+      "proposalSHA256": "f9373f945c34153b1243fd5135c5c17deee6f4adb4795f933321cacd393ba1e4",
+      "rollbackSHA256": "409e80b6b933947d303cd27edd5f0d091c8c62a973140919567de93de755bc2c",
+      "trialSHA256": "0e3e1a1f294aa9f89e2f4dd86a7d44ea4b923c7e91b4fa3e06f46f76080a9ca0",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "c80736255d8f3916de2d5b6b674dc5933bc1c6c4a16488e72d17f2a7f73b360f",
+      "installedRowsSHA256": "81b4851c97ce2bfeb320f1b2358ac5afd6f989d15ef7c69a8ba15481150ccc2a",
+      "observedAt": "2026-12-14 00:18:11.039893+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "2a639057227d822fdec0c78950614a859e5a2c3f83cf6cd9f4ede87908bca8ab"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "6f1e080f51726a1695ac611747d43b69548e2ad96ff97f8365e722f27ae36265"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "7e4fec67c859948c0ab25ded25ef92f52728e63a16a4c5b326d374e8a6fb63b4"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-016",
+      "proposalSHA256": "f695af49ed1af8496d45fda6953cca295f5b490e7f666ad23301b4047975b47f",
+      "rollbackSHA256": "4a090ad45718ef55c8eb0a189f712a9bb83b06b9e70352983c14f592781f9736",
+      "trialSHA256": "b164c5b61e50adbec4ddc6a5ef450413c11c3c5f590e01d62226c16e5097e762",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "ce61dc7788fcd3d5bb370d2132c2c393f90a4186490dd881885482a70a7c1c9a",
+      "installedRowsSHA256": "33d1bddc3176bc24a9804ad93e530d237ff079883789d759d6b3365b5551e107",
+      "observedAt": "2026-12-14 00:18:18.567261+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "dcaa407c1590e03e37e4f96d7b90c0202b85dab2d9382784f6d81b70cffcf409"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "77d236f938b11aa5f4feb12c357b3d55a1fc5faffb7229aa98b67f9d49ee1367"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "288bc961e2c93c339e321b54df67979d57b6232c8ad61c9682449878f633083b"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-017",
+      "proposalSHA256": "56bb11b5a233a20a68af6555b96830ae178b2cdbe716e7371bcd7f81bc47aec9",
+      "rollbackSHA256": "4b9fbdc24376b03149bd2a617fe42ff204dd6352346d06fb5ece9c07578d4b95",
+      "trialSHA256": "a33113ab8bc5a44424e8972debf1adb82b208c75c258f0d94967f78fcad30ac8",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "dadc9e7f3e38f410d6d14ecda0c7dca2e30fe476fb0f504ba95ae36f3d777513",
+      "installedRowsSHA256": "c22a33c9712c2f5325d3b47bda066cf3d3cb5dc018da6a21213fe19a57ff19fe",
+      "observedAt": "2026-12-14 00:18:25.706714+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "0bea6a9a2a1920f2df7dca01248ac3eae331f1a6ed480afef29e250583de58ff"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "5f1e621fa5c4b86f3c4503b1009b1c49849a64da0e278c8501ffa79a00b97ebc"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "9f9b33cad337747a325905455048589035982ec13a972501e6098e322ee72254"
+        }
+      ],
+      "grades": 360
+    },
+    {
+      "game": "psy-018",
+      "proposalSHA256": "e6ab3da461ba09a69f3bf2523904dbe55a2a072827b483c3333026845c75d6a8",
+      "rollbackSHA256": "967ca44dbb5fa14f8f124de15582ea7af7c35b2bbe5fca2e5de64b325b72a7d3",
+      "trialSHA256": "2efe1435ef9514f786cbc500492998513cfb9beec83fb14e1d0ab896415ce3d5",
+      "rows": 30,
+      "packet": "docs/training/reviews/2026-12-13-mental-skills.json",
+      "ledgerHash": "af7edc6d16c03404a6d5eb192b7983a336577a4aba9be22235e8b00ce6f20b12",
+      "packetHash": "b9db038f6f36786e02dadc49605ac9a0799c5b2cadf2a043800677c0192e73a2",
+      "installedSQLSHA256": "a873eb985f19281cd4b449deb5f9d3ce4c11f318257cfca4acd39b79ae5ab69a",
+      "installedRowsSHA256": "e7b63f2f692fdfab8dfef46f5702de0f2400918ebb81a484e42bc1f5dabdef4c",
+      "observedAt": "2026-12-14 00:18:32.811032+00",
+      "operation": "guarded_content_update",
+      "normalTriggers": true,
+      "unrelatedRowsModified": 0,
+      "attempts": 1,
+      "exactReadback": true,
+      "historyBeforeAndAfter": [
+        {
+          "kind": "attempt_hands",
+          "row_count": 240,
+          "rows_checksum": "3a414a34b63f351d63674b2ed2b2a98ed35bf5911dbb20daf05d001b701cfc53"
+        },
+        {
+          "kind": "events",
+          "row_count": 603,
+          "rows_checksum": "9cf6b8421457c0c7e427fb1380edb389a65af5719ef65ea54b8c85de48997f8d"
+        },
+        {
+          "kind": "snapshots",
+          "row_count": 60,
+          "rows_checksum": "f2d1539710a3ac18d2386e8f556c484fc3d7bf05e15b088eef278250103b85d4"
+        }
+      ],
+      "grades": 360
+    }
+  ]
+}

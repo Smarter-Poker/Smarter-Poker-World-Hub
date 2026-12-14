@@ -23,8 +23,8 @@ const toTitle = (value) => String(value || '')
  * cobalt Play action, and a short how-it-works panel.
  */
 export default function TrainingGameEntry({
-  title,
-  description,
+  title: entryTitle,
+  description: entryDescription,
   gameId,
   gameHref,
   allowAutoRedirect = false,
@@ -61,7 +61,10 @@ export default function TrainingGameEntry({
   const config = GAME_CONFIGS[gameId] || GAME_CONFIGS[hrefGameId] || null;
   const category = game ? Object.values(CATEGORIES).find((c) => c.id === String(game.category).toLowerCase()) : null;
   const difficulty = Math.max(0, Math.min(5, Number(game?.difficulty) || 0));
-  const facts = ['adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
+  const title = game?.isCatalogExercise ? game.name : entryTitle;
+  const description = game?.isCatalogExercise ? game.focus
+    : hrefGameId === 'adv-006' ? 'Calculate Break-Even Equity And Call EV For River Bets With Stated Odds.' : entryDescription;
+  const facts = game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
     config?.format && { label: 'Table Format', value: config.format },
     config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
   ].filter(Boolean);
@@ -97,7 +100,7 @@ export default function TrainingGameEntry({
               </p>
             )}
             <p className={s.entryLead}>{description}</p>
-            {game?.focus && (
+            {game?.focus && !game.isCatalogExercise && hrefGameId !== 'adv-006' && (
               <p className={s.copy}>
                 Focus: <span className={s.ice}>{toTitle(game.focus)}</span>
               </p>
@@ -135,7 +138,19 @@ export default function TrainingGameEntry({
           <section className={`sd-panel ${s.panel}`} aria-labelledby="training-game-how">
             <h2 id="training-game-how" className={s.sectionTitle}>How It Works</h2>
             <ol className={s.steps}>
-              {hrefGameId === 'adv-006' ? <>
+              {game?.isCatalogExercise ? <>
+                <li><span><strong>Read The Inputs.</strong> Use The Numbers And Assumptions Given In Each Question.</span></li>
+                <li><span><strong>Check Your Math.</strong> Choose An Answer And Review The Calculation.</span></li>
+              </> : game?.category === 'PSYCHOLOGY' ? <>
+                <li><span><strong>Review The Situation.</strong> Find The Response That Fits The Stated Goal.</span></li>
+                <li><span><strong>Check Your Reasoning.</strong> Read The Explanation After Each Choice.</span></li>
+              </> : hrefGameId === 'adv-013' ? <>
+                <li><span><strong>Remove Known Cards.</strong> Count Only Available Two-Card Holdings.</span></li>
+                <li><span><strong>Check Your Count.</strong> Review The Breakdown By Hand Class.</span></li>
+              </> : hrefGameId === 'adv-002' ? <>
+                <li><span><strong>Compare The Suits.</strong> Both Holdings Have The Same Ranks And Face The Same Check.</span></li>
+                <li><span><strong>Compare Check Rates.</strong> Choose The Higher Rate, An Equal Positive Rate Or Two Zero Rates.</span></li>
+              </> : hrefGameId === 'adv-006' ? <>
                 <li><span><strong>Read The Pot.</strong> Start With The Amount Before The Bet. Add The Bet And Your Call.</span></li>
                 <li><span><strong>Check Your Math.</strong> Choose The Break-Even Equity Or Call EV And Review The Calculation.</span></li>
               </> : <>

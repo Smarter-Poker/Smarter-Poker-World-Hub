@@ -596,7 +596,8 @@ test('every advertised reviewed count matches the server and active banks cannot
   const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
   const ids = new Set(TRAINING_LIBRARY.map(game => game.id));
   assert.equal(ids.size, TRAINING_LIBRARY.length);
-  for (const gameId of ['psy-001', 'psy-003', 'adv-006', 'adv-013', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'cash-002', 'cash-021']) {
+  assert.equal(ids.size, 107);
+  for (const gameId of ids) {
     assert.ok(ids.has(gameId));
     assert.ok(reviewedQuestionCount(gameId) >= 30, gameId);
   }
@@ -607,14 +608,16 @@ test('every advertised reviewed count matches the server and active banks cannot
   assert.equal(reviewedQuestionCount('constructor'), 0);
 });
 
-for (const gameId of ['psy-001', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020']) test(gameId + ' source, recorded checksums and all reviewed choices agree', () => {
+for (const gameId of Array.from({ length: 20 }, (_, i) => 'psy-' + String(i+1).padStart(3, '0')).filter(id => id !== 'psy-003')) test(gameId + ' source, recorded checksums and all reviewed choices agree', () => {
   const service = new SolverPolicyService();
   const reviews = new Map(APPROVED_TRAINING_QUESTION_REVIEWS.reviews
     .filter(entry => entry.gameId === gameId && entry.status === 'approved')
     .map(entry => [entry.questionId, entry]));
   const questions = getPsychologyQuestions(gameId, 1, 30, []).map(raw => {
     const candidate = alignQuestionToCanonicalPolicy(service.attachToQuestion(raw, 'get-question'));
-    reconcileAnswerKey(candidate);
+    // The original importer reconciled these six banks before sealing them.
+    // The newer mental-skills importer seals the already aligned key directly.
+    if (['psy-001','psy-011','psy-014','psy-015','psy-019','psy-020'].includes(gameId)) reconcileAnswerKey(candidate);
     const canonical = enforceTrainingQuestionContract(enforceSolverClaimHonesty(candidate));
     const row = buildTrainingCacheRow({
       question: canonical, questionId: canonical.id, gameId, questionKind: 'SCENARIO', gameType: 'cash', level: 1,
@@ -624,6 +627,7 @@ for (const gameId of ['psy-001', 'psy-011', 'psy-014', 'psy-015', 'psy-019', 'ps
     row.policy_checksum = review.evidence.policyChecksum;
     const question = cacheQuestionFromRow(row);
     assertTrainingQuestionReviewed(question);
+    reconcileAnswerKey(question);
     assert.equal(validateReviewPackage({ question, review }).eligible, true, question.id);
     return question;
   });
