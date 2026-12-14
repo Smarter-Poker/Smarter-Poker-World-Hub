@@ -5,6 +5,7 @@ import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
 import { paidAcademyRedirect } from './src/lib/academy/paidAcademyEntry.mjs';
 import { presentsDecoy, requestAddress } from './src/lib/security/decoyCredentials.mjs';
+import { isTriviaContentPost } from './src/lib/trivia/contentOperationPolicy.mjs';
 import {
   MFA_SESSION_COOKIE,
   MFA_TRUSTED_DEVICE_COOKIE,
@@ -380,8 +381,8 @@ export async function middleware(request: NextRequest) {
         return NextResponse.json({ error: 'Admin routes require authentication.' }, { status: 401 });
       }
 
-      // No admin secret = must be a human session. Require both
-      // Bearer auth and (for write methods) a valid MFA cookie.
+      // No admin secret = must be a human session. Require Bearer auth and,
+      // except for the scoped Trivia policy below, proof on write methods.
       // [Phase 6.1.22] MFA gate at the edge.
       const authHeader = request.headers.get('authorization');
       const hasBearer = authHeader?.startsWith('Bearer ') && (authHeader?.length ?? 0) > 20;
@@ -393,10 +394,16 @@ export async function middleware(request: NextRequest) {
         );
       }
 
-      // Require MFA cookie on any non-GET method. GET handlers are
+      // Require MFA cookie on non-read methods. GET handlers are
       // read-only introspection (health, check-*, list-*) and are
       // already covered by the Bearer check + handler-level auth.
       const method = request.method.toUpperCase();
+      // Owner-approved content policy (2026-12-14): these exact POST paths
+      // defer proof enforcement to withAdminSecondFactor, which verifies the
+      // session and parsed action. Only edit preview/save and curate approve
+      // omit MFA; quarantine, difficulty changes and unknown actions stay
+      // strict. Keep the bearer/decoy checks above and all handler authority.
+      const triviaContentPost = isTriviaContentPost(pathname, method);
       // [2026-12-11, wave 2] An authenticator-app sign-in (Supabase MFA,
       // aal2 with a 'totp' amr entry inside its 12 hours) is a second
       // factor too, and the preferred one. The edge cannot verify the
@@ -408,7 +415,7 @@ export async function middleware(request: NextRequest) {
       const authenticatorProof = totpProofFromClaims(bearerClaims, {
         expectedUserId: typeof bearerClaims?.sub === 'string' ? bearerClaims.sub : '',
       });
-      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && !authenticatorProof.ok) {
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && !triviaContentPost && !authenticatorProof.ok) {
         // [2026-08-04] Either factor satisfies the edge gate:
         //   - `mfa_session`        — 12h, minted on every code check
         //   - `mfa_trusted_device` — 30d, minted when the user asks

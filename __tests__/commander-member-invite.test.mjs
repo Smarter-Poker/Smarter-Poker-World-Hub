@@ -27,6 +27,7 @@ import { fakeDb, fakeRes, loadRoute, ROOT } from './helpers/route-harness.mjs';
 import * as paidAcademyEntry from '../src/lib/academy/paidAcademyEntry.mjs';
 import * as adminMfaProof from '../src/lib/adminMfaProof.js';
 import * as decoyCredentials from '../src/lib/security/decoyCredentials.mjs';
+import * as triviaContentPolicy from '../src/lib/trivia/contentOperationPolicy.mjs';
 import {
   COMMANDER_MEMBER_INVITE_STORAGE_KEY,
   claimPendingCommanderInvite,
@@ -1766,6 +1767,7 @@ function loadRealHubMiddleware({ geoBlocksOverride } = {}) {
     if (specifier === './src/lib/academy/paidAcademyEntry.mjs') return paidAcademyEntry;
     if (specifier === './src/lib/security/decoyCredentials.mjs') return decoyCredentials;
     if (specifier === './src/lib/adminMfaProof.js') return adminMfaProof;
+    if (specifier === './src/lib/trivia/contentOperationPolicy.mjs') return triviaContentPolicy;
     throw new Error(`Unexpected import in middleware.ts: ${specifier}`);
   };
 

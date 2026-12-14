@@ -51,6 +51,12 @@
  * The handler keeps its own permission checks; this wrapper adds to them and
  * replaces none.
  *
+ * TRIVIA CONTENT POLICY (owner-approved 2026-12-14). Only the two existing
+ * question routes opt into `secondFactor: 'trivia-content'`, bound to their
+ * exact `triviaContentRoute`. Preview/save and approval still verify the user
+ * here and curation authority in the handler/RPC. They do not require or claim
+ * a second factor. All other routes/actions retain the rules above.
+ *
  * AUTHENTICATOR APP (2026-12-11, wave 2). An aal2 sign-in made with the
  * authenticator app (Supabase Auth MFA TOTP, the factor Club Arena and Club
  * Commander staff use) is accepted as the second factor alongside the text
@@ -69,6 +75,7 @@
  *   { kind: 'mfa', userId, trustedDevice, issuedAt, method }  verified proof
  *                                                        (method 'authenticator' or 'cookie')
  *   { kind: 'none' }                                     read, nothing required
+ *   { kind: 'none', userId, policy: 'trivia-content', operation } verified content session, no MFA claim
  */
 import {
   MFA_SESSION_COOKIE,
@@ -81,6 +88,7 @@ import {
   totpProofFromClaims,
   verifyMfaProofCookies,
 } from './adminMfaProof.js';
+import { triviaContentOperation } from './trivia/contentOperationPolicy.mjs';
 
 export const PLATFORM_ADMIN_ROLES = Object.freeze(['admin', 'superadmin', 'god']);
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -480,7 +488,9 @@ export function isPlatformAdminProfile(profile) {
 /**
  * @param {Function} handler  the Next.js API handler
  * @param {object} [options]
- * @param {'writes'|'all'} [options.secondFactor='writes'] which methods need the proof
+ * @param {'writes'|'all'|'trivia-content'} [options.secondFactor='writes'] which methods need the proof
+ * @param {string} [options.triviaContentRoute] exact owning route for the named
+ *        Trivia content policy; missing/mismatched bindings stay strict
  * @param {'always'|'handler'} [options.adminSession='always'] 'always' = the wrapper
  *        itself requires a verified platform-admin session on every method.
  *        'handler' = the route authorises non-admin staff or a machine secret
@@ -491,7 +501,9 @@ export function isPlatformAdminProfile(profile) {
  */
 export function withAdminSecondFactor(handler, options = {}, deps) {
   if (typeof handler !== 'function') throw new Error('withAdminSecondFactor(handler)');
-  const secondFactor = options.secondFactor === 'all' ? 'all' : 'writes';
+  const secondFactor = options.secondFactor === 'all' || options.secondFactor === 'trivia-content'
+    ? options.secondFactor : 'writes';
+  const triviaContentRoute = typeof options.triviaContentRoute === 'string' ? options.triviaContentRoute : null;
   // Anything other than the exact opt-out is the strict rule. A typo cannot open a route.
   const adminSession = options.adminSession === 'handler' ? 'handler' : 'always';
   const machine = Array.isArray(options.machine) ? options.machine : ['admin-route-secret'];
@@ -499,10 +511,13 @@ export function withAdminSecondFactor(handler, options = {}, deps) {
   async function adminSecondFactorRoute(req, res) {
     const d = { ...(await defaultDeps()), ...(deps || {}) };
     const method = String(req?.method || 'GET').toUpperCase();
-    const needsProof = secondFactor === 'all' || !READ_METHODS.has(method);
+    const pathname = typeof req?.url === 'string' ? req.url.split('?')[0] : '';
+    const contentOperation = secondFactor === 'trivia-content' && pathname === triviaContentRoute
+      ? triviaContentOperation(pathname, method, req?.body) : null;
+    const needsProof = secondFactor === 'all' || (!READ_METHODS.has(method) && !contentOperation);
     const needsAdmin = adminSession === 'always';
 
-    if (!needsProof && !needsAdmin) {
+    if (!needsProof && !needsAdmin && !contentOperation) {
       req.adminSecondFactor = { kind: 'none' };
       return handler(req, res);
     }
@@ -541,7 +556,10 @@ export function withAdminSecondFactor(handler, options = {}, deps) {
     }
 
     if (!needsProof) {
-      req.adminSecondFactor = { kind: 'none', userId };
+      req.adminSecondFactor = {
+        kind: 'none', userId,
+        ...(contentOperation ? { policy: 'trivia-content', operation: contentOperation } : {}),
+      };
       return handler(req, res);
     }
 
@@ -556,7 +574,10 @@ export function withAdminSecondFactor(handler, options = {}, deps) {
     };
     return handler(req, res);
   }
-  adminSecondFactorRoute.adminSecondFactor = Object.freeze({ secondFactor, adminSession, machine: [...machine] });
+  adminSecondFactorRoute.adminSecondFactor = Object.freeze({
+    secondFactor, adminSession, machine: [...machine],
+    ...(secondFactor === 'trivia-content' ? { triviaContentRoute } : {}),
+  });
   return adminSecondFactorRoute;
 }
 
