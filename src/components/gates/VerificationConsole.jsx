@@ -81,7 +81,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             {!complete && !checking && <p className={styles.codeHeadline}><strong>{headline}</strong></p>}
             {!complete && !checking && <p className={styles.diamondPlate} data-diamond-plate="">
                 <strong>500 Diamonds + 25 Chips</strong>
-                <span>{isVipPick ? 'With Your $1 VIP Signup' : 'Only With The $1 VIP Signup'}</span>
+                <span>{isVipPick ? 'With Your $1 VIP Signup' : 'With $1 VIP Signup Only'}</span>
             </p>}
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
