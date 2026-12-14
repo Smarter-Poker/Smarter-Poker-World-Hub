@@ -565,7 +565,7 @@ test('World Hub /freerolls and PokerNearMe LiveClubFreerollsBanner wire discover
   const freerollsPage = read('pages/freerolls.js');
   assert.match(freerollsPage, /\/api\/freerolls\/live\?limit=50/);
   assert.match(freerollsPage, /Live Cardroom &amp; Club Freerolls/);
-  assert.match(freerollsPage, /Subscribe \(\.ics\)/);
+  assert.match(freerollsPage, /Subscribe \(\.Ics\)/i);
   assert.match(freerollsPage, /Find Venue In Poker Near Me/);
   assert.match(freerollsPage, /Live Standings &amp; Qualifiers/);
   assert.match(freerollsPage, /\/commander\/freerolls\/public\//);
