@@ -1,4 +1,4 @@
-import { mixedFlopSourceId } from './fixedFlopPractice.mjs';
+import { mixedFlopSourceId, lessonSourceId } from './fixedFlopPractice.mjs';
 /**
  * WHICH VALIDATED PIO SPOTS EACH POSTFLOP CASH GAME SERVES
  * -----------------------------------------------------------------------------
@@ -118,7 +118,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-006': Object.freeze({
     title: 'Position Power',
-    acceptsSpot: (spot) => spot.heroIsInPosition,
+    formats: Object.freeze(['cash', 'cash_flop_80']),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (lessonSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && spot.heroIsInPosition,
   }),
   'cash-007': Object.freeze({
     title: '3-Bet Pots',
@@ -186,7 +188,9 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
   }),
   'cash-022': Object.freeze({
     title: 'Texture Reading',
-    acceptsSpot: (spot) => spot.street === 'flop',
+    formats: Object.freeze(['cash', 'cash_flop_80']),
+    acceptsSpot: (spot) => (spot.format !== 'cash_flop_80' || (lessonSourceId(spot.id) && spot.nodeRole === 'cbet'))
+      && spot.street === 'flop',
   }),
   'cash-025': Object.freeze({
     title: 'Cash King',
@@ -361,13 +365,6 @@ export const PIO_V31_GAME_CATALOG = Object.freeze({
     acceptsSpot: (spot) => spot.objective === 'icm' && ['final_table', 'in_money', 'ladder'].includes(spot.icmStage),
   }),
   // ---- Advanced strategy & labs (solver-measured) ----
-  'adv-002': Object.freeze({
-    title: 'Blocker Logic',
-    acceptsSpot: (spot) => spot.dataset === R8 && ['turn', 'river'].includes(spot.street),
-    // Solver-measured card removal: suit combos of the exact same hand class
-    // diverge in strategy frequency by at least 25 percentage points.
-    acceptsBlocker: (blocker) => blocker.swing >= 0.25,
-  }),
   'adv-004': Object.freeze({
     title: 'Range Construction',
     acceptsSpot: (spot) => spot.dataset === R8 && !spot.facing && ['flop', 'turn'].includes(spot.street),

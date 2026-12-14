@@ -8,7 +8,11 @@ import { getGameAnswerSource } from '../../lib/training/gameAnswerSourceRegistry
  */
 export default function GameAnswerSourceNote({ gameId, showNote = false, align = 'center' }) {
   if (!gameId) return null;
-  const answerSource = gameId === 'adv-006' ? {
+  const answerSource = gameId === 'adv-002' ? {
+    id: 'concepts_only',
+    label: 'PioSOLVER Comparison',
+    startNote: 'Compare Check Rates For Two Holdings In One No-Rake Flop Solve With Specified Preflop Ranges.',
+  } : gameId === 'adv-006' ? {
     id: 'concepts_only',
     label: 'Exact Pot Math',
     startNote: 'Use The Stated Pot, Bet And Equity. These Exercises Teach Arithmetic Without Estimating Hand Strength.',

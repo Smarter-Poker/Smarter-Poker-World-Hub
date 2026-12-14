@@ -1940,6 +1940,12 @@ body.world-poker-near-me .pnm-venue-compare__search input,
   color: #c8ffd2;
 }
 
+.pnm-commander-badge--offerings {
+  background: rgb(94 234 212 / 12%);
+  border: 1px solid rgb(94 234 212 / 45%);
+  color: #ccfbf1;
+}
+
 .pnm-commander-badge--privacy {
   background: rgb(56 189 248 / 14%);
   border: 1px solid rgb(56 189 248 / 35%);

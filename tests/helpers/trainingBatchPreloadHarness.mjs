@@ -401,6 +401,7 @@ export async function createEditorialReviewTestServices(ledger) {
     gate: {
       assertTrainingQuestionReviewed: assertQuestionReviewed,
       readReviewedTrainingQuestionCandidates: gate.createTrainingReviewedCandidateReader(ledger),
+      hasReviewedExerciseBank: gameId => (gate.ledgerHasReviewedExerciseBank ?? gate.hasReviewedExerciseBank)(gameId, ledger),
       trainingGameHasReviewedQuestions: (gameId) => gate.reviewedTrainingQuestionCandidateIds(ledger, gameId).length > 0,
       trainingRoundReviewEligibility: review.validateReviewedRoundVariety,
     },

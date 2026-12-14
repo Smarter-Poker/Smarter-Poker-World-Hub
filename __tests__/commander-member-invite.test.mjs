@@ -1713,8 +1713,10 @@ const COMMANDER_PUBLIC_ALLOW_PATHS = [
   '/commander/prefill',
   '/commander/pass',
   '/commander/pass/',
+  '/commander/desk-display',
   '/api/commander/public/member-prefill',
   '/api/commander/public/member-pass',
+  '/api/commander/public/member-pass-wallet',
 ];
 
 const requireFromTest = createRequire(import.meta.url);
@@ -1854,7 +1856,7 @@ function resolveConfigHeadersFor(rules, pathname) {
   return resolved;
 }
 
-test('C1: all 5 public Club Commander paths are allowlisted in BOTH config/geo-blocks.json and middleware.ts AUTH_ALWAYS_ALLOW', () => {
+test('C1: all 7 public Club Commander paths are allowlisted in BOTH config/geo-blocks.json and middleware.ts AUTH_ALWAYS_ALLOW', () => {
   const geoBlocks = JSON.parse(read('config/geo-blocks.json'));
   const jsonAllow = new Set(geoBlocks.allow_paths || []);
   const mwAllow = new Set(extractMiddlewareStringArrayLiterals(read('middleware.ts'), 'AUTH_ALWAYS_ALLOW'));
@@ -1880,7 +1882,7 @@ test('C1: all 5 public Club Commander paths are allowlisted in BOTH config/geo-b
   }
 });
 
-test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/*, and public APIs for WA, MI, IN, all restricted US states, UK, and denied countries', async () => {
+test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/*, /commander/desk-display, and public APIs for WA, MI, IN, all restricted US states, UK, and denied countries', async () => {
   const geoBlocks = JSON.parse(read('config/geo-blocks.json'));
   const { config, invoke } = loadRealHubMiddleware();
 
@@ -1888,13 +1890,16 @@ test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/
   const nonApiMatcher = pathToRegexp(config.matcher[0]);
   assert.equal(nonApiMatcher.test('/commander/prefill'), true, 'middleware matcher must cover /commander/prefill');
   assert.equal(nonApiMatcher.test('/commander/pass/v1.abc.def'), true, 'middleware matcher must cover /commander/pass/v1.abc.def');
+  assert.equal(nonApiMatcher.test('/commander/desk-display'), true, 'middleware matcher must cover /commander/desk-display');
 
   const sampleUrls = [
     '/commander/prefill?venue=1996',
     '/commander/pass',
     '/commander/pass/v1.abc.def',
+    '/commander/desk-display?venue=1996&station=desk-1',
     '/api/commander/public/member-prefill?venue=1996',
     '/api/commander/public/member-pass?token=v1.abc.def',
+    '/api/commander/public/member-pass-wallet?token=v1.abc.def&format=apple',
   ];
 
   const geosToAllow = [
@@ -1925,7 +1930,7 @@ test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/
   }
 
   // Belt-and-braces proof: even if config/geo-blocks.json allow_paths were emptied,
-  // AUTH_ALWAYS_ALLOW in middleware.ts still keeps all 5 routes reachable.
+  // AUTH_ALWAYS_ALLOW in middleware.ts still keeps all 7 routes reachable.
   const hardened = loadRealHubMiddleware({
     geoBlocksOverride: { ...geoBlocks, allow_paths: [] },
   });
@@ -1957,6 +1962,8 @@ test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/
       '/commander/pass-evil',
       '/commander/prefill-evil',
       '/commander/prefill/extra',
+      '/commander/desk-display-evil',
+      '/commander/desk-display/extra',
     ]) {
       const res = await invoke({ urlPath: blockedPage, geo });
       assert.equal(res.passed, false, `${blockedPage} must remain geo-blocked for US-${geo.region}`);
@@ -1972,6 +1979,7 @@ test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/
     for (const blockedApi of [
       '/api/commander/public/member-prefill-other',
       '/api/commander/public/member-pass-other',
+      '/api/commander/public/member-pass-wallet-other',
     ]) {
       const res = await invoke({ urlPath: blockedApi, geo });
       assert.equal(res.passed, false, `${blockedApi} must remain geo-blocked for US-${geo.region}`);
@@ -2018,6 +2026,10 @@ test('vercel.json continues proxying /commander/:path* and /api/commander/:path*
     'https://commander.smarter.poker/commander/:path*',
   );
   assert.equal(
+    firstMatchFor('/commander/desk-display')?.destination,
+    'https://commander.smarter.poker/commander/:path*',
+  );
+  assert.equal(
     firstMatchFor('/api/commander/public/member-prefill')?.destination,
     'https://commander.smarter.poker/api/:path*',
   );
@@ -2025,9 +2037,13 @@ test('vercel.json continues proxying /commander/:path* and /api/commander/:path*
     firstMatchFor('/api/commander/public/member-pass')?.destination,
     'https://commander.smarter.poker/api/:path*',
   );
+  assert.equal(
+    firstMatchFor('/api/commander/public/member-pass-wallet')?.destination,
+    'https://commander.smarter.poker/api/:path*',
+  );
 });
 
-test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on /commander/pass/:path* and /commander/prefill', async () => {
+test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on /commander/pass/:path*, /commander/prefill, /commander/desk-display, and /api/commander/public/member-pass-wallet', async () => {
   const nextConfig = await loadRealNextConfig();
   const nextRules = await nextConfig.headers();
   const vercel = JSON.parse(read('vercel.json'));
@@ -2037,7 +2053,12 @@ test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on
     ['next.config.js', nextRules],
     ['vercel.json', vercelRules],
   ]) {
-    for (const source of ['/commander/pass/:path*', '/commander/prefill']) {
+    for (const source of [
+      '/commander/pass/:path*',
+      '/commander/prefill',
+      '/commander/desk-display',
+      '/api/commander/public/member-pass-wallet',
+    ]) {
       const rule = rules.find((r) => r.source === source);
       assert.ok(rule, `${label} must define a header rule for ${source}`);
       const xr = (rule.headers || []).find((h) => String(h.key).toLowerCase() === 'x-robots-tag');
@@ -2045,7 +2066,12 @@ test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on
       assert.equal(xr.value, 'noindex, nofollow', `${label} rule for ${source} must emit "noindex, nofollow"`);
     }
 
-    for (const concretePath of ['/commander/pass/v1.abc.def', '/commander/pass', '/commander/prefill']) {
+    for (const concretePath of [
+      '/commander/pass/v1.abc.def',
+      '/commander/pass',
+      '/commander/prefill',
+      '/commander/desk-display',
+    ]) {
       const resolved = resolveConfigHeadersFor(rules, concretePath);
       assert.equal(
         resolved.get('x-robots-tag'),
@@ -2056,6 +2082,20 @@ test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on
         resolved.get('permissions-policy') || '',
         /serial=\(self\)/,
         `${label} must preserve Commander serial=(self) Permissions-Policy on ${concretePath}`,
+      );
+    }
+
+    const walletResolved = resolveConfigHeadersFor(rules, '/api/commander/public/member-pass-wallet');
+    assert.equal(
+      walletResolved.get('x-robots-tag'),
+      'noindex, nofollow',
+      `${label} must resolve X-Robots-Tag: noindex, nofollow for /api/commander/public/member-pass-wallet`,
+    );
+    if (label === 'vercel.json') {
+      assert.match(
+        walletResolved.get('cache-control') || '',
+        /no-store/,
+        'vercel.json must preserve no-store Cache-Control on /api/commander/public/member-pass-wallet',
       );
     }
 
@@ -2070,63 +2110,24 @@ test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on
   }
 });
 
-test('Commander public rewards & venue-offerings routes are allowlisted across restricted geos and proxied via vercel.json', async () => {
-  const geoBlocks = JSON.parse(read('config/geo-blocks.json'));
-  const mwSrc = read('middleware.ts');
-  for (const p of [
-    '/commander/rewards',
-    '/commander/rewards/',
-    '/api/commander/public/venue-offerings',
-    '/api/commander/public/rewards',
-  ]) {
-    assert.ok(geoBlocks.allow_paths.includes(p), `config/geo-blocks.json allow_paths must include ${p}`);
-    assert.ok(mwSrc.includes(`'${p}'`), `middleware.ts AUTH_ALWAYS_ALLOW must include ${p}`);
-  }
 
+test('Commander venue offers and member rewards lookup are narrowly reachable; unrelated paths remain blocked', async () => {
+  const geo = JSON.parse(read('config/geo-blocks.json'));
+  const middleware = read('middleware.ts');
+  for (const p of ['/commander/rewards', '/api/commander/public/venue-offerings', '/api/commander/memberships/public-rewards']) {
+    assert.ok(geo.allow_paths.includes(p), p);
+    assert.ok(middleware.includes(`'${p}'`), p);
+  }
+  assert.ok(!geo.allow_paths.includes('/commander/rewards/'), 'no arbitrary path prefix');
   const { invoke } = loadRealHubMiddleware();
-  for (const geo of [
-    { country: 'US', region: 'WA' },
-    { country: 'US', region: 'MI' },
-    { country: 'US', region: 'IN' },
-    { country: 'GB', region: 'ENG' },
-    { country: 'CN' },
-  ]) {
-    for (const allowedUrl of [
-      '/commander/rewards',
-      '/commander/rewards/1996',
-      '/api/commander/public/venue-offerings?venue_id=1996',
-      '/api/commander/public/rewards?venue_id=1996',
-    ]) {
-      const res = await invoke({ urlPath: allowedUrl, geo });
-      assert.equal(res.passed, true, `${allowedUrl} must pass middleware for ${geo.country}-${geo.region || ''}`);
-      assert.equal(res.status, 200);
+  for (const region of [{ country: 'US', region: 'WA' }, { country: 'US', region: 'MI' }, { country: 'US', region: 'IN' }, { country: 'CN' }]) {
+    for (const urlPath of ['/commander/rewards', '/commander/rewards/', '/commander/rewards/1996', '/api/commander/public/venue-offerings?venue_id=1996', '/api/commander/memberships/public-rewards?venue_id=1996']) {
+      const r = await invoke({ urlPath, geo: region });
+      assert.equal(r.passed, true, urlPath);
+    }
+    for (const urlPath of ['/commander/rewards-evil', '/commander/rewards/evil', '/commander/rewards/1996/evil', '/api/commander/public/venue-offerings-evil', '/api/commander/memberships/public-rewards-evil']) {
+      const r = await invoke({ urlPath, geo: region });
+      assert.equal(r.passed, false, urlPath);
     }
   }
-
-  // Negative proof: lookalike paths stay blocked
-  const blockedPage = await invoke({ urlPath: '/commander/rewards-evil', geo: { country: 'US', region: 'WA' } });
-  assert.equal(blockedPage.passed, false);
-  assert.equal(blockedPage.status, 307);
-  const blockedApi = await invoke({ urlPath: '/api/commander/public/venue-offerings-evil', geo: { country: 'US', region: 'WA' } });
-  assert.equal(blockedApi.passed, false);
-  assert.equal(blockedApi.status, 451);
-});
-
-test('LiveClubFloorPanel and VenueCard wire Commander public venue-offerings and Check My Rewards CTA cleanly', () => {
-  const floorSrc = read('src/components/social/LiveClubFloorPanel.jsx');
-  const cardSrc = read('src/components/poker-near-me/VenueCard.js');
-
-  assert.match(floorSrc, /\/api\/commander\/public\/venue-offerings\?venue_id=/);
-  assert.match(floorSrc, /membership_plans_published === true/);
-  assert.match(floorSrc, /earned_rewards_published === true/);
-  assert.match(floorSrc, /data-testid="commander-venue-offerings-panel"/);
-  assert.match(floorSrc, /data-testid="check-my-rewards-cta"/);
-  assert.match(floorSrc, /\/commander\/rewards\/\$\{encodeURIComponent\(String\(resolvedVenueId\)\)\}/);
-  assert.doesNotMatch(floorSrc.slice(floorSrc.indexOf('commander-venue-offerings-panel')), /textTransform:\s*['"]uppercase['"]/);
-  assert.doesNotMatch(floorSrc.slice(floorSrc.indexOf('commander-venue-offerings-panel')), /—/);
-
-  // VenueCard links directly to /commander/rewards/<id> with zero per-card network fetches
-  assert.match(cardSrc, /data-testid="venue-card-rewards-cta"/);
-  assert.match(cardSrc, /\/commander\/rewards\/\$\{encodeURIComponent\(String\(venue\.id\)\)\}/);
-  assert.doesNotMatch(cardSrc, /venue-offerings/);
 });

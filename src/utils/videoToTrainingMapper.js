@@ -23,15 +23,22 @@ function getLib() {
 // weight is additive — a video can match multiple rules.
 const KEYWORD_RULES = [
     // Preflop / Range construction
-    { keywords: ['preflop', 'open raise', 'rfi', 'range', '3bet', '4bet', 'squeeze'], gameIds: ['cash-001', 'cash-007', 'cash-008', 'adv-004', 'adv-008'], weight: 10 },
+    { keywords: ['preflop', 'open raise', 'rfi'], gameIds: ['cash-001'], weight: 10 },
+    { keywords: ['range', 'ranges'], gameIds: ['adv-004', 'adv-008'], weight: 10 },
+    { keywords: ['3bet', '3-bet', 'three bet'], gameIds: ['cash-007'], weight: 10 },
+    { keywords: ['4bet', '4-bet', 'four bet'], gameIds: ['cash-008'], weight: 10 },
+    { keywords: ['omaha', 'plo', 'plo4'], gameIds: ['cash-005'], weight: 10 },
     // Continuation bet
     { keywords: ['cbet', 'c-bet', 'continuation', 'flop bet', 'board texture'], gameIds: ['cash-002', 'cash-022'], weight: 10 },
     // River
-    { keywords: ['river', 'bluff catch', 'hero call', 'thin value', 'value bet', 'river bet'], gameIds: ['cash-012', 'cash-004', 'cash-005', 'adv-009'], weight: 10 },
+    { keywords: ['river', 'river bet'], gameIds: ['cash-012'], weight: 10 },
+    { keywords: ['bluff catch', 'bluff catcher', 'bluff catching', 'hero call'], gameIds: ['bluff-catcher', 'cash-012'], weight: 12 },
+    { keywords: ['thin value', 'value bet'], gameIds: ['cash-004'], weight: 10 },
     // Turn
-    { keywords: ['turn', 'double barrel', 'second barrel', 'barrel'], gameIds: ['cash-012', 'adv-014'], weight: 8 },
+    { keywords: ['turn', 'double barrel', 'second barrel', 'barrel'], gameIds: ['cash-013', 'cash-024'], weight: 8 },
     // Bluffing
-    { keywords: ['bluff', 'bluffing', 'semi bluff', 'triple barrel', 'air'], gameIds: ['cash-005', 'mtt-024', 'adv-016'], weight: 10 },
+    { keywords: ['bluff', 'bluffs', 'bluffing', 'semi bluff', 'air'], gameIds: ['bluff-catcher', 'adv-016'], weight: 10 },
+    { keywords: ['triple barrel'], gameIds: ['mtt-024'], weight: 12 },
     // Position
     { keywords: ['position', 'in position', 'out of position', 'button', 'btn', 'ip', 'oop'], gameIds: ['cash-006', 'mtt-018'], weight: 8 },
     // Check-raise
@@ -41,7 +48,10 @@ const KEYWORD_RULES = [
     // Multi-way pots
     { keywords: ['multi-way', 'multiway', '3-way', 'four-way', 'limped'], gameIds: ['cash-016', 'mtt-010'], weight: 9 },
     // ICM / Tournament
-    { keywords: ['icm', 'bubble', 'final table', 'pay jump', 'itm', 'tournament', 'mtt'], gameIds: ['mtt-002', 'mtt-003', 'mtt-004', 'mtt-013', 'final-table-sim'], weight: 10 },
+    { keywords: ['icm'], gameIds: ['mtt-002', 'mtt-004', 'final-table-sim'], weight: 12 },
+    { keywords: ['tournament', 'mtt'], gameIds: ['mtt-002', 'mtt-003', 'mtt-004'], weight: 7 },
+    { keywords: ['final table', 'pay jump'], gameIds: ['mtt-004', 'mtt-013', 'final-table-sim'], weight: 12 },
+    { keywords: ['bubble', 'itm'], gameIds: ['mtt-003'], weight: 12 },
     // Push/Fold / Short stack
     { keywords: ['push fold', 'push/fold', 'shove', 'all in', 'short stack', '10bb', '15bb', '20bb'], gameIds: ['mtt-001', 'mtt-008', 'cash-010'], weight: 10 },
     // PKO / Bounties
@@ -59,10 +69,13 @@ const KEYWORD_RULES = [
     // Spins / SNGs
     { keywords: ['spin', 'sng', 'sit and go', 'sit n go', 'hyper turbo', 'turbo'], gameIds: ['spins-001', 'spins-002', 'spins-004', 'spins-005'], weight: 10 },
     // Equity / Math
-    { keywords: ['equity', 'pot odds', 'ev', 'expected value'], gameIds: ['adv-005', 'adv-006', 'hand-lab'], weight: 9 },
-    { keywords: ['combo', 'combinations'], gameIds: ['adv-013'], weight: 9 },
+    { keywords: ['equity', 'pot odds', 'ev', 'expected value'], gameIds: ['adv-006'], weight: 12 },
+    { keywords: ['call ev', 'river ev'], gameIds: ['cash-012', 'bluff-catcher'], weight: 11 },
+    { keywords: ['outs', 'hand equity'], gameIds: ['hand-lab'], weight: 10 },
+    { keywords: ['combo', 'combos', 'combinations'], gameIds: ['adv-013'], weight: 9 },
     // GTO solver
-    { keywords: ['gto', 'solver', 'pio', 'gto wizard', 'node lock', 'tree'], gameIds: ['adv-001', 'adv-003', 'adv-007', 'adv-019'], weight: 10 },
+    { keywords: ['gto', 'solver', 'pio', 'gto wizard'], gameIds: ['cash-002', 'cash-021', 'cash-022'], weight: 10 },
+    { keywords: ['node lock', 'node locking'], gameIds: ['adv-003'], weight: 12 },
     // Ranges / blockers
     { keywords: ['blocker', 'card removal', 'nut blocker', 'ace blocker'], gameIds: ['adv-002', 'adv-010'], weight: 10 },
     // SPR
@@ -72,11 +85,12 @@ const KEYWORD_RULES = [
     // Bet sizing
     { keywords: ['sizing', 'bet size', 'pot bet', 'quarter pot', 'half pot', 'geometric'], gameIds: ['adv-014', 'cash-002'], weight: 8 },
     // Exploitative plays
-    { keywords: ['exploit', 'read', 'population', 'adjust', 'fish', 'reg', 'villain'], gameIds: ['adv-015', 'adv-016', 'cash-005'], weight: 7 },
+    { keywords: ['exploit', 'read', 'population', 'adjust', 'fish', 'reg', 'villain'], gameIds: ['adv-015', 'adv-016'], weight: 7 },
     // Tilt / mental game
-    { keywords: ['tilt', 'mental', 'emotion', 'bad beat', 'cooler', 'suck out'], gameIds: ['psy-001', 'psy-003', 'psy-004'], weight: 9 },
+    { keywords: ['tilt', 'mental', 'emotion', 'bad beat', 'cooler', 'suck out'], gameIds: ['psy-001', 'psy-003'], weight: 9 },
+    { keywords: ['pressure'], gameIds: ['psy-004'], weight: 9 },
     // Bankroll
-    { keywords: ['bankroll', 'shot taking', 'stake', 'limit', 'move up'], gameIds: ['psy-014', 'psy-016'], weight: 8 },
+    { keywords: ['bankroll', 'shot taking', 'stake', 'loss limit', 'move up'], gameIds: ['psy-014', 'psy-016'], weight: 8 },
     // Table selection
     { keywords: ['table selection', 'game selection', 'seat selection', 'soft game'], gameIds: ['cash-020'], weight: 9 },
     // Straddle / Live game quirks
@@ -133,15 +147,18 @@ export function findBestGames(videoContext = {}) {
     // Normalize search text
     const searchText = [
         title,
-        source,
         Array.isArray(tags) ? tags.join(' ') : tags,
     ].join(' ').toLowerCase();
+    // Match complete terms so short tags like IP, HU and EV cannot match
+    // unrelated words. A channel name can only boost a topic that already matched.
+    const normalize = text => text.replace(/[^a-z0-9%]+/g, ' ').trim();
+    const terms = ' ' + normalize(searchText) + ' ';
 
     // Score all games
     const scores = new Map(); // gameId → score
 
     for (const rule of KEYWORD_RULES) {
-        const matched = rule.keywords.some(kw => kw === 'ev' ? /\bev\b/.test(searchText) : searchText.includes(kw.toLowerCase()));
+        const matched = rule.keywords.some(kw => terms.includes(' ' + normalize(kw) + ' '));
         if (matched) {
             for (const gameId of rule.gameIds) {
                 scores.set(gameId, (scores.get(gameId) || 0) + rule.weight);

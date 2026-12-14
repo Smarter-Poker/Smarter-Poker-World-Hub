@@ -1,3 +1,4 @@
+import { lessons, exerciseGameType } from '../src/lib/training/catalogLessons.mjs';
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import fs from 'node:fs';
@@ -26,11 +27,15 @@ const mindPackets = ['autopilot-escape', 'mind-master', 'session-limits'].flatMa
   JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
 const flopPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-flop.json', import.meta.url))).packets;
 const mixedPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-mixed-strategies.json', import.meta.url))).packets;
-const allRows = [...mixedPackets, ...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
+const suitPackets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-13-suit-comparisons.json', import.meta.url))).packets;
+const extraPackets = ['mental-skills','position-power','texture-reading', ...['adv','cash','mtt','spins'].map(key => 'catalog-'+key)].flatMap(slug =>
+  JSON.parse(fs.readFileSync(new URL(`../docs/training/reviews/2026-12-13-${slug}.json`, import.meta.url))).packets);
+const allRows = [...extraPackets, ...suitPackets, ...mixedPackets, ...flopPackets, ...packets, ...additions, ...tiltPackets, ...evPackets, ...comboPackets, ...mindPackets].map(({ question, review }, index) => {
   runtimeGate.assertTrainingQuestionReviewed(question);
   const row = buildTrainingCacheRow({
     question: structuredClone(question), questionId: question.id, gameId: question.gameId,
-    questionKind: ['adv-006', 'adv-013', 'cash-002', 'cash-021'].includes(question.gameId) ? 'PIO' : 'SCENARIO', gameType: 'cash', level: ['cash-002', 'cash-021'].includes(question.gameId) ? 1 : question.level,
+    questionKind: question.gameId.startsWith('psy-') ? 'SCENARIO' : 'PIO',
+    gameType: exerciseGameType(question.gameId), level: question.gameId.startsWith('psy-') ? question.level : 1,
     id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
     generatedAt: '2026-12-09T19:47:49.760Z',
   });
@@ -182,7 +187,7 @@ test('catalog mental-game launch omits hand defaults while explicit and hand-gam
     assert.equal(explicit.targetStreet, 'turn');
   }
   for (const game of ['cash-001', 'mtt-001', 'spins-004']) {
-    assert.deepEqual(resolveArenaPresetForGame(game), resolvePresetForGame(game));
+    assert.equal(normalizeTrainingSessionConfig(resolveArenaPresetForGame(game)).heroPosition, undefined);
   }
   const arena = fs.readFileSync(new URL('../pages/hub/training/arena/[gameId].js', import.meta.url), 'utf8');
   assert.match(arena, /\.\.\.resolveArenaPresetForGame\(game\),\s*\.\.\.customLaunch\.config/);
@@ -237,7 +242,7 @@ for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive se
   assert.equal(db.attemptStarts.length, 0);
 });
 
-const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-006': 0, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
+const levelTwoRowCounts = { 'psy-003': 8, 'psy-001': 23, 'adv-002': 0, 'adv-006': 0, 'adv-013': 0, 'psy-011': 23, 'psy-014': 21, 'psy-015': 22, 'psy-019': 24, 'psy-020': 21 };
 for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] of routes) {
   test(gameId + ' ' + route + ': a level 12 campaign reads the approved concept bank and preserves import levels', async () => {
     const seed = structuredClone(allRows.filter(row => row.game_id === gameId));
@@ -257,10 +262,10 @@ for (const gameId of Object.keys(levelTwoRowCounts)) for (const [route, invoke] 
   });
 }
 
-for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes) {
-  test(route + ': ' + gameId + ' preserves exact arithmetic without manufacturing solver evidence', async () => {
+for (const gameId of ['adv-002','adv-006','adv-013']) for (const [route, invoke] of routes) {
+  test(route + ': ' + gameId + ' preserves exact exercises without manufacturing solver evidence', async () => {
     const bank = allRows.filter(row => row.game_id === gameId);
-    assert.equal(bank.length, 60);
+    assert.equal(bank.length, gameId === 'adv-002' ? 38 : 60);
     const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId };
     const db = database(structuredClone(bank));
     const { response } = await invoke({ db, query, authUserId: userId, editorialServices,
@@ -268,7 +273,12 @@ for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes
     assert.equal(response.statusCode, 200);
     for (const q of response.body.questions || [response.body.question]) {
       assert.equal(q._gradingContext.solverEvidenceAvailable, false);
-      assert.equal(q.scenario.isExactArithmetic, true);
+      if (gameId === 'adv-002') {
+        const original = sourceRows.get(q.id).question_data;
+        assert.equal(q.scenario.isSuitComparison, true);
+        for (const key of ['flopText','holdingA','holdingB']) assert.equal(q.scenario[key], original.scenario[key]);
+        assert.equal(q.question, original.question);
+      } else assert.equal(q.scenario.isExactArithmetic, true);
       for (const field of ['heroCards', 'boardCards', 'correctAnswer', 'explanation', 'gtoFrequencies']) {
         assert.equal(q[field], undefined, field);
       }
@@ -286,7 +296,7 @@ for (const gameId of ['adv-006','adv-013']) for (const [route, invoke] of routes
   });
 }
 
-for (const [gameId, size] of [['cash-002', 35], ['cash-021', 34]])
+for (const [gameId, size] of [['cash-002', 35], ['cash-021', 34], ['cash-006', 35], ['cash-022', 35]])
 for (const [route, invoke] of routes) for (const [level, count] of [[1, 20], [12, 30]]) {
   test(route + ' serves reviewed ' + gameId + ' at level ' + level, async () => {
     const bank = allRows.filter(row => row.game_id === gameId);
@@ -312,17 +322,47 @@ for (const [route, invoke] of routes) for (const [level, count] of [[1, 20], [12
   });
 }
 
+for (const gameId of [...Object.keys(lessons), ...new Set(extraPackets.map(p => p.question.gameId).filter(id => id.startsWith('psy-')))])
+for (const [route, invoke] of routes) for (const [level, count] of [[1, 20], [12, 30]]) {
+  test(route + ' serves reviewed ' + gameId + ' at level ' + level, async () => {
+    const bank = allRows.filter(row => row.game_id === gameId);
+    assert.equal(bank.length, 30);
+    const db = database(structuredClone(bank));
+    db.tables.set('training_progress', [{ user_id: userId, game_id: gameId, authority_level: level }]);
+    const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId, level: String(level), count: String(count) };
+    const { response, serverLog } = await invoke({ db, query, authUserId: userId, editorialServices,
+      env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
+    assert.equal(response.statusCode, 200, JSON.stringify({ body: response.body, serverLog }));
+    const hands = response.body.questions || [response.body.question];
+    assert.equal(new Set(hands.map(q => q.id)).size, route === 'batch-preload' ? count : 1);
+    for (const q of hands) {
+      assert.equal(q.level, level);
+      assert.equal(q._gradingContext.solverEvidenceAvailable, false);
+      assert.equal(q.options.length, 4);
+      if (Object.hasOwn(lessons, gameId)) {
+        assert.equal(q.scenario.isCatalogExercise, true);
+        assert.equal(q.question, sourceRows.get(q.id).question_data.question);
+      }
+      for (const key of ['correctAnswer', 'explanation', 'solverPolicy', 'gtoFrequencies']) assert.equal(q[key], undefined);
+      runtimeReceipts.verifyTrainingGradingReceipt(q._gradingContext.receipt, {
+        userId, canonicalQuestion: cacheQuestionFromRow(sourceRows.get(q.id)), secret,
+      });
+    }
+    assert.ok(db.tables.get('training_question_cache').every(row => row.level === sourceRows.get(row.question_id).level));
+  });
+}
+
 test('study games use recent completed counts, never placeholder readiness or an unavailable drill', async () => {
   const { reviewedStudyChoices } = await import('../src/lib/training/curriculumLite.mjs');
   const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
   const { canStartTrainingGame } = await import('../src/lib/training/trainingLobbyFilter.mjs');
   const eligible = TRAINING_LIBRARY.filter(canStartTrainingGame);
   const fresh = reviewedStudyChoices(eligible, null);
-  assert.equal(fresh.length, 11);
+  assert.equal(fresh.length, 107);
   assert.equal(new Set(fresh.slice(0, 3).map(({ game }) => game.category)).size, 3);
   assert.ok(fresh.every(choice => choice.score === null));
   const choices = reviewedStudyChoices(eligible, [
-    { game_id: 'cash-001', hands_played: 20, correct_count: 0 },
+    { game_id: 'unlisted', hands_played: 20, correct_count: 0 },
     { game_id: 'cash-002', hands_played: 20, correct_count: 19 },
     { game_id: 'psy-003', hands_played: 20, correct_count: 5 },
     { game_id: 'psy-003', hands_played: 10, correct_count: 10 },
@@ -333,7 +373,7 @@ test('study games use recent completed counts, never placeholder readiness or an
   assert.deepEqual(choices[0].score, { total: 30, correct: 15 });
   assert.equal(choices[1].game.id, 'cash-002');
   assert.ok(choices.slice(2).every(choice => !choice.score));
-  assert.ok(choices.every(({ game }) => game.id !== 'cash-001'));
+  assert.ok(choices.every(({ game }) => game.id !== 'unlisted'));
   assert.deepEqual(reviewedStudyChoices([], []), []);
 });
 
@@ -366,3 +406,53 @@ test('Mixed Strategies reuses signed boards with new holdings and grades the ful
   assert.equal(boards.size, 34);
   assert.equal(differentModal, 11);
 });
+
+test('each signed comparison matches the pinned pair and has exactly one correct grade without measured action EV', async () => {
+  const { suitComparisonEvidence } = await import('../src/lib/training/suitComparison.mjs');
+  const { gradeCanonicalPolicyDecision } = await import('../src/lib/training/cacheTruthContract.mjs');
+  const slots = new Set();
+  for (const { question, automatedChecks } of suitPackets) {
+    const slot = Number(/_suit_(\d+)_/.exec(question.id)[1]);
+    slots.add(slot);
+    assert.deepEqual(automatedChecks.suitComparison, suitComparisonEvidence(slot));
+    assert.equal(question.solverPolicy.chipEv.measuredByAction, false);
+    const correct = question.options.filter(o => gradeCanonicalPolicyDecision(question.solverPolicy, o.id).isCorrect);
+    assert.deepEqual(correct.map(o => o.id), [question.correctAnswer]);
+    const swapped = structuredClone(question);
+    swapped.scenario.holdingA = swapped.scenario.holdingB;
+    assert.equal(runtimeAttempts.trainingQuestionCampaignEligibility(swapped).eligible, false);
+  }
+  assert.equal(slots.size, 38);
+});
+
+for (const [route, invoke, count] of routes) {
+  test(route + ' prioritizes the last unseen exercise and permits a new round after exhausting the bank', async () => {
+    const gameId = 'mtt-001';
+    const bank = allRows.filter(r => r.game_id === gameId);
+    const query = { ...browserQuery(resolveArenaPresetForGame(gameId)), gameId };
+    for (const prior of [29,30]) {
+      const db = database(structuredClone(bank));
+      db.tables.set('user_seen_questions',bank.slice(0,prior).map(r => ({
+        question_id:r.question_id, game_id:gameId, user_id:userId,
+      })));
+      const {response}=await invoke({db,query,authUserId:userId,editorialServices,
+        env:{TRAINING_GRADING_RECEIPT_SECRET:secret}});
+      assert.equal(response.statusCode,200);
+      const ids=(response.body.questions || [response.body.question]).map(q=>q.id);
+      assert.equal(new Set(ids).size,count);
+      if(prior===29) assert.ok(ids.includes(bank[29].question_id));
+    }
+  });
+  test(route + ' refuses missing exercise banks and unsupported seats before opening an attempt', async () => {
+    for(const gameId of ['cash-005','mtt-001','cash-017']){
+      for(const override of [{},{targetPositions:'CO'},{variant:gameId==='cash-005'?'nlh':'plo4'}]){
+        const db=database(Object.keys(override).length ? structuredClone(allRows.filter(r=>r.game_id===gameId)) : []);
+        const query={...browserQuery(resolveArenaPresetForGame(gameId)),gameId,...override};
+        const {response}=await invoke({db,query,authUserId:userId,editorialServices,
+          env:{TRAINING_GRADING_RECEIPT_SECRET:secret}});
+        assert.ok([400,422].includes(response.statusCode),String(response.statusCode));
+        assert.equal(db.attemptStarts.length,0);
+      }
+    }
+  });
+}

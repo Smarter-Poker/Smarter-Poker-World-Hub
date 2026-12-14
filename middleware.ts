@@ -61,19 +61,22 @@ const AUTH_ALWAYS_ALLOW = [
   '/club-invite',
   '/club-invite/',
   '/api/commander-invite/',
-  // Club Commander public QR registration pre-fill & member digital pass routes.
-  // Live poker-club players in restricted US states and international visitors
-  // must reach these routes without a 307 to /jurisdiction-blocked before
-  // vercel.json proxies them to Club Commander.
+  // Club Commander public QR registration pre-fill, member digital pass,
+  // counter iPad companion display, and Apple/Google Wallet pass routes.
+  // Live poker-club players and counter displays in restricted US states and
+  // international venues must reach these routes without a 307 to
+  // /jurisdiction-blocked before vercel.json proxies them to Club Commander.
   '/commander/prefill',
   '/commander/pass',
   '/commander/pass/',
+  '/commander/desk-display',
+  // Read-only venue offerings and authenticated/card-secret member rewards lookup.
   '/commander/rewards',
-  '/commander/rewards/',
+  '/api/commander/public/venue-offerings',
+  '/api/commander/memberships/public-rewards',
   '/api/commander/public/member-prefill',
   '/api/commander/public/member-pass',
-  '/api/commander/public/venue-offerings',
-  '/api/commander/public/rewards',
+  '/api/commander/public/member-pass-wallet',
   '/api/profile/signup-details',
   '/api/sms/send-otp',
   '/api/sms/verify-otp',
@@ -132,6 +135,8 @@ const AUTH_ALWAYS_ALLOW = [
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {
+  // Only the numeric venue detail route, not arbitrary children or lookalikes.
+  if (/^\/commander\/rewards\/(?:[1-9]\d{0,15}\/?|)$/.test(pathname)) return true;
   for (const p of AUTH_ALWAYS_ALLOW) {
     if (p.endsWith('/') ? pathname.startsWith(p) : pathname === p) return true;
   }

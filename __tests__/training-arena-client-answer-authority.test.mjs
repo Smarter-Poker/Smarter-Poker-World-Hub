@@ -930,3 +930,69 @@ test('submitted concept choices stay stable on refresh but vary across signed at
     assert.ok(orders.size >= 4, gameId + ' varies first-question layout across sessions');
   }
 });
+
+test('Suit & Blocker Lab shows the signed flop and two alternatives with numeric keys and submits only the chosen id', async t => {
+  const { React, act, create, Router } = await loadPsychologyPresentation();
+  const { buildSuitComparisonQuestion } = await import('../src/lib/training/suitComparison.mjs');
+  const submitted = [];
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  for (const slot of [0, 8, 29]) {
+    const { correctAnswer, correctAnswerText, explanation, ...question } = buildSuitComparisonQuestion(slot);
+    question._gradingContext = { submissionId: 'comparison-' + slot };
+    const element = React.createElement(Router, {
+      gameId: question.gameId, question, level: 1, questionNumber: slot + 1, totalQuestions: 30,
+      onAnswer: id => submitted.push(id),
+    });
+    act(() => { if (view) view.update(element); else view = create(element); });
+    const groups = view.root.findAll(n => Boolean(n.props['data-comparison-cards']));
+    assert.deepEqual(groups.map(n => n.props['data-comparison-cards']),
+      [question.scenario.flopText, question.scenario.holdingA, question.scenario.holdingB]);
+    assert.deepEqual(groups.map(n => n.findAllByType('img').length), [3,2,2]);
+    assert.equal(view.root.findByProps({'data-training-question-text':'true'}).children[0], question.question);
+    assert.ok(!renderedText(view.toJSON()).includes(explanation));
+    const buttons = view.root.findAllByProps({'data-training-answer-option':'true'});
+    assert.equal(buttons.length, 4);
+    buttons.forEach((button,i) => assert.ok(renderedText(button).startsWith(String(i + 1))));
+    const selected = buttons.find(node => renderedText(node).includes(correctAnswerText));
+    act(() => selected.props.onClick());
+    assert.equal(submitted.at(-1), correctAnswer);
+  }
+});
+
+test('every math lesson renders all three prompt types, submits shuffled IDs and reveals reviewed coaching', async t => {
+  const { React, act, create, Router, themeCalls } = await loadPsychologyPresentation();
+  const { buildCatalogExercise, lessons } = await import('../src/lib/training/catalogExercises.mjs');
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  for (const gameId of Object.keys(lessons)) {
+    for (const slot of [0, 1, 2]) {
+      const full = buildCatalogExercise(gameId, slot);
+      const { correctAnswer, correctAnswerText, explanation, ...question } = full;
+      question._gradingContext = { submissionId: 'test-' + full.id };
+      const submitted = [];
+      const props = { gameId, question, level: 1, questionNumber: slot + 1,
+        totalQuestions: 20, onAnswer: id => submitted.push(id) };
+      const element = React.createElement(Router, props);
+      act(() => { if (view) view.update(element); else view = create(element); });
+      assert.equal(view.root.findAllByProps({ 'data-club-arena-table-stage': 'true' }).length, 0);
+      assert.equal(view.root.findByProps({ 'data-training-question-text': 'true' }).children[0], question.question);
+      assert.ok(!renderedText(view.toJSON()).includes(explanation));
+      const choices = view.root.findAllByProps({ 'data-training-answer-option': 'true' });
+      assert.equal(choices.length, 4);
+      const selected = choices[slot];
+      const id = selected.props['data-training-option-id'];
+      assert.equal(selected.children.at(-1).children[0], question.options.find(o => o.id === id).text);
+      act(() => selected.props.onClick());
+      assert.deepEqual(submitted, [id]);
+      act(() => view.update(React.createElement(Router, { ...props, showFeedback: true,
+        feedbackResult: id === correctAnswer ? 'correct' : 'incorrect',
+        question: { ...question, correctAnswer, correctAnswerText, explanation } })));
+      const verdict = view.root.findByProps({ 'data-training-feedback': 'verdict' });
+      assert.equal(verdict.props['data-correct-action'], correctAnswer);
+      assert.equal(verdict.props['data-selected-action'], id);
+      assert.equal(verdict.findByProps({ 'data-training-feedback': 'explanation' }).children[0], explanation);
+    }
+  }
+  assert.deepEqual(themeCalls, []);
+});

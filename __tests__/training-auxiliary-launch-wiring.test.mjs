@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
+import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
+import { TRAINING_LIBRARY, getGameById } from '../src/data/TRAINING_LIBRARY.js';
 
 const ROOT = process.cwd();
 const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
@@ -27,21 +28,22 @@ test('Autopilot embeds only canonical games behind one authenticated signed-Aren
 
 test('Quick Warmup pools use canonical IDs and honest labels and one stable authenticated Arena config', () => {
   const source = read('pages/hub/training/quick-warmup.js');
-  const poolStart = source.indexOf('const WARMUP_GAMES');
+  const poolStart = source.indexOf('function warmupPool');
   const poolEnd = source.indexOf('function selectWarmupGame', poolStart);
-  const poolSource = source.slice(poolStart, poolEnd);
-  const entries = [...poolSource.matchAll(/\{ id:\s*'([^']+)', name:\s*'([^']+)' \}/g)]
-    .map(([, id, name]) => ({ id, name }));
-
-  assert.equal(entries.length, 16);
-  for (const entry of entries) {
-    assert.ok(canonicalGames.has(entry.id), `${entry.id} is not in TRAINING_LIBRARY`);
-    assert.equal(
-      entry.name.toLowerCase(),
-      canonicalGames.get(entry.id).name.toLowerCase(),
-      `${entry.id} has a misleading label`,
-    );
+  const pools = new Function('reviewedGameId', 'getGameById',
+    source.slice(poolStart, poolEnd) + 'return [WARMUP_GAMES, POSITION_GAMES, POSTFLOP_GAMES];');
+  const live = pools(reviewedGameId, getGameById);
+  assert.deepEqual(live.map(pool => pool.length), [6, 5, 5]);
+  for (const pool of live) {
+    assert.equal(new Set(pool.map(game => game.id)).size, pool.length);
+    for (const game of pool) {
+      assert.equal(game, canonicalGames.get(game.id));
+      assert.ok(reviewedGameId(game.id));
+    }
   }
+  assert.deepEqual(pools(id => id === 'cash-002', getGameById).map(pool => pool.map(game => game.id)),
+    [['cash-002'], [], ['cash-002']]);
+  assert.match(source, /if \(!game\) \{[\s\S]*?return;[\s\S]*?setArenaSessionId/);
   assert.match(source, /normalizeTrainingSessionConfig/);
   assert.match(source, /initialConfig=\{WARMUP_ARENA_CONFIG\}/);
   assert.match(source, /userId=\{arenaUserId\}/);

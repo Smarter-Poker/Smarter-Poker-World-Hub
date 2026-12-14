@@ -72,6 +72,13 @@ export function createTrainingReviewedCandidateReader(ledger) {
 
 export const readReviewedTrainingQuestionCandidates = createTrainingReviewedCandidateReader(APPROVED_TRAINING_QUESTION_REVIEWS);
 
+// A legacy game may have an unrelated chart or solver contract. Switch to
+// the exercise reader only for an exclusively reviewed exercise bank.
+export function hasReviewedExerciseBank(gameId, ledger = APPROVED_TRAINING_QUESTION_REVIEWS) {
+  const ids = reviewedTrainingQuestionCandidateIds(ledger, gameId);
+  return ids.length > 0 && ids.every(id => id.startsWith('curated_' + gameId + '_L1_exercise_'));
+}
+
 export function trainingGameHasReviewedQuestions(gameId) {
   return reviewedTrainingQuestionCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, gameId).length > 0;
 }

@@ -24,7 +24,8 @@ test('the catalog gives every game a distinct name and preserves existing game l
   const { TRAINING_LIBRARY, getGameBySlug } = await import('../src/data/TRAINING_LIBRARY.js');
   const names = TRAINING_LIBRARY.map(({ name }) => name.trim().toLowerCase());
   assert.equal(new Set(names).size, names.length);
-  assert.equal(getGameBySlug('cash-005').name, 'PLO Cash Decisions');
+  assert.equal(getGameBySlug('cash-005').name, 'Omaha Pot Limits');
+  assert.equal(getGameBySlug('plo-cash-decisions').id, 'cash-005');
   assert.equal(getGameBySlug('bluff-catcher').name, 'Bluff Catcher');
 });
 
@@ -622,13 +623,11 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
   assert.match(udt, /potOverlayRow:\s*\{[\s\S]{0,160}flexWrap:\s*'wrap'/, 'Pot/SPR overlay row must wrap cleanly inside 9-Max felt without touching UTG+1/HJ seats');
   assert.doesNotMatch(udt, /styles\.questionOfPill/, 'Duplicate floating Question X Of Y pill must not overlap hero hole cards');
 
-  // (c2) mtt-018 Button Warfare must resolve as a 9-Max MTT preset (preserving PLO4 variant) so seat count matches GAME_CONFIGS
-  const presetsSrc = read('src/lib/training/trainingPresets.mjs');
-  assert.match(
-    presetsSrc,
-    /gameId === 'mtt-018'[\s\S]{0,160}format:\s*'mtt'/,
-    'mtt-018 Button Warfare must resolve format: "mtt" (9-Max) rather than inheriting 6-Max cash format',
-  );
+  const { resolveArenaPresetForGame } = require('../src/lib/training/trainingPresets.mjs');
+  const buttonMath = resolveArenaPresetForGame('mtt-018');
+  assert.equal(buttonMath.format, 'mtt');
+  assert.equal(buttonMath.variant, 'nlh');
+  assert.equal(buttonMath.heroPosition, undefined);
   const arena = read('src/components/training/GodModeArena.jsx');
   assert.doesNotMatch(
     arena,

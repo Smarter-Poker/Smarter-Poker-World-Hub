@@ -1124,7 +1124,7 @@ test('Mixed Strategies requires the exact second-purpose M1 holding and two subs
     assert.equal(matchesMixedFlopScope(q), false);
   }
   const spot = { ...pioV31SpotMeta(recordedFlopFixture('Ks7c7d')), id: artifactId };
-  assert.deepEqual(pioV31GamesForSpot(spot), ['cash-002', gameId]);
+  assert.deepEqual(pioV31GamesForSpot(spot), ['cash-002', 'cash-006', gameId, 'cash-022']);
   assert.equal(buildPioV31Question(recordedFlopFixture('Ks7c7d'), HERO, { gameId }).ok, false);
   const preset = resolveArenaPresetForGame(gameId);
   assert.equal(preset.stackDepthBb, 80);
@@ -1134,4 +1134,70 @@ test('Mixed Strategies requires the exact second-purpose M1 holding and two subs
     frequencyGrade: { mode: 'rng-adherence', assignedAction: 'check', isCorrect: true },
     options: [{ id: 'check' }],
   }).target, 'check');
+});
+
+test('position and texture authorize distinct M1 holdings on 35 flops and preserve every earlier scope', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { lessonHoldingFor, matchesFixedFlopScope } = await import('../src/lib/training/fixedFlopPractice.mjs');
+  const { normalizeHolding } = await import('../src/lib/training/solverPolicyContract.js');
+  const { resolveArenaPresetForGame } = await import('../src/lib/training/trainingPresets.mjs');
+  const { suitComparisonEvidence, SUIT_COMPARISON_COUNT } = await import('../src/lib/training/suitComparison.mjs');
+  const packets = name => JSON.parse(readFileSync(
+    new URL('../docs/training/reviews/2026-12-13-' + name + '.json', import.meta.url),
+  )).packets.map(p => p.question);
+  const base = packets('flop');
+  const used = new Set();
+  const reserve = (id, cards) => {
+    const key = id + ':' + [...cards].sort().join('');
+    assert(!used.has(key), key);
+    used.add(key);
+  };
+  for (const q of [...base, ...packets('mixed-strategies')]) {
+    assert(matchesFixedFlopScope(q));
+    reserve(q.solverPolicy.sourceArtifact.artifactId, q.heroCards);
+  }
+  for (let i = 0; i < SUIT_COMPARISON_COUNT; i++) {
+    const pair = suitComparisonEvidence(i);
+    for (const option of pair.options) reserve(pair.sourceId, option.holding.match(/../g));
+  }
+  assert.equal(base.length, 35);
+  assert.equal(used.size, 145);
+  for (const gameId of ['cash-006', 'cash-022']) {
+    const preset = resolveArenaPresetForGame(gameId);
+    assert.equal(preset.stackDepthBb, 80);
+    assert.equal(preset.variant, 'nlh');
+    assert.equal(preset.heroPosition, undefined);
+    const holdings = new Set();
+    for (const original of base) {
+      const source = original.solverPolicy.sourceArtifact;
+      const heroCards = lessonHoldingFor(gameId, source).match(/../g);
+      const holding = normalizeHolding(heroCards);
+      reserve(source.artifactId, heroCards);
+      assert.equal(new Set([...heroCards, ...original.boardCards]).size, 5);
+      holdings.add(holding.join(''));
+      const identity = {
+        gameId, heroCards, id: 'pio31:' + gameId + ':' + source.artifactId + ':' + holding.join(''),
+        solverPolicy: { key: { holding }, sourceArtifact: source, actions: original.solverPolicy.actions },
+      };
+      assert(matchesFixedFlopScope(identity));
+      assert(!matchesFixedFlopScope({ ...identity, heroCards: original.heroCards }));
+      assert(!matchesFixedFlopScope({ ...identity, gameId: gameId === 'cash-006' ? 'cash-022' : 'cash-006' }));
+      for (const patch of [{ machineId: 'M2' }, { artifactId: 'unknown' }, { sourceArtifactChecksum: '0'.repeat(64) }]) {
+        assert.equal(lessonHoldingFor(gameId, { ...source, ...patch }), null);
+      }
+      assert.equal(lessonHoldingFor('cash-025', source), null);
+    }
+    assert.equal(holdings.size, 35);
+  }
+  assert.equal(used.size, 215);
+});
+
+test('flop coaching uses the exact rounded chip bet and all five visible cards', async () => {
+  const { flopTexture, positionExample } = await import('../src/lib/training/pioV31Question.mjs');
+  assert.match(positionExample('BB', 6.5, 1.62), /Big Blind.*6\.5 BB.*1\.62 BB.*9\.74 BB/);
+  assert.match(positionExample('SB', 6.5, 4.88), /Small Blind.*16\.26 BB/);
+  assert.match(flopTexture(['Ks', 'Kh', '3d'], ['Ac', 'Qh']), /paired and rainbow.*cannot make a flush/i);
+  assert.match(flopTexture(['Ad', 'Ks', '8c'], ['4c', '5c']), /rainbow.*clubs.*two more/i);
+  assert.match(flopTexture(['Kh', 'Qd', 'Jh'], ['8h', 'Qh']), /two-tone.*hearts.*one more/i);
+  assert.match(flopTexture(['Jd', '6d', '4d'], ['8d', 'Qd']), /monotone.*diamonds.*already have a flush/i);
 });
