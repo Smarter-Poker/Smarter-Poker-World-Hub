@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { loadSurface } from './social-poker-card-harness.mjs';
+import { elements, loadSurface, textOf } from './social-poker-card-harness.mjs';
 import {
     DEFAULT_TRAINING_SPOT,
     getTrainingSpotForCategory,
@@ -400,4 +400,291 @@ test('study deck page, stats cross-link, and upgraded trivia-pool workbench pres
     assert.match(pool, /set_difficulty_medium/);
     assert.match(pool, /set_difficulty_hard/);
     assert.doesNotMatch(pool, /[—–]/, 'trivia-pool.js must not contain em-dashes or en-dashes');
+});
+
+const LOOKUP_QUESTION_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const LOOKUP_OPERATOR_ID = '11111111-2222-3333-4444-555555555555';
+
+function questionLookupHarness(overrides = {}) {
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'https://example.supabase.co';
+    const state = {
+        auth: { user: { id: LOOKUP_OPERATOR_ID }, error: null },
+        context: { allowed: true, roles: ['question_curator'], capabilities: ['snapshot', 'question_release'] },
+        question: {
+            id: LOOKUP_QUESTION_ID,
+            category: 'rule_knowledge',
+            difficulty: 'medium',
+            question: 'Which cards make an Omaha hand?',
+            options: ['Two hole and three board', 'One hole and four board', 'Three hole and two board', 'Four hole and one board'],
+            correct_index: 0,
+            explanation: 'Omaha uses exactly two hole cards and three community cards.',
+            audit_verified: true,
+            quality_score: 8,
+            source: 'reviewed_fixture',
+            created_at: '2026-12-12T00:00:00.000Z',
+        },
+        eligibility: { question_id: LOOKUP_QUESTION_ID, reject_reasons: ['quarantined'], open_valid_reports: 0 },
+        questionError: null,
+        eligibilityError: null,
+        ...overrides,
+    };
+    const reads = [];
+    const rpcCalls = [];
+    const client = {
+        from(table) {
+            if (!['profiles', 'trivia_questions', 'trivia_question_eligibility_v1'].includes(table)) {
+                throw new Error(`Unexpected lookup table ${table}`);
+            }
+            const readCall = { table, filters: [] };
+            reads.push(readCall);
+            const chain = {
+                select(columns) { readCall.columns = columns; return chain; },
+                eq(column, value) { readCall.filters.push([column, value]); return chain; },
+                maybeSingle() {
+                    const result = table === 'profiles'
+                        ? { data: { is_admin: false, role: 'user' }, error: null }
+                        : table === 'trivia_questions'
+                            ? { data: state.question, error: state.questionError }
+                            : { data: state.eligibility, error: state.eligibilityError };
+                    // Real PostgREST builders are thenables, without Promise.catch.
+                    return { then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); } };
+                },
+            };
+            return chain;
+        },
+        async rpc(name, args) {
+            rpcCalls.push({ name, args });
+            assert.equal(name, 'trivia_operator_context_v1', 'lookup must not run curation, release, edit, or unrelated calibration RPCs');
+            return { data: state.context, error: null };
+        },
+    };
+    const { module } = loadSurface('pages/api/admin/trivia-pool-curate.js', {
+        mocks: {
+            '../../../src/lib/adminSecondFactor.js': {
+                withAdminSecondFactor: (handler, options) => {
+                    assert.equal(options.adminSession, 'handler');
+                    return handler;
+                },
+            },
+            '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
+            '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
+            '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => state.auth },
+            '../../../src/lib/supabaseServerClient': { createClient: () => client },
+            '../../../src/lib/server/serviceRoleKey.js': { serviceRoleKeyOrNull: () => 'test-service-role-placeholder' },
+            '../../../src/lib/trivia/operationsSnapshot.mjs': { normalizeOperatorContext },
+            '../../../src/lib/trivia/trainingSpotMap.mjs': { TRIVIA_STUDY_CATEGORIES },
+            '../../../src/lib/trivia/questionQualityAudit.mjs': {
+                auditTriviaQuestionStructure: () => ({ pass: true, score: 100, issues: [] }),
+                isThinCategory: () => false,
+            },
+        },
+    });
+    return {
+        state, reads, rpcCalls,
+        async get(questionId = LOOKUP_QUESTION_ID, headers = { authorization: 'Bearer local-test-placeholder' }) {
+            const res = mockRes();
+            await module.default({ method: 'GET', headers, query: { questionId } }, res);
+            return res;
+        },
+    };
+}
+
+test('exact question lookup returns a quarantined audited row without changing its content, review, or quarantine', async () => {
+    const harness = questionLookupHarness();
+    const before = JSON.stringify(harness.state);
+    const res = await harness.get(` ${LOOKUP_QUESTION_ID.toUpperCase()} `);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['cache-control'], 'private, no-store, max-age=0');
+    assert.equal(res.body.queue.mode, 'question_lookup');
+    assert.equal(res.body.queue.questionId, LOOKUP_QUESTION_ID);
+    assert.equal(res.body.queue.items.length, 1);
+    assert.deepEqual(res.body.queue.items[0], {
+        questionId: LOOKUP_QUESTION_ID,
+        category: harness.state.question.category,
+        difficulty: harness.state.question.difficulty,
+        question: harness.state.question.question,
+        options: harness.state.question.options,
+        correctIndex: 0,
+        explanation: harness.state.question.explanation,
+        qualityScore: 8,
+        auditVerified: true,
+        source: 'reviewed_fixture',
+        createdAt: '2026-12-12T00:00:00.000Z',
+        priority: null,
+        openValidReports: 0,
+        rejectReasons: ['quarantined'],
+        isThinCategory: false,
+        qualityAudit: { pass: true, score: 100, issues: [] },
+    });
+    assert.deepEqual(harness.reads.find(row => row.table === 'trivia_questions').filters, [['id', LOOKUP_QUESTION_ID]]);
+    assert.deepEqual(harness.reads.find(row => row.table === 'trivia_question_eligibility_v1').filters, [['question_id', LOOKUP_QUESTION_ID]]);
+    assert.deepEqual(harness.rpcCalls, [{ name: 'trivia_operator_context_v1', args: { p_operator_id: LOOKUP_OPERATOR_ID } }]);
+    assert.equal(JSON.stringify(harness.state), before, 'GET must not mutate the quarantined fixture');
+});
+
+test('exact question lookup rejects empty, malformed, multiple, or non-string IDs before question reads', async () => {
+    const harness = questionLookupHarness();
+    for (const value of ['', 'not-a-uuid', `${LOOKUP_QUESTION_ID},${LOOKUP_QUESTION_ID}`, [LOOKUP_QUESTION_ID], 12, null]) {
+        const res = await harness.get(value);
+        assert.equal(res.statusCode, 400, JSON.stringify(value));
+        assert.equal(res.body.error, 'invalid_question_id');
+    }
+    assert.equal(harness.reads.some(row => row.table !== 'profiles'), false);
+});
+
+test('exact question lookup refuses absent sessions, nonoperators, and operators without curation authority', async () => {
+    const noSession = questionLookupHarness();
+    assert.equal((await noSession.get(LOOKUP_QUESTION_ID, {})).statusCode, 401);
+    assert.equal(noSession.reads.length, 0);
+    const expired = questionLookupHarness({ auth: { user: null, error: new Error('expired') } });
+    assert.equal((await expired.get()).statusCode, 401);
+    const nonoperator = questionLookupHarness({ context: { allowed: false, roles: [], capabilities: [] } });
+    assert.equal((await nonoperator.get()).statusCode, 403);
+    const observer = questionLookupHarness({ context: { allowed: true, roles: ['observer'], capabilities: ['snapshot'] } });
+    const denied = await observer.get();
+    assert.equal(denied.statusCode, 403);
+    assert.equal(denied.body.error, 'operator_capability_required');
+    for (const harness of [expired, nonoperator, observer]) {
+        assert.equal(harness.reads.some(row => row.table === 'trivia_questions'), false);
+    }
+});
+
+test('exact question lookup distinguishes not found from unavailable question or eligibility data', async () => {
+    for (const [overrides, status, error] of [
+        [{ question: null }, 404, 'question_not_found'],
+        [{ questionError: { code: '57014' } }, 503, 'question_lookup_unavailable'],
+        [{ eligibilityError: { code: '57014' } }, 503, 'question_eligibility_unavailable'],
+        [{ eligibility: null }, 503, 'question_eligibility_unavailable'],
+    ]) {
+        const harness = questionLookupHarness(overrides);
+        const res = await harness.get();
+        assert.equal(res.statusCode, status);
+        assert.equal(res.body.error, error);
+        assert.equal(res.body.queue, undefined, 'an unavailable status must not look like a clean question');
+    }
+});
+
+test('the pool lookup opens the existing immutable editor and approves only the explicitly selected question', async () => {
+    const row = {
+        questionId: LOOKUP_QUESTION_ID,
+        category: 'rule_knowledge', difficulty: 'medium',
+        question: 'Reviewed quarantined question?', options: ['A', 'B', 'C', 'D'], correctIndex: 1,
+        explanation: 'Reviewed explanation.', rejectReasons: ['quarantined'],
+        qualityAudit: { pass: true, score: 100, issues: [] }, source: 'reviewed_fixture',
+    };
+    const calls = [];
+    const harness = loadSurface('pages/admin/trivia-pool.js', {
+        state: { activeTab: 'curation', questionLookupInput: LOOKUP_QUESTION_ID, curationReason: 'Human-reviewed exact revision approved for publication.' },
+        mocks: { '../../src/lib/authUtils': { getAccessToken: () => 'local-test-placeholder' } },
+        globals: {
+            fetch: async (url, init = {}) => {
+                calls.push({ url, init });
+                return { ok: true, status: 200, json: async () => init.method === 'POST'
+                    ? { success: true, action: 'approve', affectedCount: 1, fullReviewsRecorded: 1, receiptId: 'fixture-receipt' }
+                    : { success: true, queue: { mode: 'question_lookup', questionId: LOOKUP_QUESTION_ID, items: [row] } } };
+            },
+        },
+    });
+    const renderPage = () => elements(harness.module.default({}));
+    const form = renderPage().find(node => node.type === 'form' && node.props['aria-label'] === 'Find Trivia Question By ID');
+    assert.ok(form, 'an exact-ID form must reach quarantined rows outside sampled queues');
+    await form.props.onSubmit({ preventDefault() {} });
+    assert.equal(calls[0].url, `/api/admin/trivia-pool-curate?questionId=${LOOKUP_QUESTION_ID}`);
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer local-test-placeholder');
+    assert.equal(harness.state.get('queueMode'), 'question_lookup');
+    assert.equal(harness.state.get('lookupQuestionId'), LOOKUP_QUESTION_ID);
+    assert.deepEqual(harness.state.get('selectedIds'), [], 'finding a question must not select it for approval');
+    let nodes = renderPage();
+    assert.ok(nodes.some(node => textOf(node) === 'Quarantined'));
+    const edit = nodes.find(node => node.props['data-edit-pool-question'] === LOOKUP_QUESTION_ID);
+    assert.ok(edit);
+    edit.props.onClick({ stopPropagation() {} });
+    assert.equal(harness.state.get('editingQuestionRow'), row, 'reuse the existing immutable editor');
+    const editor = renderPage().find(node => node.props.questionRow === row && node.props.isOpen === true);
+    assert.ok(editor);
+    editor.props.onSaved();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(harness.state.get('editingQuestionRow'), null);
+    assert.equal(calls.some(call => call.init.method === 'POST'), false, 'saving a revision must not automatically approve it');
+    nodes = renderPage();
+    const select = nodes.find(node => node.props['aria-label'] === `Select Question ${LOOKUP_QUESTION_ID.slice(0, 8)}`);
+    select.props.onClick({ stopPropagation() {} });
+    nodes = renderPage();
+    await nodes.find(node => node.type === 'button' && textOf(node) === 'Approve Selected').props.onClick();
+    const post = calls.find(call => call.init.method === 'POST');
+    assert.deepEqual(JSON.parse(post.init.body), {
+        questionIds: [LOOKUP_QUESTION_ID], action: 'approve', reason: 'Human-reviewed exact revision approved for publication.',
+    });
+    assert.equal(post.url, '/api/admin/trivia-pool-curate');
+    assert.ok(calls.filter(call => call.url === calls[0].url).length >= 2, 'approval must refresh the exact looked-up question');
+});
+
+test('a failed exact lookup clears the previous selectable question and shows an actionable error', async () => {
+    const harness = loadSurface('pages/admin/trivia-pool.js', {
+        state: {
+            activeTab: 'curation', questionLookupInput: LOOKUP_QUESTION_ID,
+            selectedIds: ['22222222-3333-4444-5555-666666666666'],
+            workbenchData: { queue: { items: [{ questionId: '22222222-3333-4444-5555-666666666666' }] } },
+        },
+        mocks: { '../../src/lib/authUtils': { getAccessToken: () => 'local-test-placeholder' } },
+        globals: {
+            fetch: async () => ({ ok: false, status: 404, json: async () => ({ success: false, error: 'question_not_found' }) }),
+        },
+    });
+    const form = elements(harness.module.default({})).find(node => node.type === 'form' && node.props['aria-label'] === 'Find Trivia Question By ID');
+    await form.props.onSubmit({ preventDefault() {} });
+    assert.deepEqual(harness.state.get('selectedIds'), []);
+    assert.deepEqual(harness.state.get('workbenchData').queue.items, []);
+    assert.equal(harness.state.get('workbenchError'), 'No Question Was Found With That ID.');
+    const nodes = elements(harness.module.default({}));
+    assert.equal(nodes.some(node => node.props['data-edit-pool-question']), false);
+    assert.equal(nodes.find(node => node.type === 'button' && textOf(node) === 'Approve Selected').props.disabled, true);
+});
+
+test('an older lookup response cannot replace a newer question or clear its loading state', async () => {
+    const pending = [];
+    const harness = loadSurface('pages/admin/trivia-pool.js', {
+        state: { activeTab: 'curation', questionLookupInput: LOOKUP_QUESTION_ID },
+        mocks: { '../../src/lib/authUtils': { getAccessToken: () => 'local-test-placeholder' } },
+        globals: { fetch: () => new Promise(resolve => pending.push(resolve)) },
+    });
+    const form = elements(harness.module.default({})).find(node => node.type === 'form' && node.props['aria-label'] === 'Find Trivia Question By ID');
+    const first = form.props.onSubmit({ preventDefault() {} });
+    const second = form.props.onSubmit({ preventDefault() {} });
+    assert.equal(pending.length, 2);
+    pending[0]({ ok: true, status: 200, json: async () => ({ success: true, queue: { items: [{ questionId: LOOKUP_QUESTION_ID, question: 'Older content' }] } }) });
+    await first;
+    assert.equal(harness.state.get('workbenchLoading'), true, 'the newer lookup still owns loading');
+    assert.deepEqual(harness.state.get('workbenchData').queue.items, []);
+    pending[1]({ ok: true, status: 200, json: async () => ({ success: true, queue: { mode: 'question_lookup', items: [{ questionId: LOOKUP_QUESTION_ID, question: 'Current content' }] } }) });
+    await second;
+    assert.equal(harness.state.get('workbenchLoading'), false);
+    assert.equal(harness.state.get('workbenchData').queue.items[0].question, 'Current content');
+});
+
+test('calibration can refresh after exact lookup while preserving the looked-up question and its explicit selection', async () => {
+    const queue = { mode: 'question_lookup', questionId: LOOKUP_QUESTION_ID, items: [{ questionId: LOOKUP_QUESTION_ID, question: 'Current content' }] };
+    const calls = [];
+    const harness = loadSurface('pages/admin/trivia-pool.js', {
+        state: {
+            activeTab: 'calibration', queueMode: 'question_lookup', lookupQuestionId: LOOKUP_QUESTION_ID,
+            selectedIds: [LOOKUP_QUESTION_ID], workbenchData: { queue, calibration: { summary: { flagged_count: 1 } } },
+        },
+        mocks: { '../../src/lib/authUtils': { getAccessToken: () => 'local-test-placeholder' } },
+        globals: {
+            fetch: async (url) => {
+                calls.push(url);
+                return { ok: true, status: 200, json: async () => ({ success: true, calibration: { summary: { flagged_count: 2 } }, queue: { mode: 'review_queue', items: [] } }) };
+            },
+        },
+    });
+    const button = elements(harness.module.default({})).find(node => node.type === 'button' && textOf(node) === 'Run Calibration Report');
+    assert.ok(button);
+    await button.props.onClick();
+    const url = new URL(calls[0], 'https://example.invalid');
+    assert.equal(url.searchParams.get('queue'), 'review_queue');
+    assert.equal(url.searchParams.has('questionId'), false);
+    assert.equal(harness.state.get('workbenchData').calibration.summary.flagged_count, 2);
+    assert.equal(harness.state.get('workbenchData').queue, queue);
+    assert.deepEqual(harness.state.get('selectedIds'), [LOOKUP_QUESTION_ID]);
 });
