@@ -116,6 +116,7 @@ JOB_TIMEOUTS = {
     '/api/internal/login-bridge-probe': 90,   # relay: Commander's two-leg probe takes 10-30s, relay caps at 50s
     '/api/internal/commander-tournament-watch-live': 90,   # relay caps at 55s
     '/api/internal/commander-tournament-watch-money': 90,  # relay caps at 55s
+    '/api/internal/commander-tournament-alerts': 45,       # relay caps at 25s
     '/api/cron/seo-indexnow':           45,   # fetches 5 XML sitemaps (6s cap) + IndexNow submission (8s/endpoint)
     '/api/internal/provider-account-watch': 90, # ~40 read-only provider calls, route caps at 60s
     '/api/internal/pnm-integrity-refresh': 300, # exact venue queue rebuild, including polygon assessment
@@ -600,6 +601,13 @@ ALL_CRONS = [
     # short. Commander answers 500 when a check fails, which is what pages.
     ('/api/internal/commander-tournament-watch-live',  dict(minute=13)),
     ('/api/internal/commander-tournament-watch-money', dict(hour=9, minute=29)),
+    # Club Commander tournament player reminders (2026-12-14, Phase 6). Players
+    # who pre-registered and left "Remind Me Before It Starts" on get an app
+    # push, text or email shortly before the event starts. Same hub relay and
+    # SUPABASE_JWT_SECRET relay ticket as the floor call alerts above; Commander
+    # records each reminder it sends, so an overlapping or repeated run sends
+    # nothing twice.
+    ('/api/internal/commander-tournament-alerts',    dict(minute='*/5')),  # every five minutes
     # Club Arena table-socket probe (2026-09-06, Realtime Programme phase 6).
     # A synthetic client that does what a PLAYER does: signs in, opens a real
     # WebSocket to a table that is dealing, and waits for the first SNAPSHOT.
@@ -2023,6 +2031,7 @@ CRITICAL_JOBS = {
     '/api/internal/commander-floor-call-alerts': 5,  # every minute; 5 = five minutes in which an unclaimed urgent call could page nobody
     '/api/internal/commander-tournament-watch-live': 2,   # hourly; 2 = a tournament problem for two hours running
     '/api/internal/commander-tournament-watch-money': 1,  # daily; a closeout that does not balance pages the next morning
+    '/api/internal/commander-tournament-alerts': 3,       # every five minutes; 3 = fifteen minutes in which reminders could go unsent
     '/api/internal/pnm-integrity-refresh': 2, # daily; two missed exact queue rebuilds page once
     # 2026-09-04: the video-library scraper exited 1 at 06:00 UTC on five
     # consecutive days and every run was logged "executed successfully". A

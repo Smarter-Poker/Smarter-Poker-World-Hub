@@ -31,7 +31,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer as createHttpServer } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { VIDEO_LIBRARY_PLAYERS } from '../src/lib/videoLibraryPlayers.mjs';
+import { createLoopbackHttpsOrigin } from '../scripts/ci/loopback-https.mjs';
 
 import {
     canonicalPath, exclusions, pageFileFor, readRegistry,
@@ -354,6 +357,71 @@ test('the local PWA browser build never impersonates HTTPS Vercel hosting', () =
     assert.doesNotMatch(workflow, /^\s+VERCEL: /m);
     assert.match(config, /disable: !\(process.env.VERCEL \|\| process.env.PWA_ENABLED === '1'\)/);
     assert.match(config, /process.env.VERCEL \? \['upgrade-insecure-requests'\]/);
+});
+
+test('the Arena probe uses TLS while retaining its upstream security and footer assertions', () => {
+    const spec = read(FOOTER_SPEC);
+    assert.match(spec, /import \{ localHttpsTest \} from '\.\/fixtures\/loopbackHttps'/);
+    assert.match(spec, /localHttpsTest\('Poker Arena lobby stays footerless and its probe route stays complete'/);
+    assert.match(spec, /probeResponse\?\.headers\(\)\['content-security-policy'\]\)\.toContain\('upgrade-insecure-requests'\)/);
+    assert.match(spec, /expect\(clubNav\)\.toHaveCount\(1\)/);
+    assert.match(spec, /expect\(clubNav\.locator\('\[data-footer-control\]'\)\)\.toHaveCount\(6\)/);
+    const fixture = read('e2e/fixtures/loopbackHttps.ts');
+    assert.match(fixture, /generatedOrigins\.has\(baseURL \?\? ''\) \? true : ignoreHTTPSErrors/);
+    assert.match(fixture, /await bridge\.close\(\)/);
+    assert.doesNotMatch(fixture, /bypassCSP/);
+});
+
+test('the loopback TLS origin preserves response headers, status, body and request routing', async (t) => {
+    const policy = "default-src 'self'; script-src 'self'; upgrade-insecure-requests";
+    const seen = [];
+    const upstream = createHttpServer(async (request, response) => {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        seen.push({ path: request.url, method: request.method, body: Buffer.concat(chunks).toString() });
+        response.writeHead(207, {
+            'content-security-policy': policy,
+            'cache-control': 'no-store',
+            'set-cookie': ['first=1; Secure', 'second=2; Secure'],
+        });
+        response.end('original upstream bytes');
+    });
+    await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise((resolve) => {
+        upstream.close(resolve);
+        upstream.closeAllConnections();
+    }));
+    const bridge = await createLoopbackHttpsOrigin(`http://127.0.0.1:${upstream.address().port}`);
+    t.after(() => bridge.close());
+    const request = (options = {}) => new Promise((resolve, reject) => {
+        const req = httpsRequest(`${bridge.origin}/hub/club-arena/dev/footer?probe=1`, {
+            method: 'POST', ...options,
+        }, async (response) => {
+            const chunks = [];
+            for await (const chunk of response) chunks.push(chunk);
+            resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString() });
+        });
+        req.on('error', reject);
+        req.end('request bytes');
+    });
+    // The generated certificate is private to this origin; it is not globally trusted.
+    await assert.rejects(request(), /self-signed certificate/);
+    const response = await request({ ca: bridge.certificate });
+    assert.equal(response.status, 207);
+    assert.equal(response.headers['content-security-policy'], policy);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.deepEqual(response.headers['set-cookie'], ['first=1; Secure', 'second=2; Secure']);
+    assert.equal(response.body, 'original upstream bytes');
+    assert.deepEqual(seen, [{ path: '/hub/club-arena/dev/footer?probe=1', method: 'POST', body: 'request bytes' }]);
+});
+
+test('the test TLS origin cannot proxy a public host, credentials or a base path', async () => {
+    for (const target of [
+        'https://smarter.poker', 'http://smarter.poker', 'http://127.0.0.1.example.com',
+        'http://user:password@localhost:3000', 'http://localhost:3000/hub',
+    ]) {
+        await assert.rejects(createLoopbackHttpsOrigin(target), /loopback HTTP origin/);
+    }
 });
 
 

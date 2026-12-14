@@ -28,6 +28,11 @@
  *   POST   /api/commander/tournaments/:id/story
  *   GET    /api/commander/tournaments/:id/my-chips   (own entry + alternates queue position)
  *   POST   /api/commander/tournaments/:id/my-chips
+ *   GET    /api/commander/tournaments/:id/my-checkin  (own check-in QR code + reminder setting)
+ *   PUT    /api/commander/tournaments/:id/my-checkin  ({ alerts: true|false } turns this event's reminders on/off)
+ *
+ * PUT is allowed ONLY for :id/my-checkin (2026-12-14, Commander Phase 6);
+ * every other path answers 405 to PUT before anything reaches the upstream.
  *
  * Follows the hardened proxy pattern from
  * pages/api/commander/home-games/join/[code].js:
@@ -46,8 +51,11 @@
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 
 const UPSTREAM_BASE = 'https://commander.smarter.poker/api/tournaments';
-const ALLOWED_METHODS = ['GET', 'POST', 'DELETE'];
-const BODY_METHODS = ['POST', 'DELETE'];
+const ALLOWED_METHODS = ['GET', 'POST', 'DELETE', 'PUT'];
+const BODY_METHODS = ['POST', 'DELETE', 'PUT'];
+// PUT is narrower than the other methods: only the player's own check-in
+// reminder switch, /:id/my-checkin, may be PUT through this proxy.
+const PUT_ROUTE = /^my-checkin$/;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 
 // Path segments are uuids or short route words (my, clock, entries, story,
@@ -76,6 +84,15 @@ export default async function handler(req, res) {
         error: { code: 'INVALID_PATH', message: 'That tournament path is not valid.' },
       });
     }
+  }
+
+  // PUT reaches exactly one route: /:id/my-checkin.
+  if (req.method === 'PUT' && !(segments.length === 2 && PUT_ROUTE.test(segments[1]))) {
+    res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
+    return res.status(405).json({
+      success: false,
+      error: { code: 'METHOD_NOT_ALLOWED', message: 'PUT is not supported on this path.' },
+    });
   }
 
   // Preserve the original query string exactly (req.url is the raw request
