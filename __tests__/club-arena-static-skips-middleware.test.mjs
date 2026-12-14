@@ -96,6 +96,14 @@ test('the exclusion is scoped to Club Arena and changes nothing else', () => {
   for (const path of ['/api/health', '/_next/static/chunks/main.js', '/_next/image', '/favicon.ico']) {
     assert.equal(matcher.test(path), false, `${path} was never matched and must not start now`);
   }
+  for (const audioPath of [
+    '/audio/announcements/gideon/level_up.mp3',
+    '/audio/announcements/helena/final_table.mp3',
+    '/audio/announcements/fraser/break_started.mp3',
+    '/audio/announcements/mateo/level_up.mp3',
+  ]) {
+    assert.equal(matcher.test(audioPath), false, `${audioPath} must skip edge middleware invocations`);
+  }
 });
 
 test('documents and data files are not in the excluded extension list', () => {

@@ -70,8 +70,15 @@ const AUTH_ALWAYS_ALLOW = [
   '/commander/pass',
   '/commander/pass/',
   '/commander/desk-display',
+  '/commander/clock-setup',
+  '/commander/displays/',
+  '/commander/td/',
+  '/commander/tournaments/',
+  '/audio/announcements/',
   // Read-only venue offerings and authenticated/card-secret member rewards lookup.
   '/commander/rewards',
+  '/api/commander/displays/live-clock',
+  '/api/commander/tournaments/',
   '/api/commander/public/venue-offerings',
   '/api/commander/memberships/public-rewards',
   '/api/commander/public/member-prefill',
@@ -580,7 +587,7 @@ export const config = {
     // manifest.json, the prerender manifest) are deliberately NOT in the
     // extension list below. Pinned by
     // __tests__/club-arena-static-skips-middleware.test.mjs.
-    '/((?!api|_next/static|_next/image|favicon.ico|hub/club-arena/.*\\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|ogg|wav|m4a|mp4|webm)$).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|hub/club-arena/.*\\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|ogg|wav|m4a|mp4|webm)$|audio/announcements/.*\\.(?:mp3|ogg|wav|m4a|webm)$).*)',
     // Club Arena native app CORS (section 0) - nothing else runs on these
     '/api/club-arena/:path*',
     '/api/store/:path*',

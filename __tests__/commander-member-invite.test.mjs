@@ -2131,3 +2131,69 @@ test('Commander venue offers and member rewards lookup are narrowly reachable; u
     }
   }
 });
+
+test('Commander tournament clocks, QR phone view, displays, TD clock, and studio announcer audio are allowlisted across restricted US states and carry X-Robots-Tag noindex', async () => {
+  const geo = JSON.parse(read('config/geo-blocks.json'));
+  const middleware = read('middleware.ts');
+  const requiredAllow = [
+    '/commander/clock-setup',
+    '/commander/displays/',
+    '/commander/td/',
+    '/commander/tournaments/',
+    '/audio/announcements/',
+    '/api/commander/displays/live-clock',
+    '/api/commander/tournaments/',
+  ];
+  for (const p of requiredAllow) {
+    assert.ok(geo.allow_paths.includes(p), `config/geo-blocks.json must include ${p}`);
+    assert.ok(middleware.includes(`'${p}'`), `middleware.ts AUTH_ALWAYS_ALLOW must include ${p}`);
+  }
+
+  const { invoke } = loadRealHubMiddleware();
+  for (const region of [
+    { country: 'US', region: 'WA' },
+    { country: 'US', region: 'MI' },
+    { country: 'US', region: 'IN' },
+    { country: 'US', region: 'TX' },
+    { country: 'CN' },
+  ]) {
+    for (const urlPath of [
+      '/commander/clock-setup',
+      '/commander/displays/live-clock?venue_id=1996',
+      '/commander/displays/combined?venue_id=1996',
+      '/commander/displays/stream-overlay?mode=clock&tournamentId=t1',
+      '/commander/td/t1/clock',
+      '/commander/tournaments/t1/phone',
+      '/commander/tournaments/t1/clock-display',
+      '/commander/tournaments/t1/public',
+      '/audio/announcements/gideon/level_up.mp3',
+      '/api/commander/displays/live-clock?venue_id=1996',
+      '/api/commander/tournaments/t1/clock',
+    ]) {
+      const r = await invoke({ urlPath, geo: region });
+      assert.equal(r.passed, true, `${urlPath} must pass middleware for ${region.country}-${region.region || ''}`);
+    }
+    // Non-allowlisted admin/dashboard & lookalike routes stay geo-blocked
+    for (const blocked of ['/commander/dashboard', '/commander/clock-setup-evil', '/commander/displays-evil', '/commander/tournaments-evil']) {
+      if (region.region === 'TX') continue;
+      const r = await invoke({ urlPath: blocked, geo: region });
+      assert.equal(r.passed, false, `${blocked} must remain geo-blocked for ${region.country}-${region.region || ''}`);
+    }
+  }
+
+  const nextConfig = await loadRealNextConfig();
+  const nextRules = await nextConfig.headers();
+  const vercelRules = JSON.parse(read('vercel.json')).headers || [];
+  for (const [label, rules] of [['next.config.js', nextRules], ['vercel.json', vercelRules]]) {
+    for (const concretePath of [
+      '/commander/clock-setup',
+      '/commander/displays/live-clock',
+      '/commander/td/t1/clock',
+      '/commander/tournaments/t1/phone',
+      '/commander/tournaments/t1/clock-display',
+    ]) {
+      const resolved = resolveConfigHeadersFor(rules, concretePath);
+      assert.equal(resolved.get('x-robots-tag'), 'noindex, nofollow', `${label} must set noindex on ${concretePath}`);
+    }
+  }
+});
