@@ -11,6 +11,7 @@ import { supabase } from '../../../../../src/lib/supabase';
 // 2026-07-25 audit fix: added getAuthUser for the entries-list fallback check.
 import { getAccessToken, getAuthUser, getFreshAccessToken } from '../../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
+import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
 
 const parseBlinds = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -408,6 +409,16 @@ export default function TournamentRegisterPage() {
               )}
             </div>
           </div>
+
+          {/* Check-In Code + reminders (Phase 6). Self-contained: hides itself
+              when Commander has no live entry, never blocks register/cancel. */}
+          {registered && (
+            <TournamentCheckInCard
+              tournamentId={id}
+              refreshKey={myEntry?.id || 'registered'}
+              className="mt-6 cmd-panel p-4"
+            />
+          )}
 
           {/* Blind Structure Preview */}
           {(() => {

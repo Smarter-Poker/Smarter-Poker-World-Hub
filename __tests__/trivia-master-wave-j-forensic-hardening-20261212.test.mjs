@@ -70,6 +70,8 @@ test('WAVE J LAW 1: Zero Supabase Postgrest thenable .catch() traps across entir
             .filter((f) => f.startsWith('trivia') && /\.(js|mjs)$/.test(f))
             .map((f) => path.join('pages/api/admin', f)),
     ];
+    // Measured inventory: 48 API routes, 98 library files and 14 admin routes.
+    assert.ok(files.length >= 160, `Expected the complete Trivia backend inventory, found ${files.length} files`);
 
     const forbidden = /\.(single|maybeSingle|rpc|select|insert|update|upsert|delete)\([^)]*\)\s*\.catch\(/s;
     for (const rel of files) {

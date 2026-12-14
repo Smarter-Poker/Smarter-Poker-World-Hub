@@ -18,6 +18,7 @@ import { useRequireAuth, getAccessToken } from '../../../../../src/lib/authUtils
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../../../src/engine/EventBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
+import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
 
 const parseBlinds = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -513,6 +514,16 @@ export default function MyTournamentStatus() {
                                 </div>
                             </div>
                         </div>
+                        )}
+
+                        {/* Check-In Code + reminders (Phase 6). Hides itself when
+                            Commander has no live entry for this player. */}
+                        {!isEliminated && (
+                            <TournamentCheckInCard
+                                tournamentId={id}
+                                refreshKey={myEntry.id}
+                                className="mx-4 mt-4 bg-[#0A1829] border border-[#445E77] rounded-2xl p-4"
+                            />
                         )}
 
                         {/* Eliminated Banner */}
