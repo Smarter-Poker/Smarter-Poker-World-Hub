@@ -63,7 +63,7 @@ export const GAME_WIZARD_STEPS = Object.freeze([
 const GOAL_KEYWORDS = Object.freeze({
   preflop: /\b(preflop|rfi|open|opener|button|btn|blind|bb|sb|ante|position|limp|straddle|steal)\b/i,
   cbet_postflop: /\b(c-?bet|continuation|flop|texture|barrel|probe|pot control|equity denial|multi-?way|check-?raise|check-?shove|board coverage)\b/i,
-  short_stack_icm: /\b(push\/?fold|short stack|icm|bubble|final table|bounty|pko|satellite|ladder|chip & chair|50\/50|endgame|micro-?stack|stop & go|10-20bb|hyper)\b/i,
+  short_stack_icm: /\b(push\/?fold|shove|short stack|icm|bubble|final table|bounty|pko|satellite|ladder|chip & chair|50\/50|endgame|micro-?stack|stop & go|10-20bb|hyper)\b/i,
   facing_aggression: /\b(defense|defend|bluff catch|hero call|facing|donk|mdf|minimum defense|resteal|capped|check-?raise)\b/i,
   threebet_pots: /\b(3-?bet|4-?bet|squeeze|resteal|elevated pot|pre-?flop escalation|3-?max|heads up)\b/i,
   river_value: /\b(river|value|overbet|sizing|geometric|polarized|polarity|triple barrel|thin value)\b/i,
@@ -138,10 +138,10 @@ export function scoreGameForWizard(game, answers = {}, metaMap = null) {
     } else if (pattern && pattern.test(haystack)) {
       score += 42;
       reasons.push(`Targets ${GOAL_LABELS[goal]}`);
-    } else if (goal === 'exploits_sizing' && (meta.category === 'ADVANCED' || (game.tags || []).includes('exploitative'))) {
+    } else if (!game.isCatalogExercise && goal === 'exploits_sizing' && (meta.category === 'ADVANCED' || (game.tags || []).includes('exploitative'))) {
       score += 30;
       reasons.push('Sharpen Solver & Exploitative Edge');
-    } else if (meta.category === 'SPINS' && ['cbet_postflop', 'facing_aggression', 'river_value', 'threebet_pots'].includes(goal)) {
+    } else if (!game.isCatalogExercise && meta.category === 'SPINS' && ['cbet_postflop', 'facing_aggression', 'river_value', 'threebet_pots'].includes(goal)) {
       score += 22;
       reasons.push('3-Max Spins Postflop Crossover');
     } else if (goal === 'preflop' && meta.difficulty <= 2 && meta.category !== 'PSYCHOLOGY') {
@@ -151,7 +151,7 @@ export function scoreGameForWizard(game, answers = {}, metaMap = null) {
 
   // 3. Stack depth match
   const stack = answers.stack || 'any';
-  if (stack !== 'any' && meta.category !== 'PSYCHOLOGY') {
+  if (stack !== 'any' && meta.stackBb != null && meta.category !== 'PSYCHOLOGY') {
     maxScore += 20;
     const bb = Number(meta.stackBb) || 40;
     if (

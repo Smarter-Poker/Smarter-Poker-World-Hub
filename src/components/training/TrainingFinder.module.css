@@ -168,7 +168,7 @@
   .availableGames { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .availableGames > :last-child:nth-child(odd) { grid-column: auto; }
 }
-.categoryHint {margin: 0 0 12px; color: var(--sd-silver, #bdd0e2); font-size: 14px; line-height: 1.4;}
+.categoryHint {cursor: pointer; min-height: 44px; padding: 12px 4px; font-weight: 700; margin: 0 0 4px; color: var(--sd-silver, #bdd0e2); font-size: 14px; line-height: 1.4;}
 .grid {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(8px,2vw,14px);}
 .tile {
   display: flex;

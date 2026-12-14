@@ -10,6 +10,7 @@
  *      and native <dialog> sheets.
  */
 
+import { isFixedFlopGame } from '../src/lib/training/pioV31GameIds.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ test('trainingLobbyFilter: enriches all 107 canonical games with coherent Arena-
     assert.ok(meta, `Missing meta for ${game.id}`);
     assert.ok(['DRILLS', 'LABS'].includes(meta.group));
     assert.ok(meta.difficulty >= 1 && meta.difficulty <= 5);
-    if (game.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(game.id)) assert.equal(meta.stackBb, null);
+    if (game.isCatalogExercise || game.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(game.id)) assert.equal(meta.stackBb, null);
     else assert.equal(meta.stackBb, meta.preset.stackDepthBb);
     assert.ok(meta.plaqueLabel.length >= 3);
     assert.ok(meta.styleLabel.length >= 3);
@@ -83,7 +84,7 @@ test('trainingLobbyFilter: 3-tier selector deck filters accurately by group, cat
 
 test('poker search understands common spellings and does not match PLO inside exploitative', () => {
   const find = (query) => filterAndSortTrainingGames(TRAINING_LIBRARY, { query }).map(({ game }) => game.id);
-  assert.deepEqual(new Set(find('Omaha straight outs')), new Set(['mtt-018', 'cash-005']));
+  assert.deepEqual(new Set(find('Omaha pot limits')), new Set(['cash-005']));
   assert.deepEqual(find('fatigue'), ['psy-011']);
   assert.ok(find('3bet').includes('cash-007'));
   assert.deepEqual(find('3 bet'), find('3-bet'));
@@ -91,11 +92,12 @@ test('poker search understands common spellings and does not match PLO inside ex
   assert.ok(find('sit and go').includes('spins-001'));
   const omaha = TRAINING_LIBRARY.filter((game) => buildLobbyGameMeta(game).preset.variant.startsWith('plo'));
   assert.ok(omaha.length > 0);
-  for (const query of ['plo', 'omaha', 'plo5', 'five-card', 'hi-lo']) {
+  for (const query of ['plo', 'omaha', 'plo4']) {
     assert.deepEqual(new Set(find(query)), new Set(omaha.map((game) => game.id)));
   }
+  for (const query of ['plo5', 'five-card', 'hi-lo']) assert.deepEqual(find(query), []);
   const fiveCard = filterAndSortTrainingGames(TRAINING_LIBRARY, { variant: 'plo5' });
-  assert.deepEqual(new Set(fiveCard.map(({ game }) => game.id)), new Set([...omaha, ...TRAINING_LIBRARY.filter(g => g.category === 'CASH' && !['cash-002', 'cash-021'].includes(g.id))].map(g => g.id)));
+  assert.deepEqual(new Set(fiveCard.map(({ game }) => game.id)), new Set(TRAINING_LIBRARY.filter(g => g.category === 'CASH' && !g.isCatalogExercise && !isFixedFlopGame(g.id)).map(g => g.id)));
   for (const game of TRAINING_LIBRARY) {
     assert.ok(find(game.name).includes(game.id), game.name);
   }

@@ -1,5 +1,6 @@
+import { catalogExerciseReviews } from './catalogExerciseReviews.mjs';
 // Trusted editorial ledger, maintained through normal protected source review.
-// Seven mental-game banks each have thirty concepts. Combo Counting and EV Calculations each have sixty arithmetic exercises.
+// Twenty mental-game banks each have thirty concepts. Combo Counting and EV Calculations each have sixty arithmetic exercises.
 // Blocker Logic adds 38 comparisons of recorded flop check frequencies.
 // The complete exact questions and per-question rationale are in docs/training/reviews/.
 // C-Bet Academy and Mixed Strategies cover 35 and 34 reviewed fixed-depth cash flops respectively.
@@ -13302,6 +13303,10537 @@ export const APPROVED_TRAINING_QUESTION_REVIEWS = Object.freeze({
       "node": "r:0:c",
       "sourceId": "868070a4-9ea1-5056-9171-0b73c2670a6d"
     }
-  }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-0-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_0",
+    "status": "approved",
+    "questionFingerprint": "f092ecc80bd0e3e7b629055391ded5a262146ebfa5664120a61571ff4bbb7704",
+    "solutionFingerprint": "b9a37bb976286a41d3798ebfedd880325acd8eb2c99d212521082eb73516e423",
+    "sourceFingerprint": "559bf41680f72ba867af5323820bcc7f19a025b13a1ff4488c18f2f75fdd2023",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_0",
+      "rationale": "The supported answer is “Confirm position”. Knowing the price does not change the sequence. Start with position.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "aa4060e9d750c54085269cd5546d636b30195f08a31439287eec899d0308b327",
+      "contentChecksum": "dc83b79552546086669d00dc9cdac60b2c57cb5b36d7d657d4cae809453c0a29"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-1-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_1",
+    "status": "approved",
+    "questionFingerprint": "57153d2e6fcd6653244222ada8926a34bb42941bdd01ba081e8dfc50f5ec22f9",
+    "solutionFingerprint": "74af6a9ee1b4be51dc7aef2ef9c1ed46924986b427c68ffb39b9019a6654ed6f",
+    "sourceFingerprint": "fe0faf405089225019e98e6b1aa078f7bad8912cef92d0851b93770fc71cbaf0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_1",
+      "rationale": "The supported answer is “Decision time”. The measured gap is six seconds. It concerns your pace.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "20c9bb8ab8c4254f327d206a097a6639d50bd84fc5007350e3cd29e4c7bda013",
+      "contentChecksum": "ed2d2724560c638b1d8d33b5a2f3d86ab41e31cf73fe505424ca681113a354e9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-2-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_2",
+    "status": "approved",
+    "questionFingerprint": "f99670d190262d542dd66855735d06863a9f4e831b4157d322a6fc247fc12e6a",
+    "solutionFingerprint": "a009c7f89ad58b6c0f3f55aa5ada3154459dd756449ca3e0a141da50c8889177",
+    "sourceFingerprint": "4452a40640a2f0cdcddcfd48a492f0aceee4b8a28af6f4396f1a99d1e8317699",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_2",
+      "rationale": "The supported answer is “Seven seconds”. Subtract the start from the finish. Eleven minus four is seven.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ab954fd05486ed2fc009c37803284204b560ef75bdd93b6eddaae71a5687452d",
+      "contentChecksum": "2badce7054cc774a32dcf5981a0c9b8df45aa09a02eae4b6a2af2cbdac578964"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-3-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_3",
+    "status": "approved",
+    "questionFingerprint": "e1e164bbc9a867cfa8c07a1fdbc128961c73d8b72c69f5b1a416c482c73d76b1",
+    "solutionFingerprint": "27b1cff8262ee61c6853cc8fbbbb5b624917456041ab40b9f81641090d598c6b",
+    "sourceFingerprint": "5d6ffe3998eb676944a6739409b1d605124f83d0e0e105fef5c96a3fd8a4e40e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_3",
+      "rationale": "The supported answer is “Four seconds”. The initial delay belongs to the connection. Count the four seconds after the update.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "cfc4ae98ba8cb71602f070534c84054ad4745e186f8fc60cd9b421b784a73303",
+      "contentChecksum": "4b2d315ff0d1125e91498c33f3fe8173a38e746f17e5c196f254af4e23728591"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-4-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_4",
+    "status": "approved",
+    "questionFingerprint": "55189b1a4970865e6ce43836790ed82f2de6d56450b772f52aa3703ee2279443",
+    "solutionFingerprint": "7b020d6b3c59b5fe7ee8ffb464821df3b6ea9f754b465bf75040428bb1fbe3e6",
+    "sourceFingerprint": "5fe38960497c722ef49ab50df0adbfc1a0800254e6fadfb55df7c81ab7bad724",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_4",
+      "rationale": "The supported answer is “The checks you perform”. Use the same checks. Different problems can take different amounts of time.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "00d56e1579c63c7e02c1bb3395df3db6b053ade93efc9065a6dfb88eae2d15c0",
+      "contentChecksum": "5db2a4935c1c7ca6d62bdf888d904fa44a2920ed336f085bfe232bdf63bf4f68"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-5-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_5",
+    "status": "approved",
+    "questionFingerprint": "ef6811c58a28d9fedf6a0a2489b7b8d5519ff84eee33786bef4f0414de213cf7",
+    "solutionFingerprint": "dd6baa542274cd6694afb6bac36ca38ca2ee23eb49725dc6a9667fe2bc6dcff0",
+    "sourceFingerprint": "29eb4c540d0424426c9ec38997f6834817574289655cc8b097de2afbbfa8a52c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_5",
+      "rationale": "The supported answer is “Verify the current amount”. The current price is the required input. Social pressure supplies no amount.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c58724967ccce326e3be7c8cb959d91aa0d89e046590debb0d2deb9595335bb9",
+      "contentChecksum": "6c553240cabc8931eee413be3373016c3c6136e19f22d85210d39b2422f39f58"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-6-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_6",
+    "status": "approved",
+    "questionFingerprint": "93d590e44434ed3969c95e55d6cb456f356032c42baa23a951e1de75deaa166e",
+    "solutionFingerprint": "47ad6592fe312ee17d7c0eacaf0fecb77987de49f2309eb8f9afdfa1f5137b5c",
+    "sourceFingerprint": "ee29c950c25b934717ae01231de607c66b6c6e25e46c499da61a8bca09d401a2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_6",
+      "rationale": "The supported answer is “A twelve-second pause”. Duration is visible. Intent and hand strength are unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6e066299d0e84aca10d0cb89ba053b520a99fe329200443f0be34885cb5bff37",
+      "contentChecksum": "aef67d17bcba7fdaa0d2433cefdfd26ad7c55e0d036c8b4bfa4da6594eb6baa8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-7-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_7",
+    "status": "approved",
+    "questionFingerprint": "7f99873ae15774784f47b73ad213a92743c3862f5f08b24fd05b01c1b6d182db",
+    "solutionFingerprint": "8d25945d81d8d9855efbd44e9f902ef375a9033f4fa355d0d802ed2a76fc65a4",
+    "sourceFingerprint": "ba667b16e273be8f37a0ad30c6e91db3b8809ea6ab9003205615e70dfcf78331",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_7",
+      "rationale": "The supported answer is “The betting street”. The actions occurred on different streets. Compare similar decisions before attributing a timing pattern.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "995f6aafd64821815ea80225c40b30619393547eceff52aa48edd6eaa86a3cc2",
+      "contentChecksum": "9d0676438a72f6debdff0943e3e41cbe67e7266a45d37ea3aa39f15ad71f68c3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-8-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_8",
+    "status": "approved",
+    "questionFingerprint": "e024747fe9ee27866633b2fb207fe80822fa5fa5bc1aea722c484546067488c8",
+    "solutionFingerprint": "ec7ca7ee7845bb57140e01b92e1dfa8a9dbd1a32e852422f5e0d70ef7e7e00e1",
+    "sourceFingerprint": "6d1f6903c5e683b0115978021e44a5b7f7b6289579cc62201ac1decdf8878602",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_8",
+      "rationale": "The supported answer is “Six seconds”. The reserve is part of the nine seconds. Subtract three.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "645a6ba5b965dae3582aba2ef2b85b84a7f6ebd2e1a5cd1a37f1c6b2f5378dfb",
+      "contentChecksum": "7986a123b8cd59cd1d3e46e1291216b529ef4bbf6c5fb3e1fc4051bc4cd6aff3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-9-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_9",
+    "status": "approved",
+    "questionFingerprint": "0e5ef3fb543e75112a3a0a80d1d182c4a494dfd77542a214c342787b2a0685a2",
+    "solutionFingerprint": "b53a0873710d268be6a452b3c8951cb1d4a05b7e892033f3c0b8430e9b118726",
+    "sourceFingerprint": "5065a48d9d27eff7463f0f536084c5a8cfcbb1d89116eba18a371e788676fa80",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_9",
+      "rationale": "The supported answer is “The frozen screen”. The freeze interrupted access. Mark it separately from deliberate time.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "52773c625aa450b1213bc230931546ab90e1703f7c660be00af24e88eed6730e",
+      "contentChecksum": "a791a58e8d5d682c651ac26ec19e1294dc31ee7b3c1aa0cff0491328d96514dd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-10-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_10",
+    "status": "approved",
+    "questionFingerprint": "754b73e9fd77323bf77b55eb24105507cafae5a9d10389089fe3aa1d3dae3497",
+    "solutionFingerprint": "d9c980bab6256babe9a81ab02e74a5099accdcbe6562aa44285b0b626d4ab523",
+    "sourceFingerprint": "14aca6d180df5684ade7ea48acaf7548bd3f0eb6eaa21c9ff9605b0ccd473fae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_10",
+      "rationale": "The supported answer is “Five seconds”. Order the three times. The middle value is five.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6714017f1639c3c45e881f2a328f3ad30c406a143389f466d07a4bd0829a7c00",
+      "contentChecksum": "4d46bceb63f412b6bb37145a41d470f73241b698857124df94a126087906902c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-11-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_11",
+    "status": "approved",
+    "questionFingerprint": "7d8bb2ca7cdfb06bb39a7efe89ea01a8f1d8e95f1d90506e49ac11d78b844b09",
+    "solutionFingerprint": "e2cd993b9184887fe263029d81834b38fba04d7b8fae7eeb5727ba59184828ce",
+    "sourceFingerprint": "b1e584d88970857fb2390ab7dcec93f2744450d545f708256cf5d82f24881cb7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_11",
+      "rationale": "The supported answer is “Six seconds”. The range is maximum minus minimum. Nine minus three gives six.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "474bb5759a7bec2868f1f75e48a79fe047b7da1ec29d95a94388a35a74b74954",
+      "contentChecksum": "2e143121901b91592845ee4871e580eec1ee362e8688101ae451f34d8eecddc3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-12-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_12",
+    "status": "approved",
+    "questionFingerprint": "0b49b01544a478fa9ba06be75c745e2c5ec0627339d161f72a57eacc5d68cea5",
+    "solutionFingerprint": "953d134eb07641cd2e5447cd8b9f7829ee79bce0fd11a4b35e3957c8de55c612",
+    "sourceFingerprint": "179be7801e1d9dc8afb7c2ebf0529aa9c1c4a4461b975405b40d0134e7e56859",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_12",
+      "rationale": "The supported answer is “Eight checks”. Two of ten were missed. Eight were completed.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9d60555a599cab8ebdcc34c12f584ccde022d1659105398619898cbd91fbc8ac",
+      "contentChecksum": "948686c2e6f0361a7c7599966bc589d59d360f95e0b2960cacd9f04004a79bb2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-13-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_13",
+    "status": "approved",
+    "questionFingerprint": "35f5b1be7eb2028e67078f638f86ec2604d8bd925a480e5ba17a01e891d478d0",
+    "solutionFingerprint": "bc02d65eaa51a06ee33b53eb629ba2d8ac8aa93e3dbfe0941f8e3b0ce103be34",
+    "sourceFingerprint": "1a93e06e7aecbb82e26f5395a149a5aafdccc81b7de102085a802b6ddf11e1c6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_13",
+      "rationale": "The supported answer is “Moving before your turn”. The other player still has the action. Wait for your turn.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a4565c5f181891884f612d97b5e5503bbf20dc5992d8cd1842fc713da978ef50",
+      "contentChecksum": "443259f94f99e842f5d443dbe37bed48cee11bdb238863e23f43ff18511bf413"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-14-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_14",
+    "status": "approved",
+    "questionFingerprint": "59c627f643a9a9eb57408e83ad043ae7436747609ccb48bafe3e5ce83438676d",
+    "solutionFingerprint": "f3a97581febc1e5d5926a1d30f2b9184decb89b4e976cc6fb93e4ba8a7ae6a94",
+    "sourceFingerprint": "1eb7715f793af6cf5ef45dce20f22ec51a42014a49f479fd0f0ed16d60f15c64",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_14",
+      "rationale": "The supported answer is “Twenty-two seconds”. Deduct only the eight bank seconds used. Twenty-two remain.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "813d07f8c9639089864336537687f92199e51962de014907d350d4b7baf7a1a1",
+      "contentChecksum": "3f0d87ba5460320d517b70ae54ac701437f3c647db0f64ac3cad56f041509bee"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-15-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_15",
+    "status": "approved",
+    "questionFingerprint": "fc804b8a80ebfb80d3016c2d1c0cac92844cd88f6312e9bdf3b43121f680a5e3",
+    "solutionFingerprint": "1217010d367bf3972e4ba647ea6ccb2671271232969d45f2ab9410538fa9fb6b",
+    "sourceFingerprint": "381563cb81c4e74723e827c0ecd9191f86b103f59f3482c3a77a0104244a92ad",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_15",
+      "rationale": "The supported answer is “One and two table sessions”. The workload changed. Group by table count before comparing response times.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "833c52b305bff7938904d215139643316bad23fcb8fcc9444f3e58ead454495a",
+      "contentChecksum": "1445d71cda2ffd9dc172bf5481c36835e0c940485fca9328048712bd90f1e26c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-16-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_16",
+    "status": "approved",
+    "questionFingerprint": "47cc49d51b659bd81b55201bf84ccd996740a00a50287a00657f486b182caf4e",
+    "solutionFingerprint": "f63639144f6a02bc66d010a1ff38f75a86765d21ed94d16760ba4562179891ab",
+    "sourceFingerprint": "ae14a67492e872799aeabc1acf646292334c9a5f97c6451d964e73b841214eb0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_16",
+      "rationale": "The supported answer is “When action reaches you”. The previous decision belongs to someone else. Exclude that interval.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "feca3abcc42455e8b69b53a4372d37d6db07660d76d18faa478d403b78878ac4",
+      "contentChecksum": "188857b913693cc0c5c984527edcdd78a6e1af3ce2d9e386dd80a14d120e068f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-17-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_17",
+    "status": "approved",
+    "questionFingerprint": "401969343ee2af39056568fcd9fd60cb2d53233467caf32203438a9158768e36",
+    "solutionFingerprint": "94481dc60c318f8d72abbe74c1b1e1e3b088c228047b36b6ae0587c4fdf40cae",
+    "sourceFingerprint": "f3748f3e90bcb30ed4a647193c212dbc79bf65793ac6fd41b6f28d33e062ffa5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_17",
+      "rationale": "The supported answer is “Submit the chosen action”. The checks prepare the decision. The test also requires an actual submission.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7c17e10ee6ad6c771a1e0c8b7d8fc07aabb5015043aaaf7de27a66f91a4a6ff2",
+      "contentChecksum": "7197194524250a9704980734aa0bbffb22f46e0286cbd17745346e5d9e2653a5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-18-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_18",
+    "status": "approved",
+    "questionFingerprint": "ea70a800432b3c504a810e694c425bac57f6913effabbb7ca83328e111b674d2",
+    "solutionFingerprint": "5dda0fadcdd009922c2e6ab415570ca79d488d2198fe50d99a46561e53867250",
+    "sourceFingerprint": "53716c10750f6bef1a3db71604bde44762e8a157b6dcd41e117593a1cd081085",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_18",
+      "rationale": "The supported answer is “Completing the price check”. Elapsed time alone does not show what you checked. Track the price step directly.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6de875877e66a270d3281b70ba7ea5f80883c4acb970a67f27c4c3bd8bdc55bc",
+      "contentChecksum": "92ad087ebd501f2b48b539a48512337273ca812b4e0d706cfed33a030f4c0726"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-19-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_19",
+    "status": "approved",
+    "questionFingerprint": "3a4678e69cf8a2f77c09df49db31e30bf8be3ffccf4b7d97ef6e01553a631aec",
+    "solutionFingerprint": "739158aa016c5bce7867cae773a001326d9b2c877ce0ee01628e4e69438a879b",
+    "sourceFingerprint": "c759c3c5b3a78f2e6d7b1e38239125122f8cdc54fc73e6a2d0a80bd3c759129e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_19",
+      "rationale": "The supported answer is “Disconnected before submission”. A known disconnect explains missing access. It does not show a decision.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "900073378073a43a49db3c939e521dc16d7676a694ff18214b928262427027b6",
+      "contentChecksum": "b980da58f147b317e5698b9dd87eeb55ee2aa050e840276f091623d7f1e38595"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-20-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_20",
+    "status": "approved",
+    "questionFingerprint": "c5f5631f3cadc5b0612c00bbdf691b503c6316f6a027f1c2833ed298e006d3d3",
+    "solutionFingerprint": "eaefd484f136701915b5b1f7227fa4d5846dbce0198a67613e8f1eef5e187b5e",
+    "sourceFingerprint": "7f4ae75db4331c88b660f5022941366e948be29b16fb7bca411c3a6fd9f08a97",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_20",
+      "rationale": "The supported answer is “Twelve seconds”. Add three intervals of four seconds. The total is twelve.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "df72b1477a35fbf04452da170eb4d96970a0f85783f9c73d0dbfac633155b849",
+      "contentChecksum": "d9c0d85bd49449f659d05551c38d5ad184e041f14309062e52aca940149096aa"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-21-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_21",
+    "status": "approved",
+    "questionFingerprint": "c4e55a0c2355640c714aa86687b8d99692991acb4af7de89406229c922a96d01",
+    "solutionFingerprint": "dfca117449479cb8c9ca7e554eaee315bfa20d394d8603f89337780c0ea9e383",
+    "sourceFingerprint": "36cc49322eee57acf91748732769053452298bbe4e7a74a5b50335d446a88ef8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_21",
+      "rationale": "The supported answer is “Automatic action enabled”. A preselection can execute without a fresh click. Separate it from manual response time.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "44569b83d0a3931795ea75148e1b7b9ebbe490de39459234b881dbf26ec1ddf2",
+      "contentChecksum": "d9472f0f558a55c80c424f36cc5f9d110d9f08fbb7b09513737f0ec6ac84e602"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-22-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_22",
+    "status": "approved",
+    "questionFingerprint": "c98dc3f5e43759c8ff43fa22044b67e077379084389f3d61a5748d34c74d8feb",
+    "solutionFingerprint": "06d0de0996681f0d85be1b9209a8dc0f8d0cd48b34aa9e615bba8f6606f1fc28",
+    "sourceFingerprint": "e61c0338748e7b464724b98407612fecb0f1c9d6a0ab49affcd0b9070c7d06d7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_22",
+      "rationale": "The supported answer is “Time remaining”. The warning is tied to the clock. It supplies no strategic information.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ce3f5e4fb5a0155c9075234d5a37bb8c0cc64911f245bd84674cf8870734c046",
+      "contentChecksum": "ba20407fc717ec0712b268185fb05fdc629add162ce916d74562c643c007af76"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-23-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_23",
+    "status": "approved",
+    "questionFingerprint": "13d5818690603ae9fe9d7a5595a17b2c5c89a6021d8ca99e3a72f244904ce59f",
+    "solutionFingerprint": "cc2fcd209a0a66d8389bc5a451c8e79adb576094701f9b21fc802a51898d83cb",
+    "sourceFingerprint": "e845b5b5b2883fae647df3507c0e6c4e018e513b3754899b94630420face4655",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_23",
+      "rationale": "The supported answer is “The pause tracks one action type”. The same pause accompanies each bluff in the example. A repeated association may become visible.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6eaa4152a58171e92a324a60fb46bc4c4adc38f7ddc49e202b292188ada365be",
+      "contentChecksum": "989ecda94b9130d11726e85b9bbd9f52d6d51a94b183291f26a8771df653797d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-24-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_24",
+    "status": "approved",
+    "questionFingerprint": "3c0687ad7278862ae9fb9cfa709e6cb8ff94a9915d35d7ea698f33956916caa7",
+    "solutionFingerprint": "63c36772769933ad792f89b52d311624b6e6f102ca9b3e213ff13ae8fb0a41c2",
+    "sourceFingerprint": "5a8cb953b3d5b28cd773eefe91a9f7efce9adc79b8c7cde4e3d5fe05034f2ef3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_24",
+      "rationale": "The supported answer is “Matched drills under the same clock”. Keep the task and timing conditions similar. That reduces competing explanations.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d09d618ec3a968231d3995fb76a771407ab9fff930fcf5d0a8bf0b125ef1acad",
+      "contentChecksum": "8933dc13387510501e33fcf1c5cb0cb22cc92663319503626f7f54df4112cc1f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-25-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_25",
+    "status": "approved",
+    "questionFingerprint": "858d7ba3f7a2228b7b24219eba2fa55fd1d45c94e57cbf22039692e55042af63",
+    "solutionFingerprint": "99acfc1a1fbcb67f0837ec6937785f59ce49c871fc1463190e1f8ee22c026a2f",
+    "sourceFingerprint": "0f8a9df73e0a81b420efae3eef6d71505c81e98e5e2bcec2543e27007feb6dcd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_25",
+      "rationale": "The supported answer is “The total raise”. A partial count can change. Ask for the full amount.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1c5f6212771488ca2e10dd5642f41ba1bce323f45ba15889b0cc7a725c299ae0",
+      "contentChecksum": "6e54c0b4fcec4965e89a4c7e37471368b90b9c143231934e86f90c79a2d733dc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-26-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_26",
+    "status": "approved",
+    "questionFingerprint": "a8a8905c2c512db65651e628d24b916cfcc25b0ca70ca235fd66824b348a6bdb",
+    "solutionFingerprint": "93eaafd905f95ac9f955642fb46223107b332dd53998968485909f6b5b0c64ff",
+    "sourceFingerprint": "9b19d08c4f8e9ffa0e0ccbcdc3ba9fc2fd8c43ffadb59e95a76bf7eef4ac7b76",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_26",
+      "rationale": "The supported answer is “Hand category at decision time”. The proposed comparison needs a category for each time. Record it at the decision.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ffa80738117b860716dcf64d52bc552f6b9117752c62b86ef8db9dfc26e8c8f9",
+      "contentChecksum": "329781133c7b4e10812a9aa401c0ca9290fcd05514996c672534b813d6c02fe8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-27-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_27",
+    "status": "approved",
+    "questionFingerprint": "56c225cb644b064822fc205a6f4bd1025f7adae72006dff68e00d9091bfc1346",
+    "solutionFingerprint": "ce3b3c79e7e32541e80a8159d38fb3e017ae9e30699edfda3bd58ef4c16bad7b",
+    "sourceFingerprint": "f62ba97bfc61df9c075a408dff42f8fd84550d0af84fe14918d903e2f7919730",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_27",
+      "rationale": "The supported answer is “Four of eight”. Exactly five is outside a strict under-five rule. Count the first four.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "26a9aadb11f1794b048c86e760ff7cb36b26c761769a9ed96f8b8d4e1daf247d",
+      "contentChecksum": "894b1a3e19c76b42ed8da36c082eed857bd52639acf1b1d676be41e5db21938b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-28-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_28",
+    "status": "approved",
+    "questionFingerprint": "26288eece6bb067145e24747766c7ff377955419c26292687fe4694613e97e2e",
+    "solutionFingerprint": "2e8cc1408e888a56e563e6617e478be51ed93de727ce35d41c7dbaa0f4959111",
+    "sourceFingerprint": "ed9b2263006f005dc0fde4dd49b43bc6d07616568b277d5bc67b0906819401a1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_28",
+      "rationale": "The supported answer is “Matched decisions after losses”. One side of the comparison is missing. Add the other condition in practice.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2445df0c7b38d84ee8e19502357aa64279075ae25254e79f9d9412822206788e",
+      "contentChecksum": "a08418429bfc3b229c303fa98122cb87e3ac07eca071a9933dc091614522ceb6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-002-29-v1",
+    "gameId": "psy-002",
+    "questionId": "psych_psy-002_29",
+    "status": "approved",
+    "questionFingerprint": "459c7f57c6afd058d6426d63a67e377166648b6d21cdd9b91317938ad5c0857d",
+    "solutionFingerprint": "04896cd206f4501d1cccb1f41a6b815a227965234eb205d79364fa189bc0b2c7",
+    "sourceFingerprint": "205b0e9c672bfe2643d2a49bcb496a42b116cb2340b8481c79b5bb3f50fd3922",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-002_29",
+      "rationale": "The supported answer is “Rehearse in untimed review”. Untimed practice lets you complete the sequence. Timed drills can then test its pace.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "48ac7e0006e031cb6aa2ff6471778635c3028351d21b3e529ec8ef2305d7a403",
+      "contentChecksum": "8f65321e94728ce197a3ee714ee29ad2417545261644e4bceedb079e8ae04351"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-0-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_0",
+    "status": "approved",
+    "questionFingerprint": "9e50213bf13ea4de80bbe0a57aba1741fae0b78e8254a31c18751966f11a9e69",
+    "solutionFingerprint": "07f18e6559ecfb46330f2511953590807ec4fa373931cbca4229df41fb8b4df9",
+    "sourceFingerprint": "629d30e49a7a4397eeb19db5d0d5cd88c4df1a6b4e2e64e71ef8baf130d126a1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_0",
+      "rationale": "The supported answer is “The confirmed wager”. Only the wager gives the price. Silence supplies no amount.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "56c23dc9b4000f5a55369307bac8fcd1c3cbf0d1d29f59b802847b5e4cc41471",
+      "contentChecksum": "80e4d83cbbd19aeafd59d810941cfaddc1425a3690c3d48109a300afb92e485f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-1-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_1",
+    "status": "approved",
+    "questionFingerprint": "6a96ee5e14de349d0fc68412a48613c187bfd3f2c6b553d82962dfd4676b2417",
+    "solutionFingerprint": "64bb6eab6408ac00824c00070e8af8605c3fdc2a8ef2e687361c64448cf110d2",
+    "sourceFingerprint": "0520d92aa5907bfd2346195237066e37fa2ca1ec4be8d5e5494d940a74689840",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_1",
+      "rationale": "The supported answer is “Identify who bet”. Start with the actor. The amount follows in this checklist.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "95d019b3695cc0895ab0882535a24361dec703ace9295fc84f34b682a7d295e7",
+      "contentChecksum": "d6cc1e9cabf104f50ed7445579ef03e6551f8d3f6cc2a34a1eab3df9d09796d8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-2-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_2",
+    "status": "approved",
+    "questionFingerprint": "45e6d666ff695e397317a2ebffd7ef0554fe7dbcb45e32f8647939cb1efc3a9a",
+    "solutionFingerprint": "5ba3b0ec602432cf17f2374510377a4de8435c0ec13d856dcbb538c7d78e9f74",
+    "sourceFingerprint": "95f292e5fca78eac76113deebcb519983a9bdbd31671836a2b4d0046d69aa358",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_2",
+      "rationale": "The supported answer is “Checking the action history”. The stated score rewards verification. Approval is outside the rubric.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4fc303f41a1a3919227902748ca4e6216bd6b372afb9b61e03e849a1dace6f3a",
+      "contentChecksum": "289f439446058745e355effb4672596e1ff80707243f43656d93a80486b138c1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-3-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_3",
+    "status": "approved",
+    "questionFingerprint": "bd09dfcff1d623564fc47e679c66d193014da07c601edc6bbc3179991e3368b2",
+    "solutionFingerprint": "a09855249604ab31b84d935f6087a3f79d08a249fd9f2bef293aa236d83f733a",
+    "sourceFingerprint": "5404066d05bec0e04f9d9b238f4e20b28c437ce834bb4f13d3c6c896eb2962fb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_3",
+      "rationale": "The supported answer is “One miss”. A completed check broke the streak. Only the latest miss remains.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4c9ebe8fe43985644c7b70fb0ddf57ff9a199d4f2962bf313db5b5b3d92c27d3",
+      "contentChecksum": "1d42cd2af67101e3a74e0a5440c94042a28d99d909a12b7350355d582be7ba6e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-4-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_4",
+    "status": "approved",
+    "questionFingerprint": "37b77dc82d5b0cc8cca14c0a9dab08b9b4312c0140bfc62f4a82586704f732c9",
+    "solutionFingerprint": "477a35811ad7d9925d17c3cde7179253483ec7c6d90c45b4a220511f498d67ee",
+    "sourceFingerprint": "26d89b07acf756abf6f8d16996bcd061c43c65478e5d8b6cc6a92f84947a4fa5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_4",
+      "rationale": "The supported answer is “Request the dealer's count”. Two estimates conflict. Ask the dealer to confirm the wager.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b281f44a506d3447625bf822e34666ee5c1a0305944bd5d321f3869533da534f",
+      "contentChecksum": "bf1eae4c7928967ec5f048af65f7c34bf4f9171f2ac1dcf588158837a286bc7f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-5-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_5",
+    "status": "approved",
+    "questionFingerprint": "ac6c21563ffba52f250b79eeaeb209ff222aed79f2f40f6fcd37f5a19d38e462",
+    "solutionFingerprint": "00de73a47619394d37f01a2f1d5688434b63740a9b962a2ced6b6fb153e277db",
+    "sourceFingerprint": "fd8c89792f1f779ff7722777c40b0114f5dc5f3006783e4befc8c8f64d3c49fc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_5",
+      "rationale": "The supported answer is “Tight shoulders”. Muscle tension is something you noticed. The other statements are predictions or interpretations.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "164d6b96b992129975ab0fa5e2e3b7b6dd01078b213080f628230bc32660aac1",
+      "contentChecksum": "4267b0a04a12fdedf5b1b82104e30b673a6b0d500cd202013859d14a748bc2bb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-6-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_6",
+    "status": "approved",
+    "questionFingerprint": "7d69685ed581db4ae2c498ec19ab0abba0cff07d1f0be4e4526880bcb9c4906d",
+    "solutionFingerprint": "cab8f44c1f9b958f42d30d0002fe6673b902a1ecf64c3ac30983f145eef722d1",
+    "sourceFingerprint": "884a4374293926e018768be485d52ec2f81c2b4305f1c8749418247cb14cf672",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_6",
+      "rationale": "The supported answer is “Eight seconds”. The four seconds are inside the limit. Twelve minus four gives eight.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "736c3a0e049d296d42da2d828807449b2be3824dc2044744293b75ab14f07b3d",
+      "contentChecksum": "ce1d040718fb07d88196024fc6b65ede47f84bfce3dde1b779c8be69eb7256e7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-7-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_7",
+    "status": "approved",
+    "questionFingerprint": "202e3888fa699d978e693dc111c1691d6d9846508ec64fb554f1067073930d5c",
+    "solutionFingerprint": "e04bcba2c3bcbc579234b79070d99fc71f3c701335c8373046e7173d52cf540c",
+    "sourceFingerprint": "22f115098e9bc6a6b1eda5b4ac96022ffa98e26436537d128b99ad16ee149e42",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_7",
+      "rationale": "The supported answer is “The payout structure”. Cash chip values alone do not describe prize payments. The payout structure is required.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a435f8407a5958a8e023561f2225e034bdd5e4cb8d9da2d23171e0053b1efc50",
+      "contentChecksum": "7f1dd664b7ad7738aed9182bb687414184c7d8e904ddb7494a33e3b7daad0e9d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-8-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_8",
+    "status": "approved",
+    "questionFingerprint": "880b23f0384710445f574c71002203a51654462d394dd29c593d77ede66560d6",
+    "solutionFingerprint": "0954f7f68191334c2d6b9e2c75a1f2897388216cf0e9a16c12862580feba72b0",
+    "sourceFingerprint": "66d70f805383d10ffe3c2a0b5da498c8a8d79f960f2739523a8865540f48a751",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_8",
+      "rationale": "The supported answer is “End play at nine”. The cutoff was set by time. A loss does not extend it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4f79868b354e44a053ee2864f627c1554276f61aea8829ed79f9d701b6016e3e",
+      "contentChecksum": "6ca0488894fd27dffd138dec39e6a2f8169d642be4cadfd7021de1d6c8ec299c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-9-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_9",
+    "status": "approved",
+    "questionFingerprint": "490305d5d764988ad0b774d1ab073d70d125acee555cb9fe782c8d9e1933ca6f",
+    "solutionFingerprint": "5738407fda91fd4758992c7c98ab7bfe58f4495c49a750a40b9debceb929d43e",
+    "sourceFingerprint": "f254b56d0832f188ebc33bf6ef31e832e324140c4192466f09b1587cf2444522",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_9",
+      "rationale": "The supported answer is “I face a river raise”. A raise is a recorded event. The rest predict a result or a reaction.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3835eb5b86116edd46adb2b87bb1256cf12c8c460f9bf2e6b0b14b9ed114aec7",
+      "contentChecksum": "29b5b5fb3d2e3f6d799155bc727e7efed66af7461eb5b1a73b3cc0e6aff72d7f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-10-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_10",
+    "status": "approved",
+    "questionFingerprint": "709843bb7671da63e61aaa28f1126ec24260d05487dc190821bc2064e21c0cb1",
+    "solutionFingerprint": "cd8a624137ac1458b5f2ff33d15f90e6063b13ff76acc005bcbba22c5a696103",
+    "sourceFingerprint": "36479533511e0f535281507d66164f0fd4f54e34a55648913a40df8090f1f340",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_10",
+      "rationale": "The supported answer is “The button's last action”. The missing fact concerns who remains. The action log can settle it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2470c6c046c147f6e68df85a47007fd8ee37ca477eb35424724256eb5f7d6b20",
+      "contentChecksum": "0cd358065157071fd0ed3085b5572fe9cea92f7533aa91287eec5f00cf4a76c4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-11-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_11",
+    "status": "approved",
+    "questionFingerprint": "65cf1e5bfc0688971c5a17199ef1d26586ef0d7d60a74e834343b2478de47406",
+    "solutionFingerprint": "bf7024de4700362f835c081febfa99f197efd68b2934143801cfdc10661fa5de",
+    "sourceFingerprint": "152656326f2338acbebc43291218730aec1dbc8813ec276b61418dc55f7e4640",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_11",
+      "rationale": "The supported answer is “Same free drills with and without a timer”. A matched practice set changes the timer alone. The other designs add differences.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "68a41da85cb31238b3a3be55bbcfed0ec078b9337cc5d9c80656ee0b081476f4",
+      "contentChecksum": "21bcb00585252051eaea804ff34c4435b81070319846a83282550b115293f53e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-12-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_12",
+    "status": "approved",
+    "questionFingerprint": "a67488489a5b84e9dfe795f1bf489f573a748be3cbcb164a0e15bf0978d9efe1",
+    "solutionFingerprint": "7ceec83dd3788d59cc4f0d48c4d44483f60c450b46c754f6615f984079e99d6c",
+    "sourceFingerprint": "e5c3511bf1b1842791854c9eacfe93229115ef6c5e6bd96d5f7c3331905d8fad",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_12",
+      "rationale": "The supported answer is “Three points”. Each completed step earns one point. Three steps earn three.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3bb05ff5ecfb6d75fb5b7475a529ab89e999c4f241c44afc13659911d5314354",
+      "contentChecksum": "575f662edda1a805b9c63d427d4123f546e1d53d413f9e6cc3d362af393825f1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-13-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_13",
+    "status": "approved",
+    "questionFingerprint": "3b9c0544397ab65e3b127976a9748ebf7a4fa11d305cdb168792c1052aaf746a",
+    "solutionFingerprint": "aae9a80073868dd2bb9d7426a0e05276c4b03e529973a947ccb72e5c3aef75c8",
+    "sourceFingerprint": "1d5a541c15898a83c0c6d5a3b27cf7910d959390b4bea4d94ef69882748ff7d0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_13",
+      "rationale": "The supported answer is “At the interrupted amount check”. The interrupted check is unfinished. Verify it before relying on the amount.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c0042887576476fb3f65a6da05688a975355f580aea1f7b833f46d01c176515b",
+      "contentChecksum": "1d3660a0784ff5422910d98b941baaa7753538392826b69b272f47d028a7d63c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-14-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_14",
+    "status": "approved",
+    "questionFingerprint": "212c4b0aa5e3dedcca536ba4726109df94791f05f4c34db49e49248f5eae1dfc",
+    "solutionFingerprint": "979aa98894e6c75b3c3a23361f8faa4c541188fa8cce9f65a736edb8802f0f08",
+    "sourceFingerprint": "1e83b407ea4d7ddcb6e5101ad3119e86997af80d13d3196e6a97a3815fb69ee2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_14",
+      "rationale": "The supported answer is “Read the selected action back”. Reading the button tests the intended selection. A prediction cannot verify the control.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9196d14786f273f48a1fb788877e4aa414242bc19af93105f97a58df31d52172",
+      "contentChecksum": "66dc5448ddbde8827ff60f1453d9a2dd8d92761c35d8daa1b92c817b780c63a5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-15-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_15",
+    "status": "approved",
+    "questionFingerprint": "3b09535af0a1c035c0faf6527459ee3dd86f7a7d0b83b4eafe3c9644c1c32cd1",
+    "solutionFingerprint": "fb5b259b55680fa09bf74168a7cb960918a08a6a7ba9cbc0329b3c9ff6ea22a6",
+    "sourceFingerprint": "4d6936d17b274588d9346a227f02e50e2af4c6a1e6ddabdb96754d4d19953b7c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_15",
+      "rationale": "The supported answer is “Pause the drill”. The pause stops the timer. Muting a sound leaves the countdown running.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "128b9b089e0a3b7736a1e52efccb663a8d1b3dab39839d7477e61dd424f9e0d7",
+      "contentChecksum": "a53d15dcded2ccccebb03e8fe27e3efd47cf561fbe23c9f6d9a9a9a74195ad83"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-16-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_16",
+    "status": "approved",
+    "questionFingerprint": "a8009ffd4cacdee2c5e2c08e68d42a8eb0ffc7ea43af47464d9cdf9f927587b2",
+    "solutionFingerprint": "907b660a2a81be0b9d980f2cb57750fcde2d7ae7ed798a23701ce74a1d083e2b",
+    "sourceFingerprint": "ded4e554b0405d8b92ba4521f881721569984fc9d913aa1df6411071e2950dc8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_16",
+      "rationale": "The supported answer is “Actions recalled accurately”. Recall requires comparison with the event log. Results measure a different outcome.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ca67ac6b8daa02943b5f17b9072511b1338897917d96b48b7f0a6e2fc553e10e",
+      "contentChecksum": "cd1c3eafea972486e9039dab047bca307195d771690ff37085d81e91b09267d3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-17-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_17",
+    "status": "approved",
+    "questionFingerprint": "fa95a38c23b00d53386e293fc121a2691b0b0ee240bda54b771b980c2ef5eea9",
+    "solutionFingerprint": "1866e7d50f2aea3a93d9f47bce8e3c62d80b7a19d90e3757c4094c3407a962bb",
+    "sourceFingerprint": "0ae7e498020cd484341a58d3621133909a0815df5d2c73f5ee8fa0c9140d75c7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_17",
+      "rationale": "The supported answer is “15 chips”. The outstanding bet is 15. The existing pot is separate.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "feaaa393cad2581361d141c7425fcaef270085da0712c1f6879b905e0147f3f7",
+      "contentChecksum": "ac0c35d898de81eda44260b34781f029ef36ae2239bec134a8821e947633e90d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-18-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_18",
+    "status": "approved",
+    "questionFingerprint": "b35ba6f2c5c35d0ae1689f2f11dd22424e636e8067c318e96f986b553d728161",
+    "solutionFingerprint": "432c32739e6bf00fffa311dfe4729ea170bc0a7a2c118a5d7b0ff8184de6efc8",
+    "sourceFingerprint": "e161798d4e2a11e09d407b754892510f6965371b3fc90a42cbae8502537beb25",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_18",
+      "rationale": "The supported answer is “Decline to discuss the hand”. Declining keeps the information private. Even a partial answer can reveal it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2d5061b23d385fd6503a61f3c35a450e6209641cdcafa446ae9ba2f5f30b1173",
+      "contentChecksum": "346178db3956adc7efaae6e04da9a0343a0b3fea452c842fdeff94635b387493"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-19-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_19",
+    "status": "approved",
+    "questionFingerprint": "64f70dd9776f70ddfb161c0f51d0793bf9d3baaee37859b4c76f6fbf915454bf",
+    "solutionFingerprint": "f7bfbefb4ec20c31995642e50709703fa1c2f9325fa479cf3986f016d27d176d",
+    "sourceFingerprint": "1bcb54f8506b2879b5c56f568aa3d4d6c0e607393daab72388b761cbbdd1a72f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_19",
+      "rationale": "The supported answer is “The accepted action in history”. An attempted tap does not prove acceptance. Check the recorded event.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "67688ec9d95074bceac1904f6cfbda5f199b63382bac4f4bba84d5359797d93f",
+      "contentChecksum": "5250e68b8b8f5dcb19f4407a3103ac0b9d4fdcb20fd11c527014890365aeaf17"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-20-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_20",
+    "status": "approved",
+    "questionFingerprint": "e7422c97b376038bc57d6742676d321698dd3e4c4fcef40dca093fb25cc34fd7",
+    "solutionFingerprint": "049c814c4a36336dd54a2b7e44a36134eab13d337e57484bd7837e697814a7c8",
+    "sourceFingerprint": "1974466ea0abf9e6e02c408db7faaf808967e4b4e2517546d2e22d2a252cbe2c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_20",
+      "rationale": "The supported answer is “Three steps”. Subtract the two omissions from five. Three steps remain.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a11a36bf6a24427c676fa173f2a5bb13053647f1998a9a6c752017550480b70c",
+      "contentChecksum": "aba6992794702569b57740d464198f2cc6a207b0993f27f4f72f879d63e18320"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-21-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_21",
+    "status": "approved",
+    "questionFingerprint": "b7d2725e4ba67a0dcd94c1bef4bd5e7e43dcb7b1c875c8d13b943458c7279f2c",
+    "solutionFingerprint": "0421ec9bd231127bcb001d104540aaf839b01a7ca7ecb973576c0fb2cf6f3c9e",
+    "sourceFingerprint": "d2130169e5c16f0b9a140376b1d4dce7316a9a1d58767833667645f70ac9bd9b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_21",
+      "rationale": "The supported answer is “The calm set”. Two of four is half. Two of eight is one quarter.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "323ed8a040b59008c4c069350d92b58984bd9c714b16df21cb5757afa89c9b73",
+      "contentChecksum": "74a83c15e3b31743fa45e2943c0f11a733ce0861ef5f270c2c4d74bc9e5fad77"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-22-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_22",
+    "status": "approved",
+    "questionFingerprint": "1538e7be8074d1e4a632c1d8ed8e808ca90a820b14236cb679b58bd584e1f3e4",
+    "solutionFingerprint": "2209966afd17545f207c0add66ea1bfd6728c3d1e33eacbcc8565bd857ecaaa2",
+    "sourceFingerprint": "54a149c00b184399eab474a2ebe9627add9c83949d79cb11e7ef11f7432ddf08",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_22",
+      "rationale": "The supported answer is “Take the planned break”. The second lapse meets the condition. Pot results do not enter the rule.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "19b8e0ae9f0f7948be0089a49e9d14fc28db3ec0374f1e721d2b4ead4e6659f6",
+      "contentChecksum": "a9be59690e6e94a3505faa662e9f68f36bd8d7b09388d20e12727b08194c1a0d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-23-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_23",
+    "status": "approved",
+    "questionFingerprint": "f5671b2aac04d454489979674a6cd355228ae7d309b5292dcb9951f8efc31dd0",
+    "solutionFingerprint": "1fe046b0ac6c1f2a7bef903f233ca563d8c4eb7c1c3301fdceae49231cc677a5",
+    "sourceFingerprint": "1b16b71c08837152dfb0e6e2653af51849eed5ad528c00229e29571c0810781e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_23",
+      "rationale": "The supported answer is “The updated total to call”. The announced raise may change the price. Check the current total.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f79afc7ad031c0b2d60a9a0ec34535a220f398293696a63c5629ead71ee266a0",
+      "contentChecksum": "7c948eac509c1186c723f9cb62d1de4aba1d8854bdce46a859a827aa538482c7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-24-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_24",
+    "status": "approved",
+    "questionFingerprint": "5551099d88a58e2a85e876b0a9c366c241242cddfc3e224dde53b7a13cb54965",
+    "solutionFingerprint": "814845e5007610f1f789f83f807a90143ea94d0d746049057131f118111ebd01",
+    "sourceFingerprint": "9589e2c5c7c04b68b4e7abcc3edde29df22fe77a140e55f657dc07aaba7b5d35",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_24",
+      "rationale": "The supported answer is “Your count was accurate here”. The counts agree for this hand. One match does not establish a cause or future accuracy.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7c89390ecdb8a18f8d03be1a3962d7499585e466909ad3133d180eef562fc51e",
+      "contentChecksum": "f0348a0085a40e53179f3705d54cdf8a80131f3ab3b10e6d6785a196ad80769b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-25-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_25",
+    "status": "approved",
+    "questionFingerprint": "6cc2740370e26afa6d3b08ed34af45a500dfbde9bf9b5b1908736b1bfbbe643f",
+    "solutionFingerprint": "0894f7692aac8bbe7130a4220de23e6ae409c6871cd7cae4f085cc6e209a95de",
+    "sourceFingerprint": "c6f6003a672e48c472b7eae3d2f03c4e5ebf6138935829bb23230535367cfd41",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_25",
+      "rationale": "The supported answer is “When rushed, read back the bet”. The cue is feeling rushed. Reading back the bet is an observable response.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "15061809909082c147f69db78335f564cd18138fff466dfdac23009b51fca1ce",
+      "contentChecksum": "fb586aa880ed9707509a1ab8896efeec752138167c0def495439d00fc703e800"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-26-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_26",
+    "status": "approved",
+    "questionFingerprint": "0a29fea44e2581d73a34469bcb88aa1b757845a5fdbb807337762bf17e7c1d0d",
+    "solutionFingerprint": "6ed2808331d82c7f59d5383e29249819948295a826ffcc5deb9dc6c1bb3f5ff7",
+    "sourceFingerprint": "00d525712410c630619bcbbd31d295efad58caa502dcbd22fe8cd5c2aa887713",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_26",
+      "rationale": "The supported answer is “After eight minutes”. The debrief uses part of the block. Eight minutes remain for rehearsal.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7edc446f4064624682631cbf9f4f7984a0f6912f06a4dc55709adf4eb80e4e77",
+      "contentChecksum": "acf820bb767e5e3f98cbe1fdba4ea86feb7becc62c1af14ba27be8887c4d127d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-27-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_27",
+    "status": "approved",
+    "questionFingerprint": "d46de23a50b94abcdcc55a91c0b13d1731b4211d82023798fd52c2a6fbca1915",
+    "solutionFingerprint": "a6d64f5a7b110b8098362d4b7bb0ee895672dc518266a46453d9980c628588bd",
+    "sourceFingerprint": "3b22d0c9dc55f8e13a0ebb6d02501c57c031a05d9e73275cefc7a3773a468ee7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_27",
+      "rationale": "The supported answer is “Hide the chat panel”. The remaining distraction is visual text. Hide that panel while retaining hand information.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8b1548ddd99f5ca8d931f56c1d6aee766edee3efdf402e2e817ff4bc2a7bed25",
+      "contentChecksum": "9769b5a8855a42a8663df65fa3b528d27cf52ca519c5af57c6c0f1363120184a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-28-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_28",
+    "status": "approved",
+    "questionFingerprint": "354def72a5e8518bab39f709a26368690005fcc700b6cf4372ac5f06b8ab0ada",
+    "solutionFingerprint": "7f553d696d00e83687a977c3319f40e68b9b794902b6e7afad95bd7983c6be5b",
+    "sourceFingerprint": "ac72acccc3542cb83dcc15c4b0c579b913f40c46c18600912c33b161792b1e65",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_28",
+      "rationale": "The supported answer is “I reopened the log and verified the raise”. Reopening the log recovered the missing information. Feelings and results do not establish a correction.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "64a5d06eabffeea6a9940116f4ba8cc11caff7495d20e83786d35f499358c258",
+      "contentChecksum": "895d3ccae8976941fd3ad96f2a4b5bf0b08e1768d0596a696613bcb682aea5dd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-004-29-v1",
+    "gameId": "psy-004",
+    "questionId": "psych_psy-004_29",
+    "status": "approved",
+    "questionFingerprint": "38510ac630f2c467210b7670e479de8e849c11980874ea8e955f3c6cffb6274a",
+    "solutionFingerprint": "f51479c10b893fc0f20b5c728aa0151cd4d53fa9bce41ca490c1b5cb7317feec",
+    "sourceFingerprint": "78b97a82b03332529ba9819761c7cd7301438f991da0dcebf1383f123cf72839",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-004_29",
+      "rationale": "The supported answer is “Errors per decision”. A rate uses the number of opportunities. Raw totals ignore how many decisions occurred.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ec134f57e2e24a635fb913b989d2ad8c036aefb54dfff10d50f9e8bb6061fdc7",
+      "contentChecksum": "ddb58429ed9bafbbc11738e790a07e032e8cd1d23b90e9db423a678c2e6d5144"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-0-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_0",
+    "status": "approved",
+    "questionFingerprint": "891637d7ca8608943d7d49750e982bcfe2c06127b8fc92ef50a7b30d80172499",
+    "solutionFingerprint": "4da8074dc65d26a4e1222cd232b084acd5873519f8cb66742707f375a509af90",
+    "sourceFingerprint": "6afa174a5b418aba1a2f1eee3b5e2d4387ebf76d3c0e3b2e80e1079349e7253f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_0",
+      "rationale": "The supported answer is “The current price”. Position is known. The price remains unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d959cacf427da67fb20fc74b7aed6ee1ccadd29b9919a03cdd72c062f08a39c4",
+      "contentChecksum": "a8d1f086c751b3ce82b6311fb98d4e5e276ba4f8e5e97b1e1280ef1afb1d1cd9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-1-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_1",
+    "status": "approved",
+    "questionFingerprint": "ba685c9494e78a11d3f728603470387ccb43e289fc4e93c6828e69a9956b021c",
+    "solutionFingerprint": "23e1a44ba5ac3568a3a4e29769c953bf5c3657bc871c91dc2b5f938ab32dded0",
+    "sourceFingerprint": "266a724f0613713b72c558e16a6ef3d2e0b7b31162b53429a1d7102353f493b2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_1",
+      "rationale": "The supported answer is “Nothing about its odds”. Independent shuffles do not track your folds. The next deal has the same distribution.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "611c71fa015c67ffc86fb634c13c720af08d907510d7666a4b6234ba6eb00d9d",
+      "contentChecksum": "19a10be9e63816210f69909629e4cc84ad2deb5fd5f17b4a612235a6f4aee22b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-2-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_2",
+    "status": "approved",
+    "questionFingerprint": "461cfc9f6cec078ecceb48b5e583c7c80fa4f7ef95dfbb6c526a9b6db47e718e",
+    "solutionFingerprint": "97d44944cdb23f65c2338b6a26ade7b188cbd56cb1d25ad47da3ac45f5612b9d",
+    "sourceFingerprint": "36a0c1904ba9b499bca216bb7ca89368fb058f671db4d9f78d56f367e4f8ae04",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_2",
+      "rationale": "The supported answer is “The pot is already open”. A raise changes the spot. The unopened chart no longer describes it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "932bfce6506bfe7cabd70546c57ca46850863941f1cce8148b86ca1125bcd76b",
+      "contentChecksum": "ea6314e163292b47088c85153b2e0a3cbbadabad3f58ab8ddee3ad5ab3a9dc4a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-3-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_3",
+    "status": "approved",
+    "questionFingerprint": "f8df4c3f309f50bf167e45bcf9c032f0948c66176e709c2467d7afcbc5e5df72",
+    "solutionFingerprint": "9bf2d1d832ef8439e8338bacf26f373b69d2960e8a9fafd46c2e647d0e59081e",
+    "sourceFingerprint": "39dbc702e8a63b6e1fd7b4f46d67a59013c17247566ba17e49251f69299df63d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_3",
+      "rationale": "The supported answer is “Two minutes”. Waiting and review both count. Eighteen of twenty minutes have passed.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2d993b85d506d277501d65774092fd08280cf88fc6bc8cef0ee542e2fc544003",
+      "contentChecksum": "a3989705c860870246bb5fee1601f49e17fb7f302ee0bb9f1c7b7e4e87fb75b6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-4-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_4",
+    "status": "approved",
+    "questionFingerprint": "82efdad32660f200a44f377315ac968a94e3313c966b336e1c48cb54dbb58280",
+    "solutionFingerprint": "c81b644fb4429f19463b255136e4943b24296be74f214bbb72a37e3238ebf799",
+    "sourceFingerprint": "af672932740f946a81cce93d16436879ea4ed30011579cfe2ed693a7042ccfa8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_4",
+      "rationale": "The supported answer is “Proving you will get involved”. The challenge asks you to prove something. It supplies no hand information.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2334c64aec13c5d1d743f0c350c7919c0ca6bdedd2c4a2dfe9ec4335b79dedff",
+      "contentChecksum": "973415a2ccf4d4729292c39d7239b31f255feb0c7d59df20f9fbf2862899daf0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-5-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_5",
+    "status": "approved",
+    "questionFingerprint": "7c3a0ec1b8e5dfa3f0a6e2404ae996aeaf49c8b7a462671ede6ad4eff8e163ba",
+    "solutionFingerprint": "556836dd80b2f9f183e65ea4dc3c02a927c979f1e036246bd4ff75e9a79b4212",
+    "sourceFingerprint": "e143e7f8e47628207e9289089450dd41ec3f334b20e5c86a221587aaa92b19e1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_5",
+      "rationale": "The supported answer is “I felt restless after six folds”. The feeling and count are reported directly. The other claims need more evidence.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "52218890808ba7427a99fe7bd42a21ae63c2ca86e24420e1cad7f3c0807c9eb5",
+      "contentChecksum": "7363960c6f4fd9a645d24ee32a3c25c3fdc9eeb0e3ecaa0d489ce400f693c77b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-6-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_6",
+    "status": "approved",
+    "questionFingerprint": "396d1048c369467fa4263addeaec2501f61e007bac05c37d62c0004b1efac8a7",
+    "solutionFingerprint": "a46dd18f823c55b47757fe118aac27637421af5969afd053863e9ab8adbe9270",
+    "sourceFingerprint": "17a7ec823782c008d7728a9a6ec7ce9bb3095478fc7f741b9b52c91e1dc374d0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_6",
+      "rationale": "The supported answer is “An unopened pot”. A limp is a voluntary entry. This example does not begin with an unopened pot.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "78e5beadd28bf6ed7bfd6719360cfe6db1f4e37208d9e442da1db7d6a2d8b39f",
+      "contentChecksum": "8a5ac2c74aed000e790b8c5fe6f2584129c08ef5984c06323d86fc758f97da3f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-7-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_7",
+    "status": "approved",
+    "questionFingerprint": "eb22e7d1e4dc53c0a5722ddb19ebf2c7d880fba78b1f2efe9181f0c34705cc8a",
+    "solutionFingerprint": "820a3a48e2fce44154453ef3b1adbc238d695944d590e4b091108458607aae38",
+    "sourceFingerprint": "a9631580066a0664026df4e6462942b42520f492d7dd4289ca08b1fee246a602",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_7",
+      "rationale": "The supported answer is “End the session”. The urge itself is the stated trigger. Switching games does not stop play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b3fb430e421d6061650535e6df7b4b84af9233462a2116feffed8d8fcab6475d",
+      "contentChecksum": "8e963920571e32d1761e73d8a9cef936ba281a282a2e153b9297b9c6c3905984"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-8-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_8",
+    "status": "approved",
+    "questionFingerprint": "5010c54c17ece6e2bf2f1281a5fe5e74b98bb90b49aff66cb5506857a7f46499",
+    "solutionFingerprint": "1b56b2a229a55b5212793438fd32d1703622c52eac037001c5d7911c8e4b18d0",
+    "sourceFingerprint": "fd37e196ffb88ea2dc2cdbf076e61cfabf3942e039be5ff93dea017cc0f8e2f6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_8",
+      "rationale": "The supported answer is “One quarter”. Three divided by twelve equals one quarter. This is a description of this sample.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4f4f41dd30ed1eb3aa7e7586e3f99483173017aafe13fedd7c074e6460cc23f5",
+      "contentChecksum": "e4290174835d7b423b1c512bf31de4456758683e0acd8f558c49954c66966b29"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-9-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_9",
+    "status": "approved",
+    "questionFingerprint": "9ab78b3b266a7cee02cb923717e77f087846be30ac7d3e2ad653bcc7f74b2c25",
+    "solutionFingerprint": "58e662d8285931cca30b8a2d7da5caeb81e9f8c923d3bbde75bc6005b3fa7cc0",
+    "sourceFingerprint": "300e3cfeb740081bef8227e3b9ba5e47eed5484e7a3a7a30397f3a301b99a79f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_9",
+      "rationale": "The supported answer is “Planned and actual actions”. A plan deviation is visible in the action comparison. Record the reason separately.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5465323a703d67fecb3213ecbbf4b99f3eeaab5ff258e08564c3864fd5a3496a",
+      "contentChecksum": "27bf7a5ef28cf91244cf852657c5a4c4549e54d4347b51066989c2abf869cb55"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-10-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_10",
+    "status": "approved",
+    "questionFingerprint": "9a3a6b1f6a105619d91492e13f617e23f3b65108a9f3d02192a749b68d81a3d0",
+    "solutionFingerprint": "8e352a3653444f81249aee3464446706a98bfaad1192abfd8421dbf41b686ce5",
+    "sourceFingerprint": "70ff25d2cc1fc7a850a5bc5d3594528cc56fd20e86d65a46fc315a082a4423be",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_10",
+      "rationale": "The supported answer is “The range check”. The skipped step was checking the range. A long wait supplies no substitute for it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ffb0d1e7e3d36fdc10245e5eb0bd5d68677d2e46d8ff2521ccc139fcf4237f9d",
+      "contentChecksum": "1b8d38e5f418f9e56c164c8d14f03e9c4145a85f9badef81becf79ef4d90a4fd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-11-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_11",
+    "status": "approved",
+    "questionFingerprint": "be0d66ba87e79457ab90144ab229621335f0cfa9b7dd6400d88c2ab69b25232f",
+    "solutionFingerprint": "77fd75a858fd77446b67456d1b904814d596fe5235c3a58276fdce20dfabe407",
+    "sourceFingerprint": "d132f34723222ad723da77af295fe62d3da8c195ec53119ecf0b2aa0e5420e95",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_11",
+      "rationale": "The supported answer is “The third player”. Folds put no voluntary chips in. The third player chose to call.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5ae088efd4f86994b1461c966c255f14e62282167daaef110d99e44c6e0ad59c",
+      "contentChecksum": "62297a7fbf43ffc9574199c50384e28a0964d36a571d78af313beba1cfa4cceb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-12-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_12",
+    "status": "approved",
+    "questionFingerprint": "ef6e0828cf4ff0aa6b1f85baae170bfb17dae7c3d617e114fb3dc1780c7ad308",
+    "solutionFingerprint": "a019bd92bea488480dbeab804526bac4d95a1460cfa8c158a8fbb1aab603a289",
+    "sourceFingerprint": "639419c4e4db59cca793443b2ee7c40378a5841ba6ed9fcf1ee2126923f49ee2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_12",
+      "rationale": "The supported answer is “Two hands”. The call interrupted the earlier sequence. The final two folds form the current streak.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "74a507aa49b29eac40cc7c438f33315569e9db5619bc60e4bf302ef793c2cfef",
+      "contentChecksum": "ff29ac2ab26b671ab278c13009e32a9075c7def261b3d28eedb9656e42492ab7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-13-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_13",
+    "status": "approved",
+    "questionFingerprint": "85d3cd904ed06d8da9400bd0d65dbbd918715be8a88aca5a7cd2ac56820643c8",
+    "solutionFingerprint": "0811d1535045cd56d75c22c15f07eadabab6f30599fb4151298b6ae2d681a4aa",
+    "sourceFingerprint": "020f34c3ef6b746a516a615b4c390c50311f7f98b8b35370d2315179cc7ca480",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_13",
+      "rationale": "The supported answer is “The two-minute exercise”. Only the shorter exercise fits. It leaves one minute.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c845272b40ab566c266ff2729ab254106aa4683c874fcc7fb253990c4aa7d51d",
+      "contentChecksum": "db43969a4354d3b25378a92d93610ff0003615f80b17869e083829fde7917ab9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-14-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_14",
+    "status": "approved",
+    "questionFingerprint": "238313d30da4925a69327e749de830edf10b1b0229fcaaf9cf46e7c16823a862",
+    "solutionFingerprint": "4a123205fd889d75e90ab10699c3cb08efcd00e918a41df653c70791dfe4d2ca",
+    "sourceFingerprint": "312373b91cdaa529784b83922f055d000488fa54293b4a7c331be26d742d5514",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_14",
+      "rationale": "The supported answer is “Review a saved hand offline”. A saved hand provides a decision to study. It creates no new live exposure.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9f116c54bfc4476656dfd41c09a462fc1b9be5b4b46c58e0b525f70f21562645",
+      "contentChecksum": "1c617d27eee52d1f67f2fb34551421fdc4950735e253cb693dab69937a018a94"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-15-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_15",
+    "status": "approved",
+    "questionFingerprint": "222d047c2baacca75a5f48161eebb3e832514bea4e220e536a34fc63cf0d8a63",
+    "solutionFingerprint": "bf57a3359c89c3718471466fcb79e4d72be4598db723164d95ffc51de0a8a5a5",
+    "sourceFingerprint": "b8b517bddcd3b55fd3658cec4e3f69e4c9534187841093d94267d4a3d4395dae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_15",
+      "rationale": "The supported answer is “Entries per hand dealt”. Hands dealt measure opportunities to enter. Equal clock time need not mean equal exposure.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0959adfc04218f53b2f21c607a7d9becabecfd1d8e374c9155cc452c837b2163",
+      "contentChecksum": "54e36a96814fe648e7e5891a4d5b5b2d6f4346f3b8e13a0182d908806514a516"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-16-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_16",
+    "status": "approved",
+    "questionFingerprint": "b53a57536f9a1a3a2576c18a265924ac4b3d91a925ac7cfa76aa8b327b7839ca",
+    "solutionFingerprint": "a3cde4a2355d1e8e996c446d958342ca7b86add9c007a084839a750a4ea88215",
+    "sourceFingerprint": "8e65e7b4eafc540340482ae62dffaf9e6e1f69d0325467c428cb2a35e08fbdd5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_16",
+      "rationale": "The supported answer is “I called just to break the wait”. Only the call made to end the wait states boredom as its reason. Speed alone would not show that.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0e939e88197b356d89067d05be7fe570bb6fd5b4f34568853f31bfe07bcb3eab",
+      "contentChecksum": "b7da298d5ad47a8c84b594b048bc5e25cf6152063d6587baacd635d0d0995df7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-17-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_17",
+    "status": "approved",
+    "questionFingerprint": "733d29c105a6e1efba6854feb4ded56d7ddb676443cabc5ae2f88f560bafb5ed",
+    "solutionFingerprint": "e4a0df6d6919ee88ffd11c4a7a4fde1bd35cee47d4897fb8ef13c381043dee7a",
+    "sourceFingerprint": "63d8bb7eb80da7d130d6d419447b05ffbea50e78fda8b407a010892add8d19de",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_17",
+      "rationale": "The supported answer is “The opener's position”. The two openers occupy different positions. That is the known mismatch to resolve.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "80c120e2b04520e3b836dbe6c21483db74bd37724f5ec81e283e770555c0640c",
+      "contentChecksum": "00ff82178e5bf501833333c8c174cac5a9b377de0bbafc44cc3c2ac66e681e6e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-18-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_18",
+    "status": "approved",
+    "questionFingerprint": "4ac862085d291a3eff40a036f5cc6ac76946b2ecad91c18eaacc1678933cce4a",
+    "solutionFingerprint": "439c52059834907e28a3cafcc1f2105ed39aba628f882345aa98049e1696a21f",
+    "sourceFingerprint": "ef6189bad6c41e2b2608de34323890694a93cee9d9b529000be7a4a3e27a7dc1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_18",
+      "rationale": "The supported answer is “Leave before the next deal”. The alarm ends the block. A card-based exception changes the agreement.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "28e82cd9f0ae6d4a8573f9054fab1491b98afe5ef85e3bdd1ce43611fbd9fe08",
+      "contentChecksum": "56a5587d2c37e21da895f2994535f4ba854c60afa6bdafc64c3b5f9dd11bd91f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-19-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_19",
+    "status": "approved",
+    "questionFingerprint": "690c7f0c7a160a2485404c6a6fb77fa1b4ab38d035b9c1e1c736e670fadf94d5",
+    "solutionFingerprint": "54317d03c4be3720c2d7520fa42eda6a49c48e077fa7e76fa3720fc122326af2",
+    "sourceFingerprint": "c4c7b59ad3df795ede06e581f9eb0c23534a86811cfd6a651fe30b055d494694",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_19",
+      "rationale": "The supported answer is “Both are twenty percent”. Four of twenty and two of ten each reduce to one fifth. The counts differ but the rates match.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "23695531f3f24c64f112a6fa3871fb4a2c2af4ad7cc7f8961035a881ec2bf485",
+      "contentChecksum": "0cf2d570b188d19297f9b61331d25ced6cb82e572aea79e9bfa02996801b16dc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-20-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_20",
+    "status": "approved",
+    "questionFingerprint": "9cf414ddcfe7a3864790f06e0a62b6282da446d1d1bcfdf7c644882cbc861db4",
+    "solutionFingerprint": "2cc86575255059eb1d32020a6cf5fafe87766fd6b1523d9b884b4243801a337d",
+    "sourceFingerprint": "47ed511eda2af5310e64a91e1154caa42fee044e46f91b0a756250645161aad7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_20",
+      "rationale": "The supported answer is “Before revealing the runout”. A prediction recorded now preserves your original reasoning. Later cards add hindsight.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f936015a17c3bbba5a574bb8e24788bd94fcb8fcfe9619cb722bb4aa9579a149",
+      "contentChecksum": "030b254f83d52855ae8e0fc7c817e26e443c7e9ffdf4ff5b5a301f73d9c65155"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-21-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_21",
+    "status": "approved",
+    "questionFingerprint": "c53d1c65f04e33c650ac68bb0cd0890ca143060460f2d8769819047006163e59",
+    "solutionFingerprint": "ab58b3a6e6393fbbedb505a868267b74a447acd1283130143fd5b0431fef1615",
+    "sourceFingerprint": "c1d813f36aef0d2d65e52d440251ba904278d9dad74c1c138b1d4b241dd1f78b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_21",
+      "rationale": "The supported answer is “Decline the seat”. An opening does not change the written boundary. Declining keeps it intact.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "081a89e6cda78ac5eadb1f7261ec2474718034833e611d719b088acc432c9742",
+      "contentChecksum": "f477d7a426bef5653f067e010adeeba6da512f6a6c5676029b16501cf713c579"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-22-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_22",
+    "status": "approved",
+    "questionFingerprint": "a4de2f63a138518020ca18cf1b1407e78e5d6f75c1d3b9fa33f01dfbad3159d1",
+    "solutionFingerprint": "1c31b610770feb20b376f10b5db1859c41b7e093b2e0bb48a152ae8462350ff0",
+    "sourceFingerprint": "ec3ffbdecbe0ca7bdd2858be64bdffc50ed97f5f7cdc89c3824f5ab4844eafcc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_22",
+      "rationale": "The supported answer is “I filtered for unopened button spots”. The button and prior action define a specific practice situation. Recency alone does not match it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "09bb46a70577f924e0b439e424c0e37bf3b003b7d28905356968155245eee5d5",
+      "contentChecksum": "ebccb005a82278303f5e72687b6ccf9bb2e309f3653a2b960350b517cf6e6947"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-23-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_23",
+    "status": "approved",
+    "questionFingerprint": "46e525cbe40e6a54f3a1116d81956963c0f69d90384072c1dca27102b9a61d3e",
+    "solutionFingerprint": "57bebfcba256149264ef2b15f517195d8915ae798a7476c4ac198fa3e5c3c4f6",
+    "sourceFingerprint": "be097dc3c2a3ffe9e5705b99bb6420e7b170e96080a76d2e67dd9f30e0f45682",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_23",
+      "rationale": "The supported answer is “Three players”. Count the opener plus both callers. Three remain, so the drill requires a different example.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "dee76cd0b7108a21c0c57b37367f60598ce0947393883b1ce63a3c98bcb202ff",
+      "contentChecksum": "5e6fa3f670fc68b0f48a1ee2369031aa4f0e0858fc7f0ba2b8233f12afb63a0d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-24-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_24",
+    "status": "approved",
+    "questionFingerprint": "d2175f3c52a70107906d8d627763948d31bec9d6bb0232dd0e425f51d8908b30",
+    "solutionFingerprint": "4223fb3eea7a07a43f7c4c89aaf038b58c783b0e30e72c4380dfe7e453182db7",
+    "sourceFingerprint": "9a208e6aa2f067ead66ad8219dee9b68b87a0984f390d1643525e5a2d58ed7ba",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_24",
+      "rationale": "The supported answer is “Read the updated amount”. A new raise changes the amount faced. The wait is separate from that price.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "aa65732485dff52eb3ee9763803612f4b6f24ea234175cc8bb75babdf79e0e65",
+      "contentChecksum": "ce516c0b7b7d8c66a68c840682f1074cd7f8f9d5448207f4a2f679dec56bbe9c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-25-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_25",
+    "status": "approved",
+    "questionFingerprint": "5e51884f16aa51dc469ab269e227acc0b2f544b9441a396b00f1bda5ab2c7d2e",
+    "solutionFingerprint": "6d295c5e58627d624696f1f67d8ddf1ac351262bf77a378a9fe4a3213cd0e769",
+    "sourceFingerprint": "e5da495de4faddff89e35bd0cc9ca7fc73e59a43dcab685f6411a881143533ad",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_25",
+      "rationale": "The supported answer is “Five hands”. Take the three matches from eight. Five belong outside this block.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5f68e38b2d4cf96bcbde90d4c7fc53733b427c7da9fae2d4cf1d8b8e9442cea4",
+      "contentChecksum": "9c969c3347f248f8a25883b447939b84aa70d35aa0fa015feaf98e9aa68a374e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-26-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_26",
+    "status": "approved",
+    "questionFingerprint": "4da123238d96f5debbb0ed3605ab4e3d677ab065ff6c279aa0585cb954e5e993",
+    "solutionFingerprint": "62ec8b7a9ba2d3534f02270418fc83f38686ca58502589797a65ee9f21263c63",
+    "sourceFingerprint": "3e71aba61990f033a651cb2a3520067683e5b0c3ad9e9028a813c65bdbf9a8b4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_26",
+      "rationale": "The supported answer is “A dated rule written before the session”. The dated rule predates the dry spell. A later explanation cannot establish when you formed it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "871485c464d63ddf67c82baacaf2ba353a5fa5460cc265e891873bbb42b32ff3",
+      "contentChecksum": "380c3f7fc65d76661726363725dd4620ebbea24d98b0029e956372a01a8295d6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-27-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_27",
+    "status": "approved",
+    "questionFingerprint": "e6675c7960396a512b1589f30b998901244c4dd1c7dafdf01df69ee7ac27aa2a",
+    "solutionFingerprint": "3475de3d45fcdfedd4e94faa303d124ec1c5f185a5a748c68ad0a4a32d63f899",
+    "sourceFingerprint": "6ce67356a9bea28903525f56240665b190aad47fd70bd2ade52fc33c514a0005",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_27",
+      "rationale": "The supported answer is “Seven folds were observed”. The count is known. Judging the decisions requires context.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c4fa42725ab5e2a45418f9748792ff29e581397322ce31d1d5026a9306156d6b",
+      "contentChecksum": "f14bc03ef07a8c66a386ee83d5f8902f5ef510ee14654a2fe70b1acc26cf88d2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-28-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_28",
+    "status": "approved",
+    "questionFingerprint": "6e31429797f266c516f316738f18c70d0fd127546eb9842ca5b69cfbe79734be",
+    "solutionFingerprint": "0104374ac554ff3fd04bcf9d5e93c33085464186de04e2604157caf77c096777",
+    "sourceFingerprint": "0b60590a4f9015011889ffa6ebd0af600722672ce88ddae0e7483f5b22a923d3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_28",
+      "rationale": "The supported answer is “The effective stack is unknown”. The stack is a required field. The other details do not meet the stated condition.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a0f8d6f5c9fb30fdaf24852cb9975373655f7d795dadbf69528f0158cab2a8d7",
+      "contentChecksum": "97fbf50ca9201e2b5be3ca15ef885069924c070b7ff1ec39bca865d238a7243a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-005-29-v1",
+    "gameId": "psy-005",
+    "questionId": "psych_psy-005_29",
+    "status": "approved",
+    "questionFingerprint": "a8939df99c696a4356b0c594d6d7c6116219defb89cacacf4bb15c387a399c30",
+    "solutionFingerprint": "a0ac96b259ca9550cc5744fa077b9cc898431b58c02776776ea802487b1d32f6",
+    "sourceFingerprint": "2444f81b72d1bf34898a2153dd9a8188bc036b40fe86973178261f162e34e70b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-005_29",
+      "rationale": "The supported answer is “Track who opens each pot”. Tracking public actions requires no extra entry. The other tasks add bets.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f65edf6b15376433ba811e392ee16414406387147d0d308fa55bced23b5e6897",
+      "contentChecksum": "bdfe4b8a9c012fc774aff5fd4fe38f4f0bdc416a377e81c5e3d74ce575615e99"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-0-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_0",
+    "status": "approved",
+    "questionFingerprint": "42c5ce971c13755d2279523fff628b7b94cb065de5ff6c471b8b8843bf6e05a8",
+    "solutionFingerprint": "d19ad6198809c96c1b7f052cd7359ef312df928e55f35181e10eec39eb585c6d",
+    "sourceFingerprint": "dcceeaeea6220ac390700b30bf1ade457822dc16eca91e6499911a3085d8c5b0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_0",
+      "rationale": "The supported answer is “The raise amount”. The interruption overlapped the raise. Recheck its size before relying on memory.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5f9aea5a3d5c9badbc9517cf449d95091bf3e03ee9601bb4e97b7a92ac3cacff",
+      "contentChecksum": "53b66a7ee2ce9fa428b9eb1a0e668d48fda07c3ee99a5ae9298c383d6cf8a192"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-1-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_1",
+    "status": "approved",
+    "questionFingerprint": "d2da80151c36d67020334c1cc5a4e77ef9d037df55ffa841300a543b49d56e32",
+    "solutionFingerprint": "348d9a9085b7026cf6f3480415bc9ac1e5adf5896f3cb47c60bd1c0c54aa4571",
+    "sourceFingerprint": "0e6ba6a600728c5d7f6de47e81e8e537bf4f8aa268373b0789f182607dca6bad",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_1",
+      "rationale": "The supported answer is “Collapse the chat panel”. The obstruction is visual. Move it away from the board.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f78060845765064db47beaeb05a8bfeb905ff79fc32ca53b210c0c6bb99b6357",
+      "contentChecksum": "e1121244e4a978175c8090352d4d1f96c2fc50fa313d3ecc503d932c688a166b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-2-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_2",
+    "status": "approved",
+    "questionFingerprint": "b154aeb1e5e561f6140340dad64ab0fb44f55f58d757cb63476dc594af72b1e0",
+    "solutionFingerprint": "cadd00e9d9e1d99c9a1c2244b16cdaba730012a854349ca77d00d83f58b9f20c",
+    "sourceFingerprint": "4b57a8e96620dc6a99da42d453b20a594f8bbb5550c56f2b9441e69a14a11fdb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_2",
+      "rationale": "The supported answer is “The three-suit flop”. The new hand has a fresh board. The earlier cards belong to a different deal.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3dee8e311972a0691be51ba0f87e9672f2c5cead7267fa720597bfd37bdafd19",
+      "contentChecksum": "eb8fc3d1501f70c1aab90bca80ec46ded9cc9a712a72643d20ddb36d85b3dc46"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-3-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_3",
+    "status": "approved",
+    "questionFingerprint": "17a63aa619a119f64af811e76e3c3fe09274d61330fccff651c87efe40d784b6",
+    "solutionFingerprint": "8d314feecbf26f7440d1ae8b2b5f12f03037283a990843d9281c3d7e2f915e17",
+    "sourceFingerprint": "ff393de7e93b609da19f7ff07bf58d44abc5971e60a85236db97729e0784cf95",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_3",
+      "rationale": "The supported answer is “Two opponents”. Three opponents saw the flop. Subtract the one who folded.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "85e11f7cfde98fbec33ed3d8e9ca5262caa7202a8ffbfe2ff5de589c4996598c",
+      "contentChecksum": "695412abce072ffe59144f9bb0c6f9d4c59a4f9d12fc5bda8b006f66a68679ae"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-4-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_4",
+    "status": "approved",
+    "questionFingerprint": "3323eecc0de32dfdece7f5b7cc718b54d4f124019d457efc125d12d773ad58f1",
+    "solutionFingerprint": "ebb4702c5c10f084f52886c927b0f1f19b762ec8626102e6c8d9203962f5e6ba",
+    "sourceFingerprint": "7e4f2ff442015a44d8f2b69d3dad6a23281b6bf4930fb42412410a9c3207e958",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_4",
+      "rationale": "The supported answer is “Your current position”. Position depends on the button. The previous hand's result is already fixed.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "122c5e435dd9c38466412c081c0c85d924a351e0ce721cc95c0868493c127acb",
+      "contentChecksum": "d3f776ef582e19889f959bcfeaded17dcbfbc1a089530cdcf95857d0fa149f70"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-5-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_5",
+    "status": "approved",
+    "questionFingerprint": "5372c6158dbabe237b9850745c4e04797caf81777d08e60dfd45f18e359a4817",
+    "solutionFingerprint": "ea2654a75309902bc9a594eb9c099a98d66287cb8fc05d6c6de8d4b3b246110e",
+    "sourceFingerprint": "651b64b6697bee4acea29a035a49b1a185e97e5ee8dd33b5d884a115072f9f48",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_5",
+      "rationale": "The supported answer is “Who made the last bet”. The gap is the actor's identity. Asking for the amount would address another field.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0a895291bc472ccb7c1de96b6518e7d7a9077fea37877ae5c2f964d1d2cc46ad",
+      "contentChecksum": "e3729e178319ca6449f82120e4dcc0ad3f907c9fb9501de6f797efc5bc90bf5b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-6-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_6",
+    "status": "approved",
+    "questionFingerprint": "e9302fce1d3298d34f72517781e0b8b9be0c02f7c55ff68c770db68b9a737d33",
+    "solutionFingerprint": "325cde123f0d7f23acc66d8cd41045c4eacf78d1d1793a8aa5273649cac163f3",
+    "sourceFingerprint": "611fcfa626cf6b1a2e142568a57bcffa30b5ffa0501295f241d93ec84b1bb8f4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_6",
+      "rationale": "The supported answer is “Ranks alone”. Ace, king and seven identify ranks. Suit names are missing.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "417197270d8f44b474a0abfa0e3d2a17c1436827acbe9761ba3ba1388f72342f",
+      "contentChecksum": "55f5a96d59789c7afd3cf5fa7b880465bf81d801e957fe8ed6c0ea56e5196362"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-7-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_7",
+    "status": "approved",
+    "questionFingerprint": "7d7ddf2c88123972ae4b75bc9968567cbbbd0847168ad73ccb641a550c5eb615",
+    "solutionFingerprint": "b82cc54949ca3ee891850e5bea68e4341df3c105af028ccd8694c9e57e6bbc1a",
+    "sourceFingerprint": "645308e17216c6ba94704bacf6b2131c6122cf187ff01e3308d168ca5b265466",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_7",
+      "rationale": "The supported answer is “Two clubs”. The ace and six carry the club suit. The deuce is a heart.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "af922b5789d7f47096102949a116dfe57ca695809ec51b9fc1524c5454bc1b14",
+      "contentChecksum": "5d4953974bd3a11cd46d61461c401fe04eafc4a8a2bdd60bc2c068711bb0ef78"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-8-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_8",
+    "status": "approved",
+    "questionFingerprint": "5e9a762ee6271fee8711d034a708a567449196fe8bffa98cdb719a68f5bfee77",
+    "solutionFingerprint": "10fa03bfbb0fd048b2680e4fa8dd55e5798ee8c3c0a420734994781f497ed11e",
+    "sourceFingerprint": "3353f97f6477ba05d6eef750ce21b7855843d769a9a9d916d38e812f16e31b18",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_8",
+      "rationale": "The supported answer is “Four cards”. The turn adds one card to the three-card flop. The river has not arrived.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "74bc0a70c6c61e4099a092e211a22f31e94da54f6bca4ff008f5ad92548d934a",
+      "contentChecksum": "09a192ab2b697e0c80c96db8d23f44e687573e8150fd33db4a2a750e7d69d1cb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-9-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_9",
+    "status": "approved",
+    "questionFingerprint": "56194ca7cbe8f1e26814e42de51307804ad47151bb3c2e9aae85e3446fafa06d",
+    "solutionFingerprint": "b34b3a9dc3f211aaf1b331e907b6b67eafc2e98d0578180268a04f38d65683b8",
+    "sourceFingerprint": "0befe5569d8df917303fa195638a5ec32e278ee18487c16a44cd8f1ce9195da5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_9",
+      "rationale": "The supported answer is “Flop, turn, river”. The turn follows the flop. The river comes last.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "020742dc8e28b8365a0a3eccae8efd6784cb8b24e0a5a190936275acb58398cd",
+      "contentChecksum": "377fa650cb59eeb2d8e8cda1ec25cffadb5c1c44a9ad27f44763085397932689"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-10-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_10",
+    "status": "approved",
+    "questionFingerprint": "b80cf2683ccf1c87455b6377253402b521383a567ffeada67844dc75616c3e10",
+    "solutionFingerprint": "e3532eca1d2b9c6b790209fb5aacb6085a72373c733a12fda6bae938b3f8348c",
+    "sourceFingerprint": "c74060802df9997b100e0a759e8223d250e9cce15de038d900e49e9746d0491f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_10",
+      "rationale": "The supported answer is “80 chips”. Add the opponent's 20 to 60. Your possible call is not in the pot yet.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7096639e70f04f2ab880ff61c4ce6e9a689d93aabdb2e5f250e02bd3ec2e7c40",
+      "contentChecksum": "b2ffab762cf17ae7589038dcd967e59056fe796f0590aa36465182def0c69666"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-11-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_11",
+    "status": "approved",
+    "questionFingerprint": "e3a6b257bbb6c3677232e29179b906d242f30b47f51cc1ecb96bcd018651323b",
+    "solutionFingerprint": "ab18a450cc1977f5d272a4c32d82689cec016cac1ae2dc3ce862ece6dad4946a",
+    "sourceFingerprint": "0ade390fe80fd1a41db8ccafd00390d2e558085d35274ce0eb51f540eb9175cb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_11",
+      "rationale": "The supported answer is “The price to continue”. The price was the second item. Neither a seat nor a card identifies it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ad89c7196d39d48916f92466fda46fdd362cfea386011572fc217239ab7a749f",
+      "contentChecksum": "020fe14d115302c150e863187dd3862e2857131ae86ad919a1f199e46d9f6c03"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-12-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_12",
+    "status": "approved",
+    "questionFingerprint": "fae090e60bf9ef34b78bba39c87f46a4488cc4aeb2401decf579e9d636557a1b",
+    "solutionFingerprint": "8e55eef901b3bd4576adb8b2fac1ee5f0e9d64d7bc88590453f938e26874d2a3",
+    "sourceFingerprint": "1754186f51b44596e3e4b8c99ba01da2674336c39e0cbc36ade4007cf62f1340",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_12",
+      "rationale": "The supported answer is “Pause the other video”. The motion comes from the video. Pausing it removes that competing stimulus.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c942549fe080ff3dcf796167267913e7865b5f313ca3f4d9849f01bd70c4a9b7",
+      "contentChecksum": "867db07cc7452827a9b09ca566a3db39f82f9e84f630c178e0f4dbebe446c658"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-13-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_13",
+    "status": "approved",
+    "questionFingerprint": "73889fed71ebad5eff105d39accf45125f9420cf5bb3dbe00d949b09971552b3",
+    "solutionFingerprint": "03465604a56d277becbbb08ce995fa50fb9375d1b979839c50ec6d2cb4cc886c",
+    "sourceFingerprint": "737be8e0150d0db06971eb589b94cd04cc62b886ed2291e4c150c8cd12af135d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_13",
+      "rationale": "The supported answer is “The later revealed cards”. The showdown happened later. Exclude its information from the earlier snapshot.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "326a8ea556b4b8e7788a2a7d5e45e64558aae1c640644dc044edb834ab3ec164",
+      "contentChecksum": "3d2af3298d68a2069ff03732949173067966d598924228ffaf54c6e0be044b8b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-14-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_14",
+    "status": "approved",
+    "questionFingerprint": "feb386814a156ed005a92aa56dc9bd07f5ad24bafe065cdd4d969f4d8ac09833",
+    "solutionFingerprint": "dd1c7e06c03f949ddb12b3ea0573bacb82e6312c0145d5d4201fc22a5d0a6bdd",
+    "sourceFingerprint": "7389ea3b0c0ec27ad812e17545d96ad1a41c911fe6edf919e9482671fa914481",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_14",
+      "rationale": "The supported answer is “Review one hand at a time”. A single hand reduces simultaneous inputs. The other choices retain or increase them.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "41f608dfd75bff51a01e73683347b5cf7dab1658730955662dbc7413b633cd79",
+      "contentChecksum": "cafdef7f8e8adb1a451758b5d463de856c051b3c4b9aceb71e1f43c2fd31890b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-15-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_15",
+    "status": "approved",
+    "questionFingerprint": "4cc2cb8ea08fd40be014564bc77683daf7447d2f9db6ce0e20dba063c633bff8",
+    "solutionFingerprint": "917e7934ddbff5a64e82a01bc4eb032e34aea8f7785922f6fe146ec496e2d65b",
+    "sourceFingerprint": "e8a8242e4a83b7dcb0617230cc92371103b0a62ebbba005a0ace03eb2c7efabc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_15",
+      "rationale": "The supported answer is “Two lapses”. Three of five coincided with alerts. Two did not.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2faee4b1d8f669b7dcec9e9fba091e4b2c24c72c75ed01b0a018fb2246afd335",
+      "contentChecksum": "0b83717b7c3cc25ef0edfbc40c9567651646637f501dbe4b7b8e3037aa8f3a6b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-16-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_16",
+    "status": "approved",
+    "questionFingerprint": "e7fb10e6fd4ab0490a22a5ab5cdb332af093387beca17a93cf8474ac3f60c7f0",
+    "solutionFingerprint": "7999da476aeb8390736094ca0e04a3caf596678937b8774239e6dbf693756d24",
+    "sourceFingerprint": "2c29172d481225f321ec96c20f51fbb1d9dd1770d7c91f38014f78ecb294f0f9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_16",
+      "rationale": "The supported answer is “They happened together”. The timing is recorded. One coincidence does not identify a cause.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "675b01357ff432922e1a441a70baac2a3c60a6e36dd8748546c19aa98aba3579",
+      "contentChecksum": "2585b48ce8af619e2326a3911907b7eedbfacefc9b1444c104df30c360c5d963"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-17-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_17",
+    "status": "approved",
+    "questionFingerprint": "96a2c1967f7fe6337cafb0754b8614bb7c15c7f0221be726b7a7d4ea6c35e5ad",
+    "solutionFingerprint": "02c6958f9bc23ce4be51dad303adcd281ab96eeb1a27e5c721f10365597a943d",
+    "sourceFingerprint": "565bd14665733c8410b29eccfabceaa98f6cbc48520f862243a4684d2e52af84",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_17",
+      "rationale": "The supported answer is “Turn, button bets, 20 to call”. The complete record names the turn, the bettor and the price. Each alternative lacks one.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f490acc145ab96eebbbb07a6c60160c802ddd190774b4bf5e5dc7c8fff5066d8",
+      "contentChecksum": "3470c4d72d34a3fb6898d929fa4c3ee3260f0d4e60c63c5abd651bec98b17be4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-18-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_18",
+    "status": "approved",
+    "questionFingerprint": "661071f2c396a68ac410f01eee8a9d26d48717ea82f5a1803b5717b6bb8c7a0e",
+    "solutionFingerprint": "01f37304bd94de98e938e42cdf2f1caed51c688b5ee46d23adfae14e3d03187a",
+    "sourceFingerprint": "342c6286808fcc8147664924a216c89b97f926d2186edd0011c09357314a5086",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_18",
+      "rationale": "The supported answer is “Ace of hearts”. The same ace appears in both lists. Flag the record before using it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9ab870c189a5e2618ac1cede3c938f33faacaa9a17d0e7d7892bfb14f5a35128",
+      "contentChecksum": "c12a3d94ef301b006446572ca6da8071ea6305156af9ee603775c46eacc5aed2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-19-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_19",
+    "status": "approved",
+    "questionFingerprint": "ab03819f1c5d9a222af3d72845fa3ced1c55f36861503e28ae5a54902317df4b",
+    "solutionFingerprint": "210a40608f4e7d944875457e38b9d1a2d4b01b4b9b56beb1f5bb4b1925cf085c",
+    "sourceFingerprint": "0e79d28b07b3ab94be4399cace2d62540cfce002eed2d47a1dad5a4144b64de0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_19",
+      "rationale": "The supported answer is “40 chips”. The shorter stack limits what both can match. Its remaining amount is 40.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a3114f081643f58776434fa305b1bc65eb3d83c28b869bc3d85ae5aeef55b39b",
+      "contentChecksum": "2356816889338c834b3a284d1846663517e5f7cb7b443f064715d328c8b576e7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-20-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_20",
+    "status": "approved",
+    "questionFingerprint": "fdec62df828b840bb7af1338deb4389773a89d6c1778d3cf062dca95b4b42c2a",
+    "solutionFingerprint": "5d4dea59fd48ee6413d9dd80ad0e9d9faed4719e164835d1284ec93684617a88",
+    "sourceFingerprint": "ca18863339efd4733f37a56d3eaf034933c9f1806aa9d0205e08a6e52ffd8fa0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_20",
+      "rationale": "The supported answer is “The latest outstanding total”. The second raise supersedes the earlier target. Account for any chips you already put in.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b2e4416b2a3a06c60b04bdc7463d3998f33181db2c776dc595c47c5c95c32baa",
+      "contentChecksum": "584295245cc6228232f76270284e9faeecf0c56f7d08e09931b0d913705f83ce"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-21-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_21",
+    "status": "approved",
+    "questionFingerprint": "3e17170fd579a6e2fda1bc10232883ea5178417318329e0254b2a7ba83b1f781",
+    "solutionFingerprint": "30131a96d4251f87090faae45df926d11ef429dcc8725be906d48e35e39b95ae",
+    "sourceFingerprint": "f677fd646c7e6a5978314fbdd31b02b9a6b8cf9f97402e6fe7ec87fae4f5b796",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_21",
+      "rationale": "The supported answer is “The table ID”. An ID distinguishes tables even when the format and stakes match. Check it with the hand number.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "09c912ca6e0a76d6d6f1fa809a6fa9fb0c5ff3306b30b30fe0a45b738c764da1",
+      "contentChecksum": "5ee56ee4109944c67204ad4456b693ff6dc05f8831df0f6110d03aba95c5c28f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-22-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_22",
+    "status": "approved",
+    "questionFingerprint": "584eac248ba47ab560f8f02045fd88f21e9c02d49962b22166b557f496eb3e28",
+    "solutionFingerprint": "f42d86dfe33f397293a3b2e2a098a628278b06c555671474da1ffe000f18d5b5",
+    "sourceFingerprint": "09da231d08d22e83e0dd8a8dde30c1dceece7cfbb27b821b36a6fb7107050c14",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_22",
+      "rationale": "The supported answer is “Initially missed, later recovered”. The recovery changes what you now know. It does not undo the original lapse.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "61b39d8e26e3692f1dd44589d67ac5e1e40704788309ca129b3a9218b25f4bd7",
+      "contentChecksum": "90c37e54c535849657c41e260211c3dbe38d5829820f874b1e363bc00a78cf9d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-23-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_23",
+    "status": "approved",
+    "questionFingerprint": "fc26ef499c8fc29613e49cb9aad5ace65b3efe63bc94445681fe0298cc8c9831",
+    "solutionFingerprint": "1017c3e4ba3740d0bd0f46c4013115666787cfcad9cc68eabae1fc23dca6aa74",
+    "sourceFingerprint": "af7649a60654612c287d6cf68af2304ff1e5ca53e2fe0fe5c264b14c07d2b9e9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_23",
+      "rationale": "The supported answer is “The visual turn indicator”. The screen still identifies the actor. A muted signal cannot provide that cue.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "dfcbc4e207a1bd6dfa28391d24efdc095ca40b16d63de204456722de91ce0982",
+      "contentChecksum": "b33a0e3116cbfbbbfe73e5105ebd674f33b6955cc260f8a15400e3ceff8aba2e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-24-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_24",
+    "status": "approved",
+    "questionFingerprint": "72a75dd0681cea1dc499704c748287659997ceab076167a7c507552374ce3340",
+    "solutionFingerprint": "8dc7dd5ea5db69aa94371181bc32293279468ffdfcaf38f3b7dabdb8884ae591",
+    "sourceFingerprint": "3a6a1b2300bca9dc474ef8c9ec8d6d162b799b8777bc7f1b3afc5dd36778ba54",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_24",
+      "rationale": "The supported answer is “Thirteen of fifteen”. Add eight and five correct responses. The total number tested is fifteen.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d352663e09923b4870b03772aaebbd94fb8e0a78f19cd199ac4384cc39e4365f",
+      "contentChecksum": "27487a98cb869bbf0b93e3f4115cc5c32c36d10bdd3fa5fb1ac6d05d4596d044"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-25-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_25",
+    "status": "approved",
+    "questionFingerprint": "f40e91dc61c00fca76ae767d029d92d95f25fe9fb0bd36e51a9925ddc6af1e45",
+    "solutionFingerprint": "01b1d6bc658fc436d228606157b3f78c27416496c06e96f44229de98dbabffac",
+    "sourceFingerprint": "00e73b33a2e6cf9e4b854f4d0a909cd48efc44f3fe26a96debde8212a4799dac",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_25",
+      "rationale": "The supported answer is “The player looked at the clock”. The glance is visible. A motive needs further evidence.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "eed2461c4c7a1e23c49abaad5d6daa227044d3927f646327626cd1333718e931",
+      "contentChecksum": "41fb4647e27b2e7893f1addef3bc45878fb1eea7c28be21d92d75fd3f512f8e4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-26-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_26",
+    "status": "approved",
+    "questionFingerprint": "b554d372e7b7c691f69fb949ef8335e01ab9740e3478308f8a052e6259fc71f0",
+    "solutionFingerprint": "3ccf7edae9d953169b45d5568c42607ef36760ca126cdf70647c703d8f441710",
+    "sourceFingerprint": "2851e307a89e598df2032ddc3381dc22904194ffc45832404e85386f67e1c672",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_26",
+      "rationale": "The supported answer is “Match hand ID and current board to the log”. A matching hand ID links the board to the right deal. A balance cannot establish the cards.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5119af473711ba440cfbb83981dc878388869b8a496181d1b55de160f71cff77",
+      "contentChecksum": "d9ea0ae0ed0db07ff23c098510aa08d25333b89adaeb528397f16e135252d024"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-27-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_27",
+    "status": "approved",
+    "questionFingerprint": "d2a886cd0a4f901f4af54a04caf740b23d48805b83de7d295614e50d7434dbe3",
+    "solutionFingerprint": "3a53b5859eaceb5654a7611e8bc0c6e57fe415ad8dded467e452067089b6b927",
+    "sourceFingerprint": "32400d9f0260387925fdf68480d01e463f900d32eaa14c3be8d34b3ddc89702f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_27",
+      "rationale": "The supported answer is “Pause the exercise”. The last two actors were missed consecutively. That meets the pause rule.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3f7e459b42470f5f2888d21d919a758d2f2cfc30dccd956b7372c66a9ac3e1f2",
+      "contentChecksum": "b95a556b290f8c9a796f65bc24a315f3e4435888166f8b35b8460aba7f534a9a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-28-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_28",
+    "status": "approved",
+    "questionFingerprint": "8556ff6994f55fb59b0590ab6661b479e39e202b083295ab29992f5d64808a28",
+    "solutionFingerprint": "65282619e82f0b44a58fd9d80c47d2e9cdffaebf1c98f6de45fd811ff8ecadf2",
+    "sourceFingerprint": "73e0f8b1223f471a892e9659fb0a4feabda54417393029b59053f014427a9e09",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_28",
+      "rationale": "The supported answer is “What amount am I facing now”. The current amount is part of the present decision. The other questions shift away from it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "34b5e707a0cfea68723de7a55e34c6209c0ffe01aa84888588aa0b831fa83aac",
+      "contentChecksum": "bc8847d0019eafe25c6b3301fa7324db0fdcfbbe09130320bed65874e46969d9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-006-29-v1",
+    "gameId": "psy-006",
+    "questionId": "psych_psy-006_29",
+    "status": "approved",
+    "questionFingerprint": "a208413beaddb85f5efe5e61091cd3a2f9a19bac2269c29d6f583706d9c794e0",
+    "solutionFingerprint": "4fa53f24b3773e77897a6990bce73a08569f9ff81d73f113eb7b5adb760b4756",
+    "sourceFingerprint": "003c4e1944835fd295a12ff5d90382f63ac8e92136fb12ddf686c44791bc7d65",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-006_29",
+      "rationale": "The supported answer is “Missed actions per action shown”. Divide misses by opportunities. The resulting rate accounts for different action counts.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "016b3c62df031ff4bfa0102b2bcf640954c633cdb55df2b832201d361c25a8cd",
+      "contentChecksum": "e799257ff43cbfd30b147e13300b9b89fd4e425d27d456d8e7a135030af31305"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-0-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_0",
+    "status": "approved",
+    "questionFingerprint": "12a26f8cd8bbd6edbfaf29c08cab0f69433a58780ed7d2872801caf6354beb98",
+    "solutionFingerprint": "93d3cac1d5c5bed85c7fa3a085df41b520266367d5b32b690f627aec2341e687",
+    "sourceFingerprint": "c3ce7df94cbcb99953c1842e916918a64e12e6f94c4b1f530f6de95849b99fd4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_0",
+      "rationale": "The supported answer is “Missed despite the win”. The check was skipped. Winning cannot supply the missing step.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8404a1d2aab928644ffacc6312e294ca360207fa156e6aed7d7470d7b748012f",
+      "contentChecksum": "4af2103ab544e48b2ac1f331cf9dd4126de17f7d473c598e4897ad171fac3e9c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-1-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_1",
+    "status": "approved",
+    "questionFingerprint": "3965926e569a819a2fc8f2e30ad8e5569b1faedefb2b1387bf0340c5d9232ea7",
+    "solutionFingerprint": "380a109d5fa970c0321b0e4c3d365f8d06ed203486a23071e359d616dd8f3284",
+    "sourceFingerprint": "f46ad310834b6db2ef3f40927b5accb612f79835ba03c3601cf3f3ee4c4d6d57",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_1",
+      "rationale": "The supported answer is “Judging by the later card”. The river was unknown on the turn. Hiding it preserves that information boundary.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "06479894386eedb5f19c78e75fdd7453d6fa338e440b7bdfe2f69f74c202a19f",
+      "contentChecksum": "4fa0326f1a25ab7c06b6c080ad2be637f97236ba3903ef2abc7adf3c5c215719"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-2-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_2",
+    "status": "approved",
+    "questionFingerprint": "52b6127a3d91cdf26d12b4e0fc00bd9f2751a9446302cba713ce0c2d3671f3bc",
+    "solutionFingerprint": "4c5277d2dac13d804c68da01bb65e9ce5bfd38634f6a2596d1dab9797e988141",
+    "sourceFingerprint": "8dacbe9ac1f9db85dfa6788897d337efa8cd8aaa70a35cf7c4dfc774366d8c7d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_2",
+      "rationale": "The supported answer is “The decisions before the runout”. The process rubric uses the same inputs. The later cards can change results.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9b234926ece9aee9ba2df116d4347882f97b6c5c2fc9f27f7d3c3b0ff2a24fd9",
+      "contentChecksum": "0d829cd23d0ef656fedb583477ef5b8538fbf12c7345ac4f7214d64fe6108560"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-3-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_3",
+    "status": "approved",
+    "questionFingerprint": "cc87388d31fc6434042fe4a4f796e66427768c6f3ae059a68e259ab64344c115",
+    "solutionFingerprint": "d8753d115197acd28b10aa6bedb8320b125f8147f1726a390657c2af73df60da",
+    "sourceFingerprint": "7fb0883ef04c8e3cbc61f8d8b49e64dbb3d8731a62e030c06682e4fe16c8f539",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_3",
+      "rationale": "The supported answer is “You would beat that holding”. One reveal identifies the particular holding. It does not establish the whole betting range.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "13f3347951413ae23d1a15694a4179dc6b5f05c1e8dc7f2912dcce3f20b94deb",
+      "contentChecksum": "a68d9313ee9ecc92c60e048428a9fa67a8912922f711805687bc4d92073423f6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-4-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_4",
+    "status": "approved",
+    "questionFingerprint": "2fe69f5b2d7108182c0c4fbb76bd8538b1ce3ad998a57e28542a18ded784a363",
+    "solutionFingerprint": "9794e99615140190c05ecbf3c068242ea6c99f8f273f61e8877294c33b4dcab2",
+    "sourceFingerprint": "e052ff7f0122c6e61e1d69beb55dcd96f24aacc8b7e8576f6b604afa21e2925d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_4",
+      "rationale": "The supported answer is “The price offered then”. The price was available at the decision. The rest arrived later.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2a9d5ea79fdbfc70848a431850fd18aa74845ba0902e818ad34b6472a32dddbf",
+      "contentChecksum": "401faa3033e8a4abe1165e50022820aaa848a0ff02dfa5ef3ea60cc3c11a4d70"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-5-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_5",
+    "status": "approved",
+    "questionFingerprint": "b195e7ca7fc98f27da332c0862998b5855d6fef463f348e4fc183eb2264655ea",
+    "solutionFingerprint": "1e74564bb707dbafa9f43c0de6d107d83cab00b7f27eb5c6e2c681b25df31903",
+    "sourceFingerprint": "66c2463671f1e974ef1585f588193368c9ad0e6c8732d015a78fa89431d5795d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_5",
+      "rationale": "The supported answer is “Six hands”. All six met the stated criteria. Losses are tracked separately.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "67f783b0360e9a69265f6093180d06a64f07b4d34852cc6ced52d1a75ae0514f",
+      "contentChecksum": "f157893c146cd5933d6be26b31ae527440d31bac81c561760e5072e49237a12f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-6-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_6",
+    "status": "approved",
+    "questionFingerprint": "02679ee9958e7ac0aceb2caf407013115d834ef00dca23f12b7a40531b865a93",
+    "solutionFingerprint": "5094202aa0bc1c0f38bacc2a59d3c102c4affa1d14b94633ee15b57984936c0b",
+    "sourceFingerprint": "d136c4bbe4279e8bbd99debc451db582e813a0ff928797134499c510b3093937",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_6",
+      "rationale": "The supported answer is “The outcome column”. The river describes what happened. It was not a known preflop input.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3f17f0ed7a8847053093bdfd32c8ecbcc98eecfd5e95771cb712d5f85b72ac2d",
+      "contentChecksum": "24e070c2beee6a09ec1929ac55be7613859013d31f8e891a949752bd0208b523"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-7-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_7",
+    "status": "approved",
+    "questionFingerprint": "c4889f117ef0a519dfbfd1e1f5a8c5329a8a331348f2cf3a81b55cbeba474bbf",
+    "solutionFingerprint": "f2981d414e0bd12b53369bdf2016f936de938d8e848eba11d030301b14490a31",
+    "sourceFingerprint": "d5a047276ee6bd1afdd3c92df42e3cdd670d43c24822c7dfe8f365c6050568bf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_7",
+      "rationale": "The supported answer is “Quality of winning decisions”. Winning decisions are absent. The sample cannot compare the two outcomes.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4e0f656f3d51c27876375b0de2767b90e0be0dcc7a89a42157e963ee92d92500",
+      "contentChecksum": "42cb44165183d779e1d8b124e5fff133e2db0e8142a65ad551d236789ec29b47"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-8-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_8",
+    "status": "approved",
+    "questionFingerprint": "10cfc95e07538f625b33808fa2bef37e27c29673a8ccdf569a1f752674e11a3b",
+    "solutionFingerprint": "ec9a48a58a079ec47095fef52c2e8b6db193a8cf7a8c228d79b15a547c9b3e81",
+    "sourceFingerprint": "27b27c9857b146e7c13dc97eb2dbec61ffe919459a469ff925c18f110e5a2a5f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_8",
+      "rationale": "The supported answer is “Half a point gained”. Average plus two and minus one with equal weights. The result is plus one half.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9d5053f63a318a95c5161c275c835203813d8606ec31bab13777ff2734bdb27f",
+      "contentChecksum": "9f91a4aa7207aacaa6cdd2425b3b107e7fca73d0c9ff66bf9547582a1cb05492"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-9-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_9",
+    "status": "approved",
+    "questionFingerprint": "13d6a37e184a9fb3315be9468f80ce41566553da03463da3cc108d3eab5165a6",
+    "solutionFingerprint": "08e3fe8f1e6a8d00a1e215dd1c8c353824fbdfff5b689b4b843b549033ce8e02",
+    "sourceFingerprint": "8a2491f426eaa61436ae7434f90a8da1331334185c7b3ce569c4396568b4dc20",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_9",
+      "rationale": "The supported answer is “One point lost”. The first toss produced a loss of one. An average over possibilities is a different number.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a38ebad56fb3f917508fbf625410ae63df7e616632653966f42a7da3ac0bc345",
+      "contentChecksum": "23dfc04f61c6f977517b66020c0138be3ca263001fc8b9ea77cef4eaa585d7c6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-10-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_10",
+    "status": "approved",
+    "questionFingerprint": "58fbd66dd3e32698eab055ae6ea83aedb008da66c0c06e9ce4c013e43cc2da43",
+    "solutionFingerprint": "8cf3f61fd7c5438804d4cd8c605afc27df104f989b720c2e4de3a9d16eb91f70",
+    "sourceFingerprint": "2f213edad38d99391d4b0d139375c03020590e6315328b0f4e9f092018dda6ee",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_10",
+      "rationale": "The supported answer is “The timestamped note”. The earlier note predates the reveal. A later belief can reflect hindsight.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "215521500a2d263be133d72292ff2c68db60f756741c33eca9f29325c1559eb7",
+      "contentChecksum": "ba13635988dc191c1a028b4e7c773d31741592a565811eebce136d16af42d351"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-11-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_11",
+    "status": "approved",
+    "questionFingerprint": "85bf864512e2b038a611d67c6f6d814c84879dade744e374787708a472d0257b",
+    "solutionFingerprint": "449cc679c35fcf9535e2f1e9ef25d3ba278267d09b786dbd95962c213fb8d94d",
+    "sourceFingerprint": "ba17f5ae544e3c125f248a6a12ffa7fc0e95a1b57239af43e57c3c4935cb8abe",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_11",
+      "rationale": "The supported answer is “Both options were examined”. The task required evaluation of alternatives. One outcome does not erase the comparison.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f1d201abed6c4aa81fefd07c9a41941dc897f78f179ca97aa21e998c6e0cfa18",
+      "contentChecksum": "80292be96d250f0bb8c4eb1e87848ffc8cf99280700f1efc078f1cbd0b53bfa7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-12-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_12",
+    "status": "approved",
+    "questionFingerprint": "3250eb7772fadc26b000b04fed108371720c8c0e94bf072981311dd3f71e6dd2",
+    "solutionFingerprint": "8d588aa4843303ce8ac3c85c57885be83bcf870a3bb382b7822c2e62f2dc4f26",
+    "sourceFingerprint": "78fd6b3ffe0e76d657c6f55029a71f727f3a4d506eb3c51642572f32aa699747",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_12",
+      "rationale": "The supported answer is “Regrade using the verified stack”. The stack affected the decision record. Correct that input before evaluating the line.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "01625294407e73a2dc76e1afb20360c6083837493545ae6575c0729de884af54",
+      "contentChecksum": "5445ded0a30d961af15d94eee92b5746cfb766b46308cc6d6864691f826d76ee"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-13-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_13",
+    "status": "approved",
+    "questionFingerprint": "e2bbc1a29dc2dab489c6f0e82b7874135c8e98e50b313f392988a16ecd0b8964",
+    "solutionFingerprint": "d4e3e7d260bb4d448ef97b88a51de6e14a6be5834fcd55e4c31b732b8d0bd18d",
+    "sourceFingerprint": "ac37d95d092a69616c87318c3d1698726d131d06ba3bba1146e43d54a562cfde",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_13",
+      "rationale": "The supported answer is “Access to the outcome”. Only one reviewer sees the outcome. Both can use the same hand history up to the decision.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8db8a86e3616f444e592c786ca1019a7c286a33239285d0fae43801330d3a8f0",
+      "contentChecksum": "2634e877cf6c03f2598f8d5f4c6fe9fc616b20e0bbd193f6b3d4cb1877c46223"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-14-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_14",
+    "status": "approved",
+    "questionFingerprint": "d2304baa96e6196c040e52b5b1e040c6d033351a99e23f8cd743f4db0de51c32",
+    "solutionFingerprint": "2127200a52374202243a35b099737144dd162dd410039796b6eec1914196c8bc",
+    "sourceFingerprint": "4507dff4e85591f23839834aaae6ca39b59bb6437ca414fbf2f406d4d8467f4e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_14",
+      "rationale": "The supported answer is “Every tenth hand dealt”. A fixed interval ignores the outcome. The other groups depend on results.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "74aeb22fd607bffa74e7e655aac5f7c0ee58a057f56b5dbae104539eb6c35a07",
+      "contentChecksum": "0e56354b6e17afe469327a13f9aeceb22082768300b3391ae4411a944cbd1720"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-15-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_15",
+    "status": "approved",
+    "questionFingerprint": "af818ef7d611affcccf4cb0240d9bed510c0162ef2bb1cbb0eebe20ad99a126e",
+    "solutionFingerprint": "43426c0f93c0a9bfab31946211cb5b94205f3371a4365750ade1491fbe165593",
+    "sourceFingerprint": "b24dec5dff0e5762263336ec8a095d5e486c3a48fa1cc13344bfb29bbcb4de50",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_15",
+      "rationale": "The supported answer is “The event had a positive chance”. A one-in-four event can occur. One observation cannot validate calibration.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "690504f6fd7f6996537f723287d22de3884f0af9b92b61035e49f6f913bd5396",
+      "contentChecksum": "74592f7fe0577f62098d611c0b4f77404ad245f52a7f2931fa43a4f0c212c617"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-16-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_16",
+    "status": "approved",
+    "questionFingerprint": "19f561373801ce855d2aa4aea96ae739ed9ee0788a39c94b73d946066d680fa3",
+    "solutionFingerprint": "70c4410efaa873eec5cf9a0f1b652463d51613ba2a682099a90f39741701b34e",
+    "sourceFingerprint": "eb3563f4669fdccfdf2f07d3fdc48d63a997251793e305197f9a4bc589150ed8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_16",
+      "rationale": "The supported answer is “Action differed from intent”. Compare the submitted bet with the intended check. They differ even though the hand won.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a8306c02fa40725e3c09be2155c86d867022f73d18cf5a14247c0f2cfc6ba35d",
+      "contentChecksum": "89b34da41ba69ad0a8b9918edc0765a2160da919ac3b87b6f91d584ae9de402a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-17-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_17",
+    "status": "approved",
+    "questionFingerprint": "34e3530bcb8903c5aaddb3aa7ef448bc0e16bc411b41095452871ddc67080ff2",
+    "solutionFingerprint": "7efc9ce85a0a8232b641839f913d17a79e51bc21f63eea8010c22715dd86dfbc",
+    "sourceFingerprint": "38e9a69d5e2e0fa401402f3e47d3115cf6a833be5759abf89b39f2a8a1abc8a6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_17",
+      "rationale": "The supported answer is “The price and plausible range at the time”. A decision faces possible holdings at a price. The revealed hand is one realization.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2a19da0202120796734ba7bd785a8a4f4beb8a3c15e7abe33022b28538c1ceae",
+      "contentChecksum": "08e87cab43209c895f7a0afaf5e71e47e99853c0e4c73f861809e606a1f8078c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-18-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_18",
+    "status": "approved",
+    "questionFingerprint": "4455b9b846eea5a9955b679a88d94683a9879fa88b1953c5aab6cc428c5ab963",
+    "solutionFingerprint": "12594ad1d0798def89c70ce2f47a0520d43a0213c9c539a5946da3037d04cb3b",
+    "sourceFingerprint": "34640a0d706fa704580d505d809d37c2149bf102b1b6ab34abd2e4a712f208e0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_18",
+      "rationale": "The supported answer is “Zero points”. Equal weights on plus four and minus four cancel. Individual outcomes still vary.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0674454b2e44bf25db444d389251af86cb6d5d8782087e3a03dfc9f187e8178c",
+      "contentChecksum": "95e7b724ae45ceb1d32545735174ee2e8ccfc105661856585fbf86821e18cb00"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-19-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_19",
+    "status": "approved",
+    "questionFingerprint": "47f63ba6894b68c7512a24214abbd83b61501d1e1534762b4990b79cdc46d058",
+    "solutionFingerprint": "35adeb50953f641f364b728b16f2181e9ab51deef10f5f707a2cb3fdeb279a89",
+    "sourceFingerprint": "1b456bcef1ea9468ac272ebd8c49ff585044a0e85cfe5e690a03f0059e21b9eb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_19",
+      "rationale": "The supported answer is “They folded this time”. The fold is visible. The cards and next response are unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3fc5f353de1ee1ff4162630cd8e55dd54ea4c6699d0d5656db28b4384541d964",
+      "contentChecksum": "ff2f911cfcb4bfa209a45c0afcd8b3a09c1b2eb421d30bb5716115d70b7c7b07"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-20-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_20",
+    "status": "approved",
+    "questionFingerprint": "cf2c71c1c63c66b198572906f1ba02e719f6cc8c7d580385cdb4fea6f033c114",
+    "solutionFingerprint": "74099b4b592993124a1d93ac0b6004cd54952c8f0c24fab0121ea3a99746b3b3",
+    "sourceFingerprint": "ce49a2a4d98fd9b901c54cb314a2fdeabe7e44f5b15d5b52592f1860848b4fa7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_20",
+      "rationale": "The supported answer is “Two points”. Nine minus seven is two. Investigate why the outcome affected a process grade.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6dee6c9b11adefd92c55df00a45f8bc51d3c2dd6d6e50d097496e6d060e1aee7",
+      "contentChecksum": "91ba2a1792739bf2251d4ad1da4250b1f8f6ca7c190db219a22b72f7aa586867"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-21-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_21",
+    "status": "approved",
+    "questionFingerprint": "d4f9ce234bf3eb76574177d2bf08a00733141a09533f0409212148e4a1685bda",
+    "solutionFingerprint": "c7ca3ceb4f48d149424f3b65ef74b8aaef3f92e88f994369a4095f25368625e7",
+    "sourceFingerprint": "9446bab017a55487c3139ac9af9707f8f86ab62279471ab16b71a0d365289ddf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_21",
+      "rationale": "The supported answer is “The range estimate”. The count is present. A missing note leaves the estimate unverified.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "067729baf885cd088d1cd1c65c5afd182c7322a7f7ee468014dfcf02a965d92a",
+      "contentChecksum": "f4bd6bc2594849f6680b5c779b98d2ab853aee8f3126565577d0f611e8c0c6ee"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-22-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_22",
+    "status": "approved",
+    "questionFingerprint": "2afcb0826722304265b31739e8e7f474ddf6f395d6858d817c96016a55a6ebd1",
+    "solutionFingerprint": "2318a62da499d0dae57103f1a738cd4f576a70d748e640d6bd45564dde9faacc",
+    "sourceFingerprint": "104bbbb3154a0101d89f6b3b144346cbb5b5292d57bbd10535d1a75318d40da9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_22",
+      "rationale": "The supported answer is “The actual format”. The tool evaluated a different setup. Match the game before comparing decisions.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "38d047d79f601461ce63e6f0dff05cf851f9b137ab687a659bee7f1cf4310b9b",
+      "contentChecksum": "b2d8b73b07a140a02dc1351f721191c6d2fe50cff21d0a9dde426c0b69af2c3a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-23-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_23",
+    "status": "approved",
+    "questionFingerprint": "51068b996a79f59b659c64f22bb11fa951f4de39406e7454eccfc7b3bfb36a8c",
+    "solutionFingerprint": "05a471f725e86b07a855128c52f1310410ed7ac8b09661e08a681e6c6084952f",
+    "sourceFingerprint": "9de4018bcb08cc6f19cb8391c7ca4581d7398a9150e1cf7a9c49ecc66b82d17e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_23",
+      "rationale": "The supported answer is “Did I verify the price”. Verifying price is a decision step. The other questions concern results.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "397b015cd3c8fcb8a17d63a9238b0f71fb25c6c9f94fba25e28df1b01e12fa78",
+      "contentChecksum": "f04037e136943a10f3e72c17bf1415590853b664115c55e6e17f4b2ffdaafd63"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-24-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_24",
+    "status": "approved",
+    "questionFingerprint": "5972c5134b3892f246ecd22bb37408cfa1d0562b6e64eafca209b579522100d5",
+    "solutionFingerprint": "c4a69827b2a0f7438a58a56c4075d462b90da22787f0c9f01d880a226c0051bf",
+    "sourceFingerprint": "94318540362ba4794f164b5bb17a9209ca02ff15ffb929fc2c1f2ecd719162e7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_24",
+      "rationale": "The supported answer is “A forty percent win share”. Eight divided by twenty is forty percent. The log does not classify decisions.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fe98cd528800bde9a0df024a1982d13f44a3e2e702a22ddd91ee5ca31090eacc",
+      "contentChecksum": "8d3c9600b624f174bdd7522c40955417c35e20c0324e99eeefb1eef80320bae6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-25-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_25",
+    "status": "approved",
+    "questionFingerprint": "c92555a5aed8df7b0cd9826903ffd71b7cb5eec1fab84c092037d7b65507b84b",
+    "solutionFingerprint": "436a450865d22484343c46ab8ae11d341724eb671caef12fd69e496e847634f9",
+    "sourceFingerprint": "f80c29fb7860c92982b3bb85029eb3dd067374d71ebf5c1b9c892bf2d52acb93",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_25",
+      "rationale": "The supported answer is “Evidence about the decision itself”. A reaction is not a decision criterion. Check the actual inputs and reasoning.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4d33998902e84fee95f4426b6bd71ed2a1fabf0e7c84922a4992e10049a23ad2",
+      "contentChecksum": "22dedc383605ff0f6f53ddc68a0633e1ed91d9d8ecca64b2b45c2ef62f21bebc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-26-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_26",
+    "status": "approved",
+    "questionFingerprint": "1e88b1417e3a6a1c76bca9856c9cf63a810fa8d9e4007c0e306fe8e312369769",
+    "solutionFingerprint": "3b48f7eafb16545368c02dc364a38ffeafd77c32a6d00944100495d015ac86b2",
+    "sourceFingerprint": "fec12391fa32415b07c25b739011d8b89b4cde39d1a7452871aea64370b548a5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_26",
+      "rationale": "The supported answer is “You followed that chart”. A match establishes adherence. Applicability and future results need separate evidence.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a27e85759190156c6d37ec0dbd941e923e22b425a79f95577a3824b6e255825e",
+      "contentChecksum": "f2c716fd201f92a1624083183318af5b21886eca93ad69977b3714112ff59202"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-27-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_27",
+    "status": "approved",
+    "questionFingerprint": "dc4230c16e7a4e3fb9f1781a1200f14b53ba5a706ab8a5a1157f4f7127cd0c45",
+    "solutionFingerprint": "569bc1bb7f0e9feca709eec9f0ca9b36241ad16eb5f466bfd632712f4274b697",
+    "sourceFingerprint": "b5053f0a03aca7f77df23a4a7e0454c5f37e5a487fc85d078f6974c8e849e01a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_27",
+      "rationale": "The supported answer is “Wins with a failed process check”. Both a win and a failed check are required. Filtering on just one misses the target.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ac08ad40fa95e5dae44055302bdd54f8917d6e8bf644ccd02600a76408370df4",
+      "contentChecksum": "17af10901fe403309dd34788516aec0ed660d3d4f60788f5aaf3ccabbbe32a35"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-28-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_28",
+    "status": "approved",
+    "questionFingerprint": "687b2c336a39078431a8fb1bb2d3aa3c98a7cf2b163f0d954a7307ed0059c6ff",
+    "solutionFingerprint": "65cf91ef73140dd6c086f6c0b090188b31134e0de49a5ce5d1de0554d3b01325",
+    "sourceFingerprint": "37365864a9a83da738e4d5a1da17a1f0346cfc1659b9fc58834449a509b08115",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_28",
+      "rationale": "The supported answer is “Outcome unknown”. Missing outcome data do not identify a winner. Leave the result unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f631ead377fa20e277baf852d405de2efaa29ecf6b2d5dafbbace500e92ef067",
+      "contentChecksum": "e992fe87ea625f5c605c5216aa38884f820d2a58cb52b4a720b11c8dadf33bc9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-007-29-v1",
+    "gameId": "psy-007",
+    "questionId": "psych_psy-007_29",
+    "status": "approved",
+    "questionFingerprint": "6966c9569bca6fb584c16d12aa90d542de8d1e375b09047cbfe52fdbb25b517e",
+    "solutionFingerprint": "b9503b0adf657d4913147c6cacf7e692898a5cbcd8b0c122ba6e3e4282896f46",
+    "sourceFingerprint": "8d6fde799a9da7160810c58fc815184fab29fb4907a555a3d8fab5ef3f6ef4e7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-007_29",
+      "rationale": "The supported answer is “30 chips”. The contemporaneous note agrees with the log. Later recollection conflicts with both.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c0e93a917c247e9a13c6de8c290978ee0f0edaa35fcfb311b410ba580d4300e8",
+      "contentChecksum": "eb19bfb5dd34d105af32b6b96e15760d64a096c6285f82a8631b06eb69ca9dae"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-0-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_0",
+    "status": "approved",
+    "questionFingerprint": "98dd7e4e52428de9bbe96a637cea75b3fa42a421e3137d9a3f42961a5c260470",
+    "solutionFingerprint": "d5a1bea2641c8a84e2aa997181dcd8075b34d7ffb20044471f47fd0a6e113cec",
+    "sourceFingerprint": "4eceded8b7e9263c0b8eed67e41e4603c2eb946bcd1ec803f363e0966162eb1a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_0",
+      "rationale": "The supported answer is “One observed fold”. One opportunity yields one result. Record it without assigning a stable pattern.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bfc2d90cda0fa442ed39ffaf70ed8ac4d8b55defbaf55681724b55fc88f3d4af",
+      "contentChecksum": "ba33824e4617b1704d02fdd8965503db441b58b64ef36ccbcec14eeb20b4c510"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-1-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_1",
+    "status": "approved",
+    "questionFingerprint": "67ebc0dd10f1cf668209ab58df0545e9330ad145b791c89b0e3fa1717140d259",
+    "solutionFingerprint": "834612a9d8dfe304f84501c1059670c45d40c7e31850208fbd0f5b13c6c05399",
+    "sourceFingerprint": "adbdb3dc08eb2fb7f9f4d68dd58d40c50151ee4f07ef7efd18cc20e95cc94a96",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_1",
+      "rationale": "The supported answer is “Fifty percent”. The fold count stays six. Six divided by twelve is half.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ece4c9f33775efec496661c9db8b2870e121950c9413e54cbb6df699698c4b99",
+      "contentChecksum": "e10aedfc0bedfb37754d6ccd928ec8339281bdf6d973b8a0524eb9967a280dcf"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-2-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_2",
+    "status": "approved",
+    "questionFingerprint": "75df541a8f6a12653f8b50826a8a8fa849b0b53e82af0522075b6744e33620ed",
+    "solutionFingerprint": "faf9b8cd34e4a219f94b56398e1723d98edf9b8fbb0b2f3d16762568bcc53823",
+    "sourceFingerprint": "22cf9c6dcc189a3f0b7060f49403ecf64004f0a760955b814668c10de73dadb3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_2",
+      "rationale": "The supported answer is “One example”. Only four match the format. One more would reach the study threshold.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ff48968a61d1d79f70f1e786e17e8f3a44a7dc91f6689060a0d4da1ebc78513e",
+      "contentChecksum": "7c58a1020656d17c99ade24cd95f5a1500f9b52638d3d267dcec02afeba8cea8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-3-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_3",
+    "status": "approved",
+    "questionFingerprint": "72ac4f2f324e7cb582afb2d97326e594517d630bf4712f09c2294e8d74084256",
+    "solutionFingerprint": "5e0a5e16831fef15f8bb0c4090129ca9d56237616c842622064b959fa1f57816",
+    "sourceFingerprint": "ccbf39596ba25f7c92d330cfc7b62bc10eb03a24e3b13ae0c03ffa44283f7765",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_3",
+      "rationale": "The supported answer is “One bet”. Only one hand was shown. Bet sizes alone do not identify the other cards.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0ca0e68774f591a3cb75bd3ca663fcdbed3f2d86155782203460d4f4ee486002",
+      "contentChecksum": "7006f930e4db23ec4ac01d3329a91f1540185bd67e194bfa4833f75ba2770f65"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-4-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_4",
+    "status": "approved",
+    "questionFingerprint": "d6c5dd4716e8c8ef25d35a2faa847c8303898424cf37b626e9d96549565c94b9",
+    "solutionFingerprint": "47c6193cafb7cdf1201b3ff18d62a9b0f6890531b210ef20bec9bd7a99704d4e",
+    "sourceFingerprint": "bcaafdef469ebcacc1ca7379a74be3b411c4840963272cf68ffce26551027fe6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_4",
+      "rationale": "The supported answer is “Raises from the button”. The claim specifies the opener's position. Match that condition in the sample.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2199504980ac92e1b064022333c73590457d0f6fad9b27e35817b95a09a51040",
+      "contentChecksum": "10eae7365ee5de74767479324fb6f51ad3d0b78c72738a555a2d5a8e825f17e9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-5-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_5",
+    "status": "approved",
+    "questionFingerprint": "91059550b22eb3f1a780027d07d535d3e6e466528ad30fae66607325b309005b",
+    "solutionFingerprint": "1037d812277eebdc5a933d72f8441c9819bb27a420cee3625d970fb7da7821be",
+    "sourceFingerprint": "83ea18658de45c537eac9f4494d554db69278d9573376e650fef45e14a73d4b9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_5",
+      "rationale": "The supported answer is “Replace the call with a fold”. The records describe one decision. Use the verified action once.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "426985c74408dd46e31b09a9a0d73fbb631053537aa349cbd32bc87a8378f02e",
+      "contentChecksum": "b9d64d42a78294f8390e594748aa346289bf7cdcdcc3499920432e0d7c0d68ab"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-6-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_6",
+    "status": "approved",
+    "questionFingerprint": "9466ba51f7a2f54ecc80f171c5958c081654dcad38b627d9eefa766bd77606d0",
+    "solutionFingerprint": "3a844b5be41979111fc71e100cb62541bf7300445753608a578d77e317ffe136",
+    "sourceFingerprint": "d8abaca671ce603286c2ff29388c502d6fa5af5fc7feee37134fb3242197be59",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_6",
+      "rationale": "The supported answer is “A fresh matched sample”. Reordering or repeating the original data adds no new examples. Test on unseen spots.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "65127f40d8f2afc918dc8c9b673700ada92e89abb4959bab7c92728d0f48cdc2",
+      "contentChecksum": "653696abd238ba6666827b3528b69f18610f7f14845c8cd1dae9c1ba0d5c5938"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-7-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_7",
+    "status": "approved",
+    "questionFingerprint": "221bb44f79aecfccd48208d4b0f7deefc95237a4883229040340e68e75da1922",
+    "solutionFingerprint": "1f9540fb1c32fd6c0b774fedfebc314a481b245e004a3c59ac5b76cd8c477856",
+    "sourceFingerprint": "bdadd023c67ef9ea52f4a56d0fe8a6c1e0bb356a3fe825e05abd29c749e4fc8c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_7",
+      "rationale": "The supported answer is “Unknown response”. The bet is known and the reaction is missing. Keep them distinct.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2bb136e384e1a15e8873449a9ae3408dc1d81437dc1dddc6a3d23156332f62f2",
+      "contentChecksum": "832246e9f361059cd61c79bf30b3acdeb8e29148e9df7258d1fd898921fb4a78"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-8-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_8",
+    "status": "approved",
+    "questionFingerprint": "22c8654d99e0f74f5ba8d7db7906f6155c8255ab14e5ee2f7ac5463ca5b894cd",
+    "solutionFingerprint": "4e61d6dda5a3985e8bdd84b8099e175d549eb9145bd75880d2796d263d8cc401",
+    "sourceFingerprint": "fe2e29d1464406f88cd2b287ec3418be1e61755071f59d9498b893bf965be54b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_8",
+      "rationale": "The supported answer is “Three flops”. Only the three heads-up boards qualify. Multiway hands have different conditions.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a9b2f007154396768358183e83449978706f16edfd1f0e803363107bca47baa0",
+      "contentChecksum": "dceb3041d60134d843d8848b6f7b63087d9a8ecb07c6d0f797e668fc97186a4e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-9-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_9",
+    "status": "approved",
+    "questionFingerprint": "54fc0b2859a15bd6021e3fddb5c6a272d4765e969da10f7d9850b201c8b4a22a",
+    "solutionFingerprint": "f8dcbb6b40686fd40c9e59ddcdef1154209b68c68525d2629e61a11d4b366c61",
+    "sourceFingerprint": "ebb1b97eed9fd706a60ffcbd24d2cbf1eceb5247f0f2eb791fe10002c23595fc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_9",
+      "rationale": "The supported answer is “One example”. A replay repeats one event. Deduplicate by hand ID.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7f93748e5f82b426e5416e4916b6536a41f70466b41c84da7feeb6e29132330e",
+      "contentChecksum": "9be718e7fabbe18896a34b90d1836291e77d4ef304252ed896b69d180f7620c3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-10-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_10",
+    "status": "approved",
+    "questionFingerprint": "9d8049f291b9b0220185172271c4ed0c7d6e2950913ffa3e08eb70bf73e12ca8",
+    "solutionFingerprint": "aa2d1932e054a20d97171a34fccdc0032a8d4b72bb5d3f429b5d9a64e999f141",
+    "sourceFingerprint": "48d9a8f9b77746531af149379d9f2d60f76dcdc9a34d8462a861b96b41bc1862",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_10",
+      "rationale": "The supported answer is “It disproves the absolute claim”. One counterexample is enough to refute every turn. It does not estimate a stable rate.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c20a0f7428daf7a1b48eab2af9384585577c5da7694da5bfcedc31a9b3c75ff1",
+      "contentChecksum": "cc1c09fa7f43b78390142eb7a7154baa3af78e83ccf4429610c2acee38248296"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-11-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_11",
+    "status": "approved",
+    "questionFingerprint": "e62cdcc277503fe680d03fc69b2483b3dced953e65e5ffe3b76127cc2c3e03e5",
+    "solutionFingerprint": "3bde96e6b62dfc46c913e2bc4b427337e05dfd5a15947263752915e24a5c64ba",
+    "sourceFingerprint": "9a9cec4911d2c83778a2dd95981d85973127746a9055a4fc25046453741132f4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_11",
+      "rationale": "The supported answer is “Total opportunities to fold”. A rate needs a denominator. Seven folds alone do not give one.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "697fd73f53fd38e8c5de7060efeddba60d05e5645c8fa8b4af2c8a842345a436",
+      "contentChecksum": "db640640262c635dbbf292dceac99b4afed79c209cd521d8d4c43b6792b5cc24"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-12-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_12",
+    "status": "approved",
+    "questionFingerprint": "cb62700df7deb12bc39d29bbdaa847ba09d5d604ced9c92548985a88b5eb0137",
+    "solutionFingerprint": "f13a25bc222040f261a6839629e2ffd4f22fcab32fc52484b65efc59626090b8",
+    "sourceFingerprint": "8b9c83617843d5a01b8b896f9587a24a9864053cf3147367e6cfa9133c852d72",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_12",
+      "rationale": "The supported answer is “The hundred-opportunity sample”. Both rates are ninety percent. The second uses ten times as many observations.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d1499adced3084733999ee6c1bb38469431e5b9a480a519e96d7754b91722288",
+      "contentChecksum": "686709842a25d6706e86ddc0948492563bca426acfc2d4df5994f3646157937f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-13-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_13",
+    "status": "approved",
+    "questionFingerprint": "c6721aceb17db394c29bd38e2861be580fd625557e0ce7565b7b1ed05d3ea097",
+    "solutionFingerprint": "611ed1b3a1c74d9da6a1c3d5f76b57299ee6515d2fb4fede689b798149d91e87",
+    "sourceFingerprint": "d8e8fbad0cc9c76e15dd97092fdc8fa89776981e7b72193ba76d1ca4f4af983f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_13",
+      "rationale": "The supported answer is “The raise size”. The comparison explicitly varies the price. Keep other conditions comparable where possible.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ba33e34eb45af747c5521f5c895f782305a8250a9523b1e1157549213499de06",
+      "contentChecksum": "4a3b95a5ee82043e906d2da316a1dc7a1ea6d5fa5d8cb1945e2acaecb5e850b9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-14-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_14",
+    "status": "approved",
+    "questionFingerprint": "fdf3c10d65c2ff46c2008ba9ed6f78bdd82623c534bfd53e11fced07f7434133",
+    "solutionFingerprint": "d15a65c2e84bb96d3332651e90a626822f11dfe8d704a73e23d3e35477ffcc85",
+    "sourceFingerprint": "9d8027c9a4f874cbdb0e97966825829a0ed783ba34e54ec49a5bc13e33b9e150",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_14",
+      "rationale": "The supported answer is “A verified card reveal”. A reveal identifies the cards. Speech alone does not confirm a bluff.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "cf45873f3bc80308dbdf24331e868dc4d0615239a52692c8c4a2556b5b91a62d",
+      "contentChecksum": "039ca413ebf6e75bfb559be1fe43559bc018afc181990863b69a6af61d22db55"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-15-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_15",
+    "status": "approved",
+    "questionFingerprint": "e1bb636187628f93750752250f2957251da0e40c828f27506c7cc9480d5cd8f3",
+    "solutionFingerprint": "2aad5e1c2c28a3f9270402a7f88a3b4fab0e01c5a6d1ff302348eb2a343c419a",
+    "sourceFingerprint": "e1941afbd0ebcdadd083f552d963c18784b97a222573473f32c4163d2ff66788",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_15",
+      "rationale": "The supported answer is “Five of ten”. Add correct predictions across both batches. Five of ten were right.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d087d2824c5b70b4e701ab452a7c600263b78741db57b40ee928fb268e88501d",
+      "contentChecksum": "b4a5bcf88745d227ce1aa6695a4066752695d6ce995d5f716959029aa684fafa"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-16-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_16",
+    "status": "approved",
+    "questionFingerprint": "4ca545a22a58a1d71e510fa8597bd8539d1c620bf265cc63c9fc2f3597a857f4",
+    "solutionFingerprint": "004dcf58beab9d9ef9136fcfa819773c7e6ef87c54d4756586bd62b8e8a45880",
+    "sourceFingerprint": "9ac52fcb094534d60e72c277c5db82e024b100200faccbe559c61ed63a2229f6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_16",
+      "rationale": "The supported answer is “The subjects are different”. The observations describe different people. A personal baseline needs the same subject.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ea0c46a4ab575f8c4fb28978f0704631059f097a1d47b953fba6c8ca43ca025c",
+      "contentChecksum": "585deb99f0803bcd88c2a1f16d9f583559400b71a5deaa7eac43bded20927aa3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-17-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_17",
+    "status": "approved",
+    "questionFingerprint": "5f14ec1b235caf2ddb250d20c84013cc8dc900b1eefca52e161c2ed7c81967d0",
+    "solutionFingerprint": "47b90b521d41fc06fef270b55d070b86e1d6e2b3ee7e60b675b6275b2c779b0f",
+    "sourceFingerprint": "0cb4e44d0f7782b4d71f08776b280d9d7d74304316d541aaa1bec25eeeaf841b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_17",
+      "rationale": "The supported answer is “Six examples”. Retain both groups. Half the observations support the proposal.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "38c6311746a2fa027bca92524ac6bfca22c3ed193ae9d115f0826881ef0051af",
+      "contentChecksum": "0748cf564ac3fdaefdd11cf09ead160a4f2c713411f98992f4b574cf57f20dd5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-18-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_18",
+    "status": "approved",
+    "questionFingerprint": "dc41d2ad5d2a87f720de7c3df0c99182faacd30be04719ced7d64213d4898c42",
+    "solutionFingerprint": "5b6af95571af73669ca63986ef2d5f67ecaf16384941ca12f05b06f404641fe2",
+    "sourceFingerprint": "268d5bd7a339102f0d13c262a24d1424a722dbc51ed28f7613e501016196ad1d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_18",
+      "rationale": "The supported answer is “Evidence from another session”. More examples from one session do not satisfy a two-session rule. The rule is a study convention.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a9220e54457ed5887b210480c767e10bf3c97c8eb5db6aa4c640da5b6744a2fd",
+      "contentChecksum": "39d486afda172622e54063ff6b22fac9283bb584521e19f6e67f8dcb51ae16cd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-19-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_19",
+    "status": "approved",
+    "questionFingerprint": "431afc7ae0e380ce10100fa0b378a6c19cc57440ce54329e03f6dfb796d9b5ef",
+    "solutionFingerprint": "82097ece1e4ad35031fe98fd750324336bb13e76694933565205b018db9a3991",
+    "sourceFingerprint": "68bdd8951ca0a83468edd898bbd1642d319b732baca83fa82260fdecc139fdf9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_19",
+      "rationale": "The supported answer is “An unverified report”. The statement is secondhand. No observations were supplied to verify it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3b167b00ce1f35571d9d8959a9586c0c0218268c7e8a330e8665ce73f3e12629",
+      "contentChecksum": "7c36e3ee7901877969dc8411ab830732517109a706360b956b790325a29ae2c8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-20-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_20",
+    "status": "approved",
+    "questionFingerprint": "b0f355fad350fa8cfa6edc19d8d0a54f293b76ea91ecdbd858587f43f9ab2887",
+    "solutionFingerprint": "80f59a9cd1ed18159042684cef6dfe46bcde8edd5245b1223f3e8ec457af3993",
+    "sourceFingerprint": "91e21221b6580b029dd9c76c24d6cf36971a17df1deab93e73d0a2f64078e599",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_20",
+      "rationale": "The supported answer is “Separate rates by stack depth”. Grouping by depth makes the two conditions visible. A pooled rate can conceal differences.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b2969d62f6fac9f8f119bbd17f3626f7fe2f2d2fc669cdce884e202411c55580",
+      "contentChecksum": "e3ea0aa365213f5eda6b47ac6eb613588950cc0f700db37076ab89c0661f4f6a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-21-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_21",
+    "status": "approved",
+    "questionFingerprint": "5bba42eb91a386880ddf5dc863663410e21101936046cfc794fdb1495b8bec64",
+    "solutionFingerprint": "5732aa8b4aef57d0dfd7695b9b486c876d0c2d7af7fb59ddfbf88597796dbc95",
+    "sourceFingerprint": "7cda57b238dfbd844f2601721ffe3bfe922fbe1851678e818a4ffe6bdab6c53b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_21",
+      "rationale": "The supported answer is “They will check this turn”. A check appears in the action record. Private feelings do not.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1f20a1ff1f1099fdbb27bdab10e4f182c8222bed5965babbe802b41bf70cf619",
+      "contentChecksum": "2780f9fb39b29accfa05066b82485bcabb38b93122242be3e1d1803bbb68dec8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-22-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_22",
+    "status": "approved",
+    "questionFingerprint": "02a006e1f10a5709dc3d4c8c1a61b26bbd493d03b47060724a3511a84a2c066d",
+    "solutionFingerprint": "fee6adac2f3edba2c462c78792b39851d056f57896410d89342fa7d6da46a52b",
+    "sourceFingerprint": "9a775a0cda77a6d765e2940197a9087f86f43ac48ea053af037dd706f311cc17",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_22",
+      "rationale": "The supported answer is “Selective retention of hits”. Missing failures can inflate apparent success. Log predictions before results.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "25852bea160cf49c67f7ef04b19fdfa2f65fa5eef3deb98ea05a0d17c68adb89",
+      "contentChecksum": "0b1d74f8b0ed83ff67b7ef51964af1a1c724ead636ae32e5efecf3235a8d730f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-23-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_23",
+    "status": "approved",
+    "questionFingerprint": "d020d60599b26ee12d8ba6d94046f6bc86b2251b3636dc8881e5fe91ceafb682",
+    "solutionFingerprint": "991e5ef199afabbfb69b351816db02eeacc3069e3f98765e6a465bc130f47106",
+    "sourceFingerprint": "1d3ee8dd7f30382a4f47014d4c3a1d3b697860cc8487c2e3a339af5709446c64",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_23",
+      "rationale": "The supported answer is “The match count”. Ten exceeds eight. Five is below the required six matches.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fb5e903521d494bf2f8e58b2673529b9923581187d3f76301841ac2bd7ed4b53",
+      "contentChecksum": "bfe4a1ecab3d19236aa88bef142aae56ed6c1010e6fcd67e1509b39bc0b16b05"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-24-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_24",
+    "status": "approved",
+    "questionFingerprint": "acf0118c37239d041baa54368bfaa7c09e1fcb38ccd689a2f65fd1047ba27a6c",
+    "solutionFingerprint": "6f97caba10419db5d4b3282ca574c2a87657bafcb1f40885aaba0c43828ff9c7",
+    "sourceFingerprint": "3cab356918afe681ee426036c4fa562a761c01045d3911dcca49d1bfb7cd00e6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_24",
+      "rationale": "The supported answer is “Decisions with a check available”. Checking must be an available choice. Facing a bet removes that option.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "65b899306076b63969e361f80b219216f2182e9d4b272b7131ee29eb3f7a19e5",
+      "contentChecksum": "94d359443a2c466b7991c2d721bef5e5d9532fa637039acc048e7361dcc76480"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-25-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_25",
+    "status": "approved",
+    "questionFingerprint": "42599f6f649b593b28bc59f3385cbdb1c7c1cc790a618aa182e312a006840932",
+    "solutionFingerprint": "446b9715d50c5e1fad49a10159af6940cd8b85109d1a85e61d77fd2df4760dfa",
+    "sourceFingerprint": "c9909c117177e34fef98764d314c09905fb126582cbd27e627a4405ed34662a3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_25",
+      "rationale": "The supported answer is “A miss because they raised”. The predicted action was a fold. A raise contradicts it regardless of the outcome.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d8ee78d0017eb7858a5564a2087dc7af380762e8085e1832e39eabbcea854080",
+      "contentChecksum": "d7ce21f4c3858218fe113f3eb6c5520c4c4ef77af64e202de2ddd3d04495a138"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-26-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_26",
+    "status": "approved",
+    "questionFingerprint": "2bffaafc67db7688ee42c6e53c1e0127f5b4eb032bbc9de4794bd097fd828919",
+    "solutionFingerprint": "1c55b6b9d2eaaa5f90a86cd639b5d0474ee46c3ec9c3363d6fb8666154df07b7",
+    "sourceFingerprint": "6b3490f9e00fc8c837b3f7ddde44c43a3e2f5efe5af81d1ba64adab5e6d4a8cf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_26",
+      "rationale": "The supported answer is “Three tournament decisions”. The format filter selects the tournament hands. The other three belong elsewhere.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "75bfc63d34de6809e5ef6f5b14757778662b57397bcbb772ad07848dbdc009ef",
+      "contentChecksum": "c6daa3b4666e76f893fb72cfbbef044cb827cacf4a1d5b4144680e20eed9d3bb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-27-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_27",
+    "status": "approved",
+    "questionFingerprint": "1df4a95b8527d07de6335e89ddac68ffb6c5ee91acd2012f34db1b1aeb9ef460",
+    "solutionFingerprint": "765cd48b12641c02b2068ceb6a4c5d43e0bf1dee3dc2a370f174bc746e4f4625",
+    "sourceFingerprint": "e6fc931f3a0a5d6406da1a85432da9175399995f129a50ec6a19d54cc1267a1d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_27",
+      "rationale": "The supported answer is “Twenty points”. The two rates are twenty and forty percent. Subtract them to find the point change.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "33da3833fdc66f182369bf38a482f41bee5acf3bd7a4b274fd6ea582239f9391",
+      "contentChecksum": "6b5f6111c4be49dacb8aaba7bd950d897e29480a22ad234807657872872508ce"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-28-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_28",
+    "status": "approved",
+    "questionFingerprint": "3628b02ceefd26b6ed26a42505e665a3bd763caa7d35192668124ddafe8d8beb",
+    "solutionFingerprint": "874d2d579ea793817a51067b5b5cbe2245e88d0eb8c4e72ece46096f5478c41b",
+    "sourceFingerprint": "fa7ec12ec7419cc683f807e1dc2197e93d2ff20513812f9640888baf39c1f497",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_28",
+      "rationale": "The supported answer is “The outcome was already known”. A prospective test requires advance predictions. Mark this as retrospective.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f221590b4d08b450ed77ab47a35b3b300a0f8e1d9058faa49bad2eeeb69a8af0",
+      "contentChecksum": "8de1bf6ce6385048b11df0c52b53c3d8f66a21ca10213360c016294c16f2d9f2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-008-29-v1",
+    "gameId": "psy-008",
+    "questionId": "psych_psy-008_29",
+    "status": "approved",
+    "questionFingerprint": "6b03ce68d551383fc12b8e3ba7d177ca07e9918f7a89998ed40710360fba5791",
+    "solutionFingerprint": "97420d54228694f2ce62c438478198db88c6a13c50c3f5ec3f5347dd1cebf852",
+    "sourceFingerprint": "67a76f52167b744726809f40e4ee7709e49e322584e1a54182d8bb4a13b2d79c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-008_29",
+      "rationale": "The supported answer is “Keep the read provisional”. The defined condition has not occurred. Preserve the evidence for further review.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "733ae5f45fb5f63d65b333ea7f031cb2abfa90043bd9a2660a7766f15077a980",
+      "contentChecksum": "3b182d2fa01ba66204dc6130d3e3490157bab08c28fcd8afeebbd33ee880706b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-0-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_0",
+    "status": "approved",
+    "questionFingerprint": "11a8b503a16dfac0fc1a402781a318845c5c42c79380e0bee8a12a4474e5b872",
+    "solutionFingerprint": "5b9a92240cb860e5b6fa77c18c930d4ec817ea5fdb4ce5ae7d0a334c180bfd5c",
+    "sourceFingerprint": "ebe6369856baf5de192923a4dbd8ded3234c4f3a0140a857155ea7ab54025d4a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_0",
+      "rationale": "The supported answer is “Embarrassment”. Your note names ridicule as the reason. It gives no strategic evaluation.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "dccc2f9bd9256b7a3ec10b6228d8ef308edc09ad44ee24a697cac692763c5498",
+      "contentChecksum": "704a735875560a79df77b554b323503acc75af4dbb16dd82692a85614437638c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-1-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_1",
+    "status": "approved",
+    "questionFingerprint": "83fa5a643ee76e4fba0200a8ae022eb78541a8eb5bf2e99a23348e3e5b315468",
+    "solutionFingerprint": "0b157824f3da5a594de48396998dc143df9dec21ee08aaa49e061191a30e1260",
+    "sourceFingerprint": "c23a16eb0753bc1dec1403eca37f922ed34514acdb2bfb179fb3646f2484f462",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_1",
+      "rationale": "The supported answer is “A stated financial limit”. The decision involves a defined limit. Respecting it does not require proving courage.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a9d357e1fc151b0017bc2640ecfd1c6601e5d8fecb673308b307e5ca26e29bfd",
+      "contentChecksum": "38605c2e90c74741446d10f7c6b12ffbb731027bf53cff0d6314b1f76b7a3124"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-2-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_2",
+    "status": "approved",
+    "questionFingerprint": "bd7a751c27ffb505a862f3a0cc2852403d12dfc90a912f7dd9617026a752951f",
+    "solutionFingerprint": "9ae474d6c9ac4d25ef5b960c6835a1a1290f7513c40bd48eb52944435dcd5c11",
+    "sourceFingerprint": "f3db16c7a018ba852400ce090399d670f03dd6bee957100907cf3856076921af",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_2",
+      "rationale": "The supported answer is “Your earlier written schedule”. The schedule existed before the comment. Another player's label does not override it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "330ab2aa829887cd96122400a9388236370d50944261069796a677db0e14bf14",
+      "contentChecksum": "1ed3614834219e1f6dbbfffeb2fae986a990d6f01b38e3de85303e8c77915455"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-3-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_3",
+    "status": "approved",
+    "questionFingerprint": "dd4fb764f7dd9fb94c15d122a33ec53bef81bbb7c9349b2d53254e55313ab401",
+    "solutionFingerprint": "fb6e089ec1ff14c6e6f2a515a492803dffafe37ae3341e1c16f43d235bdc7fa9",
+    "sourceFingerprint": "56ece6cf85a3222bab00dfe27aa80e39f2a2c6d3c1a0d2b4ec834b0ffedab0f9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_3",
+      "rationale": "The supported answer is “My heart is racing”. The sensation is observed. Its cause remains uncertain.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "97c267bcc01ff0f78ca7b8a2fd315def905e2b70b2afac2362990d573633ea54",
+      "contentChecksum": "d56af32f116947336c19d843ad23dd97885af98c32eb4c91a185837714d807c3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-4-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_4",
+    "status": "approved",
+    "questionFingerprint": "d2298ded9512f45b1b2521b6f9a4599a0857d2aedf615cf6cdbd5d26932e741a",
+    "solutionFingerprint": "dea3ec51d5a59cdfafc98da000ec664c6a5b8faa33ead740add315a39fd8ac7c",
+    "sourceFingerprint": "f217044d835216649b291df2f89eb550d12e4a7d1c58e1fea51f86ce8a9e7111",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_4",
+      "rationale": "The supported answer is “Use a free replay”. A free replay allows practice without wagering. A smaller wager is still exposure.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6fd0d1b1e8431dfc62f22966edf0b84412a53e92dee9902b161c4e21f1466df6",
+      "contentChecksum": "de6b94cde6ec2206a49f75bfea4fe91d90ab982615c887fd270c345640f28ee5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-5-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_5",
+    "status": "approved",
+    "questionFingerprint": "95bbbd7c20fdcceb3833a561c69b84b6e5953f559c18c17464b88d7da96191e8",
+    "solutionFingerprint": "f019f14e477b5e4add8312df7d56522dccb9e4edd3dc801d68c82efac00a4984",
+    "sourceFingerprint": "887fd8de82bc03e1a83d89a8dbaad33b3bfdf90b94704690aa6d091789d9cc11",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_5",
+      "rationale": "The supported answer is “The next hand will go badly”. The next hand is unresolved. An earlier error does not determine it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8733ef6856dce892a4679b8bbdeedc881c2d3fc10eff6e54dea4d40b96d387cf",
+      "contentChecksum": "7ba36d0b487f81e083cdb4575624821346918ab74335a2753a9a6f1ac400d5b9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-6-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_6",
+    "status": "approved",
+    "questionFingerprint": "3f6e66a095baae60a6f123d4f781df4b872ba5d94ed71b3109602a65e463d15b",
+    "solutionFingerprint": "e0c32b32f94eeec07070c733c7bf11144b73e0ea91f2dbb2a1f9d831e462d154",
+    "sourceFingerprint": "b7f118e8ed9c0ee8c29eceaec1123dc558851670b7cb5c5ee14f2b32354d43d7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_6",
+      "rationale": "The supported answer is “The amount to call”. Price depends on what you must pay. A feeling cannot supply that number.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2a65dc4c4958b7ba260fd7b157aa6e13fe0077d45c6c14a344ac7c7c1ea5f5f9",
+      "contentChecksum": "684547ee161abedd4ca4ebf55a2fc5f24cd05250e7f2fc42f0e0f95c3cacb201"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-7-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_7",
+    "status": "approved",
+    "questionFingerprint": "703e6665455592e02b145aa37989058b4bbd5ec26df00b122a7570b4df550889",
+    "solutionFingerprint": "ebce2abb5e91b77472062f583994f1e0807078dcb93f8647c5773ef54c348523",
+    "sourceFingerprint": "36dfe1a7934db115021dce4485987afb072c219c5555f68b7b6f62c69e4cdc6f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_7",
+      "rationale": "The supported answer is “Leave the money reserved for rent”. The money is already committed. Ending play protects that commitment.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7599ad2fe54ea56d9958c81cb1fa912a8840f11adc256b22a77281fb470d96d7",
+      "contentChecksum": "7bb3af9ab2cc500ad46b3d724c558b38777980aa836ea4553a46178ecc293502"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-8-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_8",
+    "status": "approved",
+    "questionFingerprint": "1ae58ac1303f95af5936513513faa22dbf2464dc9e0a7d74c5d16ac19795e494",
+    "solutionFingerprint": "9aca66a594ec4d3be668cbe2920fe08b1c60cd77828ca01abccf19882b9b0e25",
+    "sourceFingerprint": "febdb22a18b6172f13a3dbf52a183934f959937971ff49d5a318b9aacbc27ae9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_8",
+      "rationale": "The supported answer is “I skipped my check because I feared criticism”. The skipped step and stated reason are both present. Feeling uneasy alone does not show a change.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b48218cc149a9493d6b2915478b20030df758eccae0cbeb3cf549d0e6ca2c48b",
+      "contentChecksum": "6eeaf057b2b4366afee01e134089a6cb131106a4b0273606160fcbbd15c5adc9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-9-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_9",
+    "status": "approved",
+    "questionFingerprint": "7a83fa274bd68f0d287fd09c2f6ee4359c713ec8dc5efae6ec3e3fb0cd93752f",
+    "solutionFingerprint": "c61ef13193cdfe6b1d5e2163590993eee106bf8a4736fec9135ae7e5deacad22",
+    "sourceFingerprint": "7ec130d48481282a36d714fda2e3bc66fd8e6f61fcc16e47e1a8ab204e2a84b3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_9",
+      "rationale": "The supported answer is “Replay one decision offline”. One private replay revisits the decision. It does not require returning to live play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b28e2ef674914b4e372b3232f21167d8c62e67cfa386e46a52d00b407aed1cb6",
+      "contentChecksum": "91c6407526b708f92adc9db3ddb9b0917849abfbfa26bdf2c99a7b06cb472181"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-10-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_10",
+    "status": "approved",
+    "questionFingerprint": "bb639e59b6415f7dfd33360589f2ae2d50ee5f20b8eb9b4f22f7ffe59f44de7c",
+    "solutionFingerprint": "d9b30e2c93a9cc64e696991dcb40e010ed84cf1231bd9f5a568c70278843416a",
+    "sourceFingerprint": "ed28e5cf08143873c7d0d6544ece66f4be7bda1b27569fdd612db3cea50dae1d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_10",
+      "rationale": "The supported answer is “A loss is possible”. Both outcomes remain possible. Neither is established in advance.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0450609c2c9599c22c8987a95954f44f1b1464bb3950fa9cd8c91e6df81dcbac",
+      "contentChecksum": "8e58fde1ec83e5ccabd683161c2bd3f6042d5dc2a4b5cafb61e8b877bb5876d7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-11-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_11",
+    "status": "approved",
+    "questionFingerprint": "af7049ce033505be083c03fd08d2327069429feb5cb0ab091e5ff1e5ef7d2df1",
+    "solutionFingerprint": "b76d4bb2e34f955a44f5c581bc6c74d7c73742284b0003d9811d83efa9ff0047",
+    "sourceFingerprint": "edafe931a88a6d854d06e16464d79d7b4545e14917170e78e5e81e5f6b180247",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_11",
+      "rationale": "The supported answer is “20 chips”. The price is the incremental commitment. The existing pot is already in the middle.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e973927b365ccbd779ab77c9e391469bd3a2f2603b4994b68a7b4c84d93822fe",
+      "contentChecksum": "3db210c89aec60628d2458d79de41351556d86b094db0cc9b35160bbe3f24a7c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-12-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_12",
+    "status": "approved",
+    "questionFingerprint": "8b41a76054eb232743d4a3f3a4143c0eff539d9ccf0fac536c7fe6e11002c73d",
+    "solutionFingerprint": "5163dc984a4314a8ea52ab4f2482a6ad6bfcc8be0b754bc2599022f9d4606b9c",
+    "sourceFingerprint": "4d1148c5143be2eaa70758c2c24efac729378801137323d88598fac67a4bc6cf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_12",
+      "rationale": "The supported answer is “The situation and alternatives”. Strategy depends on the spot and available actions. Boldness alone is not an evaluation.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a42ddabe618b9b1b025d60718d3cbdf95380418d624b33a91dace1434b9f6272",
+      "contentChecksum": "aafa4139b3d3df6e56579b5513efedcb952ceed4c7930e0a2d65dbdf87d60340"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-13-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_13",
+    "status": "approved",
+    "questionFingerprint": "62a81072f7ef1fd470738eaf74c28c6d16d710472479cdd0ddd002cf5222307d",
+    "solutionFingerprint": "bd71a5272a0abd1968e517e4b817cdeb2e5ce60f4fb49cc2db6079cf082ac624",
+    "sourceFingerprint": "09b82ca48999f13e34534c515693ea927e32962fffea031fee31ccdb4564fc17",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_13",
+      "rationale": "The supported answer is “Stop and step away”. The stated accuracy condition has failed. Stepping away follows your rule.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "20f52e752aa1f4b240d7462b783246b5467ce90228b0a7f2021af004ee01403f",
+      "contentChecksum": "89d650a4043f7ceb812c57ffc3013f84f1f92c58f5fa05be7ee2f7b6a0efd769"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-14-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_14",
+    "status": "approved",
+    "questionFingerprint": "764f926f482e5ab6764b88d1f8e28a6b7f1d927d06f60721c2764a1db35e8424",
+    "solutionFingerprint": "6f4609dad35d130ebb4b26486252ec3acf180b7add54733ed8a1678b86fb7b01",
+    "sourceFingerprint": "4966bc0a8d9b53425d8f0f0a346589e311785a79ffe6cace31260d4c4ab237ef",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_14",
+      "rationale": "The supported answer is “A possibility became a certainty”. No new cards were revealed. The certainty is unsupported.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "00c7c5022096dcb222d50254d6864ad788fa988e91acfd2a56a104675a250ca1",
+      "contentChecksum": "356320c0cb7b67c9a108c80f56372c17613d11336772a8fc15eec81a8d3f1e19"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-15-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_15",
+    "status": "approved",
+    "questionFingerprint": "06687295be7c93dc26d8d17875b71fc75cd85a827d015e623fbc9faea303044f",
+    "solutionFingerprint": "ca5e0c1880c40c0cdb00f9bed4bbd4501ed13c42b6f3820b7cf6efe9a173702c",
+    "sourceFingerprint": "344080e0e69159dd5c35e450003143a7dba4e0ae1375bf5bd8260ec15d81e1a0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_15",
+      "rationale": "The supported answer is “I might lose, the bet is 30”. The loss is a feared possibility. The bet amount is a stated fact.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f5410cc5b34e66cd18a8c572432c4bad3c1780dd7b3a7cc4c69fabd611500680",
+      "contentChecksum": "37c6b9c853490491119db93a74ae228b575a799d65e3f1df03d689ca93a7227e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-16-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_16",
+    "status": "approved",
+    "questionFingerprint": "ae05ac0f378ad1e0979fffaad41eeed5c58a7d7125f1358b004b2c2b43b021aa",
+    "solutionFingerprint": "bd9a042ace6dcc82e45e795f79790ad18bfb222d93b67c90c9c12546b1fde952",
+    "sourceFingerprint": "8e75914a1129e713d176ac75eaab91bdb64c17331bb54ff40ac86afc23417eaa",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_16",
+      "rationale": "The supported answer is “Clarify the recorded action”. The uncertainty concerns the action itself. Check the log or ask the dealer.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fd8d6b7308ff4114142b4b0d6c591539cf8de1b5c713138d5599ffae13df8f2e",
+      "contentChecksum": "c6e9e3271a6f04e59c4f11027a1632645f7ec88452dd488ad78e21f14e242a5a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-17-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_17",
+    "status": "approved",
+    "questionFingerprint": "fdf85a7162a5b94e538fa23a3b7d1dc32845ab5314d4c7965114f0728e8ef5c6",
+    "solutionFingerprint": "b601de76fdc0e3484e8571538485c9b2987f889808a4efb636c2cfa189d184fa",
+    "sourceFingerprint": "cf4eb825b3f59b5209621354437c08c6d89cdd4b25a5a714c78745b28bcec0f4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_17",
+      "rationale": "The supported answer is “Use the reporting tool without replying”. A report can document the issue without engaging. You may also leave or block contact.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5fc6a7492a153736eb0a789a7a487d2b2ca97242657bc5faa59b4fb58a887804",
+      "contentChecksum": "bbdc04e5ffef6e601990c14bd7483ba47f170aadf242e3bc87a6815d6a580277"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-18-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_18",
+    "status": "approved",
+    "questionFingerprint": "f5cbfb13700dcde99081718dcee219a286e187e386ade718360b1f0ffc8cfb81",
+    "solutionFingerprint": "1b48e37257ed0a67c9b566d36f102cc6aaa4ee24996ab0c155321c0f27f400f6",
+    "sourceFingerprint": "9d53abd41aa6c30b3620d79e800728d28d34179b286bd329f4b1602936fe0013",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_18",
+      "rationale": "The supported answer is “Whether checks were completed”. The feeling appears in both sets. Completion distinguishes their behavior.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "997e558f83686cbf4666fdaa1dbcf2aea06f9216a83c4add94014428d3a9f458",
+      "contentChecksum": "939b28ba1198855b83143eec60dda7c1fd7e8a9eed31cb4b597837ffd6c9b54f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-19-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_19",
+    "status": "approved",
+    "questionFingerprint": "3cb4eef191a3557d3066d571e21dbd650a6eb9e94912367fbd0e5904a6b6f38d",
+    "solutionFingerprint": "4f782422bf7f43bac203caac6313a5fe02de1edc0e4b82f78a35689e9d235b75",
+    "sourceFingerprint": "f5a14fbad637dfb7056edca6076dd174877297472eaed2b642d47270000dfcca",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_19",
+      "rationale": "The supported answer is “Decline the loan and stop”. Each advance creates borrowing. Declining avoids that commitment.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a9853f71ee8f4bb392e97a78bea53964a3b54c6592fc1f513da3eacff205b053",
+      "contentChecksum": "c4609f57ec980edc10b65074539963f5e16180427796954f93833741904472a0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-20-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_20",
+    "status": "approved",
+    "questionFingerprint": "011d18f41e15a8e9dd80fc2920d8a042b7059b199d3910eaa27567d63a85ea1e",
+    "solutionFingerprint": "47fcd81991d614572ff6df2b694fe28ce6522bcb5a8c4bd648e8f6211d5da9ff",
+    "sourceFingerprint": "9b361913e8544c21cf056f037b8db740c45354b813be3b92126a6cb13fcdffb3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_20",
+      "rationale": "The supported answer is “Stay out of the game”. The deadline has already passed. Returning would extend play.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c51b7463fdac51a8de8ff9a01a6be987f16b27a45aeb771ff67c4f311f401117",
+      "contentChecksum": "2a8b3af3adc04a8a97f16a55c0befbde483d84f3b2b066fa2f296da018119a08"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-21-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_21",
+    "status": "approved",
+    "questionFingerprint": "277406b544e9ebd5aa9f26f4cdc1d591ea01954bbe8df77f893cf4f69e4e6fe5",
+    "solutionFingerprint": "13a8baa3d7c0fbe1a6488839bfc44b950ff9d63d8d26107d39615b0c1919beb7",
+    "sourceFingerprint": "68bdc14cf99bc47bd8b6fc091b4efd779edc012c6b0442037c5c8c2758e9be04",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_21",
+      "rationale": "The supported answer is “One half”. Two of four equals one half. The feeling did not coincide with a deviation every time.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7e55084b9a94baeaafba07b573efd83ddd85fa7132d5c3580b858f984f653595",
+      "contentChecksum": "3212db6541ca317559270a9228599083bce63567d9d7c0b79ffc395511509826"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-22-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_22",
+    "status": "approved",
+    "questionFingerprint": "9d7039919f7d77f7128ca7dac68f82d4b89fb6f17cefd90c38b23fc9f3b03299",
+    "solutionFingerprint": "0064b9b691e5d607a5f1e21cd18bf229b3c583da89687196583006b35b477d27",
+    "sourceFingerprint": "a7d668333d8a087909ce798e5248d99607bff0a0e180d7e429b67275175e01d6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_22",
+      "rationale": "The supported answer is “They looked toward you”. You observed a gaze. You have no direct evidence of what the rival knew.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "78b81fbb7047686f9d8e658571c5c0fa44b1c78098acc28ebe2d6bd811b16145",
+      "contentChecksum": "f9293e123912d0bd7c7790b24b3596c3b2b229f726c07e2e270a4e20f939ccdb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-23-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_23",
+    "status": "approved",
+    "questionFingerprint": "fab9c846e0ada348d32d076fde986d3d1cb9826d1cc2b3ebf53d8570a8a2d1f0",
+    "solutionFingerprint": "ac25b62a7dccf54ea7ed70c0ba6ec2fa195e70082dbb4bbab2173d892d1fba51",
+    "sourceFingerprint": "c0dd2554205d2cefd2d0bb5bcec3eaef8b6b033f71c776af9f573a54d6dea31f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_23",
+      "rationale": "The supported answer is “A pausable solo replay”. A solo replay can be paused or ended. The other formats introduce external demands.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9985e7f55b58bc91647b6748aad89bf52231bd16a461e7ee9a4394f187493308",
+      "contentChecksum": "0d49a19f95a91757cdd11ba7a2f5efa84a6a8e438f26b8869f3db569474c85ca"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-24-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_24",
+    "status": "approved",
+    "questionFingerprint": "79eda4b07c3d76da216cdb71aa534b86c2a62712e049e4d8ed460311d62f162c",
+    "solutionFingerprint": "33d691ec6c6f2bf5a6b46657dcf0ad7db552ca5bb1ffaddcc1d74d7a8c6d9d90",
+    "sourceFingerprint": "ed2116e1f00ce54b08c5eff4e8488ca3bd99b11b6da1e7e2ea63ec05186145e9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_24",
+      "rationale": "The supported answer is “Four checks”. The history verifies all four. A confidence rating is a separate measure.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6ab012e126c0c4957a4146a3b0da3f19220b70ee79fe3719be9683ce8a866362",
+      "contentChecksum": "fc5aa71c82ff5c0f37ab97e606756f6ad7a09d9b065932e18cb3628e16ce318d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-25-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_25",
+    "status": "approved",
+    "questionFingerprint": "98c1c48f57392a6f7914c63162aa6d1778186bbb11e093736c3e4298bdf384ff",
+    "solutionFingerprint": "402b6e9a686943ef56f4b68477061b5d61c2a2b04365a0f86c87831cb86c081f",
+    "sourceFingerprint": "f1bfa9a733b8c5b3f779e489bf98e0e1eb5eaa71de452c4aba4bca6a3aed5d35",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_25",
+      "rationale": "The supported answer is “Send the question privately”. The private form meets the stated privacy preference. Group channels do not.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "69fce5b4dd70ec0640a252c9b9d52b12ace1249266fb3e7699d2b153e978157b",
+      "contentChecksum": "e8085cefadea8890f02094add74d69e5f7fcb56c61cd477aacb6b781e4d2011c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-26-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_26",
+    "status": "approved",
+    "questionFingerprint": "49f16c2db7aa2d88fd580ecc04a1c0c01ab6fa867ce95b262b2d2818b70a125e",
+    "solutionFingerprint": "a03712e9323cb1d7d49c6ae81abe620a5d92f45ea682b41fb9b6220483944578",
+    "sourceFingerprint": "501be5c69a188a8f9f0e38e5e06c30c0d8e3b5533aa9d1179ab8a5d4b5be7b47",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_26",
+      "rationale": "The supported answer is “Speed versus their usual pace”. No personal timing baseline was collected. The quick bet alone cannot supply it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4d5895e9171aefe4ebc3bba55fc70f67e0999dbed3c9b66e64ecdb5c612d80fd",
+      "contentChecksum": "a18f012bd7effb30a014212ce53139b8194bdfc297fadddf704cf02a427b5be1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-27-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_27",
+    "status": "approved",
+    "questionFingerprint": "2a74875a1e6d795ec99c3de56c23ac56ce124691c499926a5e5fd274958a200b",
+    "solutionFingerprint": "047e59ccc14f9e890c4ad2c777d71bf33b934616a76209cefbcc0b9cca04c464",
+    "sourceFingerprint": "c1304dcb06e2019d131a921014cc4535516d48483bac627c604ef02e52f37735",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_27",
+      "rationale": "The supported answer is “Possible outcomes and their weights”. An expectation combines outcomes with weights. A single extreme need not represent the average.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0edc5b2bfeabc1179ee2dfb57d8c930fc66c266b4daf27dd01f0cf03e61fb83e",
+      "contentChecksum": "df546f585a4103568041ffc72f92b25201ccf9ab1a2e527db5e99cad45e3f66d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-28-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_28",
+    "status": "approved",
+    "questionFingerprint": "cae56733e871353d6fb3364d35f632d704c448a4312d85cc512a16d9249bd218",
+    "solutionFingerprint": "4fd93666386bbab4f2826007898d6db5fe650252d50d81608f690eecb5e1c428",
+    "sourceFingerprint": "3b9efdaba970d6b1a92887b75cd271e60624b940dc081598515829b28fbce3b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_28",
+      "rationale": "The supported answer is “Adherence to a limit”. The note gives a concrete financial boundary. Other motives are speculative.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "59a49765f80595df63e257c5b2c7d3e906e5085009d0c0d4b0b756bdced30112",
+      "contentChecksum": "acd5a0d81c64969e59343bd7b4e858cec5d7c1177ea6b2479cbc3f8831bbe44c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-009-29-v1",
+    "gameId": "psy-009",
+    "questionId": "psych_psy-009_29",
+    "status": "approved",
+    "questionFingerprint": "d6e055dd364c5801e65672d92e160a934fb435be67fb1abd376a8ef818061ae1",
+    "solutionFingerprint": "a485f9459161c83f30d8b7fa47e395ddca2a31a7636565e751aa62b4fba038a6",
+    "sourceFingerprint": "9b4a65833a916643c3cbf2bf035b6841aa79164f41233bc766616436c1ec2149",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-009_29",
+      "rationale": "The supported answer is “Close the replay”. Closing ends the exercise. You do not have to finish it to stop.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "27022419b6a593accc5dc2e09abd2a742f414a01603c4eb6aa678cbd37931067",
+      "contentChecksum": "7c634c7cb58b5d9344d518b024fd85266044d0e5bb799541984c25a5b678be02"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-0-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_0",
+    "status": "approved",
+    "questionFingerprint": "89e5be3aec048572e4b07daca72107737965d3049037d5e2779a59418cfb8e79",
+    "solutionFingerprint": "94e268af3a51fdbb9202c0c7f2310f8e98b0718a33d22d74fdd4bedf6417b790",
+    "sourceFingerprint": "ae21d546240f935afb29a103bb31211b5ebec317525e8c241ddaa74cdd5c8a7c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_0",
+      "rationale": "The supported answer is “Defending your reputation”. The stated goal is changing their opinion. No new hand information is supplied.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5c1ed362c39e51df5022ff5a170119c786cec150256b7dffd668de0568f31630",
+      "contentChecksum": "c749e38058b13e134df65dabce95ae4bc3b735c8e95cd4399586f5d1ac97bc1b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-1-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_1",
+    "status": "approved",
+    "questionFingerprint": "b5ef7cf49764e8dec59f060d6da709c652420d6d8f12275cf1eb9a518252d23b",
+    "solutionFingerprint": "fd18dfc2a25ada4c7d80447bff69a460f133f37529a8b8f1742ccfc6bbf6bcdf",
+    "sourceFingerprint": "c67078fb2bead545ec2c98d990559b6e0e75566cae306a9d84d67d3c587f0132",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_1",
+      "rationale": "The supported answer is “Would I choose this in private”. Removing the audience tests the desire to impress. The outcome cannot identify that motive.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "524737734d5f926098430fd2ebc193bacc0f6135133d4469ca16c77fc5171508",
+      "contentChecksum": "ff5804948b3cae0aa313a9832c75041a7d4f3498fcacb65dd834069622d68157"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-2-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_2",
+    "status": "approved",
+    "questionFingerprint": "3585a7092401bbb0cecc14564b90ffaf0216058803929812697e3b86f42e1839",
+    "solutionFingerprint": "d145c1cd2e1c0396fb5ab1f4d2081b74d04615aefb141d2b581d3b42d120fa19",
+    "sourceFingerprint": "0db259c4cc30db7eeec49ce22fb606603f82c389bad98c33429f0a607c592eed",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_2",
+      "rationale": "The supported answer is “Correct the count and revisit the decision”. A verified error affects the inputs. Correct it before defending a conclusion.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a010a0126dbaa757b2c2b3c7c5438c5528dfcc25b7ff2fa5a97884fa666ddc15",
+      "contentChecksum": "2e48f3e939f907e3dc1d96376af8ccba02967773773827adb546fef9baa87cb9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-3-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_3",
+    "status": "approved",
+    "questionFingerprint": "2954c8d3b9287bfcfb112d90344bda95fd99e7513e46b22c315dc4f4b42154d5",
+    "solutionFingerprint": "1ad1265d093a196386ef26d568797742f1fdb00e4d43bad5aed86b89b871260c",
+    "sourceFingerprint": "648b4feaf8aa742f15b5cc9d2d9afb81ea8f64f653aae0826fa9732abc824a51",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_3",
+      "rationale": "The supported answer is “The verified action history”. The history records the wager. Reputation is not a measurement.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a1866a246bee7a3adb56379e2b325433c6f5a940dc41b883ccfaed432d585cad",
+      "contentChecksum": "3cd13b3bd34bd7f517c5373e72a53fd456768500ee7bc6c0feba1d586b12fd75"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-4-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_4",
+    "status": "approved",
+    "questionFingerprint": "041b705c68902778a3a451333582ea6cf174e828b2a6ac20fafdf94d26717b8f",
+    "solutionFingerprint": "b5b794da97d64b3742c8822853646825083f8486fbcd2cb262ed9d3358d60dd1",
+    "sourceFingerprint": "82add5179821a8c62c880cd298b0534400a7e9a4cebb708adaa444513a093687",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_4",
+      "rationale": "The supported answer is “Targeting one person for repayment”. The goal singles out a person to recover losses. Observations alone do not require retaliation.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "eb6b06260bfd26bf8e999d9abe3163b075c4c6564a9e815794eba5763ae06e80",
+      "contentChecksum": "2408b766907d8f1dba908bcf6bd5383aadad48c9164eae3fac74c2d858bd4621"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-5-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_5",
+    "status": "approved",
+    "questionFingerprint": "4ea775620332c24371aa5dee9c98f8ac508089fa880e25793216e092e835fdf4",
+    "solutionFingerprint": "d58496c28e8c9eaf607f614c62d0e33695f9831715b91b04eda4d62500308b03",
+    "sourceFingerprint": "5a20806ef725837624d2e2f123a5ea9a1f22fa2db4050926dca75e46f3802a96",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_5",
+      "rationale": "The supported answer is “Evidence against your reasoning”. Counterevidence tests your view. Praise alone does not probe its limits.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6d529a9540ba870c1a343e85ed3bb27f3692f1f6e53a3d1231aec6c31a42b74a",
+      "contentChecksum": "3cd426f865d8944cf13e25d596cbbdedc27f5bb8bba7f94c5b6b8999654dd0ef"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-6-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_6",
+    "status": "approved",
+    "questionFingerprint": "715b8926423834b253444334d98bfcadae50f20849849be39fd8a1c142678a8f",
+    "solutionFingerprint": "79d6f875c676f8ddcb80f7ec34e76ddc5fcecfb4acfe770cea489233f9fa90a6",
+    "sourceFingerprint": "d89ec84bbd025c314bc0ba53be6c5095a0e91870156952f6d0a0828476a3bbf3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_6",
+      "rationale": "The supported answer is “Decline the match”. A challenge does not change the boundary. Declining avoids exceeding it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d5cc25d466af855ef0dec34ceb9393939c155054755337726221ddee425d1053",
+      "contentChecksum": "a743ef871dce9917a8f4b2ee0e232dcfe73d64025fb23e6f39e0e5f92fe15824"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-7-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_7",
+    "status": "approved",
+    "questionFingerprint": "0fa79801eb576aa34f4f60ba10b3983977ee4b15bcddafc5c1b0ffc51df107c1",
+    "solutionFingerprint": "3c5621d33a9c2f5fa9d79afd7109584f1ad7f3006d7471fe774d366a989606fe",
+    "sourceFingerprint": "6094eac1b3cf6a978d57638861e89146934593f07bef82f6054024c01f098f1c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_7",
+      "rationale": "The supported answer is “Decisions others questioned”. The selection removes criticized decisions. That can hide examples worth examining.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f78c68442b1073b211ef12b91cf008a50c9a33f933be17d2766ae849aac5d474",
+      "contentChecksum": "49fa18ca01f085645388f14e12ba501f1668a27e10a2128202f5e15deb9d83d4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-8-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_8",
+    "status": "approved",
+    "questionFingerprint": "a948f69b21a38e8600fb63efd358966e6bcd3a8c1c02974832e6c405118cb832",
+    "solutionFingerprint": "8122313c05d5d491d8dcc871f2f66cbce77c0c3649f971d587ed3c02ffd1a9e3",
+    "sourceFingerprint": "e4398d7005963ff8a75c03ab264eebcd0e7159127b7d3dcd47276721b293b122",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_8",
+      "rationale": "The supported answer is “The speaker's experience”. Experience describes the speaker. Evaluate the argument using the hand itself.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "33fdb325b5d9f3f156c21992de6d67dcc4cb58ca4c5d7a7419818ebdbd356c5c",
+      "contentChecksum": "72c81c633966f691948a4a3a4f590508fbc4f8b3a67aef97c833792ec598bc68"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-9-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_9",
+    "status": "approved",
+    "questionFingerprint": "d3892ca832cc92f25128a7e7d5bca817eda53660e0354a3d4b50b20e77b861fa",
+    "solutionFingerprint": "3e5f0d5f90ee0f833ac56a2837448fb2e1fa0b8a6822b5e5f58d3f41cd082066",
+    "sourceFingerprint": "b65447dab570c1567f500ed1dd275fd07811debe1ab69b863439b49b8f1e6662",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_9",
+      "rationale": "The supported answer is “Restore the failed attempts”. Both successful and failed attempts belong in the count. Visibility is a separate issue.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1fc73d6a065bc47276beecc8f29391d1a97f427803c56c0814305a22e2c1e999",
+      "contentChecksum": "58b384082b10b6e29a3c0b0a3eaa3a71355f9241a9722e6a6f3f6f0dc77b18f0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-10-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_10",
+    "status": "approved",
+    "questionFingerprint": "cd0fdbbfc33e23a7f93efab25b329c3363dee851029e1ead40b5867c1b6598f9",
+    "solutionFingerprint": "6b18340c669383e27e06b34251f870405977bfd1409021bd458abb22f19f0455",
+    "sourceFingerprint": "ce8e3797383e29b297174347f7a292ec7ecda403186b38640eab0a911bcb3f24",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_10",
+      "rationale": "The supported answer is “How others perceive you”. The statement concerns appearances. It does not resolve any hand detail.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "adc8eb026bea07e4ba696bdbdc874bf9d6a00837c4476236b5fd1984eb51d17e",
+      "contentChecksum": "7f84400b4294e04b47b31c7c3d761a6b921ee1922088bf37699abe591e568e07"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-11-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_11",
+    "status": "approved",
+    "questionFingerprint": "cefb1678cfc8600b0aa6d086ba5f656f84d8abc05afaf622c2c5edfec8bd2461",
+    "solutionFingerprint": "f15370fb76504c28f17705d1aa45d22fd6a5fc7e35d714d5fc5c01256bc4dc70",
+    "sourceFingerprint": "ad93b162eccb64817f3f9869a84bbc0b8927ed6ee270c3fae85ff82be36023ac",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_11",
+      "rationale": "The supported answer is “The call used the old bet size”. The bet-size claim can be checked against the record. The other remarks judge the person.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8ec8926cd4157766d3b2faf910f8a09fec7449ab3c18c5209f8f08521f2cbddc",
+      "contentChecksum": "f192cf10f231620d6de8c0665c45dbe4d1d782d8dcf3277f4d0dcd5ed2ef2dbf"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-12-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_12",
+    "status": "approved",
+    "questionFingerprint": "cd4c1a8ab90e561d613fdc643c05a29632df7d6db573e9787ed39e9db0809002",
+    "solutionFingerprint": "6ebe63b567fa6eb6c3d88c6ae4bc46f11a950f3b0b6d4121546cedef67938fc7",
+    "sourceFingerprint": "eccdae385afc0e5e0f9667ac3f5683495fd3da050094454a279dc693fe5e458c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_12",
+      "rationale": "The supported answer is “The next hand's context”. A decision made in advance ignores the next price and board. One bluff cannot supply those inputs.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "77e43027ed14eb73cb7d550277879071ad3e294cc5794098ada107f16b231f7c",
+      "contentChecksum": "d9693d047daa510d39bc383324af877eacf29504b4d09105a7f436618b6d7636"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-13-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_13",
+    "status": "approved",
+    "questionFingerprint": "4c8baba1d4a2a639f5191041bfdd67e86c44b36066264fe150080266c83112ce",
+    "solutionFingerprint": "85e0a48c776ce340a02f7e695ede140e028e53557ca7a5c9486f98a7f21f85be",
+    "sourceFingerprint": "f635d5635fd676401d5730c2f13cee571f155b7baca0ce3caede9198e3b547e9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_13",
+      "rationale": "The supported answer is “Leave at six”. The agreed time is six. A challenge adds no exception.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b9425e7fa3d8da8cb05a7954094cf022a1c44ff6739bf39c3776cec8ad1c04a6",
+      "contentChecksum": "984887d9df2a95b3af993a8bd32c16cb6b261f3725ee7beeffff973c87efa4f7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-14-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_14",
+    "status": "approved",
+    "questionFingerprint": "cbbbef672bbebc0750d8af96184ee9eb34e94e1e5592677578634c2e120994f2",
+    "solutionFingerprint": "6baee867e6537bd85801cb5621e9eaff98d8986ada77cc51740f0ff3cec52abe",
+    "sourceFingerprint": "ee0ce64f58f1f2eef7890eff51303e9eb12e530843d1e98ba50c660659de48f6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_14",
+      "rationale": "The supported answer is “Apply one rubric to wins and losses”. A common rubric tests the same criteria. The initial labels assumed the cause.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "98132704f0b22852812493876fa94cf917db82f05fa0b616ae80fb13034572e8",
+      "contentChecksum": "78fbaa07e3d3a3bc35d1b8ea8bd5a67d5b6045819b038de66a80b9aedbd44a6e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-15-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_15",
+    "status": "approved",
+    "questionFingerprint": "c502c594bea815f4c87633119f20925f52561f1f7956e448d0e4507babab4e07",
+    "solutionFingerprint": "57336329e5a0aa9a1712639d7c798710f9e8e41625a3f25c456c49c6b0c98eb6",
+    "sourceFingerprint": "a1ad9fa2545934589466a12e89336ad2119ed0ceb4126d3ef59e4f6525568efd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_15",
+      "rationale": "The supported answer is “Examine the cited hand”. The hand can test the suggestion. Status does not establish its accuracy.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "193dfbd5446e30f163b6f7c4d7ba0acc856bef694c672e85ebe8fffbc0e0d8c8",
+      "contentChecksum": "780b16b10f506e6af06d6270b0f0bc49c96aa23629f588e4287e614bf11a8c6d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-16-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_16",
+    "status": "approved",
+    "questionFingerprint": "3e6299997f9bacb818b8e6a06934694bb69000cda5e79127fe65d662059f1405",
+    "solutionFingerprint": "acaf90d5d700b54481be639c3141ec535db1d5d6c0bbad9aa72e27bb217d2967",
+    "sourceFingerprint": "5ab5dd789a4d5625a1bb36771cb946f1af9d98245dba1c2954f60cf20eecfb63",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_16",
+      "rationale": "The supported answer is “70 chips”. The three entries add to 70. Agreement or seniority cannot change the sum.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5175b773f977fbdff40ab0a25fa4e4d330a9c61ee6be84f53b5a9dca726797c9",
+      "contentChecksum": "406c5f6678dd3fc8cb10a35e5b6fc32b85c38c708f38890bc72f565a9e4da542"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-17-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_17",
+    "status": "approved",
+    "questionFingerprint": "3d1120d357fb6d43db76e059c4b466dbfbf84558516c27b4bf05d71965a69263",
+    "solutionFingerprint": "57d658028bb3214e24a32975f4d50df21afb06cc1676c68b38b87668a0a099d1",
+    "sourceFingerprint": "7074f8262d816f1818d5fd8f42ac6827ace168ef130a1c8f264e4ef1f8697d7f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_17",
+      "rationale": "The supported answer is “Every comparable attempt”. Comparable failures and successes both matter. A single highlight is selective.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c21a6f2a8608056c88961a22eff7084d921e73dbd0b37e45b51c9d5bad5af99a",
+      "contentChecksum": "e3bbc5ba8c266e98135d052f22ac3ae8dd81124433701e29f11397ff875385ec"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-18-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_18",
+    "status": "approved",
+    "questionFingerprint": "20047b5df0064b16696d48ae7a37e065f4c2a82a7fafdedaca7ff6289da666dd",
+    "solutionFingerprint": "770da2a10ee08b03cae9a476d3bd8ea55c1c1e67c687b7fe7efc20498e60a8d2",
+    "sourceFingerprint": "0a8444b8223c9818653e14291847b9377a68613219ae8d2624ed28aa2d1abd5c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_18",
+      "rationale": "The supported answer is “Your player identity”. Conceal identity while retaining the decision facts. That limits reputation cues.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d3764f20c9d88516010b46f1992b0cdb17123c8d56a52090f36dc0feb40dd892",
+      "contentChecksum": "81fe28ffcdbbbea54ac4f9f7931e0080acc86977c7b64fa0b20c207e496ffe4b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-19-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_19",
+    "status": "approved",
+    "questionFingerprint": "1b660c2bf2fbb4b529e41741a9fb7f14cca08f47e610c1a42a0f7786c228dd35",
+    "solutionFingerprint": "1c93f397b412689928122ec0d30d14a0baeed71ba783f9dcb3b5e8a389e0ec44",
+    "sourceFingerprint": "4d848e6a23acb2e45de372e31debd49cce6227dd930e7042622a3790032d4f44",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_19",
+      "rationale": "The supported answer is “Mute or hide chat”. Chat is the source of the comments. Keep the hand information available.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fa190289aaefc0b0e952319ade350396b0d302cd113bf369875799b1d8ff6aa1",
+      "contentChecksum": "26b5650ee5f4dfda988fa7df886e6594f093c4cdf95211184da0d71d99e6e292"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-20-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_20",
+    "status": "approved",
+    "questionFingerprint": "9500ff9a3b771efa549fc5526d6d9252972069d2e2c2a2a10b4089b2246d733e",
+    "solutionFingerprint": "7ebb6745550605a40ea7f5aa2963ff5469707038f1b66c6a1852bb8b45e3d232",
+    "sourceFingerprint": "c8b23c4b90ecd6685515d6f919aaa56360ae3dc752f735b981f80b13d4b547c8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_20",
+      "rationale": "The supported answer is “Sixty percent”. Nine hits in fifteen predictions gives sixty percent. Include the misses.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7c5f1b0ec5b1ba5068317eac834f92d7a3fe1c720084b697f42a9e4a3b0efad0",
+      "contentChecksum": "fa0425aa2a23fdc629ce78db2484fed969654ade0dfa326990f301403939d315"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-21-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_21",
+    "status": "approved",
+    "questionFingerprint": "4ee5fdf4cb3a75bcadd3c3311c1afe901f306a65788367bb8571eac224a21de0",
+    "solutionFingerprint": "e10deaadc4ec7b5251bcbcd9f41bc046efd6826ddbd300c088e276e6eafaa6fa",
+    "sourceFingerprint": "c48d963cc1ab8a5af546bb779cee7b3de71c7548dca330ea4e6ba5c10a16b0a4",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_21",
+      "rationale": "The supported answer is “I corrected my estimate after the recount”. The recount produced an actual update. Defending an opinion does not show a revision.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3bea013664449d23fdc91bb282e8ee9fa55194a75dc9037f33caaf9ac8b21953",
+      "contentChecksum": "9758e02caad9ac9868fedc8825d239f874f1c2edcb2c2d9c92449331a5c98106"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-22-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_22",
+    "status": "approved",
+    "questionFingerprint": "6839eb70949b38d1cb99fbade5835a25d7874dde8d48743a7539450b3fb9a684",
+    "solutionFingerprint": "918e9b9977bd56a567b1ecbf78fa0631f45cde6cffe60510f0a2678837648a47",
+    "sourceFingerprint": "d667fc4a58d408e2b9240469b3857356642d477dde8e3e7605b3eab05987961d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_22",
+      "rationale": "The supported answer is “The decision point with your reasoning”. The decision point shows the available information. Later evidence would reveal the outcome.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "41f0ce42cd762af104536a2567ad7ffef3cd94807bbd3b2c34338a04d89f418b",
+      "contentChecksum": "2cc428e96c930d37cb818cb6ed68b7256078560c2f4d6172eaf536b40acfc1dd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-23-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_23",
+    "status": "approved",
+    "questionFingerprint": "425d0a4652d33adb12e698712d3344daf81d930e593dd0b353be681eda323d20",
+    "solutionFingerprint": "f1f5129d3b3ce083e5ef4a8e7dd3afbaeee7dba0d36c4cf92edcf29dca794e3b",
+    "sourceFingerprint": "d445e2bce3812d92668037ca78b4bb7925cce5dfbab63d110acc222b6278a048",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_23",
+      "rationale": "The supported answer is “Updating the incorrect total”. The task rewards correction. Discomfort does not alter the criterion.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a0936f3f4a8e1cc6ccc2e8052e4a998a3ed72eaede5d95cafc4492efa2e606f9",
+      "contentChecksum": "ef6b73d44f6f0f07326e79ff050d0c4af44e92d3a5d5c7c7484effedb9c5ffda"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-24-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_24",
+    "status": "approved",
+    "questionFingerprint": "dde8258145f92573440158caa3e0e95e76098f95fc77055dd119cd9a3b2d9d46",
+    "solutionFingerprint": "2008605f9b93857b603e7ad858630196cdfc2085c2326158a73871eaecb997e9",
+    "sourceFingerprint": "d5b67fb9c83932a69c0398bf68a6c718901468ea78b1a1c7de87a0a535a66feb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_24",
+      "rationale": "The supported answer is “The stated reason to stay ended”. The intended opponent is gone. Their exit says nothing about the next hand.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a49620f69a2be3fd72a416c2b454e085746c52052455f81ec1d11fc8b4353ec2",
+      "contentChecksum": "6f04c4cd8cd366b877e8dfa014e49233d1226de10dff7f06e287d7e26626dfc3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-25-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_25",
+    "status": "approved",
+    "questionFingerprint": "f92463acf109ad7b60dd2a8320b275f94151ee086b543e48edcf8ba968cd3adc",
+    "solutionFingerprint": "70cfe971fb084c2fb0cec3f16572a64a8a3bb4029fbac6fa0620abb6b393d9eb",
+    "sourceFingerprint": "03bd2c9fe082228cf79360a4320ec46b4454a56b887dce11661ce0d6abf310c7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_25",
+      "rationale": "The supported answer is “The numbers and arithmetic”. Recompute from the inputs. A lost pot cannot invalidate arithmetic.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "379843705f8f0736aedbabe7e893ba89f2fb7bff10b96893139f8b9c29520070",
+      "contentChecksum": "33d4e6593b0949ab46f5251bb3f0c27687c78634c7a5df2f66c28d1d5ad7b1bc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-26-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_26",
+    "status": "approved",
+    "questionFingerprint": "61c8bb4989c31259c98c99a97863f38a12829f96b6707f80cce664d93a9bdeaa",
+    "solutionFingerprint": "3a42b94c629f67d8cf4439e1ca4495cdd2fee01c02f1547c1f80b248f6d4cc0b",
+    "sourceFingerprint": "962197c49860762135e01108e0bdd5a0c7b8f383203bf4bb5972dab59bbdf3d9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_26",
+      "rationale": "The supported answer is “When the comments occurred”. Testing order requires both event times. Add the comment times to the deviation log.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "68a356f3d791bdd64624cf600633a2bde135f5bb885b2529365d0af0eeca2e2a",
+      "contentChecksum": "1597b69cf9ea3e1872d580c458fe95dc09151939b073e765d43ad23a9122b279"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-27-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_27",
+    "status": "approved",
+    "questionFingerprint": "74387b64ac814ea5970d824fb7b1ac65394952f647958ec4d6484a362f1c343d",
+    "solutionFingerprint": "b5d84a5bdf2c2829dcc993968d9509b73ec8ec992312403efb16749c92da0d6d",
+    "sourceFingerprint": "70fafebf296449bd9239c6b9c888c246221df99059d5e6b6328e074e301aaeed",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_27",
+      "rationale": "The supported answer is “One quarter”. Three out of twelve reduces to one quarter. The count refers to the stated motive.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1e3fc0bafeed5c0984ba6e6f12c0e923f1f4873ef1c840700e1cdbba87473fd8",
+      "contentChecksum": "1f5f04db3de721db591ec3b5e7444d0c35aca61830f210a30245c241788bb7b5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-28-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_28",
+    "status": "approved",
+    "questionFingerprint": "475da0c47ee4892c53672d53006df4b6b0ae1e52a4cf769a28271e87199b0899",
+    "solutionFingerprint": "e03317f2867734f8ad4ba400ff9990041060a4ef31eafb37449d7c0316f7e03c",
+    "sourceFingerprint": "2f27ac23ce89e1bc1f71f7f8098cc24b471fc4329f55b42d0da79dcf38b1008f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_28",
+      "rationale": "The supported answer is “Keep the cards concealed”. Optional disclosure would expose information. Keeping both cards private preserves the goal.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ea0a27a5bd35cbf841bc6b704b8229c592ad2f6e3a3a395d2fe12daf63ec28e2",
+      "contentChecksum": "33c50620ef881331694fc1682bbcd6f021d3e3a62a811ce1dca1c0479c0e89d4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-010-29-v1",
+    "gameId": "psy-010",
+    "questionId": "psych_psy-010_29",
+    "status": "approved",
+    "questionFingerprint": "58b81215dc41b7a76ff00a6a49f84b1d74e0a51a436a7101c2928c4722b888ca",
+    "solutionFingerprint": "134746b2c5a6c768d445021ec80a0316ffd6cd801762a63afb9b431d346e02ae",
+    "sourceFingerprint": "7ab95855fdaede321eb96d88b6a795382b6393fcfbf1d6c98d8fc1c96c214604",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-010_29",
+      "rationale": "The supported answer is “Who raised first on the flop”. The action order is recorded. Motives and judgments are not.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "af0f7a956b8b22b4e98605fd0793ef94c90520227e93137e70f5d2af4ef6f7b3",
+      "contentChecksum": "1ffe6286eb43063bc6f91b93578b6253cc87000a73cbf22bf137fd93ed7dea7c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-0-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_0",
+    "status": "approved",
+    "questionFingerprint": "49a46d778478e6d90700acc532aaac0d95a6f4bb49e7b7a8b19a9d87b4da5179",
+    "solutionFingerprint": "8a8b4f122ba83a0f70c7ec79234869a124ee56aaeb2ffc67d6dfd6b994e49956",
+    "sourceFingerprint": "0bd758ff9147422551bbe813aa84639ec01fe6b402bbe3615bf736d5899eb2ce",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_0",
+      "rationale": "The supported answer is “A fast response”. The timestamp measures speed. It cannot identify the reasoning.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e0b6fc979f4383fa89406cef32002ab544cc15dec8daf86985289f769fb48440",
+      "contentChecksum": "2a06395e7d3d32d7fc2caf9fe9316cbbab36663bec84c5e8502e20ce52b1bdd5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-1-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_1",
+    "status": "approved",
+    "questionFingerprint": "f2bca2db787e6992f8df776e70b4a6d37c2098e3fa63cac9929588d86c4c7b1a",
+    "solutionFingerprint": "e7ae08d32b9bdc3279780bbbcc4c29010eecb367ff6783e89e150e8ebf6227c8",
+    "sourceFingerprint": "c6d316fc88a369d8ae2f517a1f7ea0f604915c331273a2bb9dceebff17bf4cae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_1",
+      "rationale": "The supported answer is “The player count”. The rule assumes two players. Three remain in the current hand.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "833cdd97bb7dbdd9b8eeff7e2f1d06a7b5c61ecd239a694a470c24e3f77d805b",
+      "contentChecksum": "edc6f7ce8291c814572cdd4ccb5636c4bb62e70f9f74a9a97cc0dd53a3881178"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-2-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_2",
+    "status": "approved",
+    "questionFingerprint": "d250e93818dddc3675bc01e5266753dfd273299c7c3ba546dee9abe706c43e41",
+    "solutionFingerprint": "03151e5304add4594a1335d0a0053decb90bae43351c2aa34b8a09643ff2d066",
+    "sourceFingerprint": "6d237255b25999581797b5ac4728f03eb803d2d56c2673aa7a22705aac7398a3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_2",
+      "rationale": "The supported answer is “Matching the relevant inputs”. The named inputs can be checked against the drill. Speed alone is inconclusive.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "581a96438be420848e66a1573bf71f0072a3eb230d81b1a37f32d042bb3a02ab",
+      "contentChecksum": "68361f41144c230243311e424decc9ec7a83c16f67f5fe5522b5d5f30debf217"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-3-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_3",
+    "status": "approved",
+    "questionFingerprint": "676f6737e6cbac6dd1d454b4f0a3bbdb95a2006220bf7236568531294e4d4145",
+    "solutionFingerprint": "c7c70d165cbfff5f9fcafe0a7722b597130e22ef6ab7b83aad020b7c3ffc5edf",
+    "sourceFingerprint": "92b31383ae2c0d208702f87d5104919826d70a37de848a0bf1b8d3d6c9e4fe47",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_3",
+      "rationale": "The supported answer is “Anger displaced the price check”. The stated emotion interrupted the decision process. The other facts are ordinary context.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "662ddb4d4a5df1a28ede3e9e36f53ed36bbdeaf8b55aff5aea6eb1906fbc5fbb",
+      "contentChecksum": "08650a42e404590db992dfe4f2b88634ffc2673a29b423d6881e6858827b00dd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-4-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_4",
+    "status": "approved",
+    "questionFingerprint": "278f6a5a524e4f14832efdf9b7303a86344d0250b42e20d7f16c84a65141bc9e",
+    "solutionFingerprint": "9037ff2c38140c62ffe9d2e361e5a2efcf1c2a7d2215d29f54a1e5d44e2ecaca",
+    "sourceFingerprint": "2794ac52fff9466354ccc544b820f4ef094e5616f5e72dce477884cde9a880e8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_4",
+      "rationale": "The supported answer is “The blank-card assumption”. The new card changes the board. Confirm whether the old plan still applies.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2a81d6910f9b4fce674379842ec5d9ee4a54fe311005f92c1328fe9fcb4273b1",
+      "contentChecksum": "e7d001c6cae611d56e94dbf72fd85542396b45042b4388c3b7cef7b1fc1ba413"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-5-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_5",
+    "status": "approved",
+    "questionFingerprint": "d72d7ee86e3e3aa69e8ab4747ab28e8c7cc8364d2ebcd695debb5c3ea2057d85",
+    "solutionFingerprint": "b0ca36009ba28c17424188a132dae52e4b3f2b3b3d76b3827f339492fae78e77",
+    "sourceFingerprint": "781a1fc6119671aa618450b0a18434578e7ce27cc71cec16a1c671d2f2094c79",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_5",
+      "rationale": "The supported answer is “Thirty chips”. The current amount is thirty. The earlier selection did not commit chips.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "55aa5a0a218d6436af335d946a9c0cd2307221e9676681c9ed1d829e66b9dddb",
+      "contentChecksum": "20a1fa3cd5994d3248e187e4a34315128a6133ebd631279520896449df8f9b10"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-6-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_6",
+    "status": "approved",
+    "questionFingerprint": "0423cc8baae329e4189245e616e1ce3d11306471b29cd0bbc7fedfb56e48f06b",
+    "solutionFingerprint": "287c78f31c73ff3806582c6b226da5fa76954871b137bbf94901fb37f02a67b9",
+    "sourceFingerprint": "a28312944bbca890f44da21aba3183788a6589077ece771700a1dbe514c5be52",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_6",
+      "rationale": "The supported answer is “A fast answer verified correct”. One correct fast response is a counterexample. It does not validate every rapid choice.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e4dcf4636f572d6b418ef7874162e84d4701d8db7303e1085e338dabf043457e",
+      "contentChecksum": "6ac9efb3bdd6941edd7be49a70eeb7d3857596e7c2cb557cde8f82800049c526"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-7-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_7",
+    "status": "approved",
+    "questionFingerprint": "cc099a0e105099d13753d4e9c044ad6c17952fb1afecfd9388f948ed184732de",
+    "solutionFingerprint": "1a72a83db1765f4e1ebdc71bf907982416f14826ec8535e948920fa911aa8892",
+    "sourceFingerprint": "793b21fa0ccbe45cda6390c823fd9bdbc9b1d5457b90081c7ae5ecaaccbf5e10",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_7",
+      "rationale": "The supported answer is “The preceding action”. A prior raise removes the unopened condition. Recognizing your seat is insufficient.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "038d726a0f94d79bb6b3d66a8afeb5e329eb1725cb13d55a56316e2201d17f3d",
+      "contentChecksum": "f82e77ff83574f102c9e0a55797c9f5c5967001624367914951be88bca82d24e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-8-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_8",
+    "status": "approved",
+    "questionFingerprint": "472f15156b7e270f3e59e38e070946d2cda59a49d2d649a28fcb89f1772932c9",
+    "solutionFingerprint": "93d5f670978a8705b63beddd5b21249b6d4afd9449481e317a6e2dcc289df798",
+    "sourceFingerprint": "1ab03ab47f657089a6738bfbc7862e61b9effb8291cdfed249a79f410801a8f7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_8",
+      "rationale": "The supported answer is “Timing of the explanation”. The reason came after the decision. The drill tests reasoning in advance.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "de3b60ac5889fd2a3a314217c8fa6281c4866afb29933a9dbb4728b5f319549e",
+      "contentChecksum": "6050783017521b71db7502b85f9e91b1d205ecc95ca019d92c7fd013ed145f87"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-9-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_9",
+    "status": "approved",
+    "questionFingerprint": "84a6d5ea1ef4b20cee1db335f60f18cd73b3588c9cdee37a69775012460f4f4e",
+    "solutionFingerprint": "60343e07241d3f6c15426e02fe521da48e35cf414ef08acb4cf43524a51ca67e",
+    "sourceFingerprint": "3ef4e93cc8611ccfe9296fce84b505ccf71efcd34c3b59fa18ab2aee662bde12",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_9",
+      "rationale": "The supported answer is “The current community cards”. A board-based decision depends on the actual board. Reveal the missing information.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a614bf14167355df14199134bd5ec5c6e882763486e09b8df9a77f6b419d15c2",
+      "contentChecksum": "15437bba3e19ef7d8899ace9c05b37531d1218c2f8807a44e815f97ef2774294"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-10-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_10",
+    "status": "approved",
+    "questionFingerprint": "9c207938a55c2e828b2fc5a648333cc3af82d05f3610a9ccafaa6978ae523f6f",
+    "solutionFingerprint": "15eb72dda6c8af2344d2e933ad8ff4cee8a68afeed1c2cd9a05c027610073563",
+    "sourceFingerprint": "92a5f00b9e48871f1318d993d997d7a1b340041c10f99eb3f236d121a4539644",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_10",
+      "rationale": "The supported answer is “The turn”. The fourth community card is the turn. A river line assumes five.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b3373f3f8d615aa41db550fba001bc14c33f053c885d3d037c4e2e37da1418a7",
+      "contentChecksum": "bc5567d7e1621479d57ab6b623facd1b2524dc68b80de25109234ced95a03db0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-11-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_11",
+    "status": "approved",
+    "questionFingerprint": "8ba30d64863709d17cb1c0c3375f024cb487426ff82fa56168935860ea438fe9",
+    "solutionFingerprint": "e13b51fd29f75a68705140feccf18e99b6015c0248d2c499f6c253ed4bad2000",
+    "sourceFingerprint": "dd8c195eb0667273c338dec36891c1277282eb3bcf419d24ff6debf90efeba18",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_11",
+      "rationale": "The supported answer is “Two responses”. Four checks leave two omissions. Score the individual behavior.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8713994e0bd1765f12213891cb126f0d45cda3edbea4bd699804e939f7c6d438",
+      "contentChecksum": "7e6a9b833c6dc3f96cdc34efa90926e778a124b5f9e37b8181d99ff08c96dc8e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-12-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_12",
+    "status": "approved",
+    "questionFingerprint": "ae2535f6aab78a6787660ed6371c6f17e81d3e0bb82c11e76b3e0fa8212b845f",
+    "solutionFingerprint": "fbd8a0e75cf69f7d5fadf2531a279496db9cb9bc3b795829524de58b7d1a7491",
+    "sourceFingerprint": "f58f0778bbe0645eb927af6bfba7c3a4267981d2af56835429f382dec9487fe5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_12",
+      "rationale": "The supported answer is “The guide's applicability”. The depth mismatch matters. Matching an answer does not establish that the reference applies.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a7b7001500d97d5eef2f203f725fbd0dd2651a81d20274c7cdc25ed6ceb3e178",
+      "contentChecksum": "3bbe1000142798b302260ba97a9b533bd0396b0ac748bb25369bfb036210efdc"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-13-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_13",
+    "status": "approved",
+    "questionFingerprint": "22c5ba681a111352c3f425fb80721aa6d42c9640d5f0713f9b25b5ccf6bb8fe0",
+    "solutionFingerprint": "b4724c26663a3a656cd9f6c4baa36d009d2aaf62bae881ca49edf64cdaeaf4fc",
+    "sourceFingerprint": "4abe4458d155072c5c0a24579f82216519bf1611fbe1bcf6f37dc5473854a910",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_13",
+      "rationale": "The supported answer is “Comparable bets with known cards”. Known examples allow comparison with this player's pattern. Timing alone gives no certainty.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f1767e98e6e010cc9578a4f2d87e1904b856c74fc89760de7b4dfaff8eef6f68",
+      "contentChecksum": "701ce65b59858c12e7a21d73206e26fe10009a801cebdbd56fc2d8d22ff63a53"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-14-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_14",
+    "status": "approved",
+    "questionFingerprint": "b4643ec930333c4f3b4234483e22c752a32d4329de5e0591a9f23f9242cf16cb",
+    "solutionFingerprint": "df032b8e2bb719a89be221cf81124cd20de7dc95a72fc38ae6aa667b77737a89",
+    "sourceFingerprint": "4c99f3f6b36447d6eb827e5b350ff2d80c155ce62279e4ecc50812551d2d4afd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_14",
+      "rationale": "The supported answer is “Ending discomfort”. The player named relief as the motive. The later win does not change it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8d84d340bae1a18bf71791c1d7f83ffcd43e9b898b65a1ba6db9ce926761eed4",
+      "contentChecksum": "a111b65b844898effa969144b64b201bc9374f172ce564dfd475d19bb6045012"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-15-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_15",
+    "status": "approved",
+    "questionFingerprint": "e1015bf5f6eb2cc3e40fe3dda9c53e3285674a3839ce66c6d66774caf29d975c",
+    "solutionFingerprint": "d0c0987f6160cd2beb05ddf462422f49f7723a12a1460b90f685a946fbd2ffa3",
+    "sourceFingerprint": "8d8d0641654b1a4b45209551eacedf0592c29187c82588cf38897d68087292b5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_15",
+      "rationale": "The supported answer is “Before seeing the key”. Testing recall requires an unaided response. Seeing the answer changes the task.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1751127961fda7a2707966ff5392b15edd26e85a5f7594d48c9a9980f93929fb",
+      "contentChecksum": "71f82f66d98acf21af48ec1c150822aab11ea4b6a5c58fadc21fbab17dbb67be"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-16-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_16",
+    "status": "approved",
+    "questionFingerprint": "652f7d189a4c39fb1299efd3609f8f14826788367491f144b7a9f3481af65ce6",
+    "solutionFingerprint": "77f3dedfbb77dabe4f155b14c159fffc1731210d7a11bbc92a0d1d9dc9060a24",
+    "sourceFingerprint": "8cf2b59f256945396d80cf2ffb8e655ffc704bcf27e1fd2dbd191bd608409766",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_16",
+      "rationale": "The supported answer is “The bet as a share of the pot”. Each bet is half its own pre-bet pot. The absolute amounts doubled.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4f057ac38e53ac828e0cd3f07a9aa1b759ee8418e50e9a2dd7615d25dbd2a434",
+      "contentChecksum": "caeb4fa0b95ca6763721cbcb381b7a64f51c5a47e9e40d6463bcc653b924ce6c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-17-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_17",
+    "status": "approved",
+    "questionFingerprint": "4f6fa130045f12f9d161c47ed3e9b4ca6f59b56abfae6a7d019d8b8e15b239d8",
+    "solutionFingerprint": "2c7068bcc74059787990ab02ed285468089beb5892ee379efc4c3baf0581bb61",
+    "sourceFingerprint": "d9b6a9ca538e591b478b617f8db41a576604ec007352c0c20ce854e182f6b8c0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_17",
+      "rationale": "The supported answer is “Checking behind”. A check requires no outstanding wager. The bet changes the legal choices.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "57f348a11c1d12b67a7e7021497e91b96caf4b4ba335280170f13b858e3fd5d3",
+      "contentChecksum": "048574f6788a69c302b7e171b7946075b7ae6b4fbcac0cd72c3b388adb1135a8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-18-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_18",
+    "status": "approved",
+    "questionFingerprint": "443b4fde18a85a0f4effd083a07e6fad0dba041d1eace69e06bedba63436ae20",
+    "solutionFingerprint": "5e4ad9ea7c063c23e1b51b69b7399f8b46d2e0cc8cbc8869e83755007fd96cb9",
+    "sourceFingerprint": "ed43de6f73d3adfa7bb1715e844e5a36db0ac0c84a9b8f68e660e083ce8ce76f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_18",
+      "rationale": "The supported answer is “Spades”. The verified card is a spade. Confidence does not alter its suit.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e54db9f142ea5ddaef9c4fa3fe8d1bf1b81b177901d8792a2f7da79e71af10a4",
+      "contentChecksum": "1b492eb645826e560bd100c83f6dfc3487ff6ac9efeb9e06f0fbed3fa0c3f1c6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-19-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_19",
+    "status": "approved",
+    "questionFingerprint": "fba13139b2165c3cf847aa774cb1bb0cd6096b954adee7d106ed4fee85c6f80a",
+    "solutionFingerprint": "d20b3276c64a54b04cf8a6a9301982ef6d69e18322bfb5b55d3ab922bce61136",
+    "sourceFingerprint": "3c4e85317576d8a398b27a3c26f7a825c85d5d72b2e2d7e7f7839bbfacae5276",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_19",
+      "rationale": "The supported answer is “Two more”. Subtract one from three. The observed difference alone does not prove a cause.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e1e93604a425aabe9c77e381c095a45469db027f0afc0ecb6b8149706345974c",
+      "contentChecksum": "fde750a3186a7e3c783ff8dabbb999a54b2a611fa7d659cb0d95d42351732565"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-20-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_20",
+    "status": "approved",
+    "questionFingerprint": "4ad20bc37fe4bad35c63f28a4e9990bb887e13d060270eb4326e8325de8bfc32",
+    "solutionFingerprint": "9b7efccca696375cef72d4e6f914aaa53b114166e0dce21b121370d6d83832eb",
+    "sourceFingerprint": "1aa157c7349398fcbf0676a5dec7c7166b87f4e0c898332787397c37f5d6c400",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_20",
+      "rationale": "The supported answer is “New hands matching the rule”. Unseen examples test application. Repeating a known key can measure memory alone.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a40a9c17837c5f7a222877de1775fc276620a703da73673c5716fc5993610314",
+      "contentChecksum": "ce93d9cd4dbf29a527de0dfe50eede4f3990dc1e13515de94d9e0d243d8f0180"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-21-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_21",
+    "status": "approved",
+    "questionFingerprint": "3a03c916bfff542b32ffeb6fdf57556fdcfe004f6d6958692ab0669ea948a753",
+    "solutionFingerprint": "5f46ed613812d05301666baa92dff1411bbe9778952a73da331b0e1a899531fe",
+    "sourceFingerprint": "cd0bc3aa83aeda8cae673aa1fb0c2ae1974e5b795fa80b4c84d7fa3363714d81",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_21",
+      "rationale": "The supported answer is “The price exceeds my estimate”. A different price changes the inputs. Physical momentum supplies no price information.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d2c873e4e5e5f7f1997045efb4a7a219d25f09afbbcea6aaa0d721ce93c76d67",
+      "contentChecksum": "d60b4eae1cece309cbd4ce80480b56d82caa021697a13aa8538fd703e27c5c9a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-22-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_22",
+    "status": "approved",
+    "questionFingerprint": "14424ea9138ac69f1908b414a6e6429f75ce54bac3f28680e314b1c806d98016",
+    "solutionFingerprint": "30c0cae81b223dd7e0337bc922106ac150d2501e6526a90c4cb2b23d089a8c62",
+    "sourceFingerprint": "3e7f4563a1aa0cbd8accb73ce8d4562f23256074b378a644c35aa47015236b06",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_22",
+      "rationale": "The supported answer is “A preselected action”. The setting executed the action. Do not infer a new thought process from its speed.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3d9aab2e0e35f1c9a79d0230db95c6449f1c555a23ce47040c1cd18a0ab31077",
+      "contentChecksum": "dd28453afcb830adfc5c50a4c9ea7fa492862f999f32f57dd7a6d28a4ab068c4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-23-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_23",
+    "status": "approved",
+    "questionFingerprint": "de9f6be5aaefde97e20ab561e8716a8a03ff5ad34160253fdd347bacb63c5b1b",
+    "solutionFingerprint": "b4b13b107ba19b5821a66fb07d54da6e325be431f25703981b90c3ef9c2069ce",
+    "sourceFingerprint": "7ed04405a9ee82eecdb9eb54b0b3f83d9584d332bdc6f3d320d294aa60d839a9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_23",
+      "rationale": "The supported answer is “The applicable seat”. The missing scope is position. Locate that condition before using the rule.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "89a363d548775c92f727e0ece7f1b1a3c67634deb45a2910df2baaad48b27310",
+      "contentChecksum": "4cb55a776b4bb3986b0c1c11239ddbe73eb0bb8568953e60995bba55a87d7034"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-24-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_24",
+    "status": "approved",
+    "questionFingerprint": "abc741e43623d6f830528f37a40feb378d8691bc9cc617f78ee135b5f2465e39",
+    "solutionFingerprint": "55ae3919d1b0c2d8aaf25853b1f70314f37e3d32ae2edfa655ab3551b306518d",
+    "sourceFingerprint": "8a698acd36a1496e93ac76b2312a213a2a37609ea610727165320eea924ea698",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_24",
+      "rationale": "The supported answer is “The basis is unverified”. A label alone supplies no evidence of preparation. Ask for the specific cues used.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a4472b56fc07a76a23aeee882629208b1480e082a215b79c63838368ba126da5",
+      "contentChecksum": "cf47d8836aba1e3c155457a36de8dacc233bb2b88738dbeedfcfe098fc978b70"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-25-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_25",
+    "status": "approved",
+    "questionFingerprint": "f96adfb0152df7019e242510983a7c310c0eca5c67a81dafa5b5491eb707b7da",
+    "solutionFingerprint": "76969bb5d55b6af8260272b4c6fa7d0b52f1fd0d2217b66a395bc65df4eff647",
+    "sourceFingerprint": "e272d29f4104f7189f841127068ce7fe6d804f5437b9e1b1f1a55dbb7fe6ab94",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_25",
+      "rationale": "The supported answer is “35 chips”. Three tens give thirty. Add the five once.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c0406537d492278d11d0e84e05a1fd8e76ec7ee7c12c17200db3292b6589a905",
+      "contentChecksum": "626adb991c3cd60cf253946396d8cf8a054a1d3739cb835dad73bb1e1d164855"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-26-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_26",
+    "status": "approved",
+    "questionFingerprint": "5408cf4791d1817be9159cc7241c7e466f0efd0a1994f59b26478154e444fc21",
+    "solutionFingerprint": "79c225d6b71d8566cb1b33c55c40be4a1241941c9f7ca1ddd74a07ce4fd334cb",
+    "sourceFingerprint": "c73df603edcd4368bf8f151b68f37ba71368a5da8c1ea3bbbbd07c9971a1dcc2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_26",
+      "rationale": "The supported answer is “Pause the drill”. The second misclick meets the condition. Review the control before resuming.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "54af96df7f89dedc00b818e7b5766fe36145fdbd96ed3718f2bdfa9c8fae2390",
+      "contentChecksum": "338956cc2f7119968ffaa1ecd561a11eb44497d67a4be8aa18d1e2f9295a751c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-27-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_27",
+    "status": "approved",
+    "questionFingerprint": "ddee453343fa8ca3c8faa99c221988e24b1ab8f21796d8cf9d03ddc4bbc880c9",
+    "solutionFingerprint": "c8ec29b0260646cdcce8caa6e87d96f60fcf0edb0194f2cb0633256c44b7b3a7",
+    "sourceFingerprint": "915fdd0d4a4b1adc196f5c8db7814a2c289b7ab4f94f3c3b076804a543b1ddfe",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_27",
+      "rationale": "The supported answer is “Response time and verified grade”. Speed and correctness are separate dimensions. Record both.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "273064a9602d05c21a3ed1ab06b2612b8d1c349b34217e27994d3e6e81682cca",
+      "contentChecksum": "e38c90fc46d4f8cc9585e733740352f5f2e6ce46c591baf419d597609b5d2e2f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-28-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_28",
+    "status": "approved",
+    "questionFingerprint": "01824dd1a6a3cb3b0bf2a28a301a51e17d18edb012d1e66784d5ba4b4719c20c",
+    "solutionFingerprint": "77d6b5e04341a14aa4589b2b8a36e58ed149d87e301d2dd3d29a64646bd51761",
+    "sourceFingerprint": "50cbcc176c98541505245ccd98c41efe00b8cb64bd7141d32338b8be0e6cc2f3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_28",
+      "rationale": "The supported answer is “Your call closes the action”. The remaining player can act after you. A closing-action example does not match.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "80a9bc67c6ce539bf9ae3d937895358a41344c377301e09e9308113e5659386d",
+      "contentChecksum": "036d729d4e094890cba1577a9df1bf6c46db2df0226d460ef05bb0b736c7854e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-012-29-v1",
+    "gameId": "psy-012",
+    "questionId": "psych_psy-012_29",
+    "status": "approved",
+    "questionFingerprint": "85c919bc18411de9227c33179e1e75a7020449d9b919349392703b7fbbf65cc9",
+    "solutionFingerprint": "6e93625711a6dd967f33626380b6c0fd72f5d97794026368a81ef44fd3fe3e87",
+    "sourceFingerprint": "232966ae309efce8e2fcdce6fc49b175b11ca336fa873b4a7e6313a3312c1028",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-012_29",
+      "rationale": "The supported answer is “A newly verified active player”. An omitted caller changes the state. Correcting the count gives a specific reason to reconsider.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ed7b71e4e15b011a5b8bfc3edd407557cddca4280410624076edaef653f9174a",
+      "contentChecksum": "706f2dd0a738ec8113bb9bb720ab21b438f95e8aea13e1251281587ac473e3e8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-0-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_0",
+    "status": "approved",
+    "questionFingerprint": "d75ee21972a36eb7d4c0f5d0b26646241ea6869df252527be88f7106218b066b",
+    "solutionFingerprint": "e52dcbae2fda7cfcb8a988f08ddd992a67b867bc84d55edf0ff5f567385cf4b7",
+    "sourceFingerprint": "910924f7d82ce518ed4cd23733f2fb39d3bbbe902c5b8468a2e36b3a3826b246",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_0",
+      "rationale": "The supported answer is “Their usual gaze while betting”. One observation does not establish a personal baseline. Compare similar situations over time.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ea610e11f799fb6494458f1835c5e5e16c1b13d1f2e8320b714a3282cdfc9928",
+      "contentChecksum": "af10409db0ecf30207aa5cd166b29865167a1104161b902e69b70a8dcf93b448"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-1-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_1",
+    "status": "approved",
+    "questionFingerprint": "07969332d1e4a4f5b59e4fde6f9f186b9e753513884924ef39eb8ea9ef8acc40",
+    "solutionFingerprint": "357dd349d99747664f9cd9c345087fc9e3918f045ce6e623f80eacf83d7d3f19",
+    "sourceFingerprint": "8c29580f06319699abf281d912c126a55ae4fb968909bdedc220a7bc756a8c3d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_1",
+      "rationale": "The supported answer is “Neither strength group”. Both groups contain the behavior throughout. Its presence does not separate them.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4719f369df1c5008ba4a19adbd8acca826016492e13da4795af027aaef4c3fe9",
+      "contentChecksum": "2ee9dddf4290ac2d3af128182683ffbdb97ce85bbb9460bf012d54d013bc01a2"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-2-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_2",
+    "status": "approved",
+    "questionFingerprint": "5ba57b73a0c25f351539acd75daf5c9f8e159511adb4b824272105839008b059",
+    "solutionFingerprint": "c103f121e98267bd520dccef59a0dd0cf8da5e87694113e18c2257bda204a0c4",
+    "sourceFingerprint": "3f318ecccdc336efe4a1730467422288ee2ef6d0a1f9c4b21c4b09d502e5e50d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_2",
+      "rationale": "The supported answer is “Eight seconds”. Twelve minus four gives eight. The difference does not establish a motive.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b23ee1f399a99ae9cb083680f6765fc436d2a24951467718ced175e9340b4b94",
+      "contentChecksum": "779e0066b134a486eb92d456ba96a22afb7ec282c0493b05ffb47f3d9fedf7d9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-3-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_3",
+    "status": "approved",
+    "questionFingerprint": "188846f0f0abd1d983c0bb296a3ace19eb0e54754f370c540772eac059e9e416",
+    "solutionFingerprint": "4fc2d5df88df9eb2279a5293d1df3603f2f2fd5b929c76b4594f0f2e808e8e60",
+    "sourceFingerprint": "d85ebf2d668e3e72c8a07a378bef603e6612a7e97ead99edc65475e9bac9e655",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_3",
+      "rationale": "The supported answer is “The enabled preselection”. Preselection can execute immediately. Separate automatic actions from manual timing.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2b2d56339765ce795102fd8477802060f055c1d250a4e00d89cf1fa0d909648f",
+      "contentChecksum": "7872f32def2635d8034910626c9611b7d4364ae3113765af3e5026bdef6a8667"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-4-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_4",
+    "status": "approved",
+    "questionFingerprint": "5499cffb0fe4651e79990311548eb447b8bc81e8fef2a9867b38e067faa3aee7",
+    "solutionFingerprint": "6668ac2461fde9c54097483eb1f3b7f9292fd3317c5fa4cfbbecd03422558290",
+    "sourceFingerprint": "980840915f907d1c52948a69a961220a3f56cc462c4de2de42b9a44af7b71e69",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_4",
+      "rationale": "The supported answer is “The statement was made”. You heard the claim. Without a reveal its accuracy is unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "08e991e497e58fd0c2c7112b66f8625ca45bbf805d8c78d2bfde98d50fda0846",
+      "contentChecksum": "a5b88d046debcbfbe262ea55ba4403578c982e680bc9398ae0848236eb7fdae9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-5-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_5",
+    "status": "approved",
+    "questionFingerprint": "e283063c410077bd2ddc3dade844ebab885fee2ef5b2823d80d4cde2307e34a4",
+    "solutionFingerprint": "384d52d0fb4e716e82bcbd5d7fac82aaf4a6621af14eda92d41f70ee9ff3732d",
+    "sourceFingerprint": "ddd33c2b6f0df9a560b16cb78d183154f56af76bea36ac2e97f74bb4f76dac8f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_5",
+      "rationale": "The supported answer is “Different actions and streets”. Timing can vary with the task. Compare river calls with similar river calls.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7e40f863ebafb3c162d17c7e50c0051c3f3c914172ea951d27a4c106f9b8f141",
+      "contentChecksum": "1ccf2e0fec15618b0486a451123cd3858da3273fada4e1fb0a19b51ae2dab89c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-6-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_6",
+    "status": "approved",
+    "questionFingerprint": "5610114d493647e7348a2cd41dea8d93d9c571650fac44aa3b9ff8071a3c2c69",
+    "solutionFingerprint": "679555ecc00611031162bcb7ac8aa49e23cdc4c1102ee37fbbefeb9cf1279fd7",
+    "sourceFingerprint": "0a24f2ee35a3bbd5e1d4ca5a3046fbe01403af2a087e852c5de56009ec2a9f7b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_6",
+      "rationale": "The supported answer is “Small pots”. Eight of ten exceeds two of ten. The sample concerns pot size rather than hand strength.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1a502c73b0493c9c93d4812a5d2442595c0ed63c00bc41127dbfcb9f99083fba",
+      "contentChecksum": "9d1927ff026debb74b41d1012c788a7e499413f09f8d2deafcbedbca77f2d3a4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-7-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_7",
+    "status": "approved",
+    "questionFingerprint": "0e8554b9db48b60e3bbedb913a784c49b0083979875edcfaf4260e92a3cac5b9",
+    "solutionFingerprint": "3a2e9c68fdb86d03928e0cf37f94cebe7eee22c029c31f466c5d6f9c17e8e12c",
+    "sourceFingerprint": "cdba2c07109cae04b78094d3e05329a644b8cab188bbbe4e9496787248e47b0f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_7",
+      "rationale": "The supported answer is “Their actions in comparable hands”. Actions provide direct observations of play. Appearance does not supply a betting sample.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d6637c5db7791ed392b57a84dc7ac2e83d311254b6a28b337f0669fd2ec71ff3",
+      "contentChecksum": "a0ff24afcfc94524471e2d7d8d263c11f72ea6f7dfd4dc6b066fcd7b366e3e80"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-8-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_8",
+    "status": "approved",
+    "questionFingerprint": "3111086db2545e6193b3bc42fd37c7f33c0a2a7a955d8d20c5a443e9b1b7d857",
+    "solutionFingerprint": "75583183f0080c50135fac776fee5caf3c85c2e3d4ec4c3bb1a9c6ad59c7af33",
+    "sourceFingerprint": "2f5a9a1917b6498f916b2b380e4577124633196955b1a873dae7405f4e7898b7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_8",
+      "rationale": "The supported answer is “Bets at half”. Five divided by ten exceeds five divided by twenty. Counts alone hide the difference.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b84fc771cfaa06ca7b3ca5694d482c067827cfc1636c6c7a498beb217d259b97",
+      "contentChecksum": "e9763ee6d0a52f8038a93e693ad8ebd88b180085795a1de36253d134e9a2c033"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-9-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_9",
+    "status": "approved",
+    "questionFingerprint": "8da17a6e1b28782a563382b8c9ed3bceb4d8fc7842a039a4f6bf375e059444de",
+    "solutionFingerprint": "845790b8670b3251c4ff5925f51e8f1f8b8c70a490e73b18d07d4d12fd69db16",
+    "sourceFingerprint": "167920f954661bd3e8a19f15d7f4dcff92c5a742a0f0204c9efe4b40ebb92b51",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_9",
+      "rationale": "The supported answer is “Background noise”. The posture occurs across the room. Account for the hearing conditions.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b76d4ec0f3b91c7696560d915ba8ea7b4766382c5008c51da368ae3a586e8af1",
+      "contentChecksum": "c08390396e2b89d49ac75157d272b2bb6a1616e33dbde934b151ac8eef11d62b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-10-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_10",
+    "status": "approved",
+    "questionFingerprint": "3a2cef98295e500637b1f07e943e85e8178efd54c73f8562bcbf524d8fffa7d1",
+    "solutionFingerprint": "75861ba7cf2393c9615afe9e59be6fa4ec381a27a00c2fa2670301048c5349a2",
+    "sourceFingerprint": "6ba01513ba0a890f1535e20f0fa1ae0081da50e067de83ad83304b84e4f3b310",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_10",
+      "rationale": "The supported answer is “A request for a count”. The request is in the observed sequence. Card strength is unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c0abe329eb7f01313e3657ece8f2ac92780c24d3a20c79610a2c4cb6b3f88441",
+      "contentChecksum": "be6e29f6eb66db52ad65b0c345620e2de63c53bbe642b31c5654c93f33125df5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-11-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_11",
+    "status": "approved",
+    "questionFingerprint": "1574f2824f71049517d7423125995880086effdb3fc4f05d7e95f490e17de6fe",
+    "solutionFingerprint": "0908a61eb1b557e395bb8117b1c037c98a9f5afd5f0cb5c30703206ff1c765b3",
+    "sourceFingerprint": "d9d9594b7e33d96d96e1fda0b50461847b6711e62a7cc04b770fe0a2e135a081",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_11",
+      "rationale": "The supported answer is “The hand shook during the bet”. Motion is visible. The emotional explanations are unverified.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f674a1c6ba0e7f6b174802709c8901d55740f907999775d5627d465b2141bcdc",
+      "contentChecksum": "d168864cca7d867ef41fdfb7f2e61f09ab92676e27ec3190977d954270ffe3da"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-12-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_12",
+    "status": "approved",
+    "questionFingerprint": "52d09db04d86cb6b3bb00ff787afb02b6414824007a8a2194cb0795ed501c3f8",
+    "solutionFingerprint": "44c037807d009cf1bd7683dfedf2c99794f9520b1adae022d367f35824360c3a",
+    "sourceFingerprint": "763bc08d0ec2b7d7a134bf12fb60cc2b8bc12b1b268c1fbbb6d546a0dabde3fd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_12",
+      "rationale": "The supported answer is “That player's other river overbets”. Match the person, action and street. A different sample changes the question.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a4431b6b115b0ff6f31463681f926c4bffd778a37a4431cd4a39a86ac0fbd5dd",
+      "contentChecksum": "f0a70823cbc191441c80ba3cb6e28081c5a0d4e84e318e799c22f477061aede9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-13-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_13",
+    "status": "approved",
+    "questionFingerprint": "b4898e47da7caaeffe3c62f92227f66cc9eaf83c92d933b8566858d2e47caf6a",
+    "solutionFingerprint": "c2733c15c367421787010e23dda56616551b268f5b00a8497f1623c6aae9f8f1",
+    "sourceFingerprint": "29240d3545664a49a52fa0fd339df9e4904b606eef1ac3924fbdfe58cdf55772",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_13",
+      "rationale": "The supported answer is “Zero percentage points”. Both groups show eye contact at one hundred percent. Subtraction gives zero.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6ea48bc4824c08985c2d23ff70f22f5d7c222494dc9809e5e1b3b1fac08a12bd",
+      "contentChecksum": "905d6040d091d2c537587c308dcdfc1e0e67fa20d7344b759415c7e18855a3a3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-14-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_14",
+    "status": "approved",
+    "questionFingerprint": "98c3f2bf5baa39583dd92dcfeaa4d6d0b518fa23811749c20987daad6955b81b",
+    "solutionFingerprint": "8254d31c4299798e1771911a02e0a482cf58d9aa689d4aedfcab650e0c68fc81",
+    "sourceFingerprint": "37c63462c77a4ffaa7486c5ef2513805e8f014bb8678b0fd207fd56bbf45e709",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_14",
+      "rationale": "The supported answer is “One event”. The clips replay one hand. Count that event once.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0987e4c9ac5b10671244cb8e10fafc1206717bb3cbca83e17372352dc8b7ab15",
+      "contentChecksum": "809264ad6215b3d8b34ca9a403905951a9f439d4739f521fda004c78df957f33"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-15-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_15",
+    "status": "approved",
+    "questionFingerprint": "78e43fb570525bad0487b19fd293cd921c0e63d5c9a26c044bbe738e3d651a67",
+    "solutionFingerprint": "be7a29dc7f4a561114163cfd8fc529b3d71bdd2da4f3edb61e2e1bd4d56c93db",
+    "sourceFingerprint": "960a6ea1ab2ca82fb99b5d5f23d1948eb5dc333f56c21f87af06e6e741741d95",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_15",
+      "rationale": "The supported answer is “Connection conditions”. Network delay can affect observed timing. Log it before interpreting the change.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5bbac83ebdbb187ed59415f25e18ffa7d12c1a127d969709587e545040c10c22",
+      "contentChecksum": "775622ee34a406396b90532cdbf04c4c21a19f5450f8320fa9414d313181c12f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-16-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_16",
+    "status": "approved",
+    "questionFingerprint": "b237f88b6c3b1d4410355c1856026aaac8ab6c2c39c5af5cdc867a7e961b0205",
+    "solutionFingerprint": "0b5b7340b0f20d4a62dec47ca09f2160a0f0e28bd9587b4cff9bba39edf214a5",
+    "sourceFingerprint": "80e4f2f45e534f3a534dc797ea75e8a2d0f2dfebb8df9b0ba87e42e86aa3f5b0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_16",
+      "rationale": "The supported answer is “Three bets”. Subtract the two reveals from five. Three holdings remain unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "915910b7c22ccdd631507165803dea42b774cb3c5b0dae69edef7eadf0b31589",
+      "contentChecksum": "5f9e26fbf9104a841ef89c7d90cfe4ac491168505872155a8a71ed3a02806f48"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-17-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_17",
+    "status": "approved",
+    "questionFingerprint": "27e341c69d56023b1a6ec1a710aae04df49bbc52965e9e2aa40db715e130bb11",
+    "solutionFingerprint": "13dbf5565aaf2b17603705f4e8037e32b196a15762bfbf23880f2a540f760edf",
+    "sourceFingerprint": "ae41dd4c2e3361e87c41e4595bfec92bf0cde73ddfb1a2dad99af2bebf2a7b0d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_17",
+      "rationale": "The supported answer is “Their usual in-hand speech”. The current situation is an active hand. Break behavior belongs to a different setting.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4e1c9c56ee7412044bde188b9d434eb1de45c51a037393b147952a00b2f007ad",
+      "contentChecksum": "329ec84719cb92c4cd826214d0716cef837f7167945a86dae9e323f3bfb9aaca"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-18-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_18",
+    "status": "approved",
+    "questionFingerprint": "9c8212e74b82c6f0b5faa1b350b50631c9cd6ca7c1f1c11b891ebb707d2d3fab",
+    "solutionFingerprint": "252a7a1543370930fe9ec9b99ef2b0cd3ad260c269a52496fb7ef72df30e6392",
+    "sourceFingerprint": "f2318c3499118d8b023eea1d6ec0bad5af5f5123cc42a6957fcacd23ea349120",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_18",
+      "rationale": "The supported answer is “Player identity”. Different people can have different habits. The design cannot separate those habits from strength.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "612b2c6a8f06d4855692e88c84ea23547f475e8ea85e2edf4fe198835a709a40",
+      "contentChecksum": "458c867bb97ad557350f1620c69e32b77dfb517fe131508808a1402cb55114ca"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-19-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_19",
+    "status": "approved",
+    "questionFingerprint": "7814e9248d4ed01106aeaaa834a9aa482de2ca87be73ead1452f620a64a24786",
+    "solutionFingerprint": "7fefddfd695c67ce0e4f7ae6e10e07f5562ef898229dca25651d8c12e0cc7ae5",
+    "sourceFingerprint": "69e0c7afc09f81272aabb772ed12429eb68b4a529fc34c3b334793910b4f69b3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_19",
+      "rationale": "The supported answer is “A new card protector appeared”. The object is visible. Its appearance does not establish a change in strategy.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5d475f2dde44f69eadfcc523cc2b62afd719e4e57a3c4ba49d5f55814c860e9a",
+      "contentChecksum": "56d7d643cc0b824336ac8cb280dac1873b71c713ac147715e00ad3d0faee7e0d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-20-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_20",
+    "status": "approved",
+    "questionFingerprint": "8cb8900ae0b7d3c3b2020e4b582f8b23722e6063e835b49ef42d681aaa8540b8",
+    "solutionFingerprint": "9eaed5b3771e1c987f24672c56069af8a31e31b63aad2fe7273c1b37ed798e03",
+    "sourceFingerprint": "c8a9e88c078e9494075b28de2bd57134b758698ded2f9c36f557ae6c2e4ff991",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_20",
+      "rationale": "The supported answer is “Nine checks”. The automated action falls outside the specified group. Keep nine manual records.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "92c643f12369c52454ab3247d9a8f7caf1e75f752a534f486d20d81df7753d79",
+      "contentChecksum": "f49785a2ca1e4794825d9ba9c15e515d604693af4c8545abce3ac7b04db1176a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-21-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_21",
+    "status": "approved",
+    "questionFingerprint": "ee41c395c072949fb8486f0f779477a18c5fdba6a146e830d7179122310bd6f0",
+    "solutionFingerprint": "4563b71b0c7d0b073da5da5b89b0c99dc82bf26b1643ccdfc05e07eaba807abe",
+    "sourceFingerprint": "4c907b046248ec87f79e97da14d45dbb26303acf7e7c7172329c081ce582d9c5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_21",
+      "rationale": "The supported answer is “The actual cards at showdown”. Cards identify the holding. A win does not establish the bettor's private intention.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0f7fc214e1ed275a7c3c6af50844681c4ab0712cab4777047fce2fbcd16c75dc",
+      "contentChecksum": "129db24a9eb27223041f1430bd940c656f7a2734d770a842b4737e08b2c32b23"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-22-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_22",
+    "status": "approved",
+    "questionFingerprint": "802974520e1a4005093e8c922df05eebbd68701252d3582c7427d376f3aed9eb",
+    "solutionFingerprint": "07f8b8cb45dc9607140b4a02d73fdd990f2bbc829eba3029b38b300645e8ba45",
+    "sourceFingerprint": "ec4d3ee48547275576780776ae7faa385ab711eeb47fb8f1b5953ce20a42f017",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_22",
+      "rationale": "The supported answer is “Matched actions without the delay”. The proposed cue needs a comparison group. Include known holdings with and without the delay.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "69c247b97b76cd3313d6097dcb198c049bb15b3d239ced5ea40331edc7e6a139",
+      "contentChecksum": "8616c18d06e87e0377692579958376b7a8dbc361bdbc177ff012c7c74a01ab8b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-23-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_23",
+    "status": "approved",
+    "questionFingerprint": "823ef37bc6eaa93f9171ef947660c5c28d611a9bd905b1394d55c0fe3839fd09",
+    "solutionFingerprint": "b049d96fff631f360c85b8071b4f6c6bcec83955ea7afe244c7fb34a6414cb5f",
+    "sourceFingerprint": "fb30ebee7bf875dfe15e3e268a32234c86ed64f40b2e68db1e6f426b06a7eb00",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_23",
+      "rationale": "The supported answer is “Response speed”. Elapsed time needs timing data. Amounts alone do not supply it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9638b3cbd53b638a97ecfdc0d1ba8558020dc8f8ad8cd7658c67a92dcbcc6000",
+      "contentChecksum": "4196ec751697b1796db63ae0f79a352e92f992d64b35eabd6f135cd671345905"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-24-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_24",
+    "status": "approved",
+    "questionFingerprint": "b438b8c0626b5673cefdb0c8246edc49e9a6ce73f1d9a593fbf7ef8822904bd5",
+    "solutionFingerprint": "36c970ae0d6bfb451bad14adc5b13932152f662dd4541125a9aa1a63a416e43b",
+    "sourceFingerprint": "3ed7af45ea132c6b8e3d50ae738a5f0860c6cb0090d0b5d4bb21047a3f0fbdd6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_24",
+      "rationale": "The supported answer is “At the cutoff, not above”. The rule uses strict inequality. Equality does not qualify.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "12ba69230bbd7203abc89c6766bdca889b9eb6c34cbe209dc6199bddc4299ccc",
+      "contentChecksum": "29c61881137e468ddd989fc3fbe08c12f5428a6c636f48b11bdfcb16cebcfae0"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-25-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_25",
+    "status": "approved",
+    "questionFingerprint": "025d9eb337c44eea626b1b4f03fd28086c7bfe2c727ae75773c4b25e3b0c9fdc",
+    "solutionFingerprint": "9b5d6d584951c6f4cac6e029c89b7b5f8d39bd18cee7cb2c9ac52a07079aa236",
+    "sourceFingerprint": "7e826da0e293caa7a0021d758f452cdda420782d6ba7c92cecae3048db1be388",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_25",
+      "rationale": "The supported answer is “Elapsed time was edited”. Removed pauses shorten the footage. Use an uncut record for timing.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b4f9b95707c87de4f6a4dab80e843737f159cdec0d417dd667c4b4dcce7a548e",
+      "contentChecksum": "a7e012aa07bd712e69e714e0cd1d2fbdd95aea7571f6833b93876bfbb749237b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-26-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_26",
+    "status": "approved",
+    "questionFingerprint": "773ac97116edae47a404ee1260378d9eedac1d7c61adcb01653a30d66ac05534",
+    "solutionFingerprint": "7286503e99c3329936b825bda851aa827a35b6f5457f137ea6e86f02021ec03e",
+    "sourceFingerprint": "02ee22b13f88657efdbf7eec363fa6a9eb11f92ef6f89141fd7a3d105f7d6e7e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_26",
+      "rationale": "The supported answer is “A verified player ID”. Similar labels can merge distinct people. Use a reliable identity field.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "182c58555a1a4c970daca221c5f7a9c10a826d9580d661ac29a99818092bd441",
+      "contentChecksum": "040fc4e2e6c08336e9d2c83a5fb8d6070a980c74e4c7ad5af1ae623957326805"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-27-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_27",
+    "status": "approved",
+    "questionFingerprint": "4e815499c27044e48c944d8cfae43a25ce1b11dd30dd751f35e2f11b7f4cb7f0",
+    "solutionFingerprint": "788d0c47d2e1ebdd359bc878c144e4a26ca879dba856ed39db5069e73e592a98",
+    "sourceFingerprint": "126bcfd36ab7edadd083cdac93f8bddbe26eae435e176fe6601a2f2aa6f9165f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_27",
+      "rationale": "The supported answer is “Nothing about the next action”. Several actions follow the same glance. The observation does not isolate one response.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8b3e9907acc718d6bdd257fa8d927b33a6b44e0dd31ec115d3289d0684909cda",
+      "contentChecksum": "6936cd41aa6563f85f9050227c801211ee8172e58f8b19bfb203780bbf268456"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-28-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_28",
+    "status": "approved",
+    "questionFingerprint": "cd00439a363ae4e1ce30473072c8fe840bba618d3b68c11a24ca8c12a3dd119d",
+    "solutionFingerprint": "e3a3e0f5a3f7fb710835a30a100999d9f67e48e3d8c10200b9599e34f87cc7f0",
+    "sourceFingerprint": "f3ec9b5f6d10efbc80a9b300994a14a2636108eedaa5c4a8e24e433b57907ec0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_28",
+      "rationale": "The supported answer is “Inside the prior range”. Nine falls between eight and ten. This timing is not new for the sample.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bda07256752c6b5ddc65ad4b19b9be08eacc4317356103e49d59234a0a43d2ca",
+      "contentChecksum": "4b632c1d0c120e10afa8aa24bb9e1b9c932f123f89d8c6af7848e2362eae9a6c"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-013-29-v1",
+    "gameId": "psy-013",
+    "questionId": "psych_psy-013_29",
+    "status": "approved",
+    "questionFingerprint": "4756d3a8af0198a32103730a92929a718528286d3e7611cedce3d208ba4b4089",
+    "solutionFingerprint": "d60a6d74600702d419d9052063f87cfb4f47569f233269e5c659d43c76dc50f4",
+    "sourceFingerprint": "a1f6e24238a39f56f9e6dde4ba79e7478f4a61e4dbd4588361eb54f7812b369d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-013_29",
+      "rationale": "The supported answer is “Before the cards are shown”. An advance record protects the original prediction. Later information could influence a reconstruction.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "eb121ada17cae7ad3e43de3254dffe0b44597eaa50270e53ce9ad1ce3286699f",
+      "contentChecksum": "74549869474e27254a36670754e32b14cd5b5bdb6264565e906d26bd41523a59"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-0-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_0",
+    "status": "approved",
+    "questionFingerprint": "895d3563704e2d54020939b4981f13a48bc009a69d570e4f050953af8888dfbb",
+    "solutionFingerprint": "3af189fec08206405363dc61845d1d049eb573a2bd4efdacc331227de8c86981",
+    "sourceFingerprint": "dc6617fb46ad24ab93a8545474732c394b6bffe272ac1f12f0bb79a57d3a1f62",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_0",
+      "rationale": "The supported answer is “Fifty percent”. Independence leaves the next toss unchanged. A fair coin gives each side half.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c98a6a6ae374a7887533e934ce13e975879edd86a634a43213e643e1be7a5f2a",
+      "contentChecksum": "9ae6ce5b8a3d6a43a41f20f395ffb6af56f2cf36d1dc8d6473dbc481cd490c29"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-1-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_1",
+    "status": "approved",
+    "questionFingerprint": "572d2e86e10821b1ad70b43b19b5a87535442ba9418f5837cbb11ac642337a9e",
+    "solutionFingerprint": "c3ce122b350085b81b381372b6c22dbd736641ed42b30dee8d9663f9abb161e9",
+    "sourceFingerprint": "de88db638f5eb8725f08742effc6ecb6a8a3a13dd8405d485646c30f6ef99758",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_1",
+      "rationale": "The supported answer is “Three losses occurred”. An unfavorable run is possible. Outcomes alone do not establish decision quality.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "cc90458cd6d5fb81dc01de17eba015cf2b27f61555b8bd0afcb098e31ebfa818",
+      "contentChecksum": "8050b36f52fd1564ab8421c19329faccb13e19831744765fff52e6c77db612a3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-2-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_2",
+    "status": "approved",
+    "questionFingerprint": "58f287180c59a3e367d4267fafb0b3b5f52408bcae191daf87ddcff916f9ffa8",
+    "solutionFingerprint": "386051c0301c20684571a29d23d254a5fa4198e40d435a94f0c80c9688217d41",
+    "sourceFingerprint": "1e954a40530f493d48ad2041bc1f292ca8e7177764efe22cb2015a90cdbfb042",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_2",
+      "rationale": "The supported answer is “One quarter”. Multiply one half by one half. Independence makes this product valid.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9496992414642292a0202797a2dd4e514cc6c519bf947bc53b6255ccfcb572c1",
+      "contentChecksum": "c658d66ef2400560e75b2010427e4d15579b430d3e067a2dc7e633bf03b014a3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-3-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_3",
+    "status": "approved",
+    "questionFingerprint": "ea60236ea9c1f1da8bd4eb4079756677fc6393472fca6b4bc3871ebc751c0c66",
+    "solutionFingerprint": "a99c0958cc7d709348ae05fb9916b0521a621bcdb2b91afc76eb2cc24f758b5e",
+    "sourceFingerprint": "29e1beb5e0d205e58c4018c471c6f244809d07783aba2eba5b1fe5c3bc417fec",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_3",
+      "rationale": "The supported answer is “The plus and minus ten record”. The first set spans twenty points. The second has no variation.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ab3916517e833c7f3b1419541fa1cc927cdda00acacb3295b494be59f55e46a1",
+      "contentChecksum": "54fdb161897dc40dde689438a8c2a415d30b081871e5e4d97f919f7196847675"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-4-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_4",
+    "status": "approved",
+    "questionFingerprint": "52d3180e9101dec08080c56f9d3a58c8a229f3df057a0b5c2d30d0c47d0fd0ea",
+    "solutionFingerprint": "2782adda1b34e5a5eba899dfa161ce7db8334e351c5bd36b5baffc7f156ede10",
+    "sourceFingerprint": "861a0e48a0be96fd45fcecdec0123192d1b000f7f478cd7fea40481d284258fb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_4",
+      "rationale": "The supported answer is “Two events”. Ten times one fifth is two. The actual count need not equal the expectation.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "195298aa7a2b3a6bc2ce095a0637420868a4e32f9e6be7cbe9ebdcf858453d5e",
+      "contentChecksum": "ac5ca3340a9a91996c16c80786088028040d620af22018d1d4ed6d805043e99f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-5-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_5",
+    "status": "approved",
+    "questionFingerprint": "4f69a85da6e9935a85e993bfab371d45a3a065d55f6d456a7fc28e833a906525",
+    "solutionFingerprint": "01e2babae8bf1c8e97901fa5bcdaa9404923f02c7ed66486eaab10b52fca8ad2",
+    "sourceFingerprint": "64d194f37d3aad1b9267aaa2cb91ae87524ff5bdb9d85dc99a3e209e4df7194b",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_5",
+      "rationale": "The supported answer is “Plus four chips”. Add the signed results. Ten minus six is four.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e1263d54a7e6ef756f16312dd24e7ee638bc087a50283d894d95b1498b48fdd8",
+      "contentChecksum": "173b134785942645bcfeed4d1d05c2526309e524db88a88b7b4d77e5d2ba51e8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-6-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_6",
+    "status": "approved",
+    "questionFingerprint": "ba9087f01e09526ed8f587887ced9331b87bc1c55d249cec01c00a320442ba9c",
+    "solutionFingerprint": "8740a6c3f07d30a5c4f9bbcfbd155d20cac30b6d1b4b1fd9dc6ed86b25c887fc",
+    "sourceFingerprint": "0278338aeeda965caf12c9485cda404c89019b0f8789024d320ddda18feb71ae",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_6",
+      "rationale": "The supported answer is “Five points”. The peak was twelve. Subtract seven to get the five-point drop.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ad84c70a7fb2b74da68c1d3e35c311eef40b958530c0f1acd3b6258667d136f9",
+      "contentChecksum": "1a4f91fd8d60df6c5efc6db2dd02b70f60c9cf9b2dd0efbdd7e859c66c785e77"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-7-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_7",
+    "status": "approved",
+    "questionFingerprint": "16fdd074c2b1ec92567e5fe8b81c9b660e7d3ef6d7a69da31dc41fb492bdf152",
+    "solutionFingerprint": "6792b30b9383302e5c36e9a00f9f97b2d24685ce5151f509ce4c6c4de0788368",
+    "sourceFingerprint": "58c1eb339b9156e506c9075f336d2f5747409e15e0211b4218bb85ffc2c9c095",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_7",
+      "rationale": "The supported answer is “Zero points”. The equal changes have opposite signs. They cancel despite the swing.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d623e02a9c8f9fb6171ac96247604202bc435b262cce9e39d38409074efb2323",
+      "contentChecksum": "39d64fe76f1a01e88a4705d7512e1d25a7c58b6730a40495bfea47a286010b39"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-8-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_8",
+    "status": "approved",
+    "questionFingerprint": "3eaf25193420d9a8a08087ec3545931d0d189a6163db31b95944d2fc1fd2639d",
+    "solutionFingerprint": "1c742593df55fbccca3bdfa347c9984f36025992d4a364bc2ed9a88030a71195",
+    "sourceFingerprint": "0db5f2fad33f21a832e98678d9c17695446efba3dbcfea37754cfd0f85affbc7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_8",
+      "rationale": "The supported answer is “Fifty percent”. Two divided by four is half. A sample rate can differ from its model.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ca57ea185b3c5886a3bd2e3f57e7bfe33b14f60df058c45bb3183c2656d165d6",
+      "contentChecksum": "eb896eea25d25e20c53c3b5f193e3fa9ce052987267392b2800c9c0738215d4d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-9-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_9",
+    "status": "approved",
+    "questionFingerprint": "738f8fb98f66b92a9783b3803cd213acc642cb507e0321a76f86aa772cec05d1",
+    "solutionFingerprint": "5f6a4036e3279e810876d4a5ce7f066ba3616db355bb8e091b6c643ffa3138bd",
+    "sourceFingerprint": "880d94b45e64a404917ae20be0b8507469d3b6c215df97083e91e287599d923f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_9",
+      "rationale": "The supported answer is “The promised deadline”. A tendency in averages supplies no recovery date. Losses can persist.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "89c101f1560f8d5df216172f629f796a84e147fa5f75974861548738e3d66968",
+      "contentChecksum": "ceace5992676ebd69baf14b6eb66524216d0977692b48456bba364031c4ada24"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-10-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_10",
+    "status": "approved",
+    "questionFingerprint": "63272fc4a3fc021ddaa7ceb116bd89a001590253831d3fa5bf0289f862762abc",
+    "solutionFingerprint": "1ecd6b3a131484190ee353fb26b21fc54c996ec7511f1d86e75bf74b094a0bc2",
+    "sourceFingerprint": "47eab383cb43a4ec5752aee8c030f80e6a32caa8e8d5f834a901f460231b0c14",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_10",
+      "rationale": "The supported answer is “Plus five”. The sum is fifteen. Divide by three to get five.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7aec99f4e734d0cd7be1263e383f18aaeda923936a1d9aaed2e967542c998a76",
+      "contentChecksum": "daeceaee9db4a5141771d5c0c4bc096457625272464d470168440103b77a4403"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-11-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_11",
+    "status": "approved",
+    "questionFingerprint": "f67a33c7d217b6d7ec44a3aaecf8d5dd41b77aa4ea349235caffb2a7c1e4ce37",
+    "solutionFingerprint": "2daf229b14b33107df57f0af615213ffd465b676c307aafd206b32ae1fa1b9dd",
+    "sourceFingerprint": "49959edf4898b1c9c8134815d143fc33f44b6f0398fa7fa867639e851b6c691d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_11",
+      "rationale": "The supported answer is “Ten percent”. Win and loss exhaust the outcomes. Subtract ninety from one hundred.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2df779655ddfcd228cc883aceef113da1366071f4db711a7fecaae595a7ff3cb",
+      "contentChecksum": "e59bfd6e7eea2de0543f572faa7f7699381e4588562409971676825c22a91105"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-12-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_12",
+    "status": "approved",
+    "questionFingerprint": "227e8a9d752ed1bb5a505f210c32ed316662653b3a482811629b0f8835273c13",
+    "solutionFingerprint": "924626d7c05a0734073eb47b532f097ce371a88f18ea0cdd4c99d7171e3ed61b",
+    "sourceFingerprint": "a01c2f791e3e976c465d2dca57c9c0cdb685de6c22134702d8b4f136e6797da6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_12",
+      "rationale": "The supported answer is “Net chips per hand”. Dividing by hands accounts for exposure. Comparable stakes still matter.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9c2e36dd8c15971edfcff22981854fe7bba067202f5104d8c7b6e4cff5da43ff",
+      "contentChecksum": "b619d4ca4fb66696e17ed1f2340259f8bd5e174cfe26311a699251e524122b3b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-13-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_13",
+    "status": "approved",
+    "questionFingerprint": "5aad41823044106c70508e1f3822e36765fa1e809e3c0c1a56d48a593454cd15",
+    "solutionFingerprint": "bad3685dd69c57e7423d9ebc08be63e3098be6f4ac2adb93a73776921679c735",
+    "sourceFingerprint": "ecf90faed5abd4da20c6ba664c4ffa0580bc3f4f67ed75f65f5044b028b71c27",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_13",
+      "rationale": "The supported answer is “One eighth”. Multiply one half three times. The result is one of eight equally likely sequences.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ddbf03214ab5eb60ad91a4e43e854269b08e48db5e0d9964b3793df61ce1b4b6",
+      "contentChecksum": "d920c5320e8ae700cb4e293537681d1133d4cd74d2e083e21bc49415da35b5e4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-14-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_14",
+    "status": "approved",
+    "questionFingerprint": "fee7bdbf87838c214396b73905db391b68bbc47dfaee6ec4e0093a131aad6371",
+    "solutionFingerprint": "0c700acb316f33472db978fa3228e4b154ccbaa7d359a565ef440231b835049b",
+    "sourceFingerprint": "581289e68476a1465a4ef7ce76f97489c360422a869d32895717c35b88bb8839",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_14",
+      "rationale": "The supported answer is “Plus two”. Add six and negative two, then halve the sum. The expected net is two.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7194b83cc68df5cc82dec43a919a4a8563e4bc4de32527855b394b3292bff1d7",
+      "contentChecksum": "7d913286edd3a11378a108aa3cf64c48606d4979f9bf5845c9dea3cb2d9e0407"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-15-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_15",
+    "status": "approved",
+    "questionFingerprint": "9e99798e50f7234acb36effdb7e91e024957dde6e6d90ee260007141317759bc",
+    "solutionFingerprint": "b4c9a72fb9e50b05489c836e21ea1a9473a2f4b99ee2d4b3437c85ab1b37b59f",
+    "sourceFingerprint": "9fc3dc4e113212d8779a745e2dc1a7d03892a2cef197f9e7c76ec5822bc13fb7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_15",
+      "rationale": "The supported answer is “Its own big blind size”. Convert each result at the matching stakes. A shared divisor would misstate one session.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "f5f569477b1889fb1c448ae1a663fc17f2e9735c6a41823a027846dfbeea8327",
+      "contentChecksum": "089be360302798baecae00a2c198bf8a46a2ea9251c16728e5f8ad944c92be01"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-16-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_16",
+    "status": "approved",
+    "questionFingerprint": "2f6a6ab2e7b792d2d2b63c88b44c8707498669808d8f176d0c1bd2155e0b725c",
+    "solutionFingerprint": "4e093457e5cde68794aabf307217c7aaa9ac55a10adaa95a82a07f740cd80601",
+    "sourceFingerprint": "a41c4021e7bd19025a5c12ae99e7a54165944866eaf8a8f1347959f414892dcd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_16",
+      "rationale": "The supported answer is “A decline in recorded results”. The graph describes the movement. Its cause requires separate evidence.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d3ed4d5825b626d244ddd7e2b8965070db0987a319a3e915e789df0b0179ebbc",
+      "contentChecksum": "462b53ef2cfe0381fcb12ade7c95bfa7f83371095aa64c03b177c5ec66e1b6ef"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-17-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_17",
+    "status": "approved",
+    "questionFingerprint": "aca50fe84afa5566d62d626ab75d8872da278d8bbd27ea5e3077cc69630ffae9",
+    "solutionFingerprint": "72949a1102c4912d4b5469ac9094cdbbcb0ab20b804ae575c362c07f2407e484",
+    "sourceFingerprint": "318bdba4189998132dbfc07f99115b5356bb82d11c35d7fae71460b98d79a7d8",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_17",
+      "rationale": "The supported answer is “One third”. Two faces out of six qualify. Reduce the fraction to one third.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "81d7af50a017bfe294ddf5ef83807f9ac4d59daaa833f5ac9ce23506403fc0fd",
+      "contentChecksum": "4a1405a6956c6c793e5fa2886234b7bc9506982421168fe2574e49b2bd20a052"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-18-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_18",
+    "status": "approved",
+    "questionFingerprint": "7ee60961e1a6fea5af8abde64956f0e36554ea9fc9a66857585c8d1a4a7f83ea",
+    "solutionFingerprint": "39f500eb37cce1440f2eddea22b335f88b5f01d6fe64d6c8fe38be5485670f26",
+    "sourceFingerprint": "e1f6fd1c24d4a0a2d186c2a8fa9368d8bf58117f81438b1a698a7dc95f0b7b24",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_18",
+      "rationale": "The supported answer is “A fixed block of consecutive hands”. A block chosen in advance does not depend on outcomes. Selecting extremes changes the sample.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "609c43d3e27bad9c89e5a7a66c903d1d7b82a964c9247d2c0710f14cefd10dc9",
+      "contentChecksum": "98a304a5c4a0ad9fedb5af78b225c849ab427f6a527a895825932fc6b3d70688"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-19-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_19",
+    "status": "approved",
+    "questionFingerprint": "8f31a839c5352b0b4768b0e514a39f3e00fb4dc6ac7c5fddee2686e7317551d2",
+    "solutionFingerprint": "08202e51b19d8f81f6152f83fc0b1eeb9ac30785491545d7dc2cb650bfab7ded",
+    "sourceFingerprint": "5c3d22e678162da75eb36e1f34ecb9487dd0e9872597e723fd2307b69851021c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_19",
+      "rationale": "The supported answer is “Plus eleven chips”. The nine losses cost nine in total. Twenty minus nine is eleven.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "78e8642b33acde93e979068bccdf31dad974bf1054d76b83e506f6ec597b2f60",
+      "contentChecksum": "3ef0321fa6c43f4138cf7edb1b3fc77ebb58b13fe82afe4f00b863df921f4fbb"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-20-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_20",
+    "status": "approved",
+    "questionFingerprint": "3e4aa69fa587a8b0db744c3245870cc7b37e1795deab0218f1f62daa4505e438",
+    "solutionFingerprint": "d2830275bb068f9f81ec0e4a7a7af8beb8a4a666ae09cb3e8fd5f668c7d9a8c1",
+    "sourceFingerprint": "708f3fe1a389e31d47f4933c4c35a0bf88aef81965749ffe7e9b09dc46c7bb8c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_20",
+      "rationale": "The supported answer is “Thirty percent”. Three successes divided by ten gives thirty percent. This measures the observed run.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a12c70312856cbb9dbe9b1ac000a9230ab337138d2233aa93f31ac373e08ecc3",
+      "contentChecksum": "0c9b67feb6cb314dcfb52b156210fd6655fcba3c225cf2921759f4e4bc432fbf"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-21-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_21",
+    "status": "approved",
+    "questionFingerprint": "01f4df16b83d07485918aaba8fc6374665eeec12e49bfa47bfc929661ce0ef5d",
+    "solutionFingerprint": "1ce2183aad44d81a9e6c1139d0132d35a0f2a21a166fd9b02a1ebb77185ec73b",
+    "sourceFingerprint": "ddca069b1d1232a4c11a9b707a35be5b708254e32f8f0e9f24f6f8767e918fac",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_21",
+      "rationale": "The supported answer is “Stop at the cutoff”. The cutoff is time-based. A longer session cannot ensure recovery.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5087a7f5cffefa4e543ef9dfa8edccd0a6972b992464392a0db6be7c02b492b1",
+      "contentChecksum": "7f8e19891bff37d6ef00009b0a6d409a841092f0e927bbac7b4df90514e82d3d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-22-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_22",
+    "status": "approved",
+    "questionFingerprint": "179744b1700516ea126810beea00c74538a294f76fb52ba973c57c407df5b61c",
+    "solutionFingerprint": "38d176afb6ac643928081c6e65196344921a60b343e1c852a416ca1335005b08",
+    "sourceFingerprint": "ae635b7c090a84656d2ce77ffe2f0d9a2ae2b8a5a1638684b048d079cc98a276",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_22",
+      "rationale": "The supported answer is “Eight points”. Subtract negative four from positive four. The distance is eight.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3253fb504a2934f1b1b9bf20147d7e92eb5fa6285ed8cf4b17d3756b3857103d",
+      "contentChecksum": "931639149c072800d0754df1a86ca662ea2fe06cbe54a4b0b30fdf1a80259cc5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-23-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_23",
+    "status": "approved",
+    "questionFingerprint": "8a267234cf9bb1589424cd947c1167428ee6c26c45af65bc3b551fdd31326b92",
+    "solutionFingerprint": "a684c131245e9f025fb70b216a37a84ac61f93d79ce713fc3afd4d6d1184c041",
+    "sourceFingerprint": "129dc3b2c0fc06611d807fc063e7c149d29213e2cf6d7897601327d4d8326add",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_23",
+      "rationale": "The supported answer is “Include that session once”. The combined record needs both profiles. Deduplicate each session.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ba4acbd0f9cbcd98d27577e5fa4c1bab2e0824d834b3b3bd98db0fecfffa35c6",
+      "contentChecksum": "3fa247ce39bf056eaea62d72cfdc91b0a375af73eb76f22d890a6c971105abaf"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-24-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_24",
+    "status": "approved",
+    "questionFingerprint": "22cf1c5c81b1ab2321f20b88b7962848777c698abc886f1c1784ebc138823b42",
+    "solutionFingerprint": "b3fa976f292cb27959cbe686c881b935e331a08236f87ba4129b9458d4149875",
+    "sourceFingerprint": "88de39ac6e7761aafbd469aae001eeb1aca8f8608acd8b576f86a10b3fd317b3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_24",
+      "rationale": "The supported answer is “Four aces”. The deck is restored before the draw. The earlier ace has not been removed from this deck.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "40491c30802d54a192e7fbae80bf0f5e25fe6e46a6375e291096ac029e26f1eb",
+      "contentChecksum": "7e03367913ff97322657621f74a595931607f5ec9fd44e461ad8b3c7a13ab4ed"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-25-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_25",
+    "status": "approved",
+    "questionFingerprint": "7d4d91dde15ee78e46334c49876b6805d340600fb951bd7b79942dbc58307b31",
+    "solutionFingerprint": "136220806986668ebb3533fb9fdb869f296cc795125ee7fbe130994ad9bab5d7",
+    "sourceFingerprint": "6930cd3217e8f66b8487f91218bdf497d1e963078b71b133bef8c0eda1379423",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_25",
+      "rationale": "The supported answer is “The average can still differ”. A finite sample can deviate from expectation. There is no forced balancing outcome.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "985f31a670fc7f6c7a231b5841736bb412e127e1e26a7d97b41fa3bae61113c5",
+      "contentChecksum": "b77b69b6c5ff8c856d268a7a042695cf887063285287193b88392d1cf245758a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-26-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_26",
+    "status": "approved",
+    "questionFingerprint": "8a44feb8ea8a79f2c153d1c79c0294ae22ccda2d584dd8c43123bcb103692eb9",
+    "solutionFingerprint": "3de8b447ba8a4cad67ff5e2cac2da914901f2b161f7e3f7ccc57221e59c76d6d",
+    "sourceFingerprint": "a9b0d5faa845d27bf1ae1e17c5204788e9db7ea651204a7bc11ef68f582811cd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_26",
+      "rationale": "The supported answer is “Two wins”. The expected count exceeds the observation by two. This alone does not identify the cause.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "14b6465d02cd3ca32fc3fc6a8cbb7dcb836b3a2fe80e6f796ab9b6d8c85a4dea",
+      "contentChecksum": "a1a184598e105f5d6db9010787152d19c884e28c68d921b72458ea6cfb99d8be"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-27-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_27",
+    "status": "approved",
+    "questionFingerprint": "9668cd26ab72018c4ec1e540ec24724fcc5881b781656081f5ec84f64fb4533b",
+    "solutionFingerprint": "00b24274aad33184e44cd5c52692931356ffbd69610c1d294bb8e6755350decd",
+    "sourceFingerprint": "3e3ea23047ac97e34839c07bb2038f7192b202de09968ed120f5e60908e004b1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_27",
+      "rationale": "The supported answer is “Zero chips”. The four results sum to zero. Dividing by four leaves zero.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8a4e2e2e7214a34d9216c627aea11529f8498427b0bf218af084d63dbbe121ca",
+      "contentChecksum": "566d6439400acb728c9a190e4b8b46c23b42c4579c8633bd3680fadfaa493845"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-28-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_28",
+    "status": "approved",
+    "questionFingerprint": "ef411bac9f66ee770b30849c83064c77de10b44fafdeaebc7ef1b669c87e0dee",
+    "solutionFingerprint": "19d49b3f45f8185f96f563449220dbdf7a5626a9602026e0d4a569aac4ed721e",
+    "sourceFingerprint": "4c6605b00143dbd5d2c5c73b9132f89642ab3b3f553e232856dbc5a63a6276ef",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_28",
+      "rationale": "The supported answer is “The result-based stopping rule”. The stopping rule affected the selected record. Readers need that context.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d4bfbfee701929ab56b1b4d5f73568f17d54f73df40112315d1be04fd9f0443f",
+      "contentChecksum": "2dc4f491cf88c4d5539f6a985b2b394a293722aa01e45a3a1ff9645be0f57b7a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-016-29-v1",
+    "gameId": "psy-016",
+    "questionId": "psych_psy-016_29",
+    "status": "approved",
+    "questionFingerprint": "d4c3431bdac15b43f47bd76e396227066200d3f999ab9708d04cd7716fbc4118",
+    "solutionFingerprint": "e13595607f607eada68b32fb41aae54d5de94b6fb3cab25b25dec916c3eebd1b",
+    "sourceFingerprint": "c3d8a8113c7f93f1609bd0540bf2c8fe47b9002233e8dde4f55151ea7513cbfd",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-016_29",
+      "rationale": "The supported answer is “Ten points”. Multiply forty by one quarter. The expected total is ten, not a promised score.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "62081faeaa97e62e921c479e964d5e8acc5168fbde1b007c1358fb471be5ad17",
+      "contentChecksum": "431ba403bae7e59298f00721bf5d71cac1ad00e9ca7f79e00c62f44e4b94a19e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-0-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_0",
+    "status": "approved",
+    "questionFingerprint": "4cb208cdc0e47993abb28c7319f25c28823b34ef7b5e4865ec03eb745be427ba",
+    "solutionFingerprint": "1ae6b909082cf955b18b2ddfe28abc4ae6a38b33b41cb68f18eea785857cb9d0",
+    "sourceFingerprint": "7431278b9126d23da3ac64e47aaa6b9048e3e9d07cb26c0de0c5d4a634b8a24e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_0",
+      "rationale": "The supported answer is “Finishing breakfast”. Breakfast is the chosen cue. A result is not required.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fb503231f2257529600febfdaed87823e349d7b7bcdf8f2a43d30d56a67abadb",
+      "contentChecksum": "96eeef93acb987b46cd113d9ae703048bd11cbe265a96294d39fefe968e05823"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-1-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_1",
+    "status": "approved",
+    "questionFingerprint": "fa23e3f622fbf6bf430bb582ce87632a0befefaa04375caaf653c2d40489c953",
+    "solutionFingerprint": "71c6f0c5480bacdf6ac922a3294771c89c999c6f27a035d96f3f20c94204daf9",
+    "sourceFingerprint": "a6bb67a12a52ce8aa43314aa57e3d9e9db14468f2b0e674d86fbbb5892a1eafc",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_1",
+      "rationale": "The supported answer is “Four reviews”. Divide twenty by five. Four complete reviews fit without a break.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3010586906847c40eaa2a3fb21edf0252e4d1d3c94f103006afd236356a588f8",
+      "contentChecksum": "144dc3e918eba2d4283c476977732e7ba0098f6f707d9d02e74f6a8c926193db"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-2-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_2",
+    "status": "approved",
+    "questionFingerprint": "cad1fdffb3be0175996e9a2246fa73ba521d8e606faf4215ce5b43a38679fe93",
+    "solutionFingerprint": "f7cff45c58d82550bae12deada298053e0760f6f5d95eb7c66c5293a4820c125",
+    "sourceFingerprint": "d1208fe4d5df0bdfecc77961b7672883357b1e1538bef57eb12d45ad3af00705",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_2",
+      "rationale": "The supported answer is “The unique hand number”. A unique hand number singles out the deal. Other details can repeat.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ab14f125f25d6f0568d8b850c1c00011c5506dfc04180ca183177ef8bdacb56a",
+      "contentChecksum": "0562438fbc8a19217ebb0cd52845368509ac85d1e920dab2dac66d3970b592d7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-3-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_3",
+    "status": "approved",
+    "questionFingerprint": "95e699e34c96d6c853b731d875ebac9f3cfe5441fbd274cd55ddb3cc4781d765",
+    "solutionFingerprint": "d2c7d8f8753cb1f0690c364d7158ee16ddc78a73e12ae3f8d8307040fa4d1ec5",
+    "sourceFingerprint": "36c0a2bb0586bb5d47e1ae8d6270022a5a85c03e5fe94197e0f49611bbc824cf",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_3",
+      "rationale": "The supported answer is “Write your remembered range”. Recording recall before opening the chart preserves an unaided attempt. Compare afterward.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fedcc9e5b33ae6bee213cabbb516bf926c9fa9b0ef36fbd6bf9b97b092227acb",
+      "contentChecksum": "5e6c42d53b02252b40852d376ff829583d44d8b0c852aa57e95264b418a16fe6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-4-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_4",
+    "status": "approved",
+    "questionFingerprint": "52ed2076e438e35c1bf74b372cea9d59b36c7444e6dfb1e919b44e9f4923f67f",
+    "solutionFingerprint": "a47f1f64cd7b8cb0f28b8360b5afcbf8b7be5c0d868565eaae5058c7fe441408",
+    "sourceFingerprint": "caa182ef39c6b785292771c85be2f5891896a1c701293be438971f3a755d8050",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_4",
+      "rationale": "The supported answer is “Seven hands”. Remove three from eight and add two. Seven remain.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "c7e6df43e735fe9ece36c73b8bce81f042d31503948cf0b80201991fd8d08ce6",
+      "contentChecksum": "6dbeb29c5639f58fd2336a3b5357ec6c47c68d844d8739ba97483a36c1703c0f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-5-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_5",
+    "status": "approved",
+    "questionFingerprint": "13a57943076c552581172cdf5a2bddf75d879e3345d87893be3be59a0b261b1e",
+    "solutionFingerprint": "5da042d501470779e98d3b75bd72adf9fd5281332d7e0284d247aa985166e28e",
+    "sourceFingerprint": "c9f045644a6e51558744ab9905e0967ec9b86ac9cc77cd1e2706269c62929cd9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_5",
+      "rationale": "The supported answer is “Reconstruct five flop pot sizes”. Five reconstructions can be counted. Broader ambitions need specific criteria.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1896bd8d36036e6546b4c5129a342e98807ed912c4dd3aacda446f63adb64317",
+      "contentChecksum": "76b3dbe831f4bdd01a340e53d3cdd7a2aae86ca69934d572902249bf0a67f7d5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-6-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_6",
+    "status": "approved",
+    "questionFingerprint": "14e85de420e546f4d13a1150cdfd9b761230009ec6c104b3aa6b7ef4c74dbfcb",
+    "solutionFingerprint": "8ce2becff1c80f867f72d450789984ebde18f4c9a06340037866d6175487ae97",
+    "sourceFingerprint": "f33060c3eb3aad220eab483d181cac89f51a6b91c34332b499e8fe9f1fc320ec",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_6",
+      "rationale": "The supported answer is “Give your reasoning before reading mine”. An independent first pass can reveal disagreements. Compare reasons once both are recorded.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3af07e5deb61c083d37a73cfc6c46461467a47123712d4efde7a756399d4d2dc",
+      "contentChecksum": "c689a5197e534be6914898d81e608a5c98aa47c57fa66f29dc1b2debd538e984"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-7-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_7",
+    "status": "approved",
+    "questionFingerprint": "c964f0748462447765b402518d3bfe8595e64cd2c472cbe8500c935a78a84b87",
+    "solutionFingerprint": "4d7a2def460557d3d678972a0b35b70d78f043a51928ad253e36cdcfd8f98501",
+    "sourceFingerprint": "0364ed6d71ffca41d81e5bf838c8f69804c49142beef419402a86f8b40406cd9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_7",
+      "rationale": "The supported answer is “Next Monday”. Seven days after Monday is Monday. A calendar reminder can mark the retest.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "7324542714da7e07bc3ead3604284be79dddc1337a6e03978f136745c90b470a",
+      "contentChecksum": "ca2a843ead361ff4c40725d01683b1f5e0d77943d02274e4eb12a89e2fc3bcb9"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-8-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_8",
+    "status": "approved",
+    "questionFingerprint": "2f1769090322c2f6397b51c73e73502b9e6ed574a14c155dc0889de42eea8547",
+    "solutionFingerprint": "e8e3bf6911b5a7bdcf4c5f3da54e456de16519280c9eca32d511f61125e3d590",
+    "sourceFingerprint": "e5005d8782bb15cf954fc0c86c4bd15d53b533a5f3878483489eba10cfb720d7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_8",
+      "rationale": "The supported answer is “Was my call amount correct”. The call amount can be checked against the log. The other notes do not name a decision to test.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bb7d535bbaf4fcaca1737361b2a323326c2aef61615c190ff9e8fd7fa610c816",
+      "contentChecksum": "5584010ebfd30ee4e87458d7dd5598953f4d1df151c5919630de0f54f90dbfc8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-9-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_9",
+    "status": "approved",
+    "questionFingerprint": "f0817d2d7009a9c852c5640255ff6ef1c5a4f7aa8702acb03ff6650736b327c8",
+    "solutionFingerprint": "b915179bdf6dd8cd4908e433c88e899692b7938488a4c4de258ed6f02aafee1f",
+    "sourceFingerprint": "e7555794bc45f2d23da7a74084805c3c759f5571048e6846259641b76d2fab8c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_9",
+      "rationale": "The supported answer is “The rake assumption”. The costs differ. Verify that the model fits before transferring the result.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d1ea72ea8fb974b2a2144f15851c6243d261e751fce6e2f7858168e5c5c156ff",
+      "contentChecksum": "eb7b87b5cac75901d8c4604c5fdf83fc448d067c2c5152a9c4f14440e0e4ad34"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-10-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_10",
+    "status": "approved",
+    "questionFingerprint": "d7c32f6c4cda2402b9885c79d636c3791b2fdc11f2b8d8aa9884225d0eef44af",
+    "solutionFingerprint": "2660dc66fe63bc3bd88293d55202a1cd9ebb2e121795118e4cd596063a35f41d",
+    "sourceFingerprint": "013ae605f6ca79a84bc2d797df5d2317c390d1533ac09ed644492dff7a33351c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_10",
+      "rationale": "The supported answer is “Seventy-five percent”. Nine divided by twelve is three quarters. That equals seventy-five percent.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "407e3ed67a6240d707a27b5adc91eaa7154b66ed2fbab27e64b88f7a79ee3c2a",
+      "contentChecksum": "5764b1c6d7b26326d67aec1950287fd53c4c1bf263e224d2fd594963e462aaee"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-11-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_11",
+    "status": "approved",
+    "questionFingerprint": "30427b96019b66dc7f00b1e3f960163f058a3841cb3c75f1190429c3114d823d",
+    "solutionFingerprint": "b0ec3c0a8f80d141cdee0519777f4c9550ab7d77332a9388112bee9c327cc06b",
+    "sourceFingerprint": "81bdc1744967f34d0e0f5c180663eda313e92313354b0fc848bb713daa35a34c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_11",
+      "rationale": "The supported answer is “Two reviews”. Reserve two minutes first. Eight minutes allow two reviews.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2c35a188fa6cf5d1d91797329fdd601e5702f5fe3d90654242fccfb1dad2a0fe",
+      "contentChecksum": "1d8b1ff85fb303feaa0c67067720b765931b6571ac67df2aaec4d75587838074"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-12-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_12",
+    "status": "approved",
+    "questionFingerprint": "0740a59b22d15dd80d88ffa46831f1849479aa9d9a273e08032c7a1c88197a1a",
+    "solutionFingerprint": "feaf6085f4eb98090eb4f10193043ef0bf59a1b79c77d76a5c0794f922eb49e5",
+    "sourceFingerprint": "a78d34811e02e78482889a6a69f4e04252c3f7a04917017982028776e2dcdf0c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_12",
+      "rationale": "The supported answer is “The original hand history”. The original record can supply the missing starting values. Do not substitute unrelated averages.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2943610d416b7b3ab45cfa521ca67edaa0fe38f73be960abf6974bb301f89056",
+      "contentChecksum": "78e6ea371ee43d470f08afdedb799b6de58fe188c17dcf1f380b185da122264e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-13-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_13",
+    "status": "approved",
+    "questionFingerprint": "5aad3a16d4b0c69c1119b86e78d1bbd72d9b4bb77f2878084d17888b175da0e8",
+    "solutionFingerprint": "9e8bf62f544085ccc6fb90c3c488bffa2bd902a7a80d342c04e04a3e94f08cd3",
+    "sourceFingerprint": "50adda87ee9d627209151945f9f25121a966387738b9aec182e40f03e693e333",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_13",
+      "rationale": "The supported answer is “Review the two errors”. The plan gives unresolved errors priority. A new set would bypass them.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "54a52244036796daefd6e6aafb0a23062dc8ec7fe55a1a2ca554a8bb4a8b285b",
+      "contentChecksum": "42f6f9caa2505ac7eca6f9b9f03fdafe34412f82f249d24ecdcbb2516e33ce76"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-14-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_14",
+    "status": "approved",
+    "questionFingerprint": "5c7d0de2f8808c1ca912e814eed43b94d1d54a3549041b741c4e4cce9e864d57",
+    "solutionFingerprint": "9df5537487d7312f6fc8181969c94698f13e1536cd5299e0eed03c5d244ad771",
+    "sourceFingerprint": "4ac5df2bbeb16f649f98ab34690016f449f075c2fc8c5c84f50df88836b86ee9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_14",
+      "rationale": "The supported answer is “First attempts and assisted retries”. Answer exposure changes the task. Report unaided attempts separately.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "1cb2487c5d10ccb914674c7e1f60c98ac1999024daee3e10fc62185b87e60ea0",
+      "contentChecksum": "5133ae12e21142c610fd0394005ac37fb7f867cc621f9511fcd34a17d7e03a32"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-15-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_15",
+    "status": "approved",
+    "questionFingerprint": "ba6897e0fbfb661c121c95290b6cb7edc3c41efc83d88fcc74b96558f063986e",
+    "solutionFingerprint": "5d6947d1e70c1dabdf7213faf27839c6478c12b49f159b5d65d12e920b5029b8",
+    "sourceFingerprint": "815a7d367117a04f4f44883e378ca95693647d2b55257aa07ac997e54b1b6be0",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_15",
+      "rationale": "The supported answer is “Names and identifying handles”. Remove identifying information. Preserve the details needed for analysis.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e4471013adfd916b4fda54ad7e4f8cdf67d941af801bb887a9234c4f69c59dd0",
+      "contentChecksum": "632cfcdf7a5593442d6e327516380066c4d0ba2765e90c9f191e91671f92b8df"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-16-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_16",
+    "status": "approved",
+    "questionFingerprint": "d4654a6395fc66c17fe779d3a97149d1a656bd7096a7939c380f084dadd23d0c",
+    "solutionFingerprint": "a58f983bdd6bdc450235d08f24a0408cd9e9d17bb06da2cf6e893389782eb73e",
+    "sourceFingerprint": "c2f3c76482ee4514ecadf90d2f6005af812fd9864f0fbddd9fe84797d0f2a0b9",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_16",
+      "rationale": "The supported answer is “Count once and link both notes”. The target decision is the same. Keep helpful comments without duplicating the event.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "5e2ffe7732df72de080c7fe6e4d03c28b63f65d7fb71fe13e116ed399a9a55e5",
+      "contentChecksum": "5c50b07bd230893de2cdf9e4c230ac089d1c4ca9cf8c489b0bffb7785c88d74a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-17-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_17",
+    "status": "approved",
+    "questionFingerprint": "206fad09307384db29b76d453963bdb737b6498007ad60128ea7f950403db17c",
+    "solutionFingerprint": "33af7de1f14cb99800bb6a22dd1fd974654fbd9da958c46ddb57a024867b7d2c",
+    "sourceFingerprint": "73089174e89a690215d0198c951368fb977175b6b5ac8cacbd2d6be7bbd6e202",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_17",
+      "rationale": "The supported answer is “Quarter past seven”. Add fifteen minutes to seven. That ends the block at quarter past.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d890196c04bcbb6881cfaf35bcef8a02c53afef1053a8adad01dbac50fcf9c41",
+      "contentChecksum": "3aecc194440a75970483a1164364964661d66ad130912c3aa9de4184bce14baf"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-18-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_18",
+    "status": "approved",
+    "questionFingerprint": "9a918109379da687d970a8d2e6b3adffa187b2f3fd4888a9cd2a2313fd3cf835",
+    "solutionFingerprint": "83d4849d98256e9e0f24956582ae50dcd0e25286aa0409dcf31880ae5ebb0f84",
+    "sourceFingerprint": "d108d16f35d0aab11a9dc2ec0d4038fc0707a211293e31aa47c17c0951c67271",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_18",
+      "rationale": "The supported answer is “Solve an unseen matching example”. A new example requires use of the idea. Watching again measures exposure.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "a698f9345117ca351cc2aa51f97f19b40002e4870441b1cff3cdfff294a04143",
+      "contentChecksum": "f94f43bad3acbd2a10b559194e4ca95a57877dc9fba89188c2eb17d996e34909"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-19-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_19",
+    "status": "approved",
+    "questionFingerprint": "53897dfa6ffedd42ff9dfbeef70f2ccb6deda18a6a0251bcbb174d1c900efa89",
+    "solutionFingerprint": "a2a4b4f9a995226e964d9502b678bb8d631289b036a2521df5bcbc7829a1edf2",
+    "sourceFingerprint": "4d79c00753c2fdf66716413b0e5df47cfe05a4f300db6083152b96024c2cceca",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_19",
+      "rationale": "The supported answer is “The formula and intermediate values”. Showing intermediate values locates the first disagreement. A final number alone can hide the error.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0496c9112274672301e8af3d56b6c38c8125cd93fe0063ff9df8651c36b6c777",
+      "contentChecksum": "54261c844d4cdfb92c7cdfd3461a0286c857a73a852f81dd19d01f0649391ee4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-20-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_20",
+    "status": "approved",
+    "questionFingerprint": "1c32e9e3da64588948607def3c22979b47ef0e74a4cc2c528c816d683d5e747b",
+    "solutionFingerprint": "e968bce62b853095972ccaa480614957b9bfcadbad39c84ed82b7dc8a164eac0",
+    "sourceFingerprint": "ef7de981922a033e938bc70b06394c37dd1ebf679fcdbab365aacdd784d09894",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_20",
+      "rationale": "The supported answer is “Ungraded, tracked separately”. Without an answer key the response cannot be verified. Count it separately from graded work.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "958aad764a9317718c190466d2b6167da5732ebf7bc3e5ff509e690dbba445d3",
+      "contentChecksum": "183512c1880cb85a3585f34afd9f03f4a9f58e2c3810d2f61bd3adaef6e5ed50"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-21-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_21",
+    "status": "approved",
+    "questionFingerprint": "34fff97cbb64f6dbada74d438ac114c9c71b2d8ab4f4bfb7b1100ff6af82aac2",
+    "solutionFingerprint": "557b73cfd238588f1700fc5f57fd8df218bb85a4429a56b931921d2fc55e820d",
+    "sourceFingerprint": "a26e60516454f7a7606a323606634687a9a214a94ed2cc8f7982e1064d263f41",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_21",
+      "rationale": "The supported answer is “The three ending on the turn”. A turn ending provides no river decision. The other examples reach the target street.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d91702f9219ba0b0bb5add855f99a652e27800090012f79519bd6391d17f2d23",
+      "contentChecksum": "bda59330a459ad7ee358dd22497931f613fadb7997fa39cf863a634e22e3ec7a"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-22-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_22",
+    "status": "approved",
+    "questionFingerprint": "033a1f8dc1145ceb1536a5fd10954ed81721fe5c74efc9e7772b67d7396d308f",
+    "solutionFingerprint": "32ec3d1c868f9322c856367a97896683d4da74a4a7e4a0a86c00b93f6592fa1f",
+    "sourceFingerprint": "be4f807d7532a64b89d1097ba1ab8c6ee8079dba7fb7f5dbd977a6bf08954b4a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_22",
+      "rationale": "The supported answer is “Missed session”. A missed block did not occur. A later review belongs on its own date.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bd78508765f652354b1bfb1d2e1726f5245aae2e9521f22d1a724afe7f26b9a4",
+      "contentChecksum": "f73c8547300cebf787842c77478add81e704ca0e578b9fb269535b902a7db043"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-23-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_23",
+    "status": "approved",
+    "questionFingerprint": "8c9f249709d47a181a9889494ba129d83e648995b1dadf5791c93aec10160991",
+    "solutionFingerprint": "95cc1f56550b8063f7ed362aca7b49bdaefc26bc871bb5879cfda8fefbdb7628",
+    "sourceFingerprint": "a0f9975f2843e3bd0c589f88ebe0a5462185e1826e0365d8ba465b7024a6cc1c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_23",
+      "rationale": "The supported answer is “Decide, explain, then reveal”. A decision and reason can be recorded before the reveal. That keeps later information out.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4164366a6b689b95277e6148c390aa14b796ee9c919c89e4b784aa2d1c795363",
+      "contentChecksum": "e2a96b8ebab302e1c98563c47084b3689dbab7172a28ea9f519f1c4b6cb0a660"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-24-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_24",
+    "status": "approved",
+    "questionFingerprint": "e70ed708b4d923c482d095794a7affda715d7602cce255b4fc7297d5c3d7f55e",
+    "solutionFingerprint": "2aad7b53e79d198a82360d994e4e05bf15ba9dd0993295eef3306a6f32a722b5",
+    "sourceFingerprint": "370e71c7650bbdbb79d15f8fdf4a6ab592afca1d50f543531aea114ee75c0cb5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_24",
+      "rationale": "The supported answer is “Number of seats”. Table size affects the setup. Cosmetic differences do not resolve the mismatch.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b7fbacb968ceb5b42a20c1cf5e50fe785d01406c1cf4b4845d9f180de4a0f835",
+      "contentChecksum": "ec843e713eb6a3622ae575a7d0987410f8d8572385a74785dc387e6e1c847e04"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-25-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_25",
+    "status": "approved",
+    "questionFingerprint": "162b22f5390a679e42f5213bc3a178e9389a842555057d12b377512e3dbb3bfb",
+    "solutionFingerprint": "0242677888a3f675553cf2cdc45c554afcdf62586f723ec1596887516eca0d9b",
+    "sourceFingerprint": "3dd76dd67ebd7cab2289f1b126c526dd1f281633436233abbcf0d599b4f17894",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_25",
+      "rationale": "The supported answer is “Fifteen minutes”. The total is forty-five minutes. Divide by three sessions.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4d381e02d62fc06c1ac0d431ceeee75cf9ff16d2d065e32cee75edeca2a02b5b",
+      "contentChecksum": "0ec73433caa8a67fceb04a425aa8022af3340122852cf741f85aeea23353d71b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-26-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_26",
+    "status": "approved",
+    "questionFingerprint": "2f60fc23267dfc399ce13bc682f9625d4929f044cacf8a3ef4a38fbbf6ba60bf",
+    "solutionFingerprint": "62c3b35f95965b467fbb848b9b0bba692b8ab7663c251813b463956c2414aa49",
+    "sourceFingerprint": "08e71f595a1a69be1828865c214015de691cc9efae0131f00f0c2dabffb23440",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_26",
+      "rationale": "The supported answer is “A correct unassisted recount today”. A fresh recount tests recall and method. Copying does not test independent performance.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "84a18bc65b98ecb629c79ebfabade768a90ee11426c2739788fa6a7539285d75",
+      "contentChecksum": "2a56c2a505cb5715edc12569a3f357613f87c42c19d129909cb50f518ef39af5"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-27-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_27",
+    "status": "approved",
+    "questionFingerprint": "dfa08c951cc7accf114b224c9231e660b6e338bee68d3a8de71c0c197dea58d7",
+    "solutionFingerprint": "1f3529ff90cc8c9cf37d242c6e057d1eca54c5f1b07d21bee7079ef747783cbd",
+    "sourceFingerprint": "df4596b4dbf641f28ccab735f37609a9c851813e051796c6efabacef2d14ff86",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_27",
+      "rationale": "The supported answer is “Mark the amount unresolved”. An unresolved label distinguishes uncertainty from a confirmed fact. Revisit if reliable evidence appears.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "cecad863dceee1454142d6cc0234b01fe28a5c143b19580e8637617072652366",
+      "contentChecksum": "cd38726fb85603697d58b7e4487037dec0a7fdac985f325de5d50160a415a83f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-28-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_28",
+    "status": "approved",
+    "questionFingerprint": "50e222f74bfc65b0087a036293cff00842a842b5a70fdeacd860a557c01e3466",
+    "solutionFingerprint": "1ed2c992d7d56fb79aa7a77f87c74a91df97138f83d03285dd73de491fdb26c1",
+    "sourceFingerprint": "65a4ea33a019bec34e4da961c7ff15f9ac2be6e907b96eb20febc3613edc32d7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_28",
+      "rationale": "The supported answer is “A count by error category”. Category counts reveal which error occurs most often. Profit totals do not classify errors.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9a76ed861086e1019e4e1cddefa95e59b17d276b3127da3ef1e6ecd6a28e66c1",
+      "contentChecksum": "cdb4d37a38bcb28b47b4a7a6f8c95f135963b698c8cee5f7a9b18185224934fa"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-017-29-v1",
+    "gameId": "psy-017",
+    "questionId": "psych_psy-017_29",
+    "status": "approved",
+    "questionFingerprint": "864e0191912f0d23028588dd28d5fc93dcdf2de0ff39291769517ba44a6ca038",
+    "solutionFingerprint": "32e9e86dd78e3c154beaea8d74d8e4b1aeb05ea09baf9afe106019d5fd0340c5",
+    "sourceFingerprint": "a6b2f13aea3749d6eb7390a2decae3a3b3425e2a55388d25cb463a017389c0a3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-017_29",
+      "rationale": "The supported answer is “Recount hand 42 unaided”. A specific hand and task make the plan executable. A general wish lacks a next action.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "9faa1edc5d757c492ce0aef66d8b2165d66996d6e71ea1a9dcd660b64f1fedd6",
+      "contentChecksum": "5dc187f35fa995e41615b755d0b2fff81d9292144e6d28d8b2b5ff07f184ad03"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-0-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_0",
+    "status": "approved",
+    "questionFingerprint": "7154bcebf102a5efcedf198850119d4ecb19c63d7d59e3583923432b02920eaf",
+    "solutionFingerprint": "4f328f1e7add618c125adf3b4f6dec5efeaec2777053c2ee451817a372d35b2e",
+    "sourceFingerprint": "432f336f84f596b8143fcae6817b8cb7c01444a02c3fe13ad5773a86fcc7257f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_0",
+      "rationale": "The supported answer is “Neither earlier bluff”. They arrived after both reveals. Earlier spectators had different information.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "aa3ed29c0d3dc2ae5808d851249818bfada10f11417063cfbaaa88712f830a50",
+      "contentChecksum": "89ebe3d9a23e6a2c6fc8bc4027430cfd3548d095e1bb6b3d3e23c3a7ac10eee4"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-1-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_1",
+    "status": "approved",
+    "questionFingerprint": "ce5ba18d91ee4299d59ae8a816fe0798078b435daddcc4912a0691f98c289733",
+    "solutionFingerprint": "d287f6250e2f83dfa5421bdcc0269e62ab48f8eb457d9637d4edf5abd1e3a1a2",
+    "sourceFingerprint": "1c957e31368f8057259f4f690583868efec90828852e4935c1a9d106f3c693d7",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_1",
+      "rationale": "The supported answer is “Two folds”. Only the last two occurred while they were present. Do not assign them the earlier sample.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "e7487e26e7b508625027955a0ab5eaaa4ac2090d4f0d509b8743564bc485b63a",
+      "contentChecksum": "65b5fc6665c7166ee55063ddef4ef85b80d6c6d108608495b20bca371875d1a7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-2-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_2",
+    "status": "approved",
+    "questionFingerprint": "ec6c1bd9d5d3ec439fd34c11ed731cf884f69b3904c74dc6f89fa8bc63eabdc0",
+    "solutionFingerprint": "77737c99f2875095c61ea7e929a260e9bb85d0ef214906c37daac92bfa4e8b80",
+    "sourceFingerprint": "a14f8874e8a6a6b62769ee060e8d57594e54a814bd55571bd418fd20f6aea243",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_2",
+      "rationale": "The supported answer is “You received the pot”. The award is public. The hidden cards are not established by winning.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "d386b17288b1c5032ac30ce29c3b6733761ac96ca61842a93bf2effbeaa190a5",
+      "contentChecksum": "971c6f01c621a83689f0c36a057ae5a209cf6ce3dd9fe8a6b35835cb1c6825b3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-3-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_3",
+    "status": "approved",
+    "questionFingerprint": "71a8f39e923377721d633f1f4186e60d26e3f657950a3d0ed2ee0a371dd2f920",
+    "solutionFingerprint": "8204fe540872cab6838824c56e6a21fc8c7c6961afeb90145c262117a6eb5734",
+    "sourceFingerprint": "e4fad6009c18637bb4861563567549f84986d64d1d811bf6a3ddd2a8ae32400d",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_3",
+      "rationale": "The supported answer is “Their stated impression”. A comment records what they said. Their longer-term behavior remains unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4a73967091e4275dd3d5d832ae1e86acd1622e0dec4af0fda854f19e714535fc",
+      "contentChecksum": "318c841a1d2fb191db55c258af98d9ee3945c489f712482e43f2ac675e176913"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-4-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_4",
+    "status": "approved",
+    "questionFingerprint": "0593bea1f11312d8063721e1aab57d22ec7f285c393b54396a1a5b121e8b68ed",
+    "solutionFingerprint": "4eae3765015ee0ab34aba9f59268a4b2afa2c8e03bde1d6708e1fce0724ba376",
+    "sourceFingerprint": "6b342db1ad7462c7ab96dbfffaf21bc0a90fdc823642ed1709d03f1927005f2a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_4",
+      "rationale": "The supported answer is “Thirty percent”. Six divided by twenty is thirty percent. This is a sample proportion.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "467eda9ad5d20fd79e020421608e8360b0e4afbcc322d7cd2981b3b3b01d9d3b",
+      "contentChecksum": "518fb4b3bb5c36e9a992231036cc76e07772e5a316244f0f92742c41001a4e60"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-5-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_5",
+    "status": "approved",
+    "questionFingerprint": "8f180cfdb65ed2bdcc7415d5d0eb4cb02cac2d16d50144b28cec9d734f881a34",
+    "solutionFingerprint": "6a8f69bfa36109fdf4ab60d46be07e8864e927fd179609b19211fe23333fc3ec",
+    "sourceFingerprint": "00491166738b8f3f04d4cb9a2ae0edea0de5c90f72046f945b6f607e0c41a3f2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_5",
+      "rationale": "The supported answer is “They observed different hands”. Different samples can support different impressions. Neither observer saw the full session.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bd6a762459f4099ea8851de9db8fd35e97b5e4d0879558334d5e4e15e20dc827",
+      "contentChecksum": "bc04624db4f32b84c19d3a5182fe83bdc0ce827d42b6e0a0d9a8eac5e6183c08"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-6-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_6",
+    "status": "approved",
+    "questionFingerprint": "a50e83cb9442d0facfe8fc7fa105bba2257771a60d04fd0951cc95aa2ac9af8d",
+    "solutionFingerprint": "a1303a978216db59006abf20eea32afa0973882317628bbc36d4c0d1079ebb09",
+    "sourceFingerprint": "f0cbdac80f24943184218ff34942a2d77bdccbf7407fbb2d6ab6440e766cfcf2",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_6",
+      "rationale": "The supported answer is “Whether the bluff caused it”. The order is known. One sequence does not identify the reason for calling.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "12172e3c13286bc66d99103bdfcaad8e67fc5f6533acbdc746f1310c4499ed81",
+      "contentChecksum": "cbd9312b215b40782c08107b67d8d7e307c19a97327295e08ee01699f77806a1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-7-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_7",
+    "status": "approved",
+    "questionFingerprint": "0e614a1608d6b40cfc0cff4e600c08707a517727adf4510a1f6046267f9f5b52",
+    "solutionFingerprint": "e9df4df6a49307233a1e84c78b12a017d64fc2e986f69ca4607b7034f1ec605c",
+    "sourceFingerprint": "33d6f1b7aab761dfd3e4fb1d9cef9403adec6bfd10bcc08a2aa8eeae78cf6006",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_7",
+      "rationale": "The supported answer is “Your public bet sizes”. Bet sizes are public actions. Hidden information is unavailable in that replay.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6f725ee8618edc1de7c53c30783ca72cf980577b22fd5bb302fba33ece76c39f",
+      "contentChecksum": "8542e62244cea9b31482d86ecd9afefaa1bce16af6e436185f5200998912140b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-8-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_8",
+    "status": "approved",
+    "questionFingerprint": "f9f9765bece2dc45879088ca2d4b1721fa25c22d8d0f993872b077454f772e47",
+    "solutionFingerprint": "fd80acd6ae76a816f49e56215e8f2b7b445d02596911627177abab5d01f7e4a3",
+    "sourceFingerprint": "6aa7d0a93f3d6a8b95e1672a068984afe7dede66a3ed2feac45a454ddb05c208",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_8",
+      "rationale": "The supported answer is “A hypothesis about perception”. The belief describes a possible impression. It needs evidence before being treated as shared.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "2c60de8b31267bfaa76427cb3c1b790f1633686a9978fe70b09422d1affd8bfa",
+      "contentChecksum": "a68747fce200c3d9373580d54d1a8596223ec40b34b0e24c43fe5b26fa74eaad"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-9-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_9",
+    "status": "approved",
+    "questionFingerprint": "6c3729cac3ceb0c32f6525780f294a6b156673efc28902f2dc55daf03ff3c719",
+    "solutionFingerprint": "4addc03eb7ad6859cb4ecea044eb648d22ecbbbc452daa7533b343f2de99cc61",
+    "sourceFingerprint": "7fd5df9af87a21cabb0b050a4c1790697c4a766d8571f240aba525d105301261",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_9",
+      "rationale": "The supported answer is “That your old image carried over”. The new group lacked access to the earlier sample. Prior impressions may not transfer.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "18342df657de83a08d12821478e9a5af02cd656703317a6e9eee3a38d3a10a5d",
+      "contentChecksum": "905c941fdeb3b89d9060d89630fb8024ecb59b1395781daead189a7a03625719"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-10-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_10",
+    "status": "approved",
+    "questionFingerprint": "3c562c6bddd1dbc6ad864877c4fdbdce6a437b1a9dcd4171a946e78b3a59b126",
+    "solutionFingerprint": "b745594eef95c039cfb89e9431c458bf2eef58f96b7c486f460bbc02c5537624",
+    "sourceFingerprint": "e94a07ea23b7962038230866e226c3db105336e7e8b9c56103c476302ecd704a",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_10",
+      "rationale": "The supported answer is “One hand”. The private message reached a different audience. Only the first hand was public.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3127cb46817e2efed188ce791d755ef89e5343c41f2265d29b4bae8fb32da6cb",
+      "contentChecksum": "a7659bd39648999ba9d2805d1ad6d8af23363a76f6001681f8b6c2a9a1033eec"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-11-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_11",
+    "status": "approved",
+    "questionFingerprint": "54dbabb4c96373822d823d38c2dcbd1676eedcd4f398396eb5bd7a96f93c1b2f",
+    "solutionFingerprint": "29a94ade6aba8d145f8215e95c7dbd311d653d4ce4e9d0af466a928670a2d78b",
+    "sourceFingerprint": "2d52319f001c897d6b8cb8569a51ce72bc2e12587a706e31fcd4b34f3d8178be",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_11",
+      "rationale": "The supported answer is “The bluff they mentioned”. They specifically mentioned the bluff. You cannot infer memory of hidden cards.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "26c0d44bfa76ffeb9bc622516d3971fd15ecc8786fc3d29f47f7df0907de3291",
+      "contentChecksum": "53e00fb14f02edec168575c1504f4bec66db632bde73217e115d74d2afc2631b"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-12-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_12",
+    "status": "approved",
+    "questionFingerprint": "b62a75bcebae364af579e6d86413edf44e05ef3ce881fe8bf6621002e463880a",
+    "solutionFingerprint": "59805dd2451fdff70020099d2b25826582ac8241a12223d3cc2e86f7750559fa",
+    "sourceFingerprint": "eb39434de5b83c726d0195801098a82eac22d2d53333ec3ee53403ed8a7c3c12",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_12",
+      "rationale": "The supported answer is “Forty percent”. Use your four raises in the ten opportunities Pat observed. The later hands belong outside that window.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "ca57f66e46409c0d0eb496b190809483c2ef2b550f25f9e166fe37906ff891a4",
+      "contentChecksum": "38e658f239997c8743ca774d49401109abcb5659cb926009bc3dc77cb0231d90"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-13-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_13",
+    "status": "approved",
+    "questionFingerprint": "417b23356767470a43217621012932b25d3783c3a95c6408fedf991dd18ee013",
+    "solutionFingerprint": "89f4ff1fa80b8c853e0764fb3bfba4dd4a465756708cfa2d604e62c3834a9c67",
+    "sourceFingerprint": "334031ff70b3022a7bc6ec28e653792ba21e72dc015a683298b69ab88e140e53",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_13",
+      "rationale": "The supported answer is “The exact folded cards”. Folding is public. The card identities remained hidden.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "18d69988e8df96c4d02f91ea12a403e7f0402ea833127ad4788ddcc00d38c45d",
+      "contentChecksum": "6d3c7be5feba587e4898a7cbc239a8a27b9bb47be428951695864cb2785044e7"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-14-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_14",
+    "status": "approved",
+    "questionFingerprint": "934a20d48c87eb9bf66517459af128446704d970b3dd8c11ea97015802103c6f",
+    "solutionFingerprint": "02c75dd28f65f63338e41ca488bc6ab89ae58370d9446fd4df956a08a93ea930",
+    "sourceFingerprint": "374be3e62dc86b038eb2d91108a64233c525f2e31eaba5f6b8f6f6a275a6bf1f",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_14",
+      "rationale": "The supported answer is “Analyze a saved public replay”. A replay lets you examine visible actions. It requires no additional wager.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "01e0a763bd3b567ff39c512010b6c0149fe41086a2f9d4212dad9f6b812cf01e",
+      "contentChecksum": "0ace4abf0c2a85ccaafb3842755877e1fddbe3a9f2f2beb866eb5867719c27b8"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-15-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_15",
+    "status": "approved",
+    "questionFingerprint": "e6674950c2b5e03dedc3e99385d4f4b73edc4da980dab296650d207affb9c541",
+    "solutionFingerprint": "5d0059c2f482f1970c1b59fc308f1451250ecd31dabdaccf859d13ad2e3c1dae",
+    "sourceFingerprint": "2ccb1bdb757ebe7f1afadde94da093c1c12076d28517456330f0fc191dc68984",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_15",
+      "rationale": "The supported answer is “Matched call rates before and after”. Use comparable river bets in both periods. A difference alone cannot prove the reveal caused it.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "3c72cf6ef6913a11dd433dd5a831657637369c327bded9613182fd62c4ec6811",
+      "contentChecksum": "a872e42a555ceeda03c7ebee253c593e7669b07573075bd3f5b2a380e5981e32"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-16-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_16",
+    "status": "approved",
+    "questionFingerprint": "55cc12db6eb27c59f2a84576f4f0173439e2428693c2ebcc8e16cbae1523235e",
+    "solutionFingerprint": "d24feba0ab3c53fd6152d83c784cee0302a4e7e574c669c4dbef01d363cec751",
+    "sourceFingerprint": "dcc86ddc28a7b982a8c7b873ec735a4584cd2a56a765dc47fe270f2cd662dc9e",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_16",
+      "rationale": "The supported answer is “Up twenty percentage points”. Two of five is forty percent. Three of five is sixty percent.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "b56375f96b11973538cb6916c9f8eaaebdad1c1dc82ef610fc4f7e3767397404",
+      "contentChecksum": "7f217a51aefa3a8d833117d662b4d7e5c90ed390bcbaed3afc4b9fa63a18853f"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-17-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_17",
+    "status": "approved",
+    "questionFingerprint": "714bec5618e64f0dff8e937f92e7e199300a727809c003dc56838a752140d3a2",
+    "solutionFingerprint": "e43cad5d2bd9d9c7c93f4fb08df0051267092777a925875a89632d0b0adf2eee",
+    "sourceFingerprint": "e093d315ae7ac51f36762d84d8ee14af6e20f00a93aa8ed85a1321731f3359f1",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_17",
+      "rationale": "The supported answer is “They defended frequently”. Frequent defense conflicts with the expectation of frequent folds. Their reason is still unknown.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "353541fceb60b6ec368e366f2632a12c6d569b3ee99c227163f64cfd622b7207",
+      "contentChecksum": "08db3a15f915f49cb6fc112ccdccb04a946b4db318d31330e06614bb2d05c500"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-18-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_18",
+    "status": "approved",
+    "questionFingerprint": "01edaacd181974dee5ee6ff6e3d56448f9c4464db9f607442ca12935d4d38e14",
+    "solutionFingerprint": "522e51d54cf89d766ce83940df3decbd968d51abcbd2a459216708de3cc804b3",
+    "sourceFingerprint": "9b6498625385aa9f8f426ba4836bddd1e994cb2d1b898f9e2ad9c19545e775fb",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_18",
+      "rationale": "The supported answer is “One card”. Only the displayed card became public. The other card remains uncertain.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "57b05a9a2fef5a1ae88889b5fb81abc737377e66107110ae13b33b58ef9b8ad5",
+      "contentChecksum": "f737134a053b2738d2e96dff64cba71a48e41895112c18f37581a5623cb562b1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-19-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_19",
+    "status": "approved",
+    "questionFingerprint": "c108af517220397eeccf21714cc60fe5683bbfb4b06401f9a09fa14fc046d393",
+    "solutionFingerprint": "42bcda8026b01bc362bd66da25dd35955b06c70c1dbe231233a8dcec48fe1fe4",
+    "sourceFingerprint": "3f013e1a50e4025c180a9bb92585229c45d5eac6bd5613e03081a0fe3aff07d5",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_19",
+      "rationale": "The supported answer is “Zero voluntary entries”. The blind was compulsory. The player added nothing voluntarily.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "21632481f4c0ff291f157e359b502921c1a10ec9e0c926d503be5a98f5152aeb",
+      "contentChecksum": "496d51be5fc9905d79e35664faf0e5b51ed0412b530350ee570a61f3603ff8c3"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-20-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_20",
+    "status": "approved",
+    "questionFingerprint": "e2966ef1b5c5e0827ea92759e85f0c607290d974567f4d66b25b484ed91fec63",
+    "solutionFingerprint": "79ca0eae14d7d44c452293c94207fc2c436205742371b3576f3859da47ee4597",
+    "sourceFingerprint": "711cb99970b881f2bd55beb173a757a9eab8ae72981cc3aba8c1dc4c8a30820c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_20",
+      "rationale": "The supported answer is “The fourth hand's cards”. A streak describes earlier actions. It cannot identify the next holding.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "831f6dec30b93e503dd70cc1d8d78c358db23b894d7f1c026f14d95f9b807a71",
+      "contentChecksum": "b17cfe068b9f8f764efa4be9c9da9813465a62ef05c86699e601041fe3d9ea12"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-21-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_21",
+    "status": "approved",
+    "questionFingerprint": "a4c2b4efdc2f2b1bfb27d4d34c9ddc45f2927c6e807d21f05ddc19ca2c5e5664",
+    "solutionFingerprint": "e43947472d2aa0db4ff4a4ef32ccf9c17a38d48c70449c56b07f0831997d2eab",
+    "sourceFingerprint": "4ed2f604cf39255f95592346dbfc121a0ccf8e1c77638307b9b8c95f507880e6",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_21",
+      "rationale": "The supported answer is “Your estimate and logged action rate”. Self-assessment and measured actions supply two distinct views. Use a common period.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "8ba89dddaabe193617d2a6f2d3536977184dddbb9b3a0a07fce06086c4c5dfd9",
+      "contentChecksum": "8fa641b810e6b66a5798eaee15e1c890ae3dedf0fa46f3458c2eaf8541e370f1"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-22-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_22",
+    "status": "approved",
+    "questionFingerprint": "5d1e06291b07c347937a9e068e25b589490e2eb6e78da0d86f62943110ab6be5",
+    "solutionFingerprint": "dcd9f12a0c93b4f9401c50dbc34394387b4e06025f0667312f92eee92913057a",
+    "sourceFingerprint": "25404e814cfdca7c8972c87460f719ba9651b0305033094f3ea6817c9e522e75",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_22",
+      "rationale": "The supported answer is “The sample excluded other lines”. The editing selected bluffs. It cannot establish their share of all hands.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "4b5147de902f5736f4ebe8e75ba2a5c1f2ffbf57e3434056fde1719acbea66f3",
+      "contentChecksum": "6c8b5651fbd615b6b95422089ee388b661a62aac9a8cd5cb51f79e6ead777430"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-23-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_23",
+    "status": "approved",
+    "questionFingerprint": "688328c5ca6925d5031a76220cc06f24cd862b660a6d446767807851ad9085cf",
+    "solutionFingerprint": "70da216a03dfb5cd508ab8efd62051bbf606b7b3594d9dc84b20f03523c6a767",
+    "sourceFingerprint": "318a9935ccaa3bd074dfe574362f87bac7cf61e6c83535f426a8314f0d3f1c88",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_23",
+      "rationale": "The supported answer is “They folded three times”. The action count is visible. The motives remain hypotheses.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "68ecf4c345cf90734c7ed18b7ff5294abe1ec2914173de99574312546e5b1689",
+      "contentChecksum": "01c1f1c8e924e3d7415a9d7f0a95099817f1dad60aa7c2bbf3461c8ddc6f5947"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-24-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_24",
+    "status": "approved",
+    "questionFingerprint": "ddc0b19eb1218ce906a34072c33ac93e57921633fecd2eb6c4a64a467dc16848",
+    "solutionFingerprint": "6554880b9a276c20f0ad91022f8b4d9d4d2b325d6e559b2b7bb46a980a30d8e8",
+    "sourceFingerprint": "61cd8c57b6dbc4ed8fabb81a4217169a3672bd04550f842fd5d92abf9c9e0cf3",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_24",
+      "rationale": "The supported answer is “Restrict the log to their attendance”. Attendance defines the available observations. Earlier actions were outside that window.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "fa244987076bdb1c8749a8e6069fba6ffde6a90becbdba963fb017d8ae7df9d2",
+      "contentChecksum": "aa4255af7c8ab56d78ad5dfbbc10ec6a8d9df75e3c5a9da3d1895696c13902c6"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-25-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_25",
+    "status": "approved",
+    "questionFingerprint": "4cb40fea25e46aa9113957f861896aadb8615b0d5e8411ce5b979a2ded35f88b",
+    "solutionFingerprint": "d5d64192030fd70bf9076b0fa69ed2e788aa1aab1f6d5c2e77d0d9ddcded7f89",
+    "sourceFingerprint": "6adb83720709ff30d1680c5fb2972552bbc870e6312aa9c9959a07ad135a8d58",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_25",
+      "rationale": "The supported answer is “One quarter”. Two out of eight is one quarter. Hidden hands are outside this calculation.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "6c4b248c53bed7a11036a2af774b044a130a2cac20ba0bd6855b084ba14a7ca8",
+      "contentChecksum": "ca7c014a6b972f4e4633950ec1a02fd14ea0a12427f472c12f1f9fe28e824cdd"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-26-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_26",
+    "status": "approved",
+    "questionFingerprint": "053fe97d19beedf678d08410a6cbee3bdca337e0ea40a4fef6a0bb6c1fdd3b6d",
+    "solutionFingerprint": "613b31c0d3b44520a39f43046a1844d10b26db7170db1d222d2fe46ded228989",
+    "sourceFingerprint": "e11d1303f2164a40fec0fa4e4ee4860875e4abc5f51d5642caf2230988063665",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_26",
+      "rationale": "The supported answer is “The departing player's”. Only the departing player commented. Do not transfer their opinion to the replacement.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "bc2a8b131cb2be398049f5249e94ed39b1c0d57d571d0cdeac93b07aa9345c96",
+      "contentChecksum": "884f107564780861daf4d995c14a2c93895ba7d95882da8003c8e726bf307240"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-27-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_27",
+    "status": "approved",
+    "questionFingerprint": "f19d8e329edc8e4b451a97283fc66671976a66a933af19a9191628e034cddfa1",
+    "solutionFingerprint": "a08b7976a8c0a7151cd621647cb22b5d56bf47de2202e2dedf35bd450e9547de",
+    "sourceFingerprint": "048a61bed1e45441d88ed475463dc4b13a2e37d7b4359d554fdab61fa0771e76",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_27",
+      "rationale": "The supported answer is “Raises divided by opportunities seen”. The denominator must match each observer's window. Raw totals ignore exposure.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "294c8f7328ca471bb655a8a32c912af08f4478483ebea393cf278e3a1fd7bd1c",
+      "contentChecksum": "c6d851ca90cd23d88e1635d44923db2d6946c4e588630d916e3f94ba1e66a23d"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-28-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_28",
+    "status": "approved",
+    "questionFingerprint": "1c3c11354c981d1fc4c0737fa12caf0f1afe6cb735681796d22fef8bbae18d54",
+    "solutionFingerprint": "6c64181f9dea31062882ccdc37d2ee7f62a60d9c71ae830383e378438789a681",
+    "sourceFingerprint": "25f878a74c70c0f44fd576d03dca4e843db0b82dfd1a829da7422c169a81668c",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_28",
+      "rationale": "The supported answer is “One player said I bluff”. One comment supports one attributed statement. It cannot establish consensus.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "08120a36ee14d8b9b02a61ab7232440e73e5977dc752c6864b499a1ef3898d29",
+      "contentChecksum": "c2bd1d52c0a71093b0cb14d0d416e65939752e6f53dd6ec6003c8c3ba9a9272e"
+    }
+  },
+  {
+    "reviewId": "review-20261213-mental-psy-018-29-v1",
+    "gameId": "psy-018",
+    "questionId": "psych_psy-018_29",
+    "status": "approved",
+    "questionFingerprint": "4a34c9f9de3b25275b636ed3fa61580fc9e7092de17e698d96f22e54d1b84e7a",
+    "solutionFingerprint": "551be934f940502da2c2f1f20af45155ae7889f672e0f647238ba224dfb2395f",
+    "sourceFingerprint": "8b20bd6d6d824c9aa07c63b14317f71b5122acb5b0bddd154b9c839558245971",
+    "reviewer": {
+      "id": "chatgpt:/root/content",
+      "name": "ChatGPT authored-content review agent"
+    },
+    "reviewedAt": "2026-12-14T00:14:45.256Z",
+    "evidence": {
+      "kind": "authored_concept",
+      "reference": "docs/training/reviews/2026-12-13-mental-skills.json#psych_psy-018_29",
+      "rationale": "The supported answer is “Private intention”. The hope is yours. It does not establish what others perceived.",
+      "checks": {
+        "choices": true,
+        "answer": true,
+        "explanation": true,
+        "source": true
+      },
+      "policyChecksum": "0e257e46ce214125596cff83ddd9fa59a7a5be0ac49cac49a27eadfc41f8349f",
+      "contentChecksum": "e04f11f7f050f359586f82f4effcbbe1e3b7c3303b43e4925bb79c5ef54bbce2"
+    }
+  },
+  ...catalogExerciseReviews,
 ]),
 });

@@ -71,8 +71,8 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
           </p>
         )}
         {!searching && (
-          <>
-            <p className={styles.categoryHint}>{available.length ? countLabel(available.length, 'Game') + ' Ready To Play' : 'Choose A Category To See Every Game'}</p>
+          <details open={available.length <= 12}>
+            <summary className={styles.categoryHint}>{available.length ? countLabel(available.length, 'Game') + ' Ready To Play' : 'Choose A Category To See Every Game'}</summary>
             <div className={styles.availableGames} role="group" aria-label="Ready To Play">
               {available.length ? available.map(game => (
                 <button type="button" key={game.id} data-reviewed-game={game.id} onClick={() => onGame(game)}>
@@ -80,7 +80,7 @@ export default function TrainingFinderHome({ games: catalog, onGame, onBrowse, o
                 </button>
               )) : <span>All Games Under Review</span>}
             </div>
-          </>
+          </details>
         )}
         <div className={styles.grid} data-finder-view={searching ? 'search' : 'categories'}>
           {searching ? list.map(game => (

@@ -462,7 +462,7 @@ test('Item #11: every trainingBridge entry resolves to a real TRAINING_LIBRARY g
       ['clip', bridge.clipHref],
     ]);
   }
-  assert.deepEqual(readiness, new Set([true, false]));
+  assert.deepEqual(readiness, new Set([true]));
 
   // Course 2 fallback works safely
   assert.ok(libById.has(getTrainingBridgeForLesson('c2-a-1', 'River Value').gameId));

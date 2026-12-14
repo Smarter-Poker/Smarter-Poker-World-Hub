@@ -53,10 +53,10 @@ const {
 } = await load('src/lib/training/cacheContract.mjs');
 
 test('1. Single canonical PLO4 default list: cash-015 Overbetting is NLH everywhere', () => {
-  assert.deepEqual([...DEFAULT_PLO4_GAME_IDS].sort(), ['cash-005', 'mtt-018']);
+  assert.deepEqual([...DEFAULT_PLO4_GAME_IDS].sort(), ['cash-005']);
   assert.equal(isDefaultPlo4Game('cash-015'), false);
   assert.equal(isDefaultPlo4Game('cash-005'), true);
-  assert.equal(isDefaultPlo4Game('mtt-018'), true);
+  assert.equal(isDefaultPlo4Game('mtt-018'), false);
 
   for (const gameId of PIO_V31_CATALOG_GAME_IDS) {
     assert.equal(isDefaultPlo4Game(gameId), false, `${gameId} is an NLH PioSOLVER catalog game and must not default to PLO4`);
@@ -198,9 +198,10 @@ test('4. 107-game cross-file config parity and case-insensitive getStackDepthNum
     assert.ok(Number.isFinite(parsedDepth) && parsedDepth >= 2 && parsedDepth <= 250, `${id}: unparseable stackDepth ${gc.stackDepth}`);
   }
 
-  // Typo guard: spins-006 must be "Limp Trap", never "Limb Trap".
+  // Typo guard: spins-006 must use "Limp", never "Limb".
   const spins006 = TRAINING_LIBRARY.find((g) => g.id === 'spins-006');
-  assert.equal(spins006?.name, 'Limp Trap');
+  assert.equal(spins006?.name, 'Limp-Raise Math');
+  assert.equal(spins006?.legacyName, 'Limp Trap');
 });
 
 test('5. Prior production incident fixes remain hard-coded and cannot regress', () => {

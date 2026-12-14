@@ -441,397 +441,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-002': [
         {
-            q: 'Why is a consistent pre-action routine (same pace for most decisions) valuable in poker?',
-            s: 'A live regular snap-folds trash, snap-raises premiums, and tanks only with medium-strength hands.',
-            o: [
-                'It makes sessions finish faster',
-                'It keeps action speed from revealing hand strength',
-                'It is required by casino rules',
-                'It intimidates recreational players into folding',
+            "q": "What Comes First In This Routine?",
+            "s": "Your Drill Requires Checking Position Before Price. You Know The Price Already.",
+            "o": [
+                "Compare Stack Sizes",
+                "Confirm Position",
+                "Name A Hand Class",
+                "Confirm The Price"
             ],
-            c: 1,
-            e: 'Varying your tempo by hand strength creates one of the most reliable live tells: instant actions with easy decisions and tanks with marginal ones. A consistent baseline pace strips that signal away and also gives every decision a minimum standard of thought.',
-            d: 1,
+            "c": 1,
+            "e": "Knowing The Price Does Not Change The Sequence. Start With Position.",
+            "d": 2
         },
         {
-            q: 'You feel the urge to snap-call a river shove "because you already decided on the turn." What is the disciplined response?',
-            s: 'Villain overbet-jams a river that completes the obvious flush draw. You hold top set.',
-            o: [
-                'Snap-call; changing plans mid-hand is weak',
-                'Take your standard time anyway and re-evaluate',
-                'Tank for three minutes to look strong, then call',
-                'Fold without extra review because the river completed the most obvious draw',
+            "q": "What Varies With Strength In This Sample?",
+            "s": "You Give Strong Hands Eight Seconds And Weak Hands Two In Otherwise Similar Spots.",
+            "o": [
+                "Position Order",
+                "Blind Level",
+                "Opponent Count",
+                "Decision Time"
             ],
-            c: 1,
-            e: 'A turn plan is a hypothesis, not a contract; the river card and villain\'s chosen sizing are new data that deserve a full evaluation at your normal pace. Snap-acting on stale conclusions is how prepared players still make unforced errors.',
-            d: 2,
+            "c": 3,
+            "e": "The Measured Gap Is Six Seconds. It Concerns Your Pace.",
+            "d": 2
         },
         {
-            q: 'What is the main mental-game cost of chronically rushing decisions when multi-tabling online?',
-            s: 'A 6-tabling grinder notices he clicks within one second on almost every street, even in raised pots.',
-            o: [
-                'Higher rake per hour',
-                'The B-game and C-game become the trained default',
-                'Opponents can see his timing and adjust in real time',
-                'Its main practical cost is physical strain from repeated clicking and keyboard use',
+            "q": "How Long Did Your Decision Take?",
+            "s": "Your Turn Starts At Second Four And Ends At Second Eleven.",
+            "o": [
+                "Fifteen Seconds",
+                "Four Seconds",
+                "Eleven Seconds",
+                "Seven Seconds"
             ],
-            c: 1,
-            e: 'You do not just play hands, you train habits with every rep; rushed, thoughtless clicks groove autopilot into your unconscious game. Cutting tables or forcing a beat of deliberation on non-trivial spots ensures each rep reinforces your A-game process instead of eroding it.',
-            d: 3,
+            "c": 3,
+            "e": "Subtract The Start From The Finish. Eleven Minus Four Is Seven.",
+            "d": 1
         },
         {
-            q: 'Which timing behavior most often signals YOUR OWN rising tilt rather than an opponent tell?',
-            s: 'You are reviewing your session tape to build self-awareness.',
-            o: [
-                'Taking the same 5 seconds on every preflop decision',
-                'Actions become faster and more impulsive after losses',
-                'Occasionally tanking on a genuinely close river decision',
-                'Using a time bank in a tough multiway spot',
+            "q": "Which Interval Measures Thinking After The Screen Updates?",
+            "s": "A Replay Shows Three Seconds Of Lag Before A Four-Second Decision.",
+            "o": [
+                "Seven Seconds",
+                "Three Seconds",
+                "Four Seconds",
+                "One Second"
             ],
-            c: 1,
-            e: 'Acceleration after losses is a classic behavioral marker of tilt: the emotional brain wants action and revenge, so it strips out deliberation. Monitoring your own tempo is a cheap, objective tilt alarm because pace changes before results collapse.',
-            d: 2,
-            m: { tiltLevel: 'Medium', emotionalState: 'Impulsive', triggerType: 'Recent Losses' },
+            "c": 2,
+            "e": "The Initial Delay Belongs To The Connection. Count The Four Seconds After The Update.",
+            "d": 2
         },
         {
-            q: 'What is the best use of a structured decision checklist (range, position, sizing, plan) during play?',
-            s: 'A student wants to stop making impulsive calls but worries a checklist will make him too slow.',
-            o: [
-                'Run it consciously on every significant decision until it becomes automatic',
-                'Only run it when you are already tilted',
-                'Use it in theory study but rarely at the table',
-                'Replace it with gut feel as soon as possible, since checklists are for beginners',
+            "q": "What Should Stay Consistent?",
+            "s": "A Complicated River Needs More Thought Than An Obvious Fold. Your Target Is A Consistent Process.",
+            "o": [
+                "The Checks You Perform",
+                "The Chips You Select",
+                "The Exact Elapsed Time",
+                "The Street You Reach"
             ],
-            c: 0,
-            e: 'Skills move from conscious effort to unconscious competence only through repeated deliberate use; the checklist feels slow precisely because it is still being learned. Once ingrained, the same quality of thought happens in seconds, which is the entire goal of process training.',
-            d: 3,
+            "c": 0,
+            "e": "Use The Same Checks. Different Problems Can Take Different Amounts Of Time.",
+            "d": 2
         },
         {
-            q: 'In a live game, an opponent is berating you for "taking too long" on a genuinely difficult river decision. What is the correct response?',
-            s: 'You face a large check-raise on a paired river with a bluff-catcher, and a regular starts needling you about speed.',
-            o: [
-                'Snap-act to end the criticism',
-                'Calmly finish your normal process',
-                'Berate him back to establish dominance',
-                'Fold immediately as a punishment to yourself for being slow',
+            "q": "Which Step Preserves Your Routine?",
+            "s": "You Normally Confirm The Amount Before Acting. A Friend Urges You To Hurry.",
+            "o": [
+                "Estimate From Chip Color",
+                "Follow The Friend's Pace",
+                "Verify The Current Amount",
+                "Use The Previous Amount"
             ],
-            c: 1,
-            e: 'Needling a tanking player is a common pressure tactic aimed at forcing a rushed mistake. Yielding trains opponents that pressure works on you; completing your standard process shows the needle costs him nothing but gains him nothing either.',
-            d: 2,
-            m: { tiltLevel: 'Low', emotionalState: 'Pressured', triggerType: 'Opponent Needle' },
+            "c": 2,
+            "e": "The Current Price Is The Required Input. Social Pressure Supplies No Amount.",
+            "d": 1
         },
         {
-            q: 'Why do mental-game coaches recommend acting at a steady pace even with the nuts?',
-            s: 'You flop a royal flush draw and complete it on the turn. Your instinct is to bet instantly with excitement.',
-            o: [
-                'Fast bets are illegal with strong hands',
-                'Different timing by hand class creates an exploitable pattern',
-                'Slow play is usually more profitable with strong hands',
-                'It gives you time to celebrate internally',
+            "q": "What Can You Record Directly?",
+            "s": "A Player Took Twelve Seconds Once. You Have Neither A Baseline Nor Their Cards.",
+            "o": [
+                "A Disguised Value Hand",
+                "A Difficult Bluff",
+                "A Reluctant Call",
+                "A Twelve-Second Pause"
             ],
-            c: 1,
-            e: 'If your strong hands come out fast and your bluffs come out slow (or vice versa), observant opponents get a free read on every bet you make. Uniform tempo is the timing equivalent of range balance: it makes each individual action uninformative.',
-            d: 2,
+            "c": 3,
+            "e": "Duration Is Visible. Intent And Hand Strength Are Unknown.",
+            "d": 2
         },
         {
-            q: 'A player uses his full time bank on trivial decisions to "annoy the table." What is the mental-game assessment of this habit?',
-            s: 'An online regular stalls every fold in the big blind, hoping to tilt opponents.',
-            o: [
-                'It is a costless exploit worth keeping',
-                'It is a negative-EV habit',
-                'It is the strongest known form of table image control',
-                'It is mandatory in tournament play',
+            "q": "Which Factor Changes Alongside The Action?",
+            "s": "You Compare Quick Folds With Slow Raises But All Folds Were Preflop And Raises On The River.",
+            "o": [
+                "The Betting Street",
+                "The Number Of Seats",
+                "The Dealer's Identity",
+                "The Table Stakes"
             ],
-            c: 1,
-            e: 'Deliberate stalling rarely tilts competent opponents but reliably degrades your own rhythm, attention, and the game\'s overall quality. Angle-adjacent habits like this usually originate from the staller\'s own frustration, which is the actual problem to address.',
-            d: 4,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the main purpose of taking the same amount of time on strong hands, weak hands, and bluffs?',
-            s: 'A coach tells you to count to three before every action regardless of what you hold.',
-            o: [
-                'To slow the game down so that opponents become impatient and start making careless mistakes against you',
-                'To remove timing as a source of information about your hand',
-                'To give the dealer time to confirm the pot size before you commit chips',
-                'To reduce acting out of turn by slowing every decision, even when the action is already clear',
-            ],
-            c: 1,
-            e: 'Opponents read speed as strength or weakness, and a player who snap-calls with medium hands but tanks with monsters is broadcasting. A consistent pace makes every action look the same, so the only information available is the action itself.',
-            d: 1,
+            "c": 0,
+            "e": "The Actions Occurred On Different Streets. Compare Similar Decisions Before Attributing A Timing Pattern.",
+            "d": 2
         },
         {
-            q: 'You have already decided to fold, but the pot is huge and you feel you "should" think longer. What is correct?',
-            s: 'Facing a river shove with a clear fold, you notice an urge to hold the cards for a while so the table sees you took it seriously.',
-            o: [
-                'Hold the cards for at least thirty seconds so opponents believe you had a difficult decision and respect your future folds',
-                'Act within your normal pace once the decision is made',
-                'Show the fold to the table so that your image as a thinking player is reinforced for later hands',
-                'Ask the dealer for a count and then fold slowly, because the count itself is useful information for later',
+            "q": "What Is Your Thinking Budget?",
+            "s": "The Timer Displays Nine Seconds. Your Practice Rule Reserves Three For Submitting.",
+            "o": [
+                "Six Seconds",
+                "Three Seconds",
+                "Nine Seconds",
+                "Twelve Seconds"
             ],
-            c: 1,
-            e: 'Performing a decision that is already made only leaks information about how you behave when you are not actually torn. A steady routine means acting at your normal pace once the analysis is finished, whatever the pot size.',
-            d: 2,
+            "c": 0,
+            "e": "The Reserve Is Part Of The Nine Seconds. Subtract Three.",
+            "d": 1
         },
         {
-            q: 'What is the disciplined way to use a shot clock or time bank in a difficult spot?',
-            s: 'An online table gives you fifteen seconds plus a time bank, and you face a genuinely close river decision.',
-            o: [
-                'Use the full time bank on every decision so that the difficult spots do not stand out from the easy ones',
-                'Use the time you need to run your checklist, then act',
-                'Act quickly so that the opponent cannot draw any conclusions from your hesitation on this street',
-                'Wait until the last second and then call, because opponents assume a last-second call means a weak hand',
+            "q": "Which Entry Needs A Technical Flag?",
+            "s": "Your Log Has Four Clean Timings And One Frozen Screen.",
+            "o": [
+                "The Latest Clean Raise",
+                "The Quickest Clean Fold",
+                "The Slowest Clean Call",
+                "The Frozen Screen"
             ],
-            c: 1,
-            e: 'Time is a tool for thinking, not a signal to manage. Running your checklist takes as long as it takes, and acting when it is done keeps your pace honest without rushing the hard decisions that deserve the extra seconds.',
-            d: 2,
+            "c": 3,
+            "e": "The Freeze Interrupted Access. Mark It Separately From Deliberate Time.",
+            "d": 1
         },
         {
-            q: 'Which habit most reliably prevents acting out of turn in a live game?',
-            s: 'You have twice this session started to bet before the player on your right had acted.',
-            o: [
-                'Announcing your intention out loud before you touch any chips so the table can correct you in time',
-                'Looking at the player to your right and confirming the action has reached you before deciding',
-                'Look at your cards as soon as they arrive so your decision is finished before action reaches you',
-                'Asking the dealer to point at you whenever it is your turn for the rest of the session',
+            "q": "What Is The Median Response Time?",
+            "s": "Your Last Practice Times Were Two, Five And Twenty Seconds.",
+            "o": [
+                "Twenty Seconds",
+                "Five Seconds",
+                "Nine Seconds",
+                "Two Seconds"
             ],
-            c: 1,
-            e: 'Acting out of turn comes from attention running ahead of the action. The simplest durable fix is a physical habit: check the action has reached you before you begin your decision, every hand, so the sequence becomes automatic.',
-            d: 1,
+            "c": 1,
+            "e": "Order The Three Times. The Middle Value Is Five.",
+            "d": 2
         },
         {
-            q: 'What does a sudden change in your own action speed most often indicate?',
-            s: 'You notice you snap-called three river bets in a row after playing at a steady pace all night.',
-            o: [
-                'That you have finally found your rhythm and should keep the faster pace for the rest of the session',
-                'That your emotional state has changed and your process is being skipped',
-                'That the opponents have become predictable enough that no thinking is required against them',
-                'That the table has sped up and you are correctly matching its tempo to avoid standing out',
+            "q": "What Is The Observed Range?",
+            "s": "You Want To Measure The Spread Between Your Fastest And Slowest Decisions. They Took Three And Nine Seconds.",
+            "o": [
+                "Three Seconds",
+                "Six Seconds",
+                "Twelve Seconds",
+                "Nine Seconds"
             ],
-            c: 1,
-            e: 'Your normal pace is the sound of your process running. When the pace changes without a strategic reason, the most likely explanation is that emotion has taken over and steps are being skipped, which is worth checking before the next decision.',
-            d: 2,
+            "c": 1,
+            "e": "The Range Is Maximum Minus Minimum. Nine Minus Three Gives Six.",
+            "d": 2
         },
         {
-            q: 'How should you respond to an opponent who acts instantly on every street to pressure you?',
-            s: 'A player snap-bets every street against you and stares while you think.',
-            o: [
-                'Match his speed so that he cannot gain an advantage from making you look slow and uncertain at the table',
-                'Keep your own pace and treat his speed as information about him, not as a demand on you',
-                'Take extra time on every decision against him specifically, so that he becomes frustrated and starts making mistakes',
-                'Ask the floor to slow him down, because instant action is a form of angle shooting in most card rooms',
+            "q": "Which Count Measures Completed Price Checks?",
+            "s": "In Ten Drills You Skipped The Price Check Twice, Both After A Quick Win.",
+            "o": [
+                "Ten Checks",
+                "Two Checks",
+                "Eight Checks",
+                "Six Checks"
             ],
-            c: 1,
-            e: 'An opponent controls his tempo, not yours. Keeping your own pace protects your process, and his instant actions become a pattern you can observe rather than a pressure you have to answer.',
-            d: 2,
+            "c": 2,
+            "e": "Two Of Ten Were Missed. Eight Were Completed.",
+            "d": 2
         },
         {
-            q: 'Why is a written pre-action checklist more useful than trying to "think about everything" on each street?',
-            s: 'Your coach hands you a five-item card to run through before every significant decision.',
-            o: [
-                'Because a written list impresses opponents and makes them play more cautiously against a prepared player',
-                'Because a fixed sequence keeps the process complete under pressure and takes about the same time every hand',
-                'Because the checklist lets you omit low-frequency factors and spend more time on common ones',
-                'Because opponents cannot see which item you are considering, which hides your hand better than free thinking',
+            "q": "What Timing Error Can You Prevent?",
+            "s": "Your Turn Begins After The Player On Your Right Acts. You Reach For Chips While They Are Still Thinking.",
+            "o": [
+                "Using Your Own Clock",
+                "Confirming The Wager",
+                "Checking Your Position",
+                "Moving Before Your Turn"
             ],
-            c: 1,
-            e: 'Under pressure the mind drops steps, usually the ones that matter most in that spot. A fixed sequence protects completeness, and because the sequence is the same every hand, it also produces the consistent pace that timing discipline depends on.',
-            d: 3,
+            "c": 3,
+            "e": "The Other Player Still Has The Action. Wait For Your Turn.",
+            "d": 2
         },
         {
-            q: 'A regular takes twenty seconds before every bet, then acts instantly whenever he checks. What have you learned?',
-            s: 'You have watched this player for three orbits and the pattern has held every single time.',
-            o: [
-                'Nothing useful, because timing tells are unreliable and should be ignored against every opponent',
-                'That his timing separates betting from checking, which is a leak you can use',
-                'That he is deliberately reverse-telling and the pattern will flip as soon as you try to use it',
-                'That he is inexperienced because strong regulars tend to decide routine checks much faster',
+            "q": "How Much Bank Remains?",
+            "s": "A Time Bank Starts With Thirty Seconds. A Decision Uses Eight Bank Seconds.",
+            "o": [
+                "Thirty-Eight Seconds",
+                "Thirty Seconds",
+                "Twenty-Two Seconds",
+                "Eight Seconds"
             ],
-            c: 1,
-            e: 'A consistent pattern observed across many hands is real information. His timing sorts his decisions into two visible groups before the chips move, which is exactly the kind of leak that steady-pace discipline is designed to prevent in your own game.',
-            d: 3,
+            "c": 2,
+            "e": "Deduct Only The Eight Bank Seconds Used. Twenty-Two Remain.",
+            "d": 1
         },
         {
-            q: 'What is the right amount of time to spend on a decision when you are dealt a premium hand preflop?',
-            s: 'You look down at aces in the cutoff after folding for an hour.',
-            o: [
-                'Act faster than usual, because a quick raise looks like a steal and gets more action from the blinds',
-                'The same time you would spend on any other opening decision',
-                'Take extra time, because the size of the raise with aces deserves more thought than a normal open',
-                'Wait until the players behind you look away, then raise, because they will assume you are stealing',
+            "q": "What Should You Separate In The Log?",
+            "s": "Your Baseline Is For Single-Table Play. You Add Another Table And Your Responses Slow.",
+            "o": [
+                "Wins And Losses Only",
+                "First And Last Seat Numbers",
+                "Red And Black Flops",
+                "One And Two Table Sessions"
             ],
-            c: 1,
-            e: 'Premium hands are where timing leaks are most expensive. Spending the same time as on any other open means your best hands are indistinguishable from your steals, which is the entire point of a consistent routine.',
-            d: 1,
+            "c": 3,
+            "e": "The Workload Changed. Group By Table Count Before Comparing Response Times.",
+            "d": 2
         },
         {
-            q: 'How does fatigue typically show up in timing before it shows up in results?',
-            s: 'Eight hours into a session your win rate looks fine but something about your play feels different.',
-            o: [
-                'Decisions become slower across the board, because tired players compensate by thinking harder about everything',
-                'Easy decisions get slower while hard decisions get faster, as the process degrades unevenly',
-                'Timing does not change with fatigue, because action speed is a habit that operates independently of energy',
-                'Only preflop timing changes, because postflop decisions are more engaging and keep a tired player alert',
+            "q": "Where Does Your Stopwatch Start?",
+            "s": "You Plan To Time From When Action Reaches You. The Previous Player Thinks For Fifteen Seconds.",
+            "o": [
+                "When Action Reaches You",
+                "When The Pot Is Awarded",
+                "When Cards Are Dealt",
+                "When Their Clock Starts"
             ],
-            c: 1,
-            e: 'A tired mind struggles with routine tasks and shortcuts the difficult ones, which inverts the normal pattern. Noticing that inversion in your own timing is one of the earliest warnings that decision quality is about to drop.',
-            d: 3,
+            "c": 0,
+            "e": "The Previous Decision Belongs To Someone Else. Exclude That Interval.",
+            "d": 2
         },
         {
-            q: 'What should you do when an opponent calls the clock on you during a legitimately difficult decision?',
-            s: 'You have been thinking for about a minute in a large pot and a player across the table asks the floor for a clock.',
-            o: [
-                'Fold immediately to avoid the embarrassment of being timed out in front of the whole table',
-                'Finish your decision within the allotted time without letting the interruption change the analysis',
-                'Call regardless of your analysis, because folding after a clock is called looks weak and invites future clocks',
-                'Argue with the floor that the clock was called too early so that you gain extra time to think',
+            "q": "Which Step Completes The Test?",
+            "s": "A Test Requires A Legal Submission Before The Clock Expires. You Finish The Checks With Time Left.",
+            "o": [
+                "Review The Last Hand",
+                "Submit The Chosen Action",
+                "Restart The Countdown",
+                "Wait For The Timeout"
             ],
-            c: 1,
-            e: 'The clock is a rule, not an insult, and the analysis you were doing is still the analysis that matters. Letting the interruption push you into a fold or a call abandons the decision to someone else\'s impatience.',
-            d: 2,
+            "c": 1,
+            "e": "The Checks Prepare The Decision. The Test Also Requires An Actual Submission.",
+            "d": 2
         },
         {
-            q: 'Why do coaches recommend deciding your action before the dealer finishes dealing the next street when possible?',
-            s: 'You are asked to plan your response to the main turn cards while the flop action is still closing.',
-            o: [
-                'Because planning ahead protects your table image by making later decisions look confident',
-                'Because planning ahead spreads the thinking out, so the visible decision time stays steady',
-                'Because acting quickly increases hourly volume, which outweighs any timing information leaked',
-                'Because planning ahead removes the need to look at the turn card carefully once it arrives',
+            "q": "Which Goal Remains Unverified By A Uniform Delay?",
+            "s": "You Record The Same Five-Second Delay On Every Hand, But Miss The Bet Size On Several.",
+            "o": [
+                "Completing The Price Check",
+                "Matching The Time Target",
+                "Using Five Seconds",
+                "Holding A Fixed Interval"
             ],
-            c: 1,
-            e: 'Planning branches in advance means the arrival of the card triggers a prepared response rather than a fresh analysis. The visible result is steady timing regardless of how difficult the card turned out to be.',
-            d: 3,
+            "c": 0,
+            "e": "Elapsed Time Alone Does Not Show What You Checked. Track The Price Step Directly.",
+            "d": 2
         },
         {
-            q: 'What is the mental-game reason to avoid speaking or gesturing while an opponent is deciding?',
-            s: 'A player facing your river bet is taking a long time, and you feel the urge to say something.',
-            o: [
-                'Because silence preserves a serious image that earns more folds in later hands',
-                'Because it keeps your own routine clean and denies the opponent any extra information',
-                'Because conversation tends to provoke defensive calls from opponents who feel challenged',
-                'Because silence makes you look weak and encourages the opponent to make the call you want',
+            "q": "Which Label Preserves The Known Cause?",
+            "s": "Your Practice App Reports A Timeout After A Disconnected Hand.",
+            "o": [
+                "Intentional Slow Fold",
+                "Uncertain Hand Strength",
+                "Disconnected Before Submission",
+                "Deliberate Extended Thought"
             ],
-            c: 1,
-            e: 'Every word and gesture is information, and a player who behaves the same way whether bluffing or value betting gives nothing away. Staying still and quiet during an opponent\'s decision is simply timing discipline applied to the rest of your body.',
-            d: 2,
+            "c": 2,
+            "e": "A Known Disconnect Explains Missing Access. It Does Not Show A Decision.",
+            "d": 2
         },
         {
-            q: 'How should multi-tabling players protect their decision quality when several tables demand action at once?',
-            s: 'Four tables light up simultaneously and one of them holds a large river decision.',
-            o: [
-                'Act on all four tables as quickly as possible so that no table times out and no decision is lost',
-                'Use the time bank on the difficult table while clearing the routine tables at your normal pace',
-                'Fold the difficult hand so that attention can go to the tables where the decisions are easier',
-                'Close two tables for the session because timing errors are a reliable sign that the load is too high',
+            "q": "What Is The Total Decision Time?",
+            "s": "You Took Four Seconds On Each Of Three Decisions.",
+            "o": [
+                "Four Seconds",
+                "Twelve Seconds",
+                "Seven Seconds",
+                "Sixteen Seconds"
             ],
-            c: 1,
-            e: 'The time bank exists for exactly this moment: it lets the difficult decision receive full attention while the routine ones proceed. Rushing the big pot to keep pace is the most expensive way to save a few seconds.',
-            d: 3,
+            "c": 1,
+            "e": "Add Three Intervals Of Four Seconds. The Total Is Twelve.",
+            "d": 2
         },
         {
-            q: 'What is the danger of "instant folding" marginal hands preflop as a matter of habit?',
-            s: 'You notice you muck suited connectors on the button before the action even reaches you.',
-            o: [
-                'There is little danger because fast folds on marginal holdings preserve attention for larger pots',
-                'It removes a decision that deserves evaluation and hands opponents a speed pattern',
-                'It makes the dealer suspicious that you are looking at other players\' cards during the deal',
-                'It is only a problem in tournaments, where every marginal hand must be played to build a stack',
+            "q": "Which Setting Should Be Tagged?",
+            "s": "A Review Compares An Instant Preselected Action With A Manual Response.",
+            "o": [
+                "Opponent Stack Depth",
+                "Dealer Button Location",
+                "Total Session Result",
+                "Automatic Action Enabled"
             ],
-            c: 1,
-            e: 'A hand that is sometimes a raise and sometimes a fold depends on the action in front of you, and deciding before that action arrives throws the decision away. The habit also creates a visible speed difference between your folds and your raises.',
-            d: 2,
+            "c": 3,
+            "e": "A Preselection Can Execute Without A Fresh Click. Separate It From Manual Response Time.",
+            "d": 2
         },
         {
-            q: 'A player deliberately hesitates before betting the nuts to look weak. Why do coaches discourage this?',
-            s: 'A student explains that he pauses and sighs before betting monsters because "it always gets paid."',
-            o: [
-                'Because the delay costs enough hands per hour to outweigh any extra value calls',
-                'Because the performance is a pattern, and observant opponents learn it faster than it earns',
-                'Because it slows the game down and other players complain to the floor about the delay',
-                'Because hesitation makes the player himself doubt his hand and leads to smaller value bets',
+            "q": "What Does The Cue Directly Report?",
+            "s": "Your Clock Warns At Five Seconds. A Warning Just Sounded.",
+            "o": [
+                "Hand Quality",
+                "Equity Needed",
+                "Time Remaining",
+                "Bet Strength"
             ],
-            c: 1,
-            e: 'Every deliberate performance is a repeatable behaviour, and repeatable behaviour becomes a read. The sigh before the nuts works against inattentive opponents for a while and then becomes the most reliable tell at the table.',
-            d: 3,
+            "c": 2,
+            "e": "The Warning Is Tied To The Clock. It Supplies No Strategic Information.",
+            "d": 1
         },
         {
-            q: 'What is the best way to rebuild a steady pace after you notice it has fallen apart?',
-            s: 'You realize you have been alternating between snap decisions and long tanks for the last hour.',
-            o: [
-                'Force yourself to act within five seconds on every decision for the rest of the session',
-                'Return to the checklist on the next hand and let the routine restore the rhythm',
-                'Take a fifteen-minute break and then play only premium hands until the pace feels natural again',
-                'Ask a friend at the table to tap you on the shoulder whenever you act too fast or too slow',
+            "q": "Why Might Repeating This Delay Disclose Information?",
+            "s": "A Player Deliberately Pauses Before Every Bluff And Nowhere Else.",
+            "o": [
+                "The Delay Changes The Pot Size",
+                "The Clock Changes Card Ranks",
+                "The Pause Tracks One Action Type",
+                "The Wait Changes The Blind Level"
             ],
-            c: 1,
-            e: 'Pace is a by-product of process, so the way back is to run the process again rather than to time yourself. The checklist gives every decision the same shape, and the same shape produces the same rhythm.',
-            d: 2,
+            "c": 2,
+            "e": "The Same Pause Accompanies Each Bluff In The Example. A Repeated Association May Become Visible.",
+            "d": 2
         },
         {
-            q: 'Which timing behaviour is most valuable to track in your own hand histories?',
-            s: 'Your tracking software records how long you took on each decision this month.',
-            o: [
-                'The total time spent per session, because longer sessions usually contain more mistakes',
-                'Decisions where your time differed sharply from your usual, and what happened in them',
-                'The fastest decision of the session, because it shows the peak of your instinctive play',
-                'How your average speed compares with the other regulars, because slower players are usually the stronger ones',
+            "q": "Which Pair Is Most Comparable?",
+            "s": "You Need A Fair Before-And-After Timing Test After Changing Your Routine.",
+            "o": [
+                "New Spots Versus Memorized Ones",
+                "Matched Drills Under The Same Clock",
+                "One Table Versus Four Tables",
+                "Live Play Versus A Timed Quiz"
             ],
-            c: 1,
-            e: 'Outliers in timing mark the hands where the routine broke, and those hands are where emotional or attention leaks live. Studying them shows you what pulled you off your process and what it cost.',
-            d: 4,
+            "c": 1,
+            "e": "Keep The Task And Timing Conditions Similar. That Reduces Competing Explanations.",
+            "d": 2
         },
         {
-            q: 'How does timing discipline help when you are considering a large bluff?',
-            s: 'You have planned a river bluff and notice your heart rate rising as the card falls.',
-            o: [
-                'It lets you act faster than normal, which signals strength and makes the opponent fold more often',
-                'It gives you a rehearsed sequence to follow, so the bluff looks like every other bet',
-                'It allows you to delay the bluff until the opponent looks away, which improves its success rate',
-                'It has no effect on bluffs, because bluff success depends only on the opponent\'s hand strength',
+            "q": "What Should You Clarify?",
+            "s": "The Dealer Has Not Finished Counting A Raise. Your First Checkpoint Is The Full Amount.",
+            "o": [
+                "The Total Raise",
+                "The Previous Pot",
+                "The Seat Number",
+                "The Next Blind"
             ],
-            c: 1,
-            e: 'Nerves change behaviour, and behaviour that changes only when bluffing is a tell. The rehearsed routine carries you through the moment on autopilot so that the bluff has the same shape as your value bets.',
-            d: 3,
+            "c": 0,
+            "e": "A Partial Count Can Change. Ask For The Full Amount.",
+            "d": 1
         },
         {
-            q: 'What is the correct interpretation when you notice you are making decisions faster at the end of a winning session?',
-            s: 'You are up four buy-ins and the last orbit felt effortless and quick.',
-            o: [
-                'You have reached a flow state and should play as long as the fast pace continues',
-                'Your process may be shortening because winning feels easy, which deserves a check',
-                'Winning tends to speed decisions because confidence has already calibrated the player correctly',
-                'You should slow down artificially so that opponents do not realize you are running well',
+            "q": "Which Field Is Missing?",
+            "s": "You Want To Compare Pace On Strong And Weak Hands, But Your Notes Contain Times Alone.",
+            "o": [
+                "Hand Category At Decision Time",
+                "Date Of The Next Session",
+                "Number Of Tables In The Room",
+                "Final Pot After Showdown"
             ],
-            c: 1,
-            e: 'Speed that arrives with a good result often means steps are being skipped, and skipped steps are how winning sessions give money back. A quick check that the checklist is still running costs nothing.',
-            d: 3,
+            "c": 0,
+            "e": "The Proposed Comparison Needs A Category For Each Time. Record It At The Decision.",
+            "d": 2
         },
         {
-            q: 'Why does a consistent tempo make it easier to notice your own tilt?',
-            s: 'A coach says your baseline pace is the most useful tilt detector you own.',
-            o: [
-                'Because tilted players tend to slow down, so a slower tempo is enough to diagnose tilt',
-                'Because a stable baseline makes any deviation obvious, and deviations usually have an emotional cause',
-                'Because opponents will tell you when your pace changes, which gives you an external warning system',
-                'Because timing changes mainly with hand complexity, so it is a poor tilt signal',
+            "q": "What Fraction Finished Strictly Under Five?",
+            "s": "Four Of Eight Manual Decisions Took Under Five Seconds. Two More Took Exactly Five.",
+            "o": [
+                "Two Of Eight",
+                "Four Of Eight",
+                "Six Of Eight",
+                "Eight Of Eight"
             ],
-            c: 1,
-            e: 'You cannot notice a change without a baseline. A steady tempo turns your own behaviour into a measurable signal, so the moment the rhythm shifts you have a concrete prompt to check your state.',
-            d: 4,
+            "c": 1,
+            "e": "Exactly Five Is Outside A Strict Under-Five Rule. Count The First Four.",
+            "d": 2
         },
         {
-            q: 'What is the professional response when you realize you misclicked or acted with the wrong chips?',
-            s: 'You meant to call but pushed out a raise-sized stack of chips before you noticed.',
-            o: [
-                'Argue with the dealer that your intention was clear, because intention decides the action in most rooms',
-                'Accept the ruling, note the lapse in attention, and return to your routine on the next hand',
-                'Leave the table immediately, because a player who misclicks is too tired to keep playing',
-                'Play the hand aggressively to make the accidental raise look deliberate to the other players',
+            "q": "What Data Would Complete The Comparison?",
+            "s": "A Drill Asks Whether You Respond Faster After Losses. You Have Timed Only Hands Following Wins.",
+            "o": [
+                "Average Pot Size After Wins",
+                "Longer Sessions After Wins",
+                "More Decisions After Wins",
+                "Matched Decisions After Losses"
             ],
-            c: 1,
-            e: 'The ruling is the floor\'s job; the lapse is yours to learn from. Treating the mistake as information about your attention, rather than as an injustice or a reason to improvise, protects the rest of the session.',
-            d: 2,
+            "c": 3,
+            "e": "One Side Of The Comparison Is Missing. Add The Other Condition In Practice.",
+            "d": 2
+        },
+        {
+            "q": "How Can You Practice Every Step Without Timing Out?",
+            "s": "Your Practice Hand Times Out Twice Before You Finish A Long Checklist. You Can Switch To Untimed Review.",
+            "o": [
+                "Rehearse In Untimed Review",
+                "Skip The Last Two Checks",
+                "Shorten The Decision Clock",
+                "Count The Timeout As A Choice"
+            ],
+            "c": 0,
+            "e": "Untimed Practice Lets You Complete The Sequence. Timed Drills Can Then Test Its Pace.",
+            "d": 2
         },
     ],
 
@@ -1237,399 +1234,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-004': [
         {
-            q: 'You take a shot at a bigger game and notice every pot feels enormous. What is the root cause and the correct fix?',
-            s: 'You moved from 1/2 to 5/10 with a proper shot-taking bankroll, but your hands shake when you bet.',
-            o: [
-                'The larger game is strategically tougher; tighten your ranges until the field feels familiar',
-                'Cash-value thinking; refocus on big blinds and decision quality',
-                'Play only premium hands so the money rarely goes in',
-                'Drink something calming before sessions',
+            "q": "Which Source Answers That Question?",
+            "s": "The Crowd Goes Quiet During A Large River Bet. You Need The Call Amount.",
+            "o": [
+                "The Confirmed Wager",
+                "The Prior Result",
+                "The Size Of The Crowd",
+                "Your Pulse Rate"
             ],
-            c: 1,
-            e: 'Pressure at new stakes usually comes from translating chips into rent money mid-hand, which hijacks attention from strategy. Since bankroll management already answered the money question before you sat down, in-game thinking should stay in big blinds and ranges.',
-            d: 2,
-            m: { tiltLevel: 'Medium', emotionalState: 'Nervous', triggerType: 'Moving Up Stakes' },
+            "c": 0,
+            "e": "Only The Wager Gives The Price. Silence Supplies No Amount.",
+            "d": 2
         },
         {
-            q: 'What does the Yerkes-Dodson principle imply about arousal and performance in big pots?',
-            s: 'A coach explains why some nerves before a final table are not a problem.',
-            o: [
-                'Performance is best at zero arousal, so you should aim to feel nothing',
-                'Moderate arousal improves performance while extreme arousal degrades it',
-                'More arousal is usually better; fear means you care',
-                'Arousal has no measurable effect on decisions',
+            "q": "What Comes Before Counting?",
+            "s": "Your Checklist Says Identify The Bettor, Then Count The Bet. The Clock Starts.",
+            "o": [
+                "Compare The Stacks",
+                "Estimate The Pot",
+                "Recall The Last Loss",
+                "Identify Who Bet"
             ],
-            c: 1,
-            e: 'The arousal-performance curve is an inverted U: too flat and you are careless, too spiked and fine judgment collapses. Elite performers do not delete nerves; they manage intensity with breathing and routine to stay in the effective band.',
-            d: 3,
+            "c": 3,
+            "e": "Start With The Actor. The Amount Follows In This Checklist.",
+            "d": 2
         },
         {
-            q: 'Deep in a tournament, the money jumps are life-changing and you notice yourself avoiding every confrontation. What bias is operating?',
-            s: 'You fold several profitable spots at a final table because "I cannot bust here."',
-            o: [
-                'Gambler\'s fallacy',
-                'Payout-amplified loss aversion',
-                'Sunk cost fallacy',
-                'Anchoring on your starting stack',
+            "q": "What Earns The Process Point?",
+            "s": "A Friend Says A Fold Will Look Weak. Your Drill Scores Whether You Verify The Action.",
+            "o": [
+                "Making A Quick Call",
+                "Getting A Friend To Agree",
+                "Checking The Action History",
+                "Showing A Strong Hand"
             ],
-            c: 1,
-            e: 'ICM legitimately tightens some ranges, but fear-driven folding goes far beyond the math and hands aggressive opponents your equity for free. The discipline is to compute what ICM actually demands and then execute it, rather than letting the fear of busting set your ranges.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Fearful', triggerType: 'Payout Pressure' },
+            "c": 2,
+            "e": "The Stated Score Rewards Verification. Approval Is Outside The Rubric.",
+            "d": 2
         },
         {
-            q: 'What is the best pre-session preparation for a match you know will be emotionally intense?',
-            s: 'Tomorrow you play the biggest buy-in event of your year.',
-            o: [
-                'Avoid thinking about it so you arrive fresh',
-                'Visualize pressure spots and rehearse composed responses',
-                'Study new advanced lines all night so you have fresh weapons',
-                'Plan to caffeinate heavily right before the first hand',
+            "q": "What Is Your Current Miss Streak?",
+            "s": "Your Practice Stop Rule Triggers After Two Missed Checks In A Row. You Miss, Complete, Then Miss.",
+            "o": [
+                "Zero Misses",
+                "Three Misses",
+                "One Miss",
+                "Two Misses"
             ],
-            c: 1,
-            e: 'Mental rehearsal pre-exposes your nervous system to the stressors, so when they arrive live they are familiar rather than novel threats. Rehearsing the response, not just the scenario, is what makes the composed version of you available under fire.',
-            d: 3,
+            "c": 2,
+            "e": "A Completed Check Broke The Streak. Only The Latest Miss Remains.",
+            "d": 1
         },
         {
-            q: 'Mid-hand in the largest pot of your life, your mind goes blank. What is the correct emergency protocol?',
-            s: 'You face a river check-raise for your tournament life and cannot form a thought.',
-            o: [
-                'Act immediately since thinking is not working anyway',
-                'Reset physically, then reconstruct the action street by street',
-                'Look at the opponent and decide purely from his face',
-                'Fold because blanking suggests your subconscious detected strength you cannot articulate',
+            "q": "What Can Resolve The Official Wager?",
+            "s": "At A Live Table Two Players Announce Different Totals. The Dealer Is Available.",
+            "o": [
+                "Choose The Smaller Figure",
+                "Request The Dealer's Count",
+                "Use The Louder Estimate",
+                "Average The Two Amounts"
             ],
-            c: 1,
-            e: 'Acute stress can momentarily block working memory; the fastest route back is calming physiology first, because reasoning cannot restart while the alarm is loud. Rebuilding the action sequence step-by-step then reloads the context that panic wiped out.',
-            d: 4,
-            m: { tiltLevel: 'High', emotionalState: 'Frozen', triggerType: 'Huge Pot' },
+            "c": 1,
+            "e": "Two Estimates Conflict. Ask The Dealer To Confirm The Wager.",
+            "d": 2
         },
         {
-            q: 'Why does having a clearly defined bankroll and shot-taking plan directly improve decision quality in big games?',
-            s: 'Two players sit in the same 10/20 game: one with 10 buy-ins earmarked from a 150 buy-in roll and a stop-loss, one with his last 3 buy-ins.',
-            o: [
-                'It does not; skill is independent of funding',
-                'A survivable worst case frees attention for strategy',
-                'A larger roll mechanically increases the value of each correct decision',
-                'The plan matters after a loss, not while choosing a line inside a pot',
+            "q": "Which Item Is A Direct Bodily Observation?",
+            "s": "You Notice Tight Shoulders And Think Everyone Expects You To Win.",
+            "o": [
+                "A Costly Mistake Awaits",
+                "Others Expect A Win",
+                "A Bluff Is Coming",
+                "Tight Shoulders"
             ],
-            c: 1,
-            e: 'Scared money plays scared because part of the brain is genuinely defending survival, and that fear taxes every close decision. A pre-approved downside converts the game back into a pure decision exercise, which is the only mode where your full skill is available.',
-            d: 2,
+            "c": 3,
+            "e": "Muscle Tension Is Something You Noticed. The Other Statements Are Predictions Or Interpretations.",
+            "d": 2
         },
         {
-            q: 'You just won the biggest pot of the session and your heart is still pounding two hands later. What is the professional move?',
-            s: 'A 400BB pot shipped your way and you can feel adrenaline pushing you to "keep the rush going."',
-            o: [
-                'Ride the momentum with looser calls while you are running hot',
-                'Treat post-win adrenaline exactly like tilt',
-                'Cash out immediately; big wins must be protected at all costs',
-                'Show the table your hand history to build a fearsome image',
+            "q": "How Much Time Precedes That Reserve?",
+            "s": "A Timed Drill Gives Twelve Seconds. You Reserve Four For Checking Your Selection.",
+            "o": [
+                "Sixteen Seconds",
+                "Twelve Seconds",
+                "Four Seconds",
+                "Eight Seconds"
             ],
-            c: 1,
-            e: 'Excitement and tilt are both high-arousal states that degrade judgment; euphoria just feels better while it costs you. Momentum is not a real force in card distribution, so the winning move is returning to baseline before adrenaline writes your next range.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Euphoric', triggerType: 'Big Win' },
+            "c": 3,
+            "e": "The Four Seconds Are Inside The Limit. Twelve Minus Four Gives Eight.",
+            "d": 2
         },
         {
-            q: 'Which reframe best converts final-table pressure into usable focus?',
-            s: 'You feel crushing weight at your first major final table.',
-            o: [
-                '"Everything rides on the next few hours"',
-                'Pressure marks an earned chance; focus on this decision',
-                '"If I lose this, the whole year was wasted"',
-                '"Everyone watching expects me to fail"',
+            "q": "Which Input Is Missing For Prize Analysis?",
+            "s": "The Final Table Adds A Prize Jump. A Friend Offers A Cash-Game Answer Based Solely On Chip Value.",
+            "o": [
+                "The Table Color",
+                "The Payout Structure",
+                "The Spectator Count",
+                "The Prior Cash Result"
             ],
-            c: 1,
-            e: 'Framing pressure as evidence of earned opportunity converts threat arousal into challenge arousal, which supports rather than suppresses performance. Narrowing scope to the next decision keeps attention on what you control instead of the imagined verdict of the outcome.',
-            d: 3,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the most common physical sign that pressure has started to affect your decisions?',
-            s: 'You are three-handed at a final table and want to catch the moment pressure begins to matter.',
-            o: [
-                'Your vision narrows to the pot and your breathing becomes shallow and fast',
-                'You start to feel unusually calm and detached, which most players mistake for confidence',
-                'You become extremely talkative with the other players and the dealer',
-                'You notice you are counting your chips more often than you normally would',
-            ],
-            c: 0,
-            e: 'The stress response shows up first in the body: narrowed attention and shallow breathing arrive before any decision changes. Recognizing those two signs gives you a reliable early cue to slow down and reset.',
-            d: 1,
+            "c": 1,
+            "e": "Cash Chip Values Alone Do Not Describe Prize Payments. The Payout Structure Is Required.",
+            "d": 2
         },
         {
-            q: 'Why does a big pot feel harder to play than the same decision for a small pot?',
-            s: 'A river call you would make instantly for 20 big blinds feels impossible for 200.',
-            o: [
-                'Because the odds genuinely change when the pot is larger, so the decision is objectively different',
-                'Because the emotional weight of the money distorts a decision that is mathematically the same',
-                'Because opponents play more honestly in big pots, which makes the call less profitable than in small pots',
-                'Because large pots take longer to count, which gives the mind more time to invent reasons to fold',
+            "q": "Which Action Respects The Cutoff?",
+            "s": "You Promised To Stop At Nine. At Nine You Feel Pressure To Recover A Loss.",
+            "o": [
+                "Move The Cutoff Back",
+                "Add One More Orbit",
+                "End Play At Nine",
+                "Wait For A Profit"
             ],
-            c: 1,
-            e: 'Pot odds do not care how much the money means to you, but your nervous system does. Training yourself to see the decision in ratios rather than in rent money is how the same call becomes available at every size.',
-            d: 2,
+            "c": 2,
+            "e": "The Cutoff Was Set By Time. A Loss Does Not Extend It.",
+            "d": 2
         },
         {
-            q: 'What is the value of rehearsing high-pressure spots away from the table?',
-            s: 'A coach has you visualize shoving a final-table bubble every morning for a week.',
-            o: [
-                'It lets you memorize an emotional script that can replace live analysis under pressure',
-                'It gives the mind a familiar template, so the real moment feels less novel and less threatening',
-                'Treat rehearsal as technical study only, because emotional responses require real stakes',
-                'It teaches you the exact ranges to shove, which is the main thing that matters in the real moment',
+            "q": "Which Description Fits?",
+            "s": "You Need A One-Sentence Description Without Predicting The Outcome.",
+            "o": [
+                "I Am About To Lose",
+                "I Face A River Raise",
+                "They Expect A Call",
+                "I Will Be Embarrassed"
             ],
-            c: 1,
-            e: 'Novelty is a large part of what makes pressure overwhelming. Rehearsal cannot remove the stakes, but it removes the surprise, and a mind that has been there before has more room to run its process.',
-            d: 2,
+            "c": 1,
+            "e": "A Raise Is A Recorded Event. The Rest Predict A Result Or A Reaction.",
+            "d": 1
         },
         {
-            q: 'How should you handle the urge to "play safe" when a big decision arrives in a huge pot?',
-            s: 'Deep in a major event you face a decision where the aggressive line is clearly best but the passive line feels safer.',
-            o: [
-                'Take the safe line, because protecting your stack usually matters more than a marginal amount of extra value',
-                'Recognize that the feeling of safety is about your nerves, not about the equity, and take the best line',
-                'Take the safe line this time and promise yourself the aggressive line in the next similar spot',
-                'Split the difference with a medium-sized bet, which captures some of both lines\' advantages',
+            "q": "Which Detail Should You Recover?",
+            "s": "A Large Pot Makes You Forget Whether The Button Folded. The Replay Is Available.",
+            "o": [
+                "The Button's Last Action",
+                "The Dealer's Next Move",
+                "The Button's Last Win",
+                "The Final Payout"
             ],
-            c: 1,
-            e: 'Safety is a feeling and equity is a fact, and under pressure the feeling disguises itself as prudence. Naming the feeling for what it is lets you act on the analysis you would trust in a calm moment.',
-            d: 3,
+            "c": 0,
+            "e": "The Missing Fact Concerns Who Remains. The Action Log Can Settle It.",
+            "d": 2
         },
         {
-            q: 'What is the role of a breathing pattern in a high-stakes decision?',
-            s: 'A mental-game coach recommends a slow exhale before acting in any pot above a threshold you set.',
-            o: [
-                'It slows the game so much that opponents become uncomfortable and make mistakes',
-                'It lowers arousal enough for reasoning to stay in charge',
-                'It signals confidence to opponents, which makes bluffs more likely to succeed',
-                'It has only placebo value, since breathing cannot change how a decision is made',
+            "q": "Which Setup Isolates That Cue?",
+            "s": "You Want To Test Pressure From A Countdown Without Risking Money.",
+            "o": [
+                "Free Drills Versus Paid Events",
+                "Timed Turns Versus Untimed Rivers",
+                "Same Free Drills With And Without A Timer",
+                "Different Formats On Different Clocks"
             ],
-            c: 1,
-            e: 'A slow exhale is one of the few levers that directly reduces arousal in seconds. Lower arousal keeps deliberate reasoning available, which is the whole difference between a pressured decision and a calm one.',
-            d: 1,
+            "c": 2,
+            "e": "A Matched Practice Set Changes The Timer Alone. The Other Designs Add Differences.",
+            "d": 2
         },
         {
-            q: 'You have made a large mistake in a huge pot at a final table. What matters most in the next ten minutes?',
-            s: 'You just folded the best hand for a life-changing amount and the replay is running on a loop in your head.',
-            o: [
-                'Working out exactly how much equity you gave up so that the size of the mistake is clear',
-                'Closing the replay and giving the next hands your full attention',
-                'Telling the table you know you misplayed the hand so that nobody thinks you are a weak player',
-                'Playing the next few hands aggressively to recover the chips you gave away',
+            "q": "How Many Process Points Did You Earn?",
+            "s": "A Practice Score Gives One Point Per Completed Step. You Finish Three Of Five.",
+            "o": [
+                "Two Points",
+                "Three Points",
+                "One Point",
+                "Five Points"
             ],
-            c: 1,
-            e: 'A mistake in a big spot is dangerous mainly because of the mistakes it produces afterwards. The hand is over; the tournament is not, and the value of the next ten minutes depends entirely on where your attention goes.',
-            d: 3,
+            "c": 1,
+            "e": "Each Completed Step Earns One Point. Three Steps Earn Three.",
+            "d": 1
         },
         {
-            q: 'What distinguishes productive pre-game nerves from harmful anxiety?',
-            s: 'Before a big event you feel a buzz of energy and are not sure whether it is good or bad.',
-            o: [
-                'Productive nerves feel energizing, while harmful anxiety feels physically uncomfortable',
-                'Productive nerves sharpen focus on the task; anxiety fixates on outcomes',
-                'Productive nerves are felt only by experienced players, while anxiety is felt only by beginners',
-                'There is no difference, because all pre-game arousal harms performance and must be suppressed',
+            "q": "Where Should Verification Resume?",
+            "s": "A Rail Comment Interrupts You Halfway Through Checking The Amount.",
+            "o": [
+                "At The Final Result Summary",
+                "At The Next Hand In The Session",
+                "At The Interrupted Amount Check",
+                "At The Previous Session's Score"
             ],
-            c: 1,
-            e: 'Arousal directed at the task is fuel; arousal directed at what might happen is a drain. The same buzz can be either, and the question that decides it is whether your attention is on the next decision or on the prize.',
-            d: 3,
+            "c": 2,
+            "e": "The Interrupted Check Is Unfinished. Verify It Before Relying On The Amount.",
+            "d": 2
         },
         {
-            q: 'How does a clear shot-taking plan reduce pressure when you sit in a bigger game?',
-            s: 'You have taken a shot two stakes above your normal game with a strict plan for when to leave.',
-            o: [
-                'It allows lower-variance lines near the stop point, so the remaining risk can be controlled in-hand',
-                'It defines the worst case in advance, so the money at risk in each pot is already accepted',
-                'It makes opponents respect you more, because they can tell you have a professional plan',
-                'It has no effect on pressure, because pressure depends only on the size of the pots',
+            "q": "Which Step Prevents A Selection Mismatch?",
+            "s": "You Feel Rushed But The Clock Still Shows Time. Your Plan Requires One Review Of The Chosen Button.",
+            "o": [
+                "Compare The Previous Result",
+                "Predict How The Pot Ends",
+                "Check The Audience Reaction",
+                "Read The Selected Action Back"
             ],
-            c: 1,
-            e: 'Uncertainty about how bad it could get is a large part of pressure. A pre-defined stop turns the unknown into a known and accepted number, which frees attention for the decisions inside that boundary.',
-            d: 2,
+            "c": 3,
+            "e": "Reading The Button Tests The Intended Selection. A Prediction Cannot Verify The Control.",
+            "d": 2
         },
         {
-            q: 'What is the correct response when your hands start shaking as you push a large bet across the line?',
-            s: 'You are executing a big planned bluff and notice a visible tremor in your hands.',
-            o: [
-                'Pull the bet back and check instead, because a physical reaction means the bluff is a mistake',
-                'Complete the action as planned and treat the tremor as a normal reaction to a big moment',
-                'Apologize to the table for the delay and explain that you are cold',
-                'Push the chips in faster so that the tremor is harder for opponents to see',
+            "q": "Which Change Removes The Countdown While You Review?",
+            "s": "A Free Drill Pauses Automatically At Your Request.",
+            "o": [
+                "Hide The Chip Stacks",
+                "Pause The Drill",
+                "Skip The Review",
+                "Mute The Sound"
             ],
-            c: 1,
-            e: 'The body reacts to stakes whether the decision is right or wrong, so a tremor carries no information about the quality of the play. The decision was made calmly; the execution simply has to follow it.',
-            d: 2,
+            "c": 1,
+            "e": "The Pause Stops The Timer. Muting A Sound Leaves The Countdown Running.",
+            "d": 1
         },
         {
-            q: 'Why do pressure situations reward players who have simplified their strategy in advance?',
-            s: 'Two players of equal skill reach a final table, but one has a written plan for the common spots.',
-            o: [
-                'Because a simplified strategy is usually more profitable than a detailed one at any stage',
-                'Because working memory shrinks under stress and a plan needs less of it',
-                'Because opponents can read a complex strategy more easily than a simple one',
-                'Because a written plan is required by the rules of most major tournaments',
+            "q": "What Should You Add To Measure Recall?",
+            "s": "You Suspect Pressure Affects Your Recall. You Record Only How Much You Won.",
+            "o": [
+                "Actions Recalled Accurately",
+                "Average Chips Won",
+                "Session Profit Rank",
+                "Size Of The Largest Winning Pot"
             ],
-            c: 1,
-            e: 'Stress reduces the number of things you can hold in mind at once. A plan made in a calm state does the heavy thinking ahead of time, so the pressured moment only has to recognize the spot and execute.',
-            d: 3,
+            "c": 0,
+            "e": "Recall Requires Comparison With The Event Log. Results Measure A Different Outcome.",
+            "d": 2
         },
         {
-            q: 'A player says his heart is pounding before a big decision and asks whether he should wait until it calms. What is the best advice?',
-            s: 'The pot is huge and he has a full time bank available.',
-            o: [
-                'Wait as long as the rules allow, because no good decision can be made while the heart is pounding',
-                'Take a few slow breaths, then run the process; the pounding need not disappear first',
-                'Act immediately, because the pounding will only get worse the longer he waits',
-                'Fold, because a pounding heart is the body telling him that the decision is too big for his bankroll',
+            "q": "What Full Amount Faces You To Call?",
+            "s": "You Need To Distinguish The Bet From The Pot. The Pot Was 40 Before A Bet Of 15 With No Raise.",
+            "o": [
+                "15 Chips",
+                "70 Chips",
+                "40 Chips",
+                "55 Chips"
             ],
-            c: 1,
-            e: 'Waiting for the heart to fully calm is waiting for something that may not happen in the time available. A few breaths lower arousal enough to think, and the process itself is what produces a good decision, not a perfectly quiet body.',
-            d: 3,
+            "c": 0,
+            "e": "The Outstanding Bet Is 15. The Existing Pot Is Separate.",
+            "d": 2
         },
         {
-            q: 'What is the best use of the break before a final table?',
-            s: 'You have thirty minutes before play resumes with a large amount of money on the line.',
-            o: [
-                'Studying push and fold charts for every stack size so that no spot can surprise you',
-                'Eating, moving, and briefly rehearsing your process for the spots you expect most',
-                'Watching the opponents in the lobby to gather reads on how nervous each of them looks',
-                'Calculating the exact prize money at each finishing position so the stakes are clear',
+            "q": "Which Response Keeps The Boundary?",
+            "s": "A Player Demands You Explain A Live Hand While Your Plan Forbids Discussing It.",
+            "o": [
+                "Confirm Their Guess",
+                "Describe One Hole Card",
+                "Decline To Discuss The Hand",
+                "Give Your Exact Reasoning"
             ],
-            c: 1,
-            e: 'The body needs fuel and movement, and the mind needs a brief rehearsal, not a cram session. Calculating prize money aims attention at outcomes, which is the wrong direction for the next three hours.',
-            d: 2,
+            "c": 2,
+            "e": "Declining Keeps The Information Private. Even A Partial Answer Can Reveal It.",
+            "d": 2
         },
         {
-            q: 'How should you interpret feeling strangely calm in the biggest pot of your life?',
-            s: 'You expected to feel nervous but instead feel almost nothing as you face a huge decision.',
-            o: [
-                'As proof that you are a natural high-stakes player who does not need mental-game work',
-                'As possible dissociation, which deserves a quick check that your process is actually running',
-                'As a sign that the decision does not matter, because your body would react if it did',
-                'As a reason to take a bigger risk than usual, because calm players play their best when they gamble',
+            "q": "What Confirms Whether The Action Registered?",
+            "s": "The Screen Flashes A Connection Error During Submission. The History Is Available.",
+            "o": [
+                "The Amount You Intended",
+                "The Accepted Action In History",
+                "The Warning Sound",
+                "A Memory Of Tapping"
             ],
-            c: 1,
-            e: 'Numbness under extreme pressure is a known stress response, and it can feel like calm while the process has quietly switched off. A brief check that you are actually thinking through the spot separates real composure from shutdown.',
-            d: 4,
+            "c": 1,
+            "e": "An Attempted Tap Does Not Prove Acceptance. Check The Recorded Event.",
+            "d": 2
         },
         {
-            q: 'What is the danger of counting the prize money during a big decision?',
-            s: 'Facing a call for your tournament life, you catch yourself calculating what second place pays.',
-            o: [
-                'There is no danger, because knowing the payouts is essential to any correct decision late in a tournament',
-                'It pulls attention from the hand to the consequences, which is where pressure does its damage',
-                'It slows the decision so much that the clock will be called, which forces a rushed action',
-                'It pushes players toward larger bets because money-focused thinking favors forceful action',
+            "q": "How Many Steps Were Still Completed?",
+            "s": "Your Pressure Rehearsal Uses A Five-Step Checklist. Two Steps Are Skipped When Observers Arrive.",
+            "o": [
+                "Five Steps",
+                "Three Steps",
+                "Seven Steps",
+                "Two Steps"
             ],
-            c: 1,
-            e: 'Payout structure belongs in your preparation, not in the middle of a hand. In the moment, thinking about what the money means replaces analysis with fear, and the decision is made by the consequence rather than by the cards.',
-            d: 3,
+            "c": 1,
+            "e": "Subtract The Two Omissions From Five. Three Steps Remain.",
+            "d": 2
         },
         {
-            q: 'Why can a run of easy decisions at a final table be a hidden danger?',
-            s: 'You have folded comfortably for forty minutes and suddenly face a complicated three-way pot.',
-            o: [
-                'Because long periods of folding lower your chip count, which makes every later decision worse',
-                'Because the mind relaxes during the easy stretch and the hard spot arrives without warning',
-                'Because opponents notice a folding player and will bluff him relentlessly when a big pot arrives',
-                'Because the easy decisions were probably mistakes, since good final-table play involves many raises',
+            "q": "Which Set Has The Higher Error Rate?",
+            "s": "You Compare Four Calm Drills With Eight Timed Drills. Both Sets Have Two Mistakes.",
+            "o": [
+                "Neither Has Errors",
+                "Equal Rates",
+                "The Timed Set",
+                "The Calm Set"
             ],
-            c: 1,
-            e: 'Pressure is easier to handle when you are already engaged. A long quiet stretch lets attention drift, and the sudden big spot has to be met from a standing start, which is why a between-hand routine matters even when nothing is happening.',
-            d: 3,
+            "c": 3,
+            "e": "Two Of Four Is Half. Two Of Eight Is One Quarter.",
+            "d": 1
         },
         {
-            q: 'What does it mean to "trust your preparation" in a high-pressure decision?',
-            s: 'You have studied a spot many times and now face it for a huge amount with a strong urge to second-guess.',
-            o: [
-                'Acting on the studied answer without any thought, because thinking under pressure only introduces errors',
-                'Running your normal process and acting on it despite the urge to reopen the question',
-                'Treating the studied line as background only because live details outweigh it',
-                'Asking for extra time so that the study can be repeated from scratch at the table',
+            "q": "What Fulfills That Trigger?",
+            "s": "Your Written Break Trigger Is Losing Track Of The Pot Twice. It Just Happened For The Second Time.",
+            "o": [
+                "Switch To Another Table",
+                "Restart The Counter",
+                "Take The Planned Break",
+                "Wait For A Losing Hand"
             ],
-            c: 1,
-            e: 'Preparation earns its value when the moment is too loud to think from scratch. The process still runs, but when it confirms what was studied, the urge to reopen the question is nerves, not new information.',
-            d: 3,
+            "c": 2,
+            "e": "The Second Lapse Meets The Condition. Pot Results Do Not Enter The Rule.",
+            "d": 2
         },
         {
-            q: 'How should you treat opponents\' visible nervousness at a high-stakes table?',
-            s: 'Two players at your final table are clearly shaking and speaking in short sentences.',
-            o: [
-                'As proof they are weak players who should be bluffed at every opportunity',
-                'As one input among many, remembering that nervous players can still act correctly',
-                'Wait for the reaction to predict the same hand class twice, then treat it as a stable tell',
-                'As a modest strength signal because players often relax once a strong hand reaches showdown',
+            "q": "Which Amount Should You Verify Before Acting?",
+            "s": "A Player Announces A Raise And Your App Still Shows The Previous Bet. You Can Wait For An Update.",
+            "o": [
+                "The Earlier Bet Size",
+                "The Current Prize Jump",
+                "The Updated Total To Call",
+                "The Table's Average Pot"
             ],
-            c: 1,
-            e: 'Nerves tell you a player is under pressure, not what he holds or what he will do. Some nervous players freeze into passivity and others follow their plan perfectly, so the reaction is context, never a conclusion.',
-            d: 4,
+            "c": 2,
+            "e": "The Announced Raise May Change The Price. Check The Current Total.",
+            "d": 2
         },
         {
-            q: 'What is the most important characteristic of an emergency routine for when your mind blanks mid-hand?',
-            s: 'Your coach asks you to design a three-step routine for the moment you cannot think in a big pot.',
-            o: [
-                'It should be long and thorough, so that it can replace the analysis you are unable to perform',
-                'It should be short and physical enough to run even when reasoning is unavailable',
-                'It should involve talking to the dealer, because an external voice restarts the thinking process',
-                'It should end with a fold, because folding is usually the safest action when the mind goes blank',
+            "q": "What Does The Count Comparison Show?",
+            "s": "You Practiced Identifying Pressure Cues. During A Big Hand Your Hands Shake But Your Count Matches The Log.",
+            "o": [
+                "Your Count Was Accurate Here",
+                "Pressure Improved Your Math",
+                "Shaking Predicts A Mistake",
+                "The Next Count Will Be Right"
             ],
-            c: 1,
-            e: 'When reasoning is offline, only simple automatic actions are available. A short physical routine, such as a breath, a posture reset, and one anchor sentence, restarts the process without requiring the very thinking that just failed.',
-            d: 4,
+            "c": 0,
+            "e": "The Counts Agree For This Hand. One Match Does Not Establish A Cause Or Future Accuracy.",
+            "d": 2
         },
         {
-            q: 'Why do players often play their worst poker immediately after winning a huge pot rather than after losing one?',
-            s: 'You doubled through the chip leader and feel euphoric as the next hand is dealt.',
-            o: [
-                'Because winning a huge pot usually tilts opponents, who then play back at you aggressively',
-                'Because elation is arousal too, and it drives careless decisions that feel like confidence',
-                'Because the bigger stack forces you to play more hands, and more hands means more mistakes',
-                'Because dealers deal faster after a big pot, which shortens the time available to think',
+            "q": "Which Note Includes Both?",
+            "s": "A Coach Asks For A Cue And A Concrete Response.",
+            "o": [
+                "When Rushed, Read Back The Bet",
+                "I Should Feel Calmer Next Time",
+                "The River Decision Took Longer",
+                "The Last Hand Felt Stressful"
             ],
-            c: 1,
-            e: 'Arousal does not care whether it came from joy or pain; either state narrows thinking. Elation is especially dangerous because it feels good and therefore goes unchecked, which is why the reset routine should fire after big wins too.',
-            d: 3,
+            "c": 0,
+            "e": "The Cue Is Feeling Rushed. Reading Back The Bet Is An Observable Response.",
+            "d": 2
         },
         {
-            q: 'What is the mature relationship between a player and the money on the table in a high-stakes game?',
-            s: 'A student asks how professionals seem indifferent to pots worth more than a car.',
-            o: [
-                'Professionals genuinely do not care about money, which is why they can play so well',
-                'Professionals have converted the money into units and decisions during the hand',
-                'Professionals are wealthy enough that the amounts are trivial to them',
-                'Professionals experience the same pressure but are better at hiding its visible signs',
+            "q": "When Must Practice End To Leave The Full Debrief?",
+            "s": "Your Rehearsal Has A Ten-Minute Limit, Including A Two-Minute Debrief.",
+            "o": [
+                "After Twelve Minutes",
+                "After Ten Minutes",
+                "After Two Minutes",
+                "After Eight Minutes"
             ],
-            c: 1,
-            e: 'The money matters enormously, which is precisely why it must be translated into abstractions during play. Units and equity are the language of decisions; rent and cars are the language of pressure, and only one of them belongs at the table.',
-            d: 4,
+            "c": 3,
+            "e": "The Debrief Uses Part Of The Block. Eight Minutes Remain For Rehearsal.",
+            "d": 1
         },
         {
-            q: 'How should you approach a heads-up match for a large title when your opponent is famous?',
-            s: 'You reach heads-up against a player whose name you have known since you started playing.',
-            o: [
-                'Play far tighter than usual, because a famous player will exploit any looseness immediately',
-                'Play the ranges and reads in front of you; the name is not a hand',
-                'Play far looser than usual to show the famous player that you are not intimidated',
-                'Concede as many small pots as possible so that the match is decided by a single big hand',
+            "q": "What Removes The Remaining Visible Distraction?",
+            "s": "You Want To Reduce Audience Distraction. A Muted Practice Replay Still Shows Chat.",
+            "o": [
+                "Change The Replay Speed",
+                "Disable The Bet Labels",
+                "Turn The Volume Lower",
+                "Hide The Chat Panel"
             ],
-            c: 1,
-            e: 'Reputation is not a hand. The opponent still has to make decisions with cards, and your job is the same as against anyone: read the actual play and respond to it. Adjusting to the name instead of the play is pressure making your decisions.',
-            d: 3,
+            "c": 3,
+            "e": "The Remaining Distraction Is Visual Text. Hide That Panel While Retaining Hand Information.",
+            "d": 1
         },
         {
-            q: 'What long-term practice most increases tolerance for pressure at the table?',
-            s: 'A player wants to become genuinely comfortable in big spots rather than just surviving them.',
-            o: [
-                'Playing primarily at stakes where the money does not matter, so pressure rarely arises',
-                'Gradual exposure to larger spots within a bankroll plan, with review after each',
-                'Avoiding all big spots until you have won enough small ones to feel invincible',
-                'Watching videos of professionals playing huge pots so that the amounts feel normal',
+            "q": "Which Note Records An Actual Correction?",
+            "s": "Your Partner Wants An Example Of Recovery After A Missed Check.",
+            "o": [
+                "I Thought About Reviewing My Timing",
+                "I Reopened The Log And Verified The Raise",
+                "I Won Despite Forgetting The Price",
+                "I Felt Rushed As The Clock Ran Down"
             ],
-            c: 1,
-            e: 'Pressure tolerance grows through repeated, survivable exposure followed by honest review, the same way any capacity grows. Avoidance keeps the threshold low, and watching others cannot train your own nervous system.',
-            d: 4,
+            "c": 1,
+            "e": "Reopening The Log Recovered The Missing Information. Feelings And Results Do Not Establish A Correction.",
+            "d": 2
+        },
+        {
+            "q": "What Comparison Accounts For Different Exposure?",
+            "s": "A Single Crowded Session Contains More Errors Than A Quiet One, But The Crowded Session Was Twice As Long.",
+            "o": [
+                "Errors Per Decision",
+                "Attendance Per Room",
+                "Largest Error Alone",
+                "Total Mistakes Alone"
+            ],
+            "c": 0,
+            "e": "A Rate Uses The Number Of Opportunities. Raw Totals Ignore How Many Decisions Occurred.",
+            "d": 2
         },
     ],
 
@@ -1638,399 +1630,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-005': [
         {
-            q: 'You have folded for 90 minutes straight in a live game. Which thought pattern signals danger?',
-            s: 'Card-dead all night, you look down at K9o under the gun and feel a strong pull to "finally play a hand."',
-            o: [
-                '"Folding is also a decision that earns money by avoiding losses"',
-                '"I am due for a playable hand, and boredom means it is time to loosen up"',
-                '"My discipline is my edge over everyone else who cracks in this seat"',
-                '"Blind pressure is real but small; my ranges already account for it"',
+            "q": "Which Input Is Still Missing?",
+            "s": "Your Entry Checklist Requires Both A Known Position And A Confirmed Price. You Know Only Your Position.",
+            "o": [
+                "The Current Price",
+                "The Previous Result",
+                "The Seat Location",
+                "The Next Dealer"
             ],
-            c: 1,
-            e: 'Feeling "due" is the gambler\'s fallacy, and using boredom as a range-widening signal converts an emotional state into a strategic error. The deck has no memory; K9o under the gun is the same losing open it was an hour ago.',
-            d: 1,
-            m: { tiltLevel: 'Low', emotionalState: 'Bored', triggerType: 'Card Dead' },
+            "c": 0,
+            "e": "Position Is Known. The Price Remains Unknown.",
+            "d": 2
         },
         {
-            q: 'What is the most productive way to spend the time while folding trash hands?',
-            s: 'A student asks what "playing" actually means during the 75 percent of hands he folds preflop.',
-            o: [
-                'Checking your phone to keep boredom manageable',
-                'Actively studying opponents',
-                'Calculating exactly how much the blinds have cost you tonight',
-                'Chatting constantly so opponents like you',
+            "q": "What Did Those Folds Change About The Next Deal?",
+            "s": "You Folded Ten Hands And Now Feel Owed A Premium Pair In A Fresh Independent Deal.",
+            "o": [
+                "A Pair Became Due",
+                "Nothing About Its Odds",
+                "Strong Hands Became Rarer",
+                "The Chance Of Aces Rose"
             ],
-            c: 1,
-            e: 'Folded hands are free observation time, and reads gathered while uninvolved are often cleaner because you are emotionally neutral. Boredom is a signal you have stopped working, not a signal the game has stopped offering information.',
-            d: 2,
+            "c": 1,
+            "e": "Independent Shuffles Do Not Track Your Folds. The Next Deal Has The Same Distribution.",
+            "d": 2
         },
         {
-            q: 'Why does impatience typically cost more than most technical leaks?',
-            s: 'A database review shows a player\'s biggest losses come from hands he had no business entering.',
-            o: [
-                'Impatience adds losing hands and compounds later errors',
-                'Because impatience only affects tournament players',
-                'Because technical leaks cannot be fixed while impatience can',
-                'It does not; patience is overrated in aggressive modern games',
+            "q": "Why Pause Before Using The Chart?",
+            "s": "Your Practice Chart Covers Unopened Pots. Someone Raises Before You.",
+            "o": [
+                "Your Cards Have Two Ranks",
+                "The Blinds Are Posted",
+                "The Pot Is Already Open",
+                "The Button Still Has Chips"
             ],
-            c: 0,
-            e: 'A technical leak misplays hands you should be playing; impatience manufactures losing situations that should never exist, each one dragging a full postflop tree of further losses behind it. Range discipline is therefore among the highest-ROI mental skills.',
-            d: 3,
+            "c": 2,
+            "e": "A Raise Changes The Spot. The Unopened Chart No Longer Describes It.",
+            "d": 1
         },
         {
-            q: 'A tight player finally picks up aces after hours of folding and overplays them into an obvious flopped straight. What psychological force is at work?',
-            s: 'He refuses to fold despite four bets going in on a terrible runout, saying "I waited all night for this."',
-            o: [
-                'Outcome bias',
-                'Sunk cost and entitlement',
-                'Gambler\'s fallacy about flush cards',
-                'Anchoring on preflop equity percentages',
+            "q": "How Much Time Remains?",
+            "s": "Your Plan Caps Practice At Twenty Minutes. You Have Spent Sixteen Waiting And Two Reviewing.",
+            "o": [
+                "Eighteen Minutes",
+                "Sixteen Minutes",
+                "Four Minutes",
+                "Two Minutes"
             ],
-            c: 1,
-            e: 'Hours of folding create a felt investment, and entitlement converts aces from a strong preflop hand into a lottery ticket that must pay off. Each street is a fresh decision about current equity; the wait is a sunk cost with zero claim on this pot.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Entitled', triggerType: 'Long Card-Dead Stretch' },
+            "c": 3,
+            "e": "Waiting And Review Both Count. Eighteen Of Twenty Minutes Have Passed.",
+            "d": 1
         },
         {
-            q: 'What distinguishes disciplined tightness from fear-based passivity?',
-            s: 'Two players both fold a lot; one is a winner and one is a loser.',
-            o: [
-                'The winner folds less often overall',
-                'Discipline folds outside strategy and attacks inside it',
-                'The passive player is actually correct in tough games',
-                'There is no meaningful difference; tight is tight',
+            "q": "Which Reason Comes From Social Pressure?",
+            "s": "A Friend Challenges You To Enter The Next Pot Because You Look Bored.",
+            "o": [
+                "Confirming The Active Seats",
+                "Rechecking The Current Price",
+                "Identifying The First Raiser",
+                "Proving You Will Get Involved"
             ],
-            c: 1,
-            e: 'Patience means waiting for profitable situations and then attacking them fully; passivity means avoiding variance even when EV commands action. The fold button is a tool in one case and a hiding place in the other.',
-            d: 3,
+            "c": 3,
+            "e": "The Challenge Asks You To Prove Something. It Supplies No Hand Information.",
+            "d": 2
         },
         {
-            q: 'How should you respond internally when a maniac wins three huge pots with junk hands you disciplined yourself to fold?',
-            s: 'The table wildman has run 74o and J3s into two stacks tonight while you fold and wait.',
-            o: [
-                'Loosen up to his level, since the game is obviously rewarding junk tonight',
-                'Recommit to your ranges and let his short-term runout remain irrelevant',
-                'Leave the table; maniacs make games unbeatable',
-                'Start limping more hands to see cheap flops and out-gamble him',
+            "q": "Which Entry Is Descriptive?",
+            "s": "You Want To Log Boredom Without Inferring A Strategy Error.",
+            "o": [
+                "My Range Has Become Too Tight",
+                "My Next Raise Will Be Wrong",
+                "I Felt Restless After Six Folds",
+                "The Table Forced Me To Loosen"
             ],
-            c: 1,
-            e: 'Short-run results from a hyper-loose player are a variance advertisement, not a strategy lesson. Envy of his rush is a patience trap; the correct emotional stance is gratitude that the table contains a long-term donor.',
-            d: 2,
-            m: { tiltLevel: 'Medium', emotionalState: 'Envious', triggerType: 'Loose Player Winning' },
+            "c": 2,
+            "e": "The Feeling And Count Are Reported Directly. The Other Claims Need More Evidence.",
+            "d": 2
         },
         {
-            q: 'What role does a pre-defined starting-hand strategy play in patience?',
-            s: 'A coach insists his student write down opening ranges by position before the next session.',
-            o: [
-                'It is a beginner crutch that strong players discard',
-                'Written ranges turn patience into rule-following',
-                'It exists only so hands can be reviewed later',
-                'It makes you predictable, which outweighs any benefit',
+            "q": "Which Condition Failed?",
+            "s": "A Study Exercise Requires A Button Open Against Two Blinds. The Cutoff Has Already Limped.",
+            "o": [
+                "An Unopened Pot",
+                "A Known Seat Order",
+                "Two Blind Positions",
+                "A Visible Button"
             ],
-            c: 1,
-            e: 'Willpower is a depleting resource, and re-litigating every marginal preflop temptation drains it fast. Pre-committed ranges make the fold automatic, preserving cognitive fuel for the genuinely complex decisions later in hands.',
-            d: 2,
+            "c": 0,
+            "e": "A Limp Is A Voluntary Entry. This Example Does Not Begin With An Unopened Pot.",
+            "d": 2
         },
         {
-            q: 'Late in a long session, you notice "close enough" creeping into your preflop calls. What is actually happening and what should you do?',
-            s: 'Hands like QTo in early position have started feeling "basically the same" as hands in your range.',
-            o: [
-                'Your ranges were too tight before and fatigue is revealing the truth',
-                'Fatigue is eroding standards; use written ranges or end the session',
-                'This is fine as long as you win the next few pots',
-                'Switch to playing every suited hand to simplify decisions',
+            "q": "How Should You Follow The Plan?",
+            "s": "Your Plan Says To Stop When You Start Seeking Action For Its Own Sake. You Notice Exactly That Urge.",
+            "o": [
+                "Wait For A Big Win",
+                "Seek A Faster Table",
+                "Add Another Game",
+                "End The Session"
             ],
-            c: 1,
-            e: 'Fatigue lowers inhibition first, and range discipline is usually the first casualty, disguised as flexible judgment. The written range is the sober reference point; when you keep arguing with it, the argument itself is the signal to stop playing.',
-            d: 4,
-            m: { tiltLevel: 'Low', emotionalState: 'Fatigued', triggerType: 'Long Session' },
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the most useful way to define patience in poker?',
-            s: 'A student says patience means "folding a lot" and asks whether that is enough.',
-            o: [
-                'Folding as many hands as possible, because the tightest player at the table usually wins in the long run',
-                'Waiting for situations where your action has positive expectation, regardless of how long that takes',
-                'Rarely raising before the flop unless you hold one of the top five starting hands',
-                'Playing every session for at least six hours so that the good cards eventually arrive',
-            ],
-            c: 1,
-            e: 'Patience is about the quality of the spot, not the quantity of folds. A patient player folds trash without frustration and also plays a marginal hand aggressively when the situation makes it profitable.',
-            d: 1,
+            "c": 3,
+            "e": "The Urge Itself Is The Stated Trigger. Switching Games Does Not Stop Play.",
+            "d": 2
         },
         {
-            q: 'Why does boredom cause more mistakes than most players expect?',
-            s: 'After an hour of folding you notice you have started to look for reasons to play hands.',
-            o: [
-                'Because boredom is a physical illness that reduces the brain\'s oxygen supply during a session',
-                'Because the mind craves stimulation and lowers its standards to get it, disguised as reasoning',
-                'Because bored players fall asleep at the table and miss hands they should have played',
-                'Because boredom only occurs at bad tables, and bad tables are where mistakes are punished most',
+            "q": "What Share Did You Enter?",
+            "s": "In Twelve Hands You Folded Nine Before The Flop And Entered The Other Three.",
+            "o": [
+                "Three Quarters",
+                "One Third",
+                "One Quarter",
+                "One Half"
             ],
-            c: 1,
-            e: 'Boredom is uncomfortable, and the mind resolves discomfort by finding something to do. The danger is that the new standard for playing a hand feels like analysis when it is actually a craving for action.',
-            d: 2,
+            "c": 2,
+            "e": "Three Divided By Twelve Equals One Quarter. This Is A Description Of This Sample.",
+            "d": 2
         },
         {
-            q: 'What is the correct reaction when the player next to you wins his fourth pot with a hand you would have folded?',
-            s: 'A loose player has won with seven-deuce, nine-four, and two other junk hands in the last half hour.',
-            o: [
-                'Loosen your own range slightly, because the table conditions clearly reward playing more hands tonight',
-                'Keep your standards and remember that his hands will lose far more often than they win over time',
-                'Start playing the same junk hands he plays, so that you also benefit from the table\'s luck',
-                'Leave the table, because a player winning with junk means the game has become unbeatable',
+            "q": "What Should You Compare?",
+            "s": "You Want To Measure How Often Impatience Changes A Planned Decision.",
+            "o": [
+                "Planned And Actual Actions",
+                "Largest And Smallest Pots",
+                "Seat Numbers And Wins",
+                "Starting And Ending Balances"
             ],
-            c: 1,
-            e: 'A short sample of junk hands winning says nothing about their profitability. Patience means your standards depend on equity, not on what happened in the last thirty minutes at someone else\'s seat.',
-            d: 2,
+            "c": 0,
+            "e": "A Plan Deviation Is Visible In The Action Comparison. Record The Reason Separately.",
+            "d": 2
         },
         {
-            q: 'How should a patient player think about a long stretch of unplayable cards?',
-            s: 'You have not seen a hand worth raising in two hours.',
-            o: [
-                'As a sign that the deck is cold for you tonight and that the session should end early',
-                'As a normal stretch that carries no information about the next hand',
-                'As proof that your starting-hand standards are too tight for this particular game',
-                'As an opportunity to steal blinds with any two cards, because the table now believes you are tight',
+            "q": "What Did The Dry Spell Replace?",
+            "s": "Your Notes Say You Skipped The Range Check To End A Long Dry Spell.",
+            "o": [
+                "The Blind Posting",
+                "The Range Check",
+                "The Hand History",
+                "The Dealer Change"
             ],
-            c: 1,
-            e: 'The deck has no memory, and two hours of trash is well within ordinary distribution. Reading meaning into the stretch is how patience turns into impatience with an excuse attached.',
-            d: 1,
+            "c": 1,
+            "e": "The Skipped Step Was Checking The Range. A Long Wait Supplies No Substitute For It.",
+            "d": 2
         },
         {
-            q: 'Which statement best describes the relationship between patience and aggression?',
-            s: 'A coach says the most patient players he knows are also among the most aggressive.',
-            o: [
-                'The coach is mistaken, because patience and aggression are opposite styles that cannot coexist',
-                'Patience selects the spot and aggression exploits it, so the two skills work together',
-                'Aggression is only for tournaments, while patience belongs to cash games',
-                'Patient players are aggressive only when they hold the nuts, which is what makes them predictable',
+            "q": "Who Entered Voluntarily First?",
+            "s": "A Drill Asks You To Identify The First Voluntary Entry. Two Players Fold And The Third Calls The Blind.",
+            "o": [
+                "The Forced Blind",
+                "The Third Player",
+                "The Second Player",
+                "The First Player"
             ],
-            c: 1,
-            e: 'Waiting for the right spot is pointless if you then play it timidly. Patience and aggression are two halves of one skill: discipline about when to enter and commitment once you have entered.',
-            d: 3,
+            "c": 1,
+            "e": "Folds Put No Voluntary Chips In. The Third Player Chose To Call.",
+            "d": 2
         },
         {
-            q: 'What is the disciplined response to a hand that is "almost good enough" to play?',
-            s: 'You hold a hand just outside your opening range in a spot where you have been folding for an hour.',
-            o: [
-                'Play it, because ranges are guidelines and a borderline hand becomes a raise after enough folding',
-                'Ask whether anything about the situation has actually changed; if not, fold',
-                'Play it passively by limping, so that the mistake is smaller if the hand turns out to be a fold',
-                'Play it aggressively, because the table has not seen you raise and will give you credit',
+            "q": "How Long Is The Current Fold Streak?",
+            "s": "A Practice Block Permits A Break After Five Consecutive Folds. Your Sequence Is Fold, Fold, Call, Fold, Fold.",
+            "o": [
+                "Five Hands",
+                "Two Hands",
+                "Four Hands",
+                "One Hand"
             ],
-            c: 1,
-            e: 'The urge to play a borderline hand after a dry stretch comes from the stretch, not from the hand. Unless something real has changed, such as a new weak opponent or a shorter stack behind you, the fold that was correct an hour ago is still correct.',
-            d: 2,
+            "c": 1,
+            "e": "The Call Interrupted The Earlier Sequence. The Final Two Folds Form The Current Streak.",
+            "d": 2
         },
         {
-            q: 'Why does patience become harder late in a losing session?',
-            s: 'You are stuck two buy-ins and notice you are playing more hands than you did at the start.',
-            o: [
-                'Because the cards genuinely improve late in a session, which makes more hands playable',
-                'Because being stuck creates urgency, and urgency lowers the entry standard',
-                'Because opponents play worse late in a session, which makes looser play correct',
-                'Because patience is a limited resource that runs out after a fixed number of folds',
+            "q": "Which Exercise Fits Without Extending The Block?",
+            "s": "You Have Three Minutes For Review. One Candidate Exercise Needs Five Minutes And Another Needs Two.",
+            "o": [
+                "The Five-Minute Exercise",
+                "Two Five-Minute Runs",
+                "Both In Sequence",
+                "The Two-Minute Exercise"
             ],
-            c: 1,
-            e: 'A losing session attaches a goal to the remaining time: get back to even. That goal cannot be met by folding, so the mind quietly relaxes the entry standard, which is why the stop-loss and the pre-defined quitting time protect patience.',
-            d: 3,
+            "c": 3,
+            "e": "Only The Shorter Exercise Fits. It Leaves One Minute.",
+            "d": 2
         },
         {
-            q: 'What is the value of a pre-defined opening range when you are tired or frustrated?',
-            s: 'You have written ranges for every position and it is now the last hour of a long session.',
-            o: [
-                'It has no value late in a session, because tired players cannot remember their ranges',
-                'It removes the entry decision from your judgment when that judgment is least reliable',
-                'It makes you predictable to observant opponents, which costs more than it saves',
-                'It matters only for beginners, because experienced players adjust their ranges by feel',
+            "q": "What Meets Both Conditions?",
+            "s": "Your List Permits Reviewing Marked Hands While Away From Live Play. You Want Practice Without Entering Another Pot.",
+            "o": [
+                "Wait At An Active Table",
+                "Enter A New Tournament",
+                "Review A Saved Hand Offline",
+                "Join A Short Cash Session"
             ],
-            c: 1,
-            e: 'A written range is a decision you made while sharp, and it holds when you are not. Late in a session, following it is how you keep playing your best game without needing your best judgment.',
-            d: 2,
+            "c": 2,
+            "e": "A Saved Hand Provides A Decision To Study. It Creates No New Live Exposure.",
+            "d": 2
         },
         {
-            q: 'How should you feel about folding a hand that would have won?',
-            s: 'You folded a small suited connector preflop and the board came perfectly for it.',
-            o: [
-                'Regretful, because the fold cost a large pot and the range should be widened to include that hand',
-                'Neutral, because the fold was correct on the information available and the board is not feedback',
-                'Angry at yourself, because a patient player would have seen the potential in that hand',
-                'Pleased, because folding a hand that would have won proves you are disciplined',
+            "q": "What Makes The Entry Counts Comparable?",
+            "s": "You Compare Patience At Two Tables. One Dealt Twice As Many Hands In The Same Hour.",
+            "o": [
+                "Entries Per Hand Dealt",
+                "Net Chips Per Session",
+                "Minutes In The Room",
+                "Entries Per Hour Alone"
             ],
-            c: 1,
-            e: 'A board that comes after a fold reveals nothing about whether the fold was right. Treating it as feedback teaches the wrong lesson, and the emotional response either way is a distraction from the next decision.',
-            d: 2,
+            "c": 0,
+            "e": "Hands Dealt Measure Opportunities To Enter. Equal Clock Time Need Not Mean Equal Exposure.",
+            "d": 2
         },
         {
-            q: 'What is the most productive mental posture while waiting for a playable hand?',
-            s: 'Your coach asks what you actually do with your attention during the folds.',
-            o: [
-                'Conserving attention between hands by disengaging until you enter a pot',
-                'Actively observing the table and building reads',
-                'Reviewing your last losing hand in detail until you understand what went wrong',
-                'Planning what you will do with the money after the session ends',
+            "q": "Which Note Qualifies?",
+            "s": "Your Workbook Labels Any Entry Made Solely To Relieve Boredom As Forced Action.",
+            "o": [
+                "I Called Just To Break The Wait",
+                "I Checked The Size Before Calling",
+                "I Marked A Close Hand For Review",
+                "I Folded After Checking Position"
             ],
-            c: 1,
-            e: 'Folded hands are free information: you see how opponents bet, size, and react without risking a chip. A player who watches during the wait arrives at his playable hands with far more knowledge than one who rests.',
-            d: 1,
+            "c": 0,
+            "e": "Only The Call Made To End The Wait States Boredom As Its Reason. Speed Alone Would Not Show That.",
+            "d": 2
         },
         {
-            q: 'A tight player picks up a monster after hours of folding and gets no action. What should he conclude?',
-            s: 'You raise aces after three hours of folding and every player folds instantly.',
-            o: [
-                'That the table is afraid of him, so the next few hands should be played very aggressively to exploit the fear',
-                'That the tight image has a cost as well as a benefit, and that the next opening spots can use it',
-                'That patience does not work, because it produced a monster that won only the blinds',
-                'That the players folded because they were dealt bad cards, and nothing about the image mattered',
+            "q": "What Should You Match Before Applying The Example?",
+            "s": "A Raise Comes From A Different Position Than The One In Your Saved Example.",
+            "o": [
+                "The Length Of The Wait",
+                "The Last Pot Winner",
+                "The Opener's Position",
+                "The Color Of The Felt"
             ],
-            c: 1,
-            e: 'A tight image is capital: it earns less on the monsters and more on the steals. Recognizing the trade lets you spend the image where it pays, such as opening a wider range from late position while the credit lasts.',
-            d: 3,
+            "c": 2,
+            "e": "The Two Openers Occupy Different Positions. That Is The Known Mismatch To Resolve.",
+            "d": 1
         },
         {
-            q: 'How does impatience usually disguise itself in a hand history?',
-            s: 'You review a session and every hand looks defensible on its own, yet the session was full of loose plays.',
-            o: [
-                'As huge overbets on the river that are easy to spot in review',
-                'As individually plausible calls and opens that only look loose when counted',
-                'As folds of strong hands, because impatient players are more afraid of losing than of folding',
-                'As long tanks on easy decisions, which are the signature of a player who cannot wait',
+            "q": "Which Choice Keeps The Original Boundary?",
+            "s": "Your Session Ends When The Alarm Sounds. It Rings While You Are Between Hands.",
+            "o": [
+                "Leave Before The Next Deal",
+                "Stay For A Premium Pair",
+                "Play Until The Next Win",
+                "Wait For One More Button"
             ],
-            c: 1,
-            e: 'Impatience rarely produces one obviously bad hand. It produces many slightly loose ones, each with a justification, and the damage only appears when you count how often you entered pots compared with your plan.',
-            d: 4,
+            "c": 0,
+            "e": "The Alarm Ends The Block. A Card-Based Exception Changes The Agreement.",
+            "d": 1
         },
         {
-            q: 'What is the best structural protection against impatience in a live game with slow dealers?',
-            s: 'The game deals about twenty hands an hour and the pace is testing your discipline.',
-            o: [
-                'Playing more hands to compensate for the slow pace, so that the hourly volume of decisions stays normal',
-                'Setting concrete observation tasks for each orbit so that the mind has a job between hands',
-                'Playing two live tables at once so that the wait at one is filled by the other',
-                'Leaving for a faster game, because slow games cannot be beaten by patient players',
+            "q": "How Do The Observed Rates Compare?",
+            "s": "You Took Four Unplanned Entries In Twenty Opportunities Yesterday And Two In Ten Today.",
+            "o": [
+                "Today Was Twice As High",
+                "Both Are Ten Percent",
+                "Yesterday Was Twice As High",
+                "Both Are Twenty Percent"
             ],
-            c: 1,
-            e: 'The mind loosens standards when it has nothing to do. Giving it a task, such as tracking one opponent\'s sizing or another\'s timing, keeps attention engaged so that the standards do not have to move.',
-            d: 2,
+            "c": 3,
+            "e": "Four Of Twenty And Two Of Ten Each Reduce To One Fifth. The Counts Differ But The Rates Match.",
+            "d": 1
         },
         {
-            q: 'What does it mean when a player feels relief at finally being dealt a playable hand?',
-            s: 'You notice a wave of relief when you look down at a pair of jacks after ninety minutes of folding.',
-            o: [
-                'It means the player is well prepared, because relief is the natural reward for discipline',
-                'It suggests the wait was endured as suffering, which invites overplaying the hand',
-                'It means nothing, because relief is a purely physical sensation with no effect on decisions',
-                'It means the player should raise larger than usual, because relief indicates the hand is strong',
+            "q": "When Should You Record Your Intended Decision?",
+            "s": "You Are Studying Patience With A Hidden-Result Replay. The Next Cards Are Still Covered.",
+            "o": [
+                "After Seeing The River",
+                "Before Revealing The Runout",
+                "After The Pot Is Awarded",
+                "After Reading The Winner's Note"
             ],
-            c: 1,
-            e: 'Relief reveals that the fold stretch was endured rather than accepted, and a hand that arrives as a rescue tends to be played as if it must win. Noticing the relief is the cue to play the jacks as ordinary jacks.',
-            d: 3,
+            "c": 1,
+            "e": "A Prediction Recorded Now Preserves Your Original Reasoning. Later Cards Add Hindsight.",
+            "d": 1
         },
         {
-            q: 'How should the length of a planned session influence patience?',
-            s: 'You have decided in advance to play exactly three hours tonight.',
-            o: [
-                'A fixed session length makes patience harder, because the clock creates pressure to act before time runs out',
-                'A fixed length supports patience, because results no longer decide when you leave',
-                'Session length has little effect because patience is mainly a response to card distribution',
-                'A fixed length should be abandoned whenever the cards are cold, so that the session ends with playable hands',
+            "q": "Which Response Preserves The Limit?",
+            "s": "A Seat Opens In A Game Outside Your Written Limits. Waiting Is Frustrating.",
+            "o": [
+                "Raise The Limit Now",
+                "Borrow The Difference",
+                "Decline The Seat",
+                "Take A Short Trial"
             ],
-            c: 1,
-            e: 'When the ending is decided by the clock rather than by results, there is nothing to chase. The player who knows he leaves at eleven regardless has no reason to force a hand at ten thirty.',
-            d: 3,
+            "c": 2,
+            "e": "An Opening Does Not Change The Written Boundary. Declining Keeps It Intact.",
+            "d": 1
         },
         {
-            q: 'Why is "playing a hand to stay involved" a costly habit even when the hand is cheap?',
-            s: 'You call a small raise with a weak hand because you have been out of the action for a long time.',
-            o: [
-                'Because small calls add up to a large amount of money over many sessions, and that is the entire cost',
-                'Because the cheap entry leads to expensive decisions later and trains a bad habit',
-                'Because the loose call will reduce fold equity for the rest of the session',
-                'Because the rules of most rooms penalize players who enter pots without a strategic reason',
+            "q": "Which Note Identifies The Selection Rule?",
+            "s": "Your Coach Wants An Exercise On First Entry From The Button.",
+            "o": [
+                "I Reviewed The Biggest Winning Pot",
+                "I Filtered For Unopened Button Spots",
+                "I Opened The First Available Clip",
+                "I Chose The Newest Hand In My Log"
             ],
-            c: 1,
-            e: 'The preflop chips are the smallest part of the cost. A weak hand played for involvement creates postflop spots where the mistakes are larger, and each time the habit is indulged it becomes easier to indulge next time.',
-            d: 2,
+            "c": 1,
+            "e": "The Button And Prior Action Define A Specific Practice Situation. Recency Alone Does Not Match It.",
+            "d": 2
         },
         {
-            q: 'What is the professional view of a session in which you played very few hands and finished exactly even?',
-            s: 'You folded almost everything for four hours and left with the stack you sat down with.',
-            o: [
-                'A wasted session, because a professional should usually find a way to make money in four hours',
-                'A successful session, because you did not force action the cards did not support',
-                'A failed session, because breaking even proves that your patience did not produce profit',
-                'An unlucky session that should be made up by playing longer tomorrow',
+            "q": "How Many Players Are Still Involved?",
+            "s": "A Drill Requires A Heads-Up Flop. The Opener And Two Callers Remain.",
+            "o": [
+                "Four Players",
+                "One Player",
+                "Three Players",
+                "Two Players"
             ],
-            c: 1,
-            e: 'Profit comes from good decisions over many sessions, not from every session. A night that offered no profitable spots and lost no money to forced action is a night in which discipline held, which is exactly the goal.',
-            d: 3,
+            "c": 2,
+            "e": "Count The Opener Plus Both Callers. Three Remain, So The Drill Requires A Different Example.",
+            "d": 2
         },
         {
-            q: 'How does patience apply within a single hand, after the flop?',
-            s: 'You flop a strong draw and feel the urge to shove immediately rather than play the streets.',
-            o: [
-                'It does not apply, because patience is a preflop skill and postflop play is about aggression',
-                'It applies as taking the best-expectation line rather than the one that ends the tension fastest',
-                'It applies as usually checking and calling with draws so that the pot stays small',
-                'It applies as rarely bluffing, because bluffs are the impatient player\'s favourite move',
+            "q": "Which Check Would Address The New Information?",
+            "s": "You Notice Your Hand Moving Toward The Call Button Before Reading A New Raise.",
+            "o": [
+                "Review The Waiting List",
+                "Count Recent Folds",
+                "Recall Your Last Payoff",
+                "Read The Updated Amount"
             ],
-            c: 1,
-            e: 'The urge to end a hand quickly is impatience in another form. Patient postflop play means choosing the highest-expectation line even when it leaves you in an uncomfortable spot for another street.',
-            d: 3,
+            "c": 3,
+            "e": "A New Raise Changes The Amount Faced. The Wait Is Separate From That Price.",
+            "d": 2
         },
         {
-            q: 'What role does a written session plan play in keeping standards steady?',
-            s: 'Before playing you wrote down the stakes, the ranges, the stop-loss, and the quitting time.',
-            o: [
-                'It estimates how profitable the session should be, so deviations are obvious from results',
-                'It gives you a reference to check yourself against when the urge to deviate arrives',
-                'It has no value once play begins, because plans cannot survive contact with the table',
-                'It is mainly useful for tournaments, where the structure changes every level',
+            "q": "How Many Should Be Set Aside As Off-Topic?",
+            "s": "You Have A List Of Eight Hands To Review. Three Match The Current Study Topic.",
+            "o": [
+                "Eleven Hands",
+                "Three Hands",
+                "Eight Hands",
+                "Five Hands"
             ],
-            c: 1,
-            e: 'The moment you want to deviate is the moment your judgment is least trustworthy. A written plan lets you compare the urge against what a clearer version of you decided, which is often enough to hold the standard.',
-            d: 2,
+            "c": 3,
+            "e": "Take The Three Matches From Eight. Five Belong Outside This Block.",
+            "d": 1
         },
         {
-            q: 'Why do many players overplay medium-strength hands after a long wait?',
-            s: 'You finally pick up top pair with a weak kicker after two hours and bet it hard on every street.',
-            o: [
-                'Because medium-strength hands genuinely play better after a long wait, since opponents give more credit',
-                'Because the hand feels valuable in proportion to the wait rather than in proportion to its equity',
-                'Because top pair is usually worth three streets of value against loose opponents',
-                'Because larger bets reduce the number of difficult future-street decisions after a long wait',
+            "q": "Which Record Establishes Advance Planning?",
+            "s": "You Want To Distinguish A Planned Change From A Reaction To Inactivity.",
+            "o": [
+                "A Reason Added After The Session",
+                "A Guess From The Final Chip Count",
+                "A Dated Rule Written Before The Session",
+                "A Comment After A Long Wait"
             ],
-            c: 1,
-            e: 'The wait inflates the perceived value of whatever finally arrives. Top pair with a weak kicker is the same hand after two hours as after two minutes, and the patient player prices it by its equity, not by his relief.',
-            d: 4,
+            "c": 2,
+            "e": "The Dated Rule Predates The Dry Spell. A Later Explanation Cannot Establish When You Formed It.",
+            "d": 2
         },
         {
-            q: 'How should you handle a table that mocks your tight play?',
-            s: 'Several players have started calling you "the rock" and joking about your folds.',
-            o: [
-                'Loosen up enough to stop the comments, because a mocked image costs action on your good hands',
-                'Accept the image, ignore the comments, and use the credit it gives you when you choose to',
-                'Explain your strategy to the table so that they understand why the tight play is correct',
-                'Leave the table, because a table that mocks you will rarely pay off your strong hands',
+            "q": "Which Conclusion Is Supported?",
+            "s": "A Player Claims Your Last Seven Folds Prove You Are Playing Too Tightly. Your Cards And The Action Are Unavailable.",
+            "o": [
+                "All Seven Folds Were Errors",
+                "Seven Folds Were Observed",
+                "Seven Profitable Calls Were Missed",
+                "The Opening Range Was Too Small"
             ],
-            c: 1,
-            e: 'The mockery is free information: the table has labelled you, and labels are exploitable. Reacting to the comments hands control of your strategy to the people you are trying to beat.',
-            d: 3,
+            "c": 1,
+            "e": "The Count Is Known. Judging The Decisions Requires Context.",
+            "d": 2
         },
         {
-            q: 'What is the deepest reason patience is difficult even for players who understand it intellectually?',
-            s: 'A player can explain why patience is profitable but still cannot execute it under pressure.',
-            o: [
-                'Because the mathematics of patience are too complicated for most players to apply in real time',
-                'Because patience asks the mind to tolerate discomfort now for a payoff it cannot feel yet',
-                'Because patient play is unpopular at most tables and social pressure usually wins',
-                'Because patience only works in theory and does not actually produce results in real games',
+            "q": "What Is A Valid Reason To Skip?",
+            "s": "Your Practice Routine Allows Skipping A Drill If A Required Stack Size Is Missing.",
+            "o": [
+                "The Effective Stack Is Unknown",
+                "The Last Example Was Easy",
+                "The Last Drill Ended In A Fold",
+                "The Previous Hand Was Slow"
             ],
-            c: 1,
-            e: 'Understanding is not the bottleneck; tolerance of discomfort is. The payoff of patience arrives over thousands of hands while the boredom arrives now, and training the capacity to sit with that gap is the actual work.',
-            d: 4,
+            "c": 0,
+            "e": "The Stack Is A Required Field. The Other Details Do Not Meet The Stated Condition.",
+            "d": 2
+        },
+        {
+            "q": "Which Task Fits?",
+            "s": "During A Quiet Stretch You Want A Neutral Observation Task With No Extra Bets.",
+            "o": [
+                "Track Who Opens Each Pot",
+                "Enter The Next Three Hands",
+                "Raise To Test A Reaction",
+                "Call To See More Flops"
+            ],
+            "c": 0,
+            "e": "Tracking Public Actions Requires No Extra Entry. The Other Tasks Add Bets.",
+            "d": 2
         },
     ],
 
@@ -2039,396 +2026,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-006': [
         {
-            q: 'What is the most effective structural change for a player whose attention drifts to his phone between hands?',
-            s: 'An online grinder checks messages during every hand he folds, then feels "out of the loop" in big pots.',
-            o: [
-                'Willpower: promise himself he will simply try harder to ignore the phone',
-                'Put the phone away and block distracting sites',
-                'Play more tables so there is no idle time to be distracted',
-                'Keep the phone but only check it after winning pots',
+            "q": "Which Detail Should You Recover From The Action Log?",
+            "s": "A Phone Alert Distracts You Just As Someone Raises.",
+            "o": [
+                "Your Last Result",
+                "The Raise Amount",
+                "The Chat Timestamp",
+                "The Next Blind Level"
             ],
-            c: 1,
-            e: 'Relying on in-the-moment willpower against an engineered distraction machine is a losing battle by design. Removing the cue removes the fight entirely, which is why environment design consistently beats resolve in habit research.',
-            d: 1,
+            "c": 1,
+            "e": "The Interruption Overlapped The Raise. Recheck Its Size Before Relying On Memory.",
+            "d": 2
         },
         {
-            q: 'Which practice most directly trains the skill of noticing when your mind has wandered at the table?',
-            s: 'A player realizes he often "wakes up" three hands after losing focus, having absorbed nothing.',
-            o: [
-                'Playing longer sessions to build tolerance',
-                'Mindfulness trains noticing and returning attention',
-                'Drinking more caffeine before sessions',
-                'Watching training videos at double speed',
+            "q": "Which Adjustment Restores The Missing Information?",
+            "s": "You Are Replaying A Hand. Chat Covers The Last Community Card.",
+            "o": [
+                "Collapse The Chat Panel",
+                "Mute Notification Sounds",
+                "Change The Table Color",
+                "Hide The Stack Labels"
             ],
-            c: 1,
-            e: 'Meditation is not about achieving a blank mind; every noticed drift and gentle return is one rep of the exact attention-recovery muscle poker requires. Trained daily, the gap between drifting and noticing shrinks from hands to seconds.',
-            d: 2,
+            "c": 0,
+            "e": "The Obstruction Is Visual. Move It Away From The Board.",
+            "d": 2
         },
         {
-            q: 'What does flow-state research say about the difficulty level of tasks that produce deep focus?',
-            s: 'A crusher feels bored and distracted in a very soft home game, yet locked-in at tougher lineups.',
-            o: [
-                'Flow requires tasks far below your skill so you feel safe',
-                'Flow arises when challenge slightly exceeds comfortable skill',
-                'Flow is random and cannot be influenced',
-                'Flow only occurs in physical sports, not card games',
+            "q": "Which Board Belongs In The Current Assessment?",
+            "s": "The Previous Hand Ended With A Flush. A New Flop Shows Three Different Suits.",
+            "o": [
+                "The Three-Suit Flop",
+                "The Previous Turn Cards",
+                "The Earlier Flush Board",
+                "The Previous Five Cards"
             ],
-            c: 1,
-            e: 'The flow channel sits where challenge and skill are matched with a slight stretch. In soft games you can restore engagement by raising your internal challenge, such as targeting perfect reads or exploit precision, rather than waiting for the game to demand it.',
-            d: 3,
+            "c": 0,
+            "e": "The New Hand Has A Fresh Board. The Earlier Cards Belong To A Different Deal.",
+            "d": 2
         },
         {
-            q: 'You notice your focus reliably collapses after about 75 minutes of play. What is the professional response?',
-            s: 'Session review shows your biggest errors cluster in the second hour of uninterrupted play.',
-            o: [
-                'Schedule breaks before the known focus-collapse point',
-                'Push through; breaks are for weak players and you must build stamina by suffering',
-                'Fix sessions at 60 minutes because stamina limits are stable and training cannot extend them',
-                'Double your caffeine at the 70-minute mark',
+            "q": "How Many Opponents Remain?",
+            "s": "You Are Tracking Active Opponents. Four Saw The Flop Including You And One Opponent Folded.",
+            "o": [
+                "Two Opponents",
+                "Four Opponents",
+                "One Opponent",
+                "Three Opponents"
             ],
-            c: 0,
-            e: 'Attention degrades on a physiological schedule and no amount of self-criticism changes that curve. Planned recovery before the cliff keeps every played minute at high quality, and stamina then extends gradually with training.',
-            d: 2,
+            "c": 0,
+            "e": "Three Opponents Saw The Flop. Subtract The One Who Folded.",
+            "d": 2
         },
         {
-            q: 'Which pre-session routine element most improves in-game concentration?',
-            s: 'A player wants a repeatable warm-up that gets him focused from hand one instead of hand fifty.',
-            o: [
-                'A 10-15 minute warm-up with review, visualization, and settling',
-                'Jumping in cold to save energy for the session itself',
-                'An hour of intense theory study immediately before playing',
-                'Watching entertainment until the moment the session starts',
+            "q": "What Should You Recompute As The Next Hand Begins?",
+            "s": "A Replay Shows The Dealer Button Moved One Seat Between Hands.",
+            "o": [
+                "Your Last Hand Rank",
+                "The Previous Payout",
+                "The Previous Pot",
+                "Your Current Position"
             ],
-            c: 0,
-            e: 'A warm-up primes the exact mental circuits the session will use and signals the brain that deep-focus mode is beginning. Consistency matters more than content volume; the ritual itself becomes a conditioned trigger for concentration.',
-            d: 2,
+            "c": 3,
+            "e": "Position Depends On The Button. The Previous Hand's Result Is Already Fixed.",
+            "d": 1
         },
         {
-            q: 'During a hand you are not in, what is the highest-value focus target?',
-            s: 'You folded preflop and two regulars are now three-betting each other with 100BB stacks.',
-            o: [
-                'Tracking which stacks are growing',
-                'The showdown-bound action',
-                'Your cumulative losses for the week',
-                'Replaying your most recent decision',
+            "q": "Which Question Restores That Missing Fact?",
+            "s": "You Can Recall The Pot But Lost Track Of The Last Bettor.",
+            "o": [
+                "How Large Was The Pot",
+                "Who Made The Last Bet",
+                "When Is The Next Break",
+                "Who Won The Prior Hand"
             ],
-            c: 1,
-            e: 'Hands that reach showdown are the rare moments where hidden information becomes public, letting you calibrate every read you have on those players. Watching action you are not emotionally invested in is also the easiest place to practice clean observation.',
-            d: 2,
+            "c": 1,
+            "e": "The Gap Is The Actor's Identity. Asking For The Amount Would Address Another Field.",
+            "d": 1
         },
         {
-            q: 'What is the cognitive cost of playing while carrying an unresolved argument from earlier in the day?',
-            s: 'A player sits down right after a heated phone call, insisting he can "compartmentalize."',
-            o: [
-                'None, if he wins the first few pots',
-                'Unresolved emotion consumes working memory in the background',
-                'It sharpens play by providing aggressive energy',
-                'It only matters in live games where opponents can see his face',
+            "q": "What Did That Response Identify?",
+            "s": "Your Focus Drill Requires Naming Every Suit On The Flop. You Say Ace, King, Seven.",
+            "o": [
+                "Ranks And Suits",
+                "Betting Order",
+                "Suits Alone",
+                "Ranks Alone"
             ],
-            c: 1,
-            e: 'Working memory is small, and background emotional processing occupies it whether or not you consent. A short pre-session reset, writing the issue down with a scheduled time to address it, parks the thread so the table gets your full capacity.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Distracted', triggerType: 'Off-Table Stress' },
+            "c": 3,
+            "e": "Ace, King And Seven Identify Ranks. Suit Names Are Missing.",
+            "d": 2
         },
         {
-            q: 'A player claims multitasking (poker plus streaming shows) costs him nothing because he wins anyway. What is the accurate assessment?',
-            s: 'A winning 4-tabler always has a second monitor of entertainment running.',
-            o: [
-                'He has proven multitasking is free for him',
-                'Attention-switching carries a measurable cost on every transition',
-                'Entertainment improves poker by preventing overthinking',
-                'The cost exists but only for losing players',
+            "q": "How Many Clubs Are Visible On The Board?",
+            "s": "The Practice Board Is Ac 6c 2h. Your Task Is To Count Clubs.",
+            "o": [
+                "Three Clubs",
+                "Zero Clubs",
+                "Two Clubs",
+                "One Club"
             ],
-            c: 1,
-            e: 'Task-switching research is unambiguous: each switch leaves attention residue and degrades performance on the harder task. Standard spots survive on autopilot, so the damage hides in exactly the rare, high-stakes decisions that define win rate differences.',
-            d: 4,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the first step in improving concentration at the table?',
-            s: 'A student says his focus is "bad" but cannot say when or how it fails.',
-            o: [
-                'Playing longer sessions so that the mind gets used to sustained effort',
-                'Measuring when and how attention drifts before fixing it',
-                'Increase caffeine before each session so early alertness lasts through the full schedule',
-                'Switching to a faster game format so that there is no time to lose focus',
-            ],
-            c: 1,
-            e: 'A vague sense of poor focus cannot be trained. Noting the time, the trigger, and the direction of each drift for a week turns "bad focus" into a specific pattern with a specific fix.',
-            d: 1,
+            "c": 2,
+            "e": "The Ace And Six Carry The Club Suit. The Deuce Is A Heart.",
+            "d": 2
         },
         {
-            q: 'Why does checking results mid-session damage concentration even when the results are good?',
-            s: 'You glance at your tracker between hands and see you are up nicely for the day.',
-            o: [
-                'Because good results make players play worse by making them overconfident, which is the main cost',
-                'Because attention returns from the tracker carrying an outcome that reframes the next decisions',
-                'Because trackers are inaccurate during a session and the number is usually wrong',
-                'Because opponents can see your screen and will adjust to your results',
+            "q": "How Many Community Cards Should You Be Tracking?",
+            "s": "You Pause A Replay After The Turn, Before The River.",
+            "o": [
+                "Two Cards",
+                "Three Cards",
+                "Four Cards",
+                "Five Cards"
             ],
-            c: 1,
-            e: 'Every glance at a result changes the frame from "make this decision well" to "protect this number" or "recover this number." Concentration is about staying inside the decision, and the tracker pulls you out of it.',
-            d: 2,
+            "c": 2,
+            "e": "The Turn Adds One Card To The Three-Card Flop. The River Has Not Arrived.",
+            "d": 2
         },
         {
-            q: 'What does a short, specific between-hand routine do for focus?',
-            s: 'Your coach asks you to look at each opponent\'s stack and note one thing before every new hand.',
-            o: [
-                'It slows the game down enough that the dealer notices and gives you extra time on decisions',
-                'It re-anchors attention at a fixed moment, so drift is caught every hand',
-                'It impresses observant opponents, who then avoid playing pots against you',
-                'It replaces the need for breaks, because a routine makes long sessions effortless',
+            "q": "Which Ordering Repairs The Street Sequence?",
+            "s": "A Distracted Note Lists A River Action Before The Turn In One Ordinary Hold'em Hand.",
+            "o": [
+                "Flop, River, Turn",
+                "Flop, Turn, River",
+                "River, Turn, Flop",
+                "Turn, Flop, River"
             ],
-            c: 1,
-            e: 'Attention drifts constantly; the question is how quickly it is noticed. A fixed anchor at the start of every hand means a drift can never last longer than one hand, which is the difference between a small leak and a large one.',
-            d: 2,
+            "c": 1,
+            "e": "The Turn Follows The Flop. The River Comes Last.",
+            "d": 2
         },
         {
-            q: 'How should you respond when you realize you have no idea what happened in the last three hands?',
-            s: 'You suddenly notice the dealer is pushing a pot and you cannot recall who bet or why.',
-            o: [
-                'Ignore it, because hands you were not involved in do not affect your results',
-                'Treat it as a signal to re-engage: reset posture, name who won, rebuild attention',
-                'Leave the table immediately, because a lapse this large means the session is unrecoverable',
-                'Ask the dealer to summarize the hands so that the missing information can be recovered',
+            "q": "How Many Chips Are Now In The Middle?",
+            "s": "A Replay Starts With A Pot Of 60. An Opponent Bets 20 And You Have Yet To Act.",
+            "o": [
+                "100 Chips",
+                "40 Chips",
+                "60 Chips",
+                "80 Chips"
             ],
-            c: 1,
-            e: 'A blackout of three hands means the reads you rely on have a gap, and the mind that produced the gap is still running. A physical reset and a deliberate rebuild of attention repair both the gap and the state that caused it.',
-            d: 2,
+            "c": 3,
+            "e": "Add The Opponent's 20 To 60. Your Possible Call Is Not In The Pot Yet.",
+            "d": 1
         },
         {
-            q: 'What is the relationship between physical posture and concentration?',
-            s: 'You notice you are slumped in your chair and half-watching the television above the table.',
-            o: [
-                'There is no relationship, because concentration is a mental process independent of the body',
-                'Posture and attention feed each other, so sitting up deliberately restores focus',
-                'Slumping improves concentration, because a relaxed body frees the mind to think',
-                'Posture matters only in live games, because online players cannot be seen by opponents',
+            "q": "What Have You Left Out?",
+            "s": "You Intend To Check The Cards, Price And Position. You Name The Cards And Position.",
+            "o": [
+                "The Seat Relative To The Button",
+                "The Ranks Of Your Cards",
+                "The Suits Of Your Cards",
+                "The Price To Continue"
             ],
-            c: 1,
-            e: 'The body signals the mind about how much effort the situation deserves. A deliberate upright posture is one of the fastest levers available and works online just as well as live, because the signal is to yourself.',
-            d: 1,
+            "c": 3,
+            "e": "The Price Was The Second Item. Neither A Seat Nor A Card Identifies It.",
+            "d": 1
         },
         {
-            q: 'Why is playing while worried about something outside poker so costly?',
-            s: 'You sat down after an argument at home and keep drifting back to it between hands.',
-            o: [
-                'Because unresolved worries consume working memory needed for reads and plans',
-                'Because opponents can tell you are distracted and will bluff you more often',
-                'Because sustained worry drains physical energy before it changes strategic judgment',
-                'Because worried players are unlucky, according to most experienced professionals',
+            "q": "What Change Directly Removes The Moving Distraction?",
+            "s": "You Are Studying Seat Order. A Video In Another Window Keeps Catching Your Eye.",
+            "o": [
+                "Pause The Other Video",
+                "Enlarge The Pot Label",
+                "Lower The Table Sound",
+                "Rearrange The Chip Colors"
             ],
-            c: 0,
-            e: 'Working memory is limited, and a background worry is a process that keeps running on it. Every unit it uses is a unit unavailable for the hand, which is why a session played over an unresolved problem is weaker even when it feels fine.',
-            d: 2,
+            "c": 0,
+            "e": "The Motion Comes From The Video. Pausing It Removes That Competing Stimulus.",
+            "d": 1
         },
         {
-            q: 'What is the most effective response to a persistent distracting thought during a session?',
-            s: 'A thought about tomorrow\'s appointment keeps returning every few hands.',
-            o: [
-                'Fighting the thought each time it appears until it finally gives up',
-                'Writing it down once so the mind can release it, then returning to the table',
-                'Ending the session, because a recurring thought cannot be managed at the table',
-                'Playing faster so that there is no time between hands for the thought to return',
+            "q": "What Belongs Outside That Decision Snapshot?",
+            "s": "A Hand Review Asks For Facts Visible Before Your Action. Your Notes Include A Later Showdown.",
+            "o": [
+                "The Open Positions",
+                "The Later Revealed Cards",
+                "The Current Bet Size",
+                "The Visible Board"
             ],
-            c: 1,
-            e: 'Recurring thoughts are usually the mind holding an open item so it is not forgotten. Writing it down closes the loop, and the thought loses most of its pull once it has been safely stored somewhere outside your head.',
-            d: 2,
+            "c": 1,
+            "e": "The Showdown Happened Later. Exclude Its Information From The Earlier Snapshot.",
+            "d": 2
         },
         {
-            q: 'How does the number of tables an online player runs interact with concentration?',
-            s: 'A grinder went from four to twelve tables and his win rate per table dropped by more than half.',
-            o: [
-                'The number of tables has no effect on per-table concentration, because each table is independent',
-                'Beyond a personal threshold each extra table steals attention from the others',
-                'More tables usually improve concentration, because the constant action prevents boredom',
-                'Twelve tables is the correct number for every player, so the drop must have another cause',
+            "q": "Which Change Tests A Lower Attention Load?",
+            "s": "You Have Lost Track Of The Action In Both Of Two Simultaneous Replays.",
+            "o": [
+                "Speed Up Both Replays",
+                "Add A Second Commentary",
+                "Review One Hand At A Time",
+                "Compare Three Boards At Once"
             ],
-            c: 1,
-            e: 'Attention is a fixed resource split across tables. Up to a point the volume gain outweighs the per-table loss, but beyond that point the decisions degrade faster than the volume grows, and the drop in this case says the threshold was passed.',
-            d: 3,
+            "c": 2,
+            "e": "A Single Hand Reduces Simultaneous Inputs. The Other Choices Retain Or Increase Them.",
+            "d": 2
         },
         {
-            q: 'What is the value of deciding in advance what you will pay attention to at a new table?',
-            s: 'Before sitting down you decide to track each opponent\'s preflop raise size and continuation bet frequency.',
-            o: [
-                'It lets you ignore hands outside the chosen category until you have enough targeted data',
-                'It gives attention a target, which is easier to sustain than a general wish to focus',
-                'It has no value, because the important information at a table cannot be predicted in advance',
-                'It lets you skip observing the hands you are not involved in, since the targets cover everything',
+            "q": "How Many Happened Without An Alert?",
+            "s": "Your Log Records Five Attention Lapses. Three Happened During Message Alerts.",
+            "o": [
+                "Three Lapses",
+                "Two Lapses",
+                "Eight Lapses",
+                "Five Lapses"
             ],
-            c: 1,
-            e: 'Concentration is easiest when it has something concrete to do. "Watch his sizing" is a task; "focus" is a wish. Specific targets keep the mind busy with useful work and make drift immediately noticeable.',
-            d: 2,
+            "c": 1,
+            "e": "Three Of Five Coincided With Alerts. Two Did Not.",
+            "d": 2
         },
         {
-            q: 'Why do coaches distinguish between concentration and intensity?',
-            s: 'A player grips the table and stares hard at every opponent, yet still misses obvious information.',
-            o: [
-                'Because intensity is a sign of tilt and concentration is a sign of calm',
-                'Because straining is not attending, and hard staring narrows attention',
-                'Because concentration is only possible when intensity is at its maximum',
-                'Because intensity is for tournaments and concentration is for cash games',
+            "q": "What Is Established So Far?",
+            "s": "You Need To Test Whether An Alert Caused A Missed Count. One Alert And One Miss Coincided.",
+            "o": [
+                "The Alert Caused The Miss",
+                "The Alert Improved Recall",
+                "The Miss Triggered The Alert",
+                "They Happened Together"
             ],
-            c: 1,
-            e: 'Trying hard to focus often produces tunnel vision on whatever is most salient, which is rarely what matters. Real concentration is relaxed and wide, taking in the whole table without the strain that narrows it.',
-            d: 3,
+            "c": 3,
+            "e": "The Timing Is Recorded. One Coincidence Does Not Identify A Cause.",
+            "d": 1
         },
         {
-            q: 'What is the best way to handle a loud, distracting environment in a live card room?',
-            s: 'A nearby table is celebrating loudly and a television above you is showing a dramatic game.',
-            o: [
-                'Complain to the floor until the noise is stopped, because you cannot play well otherwise',
-                'Accept the environment and lean on your between-hand routine to bring attention back',
-                'Match the energy of the loud table so that the noise feels like part of your own game',
-                'Use loud music to mask distractions and preserve a consistent internal rhythm',
+            "q": "Which Note Fills All Three?",
+            "s": "A Replay Resumes After A Pause. Your Checkpoint Asks For Street, Actors And Outstanding Wager.",
+            "o": [
+                "Turn, Button Bets, 20 To Call",
+                "Turn, Pot 80, Two Players Left",
+                "Turn, Button Bets, Time Running",
+                "Button Bets, 20, Hand Number 12"
             ],
-            c: 1,
-            e: 'You cannot control the room, and demanding silence spends energy on something that will not change. A routine that re-anchors attention every hand works in any environment, because it does not depend on the environment cooperating.',
-            d: 2,
+            "c": 0,
+            "e": "The Complete Record Names The Turn, The Bettor And The Price. Each Alternative Lacks One.",
+            "d": 2
         },
         {
-            q: 'What does it mean to be "present" during a hand you have folded?',
-            s: 'You folded preflop and two other players are now in a large pot.',
-            o: [
-                'Disengaging between hands so attention is fresh when you become involved',
-                'Following the action as if you were in it, predicting each move and checking the prediction',
-                'Watching the players\' faces for tells rather than the betting, because the betting is not your concern',
-                'Reviewing your own folded hand to decide whether the fold was correct',
+            "q": "Which Card Is Duplicated?",
+            "s": "Your Task Is To Spot A Duplicated Card. Your Hand Is Ah Qd And The Recorded Flop Is Ah 7s 4c.",
+            "o": [
+                "Four Of Clubs",
+                "Ace Of Hearts",
+                "Seven Of Spades",
+                "Queen Of Diamonds"
             ],
-            c: 1,
-            e: 'Predicting the action and checking the prediction is free practice in reading players, and it keeps attention engaged with the table. Hands you are not in are where most of your reads are built, if you are there to build them.',
-            d: 2,
+            "c": 1,
+            "e": "The Same Ace Appears In Both Lists. Flag The Record Before Using It.",
+            "d": 2
         },
         {
-            q: 'How does sleep debt show up in concentration before it shows up in results?',
-            s: 'You played on five hours of sleep and won, but something felt off all session.',
-            o: [
-                'It does not show up at all when the results are good, because winning proves that concentration was fine',
-                'It shows up as slower recovery from each drift, so lapses last longer even if their number is similar',
-                'It shows up only as physical tiredness, which does not affect concentration directly',
-                'It improves concentration slightly, because a tired mind is less likely to overthink',
+            "q": "How Much Can Both Players Still Match?",
+            "s": "You Are Reviewing A Heads-Up Wager. One Stack Has 40 And The Other 75 Behind.",
+            "o": [
+                "75 Chips",
+                "35 Chips",
+                "115 Chips",
+                "40 Chips"
             ],
-            c: 1,
-            e: 'A rested mind notices a drift quickly and returns; a tired mind notices late and returns slowly. The result of one session hides this because the cost of longer lapses is spread across hands you may not even remember.',
-            d: 3,
+            "c": 3,
+            "e": "The Shorter Stack Limits What Both Can Match. Its Remaining Amount Is 40.",
+            "d": 2
         },
         {
-            q: 'What is the purpose of a pre-session focus warm-up?',
-            s: 'A coach recommends five minutes of quiet attention practice before every session.',
-            o: [
-                'To predict how the session will go so that you can adjust your stakes before sitting down',
-                'To settle the mind from the day\'s scattered state before the first decision',
-                'To memorize the ranges you will use so that no thinking is needed during play',
-                'To tire the mind slightly so that it does not overreact to the first bad beat',
+            "q": "Which Amount Is Relevant To Your Current Price?",
+            "s": "You Tagged A Hand Because You Missed A Raise. During Review You Found A Second Raise Before Your Turn.",
+            "o": [
+                "The Latest Outstanding Total",
+                "The Original Opening Amount",
+                "The First Raise Alone",
+                "The Previous Hand's Bet"
             ],
-            c: 1,
-            e: 'Sitting down straight from traffic or email means the first hands are played by a scattered mind. A short warm-up settles attention before any money is at risk, so the session starts at your baseline rather than climbing toward it.',
-            d: 1,
+            "c": 0,
+            "e": "The Second Raise Supersedes The Earlier Target. Account For Any Chips You Already Put In.",
+            "d": 2
         },
         {
-            q: 'A player says he plays best with music, a stream, and a chat window open. How should this claim be tested?',
-            s: 'He believes the stimulation keeps him from getting bored and drifting.',
-            o: [
-                'It cannot be tested, because concentration is subjective and each player knows his own best conditions',
-                'By comparing decision quality in reviewed hands with and without the extra inputs over a fair sample',
-                'By asking other players whether they also play with music and streams open',
-                'By checking whether his win rate is positive, since a positive win rate proves the setup works',
+            "q": "Which Identifier Would Distinguish Those Live Windows?",
+            "s": "While Reviewing You Read The Right Cards From The Wrong Table.",
+            "o": [
+                "The Common Game Type",
+                "The Table ID",
+                "The Current Minute",
+                "The Shared Stakes"
             ],
-            c: 1,
-            e: 'Feeling engaged is not the same as making better decisions. A fair comparison of reviewed hands under each condition is the only honest test; a positive win rate could be far more positive without the inputs.',
-            d: 3,
+            "c": 1,
+            "e": "An ID Distinguishes Tables Even When The Format And Stakes Match. Check It With The Hand Number.",
+            "d": 2
         },
         {
-            q: 'What is the main risk of relying on caffeine to sustain long sessions?',
-            s: 'You drink several energy drinks to stay sharp through an eight-hour grind.',
-            o: [
-                'The benefits scale with dose, so extra caffeine extends concentration deeper into the session',
-                'Stimulants mask fatigue without restoring judgment, so decisions degrade unnoticed',
-                'Caffeine makes players tilt more easily, which is the only meaningful cost',
-                'Caffeine makes normal arousal feel like anxiety, which encourages unnecessary folds',
+            "q": "How Should That Call Appear In The Focus Log?",
+            "s": "Your Task Is To Mark Missed Actions As They Happen. A History Later Fills In A Missed Call.",
+            "o": [
+                "Correct On The First Pass",
+                "Recorded As Two Misses",
+                "Initially Missed, Later Recovered",
+                "Excluded Because Recovered"
             ],
-            c: 1,
-            e: 'Alertness and judgment are different things. Caffeine keeps you awake and feeling sharp, but the deeper capacities that concentration depends on still run down, and the mismatch hides the moment you should have stopped.',
-            d: 3,
+            "c": 2,
+            "e": "The Recovery Changes What You Now Know. It Does Not Undo The Original Lapse.",
+            "d": 2
         },
         {
-            q: 'How should you interpret a session where focus was excellent but the results were poor?',
-            s: 'You were fully present for four hours, made decisions you are proud of, and lost two buy-ins.',
-            o: [
-                'As evidence that concentration does not matter and the effort was wasted',
-                'As a successful session for the skill you trained, with the result assigned to variance',
-                'As a sign that you were concentrating on the wrong things and need a different method',
-                'As a reason to concentrate less next time, since focus and results are unrelated',
+            "q": "Which Cue Remains Available?",
+            "s": "A Sound Cue Marks Your Turn, But You Muted Sound. The Action Indicator Is Still Visible.",
+            "o": [
+                "The Previous Dealer Change",
+                "The Muted Turn Chime",
+                "An Earlier Hand Alert",
+                "The Visual Turn Indicator"
             ],
-            c: 1,
-            e: 'The skill being trained was attention, and attention was excellent. Results over four hours are noise; the process was the signal, and a session that delivered the process is a win for the training regardless of the money.',
-            d: 3,
+            "c": 3,
+            "e": "The Screen Still Identifies The Actor. A Muted Signal Cannot Provide That Cue.",
+            "d": 2
         },
         {
-            q: 'What distinguishes flow at the table from mere autopilot?',
-            s: 'Two players both describe their sessions as effortless, but only one played well.',
-            o: [
-                'Flow feels effortful and autopilot feels easy, which is how the two can be told apart',
-                'Flow is full engagement with effortless execution; autopilot is disengagement that feels easy',
-                'Flow happens only when winning and autopilot happens only when losing',
-                'There is no difference, because both describe the same relaxed state of play',
+            "q": "What Is Your Combined Recall Score?",
+            "s": "You Correctly Recall Eight Of Ten Actions, Then All Five Actions In A Shorter Hand.",
+            "o": [
+                "Nine Of Fifteen",
+                "Fifteen Of Fifteen",
+                "Thirteen Of Fifteen",
+                "Eight Of Fifteen"
             ],
-            c: 1,
-            e: 'Both states feel easy, which is why they are confused. In flow you could describe every read and reason afterwards; on autopilot you cannot, because attention was never actually on the table.',
-            d: 4,
+            "c": 2,
+            "e": "Add Eight And Five Correct Responses. The Total Number Tested Is Fifteen.",
+            "d": 1
         },
         {
-            q: 'Why is a fixed break schedule better than "taking a break when I feel I need one"?',
-            s: 'A player says he prefers to break only when his focus feels low.',
-            o: [
-                'Because fixed breaks are required by the rules of most online sites',
-                'Because the fading mind is a poor judge of its own fading, so the feeling arrives late',
-                'Because feeling-based breaks are too frequent and waste playing time',
-                'Because fixed breaks synchronize with the other players, which keeps the game running smoothly',
+            "q": "Which Entry Describes Only Visible Behavior?",
+            "s": "Your Coach Asks You To Separate Observation From A Guess About Motive.",
+            "o": [
+                "The Player Wanted To Intimidate Me",
+                "The Player Regretted The Call",
+                "The Player Looked At The Clock",
+                "The Player Hoped For A Fold"
             ],
-            c: 1,
-            e: 'Attention that has degraded also degrades the ability to notice degradation. A schedule set while fresh does not depend on that impaired judgment, which is why it catches the drop before the results do.',
-            d: 3,
+            "c": 2,
+            "e": "The Glance Is Visible. A Motive Needs Further Evidence.",
+            "d": 2
         },
         {
-            q: 'How does concentration training transfer between poker and the rest of life?',
-            s: 'A player practises returning his attention to his breath for ten minutes each morning.',
-            o: [
-                'It does not transfer, because attention at the table is a poker-specific skill',
-                'The skill trained is noticing a drift and returning, which is the same in any setting',
-                'It transfers only if the practice is done immediately before playing',
-                'It makes the player calmer but does nothing for concentration during a hand',
+            "q": "What Would Verify The Current Hand?",
+            "s": "You Suspect The Displayed Board Is Stale After Reconnecting.",
+            "o": [
+                "Use The Cards From The Previous Window",
+                "Check The Current Session Balance",
+                "Match Hand ID And Current Board To The Log",
+                "Recall The Last Winning Combination"
             ],
-            c: 1,
-            e: 'Every return from a drift is one repetition of the exact movement concentration at the table requires. The breath is just a convenient target; the muscle being built is the return, and it works wherever attention is needed.',
-            d: 3,
+            "c": 2,
+            "e": "A Matching Hand ID Links The Board To The Right Deal. A Balance Cannot Establish The Cards.",
+            "d": 2
         },
         {
-            q: 'What is the correct response when you notice you are playing quickly and easily but cannot explain your last decision?',
-            s: 'You just made a river call, won the pot, and realize you could not say why you called.',
-            o: [
-                'Celebrate the instinct, because a winning call that needs no explanation is the sign of an expert',
-                'Treat it as an autopilot warning and slow down to reconnect reasoning with action',
-                'Ignore it, because the pot was won and explanations are only needed for losing hands',
-                'Assume the call was wrong and fold in the same spot next time',
+            "q": "What Does The Latest Sequence Require?",
+            "s": "Your Practice Plan Says To Pause On Two Consecutive Missed Actors. You Identify, Miss, Miss.",
+            "o": [
+                "Count Only Missed Bets",
+                "Wait For A Third Miss",
+                "Reset Without A Pause",
+                "Pause The Exercise"
             ],
-            c: 1,
-            e: 'A decision you cannot explain was not made by your process, and the fact that it won is luck rather than evidence. Reconnecting reasoning with action is how you make sure the next unexplained decision does not lose a stack.',
-            d: 4,
+            "c": 3,
+            "e": "The Last Two Actors Were Missed Consecutively. That Meets The Pause Rule.",
+            "d": 2
         },
         {
-            q: 'What is the highest level of concentration skill a player can aim for?',
-            s: 'A coach describes an end state beyond simply avoiding distraction.',
-            o: [
-                'Extending each uninterrupted focus block until breaks in attention become rare',
-                'Noticing attention drifts quickly and returning without frustration',
-                'Playing enough tables that each new decision arrives before attention can drift',
-                'Suppressing table emotion so strategic cues remain the strongest attention signal',
+            "q": "Which Cue Redirects Attention To The Present Hand?",
+            "s": "You Need A Quick Factual Cue To Return To The Live Decision After Thinking About Yesterday.",
+            "o": [
+                "What Amount Am I Facing Now",
+                "How Much Was Yesterday's Biggest Pot",
+                "Why Did I Lose Yesterday",
+                "What Will My Week Total Be"
             ],
-            c: 1,
-            e: 'Drift never disappears entirely; what changes is the speed and ease of the return. A player who returns instantly and without self-criticism spends almost no time away from the table, which is as close to unbroken focus as a human mind gets.',
-            d: 4,
+            "c": 0,
+            "e": "The Current Amount Is Part Of The Present Decision. The Other Questions Shift Away From It.",
+            "d": 1
+        },
+        {
+            "q": "What Metric Adjusts For Length?",
+            "s": "You Want To Check Whether Your Focus Improved After Turning Off Chat. The Two Drill Sets Had Different Lengths.",
+            "o": [
+                "Missed Actions Per Action Shown",
+                "Total Misses Per Set",
+                "Longest Hand In Each Set",
+                "Number Of Hands Won"
+            ],
+            "c": 0,
+            "e": "Divide Misses By Opportunities. The Resulting Rate Accounts For Different Action Counts.",
+            "d": 2
         },
     ],
 
@@ -2437,396 +2422,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-007': [
         {
-            q: 'Which of these is a process goal rather than an outcome goal?',
-            s: 'A coach asks a student to restate "win 2,000 this month" as something fully within his control.',
-            o: [
-                'Finish the month up at least one buy-in',
-                'Complete 20 sessions with warm-up and review',
-                'Finish most sessions with a positive result',
-                'Beat a specific rival in head-to-head pots',
+            "q": "How Should The Checklist Score That Step?",
+            "s": "You Skipped A Required Stack Check But Won The Pot.",
+            "o": [
+                "Removed From Scoring",
+                "Missed Despite The Win",
+                "Completed By Winning",
+                "Completed At Showdown"
             ],
-            c: 1,
-            e: 'Process goals specify controllable behaviors; outcome goals depend on variance and other people. Sessions played, routines executed, and reviews completed are 100 percent yours, and long-run results emerge from exactly these inputs.',
-            d: 1,
+            "c": 1,
+            "e": "The Check Was Skipped. Winning Cannot Supply The Missing Step.",
+            "d": 2
         },
         {
-            q: 'You bluffed a river, got called, and lost. Villain then showed a bizarre bottom-pair call. How should this hand be graded?',
-            s: 'Your triple-barrel told a consistent story on a board that smashed your perceived range; a calling-station called anyway.',
-            o: [
-                'A failed play, since it lost money',
-                'Grade the decision against the information you had',
-                'Proof that bluffing is unprofitable at this level',
-                'Irrelevant; single hands cannot be evaluated at all',
+            "q": "What Bias Does That Order Target?",
+            "s": "Your Review Hides The River Until You Explain A Turn Call.",
+            "o": [
+                "Misreading The Chip Colors",
+                "Confusing The Seat Order",
+                "Forgetting The Blind Level",
+                "Judging By The Later Card"
             ],
-            c: 1,
-            e: 'Outcome bias grades decisions by results, but a decision can only be as good as the information available when it was made. The correct takeaway is a two-part ledger: the process was sound, and the new showdown data updates future bluffing frequency against this player.',
-            d: 2,
+            "c": 3,
+            "e": "The River Was Unknown On The Turn. Hiding It Preserves That Information Boundary.",
+            "d": 1
         },
         {
-            q: 'Why is a won pot sometimes worse for your long-term game than a lost one?',
-            s: 'A player wins a big pot after a terrible cold-call and an even worse river hero-call.',
-            o: [
-                'Winning attracts tougher opponents to your table',
-                'Rewarded mistakes get reinforced',
-                'Won pots increase rake exposure',
-                'Winning generally strengthens decision quality, so it is not a meaningful source of bias',
+            "q": "What Can Receive The Same Process Score?",
+            "s": "Two Decisions Have Identical Recorded Inputs And Reasoning But Different Runouts.",
+            "o": [
+                "The Decisions Before The Runout",
+                "The Chips Ultimately Won",
+                "The Cards Dealt Afterward",
+                "The Final Hand Ranks"
             ],
-            c: 1,
-            e: 'Behavior followed by reward strengthens regardless of whether the reward was earned or lucky. Reviewing wins with the same rigor as losses is the antidote; the honest question is "was that decision correct," never "did it work."',
-            d: 3,
+            "c": 0,
+            "e": "The Process Rubric Uses The Same Inputs. The Later Cards Can Change Results.",
+            "d": 1
         },
         {
-            q: 'What is the healthiest relationship between a session\'s monetary result and your self-evaluation that night?',
-            s: 'Two nights: Tuesday you played your A-game and lost 3 buy-ins; Friday you played distracted C-game and won 2.',
-            o: [
-                'Tuesday was a bad night and Friday was a good night',
-                'Tuesday was a good night and Friday was a bad night',
-                'Both nights were neutral because they nearly cancel out',
-                'Neither can be evaluated without a 100,000-hand sample',
+            "q": "What Did The Reveal Establish?",
+            "s": "You Folded And Later Learned A Bluff Would Have Lost To Your Hand.",
+            "o": [
+                "You Would Beat That Holding",
+                "Your Fold Was A Strategy Error",
+                "Every Similar Bet Is A Bluff",
+                "Your Opponent Bluffs Too Often"
             ],
-            c: 1,
-            e: 'Money in a single session is mostly variance, while quality of execution is fully yours and fully visible. Grading yourself on process keeps reinforcement pointed at the behaviors that actually generate the long-term graph.',
-            d: 2,
+            "c": 0,
+            "e": "One Reveal Identifies The Particular Holding. It Does Not Establish The Whole Betting Range.",
+            "d": 2
         },
         {
-            q: 'A player checks his cashier balance after every orbit. What is the mental-game effect of this habit?',
-            s: 'He says watching the number keeps him "motivated and accountable."',
-            o: [
-                'It is a harmless accounting habit',
-                'It ties emotion to variance and drives mood-based play',
-                'It improves focus by raising the stakes of each hand',
-                'It is beneficial only when the number is going up',
+            "q": "Which Item Qualifies?",
+            "s": "A Friend Praises A Call Because The Last Card Helped. You Want Evidence Available At The Call.",
+            "o": [
+                "The Final River Card",
+                "The Winning Payout",
+                "The Price Offered Then",
+                "The Later Applause"
             ],
-            c: 1,
-            e: 'Minute-to-minute balance watching turns random fluctuation into an emotional rollercoaster, and each dip invites recovery-mode thinking. Professionals audit results on a schedule measured in weeks, keeping in-session attention on decisions.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Result-Obsessed', triggerType: 'Balance Watching' },
+            "c": 2,
+            "e": "The Price Was Available At The Decision. The Rest Arrived Later.",
+            "d": 1
         },
         {
-            q: 'What does "playing for the long run" concretely mean during a single decision?',
-            s: 'A student says he understands variance intellectually but does not know how to use the idea mid-hand.',
-            o: [
-                'Assume you will get unlucky and act defensively',
-                'Choose the action you would repeat over a large sample',
-                'Refuse all high-variance plays regardless of EV',
-                'Think about your yearly results while acting',
+            "q": "How Many Passed The Process Rubric?",
+            "s": "You Recorded Six Sound Processes By Your Rubric. Two Ended In Losses.",
+            "o": [
+                "Six Hands",
+                "Eight Hands",
+                "Four Hands",
+                "Two Hands"
             ],
-            c: 1,
-            e: 'The repeated-trial frame converts an emotional one-shot gamble into a frequency question, which is where EV lives. If the action is what you would automate across ten thousand identical spots, this instance\'s outcome is irrelevant to whether it was right.',
-            d: 3,
+            "c": 0,
+            "e": "All Six Met The Stated Criteria. Losses Are Tracked Separately.",
+            "d": 2
         },
         {
-            q: 'After a losing month with solid play confirmed by review, a player concludes "my strategy has stopped working." Which error is he making?',
-            s: 'His database shows standard all-in luck far below expectation, and his coach found no strategic regression.',
-            o: [
-                'None; a month is decisive evidence about strategy',
-                'He mistakes a variance-heavy sample for strategic failure',
-                'He is correct because a reviewed losing month shows the strategy has degraded',
-                'The error is reviewing at all; results speak for themselves',
+            "q": "Where Should A Rivered Flush That Won The Pot Go?",
+            "s": "Your Log Has Columns For Reasoning And Outcome.",
+            "o": [
+                "The Preflop Rationale",
+                "The Initial Range Estimate",
+                "The Outcome Column",
+                "The Planned Response"
             ],
-            c: 1,
-            e: 'A month of poker is a small sample in which luck routinely overwhelms skill differences, and his EV data explicitly locates the shortfall in variance. Overweighting recent noisy results against direct process evidence is textbook recency plus outcome bias.',
-            d: 4,
+            "c": 2,
+            "e": "The River Describes What Happened. It Was Not A Known Preflop Input.",
+            "d": 2
         },
         {
-            q: 'Which review-session structure best trains outcome detachment over time?',
-            s: 'A player wants his weekly review to actively strengthen process orientation, not just find leaks.',
-            o: [
-                'Review only losing sessions, since wins need no explanation',
-                'Mark before results, then grade only the decision process',
-                'Sort all hands by money lost and study the top ten',
-                'Review only hands where the river changed the outcome',
+            "q": "Which Comparison Is Missing?",
+            "s": "You Review Only Pots You Lost.",
+            "o": [
+                "Streets Of Losing Folds",
+                "Quality Of Winning Decisions",
+                "Size Of The Lost Pots",
+                "Timing Of Losing Calls"
             ],
-            c: 1,
-            e: 'Tagging hands before the outcome resolves prevents result-based selection, and grading both directions of the process-outcome mismatch trains the separation directly. Sorting by money lost, by contrast, teaches your attention that losses are what matter.',
-            d: 4,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the simplest test of whether you are judging a decision by process or by outcome?',
-            s: 'You made a river call, lost, and want to know whether your reaction is healthy.',
-            o: [
-                'Whether you feel bad about the loss, because any bad feeling means outcome thinking',
-                'Whether your assessment would be the same if the opponent had shown a worse hand',
-                'Whether the pot was large, because process thinking only matters in big pots',
-                'Whether you would make the same call against a different opponent',
-            ],
-            c: 1,
-            e: 'A process judgment does not change when the cards are turned over. If the call becomes "good" when villain shows a bluff and "bad" when he shows value, the evaluation was never about the decision at all.',
-            d: 1,
+            "c": 1,
+            "e": "Winning Decisions Are Absent. The Sample Cannot Compare The Two Outcomes.",
+            "d": 2
         },
         {
-            q: 'Why is a well-played losing session more valuable for improvement than a poorly played winning one?',
-            s: 'You lost while making excellent decisions on Monday and won while playing badly on Tuesday.',
-            o: [
-                'Because losing sessions contain more hands to review than winning sessions do',
-                'Because the losing session reinforced good habits and the winning one rewarded bad ones',
-                'Because money lost is remembered more clearly than money won, which makes the lessons stick',
-                'Because winning sessions cannot be reviewed honestly by any player',
+            "q": "What Is The Expected Net Per Toss?",
+            "s": "A Practice Coin Awards Two Points For Heads And Costs One For Tails. It Is Fair.",
+            "o": [
+                "Half A Point Lost",
+                "One Point Gained",
+                "Two Points Gained",
+                "Half A Point Gained"
             ],
-            c: 1,
-            e: 'Habits are built by repetition and reward, and the Tuesday session rewarded exactly the behaviour that will lose over time. Monday built the right habits even though the cards did not pay; improvement comes from Monday.',
-            d: 2,
+            "c": 3,
+            "e": "Average Plus Two And Minus One With Equal Weights. The Result Is Plus One Half.",
+            "d": 2
         },
         {
-            q: 'What is the most useful question to ask after a hand, regardless of the result?',
-            s: 'You want a single habit that keeps your reviews focused on what matters.',
-            o: [
-                'How much did this hand win or lose, and how does that change my session total',
-                'Given what I knew at each decision, was a better action available',
-                'Would a famous professional have played the hand the same way as I did',
-                'How unlucky or lucky was I, and how often would this outcome occur',
+            "q": "What Was The Realized Change On That Toss?",
+            "s": "A Coin-Toss Exercise Loses One Point On Its First Toss.",
+            "o": [
+                "Half A Point Gained",
+                "One Point Lost",
+                "Zero Change",
+                "Two Points Gained"
             ],
-            c: 1,
-            e: 'The question aims at the only thing you controlled: the decision made with the information you had. It works identically for won and lost hands, which is what makes it a detachment tool rather than a consolation.',
-            d: 1,
+            "c": 1,
+            "e": "The First Toss Produced A Loss Of One. An Average Over Possibilities Is A Different Number.",
+            "d": 2
         },
         {
-            q: 'How should you respond to an opponent who mocks a correct play that happened to lose?',
-            s: 'You made a mathematically clear call, lost to a lucky river, and the winner says you are terrible.',
-            o: [
-                'Explain the odds to him in detail so that the table understands the call was correct',
-                'Let the comment pass, because his assessment of the play changes nothing about its quality',
-                'Play back at him aggressively in the next few hands to demonstrate that you are not terrible',
-                'Reconsider the call, because a player who just won a pot may know something you do not',
+            "q": "Which Source Best Preserves Your Earlier Uncertainty?",
+            "s": "You Say A River Card Was Obvious After Seeing It. Your Earlier Note Listed Several Possible Cards.",
+            "o": [
+                "The Timestamped Note",
+                "The Showdown Reaction",
+                "A Later Edited Recap",
+                "Your Present Certainty"
             ],
-            c: 1,
-            e: 'The quality of the call was set at the moment you made it, and neither the river nor the commentary can revise it. Responding either way spends attention on an opinion that has no bearing on your next decision.',
-            d: 2,
+            "c": 0,
+            "e": "The Earlier Note Predates The Reveal. A Later Belief Can Reflect Hindsight.",
+            "d": 2
         },
         {
-            q: 'What is the problem with setting a goal to win a specific amount per session?',
-            s: 'A player decides he must win at least 100 big blinds every time he plays.',
-            o: [
-                'The goal is too small, because a serious player should aim for at least 200 big blinds per session',
-                'The goal is outside his control, so it distorts decisions whenever a session falls short',
-                'The goal is fine, because clear financial targets are what separate professionals from amateurs',
-                'The goal should be set per hour rather than per session, which would make it achievable',
+            "q": "How Was That Comparison Requirement Met?",
+            "s": "A Practice Rule Requires Comparing Two Options. You Compared Both, Chose One And Lost.",
+            "o": [
+                "The Result Was Favorable",
+                "Both Options Were Played",
+                "The Winner Was Identified",
+                "Both Options Were Examined"
             ],
-            c: 1,
-            e: 'Results in a single session are mostly variance, so a result goal is a goal about luck. When luck runs short, the goal pushes the player to force action, which is exactly how a result goal lowers the long-run result.',
-            d: 2,
+            "c": 3,
+            "e": "The Task Required Evaluation Of Alternatives. One Outcome Does Not Erase The Comparison.",
+            "d": 2
         },
         {
-            q: 'How does result detachment change the way you review a big winning hand?',
-            s: 'You won a huge pot with a marginal call that turned out to be right.',
-            o: [
-                'It makes review unnecessary, because a big win proves the decision was correct',
-                'It requires the same scrutiny as a loss, including whether the call got lucky',
-                'It means the hand should be studied only to enjoy the win and reinforce confidence',
-                'It suggests the call should become your default, because it worked in a big pot',
+            "q": "What Correction Addresses The Input Error?",
+            "s": "You Awarded A High Grade For A Win, Then Noticed The Hand Was Entered With The Wrong Stack.",
+            "o": [
+                "Leave The Grade Because It Won",
+                "Adjust Only The Final Payout",
+                "Erase The Opponent's Cards",
+                "Regrade Using The Verified Stack"
             ],
-            c: 1,
-            e: 'A won pot is the most dangerous place for a bad decision to hide, because nothing hurts and nothing prompts a look. Detachment means the size of the pot and the direction of the result do not decide how carefully a hand is examined.',
-            d: 3,
+            "c": 3,
+            "e": "The Stack Affected The Decision Record. Correct That Input Before Evaluating The Line.",
+            "d": 2
         },
         {
-            q: 'What is the relationship between short-term results and a player\'s actual skill level?',
-            s: 'A friend has won for two months straight and is certain he is now a strong player.',
-            o: [
-                'Two months of results are a reliable measure of skill for any player who plays regularly',
-                'Two months is a small sample in which variance can dominate skill',
-                'Results rarely reflect skill at all, so the two months mean nothing whatsoever',
-                'Winning for two months proves skill only if the player was also winning before',
+            "q": "What Differs In Their Information Sets?",
+            "s": "One Student Sees The Result Before Grading. Another Grades Without Seeing It.",
+            "o": [
+                "Access To The Outcome",
+                "The Position Of The Button",
+                "The Original Bet Sizes",
+                "The Original Hole Cards"
             ],
-            c: 1,
-            e: 'Over two months the swing from luck is typically larger than the difference between a good player and a bad one. Skill shows over very large samples; short results are mostly the cards, in either direction.',
-            d: 3,
+            "c": 0,
+            "e": "Only One Reviewer Sees The Outcome. Both Can Use The Same Hand History Up To The Decision.",
+            "d": 2
         },
         {
-            q: 'What should a player do with the feeling of pride after a winning session?',
-            s: 'You won three buy-ins and feel excellent about your play.',
-            o: [
-                'Keep the emotional response private and continue, because expression reinforces it',
-                'Enjoy it briefly, then check whether the play deserved it before it shapes tomorrow',
-                'Amplify it by telling as many people as possible, so that confidence is maximized for tomorrow',
-                'Convert it into a decision to move up in stakes, since pride is a sign of readiness',
+            "q": "Which Selection Rule Fits?",
+            "s": "You Want A Sample Chosen Without Reference To Profit.",
+            "o": [
+                "The Ten Biggest Wins",
+                "Each Losing Showdown",
+                "Every Tenth Hand Dealt",
+                "All Profitable Calls"
             ],
-            c: 1,
-            e: 'Feeling good after a win is human, and suppression is not the goal. The detachment skill is the second step: separating the pleasure of the result from the evaluation of the play, so that tomorrow is planned from evidence rather than from mood.',
-            d: 3,
+            "c": 2,
+            "e": "A Fixed Interval Ignores The Outcome. The Other Groups Depend On Results.",
+            "d": 2
         },
         {
-            q: 'Why is "I would have won if I had called" a misleading thought?',
-            s: 'You folded the river, the opponent showed a bluff, and you cannot stop thinking about the pot you missed.',
-            o: [
-                'Because the missing counterfactual makes the decision too speculative to review accurately',
-                'Because it judges the fold by one revealed hand rather than by the opponent\'s range',
-                'Because unseen counterfactuals cannot be graded, so folded hands should not be reviewed',
-                'Because the pot was already lost the moment you folded, so thinking about it changes nothing',
+            "q": "Which Statement Is Compatible With That Estimate?",
+            "s": "Your Model Estimated A One-In-Four Chance Of An Event. It Happened Once.",
+            "o": [
+                "The Estimate Was Certainly Wrong",
+                "The Event Was Certain",
+                "The Model Predicted A Miss Only",
+                "The Event Had A Positive Chance"
             ],
-            c: 1,
-            e: 'The revealed bluff is one hand out of many the opponent could have had. A fold that is correct against the whole range remains correct even when the specific hand turns out to be the one that would have paid.',
-            d: 2,
+            "c": 3,
+            "e": "A One-In-Four Event Can Occur. One Observation Cannot Validate Calibration.",
+            "d": 2
         },
         {
-            q: 'What does it mean to keep a "decision ledger" rather than a results ledger?',
-            s: 'Your coach asks you to record something other than money after each session.',
-            o: [
-                'Recording the number of hands played, because volume is the only controllable driver of results',
-                'Recording the quality of key decisions and their reasoning, whatever the pot did',
-                'Recording the results in big blinds instead of currency, which removes the emotional weight',
-                'Recording how lucky you were, so that the results can be corrected for variance',
+            "q": "How Should You Label Execution?",
+            "s": "A Hand Won After An Accidental Click. You Intended To Check And Submitted A Bet.",
+            "o": [
+                "Intent Changed After Settlement",
+                "Execution Was Validated By Profit",
+                "Action Matched The Plan",
+                "Action Differed From Intent"
             ],
-            c: 1,
-            e: 'A decision ledger measures the thing you can improve. Over time it shows whether your process is getting better even in stretches where the money says otherwise, and it gives self-worth something real to rest on.',
-            d: 2,
+            "c": 3,
+            "e": "Compare The Submitted Bet With The Intended Check. They Differ Even Though The Hand Won.",
+            "d": 2
         },
         {
-            q: 'How should the concept of expected value change your emotional response to a single hand?',
-            s: 'You shoved with a 70 percent equity edge and lost the pot.',
-            o: [
-                'It should make you feel nothing, because expected value means the result did not really happen',
-                'It should let you file the loss as the 30 percent side of a bet you would make again',
-                'It should make you feel worse, because a 70 percent favourite losing is a rare and unfair event',
-                'It should make you question whether the equity calculation was correct, since favourites should win',
+            "q": "What Evidence Would Improve That Evaluation?",
+            "s": "You Wrote That A Call Was Poor Solely Because Your Opponent Showed A Strong Hand.",
+            "o": [
+                "The Size Of The Losing Streak",
+                "The Final Order Of Finish Alone",
+                "The Price And Plausible Range At The Time",
+                "The Opponent's Celebration Afterward"
             ],
-            c: 1,
-            e: 'Expected value does not deny the loss; it places it. A 70 percent shot loses three times in ten, and this was one of them, which is exactly what you accepted when you made a bet you would make again.',
-            d: 3,
+            "c": 2,
+            "e": "A Decision Faces Possible Holdings At A Price. The Revealed Hand Is One Realization.",
+            "d": 2
         },
         {
-            q: 'What is the most common way outcome attachment corrupts a study routine?',
-            s: 'A player only reviews hands he lost and never opens the ones he won.',
-            o: [
-                'It causes him to study too much, because losing hands are more numerous than winning hands',
-                'It makes him fix correct decisions and leave mistakes in winning hands untouched',
-                'It has no effect on study quality, because losing hands contain all the important lessons',
-                'It causes him to study only preflop decisions, which are the ones that most often lose',
+            "q": "What Is Its Expected Net Score?",
+            "s": "A Free Drill Pays Four Points On A Win And Loses Four On A Loss. It Wins Half The Time.",
+            "o": [
+                "Four Points Gained",
+                "Eight Points Gained",
+                "Two Points Lost",
+                "Zero Points"
             ],
-            c: 1,
-            e: 'Selecting hands by result selects by luck. Correct plays that lost get "repaired" into worse plays, while genuine mistakes that happened to win are never seen, so the study routine slowly moves the strategy in the wrong direction.',
-            d: 3,
+            "c": 3,
+            "e": "Equal Weights On Plus Four And Minus Four Cancel. Individual Outcomes Still Vary.",
+            "d": 2
         },
         {
-            q: 'How should you handle a downswing that follows a period of intense study?',
-            s: 'You improved your game noticeably over a month and then lost for three weeks straight.',
-            o: [
-                'Abandon the new material, because losing immediately after learning it proves it does not work',
-                'Keep applying the material while reviewing its application; three weeks cannot judge a strategy',
-                'Return to your old strategy for a month and compare the results before deciding',
-                'Study even harder, because the losing proves the improvement was not large enough',
+            "q": "What Can Be Recorded With Certainty?",
+            "s": "Your Opponent Folded To A Bluff. You Do Not Know What They Held.",
+            "o": [
+                "They Will Fold Next Time",
+                "They Folded This Time",
+                "They Folded A Better Hand",
+                "They Held A Missed Draw"
             ],
-            c: 1,
-            e: 'Three weeks of results cannot distinguish a worse strategy from bad luck. The honest response is to verify the application in review and hold course, because abandoning good changes at the first downswing is how players stay stuck for years.',
-            d: 4,
+            "c": 1,
+            "e": "The Fold Is Visible. The Cards And Next Response Are Unknown.",
+            "d": 2
         },
         {
-            q: 'What is the healthiest way to think about money won from a specific opponent?',
-            s: 'You have taken 500 big blinds from one player this month and feel he "owes" you when he wins a pot back.',
-            o: [
-                'As money that belongs to you, so that losing any of it back is a genuine loss',
-                'As the ordinary result of decisions over time, with no ownership of any pot',
-                'As a debt the opponent must repay, which justifies playing every pot against him',
-                'As proof that he is a losing player who should be targeted regardless of position or hand',
+            "q": "How Much Did The Grade Increase?",
+            "s": "You Gave A Decision Seven Points Before The Reveal And Nine Afterward. Nothing About The Process Changed.",
+            "o": [
+                "Sixteen Points",
+                "Nine Points",
+                "Two Points",
+                "Seven Points"
             ],
-            c: 1,
-            e: 'Chips move as decisions and variance move them, and no pot is owed to anyone. Feeling ownership over past winnings turns his ordinary wins into injustices, which is the doorway to revenge tilt.',
-            d: 3,
+            "c": 2,
+            "e": "Nine Minus Seven Is Two. Investigate Why The Outcome Affected A Process Grade.",
+            "d": 2
         },
         {
-            q: 'Why do many players find it harder to detach from results in tournaments than in cash games?',
-            s: 'A cash player who handles swings well becomes emotional about every lost pot in a tournament.',
-            o: [
-                'Because tournament pots are usually larger than cash pots in real money terms',
-                'Because a tournament attaches a finishing position and one decisive moment to the outcome',
-                'Because tournament opponents are more likely to celebrate wins, which makes losses more painful',
-                'Because tournaments involve more luck, so there is less process to attach to',
+            "q": "Which Required Item Lacks Documentation?",
+            "s": "Your Checklist Requires Both A Count And A Range Estimate. Only A Count Appears In The Notes.",
+            "o": [
+                "The Next Board Card",
+                "The Range Estimate",
+                "The Final Winner",
+                "The Chip Count"
             ],
-            c: 1,
-            e: 'Cash losses blend into a continuous session; a tournament loss has a name, a place, and a moment of elimination. That salience makes the outcome feel like the whole story, and the process work is to keep the decisions in view anyway.',
-            d: 3,
+            "c": 1,
+            "e": "The Count Is Present. A Missing Note Leaves The Estimate Unverified.",
+            "d": 1
         },
         {
-            q: 'What should you say to yourself immediately after making a decision and before seeing the result?',
-            s: 'You have just pushed all-in and are waiting for the opponent to act.',
-            o: [
-                'Something hopeful, such as "please hold," so that the mind stays positive during the wait',
-                'A brief confirmation that the decision was made for the right reasons',
-                'Nothing at all, because self-talk during a hand is a sign of a weak mental game',
-                'A calculation of the exact pot size, so that the win or loss can be recorded precisely',
+            "q": "What Should You Match Before Relying On Its Feedback?",
+            "s": "After Losing You Discover The Review Tool Used A Different Game Format.",
+            "o": [
+                "The Number Of Losses",
+                "The Winner's Nickname",
+                "The Actual Format",
+                "The Last Payout Size"
             ],
-            c: 1,
-            e: 'The moment between action and outcome is where detachment is built. Fixing the evaluation of the decision before the cards are dealt means the result arrives as information about luck, not as a verdict on you.',
-            d: 3,
+            "c": 2,
+            "e": "The Tool Evaluated A Different Setup. Match The Game Before Comparing Decisions.",
+            "d": 1
         },
         {
-            q: 'How does result detachment affect the way you talk about poker with others?',
-            s: 'Friends ask how your session went and you notice what you are about to say.',
-            o: [
-                'You should refuse to discuss results at all, because any mention of money is outcome thinking',
-                'You describe the quality of your play first and the result second',
-                'You describe only the result, because friends are not interested in how you played',
-                'You exaggerate wins and minimize losses so that your confidence stays high',
+            "q": "Which Question Fits?",
+            "s": "A Coach Asks For A Process Question Instead Of A Result Question.",
+            "o": [
+                "Did I Verify The Price",
+                "Who Collected The Chips",
+                "What Was My Final Profit",
+                "Did I Win The Pot"
             ],
-            c: 1,
-            e: 'How you narrate poker trains how you think about it. Leading with the play and treating the number as a footnote is a small daily rehearsal of the priority you want to hold at the table.',
-            d: 2,
+            "c": 0,
+            "e": "Verifying Price Is A Decision Step. The Other Questions Concern Results.",
+            "d": 2
         },
         {
-            q: 'What is the danger of attaching self-worth to a graph that is going up?',
-            s: 'A player feels like a genius every time he checks his rising results graph.',
-            o: [
-                'There is no danger while the graph is rising; the problem only begins when it falls',
-                'The same attachment will crush him in the downswing, and it distorts decisions both ways',
-                'The danger is only that he will move up in stakes too quickly',
-                'The danger is that other players will see the graph and target him',
+            "q": "Which Number Can You Compute?",
+            "s": "You Counted Eight Wins In Twenty Hands. The History Lacks Decision Details.",
+            "o": [
+                "Eight Justified Calls",
+                "A Forty Percent Error Rate",
+                "A Forty Percent Win Share",
+                "Twelve Incorrect Folds"
             ],
-            c: 1,
-            e: 'Self-worth tied to results is borrowed against variance, and variance always calls the loan. The lift on the way up is the same mechanism as the crash on the way down, and both distort play by making the result about who you are.',
-            d: 4,
+            "c": 2,
+            "e": "Eight Divided By Twenty Is Forty Percent. The Log Does Not Classify Decisions.",
+            "d": 1
         },
         {
-            q: 'How should you evaluate a bluff that got called by a hand you did not expect?',
-            s: 'You bluffed a river expecting folds from most of the opponent\'s range and he called with a surprising holding.',
-            o: [
-                'The bluff was bad, because a bluff that gets called has failed by definition',
-                'The bluff is judged against the range you assigned, not against the one hand shown',
-                'The bluff was good, because surprising calls are usually mistakes by the opponent',
-                'The bluff cannot be evaluated, because you can rarely know what the opponent would have done with other hands',
+            "q": "What Is Missing From That Justification?",
+            "s": "A Player Says They Made The Right Choice Because A Rival Disliked It.",
+            "o": [
+                "A Stronger Reaction From The Rival",
+                "Evidence About The Decision Itself",
+                "A Second Opinion About The Rival",
+                "A Count Of Spectators Nearby"
             ],
-            c: 1,
-            e: 'One revealed hand tells you the bluff failed this time, not whether it was profitable. The review question is whether the range you assigned was reasonable; if it was, the call was the unlucky branch, and if it was not, the range is the lesson.',
-            d: 4,
+            "c": 1,
+            "e": "A Reaction Is Not A Decision Criterion. Check The Actual Inputs And Reasoning.",
+            "d": 1
         },
         {
-            q: 'What is the mature relationship between results and motivation?',
-            s: 'A student asks how to stay motivated if he is not supposed to care about results.',
-            o: [
-                'Results should not matter at all, and a mature player is motivated only by the beauty of the game',
-                'Results are why the work is done, but the work is the daily focus and results are checked on a schedule',
-                'Results are the only motivation that works, so checking them constantly is what keeps players sharp',
-                'Motivation should come from beating specific opponents, which is more reliable than money',
+            "q": "What Does The Chart Comparison Establish?",
+            "s": "You Correctly Followed A Practice Chart But Entered A Losing Streak.",
+            "o": [
+                "The Chart Predicts A Recovery",
+                "The Chart Fits Every Game",
+                "You Followed That Chart",
+                "The Losses Prove A Bad Chart"
             ],
-            c: 1,
-            e: 'Detachment is not indifference. Money is why the work is worth doing, but attention during play belongs to decisions, and results are reviewed at intervals long enough for them to mean something.',
-            d: 4,
+            "c": 2,
+            "e": "A Match Establishes Adherence. Applicability And Future Results Need Separate Evidence.",
+            "d": 1
         },
         {
-            q: 'How does variance awareness help you respond to a coach who criticizes a decision that won?',
-            s: 'You won a big pot and your coach says the play was a clear mistake.',
-            o: [
-                'You should defend the play, because the result is the strongest evidence available about any decision',
-                'You should evaluate the criticism on its reasoning, since the win says nothing about the play',
-                'You should ignore the coach, because a coach who criticizes winning hands does not understand poker',
-                'You should accept the criticism only if the coach can show that the play loses money in every case',
+            "q": "Which Filter Serves The Target?",
+            "s": "Your Review Target Is Finding Profitable Hands That Contained Errors.",
+            "o": [
+                "Losses With Failed Checks",
+                "Wins With All Checks Completed",
+                "Losses With Complete Checks",
+                "Wins With A Failed Process Check"
             ],
-            c: 1,
-            e: 'The result is the least informative part of the hand for judging the decision. A coach who criticizes a winning play is doing exactly what result detachment asks: looking at the decision on its merits while the money looks the other way.',
-            d: 3,
+            "c": 3,
+            "e": "Both A Win And A Failed Check Are Required. Filtering On Just One Misses The Target.",
+            "d": 2
         },
         {
-            q: 'What long-term habit most reliably builds genuine result detachment?',
-            s: 'You want detachment to be real under pressure, not just something you understand.',
-            o: [
-                'Move down until individual session results feel too small to require review',
-                'Reviewing hands regularly with the result hidden until the decisions have been graded',
-                'Refusing to look at any results for an entire year',
-                'Keep studying variance theory until the concept feels intuitive enough to control result reactions',
+            "q": "What Is The Honest Entry For The Result?",
+            "s": "The Outcome Field Is Empty After A Replay Stops At The Turn.",
+            "o": [
+                "Outcome Unknown",
+                "A Recorded Win",
+                "A Recorded Loss",
+                "A Split Pot"
             ],
-            c: 1,
-            e: 'Grading decisions before the result is revealed forces the evaluation to rest on the decision alone, and doing it repeatedly rewires the reflex. Understanding variance is the theory; blind review is the practice that makes it hold at the table.',
-            d: 4,
+            "c": 0,
+            "e": "Missing Outcome Data Do Not Identify A Winner. Leave The Result Unknown.",
+            "d": 2
+        },
+        {
+            "q": "Which Amount Belongs In The Reconstruction?",
+            "s": "Your Original Notes Correctly List A Bet Of 30. After Losing You Remember It As 50. The Official Log Confirms 30.",
+            "o": [
+                "40 Chips",
+                "30 Chips",
+                "50 Chips",
+                "80 Chips"
+            ],
+            "c": 1,
+            "e": "The Contemporaneous Note Agrees With The Log. Later Recollection Conflicts With Both.",
+            "d": 2
         },
     ],
 
@@ -2835,398 +2818,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-008': [
         {
-            q: 'You develop a strong, specific read that villain\'s river bet is a busted draw, but calling feels scary. What is the disciplined action?',
-            s: 'All session this player has bet big with air and checked his made hands; he now bombs the river when the flush misses and you hold second pair.',
-            o: [
-                'Fold anyway; feelings of fear usually mean the read is wrong',
-                'Call when a repeated, specific read supports it',
-                'Raise as a bluff to avoid having to trust the read',
-                'Ask him if he has the flush before deciding',
+            "q": "How Should You Label That Evidence?",
+            "s": "A Rival Folded The First Time You Saw A River Raise Against Them.",
+            "o": [
+                "One Observed Fold",
+                "A Verified Leak",
+                "A Reliable Forecast",
+                "A Settled Tendency"
             ],
-            c: 1,
-            e: 'Reads earn their value only when converted into action, and this one rests on repeated observed behavior, not a hunch. Fear of being shown a winner is loss aversion talking; the evidence-based call is the profitable play whether or not it wins this time.',
-            d: 2,
+            "c": 0,
+            "e": "One Opportunity Yields One Result. Record It Without Assigning A Stable Pattern.",
+            "d": 1
         },
         {
-            q: 'What is the difference between earned confidence and false confidence in poker?',
-            s: 'Two players both feel sure of themselves: one after months of study and honest review, one after a hot week of running above EV.',
-            o: [
-                'There is no difference; confidence is confidence',
-                'Earned confidence rests on skill; false confidence rests on recent results',
-                'False confidence is better because it is more optimistic',
-                'Earned confidence is difficult to separate from short-term luck in poker',
+            "q": "What Is The Updated Fold Rate?",
+            "s": "You Logged Six Folds In Ten Opportunities, Then Saw Two More Calls.",
+            "o": [
+                "Seventy Percent",
+                "Forty Percent",
+                "Sixty Percent",
+                "Fifty Percent"
             ],
-            c: 1,
-            e: 'Confidence anchored in verifiable skill development is stable because its foundation does not fluctuate with the cards. Results-based confidence is borrowed from variance and gets repossessed by variance, usually at the worst possible emotional moment.',
-            d: 2,
+            "c": 3,
+            "e": "The Fold Count Stays Six. Six Divided By Twelve Is Half.",
+            "d": 2
         },
         {
-            q: 'After two hero calls fail in one night, you notice yourself abandoning reads entirely. What is the correct correction?',
-            s: 'Both calls were built on thin one-hand samples; tonight you refuse to trust even well-founded patterns.',
-            o: [
-                'Continue avoiding reads; two failures prove your reading skill is broken',
-                'Keep acting on strong reads; demand better evidence for thin ones',
-                'Double down on every hunch to rebuild confidence through volume',
-                'Only trust reads on players you have watched for years',
+            "q": "How Many Qualifying Examples Are Missing?",
+            "s": "A Study Rule Requires Five Comparable Spots. You Have Four From This Format And Six From Another.",
+            "o": [
+                "Two Examples",
+                "Six Examples",
+                "One Example",
+                "Four Examples"
             ],
-            c: 1,
-            e: 'The lesson in the failed calls is about evidence standards, not about whether reads work. Swinging from overtrust to zero trust replaces one calibration error with another; the skill is grading your own confidence by the quality of its inputs.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Doubtful', triggerType: 'Failed Hero Calls' },
+            "c": 2,
+            "e": "Only Four Match The Format. One More Would Reach The Study Threshold.",
+            "d": 1
         },
         {
-            q: 'How does keeping a "correct decisions ledger" build durable confidence?',
-            s: 'A coach has his student log three well-executed decisions after every session, regardless of results.',
-            o: [
-                'It inflates ego, which is the real goal',
-                'It builds competence evidence independent of variance',
-                'It is busywork that only helps beginners',
-                'It works by making the student feel guilty about mistakes',
+            "q": "How Many Bets Can You Link To Known Holdings?",
+            "s": "An Opponent Bet Small Three Times But Showed Cards Once.",
+            "o": [
+                "Three Bets",
+                "One Bet",
+                "Two Bets",
+                "Zero Bets"
             ],
-            c: 1,
-            e: 'Memory under stress is biased toward failures, so downswings can make skilled players genuinely forget they play well. A written record of quality decisions is objective counter-evidence, available exactly when the emotional brain claims you have never won a hand in your life.',
-            d: 3,
+            "c": 1,
+            "e": "Only One Hand Was Shown. Bet Sizes Alone Do Not Identify The Other Cards.",
+            "d": 2
         },
         {
-            q: 'You are about to attempt a big river bluff your analysis says is clearly profitable, and your hands are shaking. What does the shaking mean?',
-            s: 'The spot checks every box you studied: capped range, blocked value, perfect story.',
-            o: [
-                'Your body knows the bluff will fail; abort',
-                'Arousal, not information',
-                'Wait for calm before making a high-variance bluff',
-                'Shaking means you should turn the bluff into a small value bet instead',
+            "q": "Which Filter Targets The Claim?",
+            "s": "You Suspect Frequent Folds Against Opening Raises From The Button. The Database Mixes All Opening Positions.",
+            "o": [
+                "Hands Won At Showdown",
+                "Raises From The Button",
+                "Pots Above Average Size",
+                "Raises From Any Seat"
             ],
-            c: 1,
-            e: 'Physical arousal signals that the moment matters, not that the decision is wrong; interpreting nerves as prophecy is a common confidence leak. The analysis was done by your best thinking; execution is about trusting that work over transient physiology.',
-            d: 3,
-            m: { tiltLevel: 'Low', emotionalState: 'Nervous', triggerType: 'Big Bluff Spot' },
+            "c": 1,
+            "e": "The Claim Specifies The Opener's Position. Match That Condition In The Sample.",
+            "d": 2
         },
         {
-            q: 'A player only feels confident when he is winning, and plays timidly whenever stuck. What is the structural fix?',
-            s: 'His aggression metrics collapse in every losing session, independent of opponents.',
-            o: [
-                'Anchor in-session identity to preparation and process',
-                'Avoid ever being stuck by quitting at the first lost pot',
-                'Increase stakes when losing to force courage',
-                'Accept that confidence must follow results and play accordingly',
+            "q": "How Should The Sample Be Corrected?",
+            "s": "One Record Says The Rival Called While A Verified Hand History Shows A Fold.",
+            "o": [
+                "Assign Half To Each Action",
+                "Keep The More Recent Note",
+                "Replace The Call With A Fold",
+                "Count Both Observations"
             ],
-            c: 0,
-            e: 'Confidence tied to the current score is guaranteed to vanish precisely when courage is most needed. Re-anchoring to preparation, a stable fact that does not change when a flush hits, keeps the aggressive, correct version of you available while stuck.',
-            d: 3,
+            "c": 2,
+            "e": "The Records Describe One Decision. Use The Verified Action Once.",
+            "d": 2
         },
         {
-            q: 'What is the proper role of doubt in a strong player\'s decision process?',
-            s: 'A student asks whether elite players ever feel unsure.',
-            o: [
-                'Elite players treat doubt as a leak to remove through more volume',
-                'Use doubt to flag close spots and study gaps',
-                'Doubt should usually be obeyed; it is intuition in disguise',
-                'Doubt means you should usually take the passive line',
+            "q": "Which Set Avoids Testing On The Same Examples?",
+            "s": "You Want A Separate Test Of A Read Developed From Twenty Hands.",
+            "o": [
+                "The Best Five Original Hands",
+                "The Original Hands Twice",
+                "A Fresh Matched Sample",
+                "All Twenty In Reverse Order"
             ],
-            c: 1,
-            e: 'Feeling uncertain in genuinely close spots is accurate perception, not weakness, and pretending certainty is its own error. The skill is a two-step: act on the best available analysis now, then convert the recorded doubt into targeted study later.',
-            d: 4,
+            "c": 2,
+            "e": "Reordering Or Repeating The Original Data Adds No New Examples. Test On Unseen Spots.",
+            "d": 2
         },
         {
-            q: 'How should you handle a table where a respected pro is berating your (correct) plays as "fishy"?',
-            s: 'You made a well-reasoned exploitative call and a known pro loudly mocks it, shaking your certainty.',
-            o: [
-                'Adjust your play to whatever he seems to approve of',
-                'Log it for review and keep executing your strategy',
-                'Explain your full reasoning to him so he stops',
-                'Leave the table; you cannot play under criticism',
+            "q": "What Response Should Enter Your Notes?",
+            "s": "You Saw A Large Bet But Missed The Response.",
+            "o": [
+                "Unknown Response",
+                "Likely Call",
+                "Assumed Fold",
+                "Confirmed Raise"
             ],
-            c: 1,
-            e: 'An opponent, however skilled, benefits from steering your strategy, and social pressure is not analysis. Confidence with humility means neither crumbling nor arguing: schedule the objective review, and let the strategy you can defend on paper keep running meanwhile.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Self-Conscious', triggerType: 'Criticism' },
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the most reliable source of durable poker confidence?',
-            s: 'A student asks how to feel confident at the table without depending on recent results.',
-            o: [
-                'A long winning streak, because nothing builds belief like seeing the graph go up for several weeks',
-                'A track record of decisions you can defend, built through honest review',
-                'The approval of stronger players who have watched you play and told you that you are good',
-                'A large bankroll, because money in reserve makes every decision feel less risky',
-            ],
-            c: 1,
-            e: 'Confidence built on results collapses when results turn, and confidence built on approval belongs to someone else. A record of decisions you can explain and defend is yours, and it survives a downswing intact.',
-            d: 1,
+            "c": 0,
+            "e": "The Bet Is Known And The Reaction Is Missing. Keep Them Distinct.",
+            "d": 2
         },
         {
-            q: 'You have a strong read but the pot is large. Which thought keeps the read usable?',
-            s: 'Everything about the opponent\'s line says he is weak, and calling correctly means risking most of your stack.',
-            o: [
-                'If the read is wrong I will look foolish in front of the whole table and lose a huge pot',
-                'The read was built before the pot got big; the size only changes how it feels',
-                'A read is rarely strong enough to justify risking most of a stack in a single hand',
-                'I should wait for a smaller pot to test whether my reads on this opponent are accurate',
+            "q": "How Many Meet The Filter?",
+            "s": "A Confidence Exercise Counts Only Heads-Up Flops. You Have Three Heads-Up And Five Multiway Flops.",
+            "o": [
+                "Two Flops",
+                "Three Flops",
+                "Five Flops",
+                "Eight Flops"
             ],
-            c: 1,
-            e: 'The evidence for the read does not shrink because the pot grows. Separating the strength of the information from the emotional weight of the money is what lets a good read be acted on when it matters most.',
-            d: 2,
+            "c": 1,
+            "e": "Only The Three Heads-Up Boards Qualify. Multiway Hands Have Different Conditions.",
+            "d": 1
         },
         {
-            q: 'How should you interpret a correct read that lost the pot?',
-            s: 'You called a river bet reading a bluff, the opponent showed a bluff, and he still had the better hand.',
-            o: [
-                'As a failed read, because the call lost money and results are the final judge of every read',
-                'As a correct read whose payoff was decided by the cards, not by the reasoning',
-                'As proof that hero calls are too risky and should be removed from your game',
-                'As a sign the opponent was reading you and bluffed with a hand that could still win',
+            "q": "How Many Independent Examples Does That Supply?",
+            "s": "You Recorded The Same Hand From A Stream And Its Replay.",
+            "o": [
+                "One Example",
+                "Zero Examples",
+                "Three Examples",
+                "Two Examples"
             ],
-            c: 1,
-            e: 'The read was that he was bluffing, and he was. Whether his bluff happened to beat your hand is a separate matter of card strength; confidence grows when correct reasoning is credited even when the pot goes the other way.',
-            d: 2,
+            "c": 0,
+            "e": "A Replay Repeats One Event. Deduplicate By Hand ID.",
+            "d": 2
         },
         {
-            q: 'What is the difference between confidence and certainty in a poker decision?',
-            s: 'A coach says he is confident in a call but would not be surprised to be wrong.',
-            o: [
-                'There is no difference; a confident player believes he is right and expects to win the pot',
-                'Confidence is willingness to act on the best available estimate; certainty is expecting to be right',
-                'Certainty is the higher standard and confidence is what players settle for when they lack information',
-                'Confidence applies to reads and certainty applies to mathematics, which is why the two rarely overlap',
+            "q": "How Does That Affect The Claim?",
+            "s": "You Propose That A Player Checks Every Turn. A Verified Turn Bet Appears.",
+            "o": [
+                "It Disproves The Absolute Claim",
+                "It Confirms Every Turn Is Checked",
+                "It Proves Frequent Bluffing",
+                "It Establishes A New Long-Run Rate"
             ],
-            c: 1,
-            e: 'Poker never offers certainty, so a player who needs it cannot act. Confidence is the capacity to commit to the best estimate while accepting it may be wrong, which is a decision skill rather than a prediction skill.',
-            d: 3,
+            "c": 0,
+            "e": "One Counterexample Is Enough To Refute Every Turn. It Does Not Estimate A Stable Rate.",
+            "d": 1
         },
         {
-            q: 'A regular tells you that your style "will never work at higher stakes." What is the confident response?',
-            s: 'You have been winning steadily and an experienced player offers this unsolicited opinion between hands.',
-            o: [
-                'Change your style immediately, because an experienced player would not make such a comment without good reason',
-                'Note the comment, evaluate it later against evidence, and keep playing your game now',
-                'Argue with him at the table until he admits your style is fine, so the other players do not believe him',
-                'Move up in stakes that night to prove him wrong while the comment is fresh',
+            "q": "What Do You Need For A Fold Rate?",
+            "s": "A Rival Folded Seven Times But Your Notes Omit The Number Of Chances.",
+            "o": [
+                "Total Chips At Risk",
+                "Number Of Winning Pots",
+                "Length Of The Session",
+                "Total Opportunities To Fold"
             ],
-            c: 1,
-            e: 'An opinion is data of unknown quality, and the table is the wrong place to evaluate it. Confident players neither dismiss feedback nor let it rewrite their strategy in the moment; they file it for a calm review.',
-            d: 2,
+            "c": 3,
+            "e": "A Rate Needs A Denominator. Seven Folds Alone Do Not Give One.",
+            "d": 2
         },
         {
-            q: 'How does over-confidence typically show up in a hand history?',
-            s: 'A player believes he reads opponents very well and has been running hot for a month.',
-            o: [
-                'As an unusual number of folds, because over-confident players trust their reads to avoid pots',
-                'As thin calls and big bluffs justified by reads that the review cannot support',
-                'As rigidly balanced play because confidence reduces the need for opponent-specific deviations',
-                'As smaller bet sizes because overconfidence expects calls from weaker ranges',
+            "q": "Which Has More Observations Behind The Same Rate?",
+            "s": "One Sample Shows Nine Folds In Ten And Another Shows Ninety In One Hundred.",
+            "o": [
+                "Neither Has A Measurable Rate",
+                "The Hundred-Opportunity Sample",
+                "The Ten-Opportunity Sample",
+                "Both Have Equal Sample Size"
             ],
-            c: 1,
-            e: 'Over-confidence inflates the weight of weak evidence. In review it shows as decisions defended by "I just knew," with no observable basis, which is exactly what honest review is designed to catch.',
-            d: 3,
+            "c": 1,
+            "e": "Both Rates Are Ninety Percent. The Second Uses Ten Times As Many Observations.",
+            "d": 2
         },
         {
-            q: 'What is the best way to rebuild confidence after a run of failed reads?',
-            s: 'Three hero calls in one week were all wrong, and you have stopped trusting your reads entirely.',
-            o: [
-                'Stop making reads for a month and play a purely mathematical style until the confidence returns on its own',
-                'Review each read for the specific evidence behind it and keep the ones that were sound',
-                'Make more hero calls immediately so that a successful one can restore the feeling',
-                'Ask friends whether they think you are a good reader of opponents',
+            "q": "Which Variable Changes By Design?",
+            "s": "You Compare Defense Against A Small Raise With Defense Against A Large Raise.",
+            "o": [
+                "The Player's Identity",
+                "The Final Payout",
+                "The Deal Number",
+                "The Raise Size"
             ],
-            c: 1,
-            e: 'Three wrong reads may include two that were well founded and simply lost. Sorting the sound from the unsound rebuilds confidence on the right basis, while abandoning reads or forcing new ones both treat the feeling instead of the skill.',
-            d: 3,
+            "c": 3,
+            "e": "The Comparison Explicitly Varies The Price. Keep Other Conditions Comparable Where Possible.",
+            "d": 1
         },
         {
-            q: 'Why is it valuable to say your read aloud, or write it, before acting?',
-            s: 'A coach asks you to state exactly what you think the opponent has and why before every big decision.',
-            o: [
-                'Because opponents who overhear your read will be intimidated and play more honestly',
-                'Because articulating the read exposes whether it rests on evidence or on a feeling',
-                'Because writing slows you down enough that the opponent cannot take advantage of fast timing tells',
-                'Because a written read can be shown to the floor if the hand becomes disputed later',
+            "q": "What Would Establish The Actual Cards?",
+            "s": "A Hand Was Tagged As A Bluff Solely Because The Bettor Spoke.",
+            "o": [
+                "A Long Pause Afterward",
+                "A Second Spoken Comment",
+                "A Verified Card Reveal",
+                "A Larger Bet Next Time"
             ],
-            c: 1,
-            e: 'A read that cannot be put into words is usually a mood. Forcing it into a sentence tests it, and a read that survives the test deserves the confidence you place in it.',
-            d: 2,
+            "c": 2,
+            "e": "A Reveal Identifies The Cards. Speech Alone Does Not Confirm A Bluff.",
+            "d": 2
         },
         {
-            q: 'What role does body language play in your own confidence at the table?',
-            s: 'You notice you hunch and avoid eye contact whenever you make a big bet.',
-            o: [
-                'None; confidence is internal and posture is irrelevant to how you actually decide',
-                'Posture feeds back into your state, so a deliberate stance supports the decision',
-                'Hunching is correct, because it hides your reaction from opponents who watch for tells',
-                'Posture matters only for bluffs, because value bets do not require confidence',
+            "q": "What Is The Combined Accuracy?",
+            "s": "You Counted Three Correct Predictions In Five And Two Correct In Five More.",
+            "o": [
+                "Five Of Five",
+                "Five Of Ten",
+                "Seven Of Ten",
+                "Three Of Ten"
             ],
-            c: 1,
-            e: 'The body informs the mind about how the situation is going. A deliberately steady posture during big actions is not acting; it is a signal to yourself that the decision was made and stands.',
-            d: 2,
+            "c": 1,
+            "e": "Add Correct Predictions Across Both Batches. Five Of Ten Were Right.",
+            "d": 1
         },
         {
-            q: 'How should a player handle the moment of doubt that arrives after the chips are already in?',
-            s: 'You made a well-reasoned bluff, and as the opponent tanks you are flooded with second thoughts.',
-            o: [
-                'Replay the decision immediately to find the flaw, because doubt this strong is usually correct',
-                'Recognize the doubt as a normal response to risk and leave the decision where it stands',
-                'Signal weakness deliberately, because the opponent will fold more often if you look worried',
-                'Announce that you are bluffing as a reverse tell, since the opponent will not believe you',
+            "q": "Which Mismatch Prevents A Player-Specific Conclusion?",
+            "s": "You Compare One Player's Live Tells With A Different Player's Online Timing.",
+            "o": [
+                "The Subjects Are Different",
+                "Both Settings Show Actions",
+                "The Hands Have Timestamps",
+                "Both Samples Contain Wagers"
             ],
-            c: 1,
-            e: 'Doubt after commitment is the mind reacting to exposure, not new information about the hand. The decision cannot be changed, and treating the doubt as evidence teaches you to distrust good decisions.',
-            d: 3,
+            "c": 0,
+            "e": "The Observations Describe Different People. A Personal Baseline Needs The Same Subject.",
+            "d": 2
         },
         {
-            q: 'What is the danger of building confidence on beating weak opponents only?',
-            s: 'A player has a great win rate in soft home games and feels ready for anything.',
-            o: [
-                'There is no danger, because a win rate is a win rate regardless of who provides it',
-                'The confidence may not survive stronger opposition because it has not been pressure-tested',
-                'Weak opponents cannot be beaten consistently, so the win rate must be luck',
-                'The player will lose his weak opponents to other players if he moves up',
+            "q": "How Many Of Twelve Support The Read?",
+            "s": "The First Six Examples Support Your Read And The Next Six Contradict It.",
+            "o": [
+                "Three Examples",
+                "Six Examples",
+                "Twelve Examples",
+                "Zero Examples"
             ],
-            c: 1,
-            e: 'Confidence earned in soft games is real but narrow. It says you can execute against players who do not push back, and the first table that pushes back reveals whether the skill or only the setting was responsible.',
-            d: 3,
+            "c": 1,
+            "e": "Retain Both Groups. Half The Observations Support The Proposal.",
+            "d": 2
         },
         {
-            q: 'How should you respond internally when a strong player calls your bluff and shows it to the table?',
-            s: 'A respected regular picks off your river bluff and turns his hand over slowly for everyone to see.',
-            o: [
-                'Stop bluffing him for the rest of the session, because he has shown that he can read you',
-                'Note what he saw, and remember that a picked-off bluff is a normal cost of a balanced strategy',
-                'Bluff him again immediately to show the table that the call did not affect you',
-                'Leave the table, because a player who shows a call is trying to embarrass you in front of the room',
+            "q": "Which Requirement Remains Unmet?",
+            "s": "Your Study Policy Marks A Read Provisional Until Two Sessions Contain Matching Observations. All Five Observations Came From One Session.",
+            "o": [
+                "Evidence From Another Session",
+                "A Written Hypothesis",
+                "A Fifth Observation Today",
+                "A Matching Example Today"
             ],
-            c: 1,
-            e: 'Bluffs get called; that is part of their price. The confident response is curiosity about what he saw, not a change of strategy driven by embarrassment or a counter-bluff driven by pride.',
-            d: 3,
+            "c": 0,
+            "e": "More Examples From One Session Do Not Satisfy A Two-Session Rule. The Rule Is A Study Convention.",
+            "d": 2
         },
         {
-            q: 'What is the relationship between preparation and confidence in a specific spot?',
-            s: 'You feel far more confident three-betting from the blinds after a week of studying that exact situation.',
-            o: [
-                'Preparation creates false confidence, because studied spots rarely look the same at the table',
-                'Preparation creates earned confidence: most of the decision was made before the hand',
-                'Confidence in a spot should come only from experience at the table, rarely from study away from it',
-                'Preparation removes the need for confidence, because a prepared player no longer feels anything',
+            "q": "How Should That Report Be Classified?",
+            "s": "Your Friend Says A Rival Overfolds But Gives No Examples.",
+            "o": [
+                "An Observed Frequency",
+                "A Counted Hand History",
+                "An Unverified Report",
+                "A Confirmed Personal Read"
             ],
-            c: 1,
-            e: 'Studying a spot moves most of the decision out of the pressured moment and into a calm one. What remains at the table is recognition and execution, and confidence in those is well founded.',
-            d: 2,
+            "c": 2,
+            "e": "The Statement Is Secondhand. No Observations Were Supplied To Verify It.",
+            "d": 2
         },
         {
-            q: 'A player never bluffs because he "does not have the confidence to pull it off." What is the actual issue?',
-            s: 'He knows several spots where a bluff is clearly profitable but always checks instead.',
-            o: [
-                'Bluffing requires a natural talent that some players simply do not have',
-                'He is treating a feeling as a prerequisite for an action that only requires a plan',
-                'His reads are not good enough to bluff, so checking is the correct decision for him',
-                'He is right to wait, because confidence must exist before any bluff can be attempted',
+            "q": "Which Comparison Tests Whether Behavior Changed With Depth?",
+            "s": "An Opponent Changes From Short Stacks To Deep Stacks Midway Through The Log.",
+            "o": [
+                "A Single Rate Across All Hands",
+                "The Final Number Of Chips",
+                "Only The Largest Pot",
+                "Separate Rates By Stack Depth"
             ],
-            c: 1,
-            e: 'The bluff needs a reason and a size, not a mood. Waiting to feel confident before acting reverses the order: confidence in bluffing is built by making planned bluffs, not required before the first one.',
-            d: 3,
+            "c": 3,
+            "e": "Grouping By Depth Makes The Two Conditions Visible. A Pooled Rate Can Conceal Differences.",
+            "d": 2
         },
         {
-            q: 'How should confidence change when you sit down against players who are clearly better than you?',
-            s: 'You are the weakest player at a tough table and know it.',
-            o: [
-                'It should disappear, because confidence against better players is a form of self-deception',
-                'It should attach to your process and your ability to learn, not to the session result',
-                'It should increase, because better players respect confidence and will avoid confronting you',
-                'It should be faked convincingly, because the table will exploit any visible uncertainty',
+            "q": "Which Forecast Has An Observable Outcome?",
+            "s": "You Want A Prediction That Can Be Scored From A Public Hand History.",
+            "o": [
+                "They Regret The Flop",
+                "They Fear The Next Card",
+                "They Will Check This Turn",
+                "They Feel Nervous Now"
             ],
-            c: 1,
-            e: 'Confidence does not have to mean expecting to win. Against better players it means trusting that you will make defensible decisions and take something useful away, which is a claim you can honestly support.',
-            d: 3,
+            "c": 2,
+            "e": "A Check Appears In The Action Record. Private Feelings Do Not.",
+            "d": 2
         },
         {
-            q: 'What is a sound way to use a "correct decisions ledger" during a session?',
-            s: 'You keep a private tally of decisions you are proud of, regardless of how the pots ended.',
-            o: [
-                'Consult it after every lost pot so that the loss is immediately offset by a reminder of good play',
-                'Add to it during breaks and read it before sessions, so it shapes your baseline',
-                'Show it to opponents who question your play so that they understand your standards',
-                'Delete entries whenever the corresponding hand lost money, because losing hands do not belong in it',
+            "q": "What Weakness Affects The Record?",
+            "s": "You Call A Read Strong Because You Recall Several Successes And Kept No Misses.",
+            "o": [
+                "Selective Retention Of Hits",
+                "A Verified Complete Sample",
+                "A Known Error Percentage",
+                "A Controlled Comparison"
             ],
-            c: 1,
-            e: 'The ledger is a long-run record of process, and it works best as a foundation rather than as a painkiller. Reading it before play sets the baseline; reaching for it after every loss turns it into another outcome reaction.',
-            d: 3,
+            "c": 0,
+            "e": "Missing Failures Can Inflate Apparent Success. Log Predictions Before Results.",
+            "d": 2
         },
         {
-            q: 'What does false confidence usually sound like in a player\'s self-talk?',
-            s: 'A coach listens to two students narrate their decisions and can tell which confidence is earned.',
-            o: [
-                '"I think he is weak here because his sizing matches his previous bluffs" said before the call',
-                '"I tend to win these pots" or "he does not have it" asserted without hand-specific evidence',
-                '"I am not sure, but the range analysis says call" said with visible discomfort',
-                '"I will accept whatever happens" said after the chips have gone into the middle',
+            "q": "Which Part Falls Short?",
+            "s": "A Drill Requires At Least Eight Comparable Decisions And At Least Six Matches. Your Log Has Ten Decisions And Five Matches.",
+            "o": [
+                "The Match Count",
+                "Neither Threshold",
+                "Both Thresholds",
+                "The Decision Count"
             ],
-            c: 1,
-            e: 'Earned confidence points at evidence in the hand; false confidence points at the self. "I always" and "he never" are statements about identity and habit, not about the cards, and they are how over-confidence announces itself.',
-            d: 3,
+            "c": 0,
+            "e": "Ten Exceeds Eight. Five Is Below The Required Six Matches.",
+            "d": 2
         },
         {
-            q: 'How does a player recover confidence after being outplayed for an entire session?',
-            s: 'A stronger opponent adjusted to everything you did and took three buy-ins from you.',
-            o: [
-                'By avoiding that opponent until a winning session against softer players restores the feeling',
-                'By studying the specific adjustments he made, which turns the loss into a lesson',
-                'By playing a much softer game the next day so that the memory is replaced by a win',
-                'By concluding that he was lucky, because nobody can outplay a solid player that badly',
+            "q": "Which Records Belong In The Denominator?",
+            "s": "The Action Log Records Checks, Bets And Folds. You Want To Estimate Checks When Checking Was Legal.",
+            "o": [
+                "All Deals Including Skipped Hands",
+                "Only Bets Faced On The River",
+                "Decisions With A Check Available",
+                "Only Decisions Ending In Checks"
             ],
-            c: 1,
-            e: 'Being outplayed is information about a gap, and confidence returns when the gap becomes specific and workable. Avoidance and softer games treat the feeling; studying the adjustments treats the cause.',
-            d: 4,
+            "c": 2,
+            "e": "Checking Must Be An Available Choice. Facing A Bet Removes That Option.",
+            "d": 1
         },
         {
-            q: 'What is the mature response to realizing that a read you were confident in was based on a stereotype?',
-            s: 'You assumed an older player was passive and were punished when he check-raised you as a bluff.',
-            o: [
-                'Conclude that reads based on appearance are usually wrong and rarely use them again',
-                'Downgrade appearance to a weak prior and let observed behaviour override it quickly',
-                'Assume the opposite stereotype, treating all older players as aggressive from now on',
-                'Ignore the hand, because one check-raise does not disprove a stereotype that is usually right',
+            "q": "How Should This Prediction Be Scored?",
+            "s": "A Read Predicts A Fold. The Rival Raises And Wins The Pot.",
+            "o": [
+                "A Hit Because Action Ended",
+                "Unscored Because They Won",
+                "A Hit Because They Won",
+                "A Miss Because They Raised"
             ],
-            c: 1,
-            e: 'Appearance is a prior, and a prior should lose almost immediately to actual behaviour. The confident reader holds priors loosely and updates fast, which is different from both refusing priors and clinging to them.',
-            d: 4,
+            "c": 3,
+            "e": "The Predicted Action Was A Fold. A Raise Contradicts It Regardless Of The Outcome.",
+            "d": 2
         },
         {
-            q: 'How should confidence in a read interact with pot odds?',
-            s: 'You are fairly confident an opponent is bluffing, and the pot is offering you excellent odds to call.',
-            o: [
-                'The read replaces the odds; if the read says bluff, the price is irrelevant to the decision',
-                'The read adjusts your estimate of his bluffing frequency; the odds set the threshold it must clear',
-                'Let the pot odds override the read whenever the immediate price is profitable',
-                'Confidence and odds cannot be combined, so the decision should be based on whichever feels stronger',
+            "q": "Which Sample Matches The Question?",
+            "s": "Three Observations Come From One Tournament And Three From Cash Games. Your Question Concerns Tournaments Alone.",
+            "o": [
+                "The Three Largest Bets",
+                "Three Tournament Decisions",
+                "All Six Decisions",
+                "Three Cash Decisions"
             ],
-            c: 1,
-            e: 'A read is a frequency estimate and the odds are a threshold. Confidence belongs in the estimate, not in place of the arithmetic, and a moderately confident read at a great price can be an easy call while the same read at a bad price is a fold.',
-            d: 4,
+            "c": 1,
+            "e": "The Format Filter Selects The Tournament Hands. The Other Three Belong Elsewhere.",
+            "d": 2
         },
         {
-            q: 'What is the most useful attitude toward a decision you are not confident about?',
-            s: 'You face a genuinely close spot with no strong read and the analysis points slightly one way.',
-            o: [
-                'Delay acting until confidence arrives, because uncertain decisions are usually mistakes',
-                'Act on the slight edge and accept that close decisions are decided by small margins',
-                'Fold, because folding is usually the safe choice when confidence is missing',
-                'Flip a mental coin, because a truly close decision cannot be improved by reasoning',
+            "q": "What Is The Increase In Percentage Points?",
+            "s": "A Player's Call Rate Rises From Two In Ten To Four In Ten.",
+            "o": [
+                "One Hundred Points",
+                "Two Points",
+                "Forty Points",
+                "Twenty Points"
             ],
-            c: 1,
-            e: 'Close spots are close; the confident move is to take the slight edge without demanding the certainty that a close spot cannot provide. Waiting for confidence in a coin flip is waiting for something that never comes.',
-            d: 3,
+            "c": 3,
+            "e": "The Two Rates Are Twenty And Forty Percent. Subtract Them To Find The Point Change.",
+            "d": 2
         },
         {
-            q: 'What is the end state of confidence work for a serious player?',
-            s: 'A student asks what confidence looks like once it is fully developed.',
-            o: [
-                'Rarely feeling doubt at the table even in high-pressure spots',
-                'Feeling warranted doubt and acting on the best estimate anyway',
-                'Being certain of every read before acting on it',
-                'Winning often enough that confidence rarely needs to be maintained',
+            "q": "Why Exclude It From A Prospective Accuracy Test?",
+            "s": "You Recorded A Prediction After Seeing The Result.",
+            "o": [
+                "The Prediction Was Too Short",
+                "The Outcome Was Already Known",
+                "The Action Was Public",
+                "The Pot Was Too Small"
             ],
-            c: 1,
-            e: 'Doubt is information about uncertainty, and uncertainty is permanent in poker. Mature confidence is the ability to act well in its presence, which is different from and more durable than its absence.',
-            d: 4,
+            "c": 1,
+            "e": "A Prospective Test Requires Advance Predictions. Mark This As Retrospective.",
+            "d": 2
+        },
+        {
+            "q": "Which Choice Follows Your Rule?",
+            "s": "Your Log Has Mixed Evidence And Your Rule Permits An Adjustment Only After A Specified Threshold Is Met. It Is Unmet.",
+            "o": [
+                "Discard All Opposing Examples",
+                "Treat The Read As Established",
+                "Lower The Threshold Afterward",
+                "Keep The Read Provisional"
+            ],
+            "c": 3,
+            "e": "The Defined Condition Has Not Occurred. Preserve The Evidence For Further Review.",
+            "d": 2
         },
     ],
 
@@ -3235,398 +3214,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-009': [
         {
-            q: 'What is the most common way fear disguises itself in a hand history?',
-            s: 'A coach reviews a student\'s database and finds no wild plays, yet calls the game "fear-soaked."',
-            o: [
-                'Obvious panic folds with strong hands face-up',
-                'A thousand small surrenders',
-                'Excessive bluffing in bad spots',
-                'Playing too many tables at once',
+            "q": "Which Concern Drove The Choice?",
+            "s": "You Write That You Folded Solely Because You Feared Being Laughed At.",
+            "o": [
+                "Stack Depth",
+                "Position",
+                "Embarrassment",
+                "Bet Sizing"
             ],
-            c: 1,
-            e: 'Fear rarely produces dramatic errors; it shaves EV quietly by always selecting the lowest-variance branch of close decisions. Because each spot looks "reasonable," only aggregate statistics like aggression frequency and showdown lines reveal the pattern.',
-            d: 3,
+            "c": 2,
+            "e": "Your Note Names Ridicule As The Reason. It Gives No Strategic Evaluation.",
+            "d": 2
         },
         {
-            q: 'You identify a perfect bluff spot but think "if this fails, I will feel stupid." Which fear is operating and what is the counter?',
-            s: 'Villain\'s line caps his range on a scare-card river and your hand blocks his few calls.',
-            o: [
-                'Fear of losing money; counter by betting smaller',
-                'Fear of embarrassment; judge the bluff by decision quality, not outcome',
-                'Fear of failure; reduce bluff frequency until confidence returns',
-                'Fear of success; counter with visualization of winning',
+            "q": "What Kind Of Boundary Is Present?",
+            "s": "A Bet Exceeds Your Personal Spending Limit.",
+            "o": [
+                "A Test Of Bravery",
+                "A Reliable Bluff Tell",
+                "A Prediction Of Loss",
+                "A Stated Financial Limit"
             ],
-            c: 1,
-            e: 'The imagined audience reaction, not the chips, is doing the frightening, which is ego protection masquerading as prudence. Since opponents see your cards only when the play fails, ego systematically vetoes exactly the aggressive plays your strategy needs.',
-            d: 3,
-            m: { tiltLevel: 'Low', emotionalState: 'Hesitant', triggerType: 'Bluff Opportunity' },
+            "c": 3,
+            "e": "The Decision Involves A Defined Limit. Respecting It Does Not Require Proving Courage.",
+            "d": 2
         },
         {
-            q: 'Why does a strategy of "never bluffing to avoid risk" actually increase risk to your win rate?',
-            s: 'A cautious player is proud he "never gets caught bluffing."',
-            o: [
-                'It does not; bluff-free poker is the safest winning style',
-                'Opponents can fold to his bets and attack his checks with impunity',
-                'Bluffing is only needed in tournaments',
-                'Bluffing becomes unnecessary against opponents who already call too wide',
+            "q": "What Evidence Supports The Planned Stop?",
+            "s": "A Player Calls Your Caution Fear. You Had Already Scheduled A Stop At This Time.",
+            "o": [
+                "Your Earlier Written Schedule",
+                "Your Last Showdown Cards",
+                "The Size Of The Last Pot",
+                "The Player's Description"
             ],
-            c: 1,
-            e: 'A range that bets only with strong hands lets observant opponents play perfectly against it, folding all worse and continuing all better. The certain, continuous leak of being exploitable dwarfs the occasional visible loss of a failed bluff; avoiding one kind of pain purchases a larger hidden one.',
-            d: 2,
+            "c": 0,
+            "e": "The Schedule Existed Before The Comment. Another Player's Label Does Not Override It.",
+            "d": 1
         },
         {
-            q: 'What is the best training method for a player who knows the right aggressive plays but freezes when executing them?',
-            s: 'In review he instantly identifies the check-raise bluffs he should have made live.',
-            o: [
-                'More theory study until freezing stops on its own',
-                'Use graduated exposure through progressively larger approved bluffs',
-                'Force the biggest possible bluff at his highest stake immediately',
-                'Accept a passive style as his natural personality',
+            "q": "Which Statement Stays Within The Evidence?",
+            "s": "Your Heart Races Before A Decision But You Have Not Identified A Cause.",
+            "o": [
+                "My Heart Is Racing",
+                "I Am Certain To Lose",
+                "My Opponent Is Bluffing",
+                "I Must Be Afraid"
             ],
-            c: 1,
-            e: 'The gap between knowing and doing is an emotional barrier, and emotional barriers respond to repeated safe exposure, not to more knowledge. Starting where mistakes are cheap lets the nervous system learn the play is survivable, after which boldness scales with familiarity.',
-            d: 4,
+            "c": 0,
+            "e": "The Sensation Is Observed. Its Cause Remains Uncertain.",
+            "d": 1
         },
         {
-            q: 'How should you evaluate a big hero fold you made purely because "losing that pot would have felt terrible"?',
-            s: 'Facing a river shove with a strong bluff-catcher and a pot-odds price your analysis said was clearly a call, you folded to avoid the pain.',
-            o: [
-                'A good fold; comfort has value beyond EV',
-                'A fear-driven error',
-                'Automatically correct because folding cannot lose money',
-                'Unratable without seeing villain\'s cards',
+            "q": "Which Option Meets That Constraint?",
+            "s": "You Want To Practice A Decision That Makes You Anxious Without Financial Exposure.",
+            "o": [
+                "Use A Free Replay",
+                "Play For Smaller Stakes",
+                "Enter A Paid Event",
+                "Borrow A Buy-In"
             ],
-            c: 1,
-            e: 'Folding never shows an immediate loss, which makes it the perfect hiding place for fear; the cost appears only as forfeited pots across time. When "how losing would feel" replaces "what beats me and at what frequency," the fold button has become an emotional shelter rather than a strategic tool.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Avoidant', triggerType: 'Big River Decision' },
+            "c": 0,
+            "e": "A Free Replay Allows Practice Without Wagering. A Smaller Wager Is Still Exposure.",
+            "d": 2
         },
         {
-            q: 'What role does a pre-committed plan ("if the flush misses, I jam") play in overcoming in-the-moment fear?',
-            s: 'A player plans a river jam on brick cards while betting the turn, then chickens out when the brick arrives.',
-            o: [
-                'Plans are pointless because rivers usually change things',
-                'Deciding during low emotion binds your future self',
-                'Plans should be abandoned whenever fear appears, since fear is information',
-                'The plan failed because it was not announced to the table',
+            "q": "Which Part Is A Prediction?",
+            "s": "You Assume That One Expensive Mistake Means The Next Hand Will Also Go Badly.",
+            "o": [
+                "A Previous Decision Occurred",
+                "The Earlier Mistake Happened",
+                "The Next Hand Will Go Badly",
+                "An Earlier Hand Was Costly"
             ],
-            c: 1,
-            e: 'The turn version of you had full reasoning capacity and no adrenaline; the river version has the opposite. Unless the river brought real new information, deviating from the plan means the decision was re-made by fear, and each capitulation trains the flinch deeper.',
-            d: 3,
+            "c": 2,
+            "e": "The Next Hand Is Unresolved. An Earlier Error Does Not Determine It.",
+            "d": 2
         },
         {
-            q: 'A player fears the "big confrontation" with the table\'s aggressive chip leader and keeps dodging pots against him. What is the strategic and mental cost?',
-            s: 'He folds playable hands whenever the big stack has position, admitting he "does not want that battle."',
-            o: [
-                'None; avoiding the strongest player is pure prudence',
-                'He cedes range EV and rehearses the belief that he cannot compete',
-                'The cost is only social, not monetary',
-                'It is correct as long as he wins pots elsewhere',
+            "q": "Which Missing Fact Is Needed For A Price Calculation?",
+            "s": "You Face A Large River Wager. Your Note Mentions Fear But Omits The Call Amount.",
+            "o": [
+                "A Spectator's Opinion",
+                "The Amount To Call",
+                "Your Confidence Rating",
+                "The Last Pot You Lost"
             ],
-            c: 1,
-            e: 'Systematic avoidance is visible and exploitable, and aggressive players escalate against opponents who reliably yield. Internally, every dodge is a repetition of "I cannot handle this," building the fear it was meant to manage; measured engagement in solid spots reverses both spirals.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Intimidated', triggerType: 'Aggressive Opponent' },
+            "c": 1,
+            "e": "Price Depends On What You Must Pay. A Feeling Cannot Supply That Number.",
+            "d": 2
         },
         {
-            q: 'Which reframe most accurately describes the risk of a well-chosen bluff?',
-            s: 'A student calls bluffing "gambling" and value betting "real poker."',
-            o: [
-                'Bluffing is gambling; the label is accurate',
-                'A well-chosen bluff is a calculated investment',
-                'Bluffs are riskier than value bets in every situation',
-                'Bluffing is only justified when you are losing',
+            "q": "Which Action Preserves That Boundary?",
+            "s": "You Stop When Rent Money Would Be Needed To Continue.",
+            "o": [
+                "Replace The Reserve After A Win",
+                "Use Part Of The Reserve Briefly",
+                "Leave The Money Reserved For Rent",
+                "Borrow Against The Rent Budget"
             ],
-            c: 1,
-            e: 'A pot-sized bluff profits if opponents fold more than half the time, a threshold routinely exceeded in capped-range spots; that is arithmetic, not gambling. Framing bluffs as investments with known break-even points strips away the moral drama that fear attaches to them.',
-            d: 2,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the most useful working definition of fear at the poker table?',
-            s: 'A student wants to recognize fear when it arrives rather than only in review.',
-            o: [
-                'Any feeling of discomfort during a hand, including the ordinary tension of a big pot',
-                'A pull toward the lower-variance action beyond what the expectation justifies',
-                'The physical sensation of a racing heart, which is the clearest marker of fear',
-                'A refusal to play any hand that could lose a full stack in a single pot',
-            ],
-            c: 1,
-            e: 'Fear is recognizable by its direction: it always argues for the action that risks less, regardless of what the equity says. Defining it this way lets you spot it in a decision rather than in a feeling.',
-            d: 1,
+            "c": 2,
+            "e": "The Money Is Already Committed. Ending Play Protects That Commitment.",
+            "d": 1
         },
         {
-            q: 'Why do many players fold too often in spots where calling is correct?',
-            s: 'A review shows a player folding to river bets far more than his opponents\' bluffing frequencies justify.',
-            o: [
-                'Because folding is mathematically superior in most river spots, and the review is using the wrong baseline',
-                'Because losing a called pot is felt more sharply than folding the best hand, so the fold feels safer',
-                'Because low bluff frequencies make a conservative folding strategy safer than the pot odds suggest',
-                'Because calling requires reading the opponent, which most players cannot do accurately',
+            "q": "Which Note Directly Links Worry To A Change?",
+            "s": "Your Coach Asks Whether Worry Changed Your Plan.",
+            "o": [
+                "I Skipped My Check Because I Feared Criticism",
+                "I Followed The Plan And Lost The Hand",
+                "The Opponent Made A Large Bet On The River",
+                "I Felt Uneasy And Followed Every Planned Step"
             ],
-            c: 1,
-            e: 'A lost call is a visible, painful event; a wrongly folded winner is invisible and painless. Fear exploits that asymmetry, which is why over-folding is the most common expression of fear in hand histories.',
-            d: 2,
+            "c": 0,
+            "e": "The Skipped Step And Stated Reason Are Both Present. Feeling Uneasy Alone Does Not Show A Change.",
+            "d": 2
         },
         {
-            q: 'How should you prepare for a bluff you know you will be afraid to execute?',
-            s: 'You have identified a river shove that is clearly profitable but makes your stomach drop every time you imagine it.',
-            o: [
-                'Avoid the spot, because a bluff that produces fear is a sign that the analysis is wrong',
-                'Decide the exact conditions and sizing in advance so the moment is only execution',
-                'Wait until the fear passes on its own before attempting the bluff for the first time',
-                'Make the bluff for a smaller size so that losing it will not hurt as much',
+            "q": "Which Private Task Addresses The Avoided Review?",
+            "s": "You Avoided Reviewing A Losing Hand Because You Dread Seeing An Error.",
+            "o": [
+                "Replay One Decision Offline",
+                "Read A Different Success Story",
+                "Review A Winning Hand Instead",
+                "Delete The Marked Hand"
             ],
-            c: 1,
-            e: 'Fear peaks at the moment of choice, so remove the choice from that moment. A bluff planned in detail beforehand becomes a matter of recognizing the conditions and following through, which fear finds much harder to interrupt.',
-            d: 2,
+            "c": 0,
+            "e": "One Private Replay Revisits The Decision. It Does Not Require Returning To Live Play.",
+            "d": 1
         },
         {
-            q: 'What is the difference between risk aversion and fear?',
-            s: 'A coach says he wants his students to be neither fearful nor reckless.',
-            o: [
-                'They are the same thing described with different words, and both should be eliminated',
-                'Risk aversion is a preference about variance; fear distorts the estimate of a play\'s worth',
-                'Risk aversion is a beginner\'s trait and fear is what experienced players feel in big pots',
-                'Fear is rational and risk aversion is irrational, which is why coaches try to remove risk aversion',
+            "q": "Which Description Is Accurate?",
+            "s": "A Drill Distinguishes A Possible Loss From A Certain Loss. Both Winning And Losing Outcomes Have Positive Probability.",
+            "o": [
+                "A Win Is Certain",
+                "Only A Tie Can Occur",
+                "A Loss Is Certain",
+                "A Loss Is Possible"
             ],
-            c: 1,
-            e: 'A player can prefer lower variance for bankroll reasons and still see every play clearly. Fear is different: it makes the aggressive play look worse than it is, so the problem is in the perception rather than in the preference.',
-            d: 3,
+            "c": 3,
+            "e": "Both Outcomes Remain Possible. Neither Is Established In Advance.",
+            "d": 2
         },
         {
-            q: 'You feel afraid to raise a strong hand for value because "he might have the nuts." What is happening?',
-            s: 'You hold a very strong hand on the river against one opponent and feel an urge to just call.',
-            o: [
-                'You have correctly identified that the opponent has the nuts, and calling is the right play',
-                'Fear has made the worst case feel like the likely case despite his range',
-                'Strong hands should usually be played passively on the river to induce bluffs from weak opponents',
-                'You are correctly protecting your stack, because raising can only lose against a player who calls',
+            "q": "How Many New Chips Would A Call Commit?",
+            "s": "The Pot Shows 80 After A Bet. You Fear That Calling Risks All 80, But The Full Call Costs 20.",
+            "o": [
+                "100 Chips",
+                "80 Chips",
+                "20 Chips",
+                "60 Chips"
             ],
-            c: 1,
-            e: 'The nuts is one hand in a range full of hands that pay a raise. Fear works by making the worst outcome vivid and the common outcomes invisible, and naming that distortion lets the range analysis back in.',
-            d: 2,
+            "c": 2,
+            "e": "The Price Is The Incremental Commitment. The Existing Pot Is Already In The Middle.",
+            "d": 2
         },
         {
-            q: 'How does fear disguise itself as patience?',
-            s: 'A player describes himself as disciplined, but review shows he avoids every marginal aggressive spot.',
-            o: [
-                'It does not; patience and fear are opposites and cannot be confused by a careful player',
-                'By relabelling avoided aggression as waiting for a better spot that keeps receding',
-                'By slowing every decision so opponents mistake anxiety for deliberate patience',
-                'By causing the player to play far more hands, which he then describes as being patient',
+            "q": "What Evidence Would Actually Help Assess The Decision?",
+            "s": "A Teammate Says A Bold Decision Proves Good Strategy.",
+            "o": [
+                "The Strength Of The Applause",
+                "The Player's Willingness To Risk",
+                "The Confidence In Their Voice",
+                "The Situation And Alternatives"
             ],
-            c: 1,
-            e: 'Patience declines bad spots; fear declines uncomfortable ones and borrows the vocabulary of patience to justify it. The test is whether the "better spot" actually arrives and gets taken, or whether it keeps receding.',
-            d: 3,
+            "c": 3,
+            "e": "Strategy Depends On The Spot And Available Actions. Boldness Alone Is Not An Evaluation.",
+            "d": 1
         },
         {
-            q: 'What does the combined opportunity-and-result review support?',
-            s: 'Across 200 range-reviewed river opportunities with comparable sizings, you bluff only 20 percent of approved candidates, mostly the strongest blockers, and those bets are rarely called.',
-            o: [
-                'Every called bluff is a mistake, so remove bluffs from those reviewed spots',
-                'You are underbluffing those reviewed spots; add missed range-approved bluffs',
-                'Assume the pool under-calls and expand river bluffing before checking the specific ranges',
-                'The call rate alone proves fear is gone, so no opportunity review is needed',
+            "q": "What Response Honors The Plan?",
+            "s": "Your Plan Requires Stepping Away When You Can No Longer Read The Action Accurately. You Misread It Repeatedly.",
+            "o": [
+                "Stop And Step Away",
+                "Increase The Stakes To Focus",
+                "Play Faster To Avoid Worry",
+                "Continue To Prove Composure"
             ],
-            c: 1,
-            e: 'The reviewed opportunities supply the missing denominator: the player skips four out of five approved candidates and chooses only the safest blockers. The low call rate supports the same diagnosis, so the correction is to add the missed, range-supported bluffs rather than generalize from results alone.',
-            d: 3,
+            "c": 0,
+            "e": "The Stated Accuracy Condition Has Failed. Stepping Away Follows Your Rule.",
+            "d": 2
         },
         {
-            q: 'What should you do when you notice fear only after the hand is over?',
-            s: 'In review you realize you checked back a river where a bet was clearly correct, and you remember feeling nervous.',
-            o: [
-                'Nothing, because a mistake noticed after the fact cannot be corrected and dwelling on it causes tilt',
-                'Record the trigger and the feeling so that the same spot can be recognized live next time',
-                'Punish yourself by betting the next similar spot regardless of whether it is correct',
-                'Conclude that the check was right after all, because the nervousness was probably a read',
+            "q": "What Changed In Your Wording?",
+            "s": "You Wrote That An Opponent Might Have A Flush. Later You Describe It As A Known Flush Without Seeing The Cards.",
+            "o": [
+                "A Possibility Became A Certainty",
+                "The Board Acquired Another Suit",
+                "A Bet Became A Confirmed Call",
+                "A Revealed Hand Became Hidden"
             ],
-            c: 1,
-            e: 'Late recognition is still recognition, and each documented episode moves the detection earlier. Fear that has been named in review is far easier to catch in the moment the next time the same spot arrives.',
-            d: 2,
+            "c": 0,
+            "e": "No New Cards Were Revealed. The Certainty Is Unsupported.",
+            "d": 2
         },
         {
-            q: 'Why is a defined bankroll one of the most effective tools against fear?',
-            s: 'A player becomes visibly braver after moving his game down to a stake his roll comfortably supports.',
-            o: [
-                'Because playing lower stakes makes opponents easier to bluff, which produces more successful aggression',
-                'Because a properly sized roll makes any single pot survivable, which removes the real basis for fear',
-                'Because a smaller game requires less skill, so the player feels superior and acts accordingly',
-                'Because bankroll rules are a superstition that works only by making the player believe he is protected',
+            "q": "Which Pair Fills Both Fields?",
+            "s": "Your Study Sheet Asks For A Feared Outcome And A Known Fact.",
+            "o": [
+                "They May Bluff, They May Fold",
+                "The Turn Is Dealt, The Pot Is 70",
+                "I Might Lose, I Might Regret It",
+                "I Might Lose, The Bet Is 30"
             ],
-            c: 1,
-            e: 'Some fear is a sensible response to genuine danger, and playing over your roll is genuine danger. When no single pot can hurt you, the remaining fear has no foundation, which makes it far easier to override.',
-            d: 2,
+            "c": 3,
+            "e": "The Loss Is A Feared Possibility. The Bet Amount Is A Stated Fact.",
+            "d": 1
         },
         {
-            q: 'How should you interpret fear that appears only against one specific opponent?',
-            s: 'You play boldly against everyone except the aggressive regular in seat three.',
-            o: [
-                'As accurate caution, because a player who inspires fear is probably too good to play pots against',
-                'As a signal that his aggression has taught you to avoid him, which is its purpose',
-                'As a personal weakness that has nothing to do with him and should be ignored',
-                'As proof that you should leave any table where he is seated',
+            "q": "What Would Reduce That Specific Uncertainty?",
+            "s": "You Hesitate Because You Cannot Tell Whether A Wager Is A Raise Or A Call.",
+            "o": [
+                "Recall Earlier Losses",
+                "Clarify The Recorded Action",
+                "Make A Confidence Rating",
+                "Predict The Next Card"
             ],
-            c: 1,
-            e: 'An aggressive player profits when opponents shrink from him, and the shrinking feels like prudence from the inside. Recognizing the fear as his exploitation of you is the first step to responding with a plan rather than with avoidance.',
-            d: 3,
+            "c": 1,
+            "e": "The Uncertainty Concerns The Action Itself. Check The Log Or Ask The Dealer.",
+            "d": 2
         },
         {
-            q: 'What is the role of small, deliberate exposures in reducing fear over time?',
-            s: 'A coach assigns you to make one planned river bluff per session for a month.',
-            o: [
-                'They are pointless, because fear can only be removed by understanding the mathematics fully',
-                'They build tolerance through repeated survivable experience',
-                'They increase fear, because each bluff that fails makes the next one harder to attempt',
-                'They work only if every bluff succeeds, which is why the coach chooses easy spots',
+            "q": "Which Choice Fits?",
+            "s": "An Online Opponent Sends Threats After A Hand. You Want To Report Them Without Further Contact.",
+            "o": [
+                "Use The Reporting Tool Without Replying",
+                "Send A Warning In Private Chat",
+                "Ask For An Explanation In Chat",
+                "Continue The Argument In Public"
             ],
-            c: 1,
-            e: 'Fear shrinks through experience, not through argument. One planned bluff a session is enough exposure to teach the nervous system that the outcome is survivable either way, and that lesson is what eventually makes the action ordinary.',
-            d: 3,
+            "c": 0,
+            "e": "A Report Can Document The Issue Without Engaging. You May Also Leave Or Block Contact.",
+            "d": 2
         },
         {
-            q: 'How does fear affect bet sizing?',
-            s: 'A player\'s value bets are consistently smaller than the pot and the hand strength would justify.',
-            o: [
-                'It has no effect, because sizing is determined by the board texture rather than by emotion',
-                'It shrinks bets toward sizes that feel safe, trading value for a smaller loss when called',
-                'It enlarges bets, because frightened players try to end the hand quickly with a big bet',
-                'It makes sizing random, which is actually beneficial because it is harder to read',
+            "q": "What Should Be Tracked Separately From The Feeling?",
+            "s": "You Compare Two Free Practice Sets. In Each You Note Worry Before Acting, But Skip Checks In Only One.",
+            "o": [
+                "The Wording Used For Worry",
+                "The Name Given To The Feeling",
+                "Whether Checks Were Completed",
+                "A Second Description Of Fear"
             ],
-            c: 1,
-            e: 'A smaller bet loses less when it runs into a better hand, and fear prices that comfort into every sizing decision. The cost is invisible in any single hand and enormous over a career of under-bet value hands.',
-            d: 3,
+            "c": 2,
+            "e": "The Feeling Appears In Both Sets. Completion Distinguishes Their Behavior.",
+            "d": 2
         },
         {
-            q: 'What is the correct interpretation of the phrase "scared money does not make money"?',
-            s: 'A student asks whether the saying means he should play more recklessly.',
-            o: [
-                'It means cautious players surrender too much EV, so a generally aggressive style is enough to correct it',
-                'It means that money a player cannot afford to lose produces fear-driven decisions',
-                'It means poker funds should be treated as already spent, so detailed bankroll tracking matters less',
-                'It means that opponents can smell fear, so a scared player should bluff more to hide it',
+            "q": "What Keeps Your Rule Intact?",
+            "s": "A Friend Offers A Loan To Cover Losses So You Can Prove You Are Fearless. Your Rule Forbids Borrowed Funds.",
+            "o": [
+                "Borrow Only For One Hand",
+                "Repay After A Future Win",
+                "Accept A Smaller Advance",
+                "Decline The Loan And Stop"
             ],
-            c: 1,
-            e: 'The saying is about the source of fear, not a call to recklessness. Money you cannot afford to lose produces decisions aimed at protecting it, and the remedy is to play with money whose loss you have already accepted.',
-            d: 2,
+            "c": 3,
+            "e": "Each Advance Creates Borrowing. Declining Avoids That Commitment.",
+            "d": 2
         },
         {
-            q: 'Why do players sometimes feel more fear in a small pot against a strong player than in a big pot against a weak one?',
-            s: 'You notice you are tense in a 20 big blind pot against a professional and relaxed in a 200 big blind pot against a beginner.',
-            o: [
-                'Because the size of the pot has no bearing on fear at all, and only the opponent matters',
-                'Because fear responds to the threat of being outplayed as much as to money',
-                'Because small pots are more important than big pots in a strong player\'s strategy',
-                'Because professionals cheat more often, and the fear is a correct response to that risk',
+            "q": "Which Choice Preserves The Stop Time?",
+            "s": "You Fear Missing Out After Leaving A Game. Your Stop Time Has Passed.",
+            "o": [
+                "Reset The Session Clock",
+                "Stay Out Of The Game",
+                "Join A Second Table",
+                "Return Until One Win"
             ],
-            c: 1,
-            e: 'Fear is not only about chips; it is also about the threat of looking foolish or being outmatched. Recognizing that social fear lets you separate it from the actual equity of the spot, which does not care who is across the table.',
-            d: 4,
+            "c": 1,
+            "e": "The Deadline Has Already Passed. Returning Would Extend Play.",
+            "d": 2
         },
         {
-            q: 'What is the danger of "fearless" play as an identity?',
-            s: 'A player prides himself on never backing down and calls it his greatest strength.',
-            o: [
-                'There is no danger, because fearlessness is the goal of all mental game work',
-                'It can become a refusal to fold, which is recklessness wearing courage\'s clothes',
-                'It makes the player predictable, because fearless players usually bet the same size',
-                'It is dangerous only in tournaments, where survival matters more than aggression',
+            "q": "What Proportion Followed The Plan?",
+            "s": "Your Fear Log Records Four Worried Decisions. Two Followed The Plan.",
+            "o": [
+                "All Four",
+                "One Half",
+                "Three Quarters",
+                "One Quarter"
             ],
-            c: 1,
-            e: 'The goal is accurate decisions, not the absence of fear as a personality trait. A player who cannot fold because folding feels like backing down has replaced one distortion with another.',
-            d: 3,
+            "c": 1,
+            "e": "Two Of Four Equals One Half. The Feeling Did Not Coincide With A Deviation Every Time.",
+            "d": 2
         },
         {
-            q: 'How should the fear of embarrassment be handled in a live game?',
-            s: 'You avoid a profitable bluff mainly because you can picture the table laughing if it gets called.',
-            o: [
-                'Give in to it, because table image matters and a failed bluff genuinely damages your reputation',
-                'Recognize that the table\'s opinion has no equity and a called bluff is a normal cost',
-                'Bluff only online, where the table cannot see your face when the bluff fails',
-                'Explain your bluff to the table if it fails, so that they understand it was a good play',
+            "q": "Which Observation Can You Defend?",
+            "s": "You Worry That A Rival Knows Your Cards Because They Stared. No Cards Were Exposed.",
+            "o": [
+                "They Saw Both Suits",
+                "They Knew Your Plan",
+                "They Knew Your Cards",
+                "They Looked Toward You"
             ],
-            c: 1,
-            e: 'The imagined laughter is a social cost that does not appear in the pot. Bluffs that get called are part of any strategy that bluffs enough, and a player who avoids them to protect his image is paying real money for an imaginary asset.',
-            d: 3,
+            "c": 3,
+            "e": "You Observed A Gaze. You Have No Direct Evidence Of What The Rival Knew.",
+            "d": 2
         },
         {
-            q: 'What is the relationship between fear and tunnel vision in a hand?',
-            s: 'Under pressure you notice you can only think about the one hand that beats you.',
-            o: [
-                'There is no relationship; tunnel vision is caused by fatigue and fear is caused by money',
-                'Fear narrows attention onto the threat, so the rest of the range disappears',
-                'Tunnel vision is helpful under fear, because it focuses the mind on what matters most',
-                'Fear widens attention, which is why frightened players consider too many possibilities',
+            "q": "Which Setting Gives That Control?",
+            "s": "Your Instructor Asks For A Small Practice Step You Can Stop At Any Point.",
+            "o": [
+                "A Live Table Under A Clock",
+                "A Timed Event With A Fee",
+                "A Pausable Solo Replay",
+                "A Mandatory Full-Length Exam"
             ],
-            c: 1,
-            e: 'A threatened mind fixes on the threat. In poker that means the one hand that beats you fills the whole screen while the many hands you beat vanish, which is why fear so reliably produces folds and checks.',
-            d: 3,
+            "c": 2,
+            "e": "A Solo Replay Can Be Paused Or Ended. The Other Formats Introduce External Demands.",
+            "d": 2
         },
         {
-            q: 'How can a written "if-then" plan reduce fear in a specific recurring spot?',
-            s: 'You write: "If the flush draw misses and he checks, I bet three quarters of the pot."',
-            o: [
-                'It cannot, because plans made away from the table rarely apply to the actual situation',
-                'It moves the decision to a calm moment; the pressured moment only matches the condition',
-                'It removes the need to think at all, which is dangerous because opponents will notice the pattern',
-                'It works only for value bets, because bluffs require a feel for the moment that cannot be planned',
+            "q": "How Many Checks Should Receive Credit?",
+            "s": "You Lost Confidence After A Difficult Decision. The History Shows You Followed Each Of Four Required Checks.",
+            "o": [
+                "Three Checks",
+                "Zero Checks",
+                "Two Checks",
+                "Four Checks"
             ],
-            c: 1,
-            e: 'Fear attacks the moment of choice. An if-then plan makes the choice in advance and turns the pressured moment into a matching exercise, which leaves fear with much less to grip.',
-            d: 2,
+            "c": 3,
+            "e": "The History Verifies All Four. A Confidence Rating Is A Separate Measure.",
+            "d": 2
         },
         {
-            q: 'What should a player conclude when a bold play he was afraid of works perfectly?',
-            s: 'You made the river shove you had been dreading and the opponent folded instantly.',
-            o: [
-                'That successful exposure proves this class of fear has largely been resolved',
-                'That the plan held under pressure, which matters more than the result',
-                'That this exact shove should now be made in every similar spot regardless of the opponent',
-                'That the opponent was weak, which is the only lesson a folded bluff can teach',
+            "q": "How Can You Ask Without Speaking Publicly?",
+            "s": "A Fear Of Public Mistakes Stops You From Asking A Question In Class. A Private Form Is Available.",
+            "o": [
+                "Post It To The Public Board",
+                "Send The Question Privately",
+                "Announce It At The Table",
+                "Ask During The Group Call"
             ],
-            c: 1,
-            e: 'One fold does not validate the play any more than one call would refute it. What deserves credit is the execution under fear, because that is the skill being built and the outcome would have been the same skill either way.',
-            d: 3,
+            "c": 1,
+            "e": "The Private Form Meets The Stated Privacy Preference. Group Channels Do Not.",
+            "d": 2
         },
         {
-            q: 'Why does fear often increase after a player moves up in stakes even when his bankroll is adequate?',
-            s: 'A well-rolled player becomes noticeably more passive at the new stake for the first few weeks.',
-            o: [
-                'Because the new opponents are usually much better, and passivity is the correct adjustment',
-                'Because the amounts are unfamiliar, so the same decisions carry new weight until they normalize',
-                'Because bankroll rules are wrong and the player is actually under-rolled for the new stake',
-                'Because moving up is a mistake for most players, and the fear is a correct warning to move back down',
+            "q": "Which Comparison Is Unavailable?",
+            "s": "A Rival Bets Quickly. You Worry That Speed Means Strength, But Have No Prior Timing Records.",
+            "o": [
+                "Seat Position Versus The Button",
+                "Speed Versus Their Usual Pace",
+                "Board Cards Versus Your Hand",
+                "Current Bet Versus Pot Size"
             ],
-            c: 1,
-            e: 'Familiarity is a large part of comfort, and a new stake is unfamiliar even when it is affordable. The passivity fades as the amounts become ordinary, and knowing that in advance prevents a temporary feeling from becoming a permanent style.',
-            d: 3,
+            "c": 1,
+            "e": "No Personal Timing Baseline Was Collected. The Quick Bet Alone Cannot Supply It.",
+            "d": 2
         },
         {
-            q: 'What is the mature relationship between fear and courage in poker?',
-            s: 'A student asks whether the goal is to stop feeling fear entirely.',
-            o: [
-                'Treat fear as evidence that preparation is incomplete once variance has been accepted',
-                'Courage means acting correctly while fear is present; eliminating fear is not the goal',
-                'Expect enough technical preparation to make fear negligible in familiar situations',
-                'No; fear should be amplified, because frightened players are more careful and careful players win',
+            "q": "What Would An Average Calculation Require?",
+            "s": "You Catch Yourself Imagining The Worst Case As The Average Result.",
+            "o": [
+                "Only The Largest Possible Loss",
+                "The Most Memorable Result",
+                "Possible Outcomes And Their Weights",
+                "Only The Best Possible Gain"
             ],
-            c: 1,
-            e: 'Fear is a normal response to risk and will keep appearing as long as the stakes matter. The skill is not its removal but its containment: making the right play with the fear present, which becomes easier every time it is done.',
-            d: 4,
+            "c": 2,
+            "e": "An Expectation Combines Outcomes With Weights. A Single Extreme Need Not Represent The Average.",
+            "d": 2
         },
         {
-            q: 'How should you review a session specifically for fear?',
-            s: 'You want to find the fear-driven decisions in a session that had no obvious disasters.',
-            o: [
-                'Look for the biggest pots lost, because fear usually shows up where the most money changed hands',
-                'Look for the passive lines taken in spots where you would recommend aggression to a student',
-                'Look for hands where you felt nervous, because feelings are the best available record of fear',
-                'Look for bluffs that were called, because each one shows a moment where fear should have stopped you',
+            "q": "What Explanation Is Documented?",
+            "s": "Your Review Separates Deliberate Caution From Avoidance. A Note Says You Declined An Event Because Its Entry Exceeded A Written Cap.",
+            "o": [
+                "Lack Of Confidence",
+                "Adherence To A Limit",
+                "Fear Of The Field",
+                "A Read On The Opponents"
             ],
-            c: 1,
-            e: 'Fear hides in quiet decisions: the check instead of the bet, the call instead of the raise, the fold instead of the call. Asking what you would tell a student in each spot strips away the comfort of the passive line and exposes where fear chose.',
-            d: 4,
+            "c": 1,
+            "e": "The Note Gives A Concrete Financial Boundary. Other Motives Are Speculative.",
+            "d": 2
+        },
+        {
+            "q": "Which Action Ends The Exercise Immediately?",
+            "s": "A Practice Replay Makes You Uncomfortable And You Want To Stop Now.",
+            "o": [
+                "Increase The Speed",
+                "Close The Replay",
+                "Repeat The Decision",
+                "Start A New Hand"
+            ],
+            "c": 1,
+            "e": "Closing Ends The Exercise. You Do Not Have To Finish It To Stop.",
+            "d": 2
         },
     ],
 
@@ -3635,396 +3610,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-010': [
         {
-            q: 'A weaker player at your table makes a suggestion about a hand you played. What is the ego-free response?',
-            s: 'A recreational player you consider far below you says your turn sizing looked too small, and your instinct is to dismiss him instantly.',
-            o: [
-                'Dismiss it; considering advice from weaker players undermines your authority',
-                'Evaluate the idea on its merits later',
-                'Immediately agree to be polite, then ignore it',
-                'Explain in detail why he is unqualified to comment',
+            "q": "What Is Driving The Proposed Change?",
+            "s": "A Rival Calls You Timid. You Plan To Raise Solely To Prove Them Wrong.",
+            "o": [
+                "Defending Your Reputation",
+                "A Revised Pot Price",
+                "A New Stack Count",
+                "A Change In The Board"
             ],
-            c: 1,
-            e: 'Ideas are true or false independent of their source, and ego\'s job is to protect status by filtering input, which quietly starves your learning. A brief, honest evaluation costs minutes; a habit of source-based dismissal costs every insight that arrives in low-status packaging.',
-            d: 2,
+            "c": 0,
+            "e": "The Stated Goal Is Changing Their Opinion. No New Hand Information Is Supplied.",
+            "d": 2
         },
         {
-            q: 'What is the surest sign that ego rather than analysis is driving a player\'s study routine?',
-            s: 'A regular spends hours reviewing hands he won with brilliant plays and rarely opens the sessions where he lost big.',
-            o: [
-                'He uses a solver in his reviews',
-                'He selects reviews that confirm his greatness',
-                'He studies alone instead of in a group',
-                'He reviews more than one hour per week',
+            "q": "Which Comparison Tests That Motive?",
+            "s": "You Want To Know Whether Audience Approval Influenced Your Choice.",
+            "o": [
+                "Did My Bet Win The Pot",
+                "Did I Have The Largest Stack",
+                "Was The Dealer Watching",
+                "Would I Choose This In Private"
             ],
-            c: 1,
-            e: 'Study driven by learning goes where the errors are; study driven by ego goes where the applause is. The losing sessions he avoids contain precisely the information that would improve him, which is why they feel so aversive to open.',
-            d: 2,
+            "c": 3,
+            "e": "Removing The Audience Tests The Desire To Impress. The Outcome Cannot Identify That Motive.",
+            "d": 2
         },
         {
-            q: 'How does the fixed versus growth mindset distinction apply to being shown a major leak in your game?',
-            s: 'A coach demonstrates that a player\'s cherished river overbet strategy has been burning money for a year.',
-            o: [
-                'Fixed mindset accepts the evidence; growth mindset defends the strategy',
-                'Fixed mindset defends identity; growth mindset uses the leak to improve',
-                'Mindset research does not apply to gambling games',
-                'Both mindsets respond identically to concrete evidence',
+            "q": "Which Response Repairs The Record?",
+            "s": "A Teammate Finds A Counting Error In Your Hand Review. The Log Confirms It.",
+            "o": [
+                "Correct The Count And Revisit The Decision",
+                "Keep The Estimate To Avoid Embarrassment",
+                "Remove The Hand From The Sample",
+                "Change The Outcome In Your Notes"
             ],
-            c: 1,
-            e: 'A fixed mindset treats ability as identity, so evidence of a leak becomes an attack to repel with rationalization. A growth mindset treats ability as buildable, making the same evidence a map to the next gain; over years this single difference compounds into enormous skill gaps.',
-            d: 3,
+            "c": 0,
+            "e": "A Verified Error Affects The Inputs. Correct It Before Defending A Conclusion.",
+            "d": 2
         },
         {
-            q: 'You realize mid-discussion that the hand analysis you have been arguing for is wrong. What does strong mental game look like?',
-            s: 'In a study group you defended a call for ten minutes before a range breakdown showed it clearly burns money.',
-            o: [
-                'Keep defending the original view because conceding too quickly weakens future feedback',
-                'Say plainly that you were wrong and update the model',
-                'Go silent and change the subject',
-                'Concede publicly but privately keep playing it your way',
+            "q": "What Would Settle The Factual Dispute?",
+            "s": "You Disagree With A Coach About The Size Of A Raise.",
+            "o": [
+                "Your Years Of Experience",
+                "The Coach's Public Following",
+                "The Verified Action History",
+                "Your Best Session Result"
             ],
-            c: 1,
-            e: 'The purpose of analysis is accuracy, not victory, and visible updating is what makes a study group worth having. Players who cannot lose arguments gracefully soon stop being offered honest feedback at all, which is a quiet catastrophe for their development.',
-            d: 2,
+            "c": 2,
+            "e": "The History Records The Wager. Reputation Is Not A Measurement.",
+            "d": 2
         },
         {
-            q: 'Why is "I already know that" one of the most expensive sentences in poker improvement?',
-            s: 'A student skips a fundamentals module because the topics look familiar.',
-            o: [
-                'It is not expensive; avoiding redundant material is efficient',
-                'Familiarity is not mastery',
-                'The sentence is only a problem for beginners',
-                'It is expensive only if said aloud to a coach',
+            "q": "Which Detail Suggests A Personal Contest?",
+            "s": "A Player Wins Three Pots Against You. You Want To Recover The Chips Specifically From That Person.",
+            "o": [
+                "Targeting One Person For Repayment",
+                "Counting Three Previous Pots",
+                "Reviewing Public Action",
+                "Recording Their Bet Sizes"
             ],
-            c: 1,
-            e: 'The fluency illusion makes recognized material feel mastered, while execution under fatigue and pressure is a different, trainable capacity. Elite performers in every field re-drill fundamentals precisely because knowing-about and being-able-to diverge without maintenance.',
-            d: 3,
+            "c": 0,
+            "e": "The Goal Singles Out A Person To Recover Losses. Observations Alone Do Not Require Retaliation.",
+            "d": 2
         },
         {
-            q: 'A player refuses to move down in stakes during an extended downswing because "that is where fish play, and I am beyond that." What is the diagnosis?',
-            s: 'His bankroll has fallen below any sensible requirement for his current stake.',
-            o: [
-                'Sound reasoning; moving down damages skills',
-                'Ego-driven identity protection overriding bankroll math',
-                'Correct, because downswings end faster at higher stakes',
-                'A scheduling problem, not a psychological one',
+            "q": "What Should You Ask A Partner To Find?",
+            "s": "You Want A Review That Can Challenge Your Favorite Explanation.",
+            "o": [
+                "A Memorable Win With That Line",
+                "Evidence Against Your Reasoning",
+                "A Compliment About The Result",
+                "A Reason To Ignore Objections"
             ],
-            c: 1,
-            e: 'When stake level becomes identity, moving down feels like demotion of the self rather than routine risk management. The bankroll does not care about image; players who cannot separate worth from stakes routinely convert survivable downswings into busted rolls.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Prideful', triggerType: 'Downswing' },
+            "c": 1,
+            "e": "Counterevidence Tests Your View. Praise Alone Does Not Probe Its Limits.",
+            "d": 2
         },
         {
-            q: 'What is the learning cost of always blaming losses on variance?',
-            s: 'A player\'s post-session summary is "ran bad again" for the tenth straight losing week.',
-            o: [
-                'None; attributing losses to variance protects confidence, which is paramount',
-                'It shields mistakes from review, so real leaks remain uncorrected',
-                'The cost is only reputational among peers',
-                'Variance-blame is usually accurate after any losing week',
+            "q": "What Follows The Cap?",
+            "s": "A Friend Proposes A Higher-Stakes Match To Settle Who Is Better. It Exceeds Your Cap.",
+            "o": [
+                "Decline The Match",
+                "Raise The Limit For Them",
+                "Borrow The Difference",
+                "Accept For One Orbit"
             ],
-            c: 1,
-            e: 'Variance is real, but using it as the universal explanation means no loss ever triggers investigation. The honest protocol reviews every significant losing stretch for decision errors first and grants the variance verdict only after the process audit comes back clean.',
-            d: 3,
+            "c": 0,
+            "e": "A Challenge Does Not Change The Boundary. Declining Avoids Exceeding It.",
+            "d": 2
         },
         {
-            q: 'How should a strong player relate to coaching and feedback after reaching a winning level?',
-            s: 'A solid mid-stakes winner wonders whether outside input still matters.',
-            o: [
-                'After sustained results, replace outside feedback with private hand review',
-                'Keep seeking outside feedback because winning does not reveal blind spots',
-                'Feedback is useful only during downswings',
-                'Only coaches at least two stakes higher can say anything useful',
+            "q": "What Might Be Missing From The Sample?",
+            "s": "Your Log Excludes Every Hand In Which Someone Criticized You.",
+            "o": [
+                "Decisions Others Questioned",
+                "Verified Tournament Payouts",
+                "Additional Blind Levels",
+                "A Record Of Every Success"
             ],
-            c: 1,
-            e: 'Improvement science is consistent across domains: the best performers consume the most feedback, not the least, because self-assessment degrades exactly where habits feel most natural. Winning is compatible with large hidden leaks, and only outside observation finds them before opponents do.',
-            d: 4,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the clearest sign that ego is present in a hand review?',
-            s: 'You are going through a session with a study partner and notice how you respond to his questions.',
-            o: [
-                'You take longer than usual on each hand, because ego makes players more thorough in review',
-                'You defend a decision before understanding the objection to it',
-                'You agree with every criticism immediately, because ego makes players eager to please',
-                'You skip the hands you won, because ego only cares about the hands that lost',
-            ],
-            c: 1,
-            e: 'Ego protects the self before it examines the play. Defending first and understanding second is its signature, and catching that reflex is the beginning of a review that can actually change anything.',
-            d: 1,
+            "c": 0,
+            "e": "The Selection Removes Criticized Decisions. That Can Hide Examples Worth Examining.",
+            "d": 2
         },
         {
-            q: 'How should a winning player respond to discovering that a weaker player has found a leak in his game?',
-            s: 'A player you consider a fish points out that you always check back the turn with medium hands.',
-            o: [
-                'Dismiss the observation, because a losing player cannot have found something a winning player missed',
-                'Check the observation against your hand histories, regardless of who made it',
-                'Change the pattern immediately without checking, because an opponent now knows about it',
-                'Explain to him why the pattern is correct, so that he does not try to exploit it',
+            "q": "What Did You Judge In Place Of The Reasoning?",
+            "s": "You Tell A Beginner Their Reasoning Must Be Wrong Because They Are New.",
+            "o": [
+                "The Effective Stack",
+                "The Speaker's Experience",
+                "The Number Of Callers",
+                "The Board Texture"
             ],
-            c: 1,
-            e: 'The truth of an observation does not depend on the results of the person making it. A weaker player can still see a pattern clearly, and the only question that matters is whether the pattern is really there.',
-            d: 2,
+            "c": 1,
+            "e": "Experience Describes The Speaker. Evaluate The Argument Using The Hand Itself.",
+            "d": 2
         },
         {
-            q: 'Why is "I would have won that pot if I played it differently" a warning sign in self-review?',
-            s: 'You notice you say this about losing hands but almost never about winning ones.',
-            o: [
-                'Because counterfactual lines belong in solver study, not in a mental-game review',
-                'Because it applies review only where the result hurt, which protects the ego',
-                'Because it shows too much humility, and humble players lack the confidence to win',
-                'Because it means you are studying too many hands, which is a common cause of burnout',
+            "q": "What Would Make The Bluff Count Complete?",
+            "s": "You Keep A Public Record Of Winning Bluffs And Omit The Failed Attempts.",
+            "o": [
+                "Remove The Smallest Win",
+                "Count Only Shown Successes",
+                "Add The Largest Win Twice",
+                "Restore The Failed Attempts"
             ],
-            c: 1,
-            e: 'An honest reviewer asks the same question of every hand. Asking it only after losses turns study into a search for a version of events where you were not at fault, which is comfort dressed up as analysis.',
-            d: 2,
+            "c": 3,
+            "e": "Both Successful And Failed Attempts Belong In The Count. Visibility Is A Separate Issue.",
+            "d": 2
         },
         {
-            q: 'What is the ego-free response to being called a bad player by an opponent after a hand?',
-            s: 'An opponent lost a pot to you and loudly tells the table that you played it terribly.',
-            o: [
-                'Correct him in detail, because letting the comment stand damages your reputation at the table',
-                'Say nothing and let him believe it, since his opinion of you costs you nothing',
-                'Show him your hand history later to prove that the play was correct',
-                'Play more carefully against him for the rest of the session, in case he is right',
+            "q": "Which Concern Is Explicit?",
+            "s": "You Say That Admitting A Mistake Would Make You Look Weak.",
+            "o": [
+                "Whether The Board Paired",
+                "How The Pot Was Counted",
+                "How Others Perceive You",
+                "Whether A Raise Was Legal"
             ],
-            c: 1,
-            e: 'An opponent who thinks you are bad will pay you off more often, and correcting him gives that away for nothing but pride. The comment has no equity; the image it creates does.',
-            d: 1,
+            "c": 2,
+            "e": "The Statement Concerns Appearances. It Does Not Resolve Any Hand Detail.",
+            "d": 1
         },
         {
-            q: 'How does ego typically interfere with moving down in stakes when the bankroll requires it?',
-            s: 'A player\'s roll has shrunk to a level where his usual game is too big, but he keeps playing it.',
-            o: [
-                'Ego makes the player move down too early, out of fear of what a further loss would mean',
-                'Ego attaches identity to the stake, so moving down feels like a statement about who he is',
-                'Ego has no role; players stay in big games only because of the money available there',
-                'Ego makes players move down and then play badly at the lower stake to prove they belong higher',
+            "q": "Which Comment Fits That Standard?",
+            "s": "A Review Group Wants Criticism Directed At The Decision.",
+            "o": [
+                "You Are Trying To Show Off",
+                "The Call Used The Old Bet Size",
+                "You Lack The Right Mindset",
+                "You Are A Careless Player"
             ],
-            c: 1,
-            e: 'When the stake becomes part of a player\'s identity, the bankroll rule stops being a rule about money and becomes a threat to self-image. Separating who you are from where you play is what makes the move down a simple decision.',
-            d: 2,
+            "c": 1,
+            "e": "The Bet-Size Claim Can Be Checked Against The Record. The Other Remarks Judge The Person.",
+            "d": 2
         },
         {
-            q: 'What is the difference between studying to improve and studying to feel smart?',
-            s: 'A player spends hours on solver outputs for exotic spots he almost never faces.',
-            o: [
-                'There is no difference, because all study improves a player eventually',
-                'Improvement study targets your largest leaks; ego study targets what feels impressive',
-                'Ego study is more effective, because players work harder on topics they find impressive',
-                'Improvement study is only for beginners, since experienced players have no large leaks left',
+            "q": "Which Input Did You Abandon?",
+            "s": "A Rival Shows A Bluff After You Fold. You Decide To Call Their Next Bet Regardless Of The Spot.",
+            "o": [
+                "The Identity Of The Rival",
+                "The Next Hand's Context",
+                "The Memory Of The Fold",
+                "The Earlier Bluff Reveal"
             ],
-            c: 1,
-            e: 'The highest-value study is usually the least glamorous: the common spots where your mistakes cluster. Ego prefers the rare and difficult because mastering them feels like status, even when they never appear at the table.',
-            d: 3,
+            "c": 1,
+            "e": "A Decision Made In Advance Ignores The Next Price And Board. One Bluff Cannot Supply Those Inputs.",
+            "d": 2
         },
         {
-            q: 'How should you respond internally when a coach tells you that a play you were proud of is a mistake?',
-            s: 'You brought a hand to a lesson expecting praise and received a correction instead.',
-            o: [
-                'Argue the point, because a play you were proud of deserves a full defence before it is abandoned',
-                'Notice the sting, set it aside, and try to understand the correction on its merits',
-                'Accept the correction without understanding it, because the coach knows better',
-                'Stop bringing hands you are proud of, so that the lessons focus only on obvious mistakes',
+            "q": "Which Action Preserves Your Original Decision?",
+            "s": "You Plan To Stop At Six. A Challenger Says Leaving Means Defeat.",
+            "o": [
+                "Play The Challenger",
+                "Leave At Six",
+                "Wait For Their Exit",
+                "Stay Until Ahead"
             ],
-            c: 1,
-            e: 'The sting is ego reacting to the loss of a story about yourself. It is real and does not need to be suppressed, but the correction has to be evaluated on its reasoning, which the sting will try to prevent.',
-            d: 2,
+            "c": 1,
+            "e": "The Agreed Time Is Six. A Challenge Adds No Exception.",
+            "d": 2
         },
         {
-            q: 'What is the ego cost of always attributing wins to skill and losses to luck?',
-            s: 'A player\'s session notes credit every winning session to his play and every losing one to the cards.',
-            o: [
-                'There is no cost, because this pattern protects confidence and confident players win more',
-                'The player loses access to feedback in both directions, so the game stops improving',
-                'The cost is purely social, because other players find the attitude annoying',
-                'The pattern is correct, because skill produces wins and luck produces losses',
+            "q": "Which Standard Would Treat Both Outcomes Consistently?",
+            "s": "Your Note Credits Every Win To Skill And Every Loss To Luck Without Reviewing Any Hand.",
+            "o": [
+                "Assign Wins A Higher Starting Grade",
+                "Apply One Rubric To Wins And Losses",
+                "Review Losses Only After A Streak",
+                "Exclude Wins From Decision Review"
             ],
-            c: 1,
-            e: 'Learning requires seeing when you played well and lost and when you played badly and won. A narrative that assigns every good result to you and every bad one to the deck erases exactly the cases that teach the most.',
-            d: 3,
+            "c": 1,
+            "e": "A Common Rubric Tests The Same Criteria. The Initial Labels Assumed The Cause.",
+            "d": 1
         },
         {
-            q: 'Why is it valuable to say "I do not know" during a hand discussion?',
-            s: 'A study group is debating a river spot and you genuinely have no idea what is correct.',
-            o: [
-                'It is not valuable; a serious player should usually have an opinion ready to defend',
-                'It keeps the discussion honest and lets you learn instead of defending a guess',
-                'It is valuable only if you are the weakest player in the group',
-                'It lets you avoid the work of thinking about a difficult spot',
+            "q": "What Would Let You Evaluate The Idea On Its Merits?",
+            "s": "You Rejected A Suggestion Before Hearing The Supporting Hand History.",
+            "o": [
+                "Compare Bankroll Sizes",
+                "Count Recent Trophies",
+                "Ask Who Has More Followers",
+                "Examine The Cited Hand"
             ],
-            c: 1,
-            e: 'A guess defended as a conclusion blocks the very information you need. Admitting uncertainty invites the reasoning of others and leaves you free to update, which is how difficult spots actually get understood.',
-            d: 2,
+            "c": 3,
+            "e": "The Hand Can Test The Suggestion. Status Does Not Establish Its Accuracy.",
+            "d": 2
         },
         {
-            q: 'How does ego affect a player\'s willingness to fold in a big pot?',
-            s: 'A player calls a river bet he knows he is beaten by because "I am not getting bluffed off this hand."',
-            o: [
-                'Ego makes folding easier, because a proud player does not want to be seen paying off a bluff',
-                'Ego reframes the fold as a defeat, so the player pays to avoid the feeling of being beaten',
-                'Ego has no effect on folding decisions, which are purely mathematical',
-                'Ego makes players fold too often, because a proud player cannot bear to lose a called pot',
+            "q": "What Total Follows The Ledger?",
+            "s": "A Practice Partner And You Independently Count A Pot As 70 And 80. The Ledger Shows 30 Plus 20 Plus 20.",
+            "o": [
+                "90 Chips",
+                "75 Chips",
+                "70 Chips",
+                "80 Chips"
             ],
-            c: 1,
-            e: 'The fold was correct, but ego turned it into a contest about who backs down. Paying to protect that image is one of the most expensive habits in poker, and it is invisible to the player because it feels like strength.',
-            d: 3,
+            "c": 2,
+            "e": "The Three Entries Add To 70. Agreement Or Seniority Cannot Change The Sum.",
+            "d": 2
         },
         {
-            q: 'What is the mature way to hold a strong opinion about a hand?',
-            s: 'You are confident about a line and a respected player disagrees.',
-            o: [
-                'Hold it firmly and refuse to reconsider, because changing your mind under pressure is weakness',
-                'Hold it firmly and remain willing to change it if better reasoning appears',
-                'Abandon it immediately, because a respected player is more likely to be right than you are',
-                'State it tentatively and withdraw it as soon as anyone challenges the line',
+            "q": "Which Evidence Would Broaden The Review?",
+            "s": "You Notice That You Defend A Failed Plan By Citing One Spectacular Success.",
+            "o": [
+                "A Second Copy Of The Win",
+                "Only Attempts With Applause",
+                "A Longer Clip Of The Win",
+                "Every Comparable Attempt"
             ],
-            c: 1,
-            e: 'Strong opinions and open minds are not in conflict. A view held firmly on its reasoning can be surrendered to better reasoning without any loss, because the goal was never to be right; it was to find what is right.',
-            d: 3,
+            "c": 3,
+            "e": "Comparable Failures And Successes Both Matter. A Single Highlight Is Selective.",
+            "d": 2
         },
         {
-            q: 'How should a player treat compliments about his game?',
-            s: 'Several opponents have told you this week that you are the best player at the table.',
-            o: [
-                'Believe them fully, because opponents have the clearest view of how you play',
-                'Enjoy the comment briefly and keep evaluating your play by your own review',
-                'Reject the compliment out loud, because accepting praise is a form of ego',
-                'Use the compliments as evidence that it is time to move up in stakes',
+            "q": "What Should You Conceal To Test That Concern?",
+            "s": "You Worry Your Screen Name Influences Reviewers. You Can Share A Redacted Replay.",
+            "o": [
+                "The Current Street",
+                "The Displayed Bet Size",
+                "The Effective Stacks",
+                "Your Player Identity"
             ],
-            c: 1,
-            e: 'Praise is pleasant and carries almost no information. Opponents see a fraction of your decisions and none of your reasoning, so the standard that matters remains the one you apply to yourself in review.',
-            d: 2,
+            "c": 3,
+            "e": "Conceal Identity While Retaining The Decision Facts. That Limits Reputation Cues.",
+            "d": 2
         },
         {
-            q: 'Why do players with strong egos often plateau at a certain level?',
-            s: 'A once-improving player has posted the same win rate for three years and cannot understand why.',
-            o: [
-                'Because strong egos attract better opponents who deliberately target them',
-                'Because improvement requires admitting error, which the ego forbids',
-                'Because they study too much and lose the natural feel that made them good',
-                'Because plateaus are random and have nothing to do with a player\'s attitude',
+            "q": "Which Control Targets The Distraction?",
+            "s": "An Opponent Criticizes You In Chat. You Want To Stop Reading Messages While Keeping The Action Visible.",
+            "o": [
+                "Hide The Current Board",
+                "Turn Off Action History",
+                "Mute Or Hide Chat",
+                "Cover The Wager Buttons"
             ],
-            c: 1,
-            e: 'Every improvement begins with a mistake seen clearly. A player who cannot afford to be wrong has closed the only door through which improvement enters, and the plateau is simply what that looks like over time.',
-            d: 3,
+            "c": 2,
+            "e": "Chat Is The Source Of The Comments. Keep The Hand Information Available.",
+            "d": 1
         },
         {
-            q: 'What is the right way to compare yourself with other players?',
-            s: 'You find yourself measuring your progress against a friend who started at the same time and is now playing higher.',
-            o: [
-                'Avoid all comparison, because comparing yourself with anyone is a sign of ego',
-                'Use others for ideas and standards; measure progress against your own past',
-                'Compete directly with him, because rivalry is the strongest motivation available',
-                'Compare results only, because results are the only objective measure of poker skill',
+            "q": "What Rate Should You Report?",
+            "s": "You Brag About A Ninety Percent Prediction Rate. You Later Find Nine Hits And Six Misses.",
+            "o": [
+                "Ninety Percent",
+                "Forty Percent",
+                "Fifteen Percent",
+                "Sixty Percent"
             ],
-            c: 1,
-            e: 'Other players show what is possible and how it is done, which is useful. Ranking yourself against them turns their success into your failure, and the only comparison that measures improvement is with your own earlier self.',
-            d: 3,
+            "c": 3,
+            "e": "Nine Hits In Fifteen Predictions Gives Sixty Percent. Include The Misses.",
+            "d": 1
         },
         {
-            q: 'How should you handle discovering that a fundamental part of your strategy has been wrong for years?',
-            s: 'A new study tool shows that a preflop habit you were sure of has been costing you money since you started.',
-            o: [
-                'Reject the tool, because a strategy that has been profitable for years cannot have been wrong',
-                'Verify the finding, then be glad the leak was found rather than mourning the years',
-                'Conclude that everything you know is wrong and rebuild your game from nothing',
-                'Keep the habit, because changing a long-standing strategy causes more mistakes than it prevents',
+            "q": "Which Entry Demonstrates A Revision?",
+            "s": "A Partner Asks For A Concrete Instance Of Changing Your Mind.",
+            "o": [
+                "I Explained Why I Deserve Credit",
+                "I Corrected My Estimate After The Recount",
+                "I Asked Who Had Won More Lately",
+                "I Repeated My Original Conclusion"
             ],
-            c: 1,
-            e: 'The years cannot be recovered, but the future can be improved from today. Ego wants to defend the past or collapse entirely; the useful response is to verify, correct, and move on without a verdict on yourself.',
-            d: 3,
+            "c": 1,
+            "e": "The Recount Produced An Actual Update. Defending An Opinion Does Not Show A Revision.",
+            "d": 2
         },
         {
-            q: 'What does it mean to separate the play from the player in a discussion?',
-            s: 'A study group has a rule that criticism must be about decisions, never about people.',
-            o: [
-                'It means being polite enough that nobody\'s feelings are hurt, even if the analysis suffers',
-                'It means judging the decision on its merits with no verdict on the person',
-                'It means criticizing only anonymous hands so that no one knows whose play is being discussed',
-                'Soften every criticism until the player feels no personal challenge',
+            "q": "Which Material Should You Send First?",
+            "s": "You Want Your Coach To Inspect Your Reasoning Before Learning Your Result.",
+            "o": [
+                "The Decision Point With Your Reasoning",
+                "The Showdown With The Result",
+                "The Payout Photo And Celebration",
+                "The Final Balance And Winner"
             ],
-            c: 1,
-            e: 'A decision can be bad without the player being bad, and keeping the two apart is what makes honest criticism survivable. The rule protects the analysis, not the feelings: harsh judgments of plays are welcome when they are not judgments of people.',
-            d: 3,
+            "c": 0,
+            "e": "The Decision Point Shows The Available Information. Later Evidence Would Reveal The Outcome.",
+            "d": 2
         },
         {
-            q: 'How does ego show up in the way players talk about their opponents?',
-            s: 'A player describes every opponent who beats him as lucky and every opponent he beats as terrible.',
-            o: [
-                'It does not; describing opponents is a neutral activity unrelated to ego',
-                'It shows up as a story in which he is consistently the best player',
-                'It shows up as excessive respect for opponents, because ego makes players humble',
-                'It shows up as silence, because proud players rarely discuss their opponents',
+            "q": "What Behavior Earns The Point?",
+            "s": "Your Practice Rule Treats Revising A Mistaken Count As A Success. A Public Correction Feels Uncomfortable.",
+            "o": [
+                "Keeping The Original Estimate",
+                "Repeating Your Credentials",
+                "Updating The Incorrect Total",
+                "Changing The Subject"
             ],
-            c: 1,
-            e: 'The pattern preserves a single conclusion, that he is the best player at the table, across every possible outcome. Because the conclusion never changes, it cannot be learning anything, which is the cost of letting ego narrate the game.',
-            d: 4,
+            "c": 2,
+            "e": "The Task Rewards Correction. Discomfort Does Not Alter The Criterion.",
+            "d": 2
         },
         {
-            q: 'What is the value of teaching a weaker player?',
-            s: 'A beginner asks you to explain a hand, and you notice reluctance to spend the time.',
-            o: [
-                'None, because teaching weaker players creates stronger opponents who will beat you later',
-                'Explaining a concept clearly tests whether you understand it',
-                'It is valuable only for the social credit it earns in the poker community',
-                'It should be avoided, because time spent teaching is time not spent studying',
+            "q": "What Changed When They Left?",
+            "s": "A Rival Leaves Before You Can Win A Rematch. Your Only Reason For Staying Was The Rivalry.",
+            "o": [
+                "Your Past Losses Were Recovered",
+                "The Stated Reason To Stay Ended",
+                "A Profitable Seat Became Certain",
+                "Your Next Hand Improved"
             ],
-            c: 1,
-            e: 'Understanding that cannot be explained is usually shallower than it feels. Teaching forces the concept into words, and the places where the words fail are the places where your own understanding needs work.',
-            d: 3,
+            "c": 1,
+            "e": "The Intended Opponent Is Gone. Their Exit Says Nothing About The Next Hand.",
+            "d": 1
         },
         {
-            q: 'How should a player react when a study partner improves faster than he does?',
-            s: 'Your regular study partner has moved up two stakes in the time you have moved up none.',
-            o: [
-                'End the partnership, because studying with a stronger player has become humiliating',
-                'Ask what he is doing differently and treat his progress as information',
-                'Study alone, because his faster progress proves that the partnership was holding you back',
-                'Move up in stakes to match him, because staying behind is unacceptable',
+            "q": "Which Fact Is Relevant To Checking The Calculation?",
+            "s": "You Dismiss A Correct Calculation Because The Person Presenting It Lost The Pot.",
+            "o": [
+                "The Audience's Reaction",
+                "The Winner's Reputation",
+                "The Numbers And Arithmetic",
+                "The Presenter's Result"
             ],
-            c: 1,
-            e: 'A partner who improves faster is the most valuable resource in the room, if ego allows you to use him. His progress says something about methods, not about your worth, and the useful question is what those methods are.',
-            d: 3,
+            "c": 2,
+            "e": "Recompute From The Inputs. A Lost Pot Cannot Invalidate Arithmetic.",
+            "d": 2
         },
         {
-            q: 'Why is it dangerous to believe you have "figured out" a particular opponent?',
-            s: 'You have a detailed model of a regular and feel certain about how he plays every street.',
-            o: [
-                'It is not dangerous; a complete model of an opponent is the goal of all opponent study',
-                'Certainty stops the model updating, so his adjustments go unnoticed',
-                'It is dangerous only if you tell him, because he will change his game',
-                'It causes you to avoid him, because there is nothing left to learn from playing him',
+            "q": "What Timestamps Should You Add?",
+            "s": "You Want To Measure How Often Comments Precede A Plan Deviation. Your Notes Contain Only The Times Of The Deviations.",
+            "o": [
+                "When The Venue Closed",
+                "When The Dealer Arrived",
+                "When The Comments Occurred",
+                "When Each Pot Was Paid"
             ],
-            c: 1,
-            e: 'Opponents change, and a model held as finished cannot follow them. The ego pleasure of having figured someone out is exactly what makes his next adjustment invisible, and invisible adjustments are the expensive kind.',
-            d: 4,
+            "c": 2,
+            "e": "Testing Order Requires Both Event Times. Add The Comment Times To The Deviation Log.",
+            "d": 2
         },
         {
-            q: 'What is the relationship between humility and ambition in poker?',
-            s: 'A student worries that humble learning means giving up the drive to be the best.',
-            o: [
-                'They are opposites, and a player must choose between being humble and being ambitious',
-                'Humility about your current game is what makes ambition achievable',
-                'Ambition should replace humility once a player has won consistently for a year',
-                'Humility is for study and ambition is for play, and the two should rarely mix',
+            "q": "What Proportion Changed For That Reason?",
+            "s": "Three Of Twelve Practice Decisions Were Changed Solely To Impress Observers.",
+            "o": [
+                "One Half",
+                "One Third",
+                "Three Quarters",
+                "One Quarter"
             ],
-            c: 1,
-            e: 'Ambition sets the destination; humility is the honest map of where you currently stand. Without the map, the drive has nowhere to push, which is why the most ambitious players are usually the quickest to admit what they do not yet know.',
-            d: 4,
+            "c": 3,
+            "e": "Three Out Of Twelve Reduces To One Quarter. The Count Refers To The Stated Motive.",
+            "d": 2
         },
         {
-            q: 'What is the end state of ego work for a serious player?',
-            s: 'A coach describes what it looks like when a player has done this work well.',
-            o: [
-                'The player avoids public opinions and result tracking so ego has less material to defend',
-                'The player cares deeply about winning and can hear "you were wrong" freely',
-                'The player keeps opinions private unless the evidence is conclusive enough to defend them',
-                'The player defers to stronger players on every question and forms no views of his own',
+            "q": "Which Choice Matches That Goal When Showing Is Optional?",
+            "s": "You Write That You Must Show A Bluff To Earn Respect. Your Goal Is To Keep Hidden Cards Private.",
+            "o": [
+                "Reveal The Bluff In Chat",
+                "Display One Hole Card",
+                "Keep The Cards Concealed",
+                "Show Both Cards"
             ],
-            c: 1,
-            e: 'Ego work does not remove the desire to win; it removes the need to have been right. A player who can be corrected without injury keeps every source of improvement open while keeping the competitive fire that makes the work worthwhile.',
-            d: 4,
+            "c": 2,
+            "e": "Optional Disclosure Would Expose Information. Keeping Both Cards Private Preserves The Goal.",
+            "d": 1
+        },
+        {
+            "q": "Which Question Can The Hand Log Resolve?",
+            "s": "After A Disagreement You Want One Testable Study Question.",
+            "o": [
+                "Who Raised First On The Flop",
+                "Who Wanted More Respect",
+                "Who Deserved To Win",
+                "Who Felt Intimidated"
+            ],
+            "c": 0,
+            "e": "The Action Order Is Recorded. Motives And Judgments Are Not.",
+            "d": 2
         },
     ],
 
@@ -4429,397 +4402,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-012': [
         {
-            q: 'When is trusting a fast intuitive judgment most defensible in poker?',
-            s: 'A veteran gets an immediate "this is a bluff" signal and wonders whether to trust it.',
-            o: [
-                'Whenever the feeling is strong, since intensity indicates accuracy',
-                'When it follows thousands of reviewed, corrected reps',
-                'Only when the pot is small enough that an intuitive error has little cost',
-                'Only when losing, because desperation sharpens instinct',
+            "q": "What Does The Timestamp Establish?",
+            "s": "A Call Took One Second. The Replay Shows The Click But No Reasoning.",
+            "o": [
+                "A Fast Response",
+                "A Trained Instinct",
+                "A Profitable Decision",
+                "An Emotional Impulse"
             ],
-            c: 1,
-            e: 'Research on expert intuition (Klein, Kahneman) converges on this: fast judgments are trustworthy where the environment offers regular patterns and the expert has extensive practice with quality feedback. Strength of feeling is not evidence; depth of relevant, reviewed experience is.',
-            d: 3,
+            "c": 0,
+            "e": "The Timestamp Measures Speed. It Cannot Identify The Reasoning.",
+            "d": 1
         },
         {
-            q: 'What is the difference between a trained instinct and an impulse at the table?',
-            s: 'Two fast decisions: one snap-call from a pro who has studied this exact spot for years, one snap-call from a frustrated player who "just wanted to see it."',
-            o: [
-                'Nothing; both are fast decisions and speed is what defines them',
-                'Instinct is trained pattern recognition; impulse is emotion bypassing analysis',
-                'Impulses are usually wrong and instincts are usually right',
-                'Instincts occur only in live poker, impulses only online',
+            "q": "Which Condition Fails?",
+            "s": "Your Study Rule Applies To Heads-Up River Bets Of Half The Pot. The New Hand Has Three Players.",
+            "o": [
+                "The River Card Rank",
+                "The Button Color",
+                "The Player Count",
+                "The Bet Direction"
             ],
-            c: 1,
-            e: 'Both arrive instantly and feel certain, but one is compressed expertise and the other is arousal bypassing analysis. The practical test is state and history: a calm mind with deep reps in this pattern can trust the flash, while a frustrated or bored mind should assume impulse and slow down.',
-            d: 2,
+            "c": 2,
+            "e": "The Rule Assumes Two Players. Three Remain In The Current Hand.",
+            "d": 2
         },
         {
-            q: 'How do you build reliable snap decisions for common preflop spots?',
-            s: 'A student wants button-versus-blind decisions to become automatic and correct.',
-            o: [
-                'Play high volume and let automation happen by itself',
-                'Drill common spots with feedback until responses become automatic',
-                'Memorize one default action for all situations',
-                'Copy whatever the fastest player at your table does',
+            "q": "What Supports A Practiced Response?",
+            "s": "You Instantly Recognize A Drill And Can Name Its Exact Price And Positions.",
+            "o": [
+                "Seeing A Familiar Avatar",
+                "Matching The Relevant Inputs",
+                "Clicking Before The Clock Starts",
+                "Recalling A Recent Win"
             ],
-            c: 1,
-            e: 'Automation without accuracy just makes mistakes faster; unsupervised volume automates whatever you happen to be doing. Deliberate drilling with immediate feedback installs the correct pattern first, and then repetition wires it for speed.',
-            d: 2,
+            "c": 1,
+            "e": "The Named Inputs Can Be Checked Against The Drill. Speed Alone Is Inconclusive.",
+            "d": 2
         },
         {
-            q: 'Your gut screams "fold" in a spot your studied strategy says is a clear call. You have no specific read. What is the disciplined action?',
-            s: 'Standard bluff-catching spot against an unknown; the math is unambiguous but dread is loud.',
-            o: [
-                'Fold; gut feelings outrank calculations',
-                'Call; unsupported dread is not new information',
-                'Ask for time and flip a mental coin',
-                'Call but only half the required amount',
+            "q": "Which Detail Identifies An Impulsive Shortcut?",
+            "s": "You Admit You Called Before Reading The Bet Because You Were Angry.",
+            "o": [
+                "The Opponent Acted First",
+                "The Hand Reached The River",
+                "The Clock Was Visible",
+                "Anger Displaced The Price Check"
             ],
-            c: 1,
-            e: 'Unattributed dread in a standard spot is usually the emotional cost of variance talking, not perception. Intuition earns override rights only when tied to something noticed, such as a bet-sizing pattern or timing anomaly; free-floating fear does not carry information about villain\'s cards.',
-            d: 4,
-            m: { tiltLevel: 'Low', emotionalState: 'Uneasy', triggerType: 'Close Decision' },
+            "c": 3,
+            "e": "The Stated Emotion Interrupted The Decision Process. The Other Facts Are Ordinary Context.",
+            "d": 2
         },
         {
-            q: 'A player notices something "off" about villain\'s river bet but cannot articulate what. How should this half-formed signal be used?',
-            s: 'The bet is sized normally, but the whole sequence produced a strong wrongness feeling in an experienced player.',
-            o: [
-                'Treat the discomfort as a reason to take the lower-variance line without testing the range',
-                'Weight it as one input, then test it against range evidence',
-                'Treat it as certainty and make a huge hero play',
-                'Announce the feeling to the table to gauge reactions',
+            "q": "What Should You Revisit?",
+            "s": "A Turn Plan Assumes A Blank River. The River Pairs The Board.",
+            "o": [
+                "The Time Of The Last Break",
+                "The Blank-Card Assumption",
+                "The First Seat You Occupied",
+                "Your Previous Session Score"
             ],
-            c: 1,
-            e: 'Expert pattern recognition often fires before conscious explanation catches up, so the feeling deserves an investigation, not blind obedience. Using it as a tiebreaker in close spots captures its value while capping the damage when it turns out to be noise.',
-            d: 4,
+            "c": 1,
+            "e": "The New Card Changes The Board. Confirm Whether The Old Plan Still Applies.",
+            "d": 2
         },
         {
-            q: 'Why does tilt specifically corrupt fast decisions more than slow ones?',
-            s: 'A player\'s snap-calls become wild when frustrated while his long-tank decisions stay reasonable.',
-            o: [
-                'It does not; tilt affects all speeds equally',
-                'Fast decisions run on the automatic system where emotion lives',
-                'Slow decisions replace emotion with conscious thought, so the same intuition becomes reliable',
-                'Fast decisions are corrupted only in tournaments',
+            "q": "What Is The Updated Price If You Have Put Nothing In This Round?",
+            "s": "You Preselected A Call For Ten. The Amount Rises To Thirty Before Your Turn.",
+            "o": [
+                "Forty Chips",
+                "Ten Chips",
+                "Twenty Chips",
+                "Thirty Chips"
             ],
-            c: 1,
-            e: 'Snap judgments and emotions share the same fast, automatic machinery, so a tilted state contaminates them at the source. Deliberate reasoning offers a partial firewall, which is why forcing a slower pace when emotionally activated is a core tilt-containment tactic.',
-            d: 3,
-            m: { tiltLevel: 'High', emotionalState: 'Agitated', triggerType: 'Frustration' },
+            "c": 3,
+            "e": "The Current Amount Is Thirty. The Earlier Selection Did Not Commit Chips.",
+            "d": 2
         },
         {
-            q: 'What is the correct post-session treatment of your intuitive calls, both the winners and the losers?',
-            s: 'A player wants his gut to actually improve over time rather than stay static.',
-            o: [
-                'Remember the winners and forget the losers to protect confidence',
-                'Log them all and audit accuracy',
-                'Skip review of intuitive decisions because analysis weakens the pattern recognition that produced them',
-                'Review only the losers, since winners need no explanation',
+            "q": "Which Example Challenges That Claim In A Scored Drill?",
+            "s": "A Friend Calls Any Rapid Decision A Mistake.",
+            "o": [
+                "A Fast Answer Marked Wrong",
+                "A Slow Answer Marked Wrong",
+                "A Fast Answer Verified Correct",
+                "A Slow Answer Verified Correct"
             ],
-            c: 1,
-            e: 'Intuition improves through the same loop as any skill: prediction, outcome, correction. Without honest tracking, memory keeps the hits and discards the misses, manufacturing false confidence in a gut that is actually running near chance.',
-            d: 3,
+            "c": 2,
+            "e": "One Correct Fast Response Is A Counterexample. It Does Not Validate Every Rapid Choice.",
+            "d": 2
         },
         {
-            q: 'In a time-pressured spot (short clock, big pot), what preparation determines whether your fast decision is any good?',
-            s: 'Online, the time bank is nearly gone and you face an unexpected check-raise all-in.',
-            o: [
-                'Nothing; time-pressured decisions are pure luck',
-                'Pre-built ranges, rehearsed rules, and study of similar spots',
-                'Typing speed and mouse accuracy',
-                'Having the largest possible stack so the decision matters less',
+            "q": "What Has Changed From Rehearsal?",
+            "s": "You Rehearsed An Unopened Button Spot. An Early Player Raises In The New Hand.",
+            "o": [
+                "The Number Of Buttons",
+                "The Blind Names",
+                "The Preceding Action",
+                "The Deck Size"
             ],
-            c: 1,
-            e: 'Under time pressure there is no capacity for fresh analysis; you can only retrieve what already exists. Players who systematize their strategy in study effectively pre-compute the hard spots, which is why their snap decisions resemble their deliberate ones.',
-            d: 3,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What makes a fast decision trustworthy?',
-            s: 'A student asks how to tell a good instinct from a guess that happened to feel confident.',
-            o: [
-                'The strength of the feeling, because a strong gut reaction is the mind\'s way of signalling accuracy',
-                'A history of deliberate practice in that exact type of spot',
-                'The speed itself, because the fastest decisions come from the deepest part of the mind',
-                'The size of the pot, because the mind concentrates hardest when the most is at stake',
-            ],
-            c: 1,
-            e: 'Intuition is compressed experience, and it is only as good as the experience it compresses. A snap decision in a spot you have studied and reviewed many times is trustworthy; the same speed in an unfamiliar spot is a guess with good posture.',
-            d: 1,
+            "c": 2,
+            "e": "A Prior Raise Removes The Unopened Condition. Recognizing Your Seat Is Insufficient.",
+            "d": 2
         },
         {
-            q: 'Which spots should be handled instinctively and which deliberately?',
-            s: 'You want a rule for when to act fast and when to slow down.',
-            o: [
-                'Act fast on every decision, because slow play signals weakness and invites aggression',
-                'Act fast in familiar, well-practised spots and slow down in novel or unusual ones',
-                'Act slowly on every decision, because fast play usually contains more mistakes',
-                'Act fast when winning and slowly when losing, since confidence determines accuracy',
+            "q": "Which Part Of The Requirement Failed?",
+            "s": "The Drill Requires Naming A Reason Before Clicking. You Explain Only After The Result.",
+            "o": [
+                "Accuracy Of The Result",
+                "Length Of The Hand",
+                "Timing Of The Explanation",
+                "Size Of The Payout"
             ],
-            c: 1,
-            e: 'Familiarity is the dividing line. Spots your training has covered can be resolved by recognition; spots with an unusual element deserve the full process, because instinct has nothing reliable to draw on there.',
-            d: 1,
+            "c": 2,
+            "e": "The Reason Came After The Decision. The Drill Tests Reasoning In Advance.",
+            "d": 2
         },
         {
-            q: 'What is the danger of a snap decision that arrives with a story attached?',
-            s: 'You instantly "know" the opponent is bluffing and a detailed explanation appears in your mind a moment later.',
-            o: [
-                'There is no danger; a story means the instinct was well reasoned',
-                'The story may be a justification built after the feeling, so test it',
-                'The story proves the decision is wrong, because true instincts are wordless',
-                'The story is useful only for explaining the hand to others after the session',
+            "q": "What Must Be Restored For A Board-Based Read?",
+            "s": "You Have A Strong Urge To Click While The Board Is Obscured.",
+            "o": [
+                "The Session Leaderboard",
+                "The Previous Chat Messages",
+                "The Current Community Cards",
+                "The Last Winning Amount"
             ],
-            c: 1,
-            e: 'The mind is skilled at explaining feelings it has already had. A story that arrives after the conclusion is not evidence for it, and checking whether the story would stand on its own is how you separate insight from rationalization.',
-            d: 3,
+            "c": 2,
+            "e": "A Board-Based Decision Depends On The Actual Board. Reveal The Missing Information.",
+            "d": 2
         },
         {
-            q: 'How does practice turn slow decisions into reliable fast ones?',
-            s: 'A spot that once required a minute of thought now resolves for you in a second.',
-            o: [
-                'Practice removes the need to think, so fast decisions are simply the absence of analysis',
-                'Repetition builds patterns recognized whole, so the analysis runs without conscious steps',
-                'Practice makes the player more confident, and confidence is what allows speed',
-                'The spot has become easier over time, because opponents have become more predictable',
+            "q": "Which Street Is It In Hold'em?",
+            "s": "Your Checklist Says To Confirm The Street Before Applying A Memorized Line. The Screen Shows Four Community Cards.",
+            "o": [
+                "The Flop",
+                "The Turn",
+                "The River",
+                "Preflop"
             ],
-            c: 1,
-            e: 'What feels like an absence of thought is thought that has been compiled. The features of the spot are recognized as a unit, and the response that repeated analysis produced is retrieved along with them.',
-            d: 2,
+            "c": 1,
+            "e": "The Fourth Community Card Is The Turn. A River Line Assumes Five.",
+            "d": 2
         },
         {
-            q: 'What should you do when your instinct and your studied strategy disagree, and you have a specific read?',
-            s: 'Your default says fold, but you have watched this opponent bluff this exact spot three times tonight.',
-            o: [
-                'Follow the default, because studied strategy usually outranks a read from a single session',
-                'Follow the read, because a specific observed pattern is exactly what should override a default',
-                'Split the difference by calling half the time, so that neither the read nor the default is fully trusted',
-                'Fold this time and call next time, so that the read can be tested at a lower cost',
+            "q": "How Many Fast Responses Skipped That Step?",
+            "s": "In Six Fast Exercises You Checked The Price Four Times.",
+            "o": [
+                "Three Responses",
+                "Two Responses",
+                "Six Responses",
+                "Four Responses"
             ],
-            c: 1,
-            e: 'Defaults exist for the absence of information, and three observed bluffs in the same spot are information. The instinct here is not a mood; it is a pattern you watched form, and that is the kind of instinct that deserves to win.',
-            d: 3,
+            "c": 1,
+            "e": "Four Checks Leave Two Omissions. Score The Individual Behavior.",
+            "d": 2
         },
         {
-            q: 'How should you evaluate a snap decision that turned out badly?',
-            s: 'You instantly called a river shove, were wrong, and lost a stack.',
-            o: [
-                'As proof that instinct is unreliable and every future decision should be made slowly',
-                'By asking whether the spot was one your instinct was trained for, regardless of the result',
-                'As bad luck, because a decision made quickly cannot be a mistake if it felt right',
-                'By counting how much was lost, because the cost of a decision is the measure of its quality',
+            "q": "What Remains Unverified?",
+            "s": "A Quick Answer Follows The Study Guide But The Guide Covers Different Stack Depths.",
+            "o": [
+                "The Answer's Speed",
+                "The Guide's Applicability",
+                "The Guide's Existence",
+                "The Text Of The Answer"
             ],
-            c: 1,
-            e: 'One outcome cannot judge a decision, fast or slow. The review question is whether the instinct had a legitimate basis in practised experience; if it did, the loss is variance, and if it did not, the lesson is about when to trust speed.',
-            d: 2,
+            "c": 1,
+            "e": "The Depth Mismatch Matters. Matching An Answer Does Not Establish That The Reference Applies.",
+            "d": 2
         },
         {
-            q: 'Why does time pressure make untrained players worse but leave well-trained players largely intact?',
-            s: 'A shot clock is introduced at your table and some players collapse while others barely notice.',
-            o: [
-                'Because trained players are naturally faster thinkers, which is why they became trained',
-                'Because trained players made most decisions in study, so the clock removes time they did not need',
-                'Because untrained players care more about the outcome, which makes the pressure worse',
-                'Because a shot clock favours aggressive players, and trained players are more aggressive',
+            "q": "Which Information Would Test The Read?",
+            "s": "Your Note Says The Rival Bet Quickly So A Bluff Is Certain.",
+            "o": [
+                "The Speed Of Your Own Response",
+                "Comparable Bets With Known Cards",
+                "The Number Of Active Tables",
+                "The Color Of The Check Button"
             ],
-            c: 1,
-            e: 'The clock takes away thinking time, and a player whose decisions depend on thinking time in the moment loses the most. A player who prepared away from the table only needs time to recognize the spot, which a short clock still allows.',
-            d: 3,
+            "c": 1,
+            "e": "Known Examples Allow Comparison With This Player's Pattern. Timing Alone Gives No Certainty.",
+            "d": 2
         },
         {
-            q: 'What is the role of drills in building trustworthy snap decisions?',
-            s: 'A coach has you answer hundreds of preflop spots as quickly as possible with immediate feedback.',
-            o: [
-                'They are entertainment with little transfer, because real hands rarely match drilled spots exactly',
-                'They build the pattern library that instinct draws on, so that recognition replaces calculation',
-                'They train speed but not accuracy, which is why drilled players make fast mistakes',
-                'They are useful only for beginners, because experienced players already have instincts',
+            "q": "What Reason Did The Player Report?",
+            "s": "A Player Called To End An Uncomfortable Wait And Later Won.",
+            "o": [
+                "Confirming The Price",
+                "Ending Discomfort",
+                "Following A Range",
+                "Applying A Tell"
             ],
-            c: 1,
-            e: 'Instinct is a library, and drills fill it deliberately rather than leaving it to whatever hands happen to arrive at the table. Immediate feedback is what makes the library accurate instead of merely large.',
-            d: 2,
+            "c": 1,
+            "e": "The Player Named Relief As The Motive. The Later Win Does Not Change It.",
+            "d": 1
         },
         {
-            q: 'How should a fast decision feel physically when it is trustworthy?',
-            s: 'You want to distinguish a trained instinct from an emotional impulse by how it feels in the body.',
-            o: [
-                'Urgent and hot, because the strongest instincts come with the strongest physical response',
-                'Calm and settled, with no particular urge to act quickly even though the answer is clear',
-                'Anxious and tight, because the body knows the stakes are high',
-                'A surge of confidence, because a real instinct arrives with unmistakable conviction',
+            "q": "When Should You Lock The First Response To Test Recall?",
+            "s": "A Replay Lets You Lock An Intended Action And Then Reveal The Answer.",
+            "o": [
+                "After Reading The Key",
+                "After Viewing The Grade",
+                "After Hearing The Explanation",
+                "Before Seeing The Key"
             ],
-            c: 1,
-            e: 'Recognition is quiet; impulse is loud. A trained snap decision arrives as clarity without pressure, while an impulse pushes for action and brings heat with it, which is one of the most useful distinctions a player can learn to feel.',
-            d: 3,
+            "c": 3,
+            "e": "Testing Recall Requires An Unaided Response. Seeing The Answer Changes The Task.",
+            "d": 2
         },
         {
-            q: 'What is the correct response when a trusted instinct fires in a spot you have never practised?',
-            s: 'A strong feeling of "shove" arrives in a tournament situation unlike anything in your study.',
-            o: [
-                'Shove, because a strong instinct is valuable precisely when the spot is unfamiliar',
-                'Slow down and run the full process; the instinct has no trained basis here',
-                'Fold, because an unfamiliar spot with a strong feeling attached is usually a trap',
-                'Shove half the time and fold half the time, so that the instinct is tested fairly',
+            "q": "Which Feature Is Unchanged?",
+            "s": "A Familiar Spot Used A Pot Of 100 And Bet Of 50. Today The Pot Is 200 Before A Bet Of 100.",
+            "o": [
+                "The Pot Before The Bet",
+                "The Number Of Chips Bet",
+                "The Combined Total After The Bet",
+                "The Bet As A Share Of The Pot"
             ],
-            c: 1,
-            e: 'Instinct borrows its authority from practice, and a spot outside your practice is a spot where the feeling is untethered. The strength of the feeling does not change that; the full process is what an unfamiliar spot requires.',
-            d: 3,
+            "c": 3,
+            "e": "Each Bet Is Half Its Own Pre-Bet Pot. The Absolute Amounts Doubled.",
+            "d": 2
         },
         {
-            q: 'How does fatigue change the reliability of snap decisions?',
-            s: 'Late in a session you notice your fast decisions feel just as confident as they did early on.',
-            o: [
-                'It does not change it, because instincts are stored patterns that fatigue cannot erase',
-                'Fatigue degrades recognition while leaving the confidence intact',
-                'Fatigue improves snap decisions, because the tired mind stops overthinking',
-                'Fatigue makes snap decisions slower, which is how you know they are becoming unreliable',
+            "q": "Which Option Disappears When Facing That Bet?",
+            "s": "A Saved Line Assumes A Check Before Your Action. Instead The Opponent Bets.",
+            "o": [
+                "Calling The Bet",
+                "Considering The Price",
+                "Folding The Hand",
+                "Checking Behind"
             ],
-            c: 1,
-            e: 'Tired recognition misreads spots, matching the current hand to the wrong pattern, and the confidence that accompanies recognition does not drop with its accuracy. Fast decisions late in a session deserve a deliberate second look.',
-            d: 3,
+            "c": 3,
+            "e": "A Check Requires No Outstanding Wager. The Bet Changes The Legal Choices.",
+            "d": 1
         },
         {
-            q: 'What is the value of writing down your instinctive read before the hand resolves?',
-            s: 'A coach asks you to note "bluff" or "value" the moment the read appears, before you act.',
-            o: [
-                'None, because writing takes time that could be spent thinking about the hand',
-                'It creates a record that can be checked against reality',
-                'It makes the instinct stronger by committing to it publicly',
-                'It is useful only online, where the note can be attached to the opponent',
+            "q": "Which Suit Should The Corrected Note Show?",
+            "s": "You Feel Certain You Saw A Club But The Recorded River Is A Spade.",
+            "o": [
+                "Hearts",
+                "Clubs",
+                "Diamonds",
+                "Spades"
             ],
-            c: 1,
-            e: 'Memory rewrites instincts after the fact, remembering the hits and forgetting the misses. A note made before the outcome is the only honest scorecard, and over time it tells you which of your instincts have earned trust.',
-            d: 3,
+            "c": 3,
+            "e": "The Verified Card Is A Spade. Confidence Does Not Alter Its Suit.",
+            "d": 1
         },
         {
-            q: 'What is the difference between a fast fold and a lazy fold?',
-            s: 'You fold instantly to a river bet and want to know whether that was instinct or avoidance.',
-            o: [
-                'There is no difference; a fold made quickly is a fold made quickly',
-                'A fast fold recognizes a clear fold; a lazy fold skips the recognition because folding is comfortable',
-                'A fast fold is usually correct, because the mind only acts quickly when it is sure',
-                'A lazy fold is usually correct, because avoiding difficult decisions is a form of discipline',
+            "q": "How Many More Misses Occurred Under The Clock?",
+            "s": "You Answered Ten Timed Questions And Missed Three. You Answered Ten Untimed Questions And Missed One.",
+            "o": [
+                "Four More",
+                "Two More",
+                "Three More",
+                "One More"
             ],
-            c: 1,
-            e: 'Both look identical from the outside. The difference is whether the spot was actually recognized or whether the fold was reached for because it ended the discomfort, and only honest review of the spot afterwards can tell them apart.',
-            d: 3,
+            "c": 1,
+            "e": "Subtract One From Three. The Observed Difference Alone Does Not Prove A Cause.",
+            "d": 2
         },
         {
-            q: 'How should a player use instinct in a completely new game format?',
-            s: 'A cash specialist enters his first mixed-game tournament.',
-            o: [
-                'Fully, because poker instincts transfer across all formats without adjustment',
-                'Cautiously, because instincts trained in one format can fire wrongly in another',
-                'Not at all, because instincts are useless outside the exact format that trained them',
-                'More than usual, because the new format is confusing and instinct cuts through confusion',
+            "q": "Which Test Is More Informative?",
+            "s": "You Are Testing Whether A Shortcut Transfers Beyond Memorized Examples.",
+            "o": [
+                "Read The Answer Before Clicking",
+                "Copy A Completed Worksheet",
+                "New Hands Matching The Rule",
+                "Repeat The Same Revealed Hand"
             ],
-            c: 1,
-            e: 'A pattern library trained on one game will recognize patterns in another game that are not really there. The feeling of recognition still arrives, which is why a new format calls for deliberate play until a new library is built.',
-            d: 3,
+            "c": 2,
+            "e": "Unseen Examples Test Application. Repeating A Known Key Can Measure Memory Alone.",
+            "d": 2
         },
         {
-            q: 'Why is the moment right after a big pot a poor time for snap decisions?',
-            s: 'You just won a huge hand and the next decision arrives while you are still buzzing.',
-            o: [
-                'Because opponents play differently after a big pot, which makes patterns unrecognizable',
-                'Because arousal distorts recognition, so the next spot may match the wrong pattern',
-                'Because the dealer deals faster after a big pot, leaving less time for instinct to work',
-                'It is actually the best time, because winning sharpens instinct',
+            "q": "Which Note Identifies A Relevant Condition?",
+            "s": "Your First Thought Is A Call. The Exercise Asks For One Fact That Could Change It.",
+            "o": [
+                "The Price Exceeds My Estimate",
+                "I Have Already Moved My Hand",
+                "I Liked The Previous Result",
+                "I Want The Decision To Be Over"
             ],
-            c: 1,
-            e: 'Recognition depends on a calm reading of the features of a spot, and arousal from either a win or a loss narrows and colours that reading. Deliberate slowing for a hand or two after a big pot protects the instinct from itself.',
-            d: 3,
+            "c": 0,
+            "e": "A Different Price Changes The Inputs. Physical Momentum Supplies No Price Information.",
+            "d": 2
         },
         {
-            q: 'What is the correct relationship between snap decisions and a decision checklist?',
-            s: 'A student worries that using a checklist will destroy the instinct he has been building.',
-            o: [
-                'The checklist should replace instinct once the player can execute it consistently',
-                'The checklist trains the instinct; its steps eventually become recognition in familiar spots',
-                'The two are unrelated, because instinct is natural and checklists are artificial',
-                'Instinct should usually be consulted first and the checklist used only to confirm it',
+            "q": "What Kind Of Execution Was Recorded?",
+            "s": "The Screen Records An Automatic Call From A Setting Enabled Before The Bet.",
+            "o": [
+                "A Preselected Action",
+                "A New Verbal Declaration",
+                "A Fresh Manual Response",
+                "A Dealer Correction"
             ],
-            c: 1,
-            e: 'A checklist is the slow, explicit version of the process that instinct will eventually run implicitly. Running it deliberately many times is how the steps compile into recognition, and in unfamiliar spots the explicit version remains available.',
-            d: 4,
+            "c": 0,
+            "e": "The Setting Executed The Action. Do Not Infer A New Thought Process From Its Speed.",
+            "d": 1
         },
         {
-            q: 'How can a player tell whether his intuition has improved over a year?',
-            s: 'You feel your reads are sharper than a year ago but want evidence.',
-            o: [
-                'By the feeling itself, because improved intuition feels more confident',
-                'By comparing the recorded accuracy of pre-outcome reads across the two years',
-                'By the results, because a better win rate proves that intuition has improved',
-                'By asking opponents whether you seem harder to bluff than you used to be',
+            "q": "What Should You Verify In The Reference?",
+            "s": "You Can Explain A Remembered Rule But Cannot Recall Which Position It Covers.",
+            "o": [
+                "The Applicable Seat",
+                "The Last Session Result",
+                "The File Creation Date",
+                "The Number Of Examples"
             ],
-            c: 1,
-            e: 'Confidence rises with experience whether or not accuracy does. Only a record of reads made before outcomes, compared across time, can show whether the instinct itself has improved or just become more assertive.',
-            d: 4,
+            "c": 0,
+            "e": "The Missing Scope Is Position. Locate That Condition Before Using The Rule.",
+            "d": 2
         },
         {
-            q: 'What should you do when two instincts fire at once and point in opposite directions?',
-            s: 'Part of you says the opponent is bluffing and part of you says his sizing means value.',
-            o: [
-                'Go with whichever feeling is stronger, because the stronger instinct is the better trained one',
-                'Treat the conflict as a signal to slow down; the spot is not clearly recognized',
-                'Fold, because uncertainty between two instincts usually favours the passive option',
-                'Call, because a bluff instinct outranks a value instinct in most river spots',
+            "q": "Which Conclusion Is Justified?",
+            "s": "A Player Says They Acted On Instinct. The Notes Contain No Details About Prior Practice.",
+            "o": [
+                "The Choice Was Impulsive",
+                "The Answer Was Correct",
+                "The Response Was Trained",
+                "The Basis Is Unverified"
             ],
-            c: 1,
-            e: 'Clear recognition produces one answer. Two competing answers mean the spot has features from two different patterns, and that is precisely the situation where the explicit process earns its keep.',
-            d: 4,
+            "c": 3,
+            "e": "A Label Alone Supplies No Evidence Of Preparation. Ask For The Specific Cues Used.",
+            "d": 2
         },
         {
-            q: 'Why do strong players often distrust their instincts against opponents they have not seen before?',
-            s: 'A professional deliberately plays slowly for the first orbit against strangers.',
-            o: [
-                'Because strangers are more likely to be strong players who can exploit fast decisions',
-                'Because instincts about a specific opponent need observations of that opponent',
-                'Because playing slowly against strangers builds a tight image that pays off later',
-                'Because professionals are naturally cautious people who prefer slow decisions',
+            "q": "What Total Should The Replay Show Before Deductions?",
+            "s": "You Need To Check A Rapid Chip Count. Three Contributions Of Ten And One Of Five Are Listed.",
+            "o": [
+                "35 Chips",
+                "40 Chips",
+                "25 Chips",
+                "30 Chips"
             ],
-            c: 1,
-            e: 'General instincts about spots transfer to any table, but instincts about a person are built from watching that person. Against a stranger the second kind is empty, and a strong player knows the difference between the two.',
-            d: 3,
+            "c": 0,
+            "e": "Three Tens Give Thirty. Add The Five Once.",
+            "d": 2
         },
         {
-            q: 'What is the honest way to talk about a hand won on instinct?',
-            s: 'You made a fast, correct call and a friend asks how you knew.',
-            o: [
-                'Claim a specific read even if you did not have one, because instinct sounds less impressive than analysis',
-                'Say that the spot matched a pattern you have seen many times, and describe the pattern if you can',
-                'Say you just knew, because instinct cannot and should not be explained',
-                'Attribute it to luck, because taking credit for instinct is arrogant',
+            "q": "What Should Happen Now?",
+            "s": "A Free Practice Rule Pauses The Drill After A Second Misclick. You Just Selected The Wrong Button Twice.",
+            "o": [
+                "Pause The Drill",
+                "Speed Up The Clock",
+                "Wait For A Third Error",
+                "Count Both As Intended"
             ],
-            c: 1,
-            e: 'Instinct is not magic and does not need to be dressed as either mysticism or false analysis. Describing the pattern honestly, as far as you can see it, is both accurate and useful, because it turns the instinct back into something teachable.',
-            d: 3,
+            "c": 0,
+            "e": "The Second Misclick Meets The Condition. Review The Control Before Resuming.",
+            "d": 2
         },
         {
-            q: 'How does building snap-decision skill change a player\'s experience of a long session?',
-            s: 'A player who used to be exhausted after four hours now plays eight comfortably.',
-            o: [
-                'It does not; session stamina is unrelated to how decisions are made',
-                'Recognition costs far less energy than deliberate calculation',
-                'The player has simply become fitter, and the change has nothing to do with decision-making',
-                'Fast decisions leave more time for rest between hands, which is where the energy is saved',
+            "q": "Which Two Fields Do You Need?",
+            "s": "You Want To Distinguish Fast Correct Responses From Fast Incorrect Ones.",
+            "o": [
+                "Player Name And Final Payout",
+                "Response Time And Player Name",
+                "Response Time And Verified Grade",
+                "Pot Size And Starting Seat"
             ],
-            c: 1,
-            e: 'Deliberate reasoning is expensive and recognition is cheap. As more of the game moves into recognition, each hand costs less, and the savings accumulate into hours of additional good play.',
-            d: 4,
+            "c": 2,
+            "e": "Speed And Correctness Are Separate Dimensions. Record Both.",
+            "d": 1
         },
         {
-            q: 'What is the mature view of the relationship between instinct and analysis?',
-            s: 'A student asks whether the goal is to play entirely by feel eventually.',
-            o: [
-                'Yes; analysis is a crutch for players whose instincts are not yet developed',
-                'Instinct handles familiar patterns; analysis handles novel spots, and both need upkeep',
-                'Yes, but only in cash games; tournaments usually require full analysis',
-                'No; phase intuition out as analysis speed improves because explicit reasoning is easier to audit',
+            "q": "What Assumption Is Invalid?",
+            "s": "You Rehearsed Calling When Last To Act. Another Player Still Has A Decision Behind You.",
+            "o": [
+                "The Cards Were Dealt",
+                "You Occupy A Seat",
+                "Your Call Closes The Action",
+                "The Bet Has An Amount"
             ],
-            c: 1,
-            e: 'Every player faces both familiar and unfamiliar spots for as long as he plays. Instinct makes the familiar fast and cheap; analysis makes the unfamiliar survivable, and each keeps feeding the other.',
-            d: 4,
+            "c": 2,
+            "e": "The Remaining Player Can Act After You. A Closing-Action Example Does Not Match.",
+            "d": 1
+        },
+        {
+            "q": "What Makes That Revision Evidence-Based?",
+            "s": "You Changed A Rapid Answer After Noticing A Missing Caller In Your Count.",
+            "o": [
+                "A Newly Verified Active Player",
+                "A Wish To Avoid Looking Slow",
+                "A Dislike Of The First Answer",
+                "A Feeling About The Next Card"
+            ],
+            "c": 0,
+            "e": "An Omitted Caller Changes The State. Correcting The Count Gives A Specific Reason To Reconsider.",
+            "d": 1
         },
     ],
 
@@ -4828,395 +4798,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-013': [
         {
-            q: 'What is the fundamental requirement before any physical tell can be used against a specific player?',
-            s: 'A live player wants to act on the classic "shaky hands means strong" heuristic against a stranger.',
-            o: [
-                'The tell must appear in a big pot',
-                'A baseline: knowing how this individual normally behaves',
-                'Confirmation from another player at the table',
-                'The tell must match what a famous tells book says',
+            "q": "Which Comparison Is Missing?",
+            "s": "A New Opponent Looks Away While Betting. You Have Seen Exactly One Hand.",
+            "o": [
+                "The Size Of This Wager",
+                "The Current Seating Order",
+                "Their Usual Gaze While Betting",
+                "The Visible Board Cards"
             ],
-            c: 1,
-            e: 'Generic tell lore fails because behaviors mean different things across individuals; a stranger\'s shaking could be caffeine, nerves about stakes, or a medical condition. Reads become reliable only as deviations from an established personal baseline observed across many hands.',
-            d: 2,
+            "c": 2,
+            "e": "One Observation Does Not Establish A Personal Baseline. Compare Similar Situations Over Time.",
+            "d": 1
         },
         {
-            q: 'You made a huge fold based on a "read" and were wrong. Reviewing honestly, the read was one hand of weak evidence. What bias inflated it?',
-            s: 'Villain had once shown a bluff with a similar bet speed, and from that single event you built a confident story.',
-            o: [
-                'Loss aversion',
-                'Tiny-sample overgeneralization',
-                'The sunk cost fallacy',
-                'Anchoring on the pot size',
+            "q": "What Does Tapping Distinguish Here?",
+            "s": "A Player Taps A Finger During Every Observed Hand, Both Strong And Weak.",
+            "o": [
+                "Only Strong Hands",
+                "Neither Strength Group",
+                "Only Winning Hands",
+                "Only Weak Hands"
             ],
-            c: 1,
-            e: 'Single vivid events feel like patterns because memory weights them heavily, and confirmation bias then recruits ambiguous evidence to support the new rule. Real reads require repetition; the discipline is asking "how many times have I actually seen this, and did it reach showdown?"',
-            d: 3,
+            "c": 1,
+            "e": "Both Groups Contain The Behavior Throughout. Its Presence Does Not Separate Them.",
+            "d": 2
         },
         {
-            q: 'Why is actively hunting for tells in every hand often counterproductive for intermediate players?',
-            s: 'A student stares intensely at opponents all session and his own play deteriorates.',
-            o: [
-                'Staring is against the rules in most rooms',
-                'Tell-hunting manufactures false signals and drains attention',
-                'Tells do not exist at any level of play',
-                'It is counterproductive only against professionals',
+            "q": "How Much Longer Was This Response?",
+            "s": "You Notice A Player Usually Takes Four Seconds And Now Takes Twelve.",
+            "o": [
+                "Eight Seconds",
+                "Four Seconds",
+                "Sixteen Seconds",
+                "Twelve Seconds"
             ],
-            c: 1,
-            e: 'Human perception finds patterns in randomness on demand, so an aggressive tell hunt reliably "discovers" meaningless signals. For most players, solid range-based strategy funds the win rate, and behavioral reads should be occasional cheap bonuses, not the main course.',
-            d: 3,
+            "c": 0,
+            "e": "Twelve Minus Four Gives Eight. The Difference Does Not Establish A Motive.",
+            "d": 1
         },
         {
-            q: 'A talkative opponent suddenly goes silent and rigid, then bets big. Which interpretation discipline is correct?',
-            s: 'You have three hours of baseline on this chatty recreational player.',
-            o: [
-                'Weight sudden silence toward a bluff because tension often suppresses speech',
-                'A real deviation from an established baseline is worth weighting',
-                'Ignore it; behavior rarely carries information',
-                'Weight sudden silence toward strength because value bettors avoid giving information',
+            "q": "What Could Explain The Speed Without A Fresh Decision?",
+            "s": "A Quick Check Occurs While The Automatic Check Feature Is Active.",
+            "o": [
+                "A Planned River Bluff",
+                "An Unusually Strong Hand",
+                "The Enabled Preselection",
+                "A Weak Starting Range"
             ],
-            c: 1,
-            e: 'This is the good case for tells: a clear deviation from hours of personal baseline. Even then, behavioral evidence is probabilistic and belongs inside the strategic calculation as a range-shifter, not as an oracle that overrides pot odds and line logic.',
-            d: 4,
+            "c": 2,
+            "e": "Preselection Can Execute Immediately. Separate Automatic Actions From Manual Timing.",
+            "d": 2
         },
         {
-            q: 'What is a "false tell," and what is the correct defense against it?',
-            s: 'A tricky regular has noticed you watching him and begins acting weak with monsters.',
-            o: [
-                'False tells are a myth; behavior cannot be faked',
-                'A staged signal; discount it and trust hard-to-fake betting patterns',
-                'Mirror the performance on a later hand so the opponent cannot tell whether the signal worked',
-                'Reverse a read whenever staging is suspected, because the intended message indicates the opposite hand class',
+            "q": "What Fact Is Directly Available?",
+            "s": "A Rival Loudly Claims Weakness But Keeps Their Cards Hidden.",
+            "o": [
+                "The Statement Was Deceptive",
+                "The Hand Was Strong",
+                "The Statement Was Made",
+                "The Hand Was Weak"
             ],
-            c: 1,
-            e: 'Observant opponents will feed staged signals to anyone who visibly reacts to behavior, and staged signals are typically loud and theatrical. The reliable channel remains what is hard to fake: bet sizing patterns, timing under pressure, and lines that must survive showdown.',
-            d: 3,
+            "c": 2,
+            "e": "You Heard The Claim. Without A Reveal Its Accuracy Is Unknown.",
+            "d": 2
         },
         {
-            q: 'After correctly ignoring a weak read and losing the pot anyway, a player concludes "I should have trusted my instinct." What error is this?',
-            s: 'His process said the evidence was insufficient; the fold turned out wrong this one time.',
-            o: [
-                'No error; results validate instincts',
-                'Outcome bias rewriting history',
-                'The gambler\'s fallacy',
-                'Correct updating from new information',
+            "q": "What Is The Main Mismatch?",
+            "s": "You Study Pauses Before River Calls. Your Baseline Consists Of Preflop Folds.",
+            "o": [
+                "Both Samples Use Chips",
+                "Different Actions And Streets",
+                "The Same Player Is Tracked",
+                "The Records Contain Times"
             ],
-            c: 1,
-            e: 'Judging the discipline by this single outcome would train him to act on flimsy reads, a policy that loses over any real sample. The review question is never "would it have won" but "was the evidence sufficient at decision time," and here it was not.',
-            d: 4,
+            "c": 1,
+            "e": "Timing Can Vary With The Task. Compare River Calls With Similar River Calls.",
+            "d": 1
         },
         {
-            q: 'Which information source should carry the MOST weight in a typical read on a live opponent?',
-            s: 'You must rank evidence quality: a facial expression this hand, his bet-sizing pattern across 40 showdowns, and a tells chapter you once studied.',
-            o: [
-                'The facial expression, because it is happening right now',
-                'The sizing pattern across 40 showdowns',
-                'The tells chapter, because it is professionally written',
-                'All three equally, averaged together',
+            "q": "Where Is Smiling More Frequent In The Sample?",
+            "s": "A Player Smiles Eight Times In Ten Small Pots And Twice In Ten Large Pots.",
+            "o": [
+                "Large Pots",
+                "Small Pots",
+                "Neither Group",
+                "Equal Shares"
             ],
-            c: 1,
-            e: 'Betting patterns verified by showdowns are large-sample, involuntary, and directly about how this player constructs ranges. Momentary expressions are single noisy data points and book heuristics are population averages; both are weak next to forty verified observations.',
-            d: 2,
+            "c": 1,
+            "e": "Eight Of Ten Exceeds Two Of Ten. The Sample Concerns Pot Size Rather Than Hand Strength.",
+            "d": 2
         },
         {
-            q: 'You have no reads at a table of strangers. What should your strategy lean on, and what should you resist?',
-            s: 'First orbit at a new casino, and you feel pressure to "figure everyone out" immediately.',
-            o: [
-                'Lean on invented reads from appearance and age; resist boring default play',
-                'Use baseline strategy and population data; resist stereotypes and one-hand reads',
-                'Refuse to play any significant pot until reads exist',
-                'Copy the table\'s loosest player until information arrives',
+            "q": "What Would Supply Behavioral Evidence?",
+            "s": "You Assumed A Player Was Loose From Their Appearance. You Have No Hands Logged.",
+            "o": [
+                "A Second Impression Of Their Clothing",
+                "An Estimate Of Their Age",
+                "Their Actions In Comparable Hands",
+                "The Color Of Their Card Protector"
             ],
-            c: 1,
-            e: 'Stereotype-based instant reads are mostly prejudice dressed as insight, and acting on them creates unforced errors. Sound default strategy needs no reads to be profitable; genuine individual information accumulates naturally through observed hands and showdowns.',
-            d: 2,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the minimum evidence needed before treating a behaviour as a tell?',
-            s: 'You saw an opponent scratch his nose once before a bluff.',
-            o: [
-                'One clear instance is enough, because tells are rare and each one is valuable',
-                'Repeated instances linked to the same hand strength, and absent otherwise',
-                'The behaviour must be confirmed by another player at the table before it can be used',
-                'Two instances are enough if both involved large pots',
-            ],
-            c: 1,
-            e: 'A single instance is a coincidence until proven otherwise. A behaviour becomes a tell when it repeats with the same meaning and does not appear when the meaning is absent, and building that record takes patience.',
-            d: 1,
+            "c": 2,
+            "e": "Actions Provide Direct Observations Of Play. Appearance Does Not Supply A Betting Sample.",
+            "d": 1
         },
         {
-            q: 'Why do many players see tells that are not there?',
-            s: 'A student is certain he can read every opponent but his results say otherwise.',
-            o: [
-                'Because most opponents deliberately give false tells to confuse observant players',
-                'Because the mind finds patterns in noise and remembers hits while forgetting misses',
-                'Because tell meanings shift too much between hands to support reliable tracking',
-                'Because reading tells is a talent, and players without it cannot tell the difference',
+            "q": "Which Action Has The Higher Speaking Rate?",
+            "s": "A Rival Speaks During Five Of Ten Bets And Five Of Twenty Checks.",
+            "o": [
+                "Bets At Half",
+                "Equal At One Quarter",
+                "Checks At Half",
+                "Equal At Half"
             ],
-            c: 1,
-            e: 'Pattern detection is automatic and does not wait for enough evidence. Combined with a memory that keeps the confirmations and discards the failures, this produces a strong feeling of insight from what is actually noise.',
-            d: 2,
+            "c": 0,
+            "e": "Five Divided By Ten Exceeds Five Divided By Twenty. Counts Alone Hide The Difference.",
+            "d": 2
         },
         {
-            q: 'Which information source should be weighted most heavily in a read on a live opponent?',
-            s: 'You are trying to decide whether to trust a physical tell or the opponent\'s betting pattern.',
-            o: [
-                'The physical tell, because bodies are harder to control than bets',
-                'The betting pattern, because it is repeated, observable, and connected to the hand',
-                'Whichever is more recent, because the most recent information is usually the most relevant',
-                'The physical tell, because betting patterns can be deliberately balanced by good players',
+            "q": "Which Shared Factor Complicates A Posture Read?",
+            "s": "The Same Loud Room Makes Everyone Lean Closer To Hear The Dealer.",
+            "o": [
+                "A Single Player's Range",
+                "The Value Of One Draw",
+                "A Hidden Hole Card",
+                "Background Noise"
             ],
-            c: 1,
-            e: 'Betting is a large, repeated sample that every player produces on every hand. Physical tells are rare, ambiguous, and easy to misread, so a bet pattern with a clear history should outweigh a twitch almost every time.',
-            d: 1,
+            "c": 3,
+            "e": "The Posture Occurs Across The Room. Account For The Hearing Conditions.",
+            "d": 2
         },
         {
-            q: 'What is the correct response when a strong read and a strong betting pattern conflict?',
-            s: 'An opponent\'s line screams value, but his hands are trembling and he looks away.',
-            o: [
-                'Trust the trembling, because physical reactions cannot be faked',
-                'Trust the line unless the physical read has a track record with this opponent',
-                'Split the difference and call half the time',
-                'Trust whichever read arrived first, because first impressions are the most accurate',
+            "q": "What Happened Immediately Before The Change?",
+            "s": "A Player Stops Shuffling Chips When The Dealer Asks For A Count.",
+            "o": [
+                "A Verified Weak Reveal",
+                "A Request For A Count",
+                "A Confirmed Bluff",
+                "A Disclosed Strong Hand"
             ],
-            c: 1,
-            e: 'Trembling means arousal, and arousal accompanies big bluffs and big value hands alike. Without a documented history of what this player\'s trembling means, the betting line is the far more reliable witness.',
-            d: 3,
+            "c": 1,
+            "e": "The Request Is In The Observed Sequence. Card Strength Is Unknown.",
+            "d": 2
         },
         {
-            q: 'How should you treat generic tell advice from books and videos?',
-            s: 'A popular source says that players who stare at you are usually weak.',
-            o: [
-                'Apply it to every opponent, because published tells are based on large samples',
-                'Treat it as a hypothesis to test on each specific opponent, not as a universal rule',
-                'Invert published tells against regulars because they are likely to stage the expected signal',
-                'Apply it only against players who look like they have not read the same book',
+            "q": "Which Description Avoids Guessing Its Cause?",
+            "s": "A Video Shows A Hand Shaking During A Bet. You Have No Comparison Footage.",
+            "o": [
+                "The Hand Shook During The Bet",
+                "The Player Feared A Call",
+                "The Bettor Was Excited By A Set",
+                "The Player Wanted A Raise"
             ],
-            c: 1,
-            e: 'Population tendencies may exist, but any individual can be the exception, and acting on a generic rule against a specific person is a guess. The advice tells you what to watch for; the opponent tells you whether it applies.',
-            d: 2,
+            "c": 0,
+            "e": "Motion Is Visible. The Emotional Explanations Are Unverified.",
+            "d": 2
         },
         {
-            q: 'What is the hidden cost of hunting for tells during every hand?',
-            s: 'A player watches faces so intently that he often misses the bet sizes.',
-            o: [
-                'There is no cost, because more observation usually produces more information',
-                'Attention spent on faces is not spent on the betting that decides hands',
-                'The cost is social, because opponents dislike being stared at',
-                'The cost is fatigue, because watching faces is more tiring than watching chips over a long session',
+            "q": "Which Sample Best Matches The Read?",
+            "s": "Your Read Concerns A Particular Player's River Overbets.",
+            "o": [
+                "Everyone's Small Flop Bets",
+                "Another Player's River Calls",
+                "That Player's Preflop Folds",
+                "That Player's Other River Overbets"
             ],
-            c: 1,
-            e: 'Attention is limited, and the most valuable information at the table is in the action, not the expressions. A player fixated on tells often builds a worse read than one who simply tracked what everyone did with their chips.',
-            d: 2,
+            "c": 3,
+            "e": "Match The Person, Action And Street. A Different Sample Changes The Question.",
+            "d": 1
         },
         {
-            q: 'What is a reverse tell, and how should it change your approach?',
-            s: 'An experienced opponent acts weak with strong hands and strong with weak ones.',
-            o: [
-                'A reverse tell is a myth, and all physical behaviour should be read at face value',
-                'Deliberate acting, so physical reads need a per-opponent history',
-                'Invert the observed signal whenever the opponent appears experienced enough to stage it',
-                'A reverse tell applies only to professionals, so it can safely be ignored at low and medium stakes',
+            "q": "What Is The Difference In Eye-Contact Rates?",
+            "s": "A Player Holds Eye Contact On All Ten Known Value Bets And All Ten Known Bluffs.",
+            "o": [
+                "Zero Percentage Points",
+                "Ten Percentage Points",
+                "One Hundred Percentage Points",
+                "Fifty Percentage Points"
             ],
-            c: 1,
-            e: 'Some players perform, and a performance read at face value is a trap. The lesson is not to read everyone backwards, which is just another rule, but to require evidence of what a behaviour means for this player before betting on it.',
-            d: 3,
+            "c": 0,
+            "e": "Both Groups Show Eye Contact At One Hundred Percent. Subtraction Gives Zero.",
+            "d": 2
         },
         {
-            q: 'How should the size of the pot influence how much you rely on a tell?',
-            s: 'You have a moderately reliable tell on an opponent and face a decision for your whole stack.',
-            o: [
-                'Rely on it more, because big pots are where tells matter most',
-                'Require stronger evidence as the cost of being wrong increases',
-                'Rely on it the same amount regardless of pot size, because the tell\'s reliability does not change',
-                'Discard physical reads in large pots because pressure makes each reaction deliberate',
+            "q": "How Many Separate Bluff Events Occurred?",
+            "s": "You Count The Same Televised Bluff Three Times Because It Appears In Three Highlight Reels.",
+            "o": [
+                "Two Events",
+                "Four Events",
+                "One Event",
+                "Three Events"
             ],
-            c: 1,
-            e: 'The reliability of the tell is fixed, but the price of an error is not. A tell that justifies a small bet may not justify a stack, and matching the strength of the evidence to the size of the risk is what keeps tells from becoming expensive.',
-            d: 3,
+            "c": 2,
+            "e": "The Clips Replay One Hand. Count That Event Once.",
+            "d": 2
         },
         {
-            q: 'What is the danger of confirmation bias in tracking an opponent\'s tells?',
-            s: 'You believe an opponent\'s sigh means strength and have started noticing every sigh.',
-            o: [
-                'There is no danger, because noticing more instances makes the read more reliable',
-                'You will count the sighs that fit and explain away the rest',
-                'The danger is that the opponent will notice you watching and stop sighing',
-                'The danger is that you will start sighing yourself and give off the same tell to observant opponents',
+            "q": "Which Variable Deserves A Separate Note?",
+            "s": "An Opponent's Timing Changes After A Verified Connection Slowdown.",
+            "o": [
+                "Predicted Hand Strength",
+                "Connection Conditions",
+                "Estimated Willingness To Bluff",
+                "Assumed Confidence Level"
             ],
-            c: 1,
-            e: 'A theory held in advance filters the evidence, keeping confirmations and discarding contradictions. The record that results looks like proof and is actually the theory reflected back, which is why tells should be tracked before a meaning is assigned.',
-            d: 3,
+            "c": 1,
+            "e": "Network Delay Can Affect Observed Timing. Log It Before Interpreting The Change.",
+            "d": 2
         },
         {
-            q: 'How should you handle an opponent who talks constantly during hands?',
-            s: 'A player narrates his thoughts, asks you questions, and comments on every card.',
-            o: [
-                'Analyse every word, because a talkative player leaks more information than a quiet one',
-                'Treat the talk as noise and lean on his betting unless the talk has a documented pattern',
-                'Use his speech volume as the primary signal until a betting pattern appears',
-                'Talk back to him, because conversation reveals more than silence',
+            "q": "How Many Of Those Bets Lack A Known Holding?",
+            "s": "Your Notebook Lists Five Sighs Followed By Bets, With Cards Shown Twice.",
+            "o": [
+                "Five Bets",
+                "Two Bets",
+                "Seven Bets",
+                "Three Bets"
             ],
-            c: 1,
-            e: 'Speech is easy to control and easy to use as a weapon, so most table talk is either meaningless or deliberate. The betting is still the reliable signal, and talk deserves weight only once it has shown a consistent meaning.',
-            d: 2,
+            "c": 3,
+            "e": "Subtract The Two Reveals From Five. Three Holdings Remain Unknown.",
+            "d": 1
         },
         {
-            q: 'What should you conclude when a tell that worked five times fails once?',
-            s: 'An opponent\'s quick call has meant a draw five times, and this time he shows a set.',
-            o: [
-                'The tell is broken and should be discarded immediately',
-                'One miss in six fits a real but imperfect tell; lower the estimate slightly',
-                'The opponent has noticed you watching and is now deliberately reversing the tell to trap you',
-                'Discard the tell because one failure shows that the earlier sample was overfit',
+            "q": "Which Baseline Is Appropriate For Interpreting Silence During A Hand?",
+            "s": "A Player Talks Frequently On Breaks But Stays Quiet In Hands.",
+            "o": [
+                "Their Usual In-Hand Speech",
+                "The Dealer's Speaking Rate",
+                "Their Break Conversation",
+                "Your Own Conversation Habits"
             ],
-            c: 1,
-            e: 'No tell is perfect, and a five-to-one record is still strong evidence. The correct update is a small downgrade in confidence, not abandonment or a conspiracy theory; the record continues and the estimate keeps moving with it.',
-            d: 3,
+            "c": 0,
+            "e": "The Current Situation Is An Active Hand. Break Behavior Belongs To A Different Setting.",
+            "d": 2
         },
         {
-            q: 'Why is a player\'s baseline behaviour essential before any tell can be read?',
-            s: 'You notice an opponent is fidgeting and want to know whether it means anything.',
-            o: [
-                'It is not essential, because fidgeting means nervousness in everyone',
-                'Without his normal behaviour you cannot tell whether the fidgeting is a change',
-                'Baselines matter only for professionals, who control their behaviour deliberately',
-                'A baseline can be established from a single hand if you watch carefully enough',
+            "q": "What Else Varies With Strength?",
+            "s": "You Are Comparing A Gesture With And Without A Strong Hand. Every Strong Hand Comes From One Player And Every Weak Hand From Another.",
+            "o": [
+                "The Number Of Suits",
+                "Player Identity",
+                "The Game Name",
+                "The Deck Size"
             ],
-            c: 1,
-            e: 'A tell is a deviation, and a deviation needs something to deviate from. A player who always fidgets is telling you nothing by fidgeting now; the same behaviour in a normally still player might be worth attention.',
-            d: 2,
+            "c": 1,
+            "e": "Different People Can Have Different Habits. The Design Cannot Separate Those Habits From Strength.",
+            "d": 2
         },
         {
-            q: 'How should online players think about tells?',
-            s: 'A live specialist moves online and misses being able to see opponents.',
-            o: [
-                'Online reads are too noisy to justify deviations, so stay near baseline strategy',
-                'Timing and sizing patterns are the online equivalent, and often more reliable',
-                'Online tells are the same as live tells and can be read through the avatar',
-                'Online players should use chat to provoke reactions, since that is the only source of reads',
+            "q": "Which Item Can You Log Without A Strength Inference?",
+            "s": "A Familiar Opponent Uses A Card Protector For The First Time Today.",
+            "o": [
+                "They Expect A Difficult Game",
+                "Their Betting Range Narrowed",
+                "Their Strong Hands Are Marked",
+                "A New Card Protector Appeared"
             ],
-            c: 1,
-            e: 'Online strips away faces and leaves behaviour that is easier to measure: how long a player takes, what sizes he chooses, and how those vary. Those patterns are recorded automatically and are less ambiguous than a facial expression.',
-            d: 2,
+            "c": 3,
+            "e": "The Object Is Visible. Its Appearance Does Not Establish A Change In Strategy.",
+            "d": 2
         },
         {
-            q: 'What is the value of writing down a suspected tell rather than just remembering it?',
-            s: 'You think you have spotted something about an opponent\'s chip handling.',
-            o: [
-                'None, because a real tell is memorable enough without notes',
-                'A dated record can be checked honestly; memory edits itself',
-                'Writing alerts the opponent that he is being watched',
-                'Notes are only useful online, where they can be attached to the player and reviewed later',
+            "q": "How Many Belong In A Manual-Only Comparison?",
+            "s": "Your Baseline Contains Nine Manual Checks. A Tenth Check Was Automatic.",
+            "o": [
+                "Nine Checks",
+                "Ten Checks",
+                "Eight Checks",
+                "One Check"
             ],
-            c: 1,
-            e: 'Memory keeps the hits and loses the misses, which is exactly how false tells survive. A dated written record can be reviewed as evidence, and a suspected tell either earns its place in that record or fails to.',
-            d: 2,
+            "c": 0,
+            "e": "The Automated Action Falls Outside The Specified Group. Keep Nine Manual Records.",
+            "d": 1
         },
         {
-            q: 'What is the correct interpretation when you make a great call based on a tell and lose anyway?',
-            s: 'You correctly read that the opponent was weak, called, and he still had a better weak hand than yours.',
-            o: [
-                'The tell was wrong, because a correct read would have won the pot',
-                'The read about his strength was correct; beating his hand is a separate question',
-                'Tells are worthless, because even correct ones lose money',
-                'The opponent was giving a reverse tell, which is why the read appeared correct but lost',
+            "q": "What Can You Verify From The Reveal?",
+            "s": "A Player Says They Are Bluffing And Shows A Made Hand That Wins.",
+            "o": [
+                "Why The Opponent Called",
+                "The Actual Cards At Showdown",
+                "Their Intent When Speaking",
+                "The Purpose Of The Bet"
             ],
-            c: 1,
-            e: 'A read says something about his range, not about the exact rank of his hand. The read that he was weak was right; the call still needed your hand to beat his weak hands, and that is an equity question the tell was never asked to answer.',
-            d: 3,
+            "c": 1,
+            "e": "Cards Identify The Holding. A Win Does Not Establish The Bettor's Private Intention.",
+            "d": 2
         },
         {
-            q: 'How should you respond to your own strong "gut feeling" about an opponent you have played only a few hands against?',
-            s: 'After three hands you are convinced a stranger is a maniac.',
-            o: [
-                'Trust it fully, because first impressions in poker are usually accurate',
-                'Hold it as a hypothesis; three hands is a tiny sample',
-                'Wait for one showdown, then lock the first impression in if the revealed hand fits it',
-                'Act on it immediately, because maniacs must be confronted early before they build a big stack',
+            "q": "What Comparison Would Help Test That Claim?",
+            "s": "You Suspect A Delay Predicts Strength. All You Saved Were Delayed Actions.",
+            "o": [
+                "A List Of Each Table's Stakes",
+                "The Largest Payout In The Room",
+                "More Copies Of The Delayed Hands",
+                "Matched Actions Without The Delay"
             ],
-            c: 1,
-            e: 'Three hands can produce any impression. A hypothesis held loosely lets you keep observing and adjust; a conclusion reached that early tends to filter everything that follows through the first impression.',
-            d: 3,
+            "c": 3,
+            "e": "The Proposed Cue Needs A Comparison Group. Include Known Holdings With And Without The Delay.",
+            "d": 2
         },
         {
-            q: 'What is the most common way a false read costs money?',
-            s: 'A review finds several large losses in hands where you "had a read."',
-            o: [
-                'By making you fold winning hands, because false reads are usually reads of strength',
-                'By justifying a call or a bluff that the line and the odds did not support',
-                'By causing you to play too slowly, which allows opponents to read you',
-                'By making opponents aware that you are watching them',
+            "q": "Which Proposed Tell Cannot Be Measured From That File?",
+            "s": "A Hand History Lists Bet Sizes But Contains No Timestamps.",
+            "o": [
+                "Bet Size In Chips",
+                "Wager Amount",
+                "Response Speed",
+                "Changes In Bet Size"
             ],
-            c: 1,
-            e: 'A read feels like private information, and private information seems to override the public information in the pot odds and the line. When the read is false, it has simply talked you out of a correct decision the ordinary evidence was pointing to.',
-            d: 3,
+            "c": 2,
+            "e": "Elapsed Time Needs Timing Data. Amounts Alone Do Not Supply It.",
+            "d": 1
         },
         {
-            q: 'Why is it useful to sometimes deliberately play a session without looking for tells at all?',
-            s: 'A coach assigns a session in which you may only use betting information.',
-            o: [
-                'It is not useful, because ignoring available information is usually a mistake',
-                'It shows how much of your game rests on reliable information',
-                'It is useful only for online players, who cannot see tells anyway',
-                'It trains you to bluff better, because opponents cannot read a player who is not reading them',
+            "q": "Which Label Fits The Rule?",
+            "s": "Your Study Rule Labels An Observation Unusual Only Above Ten Seconds. A Decision Takes Exactly Ten.",
+            "o": [
+                "Below The Cutoff By One",
+                "Twice The Cutoff",
+                "Above The Cutoff By One",
+                "At The Cutoff, Not Above"
             ],
-            c: 1,
-            e: 'Many players are surprised that their results do not drop, or improve, without tells. The exercise measures how much the tells were really contributing, and it rebuilds the habit of trusting the betting first.',
-            d: 3,
+            "c": 3,
+            "e": "The Rule Uses Strict Inequality. Equality Does Not Qualify.",
+            "d": 2
         },
         {
-            q: 'How should a reliable tell be used once you have one?',
-            s: 'You have a documented tell on a regular that has held for many sessions.',
-            o: [
-                'Use it in every hand against him, because a proven tell should be exploited to the maximum',
-                'Use it selectively where it changes a decision, and keep tracking it in case he adjusts',
-                'Tell him about it, because a fair player should not exploit an unconscious behaviour',
-                'Sell the information to other regulars, since it is more valuable shared',
+            "q": "Why Is The Clip Unreliable For Response Timing?",
+            "s": "A Stream Editor Removes Long Pauses For Pace.",
+            "o": [
+                "Elapsed Time Was Edited",
+                "The Board Is Visible",
+                "The Players Are Named",
+                "The Hand Reached Showdown"
             ],
-            c: 1,
-            e: 'A tell is a fragile asset: over-use makes it visible and players adjust. Deploying it where it swings a close decision, and continuing to verify it, keeps it alive and keeps you from betting on a tell that quietly stopped working.',
-            d: 3,
+            "c": 0,
+            "e": "Removed Pauses Shorten The Footage. Use An Uncut Record For Timing.",
+            "d": 2
         },
         {
-            q: 'What is the relationship between tell reading and range analysis?',
-            s: 'A student asks whether a good tell means he can skip thinking about the opponent\'s range.',
-            o: [
-                'Yes; a reliable tell tells you the hand, which makes range analysis unnecessary',
-                'A tell shifts hand weights within the range that still drives the decision',
-                'Yes, but only against weak players whose ranges are too wide to analyse',
-                'No; tells and ranges are unrelated and should be considered separately',
+            "q": "Which Field Should Separate Their Records?",
+            "s": "Your Notes Include Actions From Two Different Players Using Similar Screen Names.",
+            "o": [
+                "The Common Table Limit",
+                "Their Shared Initials",
+                "Their Favorite Bet Size",
+                "A Verified Player ID"
             ],
-            c: 1,
-            e: 'Even a strong tell narrows a range rather than naming a hand. The decision is still made against the remaining possibilities and the odds, and a player who skips that step because he "has a read" is betting on far less than he thinks.',
-            d: 4,
+            "c": 3,
+            "e": "Similar Labels Can Merge Distinct People. Use A Reliable Identity Field.",
+            "d": 2
         },
         {
-            q: 'Why do experienced players describe most of their reads as "boring"?',
-            s: 'A professional says his best reads are things like "he bets small with medium hands."',
-            o: [
-                'Because experienced players lose the ability to see dramatic tells',
-                'Because reliable reads are betting tendencies observed over time',
-                'Because they are hiding their real reads, which are dramatic and valuable',
-                'Because boring reads are the only kind that tournament rules and etiquette allow players to discuss',
+            "q": "What Does The Glance Predict Uniquely In This Sample?",
+            "s": "You See A Player Glance At Chips After Each Flop Regardless Of What They Do Next.",
+            "o": [
+                "A Fold To The Next Wager",
+                "A Bet On The Next Street",
+                "Nothing About The Next Action",
+                "A Check On The Current Street"
             ],
-            c: 1,
-            e: 'The reads that make money are patterns in how people bet, size, and time their actions, accumulated over many hands. They are unglamorous because they are systematic, and systematic is what makes them worth acting on.',
-            d: 3,
+            "c": 2,
+            "e": "Several Actions Follow The Same Glance. The Observation Does Not Isolate One Response.",
+            "d": 2
         },
         {
-            q: 'What is the mature end state of tell awareness?',
-            s: 'A coach describes how a strong player relates to physical information.',
-            o: [
-                'Ignoring all physical behaviour, because it is rarely reliable',
-                'Noticing behaviour, weighting it lightly, and letting betting decide',
-                'Building precise player labels from a small number of visible behaviours',
-                'Using tells only when losing, since that is when extra information is needed most to recover',
+            "q": "How Does This Time Compare With The Observed Range?",
+            "s": "A Caller Takes Nine Seconds. Their Previous Comparable Calls Took Eight, Nine And Ten.",
+            "o": [
+                "Outside Both Endpoints",
+                "Above The Prior Maximum",
+                "Below The Prior Minimum",
+                "Inside The Prior Range"
             ],
-            c: 1,
-            e: 'Physical behaviour is neither useless nor decisive. The mature player sees it, records it, weights it lightly until it earns more, and never lets it overrule the betting and the odds, which remain the foundation of every read.',
-            d: 4,
+            "c": 3,
+            "e": "Nine Falls Between Eight And Ten. This Timing Is Not New For The Sample.",
+            "d": 1
+        },
+        {
+            "q": "When Should You Timestamp The Prediction?",
+            "s": "You Want To Record A Tell Before Learning The Result To Avoid Rewriting Your Prediction.",
+            "o": [
+                "After Reading The Commentary",
+                "Before The Cards Are Shown",
+                "After The Winner Is Announced",
+                "After Watching The Replay"
+            ],
+            "c": 1,
+            "e": "An Advance Record Protects The Original Prediction. Later Information Could Influence A Reconstruction.",
+            "d": 2
         },
     ],
 
@@ -6017,397 +5986,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-016': [
         {
-            q: 'What is the most accurate one-sentence description of variance in poker?',
-            s: 'A new serious player asks a coach to define the concept precisely.',
-            o: [
-                'Variance is bad luck that targets good players',
-                'The unavoidable short-run gap between EV and results',
-                'Variance is a flaw in shuffling algorithms',
-                'Variance is another word for losing streaks',
+            "q": "What Is The Chance Of Heads Next?",
+            "s": "A Fair Practice Coin Lands Tails Five Times. Tosses Are Independent.",
+            "o": [
+                "Ninety Percent",
+                "Five Percent",
+                "Sixty Percent",
+                "Fifty Percent"
             ],
-            c: 1,
-            e: 'Variance is symmetric and structural: it produces heaters exactly as readily as downswings and applies to everyone dealt cards. Internalizing that it shrinks only relative to sample size, tens of thousands of hands, resets expectations about what any single week can prove.',
-            d: 1,
+            "c": 3,
+            "e": "Independence Leaves The Next Toss Unchanged. A Fair Coin Gives Each Side Half.",
+            "d": 2
         },
         {
-            q: 'Why do winning players NEED variance rather than merely tolerate it?',
-            s: 'A frustrated student says he wishes poker had no luck at all.',
-            o: [
-                'They do not; luck-free poker would pay professionals more',
-                'Variance is why weaker players win often enough to keep playing and paying',
-                'Variance keeps rake low',
-                'Variance only benefits recreational players',
+            "q": "Which Conclusion Is Supported By The Outcomes Alone?",
+            "s": "You Lose Three Simulated Favorites In A Row, Each With A Positive Chance Of Losing.",
+            "o": [
+                "A Win Is Now Owed",
+                "The Model Is Disproved",
+                "Three Losses Occurred",
+                "All Three Decisions Were Errors"
             ],
-            c: 1,
-            e: 'In a pure-skill game the weaker side loses every time and rationally quits, as no ecosystem of profitable opponents can exist. The suckouts that hurt are the same mechanism that keeps the fish hopeful and funded; a professional\'s income is paid out of variance\'s existence.',
-            d: 2,
+            "c": 2,
+            "e": "An Unfavorable Run Is Possible. Outcomes Alone Do Not Establish Decision Quality.",
+            "d": 2
         },
         {
-            q: 'A player runs 8 buy-ins below all-in EV this month. Which conclusion is statistically and mentally sound?',
-            s: 'His tracker shows solid decisions, positive expected value, and brutal all-in luck.',
-            o: [
-                'His game has secretly deteriorated in ways trackers cannot see',
-                'The month is within normal variance for his volume',
-                'He should switch sites or venues to change his luck',
-                'He should tighten up drastically until results recover',
+            "q": "What Is The Chance Both Fail?",
+            "s": "Two Independent Trials Each Have A One-Half Chance Of Failure.",
+            "o": [
+                "One Quarter",
+                "One Eighth",
+                "One Half",
+                "Three Quarters"
             ],
-            c: 1,
-            e: 'All-in EV deficits of this scale occur routinely in any honest sample of a grinder\'s career. Strategy changes should be driven by decision-quality evidence, not by which side of expectation the coin landed; chasing results with strategy changes converts variance into real losses.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Discouraged', triggerType: 'Running Below EV' },
+            "c": 0,
+            "e": "Multiply One Half By One Half. Independence Makes This Product Valid.",
+            "d": 2
         },
         {
-            q: 'What does the gambler\'s fallacy predict a player will wrongly believe after losing six flips in a row?',
-            s: 'He has lost six consecutive all-in coinflips this week.',
-            o: [
-                'That flips are 50/50 events with no memory',
-                'That he is due because the deck owes a correction',
-                'That sample size determines confidence',
-                'That his flip results are within normal variance',
+            "q": "Which Record Shows More Spread?",
+            "s": "Two Simulated Players Average Zero Over Two Hands. One Scores Plus Ten Then Minus Ten, The Other Zero Twice.",
+            "o": [
+                "The Plus And Minus Ten Record",
+                "Neither Has Measurable Outcomes",
+                "Both Have Identical Spread",
+                "The Two Zero Results"
             ],
-            c: 1,
-            e: 'The gambler\'s fallacy is the intuition that independent events self-correct in the short run; in reality the next flip is 50/50 regardless of history. The danger is behavioral: feeling "due" licenses taking worse spots on the expectation that fate now owes payment.',
-            d: 2,
+            "c": 0,
+            "e": "The First Set Spans Twenty Points. The Second Has No Variation.",
+            "d": 2
         },
         {
-            q: 'How does properly understanding variance change the emotional meaning of a downswing?',
-            s: 'Two equally skilled players are in identical 20 buy-in downswings; one is calm, one is in crisis.',
-            o: [
-                'It does not; downswings feel identical to everyone',
-                'Pre-accepted weather, not evidence about self-worth',
-                'The calm player simply cares less about poker',
-                'Understanding variance removes all pain from losing',
+            "q": "What Is The Expected Count Over Ten Trials?",
+            "s": "A Drill Gives An Event Probability Of Twenty Percent Per Trial.",
+            "o": [
+                "One Event",
+                "Five Events",
+                "Two Events",
+                "Ten Events"
             ],
-            c: 1,
-            e: 'Expectation management is emotional management: an event you have genuinely accepted as inevitable arrives as a known cost, not a betrayal. The crisis player implicitly believed skill should exempt him, so the same math that the calm player budgeted for strikes him as injustice.',
-            d: 3,
+            "c": 2,
+            "e": "Ten Times One Fifth Is Two. The Actual Count Need Not Equal The Expectation.",
+            "d": 2
         },
         {
-            q: 'What sample size mindset should govern conclusions about your own win rate?',
-            s: 'A player wants to declare himself a 10bb/100 winner after 5,000 good hands.',
-            o: [
-                '5,000 hands is plenty; results are results',
-                'Hold conclusions loosely for tens of thousands of hands',
-                'Treat every practical sample as too noisy to estimate a personal win rate',
-                'One live session is sufficient if it was long',
+            "q": "What Is The Combined Net?",
+            "s": "Two Sessions End At Plus Ten And Minus Six Chips.",
+            "o": [
+                "Plus Four Chips",
+                "Plus Two Chips",
+                "Minus Four Chips",
+                "Plus Sixteen Chips"
             ],
-            c: 1,
-            e: 'Standard deviations in no-limit hold\'em are enormous relative to win rates, so short samples are dominated by noise. Treating early results, good or bad, as provisional protects against both crushing false despair and expensive false confidence.',
-            d: 3,
+            "c": 0,
+            "e": "Add The Signed Results. Ten Minus Six Is Four.",
+            "d": 2
         },
         {
-            q: 'Which daily practice most builds genuine (not merely intellectual) variance acceptance?',
-            s: 'A student says he understands the math but still feels every beat as an injustice.',
-            o: [
-                'Rereading variance formulas until the feelings stop',
-                'Repeated exposure with deliberate reframing',
-                'Reduce high-variance all-ins so acceptance is challenged less often',
-                'Watching other players take beats on stream',
+            "q": "How Far Did The Score Fall From Twelve To Seven?",
+            "s": "You Track Cumulative Scores Of Zero, Twelve, Seven And Nine.",
+            "o": [
+                "Three Points",
+                "Five Points",
+                "Twelve Points",
+                "Seven Points"
             ],
-            c: 1,
-            e: 'Intellectual understanding lives in one system and emotional reaction in another; only repeated practice at the moment of the sting transfers the knowledge across. Each beat processed with the script is a training rep, and over months the initial flash of injustice genuinely shrinks.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Frustrated', triggerType: 'Bad Beat' },
+            "c": 1,
+            "e": "The Peak Was Twelve. Subtract Seven To Get The Five-Point Drop.",
+            "d": 2
         },
         {
-            q: 'A player says: "I accept variance when I lose flips, but three-outers on the river are different, those are unfair." What is the error?',
-            s: 'He has constructed categories of "acceptable" and "unacceptable" luck.',
-            o: [
-                'No error; some beats genuinely violate probability',
-                'Selective variance acceptance',
-                'The error is accepting flips, which are also unfair',
-                'River cards follow different mathematics than earlier streets',
+            "q": "What Is The Final Cumulative Score?",
+            "s": "Your Practice Tracker Starts At Zero, Falls Eight And Then Gains Eight.",
+            "o": [
+                "Minus Eight Points",
+                "Zero Points",
+                "Eight Points",
+                "Sixteen Points"
             ],
-            c: 1,
-            e: 'All variance is the same phenomenon at different frequencies; rare events must occur at their rate or the probabilities would be false. The "unfair" category is where residual entitlement hides, and it will keep generating tilt until low-frequency outcomes are accepted as fully lawful.',
-            d: 4,
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is variance, stated in the plainest useful terms?',
-            s: 'A new student asks you to define the word everyone keeps using.',
-            o: [
-                'The tendency of the cards to even out over a session, so that a bad run is followed by a good one',
-                'The gap between results and expectation over any sample',
-                'The amount of luck a particular player has, which differs from person to person',
-                'The house edge built into every hand, which slowly pulls results downward',
-            ],
-            c: 1,
-            e: 'Variance is simply the scatter of outcomes around what your decisions actually earned. It has no memory, no direction, and no preference for anyone, which is why a plain definition matters before any emotional work begins.',
-            d: 1,
+            "c": 1,
+            "e": "The Equal Changes Have Opposite Signs. They Cancel Despite The Swing.",
+            "d": 2
         },
         {
-            q: 'How long can a winning player run below expectation without anything being wrong?',
-            s: 'You have played correctly for two months and are down for the period.',
-            o: [
-                'No more than a few weeks, because a real edge shows itself quickly at any meaningful volume',
-                'Months, and at low volume even longer',
-                'Only briefly; a genuine edge should appear in any meaningful sample',
-                'One month at most, after which a losing stretch is evidence of a leak',
+            "q": "What Is The Observed Win Rate?",
+            "s": "You See Two Wins In Four Independent Hands. The Known Win Probability For Each Is One Quarter.",
+            "o": [
+                "Fifty Percent",
+                "Seventy-Five Percent",
+                "Four Percent",
+                "Twenty-Five Percent"
             ],
-            c: 1,
-            e: 'The swings in poker are large relative to the edge, so break-even and losing stretches of many thousands of hands are routine for winners. Two months is well inside the range where nothing at all can be concluded from results.',
-            d: 2,
+            "c": 0,
+            "e": "Two Divided By Four Is Half. A Sample Rate Can Differ From Its Model.",
+            "d": 1
         },
         {
-            q: 'What does a player who has "accepted variance" actually do differently at the table?',
-            s: 'A student says he accepts variance but still slams the table after losing a flip.',
-            o: [
-                'Nothing different, because acceptance is an internal state that does not have to show in behaviour',
-                'Responds to an expected outcome as expected, without a reaction that spends energy',
-                'Smiles after every loss, so that opponents cannot tell he is affected',
-                'Talks about variance openly, so that the table knows he understands the game',
+            "q": "What Part Lacks Support?",
+            "s": "A Friend Predicts Your Losses Must Reverse By Friday Because Results Tend To Average Out.",
+            "o": [
+                "The Calendar Date Of Friday",
+                "The Existence Of Past Losses",
+                "The Promised Deadline",
+                "The Possibility Of A Future Win"
             ],
-            c: 1,
-            e: 'Acceptance is visible in the response, not the vocabulary. A player who truly expects to lose flips half the time has no reason to react when one goes wrong; the slam shows the expectation was never really there.',
-            d: 2,
+            "c": 2,
+            "e": "A Tendency In Averages Supplies No Recovery Date. Losses Can Persist.",
+            "d": 2
         },
         {
-            q: 'Why is a coin flip that you lose not a mistake?',
-            s: 'You got all in at fifty percent and lost, and part of you is sure you should have found a fold.',
-            o: [
-                'Because it was a mistake only if the opponent showed the winning hand, which is out of your control',
-                'Because the decision was made on the information and odds available, and the outcome came later',
-                'Because fifty percent means you should win every second time, and this was the losing turn',
-                'Because in poker there are no mistakes, only outcomes',
+            "q": "What Is The Average Per Trial?",
+            "s": "A Simulation Yields Plus 30, Minus 20 And Plus 5.",
+            "o": [
+                "Minus Five",
+                "Plus Ten",
+                "Plus Five",
+                "Plus Fifteen"
             ],
-            c: 1,
-            e: 'The decision and the result are two different events. A play with positive expectation stays correct whether it wins or loses, and the urge to rewrite it as a mistake is hindsight trying to make randomness feel controllable.',
-            d: 2,
+            "c": 2,
+            "e": "The Sum Is Fifteen. Divide By Three To Get Five.",
+            "d": 2
         },
         {
-            q: 'What is the danger of trying to explain every losing session?',
-            s: 'You spend an hour after each loss hunting for the cause.',
-            o: [
-                'There is none, because every loss has a cause and finding it is what study is for',
-                'You invent causes for randomness and then fix systems that were not broken',
-                'The danger is only wasted time, since most explanations turn out to be correct',
-                'The danger is that you stop looking for leaks, because variance becomes an excuse',
+            "q": "What Loss Probability Did The Model Allow If There Are No Ties?",
+            "s": "In A Practice Model A 90 Percent Favorite Loses.",
+            "o": [
+                "Zero Percent",
+                "Ten Percent",
+                "Ninety Percent",
+                "Fifty Percent"
             ],
-            c: 1,
-            e: 'A losing session often has no cause beyond the deck. Insisting on a reason produces changes to sound strategy, and each of those changes is a real leak introduced to cure an imaginary one.',
-            d: 3,
+            "c": 1,
+            "e": "Win And Loss Exhaust The Outcomes. Subtract Ninety From One Hundred.",
+            "d": 2
         },
         {
-            q: 'How should you feel about a sample size of five hundred hands?',
-            s: 'You are up big over five hundred hands and want to know what it means.',
-            o: [
-                'Encouraged, because five hundred hands is enough to show a genuine edge if the results are strong',
-                'Neutral, because it says almost nothing',
-                'Confident, because a large win over any sample is unlikely to be luck',
-                'Suspicious, because a big win over a short sample usually reverses',
+            "q": "What Rate Accounts For Different Hand Counts?",
+            "s": "You Compare Total Losses Across Sessions Of Ten And One Hundred Hands.",
+            "o": [
+                "Largest Pot Lost",
+                "Net Chips Per Hand",
+                "Final Stack Alone",
+                "Total Chips Lost"
             ],
-            c: 1,
-            e: 'Five hundred hands is a rounding error in poker. The result over that span is dominated by which big pots happened to go your way, and reading anything into it, positive or negative, is a habit that will eventually mislead you.',
-            d: 2,
+            "c": 1,
+            "e": "Dividing By Hands Accounts For Exposure. Comparable Stakes Still Matter.",
+            "d": 2
         },
         {
-            q: 'What is the honest way to think about a bad beat?',
-            s: 'You lost a huge pot as a ninety percent favourite.',
-            o: [
-                'As an injustice, because ninety percent should hold and losing it means something went wrong',
-                'As the ten percent arriving on schedule',
-                'As a sign that you should have bet more to protect the hand',
-                'As a debt the game owes you, which will be repaid in a later pot',
+            "q": "What Is The Probability Of Three Tails?",
+            "s": "Three Independent Fair Tosses Are Recorded.",
+            "o": [
+                "One Third",
+                "One Sixth",
+                "One Half",
+                "One Eighth"
             ],
-            c: 1,
-            e: 'One in ten is not rare; it happens constantly at any volume. The beat feels like an outrage because it was large and vivid, but the frequency is exactly what the odds promised, and the game keeps no ledger.',
-            d: 1,
+            "c": 3,
+            "e": "Multiply One Half Three Times. The Result Is One Of Eight Equally Likely Sequences.",
+            "d": 2
         },
         {
-            q: 'How does a player with a calm relationship to variance handle a downswing conversation with friends?',
-            s: 'Your poker friends ask how the month has gone and you are down badly.',
-            o: [
-                'Avoid the question, because talking about a downswing makes it feel more real and harder to escape',
-                'Answer plainly, because a downswing is a fact and not a confession',
-                'Emphasize the bad beats, so that friends understand the loss was not your fault',
-                'Change the subject to strategy, because results are private',
+            "q": "What Is Its Expected Net?",
+            "s": "A Practice Hand Has Equal Chances Of Plus Six And Minus Two.",
+            "o": [
+                "Plus Two",
+                "Plus Four",
+                "Zero Net",
+                "Minus Two"
             ],
-            c: 1,
-            e: 'Shame about a downswing implies that results measure the player. A player who has separated decisions from outcomes can report a bad month the way he would report the weather, with no need for defence or concealment.',
-            d: 3,
+            "c": 0,
+            "e": "Add Six And Negative Two, Then Halve The Sum. The Expected Net Is Two.",
+            "d": 2
         },
         {
-            q: 'What does the idea "the long run" actually promise?',
-            s: 'A frustrated student says he has been waiting for the long run for a year.',
-            o: [
-                'That results will eventually match expectation exactly, so that patience is usually rewarded',
-                'That results converge toward expectation, with no date attached',
-                'That every bad beat is repaid by an equivalent suck-out at some later point',
-                'That after enough hands, the current win rate predicts the next month\'s result within a narrow range',
+            "q": "What Should You Divide Each Chip Result By?",
+            "s": "One Simulation Uses Larger Swings After The Stakes Double. You Want To Compare Results In Blind Units.",
+            "o": [
+                "The Final Blind Of Both Games",
+                "The Session Count",
+                "The Total Number Of Wins",
+                "Its Own Big Blind Size"
             ],
-            c: 1,
-            e: 'The long run is a direction, not a destination. Results drift toward expectation as the sample grows, but there is no hand count at which variance switches off and no guarantee about what any particular year will hold.',
-            d: 3,
+            "c": 3,
+            "e": "Convert Each Result At The Matching Stakes. A Shared Divisor Would Misstate One Session.",
+            "d": 2
         },
         {
-            q: 'Why is "I am due" a dangerous thought?',
-            s: 'After losing six flips in a row you feel the seventh must go your way.',
-            o: [
-                'It is not dangerous, because streaks do tend to correct and the feeling reflects a real tendency',
-                'Because the deck has no memory, and the belief inflates every marginal spot',
-                'Because saying it out loud jinxes the result',
-                'Because opponents can hear it in your voice and exploit your confidence',
+            "q": "What Can The Chart Alone Establish?",
+            "s": "Your Weekly Chart Shows A Downswing. The Underlying Hands Have Not Been Reviewed.",
+            "o": [
+                "A Confirmed Strategy Defect",
+                "A Decline In Recorded Results",
+                "A Future Return To Profit",
+                "A Decline Caused Solely By Luck"
             ],
-            c: 1,
-            e: 'Each flip is independent; six losses change nothing about the seventh. The feeling of being owed leads to taking marginal spots as if they carried extra equity, which is how a run of bad luck gets converted into a run of bad decisions.',
-            d: 2,
+            "c": 1,
+            "e": "The Graph Describes The Movement. Its Cause Requires Separate Evidence.",
+            "d": 2
         },
         {
-            q: 'How should a player think about a session where he played badly and won?',
-            s: 'You made several clear errors and still finished up two buy-ins.',
-            o: [
-                'As a good session, because the result is what counts and the errors clearly did not matter',
-                'As a bad session that variance happened to pay for',
-                'As proof that the errors were not really errors, since they produced a profit',
-                'As a lucky session that should be forgotten rather than studied',
+            "q": "What Is The Chance Of Success?",
+            "s": "A Six-Sided Fair Die Represents A Random Event That Succeeds On Rolls One Or Two.",
+            "o": [
+                "One Half",
+                "One Sixth",
+                "Two Thirds",
+                "One Third"
             ],
-            c: 1,
-            e: 'Winning while playing badly is the most dangerous outcome in poker, because it rewards the wrong thing. The honest verdict is on the decisions, and the profit is a loan from variance that will be collected with interest.',
-            d: 3,
+            "c": 3,
+            "e": "Two Faces Out Of Six Qualify. Reduce The Fraction To One Third.",
+            "d": 1
         },
         {
-            q: 'What is the appropriate emotional response to a downswing that is within normal expectation?',
-            s: 'A simulation shows your current losing stretch happens to a player with your win rate about once a year.',
-            o: [
-                'Alarm, because a once-a-year event is rare enough to demand a full strategy review',
-                'Calm, because a once-a-year event is something you will see many times in a career',
-                'Anger, because once-a-year events should not happen to a player who works this hard',
-                'Denial, because the simulation cannot account for the specific opponents you face',
+            "q": "Which Selection Avoids Choosing By Result?",
+            "s": "You Want A Sample That Includes Quiet Stretches And Dramatic Swings.",
+            "o": [
+                "Only The Largest Wins",
+                "Hands Ending In Big Raises",
+                "Only The Deepest Losses",
+                "A Fixed Block Of Consecutive Hands"
             ],
-            c: 1,
-            e: 'Once a year means a long career will contain dozens of these stretches. Reframing the event from "rare disaster" to "regular feature of the job" is what allows the player to keep executing while it lasts.',
-            d: 4,
+            "c": 3,
+            "e": "A Block Chosen In Advance Does Not Depend On Outcomes. Selecting Extremes Changes The Sample.",
+            "d": 1
         },
         {
-            q: 'How does variance interact with the size of a player\'s edge?',
-            s: 'A student asks why a bigger edge makes downswings shorter.',
-            o: [
-                'It does not; downswings are the same length for everyone because they are determined by the cards',
-                'A larger edge pulls results toward expectation faster, so the same luck produces smaller, shorter swings',
-                'A larger edge makes downswings longer, because skilled players take more marginal spots',
-                'Edge and variance are unrelated, because one is skill and the other is luck',
+            "q": "What Is The Net Despite The Low Win Rate?",
+            "s": "You Log One Win And Nine Losses. The Win Gains Twenty Chips And Each Loss Costs One.",
+            "o": [
+                "Minus Eleven Chips",
+                "Plus Nine Chips",
+                "Plus Eleven Chips",
+                "Minus Eight Chips"
             ],
-            c: 1,
-            e: 'Variance is the noise and edge is the signal. The stronger the signal, the less time it takes to dominate the noise, which is why improving your play is also the most reliable way to make variance feel smaller.',
-            d: 4,
+            "c": 2,
+            "e": "The Nine Losses Cost Nine In Total. Twenty Minus Nine Is Eleven.",
+            "d": 2
         },
         {
-            q: 'What is the mistake in saying "I never win flips"?',
-            s: 'A player is certain his flip record is far below average.',
-            o: [
-                'There is no mistake if his record really is below average, because some players are genuinely unlucky',
-                'Memory keeps the losses and discards the wins, so the record he remembers is not the record',
-                'The mistake is grammatical; the correct term is coin toss',
-                'The mistake is accepting coin-flip lines when a skilled player should prefer lower-variance edges',
+            "q": "What Is Its Sample Success Percentage?",
+            "s": "A Ten-Trial Practice Run Has Exactly Three Successes.",
+            "o": [
+                "Thirty Percent",
+                "Seventy Percent",
+                "Three Percent",
+                "Ten Percent"
             ],
-            c: 1,
-            e: 'Painful outcomes are stored more vividly than pleasant ones, so recalled records skew negative for nearly everyone. A tracked record almost always shows something near fifty percent, and the feeling of being cursed is a memory artefact.',
-            d: 2,
+            "c": 0,
+            "e": "Three Successes Divided By Ten Gives Thirty Percent. This Measures The Observed Run.",
+            "d": 1
         },
         {
-            q: 'How should you respond when variance turns sharply positive?',
-            s: 'You have won eight sessions in a row and feel like a different player.',
-            o: [
-                'Take the streak as confirmation that your game has reached a new level and move up',
-                'Enjoy it while treating it as the same noise, pointing the other way',
-                'Slow down and play less, because a streak like this is likely to reverse soon',
-                'Tell nobody, because talking about a heater ends it',
+            "q": "Which Action Respects The Original Rule?",
+            "s": "A Player Extends A Session Past A Written Cutoff To Let Variance Settle.",
+            "o": [
+                "Double The Planned Duration",
+                "Restart The Clock After A Loss",
+                "Wait For The Next Win",
+                "Stop At The Cutoff"
             ],
-            c: 1,
-            e: 'Positive variance feels like skill and negative variance feels like injustice, but both are the same phenomenon. A player who accepts downswings calmly has to accept upswings the same way, or the acceptance was never real.',
-            d: 3,
+            "c": 3,
+            "e": "The Cutoff Is Time-Based. A Longer Session Cannot Ensure Recovery.",
+            "d": 2
         },
         {
-            q: 'What is the role of a tracked results graph in variance acceptance?',
-            s: 'A coach suggests you look at your all-time graph rather than the last week\'s.',
-            o: [
-                'Exclude the graph from review because results add noise without strategic information',
-                'The long graph shows the swings in proportion, which the last week cannot',
-                'The graph proves you are a winner, which is the reassurance you need to keep playing',
-                'The graph shows where the downswings began, so that the causes can be found',
+            "q": "What Is The Distance Between Them?",
+            "s": "Two Equally Likely Outcomes Are Plus Four And Minus Four.",
+            "o": [
+                "Eight Points",
+                "Zero Points",
+                "Four Points",
+                "Two Points"
             ],
-            c: 1,
-            e: 'A week is a magnified slice in which every swing looks enormous. The full graph places the current stretch next to all the others that were survived, and perspective at that scale is the closest thing to acceptance you can see with your eyes.',
-            d: 2,
+            "c": 0,
+            "e": "Subtract Negative Four From Positive Four. The Distance Is Eight.",
+            "d": 2
         },
         {
-            q: 'Why does understanding variance intellectually often fail to prevent frustration?',
-            s: 'You can explain standard deviation and still feel furious after a beat.',
-            o: [
-                'Because the understanding is incomplete, and a full grasp of the mathematics would remove the frustration',
-                'Because knowing a fact and having trained the reaction are two different things',
-                'Because frustration sensitivity is mostly temperament and changes little through analysis',
-                'Because the mathematics is wrong at the level of individual hands',
+            "q": "What Should You Do Before Assessing The Combined Trend?",
+            "s": "Your Chart Excludes A Losing Session That Was Recorded Under A Second Profile.",
+            "o": [
+                "Replace It With An Average",
+                "Count The Best Session Twice",
+                "Include That Session Once",
+                "Ignore The Second Profile"
             ],
-            c: 1,
-            e: 'The reaction is produced by a fast emotional system that does not read textbooks. Acceptance is built by repeated exposure and repeated correct response, not by knowing more, which is why calm players are made at the table rather than in the classroom.',
-            d: 3,
+            "c": 2,
+            "e": "The Combined Record Needs Both Profiles. Deduplicate Each Session.",
+            "d": 1
         },
         {
-            q: 'How should you treat a losing session in which every decision was correct?',
-            s: 'Your review finds nothing to change and you still lost three buy-ins.',
-            o: [
-                'Look harder, because a three buy-in loss must contain at least one mistake',
-                'Log it as a good session, because the decisions were the part you controlled',
-                'Treat it as bad luck that should be forgotten as quickly as possible',
-                'Treat it as a warning that the games have become too tough',
+            "q": "How Many Aces Are Available On The Next Draw?",
+            "s": "An Independent Draw From A Fresh Deck Produced An Ace. The Next Draw Also Uses A Fresh Shuffled Deck.",
+            "o": [
+                "Four Aces",
+                "Two Aces",
+                "One Ace",
+                "Three Aces"
             ],
-            c: 1,
-            e: 'A session is graded on decisions, and a session with correct decisions and a losing result is a win on the only scale that matters. Recording it that way is not consolation; it is the accurate accounting.',
-            d: 3,
+            "c": 0,
+            "e": "The Deck Is Restored Before The Draw. The Earlier Ace Has Not Been Removed From This Deck.",
+            "d": 2
         },
         {
-            q: 'What is the relationship between variance and the urge to change strategy?',
-            s: 'You feel a pull to switch to a tighter style after a bad week.',
-            o: [
-                'The pull is reliable, because discomfort is a signal that the strategy needs adjustment',
-                'The pull is usually variance asking for something to blame',
-                'The pull should usually be followed, because adapting quickly is what winners do',
-                'The pull is irrelevant, because strategy should rarely change once chosen',
+            "q": "Which Claim Is Defensible For A Finite Sample?",
+            "s": "A Study Partner Says A Longer Sample Guarantees The Exact Expected Average.",
+            "o": [
+                "The Next Trial Must Compensate",
+                "Exact Agreement Is Required",
+                "The Average Can Still Differ",
+                "Earlier Losses Must Disappear"
             ],
-            c: 1,
-            e: 'Strategy changes should come from analysis, not from a bad week. When the impulse to change arrives right after losses, the losses are almost always the cause, and the change will be made against the very approach that was working.',
-            d: 3,
+            "c": 2,
+            "e": "A Finite Sample Can Deviate From Expectation. There Is No Forced Balancing Outcome.",
+            "d": 2
         },
         {
-            q: 'How does a player at peace with variance describe his job?',
-            s: 'A student asks what a professional actually does for a living.',
-            o: [
-                'Wins money, because that is the only measurable outcome and the only one that pays',
-                'Makes good decisions repeatedly and lets the results arrive on their own schedule',
-                'Manages luck, because at the highest level everyone plays well and luck decides',
-                'Avoids variance by playing only in soft games where the edge is large',
+            "q": "How Far Below Expectation Is The Count?",
+            "s": "You Expect Five Wins In Ten Practice Trials But Observe Three.",
+            "o": [
+                "Five Wins",
+                "Eight Wins",
+                "Three Wins",
+                "Two Wins"
             ],
-            c: 1,
-            e: 'The professional controls the quality of decisions and nothing else. Describing the job that way is not modesty; it is the only description under which a bad month does not mean you failed at work.',
-            d: 4,
+            "c": 3,
+            "e": "The Expected Count Exceeds The Observation By Two. This Alone Does Not Identify The Cause.",
+            "d": 2
         },
         {
-            q: 'What is the danger of comparing your results with a friend\'s over the same period?',
-            s: 'A friend with a similar game is up while you are down for the quarter.',
-            o: [
-                'None, because comparison shows which player is better and identifies who should study more',
-                'A quarter is too short to separate skill from luck, so the comparison teaches nothing and costs confidence',
-                'The danger is only to the friendship, because envy is corrosive',
-                'The comparison is useful if the friend plays the same stakes and site',
+            "q": "What Is The Average Session Result?",
+            "s": "Four Sessions Earn Plus Five, Plus Five, Minus Five And Minus Five.",
+            "o": [
+                "Minus Five Chips",
+                "Zero Chips",
+                "Twenty Chips",
+                "Plus Five Chips"
             ],
-            c: 1,
-            e: 'Two players of equal skill will routinely diverge by many buy-ins over a quarter. Reading skill into that gap produces unearned confidence for one and unearned doubt for the other, and both distortions cost money.',
-            d: 4,
+            "c": 1,
+            "e": "The Four Results Sum To Zero. Dividing By Four Leaves Zero.",
+            "d": 2
         },
         {
-            q: 'What does mastery of variance ultimately look like?',
-            s: 'A student asks how he will know when he has truly made peace with the swings.',
-            o: [
-                'When bad beats no longer happen, because a master plays in a way that avoids them',
-                'When results stop deciding how you feel about your play',
-                'When you can predict which sessions will be winning ones and plan accordingly',
-                'When you no longer track results, because a master has no need of them',
+            "q": "What Should Accompany The Reported Sample?",
+            "s": "A Player Records Ten Wins Out Of Ten Then Stops Collecting Data Only Because The Record Looks Impressive.",
+            "o": [
+                "A Prediction Of Ten More Wins",
+                "The Result-Based Stopping Rule",
+                "A Promise Of Future Consistency",
+                "A Claim Of Proven Superiority"
             ],
-            c: 1,
-            e: 'The swings never stop and the beats never get gentler. What changes is the link between outcome and self-assessment, and when that link is cut the same variance that once produced tilt produces nothing but the next hand.',
-            d: 5,
+            "c": 1,
+            "e": "The Stopping Rule Affected The Selected Record. Readers Need That Context.",
+            "d": 1
+        },
+        {
+            "q": "What Is The Expected Total Over Forty Plays?",
+            "s": "A Practice Game Awards One Point With Probability One Quarter And Zero Otherwise.",
+            "o": [
+                "Twenty Points",
+                "Ten Points",
+                "Five Points",
+                "Thirty Points"
+            ],
+            "c": 1,
+            "e": "Multiply Forty By One Quarter. The Expected Total Is Ten, Not A Promised Score.",
+            "d": 2
         },
     ],
 
@@ -6416,397 +6382,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-017': [
         {
-            q: 'Which study method produces the most durable improvement per hour invested?',
-            s: 'A player has five weekly study hours and must choose how to spend them.',
-            o: [
-                'Passively watching training videos at high volume',
-                'Active solving, marked-hand review, and feedback drills',
-                'Reading forum debates about famous hands',
-                'Watching the highest-stakes streams available',
+            "q": "What Event Cues The Review?",
+            "s": "Your Study Plan Begins Immediately After Breakfast With One Marked Hand.",
+            "o": [
+                "A Change In Stakes",
+                "Finishing Breakfast",
+                "Winning A Session",
+                "Receiving A Reminder From A Friend"
             ],
-            c: 1,
-            e: 'Learning research is unambiguous: retrieval and self-generated answers with feedback outperform passive consumption several-fold. Videos feel productive because recognition is easy, but the skill built is watching, not deciding; deliberate practice targets the deciding.',
-            d: 1,
+            "c": 1,
+            "e": "Breakfast Is The Chosen Cue. A Result Is Not Required.",
+            "d": 1
         },
         {
-            q: 'What is the ideal ratio relationship between playing and studying for a developing player?',
-            s: 'A student plays 30 hours weekly and studies zero, wondering why he has plateaued.',
-            o: [
-                'Playing is studying; volume alone eventually teaches everything',
-                'A meaningful dedicated study block (commonly 15-25 percent of poker time) is required',
-                'Studying should exceed playing ten to one at all levels',
-                'Established winners need much less study because results already validate their approach',
+            "q": "How Many Full Reviews Fit?",
+            "s": "You Have Twenty Minutes And Each Review Takes Five.",
+            "o": [
+                "Three Reviews",
+                "Five Reviews",
+                "Four Reviews",
+                "Ten Reviews"
             ],
-            c: 1,
-            e: 'Unreviewed play reinforces existing habits, including the bad ones, which is exactly what a plateau is. The review loop, marking confusing spots in-game and resolving them off-table, is the conversion mechanism between raw hands played and actual improvement.',
-            d: 2,
+            "c": 2,
+            "e": "Divide Twenty By Five. Four Complete Reviews Fit Without A Break.",
+            "d": 2
         },
         {
-            q: 'How should a player choose WHAT to study next?',
-            s: 'He owns three courses, two solvers, and a coaching library, and jumps randomly between topics.',
-            o: [
-                'Study whatever is newest, since the game evolves',
-                'Let his own leak data set the next study priority',
-                'Study the most advanced topic available to stay ahead',
-                'Rotate topics alphabetically for balanced coverage',
+            "q": "Which Field Identifies The Exact Deal In This Room?",
+            "s": "You Need To Locate A Saved Hand Later. Several Hands Involved The Same Players.",
+            "o": [
+                "The Table Nickname",
+                "The Unique Hand Number",
+                "The Blind Level",
+                "The Opponent's Seat"
             ],
-            c: 1,
-            e: 'Study ROI equals leak size times how often the spot occurs, which personal data reveals precisely. Random or novelty-driven study optimizes for interest rather than earnings; a boring frequent leak, like big-blind defense, usually outpays an exotic rare one by an order of magnitude.',
-            d: 2,
+            "c": 1,
+            "e": "A Unique Hand Number Singles Out The Deal. Other Details Can Repeat.",
+            "d": 1
         },
         {
-            q: 'Why does reviewing hands immediately after a losing session often backfire?',
-            s: 'A player opens his tracker at 2 a.m. still furious about the night\'s beats.',
-            o: [
-                'Hand histories are inaccurate until the next day',
-                'The review is conducted by a tilted brain',
-                'It does not backfire; heat improves honesty',
-                'Trackers mislabel hands at night',
+            "q": "What Should You Do First?",
+            "s": "You Want To Test Recall Of A Range Before Seeing The Chart.",
+            "o": [
+                "Trace The Chart Outline",
+                "Read The Answer Notes",
+                "Write Your Remembered Range",
+                "Copy The Displayed Chart"
             ],
-            c: 1,
-            e: 'Review quality depends on the state of the reviewer, and post-loss emotion plus fatigue is the worst configuration available. The professional pattern is a brief note capture that night, then real analysis in tomorrow\'s calm hours, when hands can be graded on process rather than pain.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Frustrated', triggerType: 'Post-Session Rumination' },
+            "c": 2,
+            "e": "Recording Recall Before Opening The Chart Preserves An Unaided Attempt. Compare Afterward.",
+            "d": 1
         },
         {
-            q: 'What is the purpose of spaced repetition in poker study?',
-            s: 'A student masters preflop ranges each Sunday and has forgotten half by Friday.',
-            o: [
-                'It is a memorization gimmick with no poker application',
-                'Revisit material at expanding intervals to resist forgetting',
-                'It works only for language learning',
-                'Its purpose is to make study feel harder',
+            "q": "How Many Remain?",
+            "s": "Your Review Queue Contains Eight Hands. Three Are Complete And Two New Hands Are Added.",
+            "o": [
+                "Five Hands",
+                "Three Hands",
+                "Ten Hands",
+                "Seven Hands"
             ],
-            c: 1,
-            e: 'The forgetting curve erases most unreinforced learning within days, which is why Sunday mastery evaporates by Friday. Scheduled re-exposure at expanding intervals is the most evidence-backed fix in learning science, converting fragile familiarity into durable recall.',
-            d: 2,
+            "c": 3,
+            "e": "Remove Three From Eight And Add Two. Seven Remain.",
+            "d": 1
         },
         {
-            q: 'A player consumes solver outputs daily but cannot explain WHY the solver prefers its lines. What is the risk?',
-            s: 'He memorizes "bet 33 percent here" across hundreds of nodes without grasping the underlying logic.',
-            o: [
-                'None; memorized outputs are all that matters in-game',
-                'Brittle memorization without principles for new spots',
-                'The risk is only that solvers might be wrong',
-                'Solver study is inherently harmful',
+            "q": "Which Objective Is Measurable In A Single Session?",
+            "s": "A Workbook Asks For One Narrowly Defined Study Objective.",
+            "o": [
+                "Reconstruct Five Flop Pot Sizes",
+                "Understand Poker More Deeply",
+                "Become A Stronger Competitor",
+                "Feel Comfortable At The Table"
             ],
-            c: 1,
-            e: 'Real hands land between memorized nodes, and interpolation requires principles rather than lookup tables. The productive solver workflow interrogates outputs, asking what features of the ranges drive the strategy, so the compressed understanding generalizes to unseen spots.',
-            d: 4,
+            "c": 0,
+            "e": "Five Reconstructions Can Be Counted. Broader Ambitions Need Specific Criteria.",
+            "d": 1
         },
         {
-            q: 'What role should a study group play in a serious player\'s development?',
-            s: 'A self-studier wonders whether joining a hand-history discussion group is worth the schedule cost.',
-            o: [
-                'None; groups leak your strategies to future opponents',
-                'Expose blind spots, test reasoning aloud, and provide accountability',
-                'Groups are useful only for absolute beginners',
-                'Groups matter only for networking toward staking deals',
+            "q": "Which Request Invites Independent Analysis?",
+            "s": "You Want A Peer To Test Your Explanation Rather Than Repeat It.",
+            "o": [
+                "Repeat The Conclusion I Sent",
+                "Copy My Line Into Your Notes",
+                "Give Your Reasoning Before Reading Mine",
+                "Tell Me My Answer Sounds Right"
             ],
-            c: 1,
-            e: 'Articulating and defending analysis forces a depth of processing that silent study rarely reaches, and peers spot the assumptions you cannot see around. The accountability effect alone, scheduled sessions with people expecting your work, measurably raises study consistency.',
-            d: 3,
+            "c": 2,
+            "e": "An Independent First Pass Can Reveal Disagreements. Compare Reasons Once Both Are Recorded.",
+            "d": 2
         },
         {
-            q: 'How should study intensity change during a brutal downswing?',
-            s: 'A player mid-downswing wants to either study frantically for 6 hours daily or abandon study entirely.',
-            o: [
-                'Abandon study; downswings mean rest is all that matters',
-                'Maintain the normal sustainable routine with emphasis on confirming fundamentals',
-                'Triple study hours; suffering must be answered with grinding',
-                'Study only the hands from the downswing itself',
+            "q": "When Is The Scheduled Retest?",
+            "s": "Your Goal Is To Return To An Error A Week Later. Today Is Monday.",
+            "o": [
+                "Next Monday",
+                "This Thursday",
+                "Tomorrow",
+                "Next Friday"
             ],
-            c: 1,
-            e: 'Desperation-driven marathon study is emotionally motivated and poorly retained, while quitting study removes the main source of legitimate confidence. The steady middle path audits for real leaks, confirms the process is sound, and gives the player evidence-based grounds to keep executing.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Desperate', triggerType: 'Downswing' },
-        },
-        // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
-        {
-            q: 'What is the most common reason study time fails to improve results?',
-            s: 'A student watches training videos for ten hours a week and his win rate has not moved.',
-            o: [
-                'Ten hours is not enough, because meaningful improvement requires closer to thirty hours a week',
-                'Passive consumption is mistaken for practice',
-                'The videos are for the wrong game format, which is a common mismatch',
-                'Improvement takes years, so ten hours a week is working but has not yet shown',
-            ],
-            c: 1,
-            e: 'Watching an expert think is pleasant and feels productive, but the skill is built by doing the thinking yourself and checking it. Study that never puts the student on the spot leaves the knowledge in the video.',
-            d: 1,
+            "c": 0,
+            "e": "Seven Days After Monday Is Monday. A Calendar Reminder Can Mark The Retest.",
+            "d": 2
         },
         {
-            q: 'How should a study session begin?',
-            s: 'You sit down with a free hour and open your hand history without a plan.',
-            o: [
-                'With whatever hand is most recent, because recency keeps the review relevant to current play',
-                'With one specific question the session is meant to answer',
-                'With a general read-through, because patterns emerge only when you are not looking for them',
-                'With the biggest pot lost, because the largest mistakes cost the most',
+            "q": "Which Addition Makes The Review Target Specific?",
+            "s": "You Marked A Hand As Confusing But Left No Question.",
+            "o": [
+                "That Hand Felt Difficult",
+                "I Want More Confidence",
+                "The Session Was Long",
+                "Was My Call Amount Correct"
             ],
-            c: 1,
-            e: 'An hour without a question becomes an hour of browsing. Naming the target first turns review into an experiment with a result, and a study habit that produces results is one that survives.',
-            d: 2,
+            "c": 3,
+            "e": "The Call Amount Can Be Checked Against The Log. The Other Notes Do Not Name A Decision To Test.",
+            "d": 2
         },
         {
-            q: 'What is the value of reviewing hands you won?',
-            s: 'A student only marks losing hands for review.',
-            o: [
-                'Little, because winning hands were played correctly by definition and time is better spent on losses',
-                'Won hands hide mistakes that the result rewarded',
-                'Won hands are useful only for confidence, which should be built before a big session',
-                'Won hands should be reviewed only if the pot was very large',
+            "q": "What Mismatch Should You Flag?",
+            "s": "A Reference Assumes No Rake. Your Example Includes Rake.",
+            "o": [
+                "The Font Of The Chart",
+                "The Rake Assumption",
+                "The Number Of Tabs",
+                "The Title Of The Video"
             ],
-            c: 1,
-            e: 'A pot won with a bad call is a mistake that feels like a triumph, and it is exactly the kind of error that survives for years unexamined. Marking hands by uncertainty rather than by result finds these.',
-            d: 2,
+            "c": 1,
+            "e": "The Costs Differ. Verify That The Model Fits Before Transferring The Result.",
+            "d": 2
         },
         {
-            q: 'How does a solver fit into a healthy study routine?',
-            s: 'A student runs a solver on every hand and copies the output without understanding it.',
-            o: [
-                'That is the correct use, because the solver is right and understanding is secondary to execution',
-                'As a check on your own reasoning after you have committed to an answer',
-                'As a replacement for reasoning, because human intuition is unreliable in complex spots',
-                'As a tool for advanced players only, because beginners cannot interpret it',
+            "q": "What Was Your Practice Accuracy?",
+            "s": "You Answered Twelve Problems, Nine Correctly.",
+            "o": [
+                "Twenty-Five Percent",
+                "Nine Percent",
+                "Ninety Percent",
+                "Seventy-Five Percent"
             ],
-            c: 1,
-            e: 'The solver is a teacher only when there is a prediction to be corrected. Guess first, then check, and the gap between the two is where the learning happens; skip the guess and there is nothing for the answer to attach to.',
-            d: 3,
+            "c": 3,
+            "e": "Nine Divided By Twelve Is Three Quarters. That Equals Seventy-Five Percent.",
+            "d": 2
         },
         {
-            q: 'What is the problem with studying only when running badly?',
-            s: 'Your study log shows sessions clustered after losing weeks and nothing after winning ones.',
-            o: [
-                'There is no problem, because losing is when motivation is highest and motivation should be used',
-                'The study is driven by pain rather than by a plan, so it hunts for causes that may not exist',
-                'The problem is that losing weeks leave you too tired to study effectively',
-                'The problem is purely one of volume, since the total hours are too low',
+            "q": "How Many Full Reviews Leave Room For Notes?",
+            "s": "You Have Ten Minutes. Your Plan Requires Two Minutes For Notes And Four Per Review.",
+            "o": [
+                "Five Reviews",
+                "Three Reviews",
+                "Four Reviews",
+                "Two Reviews"
             ],
-            c: 1,
-            e: 'Study that only happens after losses is looking for something to blame, and it will usually find a change to make whether or not one is needed. A schedule detached from results keeps the work honest.',
-            d: 3,
+            "c": 3,
+            "e": "Reserve Two Minutes First. Eight Minutes Allow Two Reviews.",
+            "d": 2
         },
         {
-            q: 'How should you handle a concept you have studied several times and still get wrong at the table?',
-            s: 'You understand a spot perfectly in review and misplay it repeatedly under pressure.',
-            o: [
-                'Study it again, because the understanding is clearly incomplete and repetition will fix it',
-                'Drill it under time pressure until the correct play is automatic',
-                'Accept it as a permanent weakness and avoid the spot where possible',
-                'Study a different concept, because this one may simply not suit your style',
+            "q": "Where Should You Look Before Filling The Blanks?",
+            "s": "Your Saved Screenshot Omits The Stack Sizes Needed For A Replay.",
+            "o": [
+                "A Different Day's Screenshot",
+                "The Average Stack In Another Game",
+                "The Final Session Result",
+                "The Original Hand History"
             ],
-            c: 1,
-            e: 'Knowing a concept and executing it under pressure are separate skills, and the second is built only by repetition under conditions that resemble the table. More explanation cannot fix a retrieval problem.',
-            d: 3,
+            "c": 3,
+            "e": "The Original Record Can Supply The Missing Starting Values. Do Not Substitute Unrelated Averages.",
+            "d": 2
         },
         {
-            q: 'What is the role of a study group in improvement?',
-            s: 'A student is unsure whether to join a group or keep working alone.',
-            o: [
-                'Groups are inefficient, because time is spent on other people\'s leaks instead of your own',
-                'Having to explain your reasoning to others exposes gaps that solo study hides',
-                'Groups are useful only for beginners, who need basic questions answered',
-                'Groups are useful mainly for motivation, since the actual learning happens alone',
+            "q": "Which Task Comes Next?",
+            "s": "Your Study Plan Says To Review Errors Before Starting Fresh Exercises. Two Errors Remain.",
+            "o": [
+                "Increase The New-Hand Target",
+                "Open A New Problem Set",
+                "Review The Two Errors",
+                "Clear The Queue Without Review"
             ],
-            c: 1,
-            e: 'Reasoning that lives only in your head feels complete. Putting it into words for someone who will push back reveals the steps you skipped, and being challenged on a spot is a far stronger memory than reading about it.',
-            d: 2,
+            "c": 2,
+            "e": "The Plan Gives Unresolved Errors Priority. A New Set Would Bypass Them.",
+            "d": 2
         },
         {
-            q: 'How should you decide what to study next?',
-            s: 'There are dozens of topics and you keep choosing whichever seems most interesting.',
-            o: [
-                'Interest is the right guide, because you learn best what you enjoy studying',
-                'Choose by measured cost, starting with the frequent spot you handle worst',
-                'Choose the most advanced topic available, because that is where the edge lies',
-                'Study everything in sequence from a course syllabus, because coverage matters most',
+            "q": "What Should Be Distinguished In The Score?",
+            "s": "You Are Comparing Performance Across Weeks. One Week Includes Repeated Views Of Answer Keys.",
+            "o": [
+                "First Attempts And Assisted Retries",
+                "Long And Short Hand Histories",
+                "Early And Late Start Times",
+                "Live And Online Room Names"
             ],
-            c: 1,
-            e: 'The topics that feel interesting are often the exotic ones, while the money leaks out through ordinary spots played slightly wrong many times a session. Choosing by frequency times error size directs effort where it pays.',
-            d: 3,
+            "c": 0,
+            "e": "Answer Exposure Changes The Task. Report Unaided Attempts Separately.",
+            "d": 2
         },
         {
-            q: 'What is the danger of learning from too many sources at once?',
-            s: 'You follow four coaches whose advice on the same spot conflicts.',
-            o: [
-                'There is none, because exposure to many views produces the most balanced understanding',
-                'Conflicting frameworks leave you without a settled default under pressure',
-                'The danger is that you will pick the wrong coach and follow bad advice',
-                'The danger is cost, because four coaches is expensive',
+            "q": "What Should Be Removed From The Copy?",
+            "s": "You Want To Share A Hand While Withholding Other Players' Identities.",
+            "o": [
+                "The Order Of Public Actions",
+                "Names And Identifying Handles",
+                "Street Names And Card Ranks",
+                "Stack Depths And Bet Amounts"
             ],
-            c: 1,
-            e: 'At the table you need one answer quickly. A mind holding four partially absorbed systems produces hesitation and a blend that none of the coaches would endorse. Depth in one framework first, then breadth, is the order that works.',
-            d: 3,
+            "c": 1,
+            "e": "Remove Identifying Information. Preserve The Details Needed For Analysis.",
+            "d": 2
         },
         {
-            q: 'How should note-taking work during study?',
-            s: 'You highlight everything and never look at the highlights again.',
-            o: [
-                'Highlighting is enough, because the act of marking text fixes it in memory',
-                'Write short rules in your own words and test yourself on them later',
-                'Take no notes, because writing interrupts the flow of understanding',
-                'Copy the coach\'s words exactly, because paraphrasing introduces errors',
+            "q": "How Should A Count Of Distinct Decisions Treat Them?",
+            "s": "Your Notebook Has Two Entries For The Same Hand And Target Decision.",
+            "o": [
+                "Count Once And Link Both Notes",
+                "Count Twice Because Both Exist",
+                "Count Once Per Street Shown",
+                "Delete The Hand From The Count"
             ],
-            c: 1,
-            e: 'Highlighting feels like learning and produces almost none. A rule rewritten in your own words has been processed once, and a rule you have to recall without looking has been processed in the way the table will demand.',
-            d: 2,
+            "c": 0,
+            "e": "The Target Decision Is The Same. Keep Helpful Comments Without Duplicating The Event.",
+            "d": 2
         },
         {
-            q: 'What is the right ratio between playing and studying for a developing player?',
-            s: 'A student asks whether he should play less and study more.',
-            o: [
-                'Study should dominate, because playing without a complete understanding only reinforces errors',
-                'Enough study to give each session a focus, and enough play to test it',
-                'Playing should dominate, because experience is the only teacher that matters',
-                'Equal hours, because balance is the safest default in the absence of better information',
+            "q": "What End Time Fits The Plan If You Start On Time?",
+            "s": "A Reminder Is Set For Seven In The Evening. You Can Reserve Fifteen Minutes.",
+            "o": [
+                "Half Past Seven",
+                "Quarter To Eight",
+                "Quarter Past Seven",
+                "Eight In The Evening"
             ],
-            c: 1,
-            e: 'Study without play produces knowledge that has never been tested; play without study produces habits that have never been examined. The ratio matters less than the loop: learn something, try it, review it, repeat.',
-            d: 2,
+            "c": 2,
+            "e": "Add Fifteen Minutes To Seven. That Ends The Block At Quarter Past.",
+            "d": 1
         },
         {
-            q: 'How should you respond when a study session reveals a large, embarrassing leak?',
-            s: 'You discover you have been misplaying a common spot for years.',
-            o: [
-                'Use embarrassment about the wasted money as fuel to enforce the correction next time',
-                'With interest, because a big found leak is the most valuable outcome study can have',
-                'With scepticism, because a leak that large would have shown up in results before now',
-                'By hiding it, because admitting a leak that size damages your reputation',
+            "q": "Which Task Checks Application?",
+            "s": "You Finished A Video And Want To Test Whether You Can Apply Its Idea Independently.",
+            "o": [
+                "Bookmark The Instructor's Channel",
+                "Replay The Introduction Twice",
+                "Solve An Unseen Matching Example",
+                "Count The Slides In The Video"
             ],
-            c: 1,
-            e: 'A leak found is a leak that stops costing money, and the bigger it was the more the discovery is worth. Frustration about the past changes nothing, and a student who punishes himself for finding leaks will soon stop finding them.',
-            d: 3,
+            "c": 2,
+            "e": "A New Example Requires Use Of The Idea. Watching Again Measures Exposure.",
+            "d": 2
         },
         {
-            q: 'What is the purpose of a written study log?',
-            s: 'A coach asks you to record what you studied and what you concluded after each session.',
-            o: [
-                'To prove to the coach that the work was done',
-                'To make progress visible and to stop the same question being re-solved from scratch',
-                'To provide material for a future book or course',
-                'To track hours, so that the study-to-play ratio can be monitored',
+            "q": "What Should Each Member Provide For Comparison?",
+            "s": "Your Study Group Disagrees About A Calculation And Has The Original Inputs.",
+            "o": [
+                "Their Most Recent Tournament Rank",
+                "The Formula And Intermediate Values",
+                "The Final Number Without Steps",
+                "Their Longest Study Streak"
             ],
-            c: 1,
-            e: 'Without a log, the same spot is worked out repeatedly and the sense of progress depends on mood. A record of conclusions builds a personal reference, and looking back over months of it is the best antidote to feeling stuck.',
-            d: 2,
+            "c": 1,
+            "e": "Showing Intermediate Values Locates The First Disagreement. A Final Number Alone Can Hide The Error.",
+            "d": 1
         },
         {
-            q: 'How should you study an opponent type rather than a spot?',
-            s: 'You lose consistently to a particular style of player and want to fix it.',
-            o: [
-                'Avoid that player type, because some matchups are simply unfavourable',
-                'Collect hands against that type, find the common thread, and build an adjustment',
-                'Adopt that style yourself, because it is clearly effective',
-                'Ask a coach for the general counter-strategy and apply it without reviewing your own hands',
+            "q": "How Should That Attempt Appear In Your Accuracy Report?",
+            "s": "A Practice Tool Says An Answer Is Unavailable For The Current Setup.",
+            "o": [
+                "A Perfect Score For The Exercise",
+                "Ungraded, Tracked Separately",
+                "A Confirmed Wrong Response",
+                "A Confirmed Correct Response"
             ],
-            c: 1,
-            e: 'A recurring loss to a style is a pattern, and patterns yield to evidence. Gathering the hands shows what the style is actually doing to you, and an adjustment built from that evidence sticks in a way a borrowed rule does not.',
-            d: 3,
+            "c": 1,
+            "e": "Without An Answer Key The Response Cannot Be Verified. Count It Separately From Graded Work.",
+            "d": 1
         },
         {
-            q: 'What should you do when you cannot understand a concept after honest effort?',
-            s: 'A particular idea refuses to make sense no matter how many times you read it.',
-            o: [
-                'Keep re-reading, because persistence eventually breaks through any barrier',
-                'Find a different explanation or a simpler case, then return to the original',
-                'Skip the concept, because if it were important it would be easier to understand',
-                'Memorize the conclusion, since understanding is less important than knowing the answer',
+            "q": "Which Cases Fall Outside The Target?",
+            "s": "Your Study Block Covers Only River Decisions. Three Examples End On The Turn.",
+            "o": [
+                "River Bets Followed By Folds",
+                "River Checks Ending In Showdown",
+                "The Three Ending On The Turn",
+                "Hands Reaching The River"
             ],
-            c: 1,
-            e: 'A wall usually means a missing step, not a missing talent. A different framing or a smaller example supplies the step, and the original explanation often becomes obvious once it is in place.',
-            d: 2,
+            "c": 2,
+            "e": "A Turn Ending Provides No River Decision. The Other Examples Reach The Target Street.",
+            "d": 2
         },
         {
-            q: 'How does fatigue affect study?',
-            s: 'You study late at night after long sessions and retain very little.',
-            o: [
-                'Fatigue is irrelevant to study, because reading requires less energy than playing',
-                'Tired study is mostly wasted, so the hour is better spent sleeping and studying fresh',
-                'Tired study is actually better, because the mind is less critical and absorbs more',
-                'Fatigue matters only for memorization, not for conceptual understanding',
+            "q": "What Entry Matches The Day?",
+            "s": "You Missed The Planned Study Block. Your Tracking Rule Logs What Actually Happened.",
+            "o": [
+                "Double Credit Tomorrow",
+                "Completed Session",
+                "An Extra Review Today",
+                "Missed Session"
             ],
-            c: 1,
-            e: 'Learning is effortful in the same way playing is, and a tired mind does neither well. An hour of fresh study is worth several tired ones, and the discipline of putting the work where the energy is beats the discipline of doing it anyway.',
-            d: 2,
+            "c": 3,
+            "e": "A Missed Block Did Not Occur. A Later Review Belongs On Its Own Date.",
+            "d": 1
         },
         {
-            q: 'What is the right response to a coach who gives an answer you disagree with?',
-            s: 'A respected coach says your line in a hand is wrong and you are sure it is right.',
-            o: [
-                'Defer, because the coach has more experience and disagreement is a sign of ego',
-                'Ask for the reasoning, test it, and change your mind only if the reasoning holds',
-                'Ignore the coach, because your read on the spot is the one that counts at the table',
-                'Find another coach who agrees with you',
+            "q": "Which Sequence Fits?",
+            "s": "A Learner Wants A Repeatable Review Order That Avoids Seeing Results Too Early.",
+            "o": [
+                "Decide, Explain, Then Reveal",
+                "Read The Key, Then Decide",
+                "Watch Showdown, Then Predict",
+                "Reveal, Explain, Then Decide"
             ],
-            c: 1,
-            e: 'Coaches are usually right and sometimes wrong, and deference in both cases teaches nothing. Engaging with the argument produces either a corrected belief or a better-defended one, and both are improvements.',
-            d: 3,
+            "c": 0,
+            "e": "A Decision And Reason Can Be Recorded Before The Reveal. That Keeps Later Information Out.",
+            "d": 2
         },
         {
-            q: 'How should you measure whether a study habit is working?',
-            s: 'You have followed a study plan for three months and want to evaluate it.',
-            o: [
-                'By results, because the win rate over three months is the clearest evidence of improvement',
-                'By whether specific spots you targeted are now played correctly under pressure',
-                'By hours logged, because consistency is the main thing a habit provides',
-                'By how confident you feel, since confidence reflects competence',
+            "q": "Which Setting Should Be Matched Before Comparing Recommendations?",
+            "s": "Your Review Compares Two Strategy References With Different Table Sizes.",
+            "o": [
+                "Number Of Seats",
+                "Page Color",
+                "Video Length",
+                "Filename Length"
             ],
-            c: 1,
-            e: 'Three months of results is dominated by variance. The honest measure is whether the spots you set out to fix are fixed, which can be checked directly by reviewing recent hands in those spots.',
-            d: 3,
+            "c": 0,
+            "e": "Table Size Affects The Setup. Cosmetic Differences Do Not Resolve The Mismatch.",
+            "d": 2
         },
         {
-            q: 'What is the value of teaching a concept to a weaker player?',
-            s: 'A friend asks you to explain a topic you consider yourself competent in.',
-            o: [
-                'Little, because time spent teaching is time not spent learning',
-                'Teaching forces you to organize the idea fully, which reveals what you only half know',
-                'The value is social, because helping friends keeps the study group together',
-                'Teaching is risky, because explaining your strategy gives it away',
+            "q": "What Was The Average Duration?",
+            "s": "Three Planned Sessions Lasted Ten, Fifteen And Twenty Minutes.",
+            "o": [
+                "Twenty Minutes",
+                "Ten Minutes",
+                "Fifteen Minutes",
+                "Forty-Five Minutes"
             ],
-            c: 1,
-            e: 'Competence often turns out to be a collection of partly understood pieces that work in practice. Explaining them to someone with questions forces those pieces into a structure, and the places where the structure fails are the next things to study.',
-            d: 2,
+            "c": 2,
+            "e": "The Total Is Forty-Five Minutes. Divide By Three Sessions.",
+            "d": 2
         },
         {
-            q: 'How should you approach a new format you have never studied?',
-            s: 'You are moving from cash games to tournaments and feel overwhelmed by how much is different.',
-            o: [
-                'Play a large volume first, because the differences will become clear through experience',
-                'Learn the handful of structural differences first, then build outward from them',
-                'Study everything available before playing a single hand',
-                'Assume your cash skills transfer and adjust only when results demand it',
+            "q": "Which Result Tests Retention?",
+            "s": "You Corrected A Pot Count Yesterday And Want Evidence That The Correction Stuck.",
+            "o": [
+                "Reading Yesterday's Answer Aloud",
+                "Copying The Corrected Total Again",
+                "Saving A Second Copy Of The Hand",
+                "A Correct Unassisted Recount Today"
             ],
-            c: 1,
-            e: 'A new format looks vast because everything is unfamiliar at once. A few structural facts explain most of the differences, and learning those first gives the volume that follows something to attach to.',
-            d: 3,
+            "c": 3,
+            "e": "A Fresh Recount Tests Recall And Method. Copying Does Not Test Independent Performance.",
+            "d": 2
         },
         {
-            q: 'What is the risk in studying advanced material before basics are automatic?',
-            s: 'A beginner is working through a high-level course on multi-street bluffing.',
-            o: [
-                'None, because advanced material is more interesting and interest sustains study',
-                'The advanced ideas get applied without the foundations that make them work',
-                'The risk is only wasted time, since the material will make sense later',
-                'The risk is confidence, because a beginner will feel discouraged by the difficulty',
+            "q": "How Can The Note Preserve That Uncertainty?",
+            "s": "The Hand Record Includes A Disputed Amount You Cannot Verify.",
+            "o": [
+                "Label The Value Confirmed",
+                "Mark The Amount Unresolved",
+                "Use The Biggest Possible Amount",
+                "Enter Your Favorite Estimate As Fact"
             ],
-            c: 1,
-            e: 'Advanced plays depend on a range of basic judgments that the student has not yet built. Applied without them, the plays turn into expensive guesses, and the student concludes the material does not work.',
-            d: 3,
+            "c": 1,
+            "e": "An Unresolved Label Distinguishes Uncertainty From A Confirmed Fact. Revisit If Reliable Evidence Appears.",
+            "d": 2
         },
         {
-            q: 'What does a mature study habit look like over a career?',
-            s: 'A student asks whether professionals still study after years of winning.',
-            o: [
-                'No, because at some point the game is understood and study becomes unnecessary',
-                'Continuous, structured learning as the game and opponents change',
-                'Only during downswings, when something has clearly gone wrong',
-                'Only when moving up in stakes, when new opponents demand new approaches',
+            "q": "What Summary Addresses The Goal?",
+            "s": "You Aim To Identify The Most Frequent Error In A Log Of Missed Checks, Wrong Counts And Seat Mistakes.",
+            "o": [
+                "A Count By Error Category",
+                "A List Of Winning Hands",
+                "The Longest Review Time",
+                "The Total Chips Won"
             ],
-            c: 1,
-            e: 'The player who stops studying is passed by the players who did not, usually without noticing. A sustainable habit is smaller than a beginner\'s but never zero, and it is the reason some players keep winning for decades.',
-            d: 4,
+            "c": 0,
+            "e": "Category Counts Reveal Which Error Occurs Most Often. Profit Totals Do Not Classify Errors.",
+            "d": 2
+        },
+        {
+            "q": "Which Note Supplies A Concrete Next Step?",
+            "s": "Your Final Study Step Is Choosing One Action For The Next Review.",
+            "o": [
+                "Today Was Productive Overall",
+                "Recount Hand 42 Unaided",
+                "I Would Like Fewer Mistakes",
+                "Poker Decisions Can Be Difficult"
+            ],
+            "c": 1,
+            "e": "A Specific Hand And Task Make The Plan Executable. A General Wish Lacks A Next Action.",
+            "d": 2
         },
     ],
 
@@ -6815,396 +6778,394 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-018': [
         {
-            q: 'What is the correct definition of table image as a strategic concept?',
-            s: 'A student uses the phrase constantly but cannot define it.',
-            o: [
-                'How well-dressed and confident you appear',
-                'Each opponent\'s current model of your strategy',
-                'Your lifetime results reputation',
-                'The average of what the whole table thinks of everyone',
+            "q": "Which Bluffs Did They See Live?",
+            "s": "A New Opponent Joins After You Showed Two Bluffs. They Have No Earlier History Or Replay.",
+            "o": [
+                "Neither Earlier Bluff",
+                "The Latest Bluff Only",
+                "Both Earlier Bluffs",
+                "The First Bluff Only"
             ],
-            c: 1,
-            e: 'Image is opponent-specific and observation-based: each player runs a different model of you depending on what they have seen and remembered. Its strategic value is predictive, knowing their model of you tells you how they will interpret your next bet.',
-            d: 1,
+            "c": 0,
+            "e": "They Arrived After Both Reveals. Earlier Spectators Had Different Information.",
+            "d": 2
         },
         {
-            q: 'You have been caught bluffing twice in the last 30 minutes. What is the correct exploitation of your new image?',
-            s: 'The table now visibly distrusts your bets, and players are talking about your bluffs.',
-            o: [
-                'Bluff more; they will assume you cannot possibly bluff again',
-                'Favor value bets and reduce bluffs while calls widen',
-                'Tighten betting frequency for an orbit so opponents stop expecting another bluff',
-                'Show your next three strong hands to reset the image manually',
+            "q": "How Many Folds Could The Newcomer Observe Directly?",
+            "s": "You Folded Eight Times Before A Newcomer Arrived And Twice Afterward.",
+            "o": [
+                "Two Folds",
+                "Eight Folds",
+                "Ten Folds",
+                "Six Folds"
             ],
-            c: 1,
-            e: 'Image exploitation is about second-level thinking: they think you bluff too much, so their calling ranges widen, which raises value-bet EV and craters bluff EV. Playing into their adjustment, not against your own caricature, is the profitable response.',
-            d: 2,
+            "c": 0,
+            "e": "Only The Last Two Occurred While They Were Present. Do Not Assign Them The Earlier Sample.",
+            "d": 2
         },
         {
-            q: 'Against which opponent type is cultivating a table image nearly worthless?',
-            s: 'A player carefully constructs a tight image at a table of drinking tourists playing their first session.',
-            o: [
-                'Aggressive professionals',
-                'Players who are not observing or adjusting',
-                'Tight elderly regulars',
-                'Online players with tracking software',
+            "q": "What Did Opponents See For Certain?",
+            "s": "You Won A Pot Without Showing Your Cards.",
+            "o": [
+                "You Received The Pot",
+                "You Made A Bluff",
+                "You Held The Nuts",
+                "You Held Top Pair"
             ],
-            c: 1,
-            e: 'Image is a message, and messages require a receiver; players focused on their own cards and cocktails are not decoding your folding frequency. Against non-observers, straightforward value-oriented play beats any image investment, which is pure cost with no audience.',
-            d: 2,
+            "c": 0,
+            "e": "The Award Is Public. The Hidden Cards Are Not Established By Winning.",
+            "d": 2
         },
         {
-            q: 'How does anchoring bias shape the image opponents form of you?',
-            s: 'In your first orbit you showed down a wild three-barrel bluff; two hours of tight play later, opponents still call you "the maniac."',
-            o: [
-                'It does not; images update quickly with new evidence',
-                'Vivid first impressions anchor and update slowly',
-                'Anchoring applies only to bet sizing decisions',
-                'Opponents forget everything within one orbit',
+            "q": "What Does The Comment Establish?",
+            "s": "A Player Describes You As Aggressive After You Raised Three Hands In A Row.",
+            "o": [
+                "Your Exact Opening Range",
+                "Your Lifetime Raise Rate",
+                "Their Stated Impression",
+                "The Next Action They Will Take"
             ],
-            c: 1,
-            e: 'Human impression-formation overweights initial and vivid data, and a showdown bluff is both. Knowing this, early-session showdowns are disproportionately valuable advertising, and you should expect opponents\' models of you to lag your actual current strategy by a wide margin.',
-            d: 3,
+            "c": 2,
+            "e": "A Comment Records What They Said. Their Longer-Term Behavior Remains Unknown.",
+            "d": 2
         },
         {
-            q: 'What is the psychological trap of becoming attached to a "fearless bluffer" image?',
-            s: 'A player has built a wild image he is proud of, and keeps bluffing even as the table adjusts to call everything.',
-            o: [
-                'There is no trap; consistency of image is paramount',
-                'Identity capture: defending a persona after it stops paying',
-                'The trap is that bluffing is inherently unprofitable',
-                'The image will attract cheaters to his table',
+            "q": "What Opening Rate Did That Sample Show?",
+            "s": "You Opened Six Times In Twenty Observed Opportunities.",
+            "o": [
+                "Sixty Percent",
+                "Thirty Percent",
+                "Twenty Percent",
+                "Six Percent"
             ],
-            c: 1,
-            e: 'An image is a rented billboard, useful only while it manipulates opponents profitably; the moment they adjust, its value inverts. When persona becomes identity, ego blocks the pivot to value-betting that the new table dynamic screams for, converting an edge into a leak.',
-            d: 3,
-            m: { tiltLevel: 'Medium', emotionalState: 'Prideful', triggerType: 'Image Attachment' },
+            "c": 1,
+            "e": "Six Divided By Twenty Is Thirty Percent. This Is A Sample Proportion.",
+            "d": 2
         },
         {
-            q: 'A quiet tight player suddenly makes a huge river raise. How should your read incorporate his image management?',
-            s: 'He has played 11 percent of hands over four hours and never raised a river.',
-            o: [
-                'Assume he is finally bluffing, since everyone bluffs eventually',
-                'Weight the tight player\'s unusual line strongly toward value',
-                'Ignore the history; each hand is independent',
-                'Call to send a message about not being pushed around',
+            "q": "Why Could Their Impressions Differ?",
+            "s": "Two Players Watched Different Parts Of A Session. One Saw Several Raises And The Other Saw Mostly Folds.",
+            "o": [
+                "Both Knew Every Hidden Holding",
+                "They Observed Different Hands",
+                "Your Private Cards Were Identical",
+                "They Shared A Complete History"
             ],
-            c: 1,
-            e: 'Behavioral consistency is strongest exactly where money peaks: tight players do not select their first river raise of the night as the moment to start bluffing. "Unprecedented action from a predictable player" is among the most reliable read categories in live poker, and it points firmly toward folding.',
-            d: 3,
+            "c": 1,
+            "e": "Different Samples Can Support Different Impressions. Neither Observer Saw The Full Session.",
+            "d": 2
         },
         {
-            q: 'How should awareness of your OWN image change after you win several big pots in a row?',
-            s: 'You have dragged four consecutive significant pots, some at showdown, and the table has gone quiet around you.',
-            o: [
-                'Assume nothing changed; images require weeks to form',
-                'Expect more folds and strength-heavy resistance',
-                'Expect everyone to attack you out of jealousy',
-                'Leave immediately before they adapt',
+            "q": "What Is Still Unknown About That Call?",
+            "s": "An Opponent Called Once After Seeing You Bluff.",
+            "o": [
+                "Whether The Bluff Caused It",
+                "Whether A Hand Was Played",
+                "Whether The Bluff Came Earlier",
+                "Whether They Called"
             ],
-            c: 1,
-            e: 'A visible heater manufactures a temporarily fearsome image, and fear shows up as over-folding and strength-only continues. That means bluffs print and thin value shrinks, the exact opposite adjustment most players make while euphoric, which is why image self-awareness pays.',
-            d: 4,
+            "c": 0,
+            "e": "The Order Is Known. One Sequence Does Not Identify The Reason For Calling.",
+            "d": 2
         },
         {
-            q: 'What is the mental-game skill underlying all image play?',
-            s: 'A coach says image work is "empathy with a scorecard."',
-            o: [
-                'Acting talent from theater training',
-                'Model what each specific opponent has actually observed',
-                'Memorizing your own statistics',
-                'Maintaining a single permanent persona across all games',
+            "q": "Which Evidence Was Available?",
+            "s": "You Want To Know What A Spectator Could Infer From A Live Replay With Hidden Hole Cards.",
+            "o": [
+                "Your Unshown Folded Cards",
+                "Your Public Bet Sizes",
+                "Your Intended Next Action",
+                "Your Private Study Notes"
             ],
-            c: 1,
-            e: 'Image play fails most often through projection, assuming opponents noticed what you noticed and reason as you reason. The skill is running their model: an unobservant player saw nothing, a sharp regular saw everything, and your image-based moves must be addressed to the actual audience.',
-            d: 4,
+            "c": 1,
+            "e": "Bet Sizes Are Public Actions. Hidden Information Is Unavailable In That Replay.",
+            "d": 2
         },
         {
-            q: 'You have been card-dead for two hours and shown down nothing. What image should you expect from an attentive opponent?',
-            s: 'Your actual strategy has not changed, but your visible participation rate is unusually low.',
-            o: [
-                'A tight image based on the actions they observed',
-                'No image at all, because card distribution is private information',
-                'A loose image, because long quiet stretches look deceptive',
-                'Your lifetime image, regardless of tonight\'s evidence',
+            "q": "How Should You Label The Belief?",
+            "s": "You Believe The Table Sees You As Tight. Nobody Has Commented And You Have Not Checked What They Observed.",
+            "o": [
+                "A Verified Table Consensus",
+                "A Hypothesis About Perception",
+                "A Recorded Defense Statistic",
+                "A Confirmed Opponent Strategy"
             ],
-            c: 0,
-            e: 'Table image describes the evidence available to an opponent, not the hidden cause of that evidence. Card-deadness can therefore create a usable tight image even though it says nothing about your intended ranges.',
-            d: 2,
+            "c": 1,
+            "e": "The Belief Describes A Possible Impression. It Needs Evidence Before Being Treated As Shared.",
+            "d": 2
         },
         {
-            q: 'A new player joins after your two exposed bluffs. How much should those bluffs influence your plan against her?',
-            s: 'She did not see either hand and nobody has discussed them since she sat down.',
-            o: [
-                'Fully; one table has one shared image of you',
-                'Partly; chips remember how they were won',
-                'None unless that information reaches her',
-                'Only on the first hand she plays',
+            "q": "What Should You Avoid Assuming?",
+            "s": "You Switch To A New Table With No Familiar Players Or Shared History.",
+            "o": [
+                "That New Players Are Present",
+                "That Your Old Image Carried Over",
+                "That The Hand History Changed",
+                "That You Changed Tables"
             ],
-            c: 2,
-            e: 'Images are held by people, not by the table as an entity. A late arrival cannot adjust to evidence she never received, so treating her like the opponents who saw the bluffs would be an unsupported assumption.',
-            d: 2,
+            "c": 1,
+            "e": "The New Group Lacked Access To The Earlier Sample. Prior Impressions May Not Transfer.",
+            "d": 1
         },
         {
-            q: 'Which observation is the strongest evidence that an opponent has actually adjusted to your image?',
-            s: 'You suspect the cutoff now believes you are opening too many buttons.',
-            o: [
-                'He looks at you after every hand',
-                'He mentions that you have won several pots',
-                'He buys more chips before your blind',
-                'A relevant change in how often he defends or three-bets',
+            "q": "How Many Hands Were Publicly Revealed To The Table?",
+            "s": "A Hand Was Shown To The Whole Table And A Second Was Shared Privately With One Friend Afterward.",
+            "o": [
+                "Three Hands",
+                "Zero Hands",
+                "One Hand",
+                "Two Hands"
             ],
-            c: 3,
-            e: 'An image matters strategically only when it changes behavior. Relevant action-frequency changes provide stronger evidence than attention, conversation, or stack management, none of which establishes a poker adjustment.',
-            d: 3,
+            "c": 2,
+            "e": "The Private Message Reached A Different Audience. Only The First Hand Was Public.",
+            "d": 2
         },
         {
-            q: 'You showed a large bluff, but the next three value bets were folded to. What is the best conclusion?',
-            s: 'You expected the exposed bluff to generate immediate calls.',
-            o: [
-                'Reassess who saw it and look for actual adjustment',
-                'The table is certainly setting a trap for you',
-                'The bluff advertisement failed, so show every future hand',
-                'Bet larger with all hands until someone calls',
+            "q": "Which Example Is Directly Supported As Memorable To Them?",
+            "s": "Your Opponent Says They Remember A Big Bluff. You Also Made Several Unshown Value Bets.",
+            "o": [
+                "The Bluff They Mentioned",
+                "The First Unseen Holding",
+                "Every Hidden Value Bet",
+                "Your Private Range Notes"
             ],
-            c: 0,
-            e: 'Image hypotheses must be tested against behavior rather than treated as facts. Three folds may reflect weak ranges, different players, or no adjustment, so the disciplined response is more observation rather than an escalating attempt to manufacture calls.',
-            d: 3,
+            "c": 0,
+            "e": "They Specifically Mentioned The Bluff. You Cannot Infer Memory Of Hidden Cards.",
+            "d": 2
         },
         {
-            q: 'What is the main danger of using a single table-wide label for your image?',
-            s: 'You describe yourself as "the tight player" without distinguishing among opponents.',
-            o: [
-                'The label is too difficult to remember during a hand',
-                'It prevents you from changing seats',
-                'Different opponents saw different evidence and update differently',
-                'Tight images are usually strategically harmful',
+            "q": "What Raise Rate Could Pat Observe While Seated?",
+            "s": "You Raised Four Times In Ten Opportunities While Pat Was Present And Twice In Ten After Pat Left.",
+            "o": [
+                "Thirty Percent",
+                "Twenty Percent",
+                "Sixty Percent",
+                "Forty Percent"
             ],
-            c: 2,
-            e: 'One opponent may have seen your bluff, another only your folds, and a third may not be watching. Maintaining separate lightweight models avoids making a precise adjustment to an imaginary consensus.',
-            d: 3,
+            "c": 3,
+            "e": "Use Your Four Raises In The Ten Opportunities Pat Observed. The Later Hands Belong Outside That Window.",
+            "d": 1
         },
         {
-            q: 'When is deliberately showing a folded or winning hand most defensible as image management?',
-            s: 'You are considering giving away private information to shape later action.',
-            o: [
-                'Whenever the hand makes you look clever',
-                'Whenever the pot was large',
-                'Whenever a friend at the table asks',
-                'When a predicted response repays the cost',
+            "q": "What Information Did The Face-Down Folds Conceal?",
+            "s": "A Rival Sees You Show Two Strong Hands. You Folded Several Weak Hands Face Down.",
+            "o": [
+                "The Order Of Your Actions",
+                "The Exact Folded Cards",
+                "The Fact That You Folded",
+                "Your Seat At The Table"
             ],
-            c: 3,
-            e: 'Showing is an investment, not entertainment: it has an immediate information cost and an uncertain future return. Without a defined observer, predicted adjustment, and likely opportunity to exploit it, keeping the hand private is superior.',
-            d: 4,
+            "c": 1,
+            "e": "Folding Is Public. The Card Identities Remained Hidden.",
+            "d": 1
         },
         {
-            q: 'An opponent calls your river bet and says, "I knew you were bluffing," but you show value. What should you update?',
-            s: 'The comment is spontaneous and consistent with several earlier light calls.',
-            o: [
-                'He may currently discount your value; keep verifying',
-                'Assume every player now shares that belief',
-                'Conclude that verbal statements usually reveal exact ranges',
-                'Ignore it because table talk rarely contains information',
+            "q": "Which Task Meets That Goal?",
+            "s": "A Friend Suggests A Conspicuous Bet Solely To Change How Strangers See You. You Want To Study Image Without Risking Chips.",
+            "o": [
+                "Make The Suggested Bet",
+                "Pay To Enter Another Game",
+                "Analyze A Saved Public Replay",
+                "Call To Force A Showdown"
             ],
-            c: 0,
-            e: 'The statement and action jointly support an opponent-specific hypothesis that your bets are being under-credited. It is useful evidence, but not certainty or a table-wide fact, so subsequent decisions should remain responsive to new observations.',
-            d: 3,
+            "c": 2,
+            "e": "A Replay Lets You Examine Visible Actions. It Requires No Additional Wager.",
+            "d": 1
         },
         {
-            q: 'How should a HUD statistic affect your understanding of table image in an online game?',
-            s: 'A regular has thousands of hands on you, while a recreational player has only twelve.',
-            o: [
-                'Both opponents necessarily see the same image because the software is shared',
-                'HUD data eliminates the need to observe current dynamics',
-                'The regular may use long-term data; the newcomer, recent hands',
-                'Recent actions rarely matter once a database exists',
+            "q": "Which Comparison Addresses The Question?",
+            "s": "You Want To Test Whether Calls Against Your River Bets Increased After A Reveal.",
+            "o": [
+                "The Largest Pot Before The Reveal",
+                "Your Win Count After The Reveal",
+                "Matched Call Rates Before And After",
+                "Total Session Length After Dinner"
             ],
-            c: 2,
-            e: 'A long-term statistical image and a short-term narrative image can coexist at the same table. Their weight depends on what each opponent has access to and actually uses, so identical actions need not produce identical responses.',
-            d: 4,
+            "c": 2,
+            "e": "Use Comparable River Bets In Both Periods. A Difference Alone Cannot Prove The Reveal Caused It.",
+            "d": 1
         },
         {
-            q: 'Why is a dramatic showdown often over-weighted in table-image analysis?',
-            s: 'One unusual bluff is remembered more vividly than twenty routine folds.',
-            o: [
-                'Showdowns reveal nothing because cards are random',
-                'Routine folds are usually more important than revealed cards',
-                'Players calculate exact Bayesian weights for every hand',
-                'Vivid evidence is remembered beyond its true frequency',
+            "q": "What Changed In Observed Call Rate?",
+            "s": "You Recorded Two Calls In Five Comparable Spots Before A Reveal And Three In Five Afterward.",
+            "o": [
+                "Up Twenty Percentage Points",
+                "Unchanged At Forty Percent",
+                "Up Ten Percentage Points",
+                "Down Twenty Percentage Points"
             ],
-            c: 3,
-            e: 'Availability and salience biases make vivid exposed hands disproportionately influential. The effect is useful only if you recognize that opponents may remember the story rather than estimate the underlying frequency accurately.',
-            d: 3,
+            "c": 0,
+            "e": "Two Of Five Is Forty Percent. Three Of Five Is Sixty Percent.",
+            "d": 2
         },
         {
-            q: 'You have a tight image, but a strong regular keeps folding the big blind at normal rates. What is the best adjustment?',
-            s: 'Your image-based steal hypothesis has not appeared in his behavior.',
-            o: [
-                'Keep opening based on his real defense rate, not your assumed image',
-                'Open every button until he proves he can call',
-                'Tell him that you have been playing tight',
-                'Reduce steals for an orbit to preserve the tight image for a later, larger pot',
+            "q": "Which Fact Should Challenge Your Impression?",
+            "s": "You Think A Blind Folds Often Because You Look Tight, But Their Observed Defense Rate Is High.",
+            "o": [
+                "You Hoped For Folds",
+                "Your Avatar Looked Calm",
+                "You Felt Selective",
+                "They Defended Frequently"
             ],
-            c: 0,
-            e: 'An image is valuable through its measured effect, not as a reward for prior discipline. If the predicted over-fold is absent, expanding beyond what the actual defense rate supports turns a sound hypothesis into wishful exploitation.',
-            d: 4,
+            "c": 3,
+            "e": "Frequent Defense Conflicts With The Expectation Of Frequent Folds. Their Reason Is Still Unknown.",
+            "d": 2
         },
         {
-            q: 'What distinguishes an image adjustment from a strategy leak?',
-            s: 'After being seen bluffing, you consider tightening your betting range.',
-            o: [
-                'An image adjustment must last for the rest of the session',
-                'A leak usually involves losing a showdown',
-                'It tracks demonstrated behavior and changes when that behavior changes',
-                'There is no meaningful distinction',
+            "q": "How Many Hole Cards Did That Reveal Establish?",
+            "s": "You Show One Hole Card After A Hand. The Other Stays Concealed.",
+            "o": [
+                "Two Cards",
+                "Three Cards",
+                "Zero Cards",
+                "One Card"
             ],
-            c: 2,
-            e: 'Good exploitation is conditional and monitored. The same value-heavy shift becomes a leak if it continues after opponents stop calling wider or if it was based only on an imagined reaction in the first place.',
-            d: 4,
+            "c": 3,
+            "e": "Only The Displayed Card Became Public. The Other Card Remains Uncertain.",
+            "d": 2
         },
         {
-            q: 'At a multiway table, who should matter most when evaluating whether your loose image increases a value bet?',
-            s: 'Three opponents remain, but only one must decide whether to call your river bet.',
-            o: [
-                'The player who has known you longest outside poker',
-                'The average opinion of all players who were dealt in',
-                'The dealer, because the dealer saw every hand',
-                'The current decision-maker and what that player observed',
+            "q": "How Should That Example Count Toward Voluntary Entries?",
+            "s": "You Want To Measure How Often You Voluntarily Entered Pots. Your Sample Includes A Forced Blind Followed By A Fold Without Extra Chips.",
+            "o": [
+                "Two Voluntary Entries",
+                "One Voluntary Entry",
+                "Zero Voluntary Entries",
+                "A Voluntary Raise"
             ],
-            c: 3,
-            e: 'Image analysis should follow the decision path. Other players may affect future hands, but the current bet earns or loses money through the range and beliefs of the opponent who is choosing now.',
-            d: 2,
+            "c": 2,
+            "e": "The Blind Was Compulsory. The Player Added Nothing Voluntarily.",
+            "d": 2
         },
         {
-            q: 'What is a reliable way to track table image without overloading attention?',
-            s: 'You want opponent-specific awareness but cannot maintain elaborate narratives for nine players.',
-            o: [
-                'Keep one or two decision-relevant observations per opponent',
-                'Assign everyone a permanent personality type on the first orbit',
-                'Memorize every folded hand you might have held',
-                'Ask each opponent directly how they perceive you',
+            "q": "What Information Is Missing From That Conclusion?",
+            "s": "A Player Saw You Open Three Consecutive Times And Assumes The Fourth Hand Must Be Weak.",
+            "o": [
+                "The Fact That Raises Occurred",
+                "The Fourth Hand's Cards",
+                "The Order Of The First Three Hands",
+                "The Earlier Open Count"
             ],
-            c: 0,
-            e: 'Compact notes such as "saw two bluffs" or "joined after heater" preserve the information that can change a future decision. Elaborate stories create false precision and consume attention needed for the current hand.',
-            d: 2,
+            "c": 1,
+            "e": "A Streak Describes Earlier Actions. It Cannot Identify The Next Holding.",
+            "d": 2
         },
         {
-            q: 'You normally play aggressively, but today the table has seen only your strong hands. Which statement is strategically correct?',
-            s: 'Your self-image and your observed image have diverged.',
-            o: [
-                'Opponents should know your normal style from intuition',
-                'Your intent determines image more than exposed actions',
-                'Use the image their evidence supports, not your self-image',
-                'Avoid all bluffs until another session',
+            "q": "Which Pair Of Records Supports That Comparison?",
+            "s": "You Want To Compare Your Self-Image With Observable Behavior.",
+            "o": [
+                "Two Copies Of Your Estimate",
+                "Two Unrelated Payout Totals",
+                "Your Estimate And Logged Action Rate",
+                "A Nickname And Profile Photo"
             ],
-            c: 2,
-            e: 'Opponents cannot respond to unobserved frequencies. A player who thinks of himself as loose can still possess a tight image today, and profitable adjustments begin by separating personal identity from the information available at this table.',
-            d: 3,
+            "c": 2,
+            "e": "Self-Assessment And Measured Actions Supply Two Distinct Views. Use A Common Period.",
+            "d": 1
         },
         {
-            q: 'Why can trying to "balance your image" after every exposed hand be costly?',
-            s: 'After showing value, you feel compelled to bluff soon so nobody labels you tight.',
-            o: [
-                'Opponents update slowly, so a deliberate counter-move after each showdown keeps them uncertain',
-                'Balance applies only to tournament poker',
-                'Exposed value hands make future bluffs less credible for the rest of the session',
-                'It lets the last result dictate a context-free next action',
+            "q": "What Limitation Should Accompany Their Impression?",
+            "s": "A Spectator Saw A Highlight Reel Containing Only Bluffs.",
+            "o": [
+                "The Sample Excluded Other Lines",
+                "The Cards Were Independently Dealt",
+                "The Clip Included Every Decision",
+                "The Session Contained Only Bluffs"
             ],
-            c: 3,
-            e: 'Image is an input, not a command. Compensating mechanically turns a descriptive observation into emotional sequencing, and attentive opponents can exploit the forced switch as easily as any other pattern.',
-            d: 4,
-            m: { tiltLevel: 'Low', emotionalState: 'Self-Conscious', triggerType: 'Showdown Exposure' },
+            "c": 0,
+            "e": "The Editing Selected Bluffs. It Cannot Establish Their Share Of All Hands.",
+            "d": 2
         },
         {
-            q: 'An opponent accuses you of always having it after you value-bet twice. What is the disciplined use of that comment?',
-            s: 'You are considering a bluff in a later, unrelated pot against the same player.',
-            o: [
-                'Treat it as a hypothesis and require behavior plus a sound spot',
-                'Bluff the very next hand regardless of cards or board',
-                'Assume he is reverse-telling you and will call everything',
-                'Ignore all speech as strategically meaningless',
+            "q": "Which Statement Stays Factual?",
+            "s": "You Saw A Replay In Which An Opponent Folded To You Three Times. Their Thoughts Were Not Recorded.",
+            "o": [
+                "They Feared A Large Pot",
+                "They Respected My Image",
+                "They Folded Three Times",
+                "They Regretted An Earlier Call"
             ],
-            c: 0,
-            e: 'Table talk can reveal a model, but a model is not permission to abandon hand selection. The best use is to combine the clue with observed folds and a technically credible candidate, then monitor the result without becoming attached to the read.',
-            d: 4,
+            "c": 2,
+            "e": "The Action Count Is Visible. The Motives Remain Hypotheses.",
+            "d": 1
         },
         {
-            q: 'How quickly should you expect a sharp opponent to update an outdated image?',
-            s: 'You shifted from a loose first hour to a disciplined second hour.',
-            o: [
-                'Only after a large contradictory showdown, because first impressions resist ordinary evidence',
-                'Exactly after three hands, regardless of evidence',
-                'Update speed varies; infer it from changed responses',
-                'Only after you announce the change',
+            "q": "How Should You Estimate What That Tablemate Saw?",
+            "s": "A Tablemate Missed The First Half Of The Session. Your Notes Combine Both Halves.",
+            "o": [
+                "Replace Actions With Final Profit",
+                "Use Only Hands Before Arrival",
+                "Use The Entire Session Unchanged",
+                "Restrict The Log To Their Attendance"
             ],
-            c: 2,
-            e: 'Good opponents update faster than inattentive ones, yet even they need evidence. Because there is no universal expiry time, the practical signal is a change in how they defend, call, or attack you.',
-            d: 3,
+            "c": 3,
+            "e": "Attendance Defines The Available Observations. Earlier Actions Were Outside That Window.",
+            "d": 2
         },
         {
-            q: 'What is the image implication of playing in an anonymous online pool?',
-            s: 'Opponent identities reset and players cannot retain long-term notes between tables.',
-            o: [
-                'Your permanent personal brand becomes more important',
-                'Every player has access to your lifetime statistics',
-                'Treat each new orbit as a fresh image because recent actions dominate memory',
-                'Long-term reputation fades, but session-level image still matters',
+            "q": "What Share Of These Shown Hands Were Bluffs?",
+            "s": "You Have Two Shown Bluffs And Six Shown Value Hands In A Sample.",
+            "o": [
+                "Three Quarters",
+                "One Half",
+                "One Third",
+                "One Quarter"
             ],
-            c: 3,
-            e: 'Anonymity shortens the memory horizon rather than eliminating perception. Current opponents may still react to visible recent actions, so image work becomes local and temporary instead of reputation-based.',
-            d: 2,
+            "c": 3,
+            "e": "Two Out Of Eight Is One Quarter. Hidden Hands Are Outside This Calculation.",
+            "d": 2
         },
         {
-            q: 'You suspect your aggressive image will earn a thin river call. What should happen before you bet?',
-            s: 'The value margin is close and the opponent has seen several large bluffs.',
-            o: [
-                'Estimate whether wider calls add enough worse hands',
-                'Bet automatically because image usually increases calls',
-                'Choose the largest possible size to maximize the image effect',
-                'Show a bluff first, even if it requires losing the current pot',
+            "q": "Whose Stated Impression Is Known?",
+            "s": "An Opponent Describes You As Passive But Then Leaves. Their Replacement Says Nothing.",
+            "o": [
+                "The Replacement's",
+                "The Whole Table's",
+                "Both Players'",
+                "The Departing Player's"
             ],
-            c: 0,
-            e: 'Image does not replace range analysis; it modifies it. A thin value bet remains valid only when the anticipated adjustment adds enough worse calls and the size is appropriate for that adjusted range.',
-            d: 5,
+            "c": 3,
+            "e": "Only The Departing Player Commented. Do Not Transfer Their Opinion To The Replacement.",
+            "d": 2
         },
         {
-            q: 'Which practice best prevents confirmation bias in table-image reads?',
-            s: 'You believe an opponent sees you as a bluffer and notice every light call.',
-            o: [
-                'Count only hands that reach showdown',
-                'Change your read whenever you lose a pot',
-                'Record behavior that contradicts the image hypothesis',
-                'Avoid forming image hypotheses at all',
+            "q": "What Should You Use For Each Observer?",
+            "s": "You Compare How Frequently Two Rivals Saw You Raise. One Watched Forty Opportunities And Another Ten.",
+            "o": [
+                "Total Raises At Every Table",
+                "Your Entire Lifetime Hand Count",
+                "The Number Of Showdowns Won",
+                "Raises Divided By Opportunities Seen"
             ],
-            c: 2,
-            e: 'A useful model must risk being wrong. Tracking predictions that fail, not just memorable confirmations, prevents a favorite story from surviving after the opponent\'s actual decisions have contradicted it.',
-            d: 4,
+            "c": 3,
+            "e": "The Denominator Must Match Each Observer's Window. Raw Totals Ignore Exposure.",
+            "d": 2
         },
         {
-            q: 'What is wrong with sacrificing a clearly profitable play solely to preserve a desired image?',
-            s: 'You consider folding a strong value hand so opponents keep thinking you are cautious.',
-            o: [
-                'Nothing; image value usually exceeds one pot',
-                'It is wrong only in cash games',
-                'The image will be stronger if you show the fold',
-                'Uncertain future image value may not repay immediate EV',
+            "q": "Which Revision Reflects The Evidence?",
+            "s": "You Want To Correct An Exaggerated Note Saying Everyone Thinks You Bluff. One Person Made That Claim.",
+            "o": [
+                "The Table Expects A Bluff",
+                "My Bluff Rate Is Known",
+                "One Player Said I Bluff",
+                "All Opponents Agree"
             ],
-            c: 3,
-            e: 'Image investments need the same expected-value discipline as any other decision. Giving up known profit for a vague future benefit is usually an ego-driven performance rather than a measured strategic trade.',
-            d: 5,
+            "c": 2,
+            "e": "One Comment Supports One Attributed Statement. It Cannot Establish Consensus.",
+            "d": 2
         },
         {
-            q: 'What is the best post-session review question for improving table-image awareness?',
-            s: 'You want review notes that create better predictions next session.',
-            o: [
-                'Compare their evidence, your prediction, and action',
-                'Did I look confident while stacking chips?',
-                'How many hands did I show to the table?',
-                'Did opponents compliment my playing style?',
+            "q": "Which Category Fits The Note?",
+            "s": "Your Worksheet Separates Public Action, Private Intention And Inferred Image. You Write That You Hoped To Look Strong.",
+            "o": [
+                "Published Action Count",
+                "Confirmed Table Opinion",
+                "Observed Response",
+                "Private Intention"
             ],
-            c: 0,
-            e: 'Review improves image skill by comparing a specific information set and behavioral prediction with evidence. That process calibrates perspective-taking; appearance, compliments, and raw show counts do not test whether a model helped a decision.',
-            d: 4,
+            "c": 3,
+            "e": "The Hope Is Yours. It Does Not Establish What Others Perceived.",
+            "d": 1
         },
     ],
 
@@ -8443,7 +8404,7 @@ function formatQuestion(raw, idx, gameId, level) {
     // Level, count, selection order and seenIds never affect this mapping.
     // These reviewed banks already have balanced, independently shuffled answer slots.
     // Preserve the authored order and keep legacy fingerprints unchanged elsewhere.
-    const correctIndex = ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020'].includes(gameId)
+    const correctIndex = Object.hasOwn(BANK, gameId) && !['psy-001', 'psy-003', 'cash-020'].includes(gameId)
         ? raw.c : (idx + stableGameSeed(gameId)) % OPTION_IDS.length;
     const distractors = raw.o.filter((_, rawIndex) => rawIndex !== raw.c);
     const displayOptions = new Array(OPTION_IDS.length);

@@ -175,6 +175,7 @@ export function isAuditedTournamentChartScenarioHash(hash) {
  */
 export function hydrateMissingPIOScenarioContract(question, gameConfig) {
   if (!question || typeof question !== 'object') return question;
+  if (question.scenario?.isCatalogExercise === true && question.source === 'CURATED_SCENARIO') return question;
   if (gameConfig?.id === 'adv-002' && question.scenario?.isSuitComparison) return question;
   if (['adv-006', 'adv-013'].includes(gameConfig?.id) && question.scenario?.isExactArithmetic) return question;
   const source = normalize(gameConfig?.sourceOfTruth);
@@ -364,6 +365,15 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
  * and psychology games, where a mismatched row changes the lesson itself.
  */
 export function filterCachedRowsForGame(rows, gameConfig, options = {}) {
+  if (options.exerciseGameId) {
+    return rows.filter(row => {
+      const q = row?.question_data;
+      return row?.engine_type === 'PIO' && row.source_classification === 'CURATED' &&
+        q?.gameId === options.exerciseGameId && q.id === row.question_id &&
+        q.source === 'CURATED_SCENARIO' && q.scenario?.isCatalogExercise === true &&
+        q.scenario.isConceptQuestion === true;
+    });
+  }
   const streetCompatible = filterRowsToDeclaredStreet(rows, gameConfig);
   const source = normalize(gameConfig?.sourceOfTruth);
 

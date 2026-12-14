@@ -9,6 +9,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
+import { isCatalogLesson } from '../../lib/training/catalogLessons.mjs';
 import { isFixedFlopGame } from '../../lib/training/pioV31GameIds.mjs';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -798,7 +799,8 @@ function GodModeArenaInner({
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
   const isEvRound = gameId === 'adv-006';
   const isSuitRound = gameId === 'adv-002';
-  const isCountingRound = isSuitRound || isEvRound || gameId === 'adv-013';
+  const isCatalogRound = isCatalogLesson(gameId);
+  const isCountingRound = isCatalogRound || isSuitRound || isEvRound || gameId === 'adv-013';
   const canPracticeCurrentHand = reviewedHandPresentation(currentQuestion).playable;
   const handPracticeEligibilityRef = useRef(canPracticeCurrentHand);
   handPracticeEligibilityRef.current = canPracticeCurrentHand;
@@ -1717,10 +1719,10 @@ function GodModeArenaInner({
           )}
           {isCountingRound ? (
             <section className="sp-arena-review__score sd-panel" style={{ ...styles.scoreHero, marginBottom: 12 }}>
-              <h2 style={{ color: 'var(--sd-white-ink)' }}>{isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
+              <h2 style={{ color: 'var(--sd-white-ink)' }}>{isCatalogRound ? (gameName || 'Poker Math') : isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting'}</h2>
               <div style={{ ...styles.scoreHeroValue, color: 'var(--sd-ice)' }}>{accuracy}%</div>
-              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} {isSuitRound || isEvRound ? 'Answers' : 'Counts'} Correct</div>
-              {isSuitRound ? <p>Compare Both Check Rates In The Same Solve. A Suit Change Can Affect Flush Draws And Which Cards Remain Available.</p> : isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
+              <div style={styles.scoreHeroLabel}>{correctCount} Of {effectiveTotalGraded} {isCatalogRound || isSuitRound || isEvRound ? 'Answers' : 'Counts'} Correct</div>
+              {isCatalogRound ? <p>Use The Stated Inputs For Each Calculation. Review The Units And Round Only Your Final Answer.</p> : isSuitRound ? <p>Compare Both Check Rates In The Same Solve. A Suit Change Can Affect Flush Draws And Which Cards Remain Available.</p> : isEvRound ? <p>Include Both Bets In The Final Pot. Divide The Call By That Pot For Break-Even Equity. For Call EV, Multiply The Pot By Your Equity And Subtract The Call.</p> : <p>Remove The Known Cards First. Count Suited And Offsuit Holdings Separately, Then Add Each Hand Class Once.</p>}
             </section>
           ) : (
           <>
@@ -4091,7 +4093,7 @@ function GodModeArenaInner({
                 })();
                 if (isCountingRound) {
                   shareResult({
-                    gameTitle: isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting',
+                    gameTitle: isCatalogRound ? (gameName || 'Poker Math') : isSuitRound ? 'Suit & Blocker Lab' : isEvRound ? 'EV Calculations' : 'Combo Counting',
                     score: accuracy,
                     scoreLabel: 'ACCURACY (%)',
                     subtitle: `Level ${currentLevel} · ${countLabel(effectiveTotalGraded, 'Question')}`,

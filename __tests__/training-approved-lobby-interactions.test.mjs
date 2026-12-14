@@ -1,3 +1,4 @@
+import { lessons, exerciseSelectionError } from '../src/lib/training/catalogLessons.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -91,8 +92,8 @@ function cards(tree) {
   return tree.root.findAll((node) => node.type === 'article' && node.props['data-training-game-card']);
 }
 
-function resultsProps(filters = DEFAULT_LOBBY_FILTERS, callbacks = {}, context = {}) {
-  const items = filterAndSortTrainingGames(TRAINING_LIBRARY, filters, context);
+function resultsProps(filters = DEFAULT_LOBBY_FILTERS, callbacks = {}, context = {}, games = TRAINING_LIBRARY) {
+  const items = filterAndSortTrainingGames(games, filters, context);
   return {
     sections: buildLobbySections(items, filters),
     filters,
@@ -138,7 +139,7 @@ test('search, clear, favorites and mode controls preserve the real filter contra
   const props = () => ({ filters, totalCount: TRAINING_LIBRARY.length, filteredCount: 107, counts: {}, favoriteCount: 1,
     onUpdateFilters(next) { patch = next; }, onResetFilters() {}, onOpenFiltersSheet() { opened += 1; } });
   const tree = render(t, Controls, props());
-  const game = TRAINING_LIBRARY.find((entry) => entry.id === 'mtt-001');
+  const game = TRAINING_LIBRARY.find((entry) => entry.id === 'mtt-018');
   act(() => tree.root.findByType('input').props.onChange({ target: { value: game.name } }));
   filters = { ...filters, ...patch };
   assert.deepEqual(filterAndSortTrainingGames(TRAINING_LIBRARY, filters).map((item) => item.game.id), [game.id]);
@@ -229,12 +230,12 @@ test('View All selects the shelf category, while favorites stay in a direct resu
 
 test('under-review favorites remain visible without launch paths, including preview and warmup', t => {
   const available = TRAINING_LIBRARY.find(lobbyFilters.canStartTrainingGame);
-  const pending = TRAINING_LIBRARY.find(game => !lobbyFilters.canStartTrainingGame(game));
+  const pending = { ...available, id: 'cash-999', name: 'Unreviewed Sample' };
   const favoriteIds = new Set([pending.id, available.id]);
   const onStart = t.mock.fn();
   const onToggleFavorite = t.mock.fn();
   const tree = render(t, Results, resultsProps({ ...DEFAULT_LOBBY_FILTERS, favoritesOnly: true },
-    { onStart, onToggleFavorite }, { favoriteIds }));
+    { onStart, onToggleFavorite }, { favoriteIds }, [available, pending]));
   const [first, card] = cards(tree);
   assert.equal(first.props['data-training-play-game'], available.id);
   assert.equal(card.props['data-game-id'], pending.id);
@@ -320,7 +321,8 @@ test('Configure changes variant and street before launching the same canonical g
   const item = filterAndSortTrainingGames(TRAINING_LIBRARY, DEFAULT_LOBBY_FILTERS).find((entry) => entry.game.id === 'cash-005');
   let closed = 0;
   let launched;
-  // Exercise the configurable hand path in isolation even while cash-005 is withheld.
+  // The reviewed Omaha bank is fixed. Simulate a configurable hand instead.
+  item.game = { ...item.game, isCatalogExercise: false };
   const HandPreview = component('lobby/TrainingGamePreviewSheet.jsx', {
     '../../../lib/training/pioV31GameIds.mjs': require('../src/lib/training/pioV31GameIds.mjs'),
     '../../../lib/training/trainingLobbyFilter.mjs': { canStartTrainingGame: game => game?.id === item.game.id },
@@ -387,7 +389,7 @@ const Home = component('TrainingFinderHome.js', {
   '../../lib/training/trainingLobbyFilter.mjs': lobbyFilters,
 });
 const Nav = component('TrainingFinderNav.js');
-const finderCategories = ['CASH', 'PSYCHOLOGY', 'ADVANCED'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED'];
 
 function renderFinder(t, games = TRAINING_LIBRARY) {
   const handlers = Object.fromEntries(['onBrowse', 'onWarmup', 'onGame', 'onTab'].map(key => [key, t.mock.fn()]));
@@ -420,7 +422,11 @@ test('Finder exposes every reviewed bank once, and launches its own preview', t 
   const ids = ready.map(node => node.props['data-reviewed-game']);
   assert.deepEqual(ids, TRAINING_LIBRARY.filter(lobbyFilters.canStartTrainingGame).map(game => game.id));
   assert.equal(new Set(ids).size, ready.length);
-  for (const id of ['psy-011', 'psy-014', 'psy-015', 'psy-019', 'psy-020', 'adv-002', 'adv-006', 'adv-013', 'psy-001', 'psy-003', 'cash-002', 'cash-021']) {
+  assert.equal(ids.length, 107);
+  const group = root.findByType('details');
+  assert.equal(group.props.open, false);
+  assert.match(text(group.findByType('summary')), /107 Games Ready To Play/);
+  for (const id of ids) {
     const button = ready.find(node => node.props['data-reviewed-game'] === id);
     assert.ok(button, id);
     act(() => button.props.onClick());
@@ -559,14 +565,16 @@ test('arena deep links redirect hidden titles before login or session creation',
     if (id.endsWith('/scrollLock')) return { clearBodyScrollLockIfUnheld() {} };
     if (id.endsWith('/TRAINING_LIBRARY')) return { getGameById: id => TRAINING_LIBRARY.find(game => game.id === id) };
     if (id.endsWith('/pioV31GameIds.mjs')) return require('../src/lib/training/pioV31GameIds.mjs');
-    if (id.endsWith('/trainingLobbyFilter.mjs')) return lobbyFilters;
+    if (id.endsWith('/trainingLobbyFilter.mjs')) return { ...lobbyFilters, canStartTrainingGame: game => game.id !== withdrawn && lobbyFilters.canStartTrainingGame(game) };
     if (id.endsWith('/trainingPresets.mjs')) return trainingPresets;
     if (id.endsWith('/customTrainingLaunchContract.mjs')) return require('../src/lib/training/customTrainingLaunchContract.mjs');
     if (id === 'next/head' || /\/(ConnectionToast|ErrorBanner)$/.test(id)) return { default: () => null };
     assert.fail('unexpected Arena dependency ' + id);
   };
   new Function('require', 'module', 'exports', outputText)(imports, module, module.exports);
-  for (const game of TRAINING_LIBRARY) {
+  let withdrawn;
+  for (const [index, game] of [...TRAINING_LIBRARY, TRAINING_LIBRARY[0]].entries()) {
+    if (index === TRAINING_LIBRARY.length) withdrawn = game.id;
     const { id: gameId } = game;
     router.query = { gameId, start: '1' };
     router.asPath = '/hub/training/arena/' + gameId + '?start=1';
@@ -575,7 +583,7 @@ test('arena deep links redirect hidden titles before login or session creation',
     let tree;
     act(() => { tree = create(React.createElement(module.exports.default)); });
     try {
-      if (lobbyFilters.canStartTrainingGame(game)) {
+      if (game.id !== withdrawn && lobbyFilters.canStartTrainingGame(game)) {
         assert.equal(getAuthUser.mock.callCount(), 1);
         assert.ok(navigate.mock.calls.some(({ arguments: [url] }) => url === '/auth/login?redirect=' + encodeURIComponent(router.asPath)));
       } else {
@@ -588,5 +596,32 @@ test('arena deep links redirect hidden titles before login or session creation',
     } finally {
       act(() => tree.unmount());
     }
+  }
+});
+
+test('each math preview uses its reviewed preset and rejects incompatible variant filters', t => {
+  const banks = TRAINING_LIBRARY.filter(game => game.isCatalogExercise);
+  assert.equal(banks.length, 80);
+  assert.deepEqual(new Set(banks.map(game => game.id)), new Set(Object.keys(lessons)));
+  for (const game of banks) {
+    const id = game.id;
+    assert.equal(game.exerciseTitle || game.name, lessons[id][0]);
+    const preset = trainingPresets.resolveArenaPresetForGame(id);
+    assert.equal(exerciseSelectionError(id, preset), '', id);
+    assert.equal(preset.variant, id === 'cash-005' ? 'plo4' : 'nlh');
+    for (const field of ['heroPosition', 'villainPosition', 'stackDepthBb', 'targetStreet']) {
+      assert.equal(preset[field], undefined, id);
+    }
+    for (const variant of ['nlh', 'plo4', 'plo5']) {
+      assert.equal(filterAndSortTrainingGames([game], { ...DEFAULT_LOBBY_FILTERS, variant }).length,
+        Number(variant === preset.variant), id);
+    }
+    const [item] = filterAndSortTrainingGames([game], DEFAULT_LOBBY_FILTERS);
+    assert.equal(item.meta.stackBb, null);
+    const onLaunch = t.mock.fn();
+    const preview = render(t, Preview, { item, defaultVariant: 'plo5', onLaunch, onClose() {} });
+    assert.equal(preview.root.findAllByType('fieldset').length, 0);
+    act(() => button(preview, 'Play Drill').props.onClick());
+    assert.deepEqual(onLaunch.mock.calls[0].arguments, [game, {}]);
   }
 });

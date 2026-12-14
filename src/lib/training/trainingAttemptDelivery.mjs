@@ -1,3 +1,4 @@
+import { matchesCatalogExercise } from './catalogExercises.mjs';
 import { buildSuitComparisonQuestion } from './suitComparison.mjs';
 
 function matchesSuitComparison(question) {
@@ -381,7 +382,8 @@ export function trainingQuestionCampaignEligibility(question) {
       && normalizeAuthorityValue(question.dataQuality) === 'CURATED'
       && sourceClassification === 'CURATED'
       && canonicalCuratedPolicyMatchesQuestion(question)
-      && (question.gameId === 'adv-002' || scenario.isSuitComparison
+      && (scenario.isCatalogExercise === true ? matchesCatalogExercise(question)
+        : question.gameId === 'adv-002' || scenario.isSuitComparison
         ? matchesSuitComparison(question)
         : scenario.isExactArithmetic === true
         ? matchesFiniteMathCampaign(question, question.gameId, 1,

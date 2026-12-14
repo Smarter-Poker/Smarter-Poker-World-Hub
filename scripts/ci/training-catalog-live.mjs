@@ -1,3 +1,5 @@
+import { formatTrainingQuestionPrompt } from '../../src/lib/training/formatQuestionPrompt.mjs';
+import { lessons } from '../../src/lib/training/catalogLessons.mjs';
 import { gradeCanonicalPolicyDecision } from '../../src/lib/training/cacheTruthContract.mjs';
 import { applyDifficultyToQuestion } from '../../src/lib/training/difficultyQuestionContract.mjs';
 import { trainingQuestionDigest } from '../../src/lib/training/gradingReceipt.mjs';
@@ -292,9 +294,23 @@ export function assertPracticeCompletion(completion, hands) {
     && completion.correct === hands && completion.diamondsEarned === 0, 'expected a passing, zero-Diamond practice replay');
 }
 
-const reviewedFiles = new Map([
+const flopFiles = new Map([
   ['cash-002', ['2026-12-13-flop']],
   ['cash-021', ['2026-12-13-mixed-strategies']],
+  ['cash-006', ['2026-12-13-position-power']],
+  ['cash-022', ['2026-12-13-texture-reading']],
+]);
+
+const reviewedFiles = new Map([
+  ...flopFiles,
+  ...Object.keys(lessons).map(id => {
+    const game = TRAINING_LIBRARY.find(item => item.id === id);
+    const group = { ADVANCED: 'adv', CASH: 'cash', MTT: 'mtt', SPINS: 'spins' }[game.category];
+    assert.ok(group, 'missing exercise packet group');
+    return [id, ['2026-12-13-catalog-' + group]];
+  }),
+  ...TRAINING_LIBRARY.filter(game => game.category === 'PSYCHOLOGY')
+    .map(game => [game.id, ['2026-12-13-mental-skills']]),
   ['psy-003', ['2026-12-09-cooler-cage', '2026-12-13-cooler-cage']],
   ['psy-001', ['2026-12-13-tilt-control']],
   ['adv-002', ['2026-12-13-suit-comparisons']],
@@ -305,9 +321,14 @@ const reviewedFiles = new Map([
   ...['psy-011', 'psy-014', 'psy-015'].map(id => [id, ['2026-12-13-session-limits']]),
 ]);
 
-async function loadReviewedPackets(gameId) {
+export function catalogReviewFiles(gameId) {
   const files = reviewedFiles.get(gameId);
-  if (!files) return null;
+  assert.ok(files, 'missing catalog review files');
+  return [...files];
+}
+
+async function loadReviewedPackets(gameId) {
+  const files = catalogReviewFiles(gameId);
   const bank = new Map();
   for (const file of files) {
     const url = new URL('../../docs/training/reviews/' + file + '.json', import.meta.url);
@@ -320,6 +341,25 @@ async function loadReviewedPackets(gameId) {
   }
   assert.ok(bank.size >= 20, 'incomplete reviewed bank');
   return bank;
+}
+
+// Bind the question before the click. The public report keeps only counts.
+export function verifyCatalogDisplay(question, shown) {
+  const clean = text => String(text || '').replace(/\s+/gu, ' ').trim();
+  assert.ok(question?.id && question.id === shown?.displayedId, 'incorrect visible question');
+  const expected = question.scenario?.isSuitComparison
+    ? question.question : formatTrainingQuestionPrompt(question.question);
+  assert.ok(clean(expected) && clean(shown.text) === clean(expected), 'incorrect visible prompt');
+  if (question.scenario?.isPsychology) {
+    const visible = clean(shown.context + ' ' + shown.text).toLowerCase();
+    for (const value of [question.scenario.description, question.scenario.context, question.scenario.action]) {
+      if (clean(value)) assert.ok(visible.includes(clean(value).toLowerCase()), 'missing mental exercise context');
+    }
+  }
+  const choices = new Map(shown.options.map(option => [option.id, clean(option.text)]));
+  assert.ok(shown.options.length === 4 && choices.size === 4 && question.options.length === 4
+    && question.options.every(option => clean(option.text) && choices.get(option.id) === clean(option.text)),
+    'incorrect visible choices');
 }
 
 // Compare the actual signed submission and visible coaching with the independent
@@ -343,7 +383,7 @@ export function verifyCatalogFlop(packet, request, receipt, shown) {
   const question = packet?.question;
   const checksum = packet?.review?.evidence?.policyChecksum;
   const valid = (value, label) => assert.ok(value, 'flop verification failed: ' + label);
-  valid(['cash-002', 'cash-021'].includes(question?.gameId) && request.gameId === question.gameId
+  valid(flopFiles.has(question?.gameId) && request.gameId === question.gameId
     && request.questionId === question.id && receipt.success === true, 'reviewed question');
   valid(/^[a-f0-9]{64}$/.test(checksum) && checksum === request.policyChecksum
     && checksum === question.policyChecksum, 'policy checksum');
@@ -430,7 +470,7 @@ export async function readFlopExplanation(coaching, question) {
 }
 
 async function verifyGame(page, origin, game, entry, throughResults, recordPacer, verifyRecovery, verifyReplay) {
-  const flop = ['cash-002', 'cash-021'].includes(game.id);
+  const flop = flopFiles.has(game.id);
   const reviewed = flop || (throughResults && !verifyReplay) ? await loadReviewedPackets(game.id) : null;
   if (throughResults) await page.addInitScript(installCatalogTiming, { origin, gameId: game.id, decisionSelector: DECISION_SELECTOR });
   entry.stage = 'open';
@@ -617,13 +657,20 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         nodes => nodes.map(node => node.getAttribute('data-comparison-cards'))),
     } : null;
     let displayedMath;
-    if (mathHands) {
+    if (mathHands || (reviewed && !flop)) {
       entry.stage = 'curriculum-prompt';
       const prompt = surface.locator('[data-training-question-text]:visible');
-      displayedMath = await prompt.evaluate(node => ({
-        displayedId: node.closest('[data-training-question-id]')?.getAttribute('data-training-question-id'),
-        text: node.innerText,
-      }), undefined, { timeout: ANSWER_TIMEOUT });
+      displayedMath = await prompt.evaluate(node => {
+        const card = node.closest('[data-training-question-id]');
+        return {
+          displayedId: card?.getAttribute('data-training-question-id'),
+          text: node.innerText,
+          context: card?.querySelector('[data-training-scenario-context]')?.innerText || '',
+          options: [...(card?.querySelectorAll('button[data-training-answer-option]') || [])]
+            .filter(button => button.getClientRects().length && !button.disabled)
+            .map(button => ({ id: button.getAttribute('data-training-option-id'), text: button.lastElementChild?.innerText })),
+        };
+      }, undefined, { timeout: ANSWER_TIMEOUT });
     }
     entry.stage = 'answer-action';
     const flopOptions = flop ? await surface.locator('button[data-training-option-id]:enabled:visible')
@@ -727,6 +774,7 @@ async function verifyGame(page, origin, game, entry, throughResults, recordPacer
         entry.coaching = await verifyStrategyChart(surface, receipt.feedback);
         if (!throughResults) return;
       } else {
+        verifyCatalogDisplay(packet?.question, displayedMath);
         assert.equal(key, receipt.feedback?.correctAnswer);
         assert.equal(selected, request.selectedAnswer);
         if (comparison) {

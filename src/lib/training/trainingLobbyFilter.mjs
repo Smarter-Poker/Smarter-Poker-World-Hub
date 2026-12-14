@@ -119,6 +119,7 @@ const STYLE_LABELS = Object.freeze({
 function searchWords(value) {
   return String(value).toLowerCase()
     .replace(/[’']/g, '')
+    .replace(/\bthree[\s-]*bets?\b/g, '3bet')
     .replace(/\b([3-5])[\s-]*bets?\b/g, '$1bet')
     .replace(/\bsit[\s-]+(?:and[\s-]+|n[\s-]+|&[\s-]+)?go(?:s|es)?\b/g, 'sng')
     .match(/[a-z0-9]+/g) || [];
@@ -135,7 +136,7 @@ export function buildLobbyGameMeta(game) {
   const catMeta = LOBBY_CATEGORY_META[category] || LOBBY_CATEGORY_META.MTT;
   const difficulty = Math.max(1, Math.min(5, Number(game.difficulty) || 2));
   const isCounting = game.id === 'adv-013';
-  const stackBb = category === 'PSYCHOLOGY' || isCounting || ['adv-002', 'adv-006'].includes(game.id) ? null : preset?.stackDepthBb ?? null;
+  const stackBb = game.isCatalogExercise || category === 'PSYCHOLOGY' || isCounting || ['adv-002', 'adv-006'].includes(game.id) ? null : preset?.stackDepthBb ?? null;
   const tags = Array.isArray(game.tags) ? game.tags : [];
 
   const styleTokens = tags
@@ -148,8 +149,8 @@ export function buildLobbyGameMeta(game) {
       : 'Core';
 
   const formatShort = FORMAT_BADGE_LABEL[preset?.format] || catMeta.shortLabel;
-  const stackLabel = preset?.stackDepthBb ? `${preset.stackDepthBb}BB` : '';
-  const plaqueLabel = game.id === 'adv-002' ? 'Suit Comparison' : game.id === 'adv-006' ? 'Pot Math' : isCounting ? 'Card Removal' : game.vipOnly
+  const stackLabel = stackBb ? `${stackBb}BB` : '';
+  const plaqueLabel = game.isCatalogExercise ? (game.vipOnly ? 'VIP · Poker Math' : 'Poker Math') : game.id === 'adv-002' ? 'Suit Comparison' : game.id === 'adv-006' ? 'Pot Math' : isCounting ? 'Card Removal' : game.vipOnly
     ? `VIP · Lvl ${difficulty}`
     : category === 'PSYCHOLOGY'
       ? 'Mental Game'
@@ -166,6 +167,7 @@ export function buildLobbyGameMeta(game) {
   const words = searchWords([
     game.id,
     game.name,
+    game.exerciseTitle,
     game.focus,
     catMeta.label,
     catMeta.shortLabel,
@@ -173,7 +175,7 @@ export function buildLobbyGameMeta(game) {
     styleLabel,
     VARIANT_METADATA[preset?.variant]?.label,
     variantShort,
-    preset?.variant.startsWith('plo') ? 'omaha plo4 plo5 plo6 plo8 5-card five-card 6-card six-card hi-lo' : '',
+    game.isCatalogExercise ? (game.id === 'cash-005' ? 'omaha plo4' : '') : preset?.variant.startsWith('plo') ? 'omaha plo4 plo5 plo6 plo8 5-card five-card 6-card six-card hi-lo' : '',
     ...tags,
     game.vipOnly ? 'vip boss level 10' : 'free',
     `level ${difficulty}`,
@@ -291,6 +293,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
 
     if (f.variant !== 'ALL') {
+      if (game.isCatalogExercise && f.variant !== meta.preset?.variant) continue;
       if ((game.id === 'adv-002' || isFixedFlopGame(game.id)) && f.variant !== 'nlh') continue;
       const omahaPreset = meta.preset?.variant.startsWith('plo');
       if (f.variant === 'nlh' && omahaPreset) continue;
