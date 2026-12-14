@@ -8,14 +8,14 @@
 
 // TRAIN-CSS-TOKENS-BATCH4-6 — hex sweep batch 4: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-42 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
-import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch, useAuthUser } from '../../../src/lib/authUtils';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import { normalizeScoreToPercent } from '../../../src/engines/GTOScoreEngine';
@@ -492,28 +492,37 @@ export default function SessionDashboard() {
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [fetchError, setFetchError] = useState(null);
   const [timeRange, setTimeRange] = useState('all'); // 'week' | 'month' | 'all'
-  const [opsFunnel, setOpsFunnel] = useState(null);
+  const { user: opsUser, loading: opsAuthLoading } = useAuthUser();
+  const opsOwnerId = opsUser?.id || null;
+  const [opsResult, setOpsResult] = useState(null);
   const [opsFunnelLoading, setOpsFunnelLoading] = useState(false);
+  const opsSequence = useRef(0);
+  const opsFunnel = !opsAuthLoading && opsOwnerId && opsResult?.ownerId === opsOwnerId
+    && getAuthUser()?.id === opsOwnerId ? opsResult.data : null;
 
   const fetchOpsFunnel = useCallback(async () => {
-    const token = await getAccessToken();
-    if (!token) {
-      setOpsFunnel(null);
-      return;
-    }
-    setOpsFunnelLoading(true);
+    const sequence = ++opsSequence.current;
+    const isCurrent = () => sequence === opsSequence.current && getAuthUser()?.id === opsOwnerId;
+    setOpsResult(null);
+    setOpsFunnelLoading(false);
+    if (opsAuthLoading || !opsOwnerId || !isCurrent()) return;
     try {
+      const token = await getAccessToken();
+      if (!token || !isCurrent()) return;
+      setOpsFunnelLoading(true);
       const res = await authedFetch('/api/training/ops-funnel');
       const json = await res.json().catch(() => null);
-      if (res.ok && json?.success) {
-        setOpsFunnel(json);
+      if (isCurrent() && res.ok && json?.success) {
+        setOpsResult({ ownerId: opsOwnerId, data: json });
       }
     } catch {
       /* non-blocking ops telemetry */
     } finally {
-      setOpsFunnelLoading(false);
+      if (isCurrent()) setOpsFunnelLoading(false);
     }
-  }, []);
+  }, [opsAuthLoading, opsOwnerId]);
+
+  useEffect(() => () => { opsSequence.current += 1; }, [opsOwnerId]);
 
   // Shared fetch function — used by initial load, retry button, and EventBus
   const fetchSessions = useCallback(async ({ silent = false } = {}) => {
@@ -882,9 +891,18 @@ export default function SessionDashboard() {
                         <StatTile label="Stage Completions" value={completed} tone="up" subtitle={failureCount > 0 ? `${failureCount} Launch Failures` : undefined} />
                         <StatTile label="Completion Funnel" value={completionRatePct !== null ? `${completionRatePct}%` : '-'} tone="ice" />
                       </div>
-                      {reportedSpots.length > 0 && (
+                      {opsFunnel.reportCoverage?.available === false ? (
+                        <p className={sc.copy} role="status">Question Reports Are Temporarily Unavailable. Refresh Telemetry To Retry.</p>
+                      ) : opsFunnel.reportCoverage?.available === true && reportedSpots.length === 0 ? (
+                        <p className={sc.copy}>No Question Reports In The Recent Sample.</p>
+                      ) : reportedSpots.length > 0 && (
                         <div style={{ display: 'grid', gap: 6 }}>
                           <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Top Reported Spots</strong>
+                          {opsFunnel.reportCoverage?.available === true && (
+                            <p className={sc.copy} style={{ margin: 0 }}>
+                              {opsFunnel.reportCoverage.scope === 'global' ? 'Global Question Reports' : 'Your Question Reports'} · Latest {opsFunnel.reportCoverage.sampleCount} Of Up To {opsFunnel.reportCoverage.limit} Reports
+                            </p>
+                          )}
                           <ul className={sc.list}>
                             {reportedSpots.slice(0, 5).map((spot, idx) => (
                               <li key={spot.questionId || spot.id || `rep-${idx}`} className={sc.row}>
