@@ -754,7 +754,7 @@ test('catalog evidence selects the exact review banks and binds 80 current curri
     assert.equal(requiresCatalogMathProof(id), true);
     const hands = Array.from({ length: 30 }, (_, i) => {
       const question = buildCatalogExercise(id, i);
-      return { displayedId: question.id, gradedId: question.id, text: formatTrainingQuestionPrompt(question.question) };
+      return { displayedId: question.id, gradedId: question.id, text: question.question };
     });
     const complete = batch => completeCatalogMathProof(catalogMathProof(id, batch));
     assert(complete(hands.slice(0, 20)), id);
@@ -780,4 +780,12 @@ test('catalog binds visible context, prompt and choice text after shuffling', ()
     { options: shown.options.slice(1) }, { options: [...shown.options.slice(1), shown.options[1]] },
     { options: shown.options.map((o, i) => ({ ...o, text: question.options[i].text })) },
   ]) assert.throws(() => verifyCatalogDisplay(question, { ...shown, ...patch }));
+});
+
+test('calculated prompts preserve casing and stated units even when the general formatter would rewrite them', () => {
+  const source = buildCatalogExercise('mtt-001', 0);
+  const question = { ...source, question: 'What is the cost in bb?' };
+  const shown = { displayedId: question.id, text: question.question, options: question.options };
+  verifyCatalogDisplay(question, shown);
+  assert.throws(() => verifyCatalogDisplay(question, { ...shown, text: 'What Is The Cost In BB?' }));
 });

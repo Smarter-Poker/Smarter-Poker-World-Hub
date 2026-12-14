@@ -347,7 +347,7 @@ async function loadReviewedPackets(gameId) {
 export function verifyCatalogDisplay(question, shown) {
   const clean = text => String(text || '').replace(/\s+/gu, ' ').trim();
   assert.ok(question?.id && question.id === shown?.displayedId, 'incorrect visible question');
-  const expected = question.scenario?.isSuitComparison
+  const expected = question.scenario?.isSuitComparison || question.scenario?.isCatalogExercise
     ? question.question : formatTrainingQuestionPrompt(question.question);
   assert.ok(clean(expected) && clean(shown.text) === clean(expected), 'incorrect visible prompt');
   if (question.scenario?.isPsychology) {

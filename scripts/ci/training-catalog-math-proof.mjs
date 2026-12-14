@@ -33,7 +33,7 @@ export function catalogMathProof(gameId, openingHands) {
   const promptsById = new Map();
   for (let slot = 0; slot < 30; slot++) {
     const question = buildCatalogExercise(gameId, slot);
-    promptsById.set(question.id, normalizedText(formatTrainingQuestionPrompt(question.question)));
+    promptsById.set(question.id, normalizedText(question.question));
   }
   return compareOpeningHands(promptsById, openingHands);
 }
