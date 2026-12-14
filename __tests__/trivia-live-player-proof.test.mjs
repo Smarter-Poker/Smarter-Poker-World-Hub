@@ -59,7 +59,11 @@ test('nightly mode runs a 100-viewer crowd rehearsal in its own job, off the pla
 
 test('the proof waits for the next question, never for a disabled state, after each tap', () => {
     assert.match(proof, /const before = await counter\.textContent\(\)/);
-    assert.match(proof, /return now !== prev \|\| !document\.querySelector\('\.tt-options button:not\(\[disabled\]\)'\);/);
+    assert.ok(proof.includes("return now !== prev || !document.querySelector('section.tt-play');"));
+    const loop = proof.slice(proof.indexOf('while (Date.now() < deadline)'), proof.indexOf('async function playPvp'));
+    assert.ok(loop.includes("document.querySelector('section.tt-play')"));
+    assert.ok(loop.includes('!tapped.has(before)'));
+    assert.doesNotMatch(loop, /await run[.]getAttribute/);
     assert.doesNotMatch(proof, /return disabled > 0 \|\| enabled === 0 \|\| n === 0;/);
 });
 
