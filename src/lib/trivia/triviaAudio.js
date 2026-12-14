@@ -50,7 +50,9 @@ function normalizeIntensity(value) {
     return value === 'low' || value === 'medium' || value === 'high' ? value : 'medium';
 }
 
-export function getAudioIntensity() {
+let _cachedIntensity = null;
+
+function readAudioIntensityFromStorage() {
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') return 'medium';
     try {
         const rawSettings = localStorage.getItem(TRIVIA_SETTINGS_KEY);
@@ -71,6 +73,17 @@ export function getAudioIntensity() {
         // Ignore storage errors and fall back to default medium intensity.
     }
     return 'medium';
+}
+
+export function invalidateAudioIntensityCache() {
+    _cachedIntensity = null;
+}
+
+export function getAudioIntensity() {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return 'medium';
+    if (_cachedIntensity !== null) return _cachedIntensity;
+    _cachedIntensity = readAudioIntensityFromStorage();
+    return _cachedIntensity;
 }
 
 export function getAudioIntensityGain() {
@@ -181,22 +194,48 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
             if (next === _shotClockTicksEnabled) return;
             _shotClockTicksEnabled = next;
             _emitShotClockTicksChange();
+            return;
+        }
+        if (event.key === TRIVIA_SETTINGS_KEY || event.key === 'sp-trivia-prefs' || event.key === null) {
+            _cachedIntensity = null;
         }
     });
+    window.addEventListener('trivia-preferences-changed', () => {
+        _cachedIntensity = null;
+    });
+}
+
+function clampFreq(freq) {
+    const n = Number(freq);
+    if (!Number.isFinite(n)) return 440;
+    return Math.min(20000, Math.max(20, n));
+}
+
+function clampDuration(duration, maxSeconds = 10) {
+    const n = Number(duration);
+    if (!Number.isFinite(n)) return 0.1;
+    return Math.min(maxSeconds, Math.max(0.005, n));
 }
 
 // ══ Core Synth Helpers ══
 function playTone(freq, duration, type = 'sine', volume = 0.3) {
     if (_muted) return;
     const ctx = getCtx(); if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(scaleAudioVolume(volume), ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + duration);
+    try {
+        const safeFreq = clampFreq(freq);
+        const safeDuration = clampDuration(duration, 10);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = safeFreq;
+        gain.gain.setValueAtTime(scaleAudioVolume(volume), ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + safeDuration);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + safeDuration);
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 // Noise buffer is generated once and replayed with an offset window.
@@ -220,17 +259,21 @@ function getNoiseBuffer(ctx) {
 function playNoise(duration, volume = 0.15) {
     if (_muted) return;
     const ctx = getCtx(); if (!ctx) return;
-    const buf = getNoiseBuffer(ctx);
-    const safeDuration = Math.min(Math.max(duration || 0.1, 0.01), NOISE_BUFFER_SECONDS);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(scaleAudioVolume(volume), ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + safeDuration);
-    src.connect(gain).connect(ctx.destination);
-    // Random start offset keeps repeated hits from sounding identical.
-    const offset = Math.random() * Math.max(0, NOISE_BUFFER_SECONDS - safeDuration);
-    src.start(0, offset, safeDuration);
+    try {
+        const buf = getNoiseBuffer(ctx);
+        const safeDuration = clampDuration(duration || 0.1, NOISE_BUFFER_SECONDS);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(scaleAudioVolume(volume), ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + safeDuration);
+        src.connect(gain).connect(ctx.destination);
+        // Random start offset keeps repeated hits from sounding identical.
+        const offset = Math.random() * Math.max(0, NOISE_BUFFER_SECONDS - safeDuration);
+        src.start(0, offset, safeDuration);
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 // ══ Game Sound Effects ══
@@ -320,16 +363,25 @@ export function streakDing(comboLevel = 1) {
 export function fireWhoosh() {
     if (_muted) return;
     const ctx = getCtx(); if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(100, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(2000, ctx.currentTime + 0.3);
-    gain.gain.setValueAtTime(scaleAudioVolume(0.2), ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + 0.4);
-    playNoise(0.3, 0.1);
+    try {
+        const startFreq = clampFreq(100);
+        const endFreq = clampFreq(2000);
+        const rampDur = clampDuration(0.3, 10);
+        const stopDur = clampDuration(0.4, 10);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + rampDur);
+        gain.gain.setValueAtTime(scaleAudioVolume(0.2), ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + stopDur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + stopDur);
+        playNoise(0.3, 0.1);
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 /** Cash out — slot machine ka-ching */
@@ -393,15 +445,24 @@ export function victoryFanfare() {
 export function cardDealWhoosh() {
     if (_muted) return;
     const ctx = getCtx(); if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(300, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
-    gain.gain.setValueAtTime(scaleAudioVolume(0.1), ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + 0.15);
+    try {
+        const startFreq = clampFreq(300);
+        const endFreq = clampFreq(800);
+        const rampDur = clampDuration(0.1, 10);
+        const stopDur = clampDuration(0.15, 10);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + rampDur);
+        gain.gain.setValueAtTime(scaleAudioVolume(0.1), ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + stopDur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + stopDur);
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 // ══ Poker Table Audio Theme ══
@@ -411,22 +472,26 @@ export function playChipRiffle() {
     if (isMuted()) return;
     const ctx = getCtx();
     if (!ctx) return;
-    const scale = getFeedbackGainScale();
-    const clicks = [2450, 2780, 2610, 2940, 2720, 3100];
-    clicks.forEach((freq, idx) => {
-        const startAt = ctx.currentTime + (idx * 0.024);
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, startAt);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, startAt + 0.022);
-        const peak = Math.min(1, Math.max(0.002, (0.09 - idx * 0.006) * scale));
-        gain.gain.setValueAtTime(peak, startAt);
-        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.024);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(startAt);
-        osc.stop(startAt + 0.026);
-    });
+    try {
+        const scale = getFeedbackGainScale();
+        const clicks = [2450, 2780, 2610, 2940, 2720, 3100];
+        clicks.forEach((freq, idx) => {
+            const startAt = ctx.currentTime + (idx * 0.024);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, startAt);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.72, startAt + 0.022);
+            const peak = Math.min(1, Math.max(0.002, (0.09 - idx * 0.006) * scale));
+            gain.gain.setValueAtTime(peak, startAt);
+            gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.024);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(startAt);
+            osc.stop(startAt + 0.026);
+        });
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 /** Crisp playing-card snap on felt during reveal */
@@ -434,34 +499,38 @@ export function playCardSnap() {
     if (isMuted()) return;
     const ctx = getCtx();
     if (!ctx) return;
-    const scale = getFeedbackGainScale();
-    const now = ctx.currentTime;
+    try {
+        const scale = getFeedbackGainScale();
+        const now = ctx.currentTime;
 
-    // Short filtered noise burst for paper snap
-    const buf = getNoiseBuffer(ctx);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2200, now);
-    filter.Q.setValueAtTime(1.6, now);
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.18 * scale)), now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    src.connect(filter).connect(noiseGain).connect(ctx.destination);
-    src.start(now, Math.random() * 0.5, 0.05);
+        // Short filtered noise burst for paper snap
+        const buf = getNoiseBuffer(ctx);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(2200, now);
+        filter.Q.setValueAtTime(1.6, now);
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.18 * scale)), now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        src.connect(filter).connect(noiseGain).connect(ctx.destination);
+        src.start(now, Math.random() * 0.5, 0.05);
 
-    // Subtle felt thump underneath
-    const osc = ctx.createOscillator();
-    const thumpGain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(260, now);
-    osc.frequency.exponentialRampToValueAtTime(110, now + 0.055);
-    thumpGain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.14 * scale)), now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-    osc.connect(thumpGain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.065);
+        // Subtle felt thump underneath
+        const osc = ctx.createOscillator();
+        const thumpGain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.055);
+        thumpGain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.14 * scale)), now);
+        thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(thumpGain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 /** Crisp dealer-button tactile click */
@@ -469,19 +538,23 @@ export function playDealerClick() {
     if (isMuted()) return;
     const ctx = getCtx();
     if (!ctx) return;
-    const scale = getFeedbackGainScale();
-    const now = ctx.currentTime;
+    try {
+        const scale = getFeedbackGainScale();
+        const now = ctx.currentTime;
 
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(1180, now);
-    osc.frequency.exponentialRampToValueAtTime(760, now + 0.03);
-    gain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.12 * scale)), now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.036);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.03);
+        gain.gain.setValueAtTime(Math.min(1, Math.max(0.002, 0.12 * scale)), now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.036);
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 /** Dramatic final-table chord sting for high-stakes transitions & finishes */
@@ -489,22 +562,26 @@ export function playFinalTableSting() {
     if (isMuted()) return;
     const ctx = getCtx();
     if (!ctx) return;
-    const scale = getFeedbackGainScale();
-    const now = ctx.currentTime;
-    const chord = [261.63, 392.0, 523.25, 659.25];
-    chord.forEach((freq, idx) => {
-        const startAt = now + (idx * 0.045);
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = idx === 0 ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(freq, startAt);
-        const peak = Math.min(1, Math.max(0.002, (idx === 0 ? 0.22 : 0.15) * scale));
-        gain.gain.setValueAtTime(peak, startAt);
-        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.55);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(startAt);
-        osc.stop(startAt + 0.58);
-    });
+    try {
+        const scale = getFeedbackGainScale();
+        const now = ctx.currentTime;
+        const chord = [261.63, 392.0, 523.25, 659.25];
+        chord.forEach((freq, idx) => {
+            const startAt = now + (idx * 0.045);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = idx === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, startAt);
+            const peak = Math.min(1, Math.max(0.002, (idx === 0 ? 0.22 : 0.15) * scale));
+            gain.gain.setValueAtTime(peak, startAt);
+            gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.55);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(startAt);
+            osc.stop(startAt + 0.58);
+        });
+    } catch {
+        // Ignore Web Audio scheduling errors on locked/interrupted contexts.
+    }
 }
 
 // Short envelopes, no looping media or scheduled notes after the answer locks.

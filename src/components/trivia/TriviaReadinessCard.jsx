@@ -90,7 +90,7 @@ export default function TriviaReadinessCard({
     const safeStreak = Math.max(0, Math.floor(Number(dailyStreak) || 0));
     const safeDueLeaks = Math.max(0, Math.floor(Number(dueLeaksCount) || 0));
     const effectiveSeatTicket = Boolean(
-        hasSeatTicket || (scheduleEvent?.viewer?.seatTicket === true && !scheduleEvent?.viewer?.entryState),
+        hasSeatTicket || (scheduleEvent?.viewer?.seatTicket === true && scheduleEvent?.viewer?.entered !== true),
     );
     const safeTrophies = Number.isFinite(Number(trophyCount)) && Number(trophyCount) >= 0
         ? Math.floor(Number(trophyCount))
@@ -183,6 +183,8 @@ export default function TriviaReadinessCard({
                     <dt style={{ fontSize: '12px', color: '#bdd0e2', marginBottom: '4px' }}>Next Tournament</dt>
                     <dd
                         data-readiness-countdown="true"
+                        role="timer"
+                        aria-live="off"
                         style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#f2f7ff', fontVariantNumeric: 'tabular-nums' }}
                     >
                         {countdownText}
@@ -224,7 +226,7 @@ export default function TriviaReadinessCard({
                 </Link>
                 {safeDueLeaks > 0 ? (
                     <Link
-                        href="/hub/trivia/study"
+                        href="/hub/trivia/study?filter=due"
                         prefetch={false}
                         data-readiness-study-leaks="true"
                         className="sd-button"

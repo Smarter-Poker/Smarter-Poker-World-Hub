@@ -45,7 +45,7 @@ test('F1: --suite=8pm executes all 4 endpoints, 10-check preflight canary, and A
     }
 
     const preflightIds = buildPreflightSpecs('https://smarter.poker').map((s) => s.id);
-    assert.equal(preflightIds.length, 14);
+    assert.equal(preflightIds.length, 20);
     assert.ok(preflightIds.includes('og_tool_card'));
     assert.ok(preflightIds.includes('sitemap_trivia_quiz'));
     assert.ok(preflightIds.includes('embed_quiz_no_xfo'));

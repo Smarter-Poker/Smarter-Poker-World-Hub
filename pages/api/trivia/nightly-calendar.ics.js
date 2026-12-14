@@ -93,9 +93,15 @@ export default function handler(req, res) {
         return undefined;
     }
 
+    const isMatinee = req.query?.slot === 'matinee';
     const ics = buildNightlyTriviaRecurringIcs({ slot: req.query?.slot === 'matinee' ? 'matinee' : 'nightly' });
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-nightly-trivia.ics"');
+    res.setHeader(
+        'Content-Disposition',
+        isMatinee
+            ? 'inline; filename="smarter-poker-matinee-trivia.ics"'
+            : 'inline; filename="smarter-poker-nightly-trivia.ics"',
+    );
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Length', String(Buffer.byteLength(ics, 'utf8')));

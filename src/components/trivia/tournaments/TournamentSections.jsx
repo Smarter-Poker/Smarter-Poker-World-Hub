@@ -2,9 +2,11 @@ import QuestionShow, { useQuestionRace } from '../QuestionShow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import TriviaAnswerOption from '../TriviaAnswerOption';
 import TriviaCardText from '../TriviaCardText';
+import DeterministicPotOddsBar from '../DeterministicPotOddsBar';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
+import { playDealerClick } from '../../../lib/trivia/triviaAudio';
 import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
 import {
@@ -174,6 +176,9 @@ export function TournamentTabs({ value, onChange, disabled = [] }) {
 }
 
 export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, reminderSlot = null }) {
+    const [obsAspect, setObsAspect] = useState('16:9');
+    const [obsCopied, setObsCopied] = useState(false);
+
     if (!tournament) {
         return (
             <section className="tt-ledger tt-section" aria-labelledby="tt-ledger-title">
@@ -189,6 +194,27 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
     const rulesState = tournamentViewState({ tournament, nowMs });
     const showReminders = !['settled', 'cancelled'].includes(tournament.state);
     const payoutLadder = buildNightlyPayoutLadder(tournament);
+    const obsOverlayPath = `/embed/trivia-live/${encodeURIComponent(tournament.tournamentId || 'latest')}?aspect=${encodeURIComponent(obsAspect)}&theme=transparent`;
+    const handleCopyObsOverlayUrl = async () => {
+        const origin = typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://smarter.poker';
+        const fullUrl = `${origin}${obsOverlayPath}`;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(fullUrl);
+            }
+            setObsCopied(true);
+            if (typeof window !== 'undefined') {
+                window.setTimeout(() => setObsCopied(false), 2600);
+            }
+        } catch {
+            setObsCopied(true);
+            if (typeof window !== 'undefined') {
+                window.setTimeout(() => setObsCopied(false), 2600);
+            }
+        }
+    };
     return (
         <section className="tt-ledger tt-section" aria-labelledby="tt-ledger-title">
             <h2 id="tt-ledger-title" className="tc-label">Event Ledger</h2>
@@ -269,6 +295,77 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     </a>
                 </div>
             ) : null}
+            <div
+                data-obs-overlay-discovery="true"
+                style={{
+                    marginTop: '10px',
+                    padding: '10px 12px',
+                    border: '1px solid #445e77',
+                    borderRadius: '8px',
+                    background: '#050607',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                }}
+            >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="tc-label">Stream / OBS Live Overlay</span>
+                    <div role="group" aria-label="OBS Overlay Aspect Ratio" style={{ display: 'inline-flex', gap: '6px' }}>
+                        {['16:9', '9:16'].map((ratio) => (
+                            <button
+                                key={ratio}
+                                type="button"
+                                aria-pressed={obsAspect === ratio}
+                                data-obs-aspect={ratio}
+                                onClick={() => {
+                                    setObsAspect(ratio);
+                                    setObsCopied(false);
+                                }}
+                                style={{
+                                    minHeight: '44px',
+                                    minWidth: '52px',
+                                    padding: '6px 10px',
+                                    border: obsAspect === ratio ? '1px solid #86daff' : '1px solid #445e77',
+                                    borderRadius: '6px',
+                                    background: obsAspect === ratio ? '#0a1829' : '#050607',
+                                    color: obsAspect === ratio ? '#86daff' : '#bdd0e2',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {ratio}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    className="tc-word tc-ink--blue"
+                    data-copy-obs-overlay-url="true"
+                    data-obs-overlay-url={obsOverlayPath}
+                    onClick={handleCopyObsOverlayUrl}
+                    style={{
+                        minHeight: '44px',
+                        padding: '8px 12px',
+                        border: '1px solid #86daff',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        color: '#f2f7ff',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textAlign: 'center',
+                    }}
+                >
+                    {obsCopied ? `Copied OBS Overlay URL (${obsAspect})` : `Copy OBS Overlay URL (${obsAspect})`}
+                </button>
+                {obsCopied ? (
+                    <span role="status" aria-live="polite" style={{ color: '#4ade80', fontSize: '0.8rem', fontWeight: 700 }}>
+                        Transparent OBS Browser Source URL Copied ({obsAspect}).
+                    </span>
+                ) : null}
+            </div>
             <details className="tt-rules">
                 <summary>How The Bracket Decides</summary>
                 <p>More Correct Answers, Then Lower Total Answer Time, Then Earlier Completion, Then Better Seed.</p>
@@ -571,6 +668,7 @@ export function TournamentMyRun({
     onJumpToMyMatch = null,
     onReviewSession = null,
     onWatchFinalTable = null,
+    roadToFinalSlot = null,
 }) {
     const [inviteStatus, setInviteStatus] = useState('');
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
@@ -732,6 +830,7 @@ export function TournamentMyRun({
                             />
                         </div>
                     ) : null)}
+                    {roadToFinalSlot}
                     <RunHistory history={myRun.history} />
                 </>
             )}
@@ -977,8 +1076,38 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
     );
 }
 
+async function computeTournamentSha256Hex(payloadText) {
+    const raw = String(payloadText || '');
+    try {
+        if (typeof crypto !== 'undefined' && crypto?.subtle?.digest && typeof TextEncoder !== 'undefined') {
+            const bytes = new TextEncoder().encode(raw);
+            const digest = await crypto.subtle.digest('SHA-256', bytes);
+            return Array.from(new Uint8Array(digest))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+    } catch {
+        // Fallback deterministic digest when Web Crypto is unavailable.
+    }
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 ^= (ch + i);
+        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return `fallback-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
 export function TournamentReceipt({ receipt, tournament = null, myRun = null, loading, error, signedIn, onSignIn, onRetry, onReturnCurrent = null }) {
     const [copiedNote, setCopiedNote] = useState('');
+    const [proofDownloadedNote, setProofDownloadedNote] = useState('');
+    const isSettledReceipt = Boolean(
+        receipt
+        && ['settled', 'refunded', 'voided'].includes(String(receipt?.settlement?.state || '').toLowerCase()),
+    );
     const handleCopyReceipt = async () => {
         const text = formatTournamentSupportReceipt({ tournament, receipt, myRun });
         if (!text) return;
@@ -992,6 +1121,37 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
             // Fall through to status notice.
         }
         setCopiedNote('Receipt References Are Displayed Above For Support.');
+    };
+    const handleDownloadFairPlayProof = async () => {
+        if (typeof window === 'undefined' || typeof document === 'undefined' || !receipt) return;
+        const core = {
+            tournamentId: tournament?.tournamentId || receipt?.tournamentId || null,
+            entrantId: myRun?.entrant?.entrantId || myRun?.entrant?.id || receipt?.entrantId || null,
+            finalRank: myRun?.entrant?.rank ?? receipt?.finalRank ?? null,
+            tiebreakMsTotal: myRun?.entrant?.tiebreakMsTotal ?? receipt?.tiebreakMsTotal ?? null,
+            seedCommitment: tournament?.seedCommitment || receipt?.seedCommitment || receipt?.settlement?.idempotencyKey || null,
+            payout: Number.isFinite(Number(receipt?.payout?.amount)) ? Number(receipt.payout.amount) : 0,
+        };
+        const sha256Proof = await computeTournamentSha256Hex(JSON.stringify(core));
+        const proofPayload = {
+            ...core,
+            sha256Proof,
+        };
+        try {
+            const blob = new Blob([`${JSON.stringify(proofPayload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            const slug = String(core.tournamentId || 'tournament').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'tournament';
+            anchor.download = `smarter-poker-tournament-fair-play-proof-${slug}.json`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 1500);
+            setProofDownloadedNote('Fair-Play Proof JSON Downloaded.');
+        } catch {
+            setProofDownloadedNote('Fair-Play Proof Unavailable In This Browser.');
+        }
     };
     return (
         <section className="tt-receipt tt-section" aria-labelledby="tt-receipt-title">
@@ -1044,9 +1204,33 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
                         >
                             Copy Receipt Summary
                         </button>
+                        {isSettledReceipt ? (
+                            <button
+                                type="button"
+                                className="tc-word tc-ink--green"
+                                data-tournament-fair-play-proof="true"
+                                onClick={() => void handleDownloadFairPlayProof()}
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #4ade80',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#4ade80',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Download Fair-Play Proof
+                            </button>
+                        ) : null}
                         {copiedNote ? (
                             <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
                                 {copiedNote}
+                            </span>
+                        ) : null}
+                        {proofDownloadedNote ? (
+                            <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
+                                {proofDownloadedNote}
                             </span>
                         ) : null}
                     </div>
@@ -1186,6 +1370,10 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
             >
                 <TriviaCardText text={question?.question || 'Opening Question'} formatText={toTitleCase} structured />
             </h2>
+            <DeterministicPotOddsBar
+                questionText={question?.question || ''}
+                explanation={question?.explanation || ''}
+            />
             <div
                 className="tt-options"
                 data-thumb-zone="true"
@@ -1206,7 +1394,10 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                         selectedAnswer={selected}
                         showResult={false}
                         disabled={pending || selected !== null}
-                        onSelect={onAnswer}
+                        onSelect={(idx) => {
+                            try { playDealerClick(); } catch { /* audio optional */ }
+                            onAnswer?.(idx);
+                        }}
                     />
                 ))}
             </div>

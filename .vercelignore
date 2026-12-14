@@ -330,3 +330,18 @@ _legacy_sql/
 !/docs/training/reviews/2026-12-13-catalog-mtt.json
 !/docs/training/reviews/2026-12-13-catalog-cash.json
 !/docs/training/reviews/2026-12-13-catalog-spins.json
+
+# CI-only contract tests: exclude from Vercel upload, not the GitHub test suite.
+# Keep the 14,000-file ceiling; the deploy-parity gate checks build dependencies.
+/__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs
+/__tests__/world-hub-cards-are-never-hidden.law.test.mjs
+/__tests__/world-hub-connection-hardening.test.mjs
+/__tests__/world-hub-recent-cards.test.mjs
+/__tests__/world-hub-theme-sync.law.test.mjs
+/__tests__/profile-hand-stats-api.test.mjs
+/__tests__/profile-hand-stats-card.test.mjs
+/__tests__/profile-hand-stats-rpc.test.mjs
+/__tests__/profile-reels-tab-ready-only.test.mjs
+/__tests__/global-header-approved.test.mjs
+/__tests__/global-header-profile-frame-law.test.mjs
+/__tests__/reliability-incident-non-owner-live.test.mjs

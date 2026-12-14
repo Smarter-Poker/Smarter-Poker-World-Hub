@@ -138,11 +138,13 @@ test('stopping never writes offline and removes every listener', async () => {
     assert.equal(h.listeners.doc.size + h.listeners.win.size, 0);
 });
 
-test('the World Hub mounts one heartbeat for every page', () => {
+test('the World Hub mounts one heartbeat for ordinary pages, never embedded pages', () => {
     const app = read('pages/_app.js');
     assert.match(app, /import usePresenceHeartbeat from '..\/src\/hooks\/usePresenceHeartbeat'/);
     assert.match(app, /usePresenceHeartbeat\(user\?\.id \|\| null\)/);
-    assert.match(app, /\{automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat \/>\}/);
+    assert.match(app, /const hideGlobalChrome = isEmbedded \|\| isEmbedRoute;/);
+    assert.match(app, /\{automaticPlayerWrites && !hideGlobalChrome && <PresenceHeartbeat \/>\}/);
+    assert.equal([...app.matchAll(/<PresenceHeartbeat \/>/g)].length, 1, 'exactly one heartbeat mount');
     const hook = read('src/hooks/usePresenceHeartbeat.js');
     assert.match(hook, /rpc\('fn_update_presence', \{ p_user_id: userId, p_is_online: online \}\)/);
     assert.match(hook, /startPresenceHeartbeat\(userId,/);

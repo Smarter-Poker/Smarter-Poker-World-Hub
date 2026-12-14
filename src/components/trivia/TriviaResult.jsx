@@ -12,7 +12,7 @@
  * omits those footer actions and keeps body-level actions inside the card.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
 import { buildSpoilerFreeShareGrid } from '../../lib/trivia/studySpacedRepetition.mjs';
@@ -101,6 +101,7 @@ export default function TriviaResult({
     arcadeTicketCount = 0,
     dailyRank = null,
     beatPercentile = null,
+    dailyPercentile = null,
 }) {
     const safeTotal = Number.isFinite(totalQuestions) && totalQuestions > 0 ? totalQuestions : 0;
     const safeCorrect = Number.isFinite(correctCount) && correctCount > 0 ? correctCount : 0;
@@ -122,6 +123,8 @@ export default function TriviaResult({
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [verifiedReviewOpen, setVerifiedReviewOpen] = useState(false);
     const [gridCopiedNote, setGridCopiedNote] = useState('');
+    const [challengeLinkCopied, setChallengeLinkCopied] = useState(false);
+    const challengeCopyTimerRef = useRef(null);
     const canReview = Boolean(Array.isArray(questions) && Array.isArray(answers) && questions.length > 0);
     const canOpenSettledReview = Boolean(sessionId && settled !== false);
 
@@ -179,6 +182,7 @@ export default function TriviaResult({
         return () => {
             if (flawlessTimer) clearTimeout(flawlessTimer);
             if (kaChingTimer) clearTimeout(kaChingTimer);
+            if (challengeCopyTimerRef.current) clearTimeout(challengeCopyTimerRef.current);
         };
     }, []);
 
@@ -235,6 +239,30 @@ export default function TriviaResult({
         }
     };
 
+    const handleCopyChallengeLink = async () => {
+        const safeMode = String(mode || 'daily').trim() || 'daily';
+        const cleanName = String(playerName || 'Player')
+            .trim()
+            .replace(/[^a-zA-Z0-9_-]/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^_|_$/g, '')
+            .slice(0, 32) || 'Player';
+        const challengeUrl = `https://smarter.poker/hub/trivia/${safeMode}?challengeFrom=${encodeURIComponent(cleanName)}&targetScore=${safeCorrect}&targetTotal=${safeTotal}`;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(challengeUrl);
+            }
+            setChallengeLinkCopied(true);
+            if (challengeCopyTimerRef.current) clearTimeout(challengeCopyTimerRef.current);
+            challengeCopyTimerRef.current = setTimeout(() => {
+                challengeCopyTimerRef.current = null;
+                setChallengeLinkCopied(false);
+            }, 2600);
+        } catch {
+            setChallengeLinkCopied(false);
+        }
+    };
+
     const handleCopyShareGrid = async () => {
         const text = buildSpoilerFreeShareGrid({
             grid: shareGrid,
@@ -287,6 +315,7 @@ export default function TriviaResult({
                 cashedOut={cashedOut}
                 dailyRank={dailyRank}
                 beatPercentile={beatPercentile}
+                dailyPercentile={dailyPercentile}
                 subtitleNote={subtitleNote}
             >
                 {canReview ? (
@@ -328,6 +357,23 @@ export default function TriviaResult({
                     {savingPng ? 'Saving Result Card...' : 'Save Result Card (PNG)'}
                 </button>
 
+                {safeTotal > 0 ? (
+                    <button
+                        type="button"
+                        className="result-action result-action--challenge-link tc-word tc-ink--green"
+                        data-copy-challenge-link="true"
+                        onClick={() => void handleCopyChallengeLink()}
+                    >
+                        {challengeLinkCopied ? 'Beat-My-Score Link Copied!' : 'Copy Beat-My-Score Link'}
+                    </button>
+                ) : null}
+
+                {challengeLinkCopied ? (
+                    <p className="trivia-console-copy tc-ink--green" role="status" style={{ margin: '4px 0 0', textAlign: 'center' }}>
+                        Challenge Link Copied! Send It To A Friend To Beat Your Score.
+                    </p>
+                ) : null}
+
                 {shareGrid ? (
                     <button
                         type="button"
@@ -347,10 +393,11 @@ export default function TriviaResult({
 
                 {safeTotal > safeCorrect ? (
                     <Link
-                        href="/hub/trivia/study"
+                        href="/hub/trivia/study?filter=due"
+                        data-drill-todays-misses="true"
                         className="result-action result-action--study-misses tc-word tc-ink--blue"
                     >
-                        Study Your Misses
+                        Drill Today's Misses
                     </Link>
                 ) : null}
 

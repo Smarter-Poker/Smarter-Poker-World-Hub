@@ -215,6 +215,51 @@ async function expectSmarterDesign(page: Page, where: string) {
   expect(report, `${where}: SmarterDesign violations`).toEqual([]);
 }
 
+test.describe('Preflop Charts first document', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+
+  for (const path of ['/hub/preflop-charts', '/hub/memory-games']) {
+    test(`${path} paints its public menu before hydration`, async ({ page, context, baseURL }) => {
+      await install(context, baseURL!, { signedIn: false });
+      const response = await page.goto(path, { waitUntil: 'load' });
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole('heading', { name: 'Preflop Charts', exact: true })).toBeVisible();
+      const modes = page.getByLabel('Training modes', { exact: true });
+      await expect(modes.getByRole('button')).toHaveCount(7);
+      const artwork = modes.locator('img[src="/images/smarterdesign/preflop-modes/range.webp"]');
+      await expect(artwork).toBeVisible();
+      await expect.poll(() => artwork.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      await expect(page.locator('header.approved-global-header')).toHaveCount(1);
+    });
+  }
+});
+
+test('the public menu hydrates without replacing stored local practice history', async ({ page, context, baseURL }) => {
+  const hydrationErrors: string[] = [];
+  const recordHydrationError = (message: string) => {
+    if (/hydration|did not match|Minified React error #(418|419|421|422|423|425)/i.test(message)) hydrationErrors.push(message);
+  };
+  page.on('pageerror', (error) => recordHydrationError(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') recordHydrationError(message.text());
+  });
+  await install(context, baseURL!, { signedIn: false });
+  await context.addInitScript(() => {
+    localStorage.setItem('preflop_session_history', JSON.stringify([
+      { score: 92, level: 3, position: 'Stored Range Practice', mistakes: 2, timestamp: Date.now() - 3600000 },
+    ]));
+    localStorage.setItem('memory-preferences', JSON.stringify({
+      state: { soundsEnabled: false, showHints: false }, version: 0,
+    }));
+  });
+  await open(page, '/hub/preflop-charts');
+  await expect(page.getByText('Recent Sessions', { exact: true })).toBeVisible();
+  await expect(page.locator('.preflop-recent-copy')).toHaveText('Level 3 / Stored Range Practice');
+  await expect(page.getByRole('button', { name: /^Speed Drill/ })).toBeVisible();
+  await expect(page.locator('header.approved-global-header')).toHaveCount(1);
+  expect(hydrationErrors).toEqual([]);
+});
+
 for (const size of WIDTHS) {
   test.describe(`Preflop Charts at ${size.name} ${size.width}px`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });

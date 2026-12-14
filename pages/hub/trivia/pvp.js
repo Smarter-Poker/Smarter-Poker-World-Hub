@@ -6,6 +6,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import FriendChallengePanel from '../../../src/components/trivia/FriendChallengePanel';
 import PvpCompetitiveExperience from '../../../src/components/trivia/pvp/PvpCompetitiveExperience';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -212,6 +213,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         }
         setRematchDraft({
             stake: validStake ?? 25,
+            matchId: typeof request.matchId === 'string' && request.matchId.trim() ? request.matchId.trim() : null,
             opponentId: typeof request.opponentId === 'string' && request.opponentId.trim() ? request.opponentId.trim() : null,
             opponentName,
             requestedAt: Date.now(),
@@ -429,6 +431,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
             >
                 <UniversalHeader pageDepth={2} />
                 <main className="trivia-pvp-shell" aria-labelledby="pvp-title">
+                    <TriviaNetworkBanner />
                     {user?.id ? (
                         <PvpEloHeaderBadge
                             rating={viewerRating}

@@ -1150,11 +1150,16 @@ export default function App({ Component, pageProps }) {
     }
   }, []);
 
+  const isEmbedRoute = Boolean(
+    (router?.pathname && router.pathname.startsWith('/embed/')) ||
+    resolvedPath.startsWith('/embed/')
+  );
+  const hideGlobalChrome = isEmbedded || isEmbedRoute;
   const isAcademyLessonReader =
     (router.pathname === '/hub/training/academy/[phaseId]/[courseId]' && router.query.tab !== 'lab') ||
     (router.pathname === '/hub/training/academy/exam/[examId]' && /\/(?:(?:testout-)?course-\d+-\d+|phase-\d+|capstone)$/.test(resolvedPath));
   const showBottomNav = Boolean(
-    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && isEmbedded)
+    !isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isEmbedRoute && bottomNavConfig && !(bottomNavRouteConfig?.hideInIframe && hideGlobalChrome)
   );
 
   // Do NOT capitalize specific poker/trainer tool screens where exact statistical/range string casing (e.g., AQs, cbet, EV) is mathematically critical
@@ -1346,7 +1351,7 @@ export default function App({ Component, pageProps }) {
                           <ActiveIdentityProvider>
                             <CallProvider>
                             <WorldThemeProvider>
-                              {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && (
                                 <HubErrorBoundary name="Guest Conversion Bar" fallback={<></>}>
                                   <GuestConversionBar />
                                   <SmarterQuickSignupSheet />
@@ -1385,9 +1390,9 @@ export default function App({ Component, pageProps }) {
                                   </>
                                 )}
                               </PageErrorBoundary>
-                              {!isTvDisplayRoute && !isAcademyLessonReader && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
-                              {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
-                              {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer
                                   config={bottomNavConfig}
@@ -1404,22 +1409,22 @@ export default function App({ Component, pageProps }) {
                               {/* Mobile foundation (Phase 0a): one offline pill for
                                   every route. SSR-safe (renders null until the
                                   browser reports offline after hydration). */}
-                              {!isTvDisplayRoute && (
+                              {!isEmbedRoute && !isTvDisplayRoute && (
                                 <HubErrorBoundary name="Offline Bar" fallback={<></>}>
                                   <OfflineBar />
                                 </HubErrorBoundary>
                               )}
                               <HubErrorBoundary name="Newsletter Capture" fallback={<></>}>
-                                {!isTvDisplayRoute && !isAcademyLessonReader && !isEmbedded && !isPrintProofRoute && <NewsletterCaptureBar />}
+                                {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && <NewsletterCaptureBar />}
                               </HubErrorBoundary>
                               {/* Page tutorials (Dan 2026-09-03): one provider for
                                   every route; the prompt, the tour and the
                                   hamburger "Page Tutorial" row all read from
                                   src/tutorials/index.js. */}
                               <HubErrorBoundary name="Page Tutorial" fallback={<></>}>
-                                {!isTvDisplayRoute && !isPrintProofRoute && <TutorialProvider />}
+                                {!isTvDisplayRoute && !hideGlobalChrome && !isPrintProofRoute && <TutorialProvider />}
                               </HubErrorBoundary>
-                              {!isTvDisplayRoute && (
+                              {!isEmbedRoute && !isTvDisplayRoute && (
                                 <>
                                   <HubErrorBoundary name="Celebrations" fallback={<></>}>
                                     <CelebrationManager />
@@ -1446,18 +1451,20 @@ export default function App({ Component, pageProps }) {
                                 </>
                               )}
                               <ToastProvider>
-                                {!isTvDisplayRoute && !isPrintProofRoute && (
+                                {!isTvDisplayRoute && !isPrintProofRoute && !isEmbedRoute && (
                                   <HubErrorBoundary name="Notification Prompt" fallback={<></>}>
                                     {automaticPlayerWrites && <GlobalNotificationPrompt />}
                                   </HubErrorBoundary>
                                 )}
-                                <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
-                                  <ServiceWorkerUpdater />
-                                  {!isTvDisplayRoute && !isPrintProofRoute && (
-                                    <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
-                                  )}
-                                </HubErrorBoundary>
-                                {!isTvDisplayRoute && (
+                                {!isEmbedRoute && (
+                                  <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
+                                    <ServiceWorkerUpdater />
+                                    {!isTvDisplayRoute && !isPrintProofRoute && (
+                                      <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
+                                    )}
+                                  </HubErrorBoundary>
+                                )}
+                                {!isEmbedRoute && !isTvDisplayRoute && (
                                   <HubErrorBoundary name="Proactive Help" fallback={<></>}>
                                     <ProactiveHelp
                                       onAccept={() => {
@@ -1472,12 +1479,12 @@ export default function App({ Component, pageProps }) {
                                     />
                                   </HubErrorBoundary>
                                 )}
-                                {!isTvDisplayRoute && (
+                                {!isEmbedRoute && !isTvDisplayRoute && (
                                   <HubErrorBoundary name="Jarvis Panel" fallback={<></>}>
                                     <DeferredJarvisPanel isOpen={isJarvisOpen} onClose={onJarvisClose} />
                                   </HubErrorBoundary>
                                 )}
-                                {!isTvDisplayRoute && (
+                                {!isEmbedRoute && !isTvDisplayRoute && (
                                   <HubErrorBoundary name="Global PiP Manager" fallback={<></>}>
                                     <GlobalPiPManager />
                                   </HubErrorBoundary>
@@ -1490,16 +1497,16 @@ export default function App({ Component, pageProps }) {
                                   <ChunkLoadRecovery />
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Welcome Modal" fallback={<></>}>
-                                  {!isTvDisplayRoute && !isPrintProofRoute && <WelcomeModalGate />}
+                                  {!isTvDisplayRoute && !hideGlobalChrome && !isPrintProofRoute && <WelcomeModalGate />}
                                 </HubErrorBoundary>
-                                {!isTvDisplayRoute && (
+                                {!isEmbedRoute && !isTvDisplayRoute && (
                                   <HubErrorBoundary name="Easter Egg Watcher" fallback={<></>}>
                                     {automaticPlayerWrites && <EasterEggWatcher />}
                                   </HubErrorBoundary>
                                 )}
                                 <HubErrorBoundary name="Presence Heartbeat" fallback={<></>}>
-                                  {automaticPlayerWrites && !isEmbedded && <PresenceHeartbeat />}
-                                  {!isTvDisplayRoute && automaticPlayerWrites && !isEmbedded && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
+                                  {automaticPlayerWrites && !hideGlobalChrome && <PresenceHeartbeat />}
+                                  {!isTvDisplayRoute && automaticPlayerWrites && !hideGlobalChrome && !isPrintProofRoute && !isOperatorConsole && !isClubArenaRoute && <PassportVisit />}
                                 </HubErrorBoundary>
                               </ToastProvider>
                             </WorldThemeProvider>

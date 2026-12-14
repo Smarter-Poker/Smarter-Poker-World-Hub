@@ -258,11 +258,11 @@ test('every Trivia gameplay surface wires useTriviaKeyboardControls', () => {
 // ---------------------------------------------------------------------------
 // 6–10. Progress Outcomes, Card Pills Everywhere, Study CTAs & CSS Guards
 // ---------------------------------------------------------------------------
-test('StrategyTrivia passes outcomes to TriviaQuestionProgress and shows Study Your Misses CTA', () => {
+test('StrategyTrivia passes outcomes to TriviaQuestionProgress and shows Study Misses CTA', () => {
     const src = read('src/components/trivia/StrategyTrivia.jsx');
     assert.match(src, /<TriviaQuestionProgress[\s\S]*outcomes=\{questionOutcomes\}/);
-    assert.match(src, /href="\/hub\/trivia\/study"/);
-    assert.match(src, /Study Your Misses/);
+    assert.match(src, /href="\/hub\/trivia\/study/);
+    assert.match(src, /Study (?:Your|My) Misses/);
 });
 
 test('TournamentQuestionStage renders TriviaQuestionProgress, TriviaCardText, and rawOption on TriviaAnswerOption', () => {

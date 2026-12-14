@@ -229,6 +229,19 @@ export default defineConfig({
       },
     },
     {
+      // Waves H-K conversion, offline playback, distribution, API guards and
+      // the real credential-backed journey when its test account is configured.
+      name: 'trivia-conversion',
+      testMatch: /trivia-authenticated-e2e\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
       // Round 4 Poker Near Me desktop & mobile layout, SSR, and API smoke.
       name: 'pnm-round4-smoke',
       testMatch: /pnm-round4-smoke\.spec\.ts$/,

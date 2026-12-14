@@ -13,6 +13,9 @@ const TRIVIA_SMOKE_ROUTES = [
   '/hub/trivia/quiz/pot-limit-omaha-wraps-and-outs',
   '/hub/trivia/group-quiz',
   '/embed/trivia-live/00000000-0000-4000-8000-000000000000',
+  '/embed/trivia-live/latest',
+  '/embed/trivia-live/matinee',
+  '/embed/trivia-live/nightly',
 ];
 
 const VIEWPORTS = [
@@ -120,6 +123,16 @@ for (const viewport of VIEWPORTS) {
       expect(rssFeed.headers()['content-type'] || '').toContain('application/rss+xml');
       const xmlText = await rssFeed.text();
       expect(xmlText).toContain('<rss version="2.0"');
+    });
+
+    test('OBS live overlay alias routes (latest, matinee, nightly) render cleanly with zero leaked app chrome', async ({ page }) => {
+      for (const alias of ['latest', 'matinee', 'nightly']) {
+        const resp = await page.goto(`/embed/trivia-live/${alias}`, { waitUntil: 'domcontentloaded' });
+        expect(resp?.status(), `Expected HTTP 200 for /embed/trivia-live/${alias}`).toBe(200);
+        const embedRoot = page.locator('[data-trivia-live-embed="true"]');
+        await expect(embedRoot).toBeVisible();
+        await expect(embedRoot).toHaveAttribute('data-embed-alias', alias);
+      }
     });
   });
 }

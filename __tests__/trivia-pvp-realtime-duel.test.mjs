@@ -73,10 +73,14 @@ test('challenges API returns matched stakeAmount, challengeCode, and quote-bound
     assert.match(challengesApi, /stakeAmount: data\.challenge\?\.stakeAmount/);
     assert.match(challengesApi, /challengeCode: data\.challenge\?\.challengeCode/);
 
-    // Must never bypass Phase 5 quote-bound escrow or mutate wallets/queue directly.
+    // Must never bypass Phase 5 quote-bound escrow or mutate wallets/queue/matches directly.
     assert.doesNotMatch(
         challengesApi,
-        /trivia_pvp_queue|trivia_pvp_matches|trivia_pvp_join|add_diamonds_to_balance|deduct_diamonds|trivia_ledger/,
+        /trivia_pvp_queue|trivia_pvp_join|add_diamonds_to_balance|deduct_diamonds|trivia_ledger/,
+    );
+    assert.doesNotMatch(
+        challengesApi,
+        /from\(['"]trivia_pvp_matches['"]\)\s*\.(?:insert|update|upsert|delete)\(/,
     );
 });
 

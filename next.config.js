@@ -3,6 +3,21 @@
 // The running server does the same in src/instrumentation.js.
 require('./src/lib/supabaseSecretKey').installSupabaseSecretKey(process.env);
 const { academyReaderOfflineFallback } = require('./src/lib/academy/offlineWorker');
+
+// Strictly scoped Trivia Quiz offline document fallback (Workbox-serialized).
+// Serves explicitly saved /hub/trivia/quiz and /hub/trivia/quiz/* documents from
+// `trivia-quiz-offline-v1` only when the network is unavailable. Never touches Academy caches.
+async function triviaQuizOfflineFallback({ request }) {
+  if (!request || request.method !== 'GET') return undefined;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return undefined;
+  if (!/^\/hub\/trivia\/quiz(?:\/[a-z0-9-]+)?\/?$/i.test(url.pathname)) return undefined;
+  if (!(await caches.has('trivia-quiz-offline-v1'))) return undefined;
+  const cache = await caches.open('trivia-quiz-offline-v1');
+  const exact = await cache.match(url.pathname);
+  if (exact) return exact;
+  return (await cache.match('/hub/trivia/quiz')) || undefined;
+}
 const {
   isPublicApiRequest, isVenuesApiRequest, isPnmCatalogRequest, isAnyApiRequest, isAcademyCourse2UnitRequest, storeOnlyPublicAnswers,
   PUBLIC_API_CACHE, VENUES_API_CACHE, PNM_CATALOG_CACHE,
@@ -439,7 +454,10 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'pages-html',
-          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
+          plugins: [
+            { handlerDidError: academyReaderOfflineFallback },
+            { handlerDidError: triviaQuizOfflineFallback },
+          ],
         },
       },
       // Trivia art has its OWN cache, named for the exact art set that shipped

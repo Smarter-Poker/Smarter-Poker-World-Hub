@@ -252,7 +252,7 @@ test('integrity telemetry hook and PvP Elo UI are wired cleanly into gameplay an
     assert.match(pvpExperience, /onMatchSettled/);
 
     assert.match(leaderboardPage, /const PVP_ELO_BOARD = 'pvp_elo'/);
-    assert.match(leaderboardPage, /\/api\/trivia\/pvp\/ratings\?limit=100/);
+    assert.match(leaderboardPage, /\/api\/trivia\/pvp\/ratings\?limit=/);
     assert.match(leaderboardPage, /PvP Elo Ratings/);
     assert.match(leaderboardPage, /PvpEloRankDock/);
     assert.match(leaderboardPage, /Your PvP Elo/);

@@ -431,6 +431,10 @@ const staticPages = [
   // and no chance of the two disagreeing (AEO phase 3, 2026-09-18).
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
   { path: '/hub/trivia/quiz', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/trivia/group-quiz', priority: '0.75', changefreq: 'weekly' },
+  { path: '/hub/trivia/embeds', priority: '0.8', changefreq: 'weekly' },
+  { path: '/es/poker-trivia', priority: '0.85', changefreq: 'weekly' },
+  { path: '/pt/poker-trivia', priority: '0.85', changefreq: 'weekly' },
   ...listPublicQuizTopics().map((topic) => ({
     path: `/hub/trivia/quiz/${topic.slug}`,
     priority: '0.75',
@@ -873,9 +877,9 @@ function generateSitemapXml(urls) {
 ${urls
   .map(
     (url) => `  <url>
-    <loc>${SITE_URL}${url.path}</loc>
-${sitemapLastmodLine(url.lastmod)}    <changefreq>${url.changefreq}</changefreq>
-    <priority>${url.priority}</priority>
+    <loc>${escapeXml(`${SITE_URL}${url.path}`)}</loc>
+${sitemapLastmodLine(url.lastmod)}    <changefreq>${escapeXml(url.changefreq)}</changefreq>
+    <priority>${escapeXml(url.priority)}</priority>
   </url>`
   )
   .join('\n')}
@@ -898,6 +902,7 @@ function sitemapLastmodLine(lastmod) {
 }
 
 import {
+  escapeXml,
   sendSitemapXmlResponse,
   buildWireEditionUrls,
   buildMagazineIssueUrls,
@@ -946,8 +951,6 @@ export async function getServerSideProps({ req, res }) {
     ...magazineIssueUrls,
   ]);
 
-  res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800');
   sendSitemapXmlResponse(req, res, sitemap, {
     cacheControl: 'public, max-age=300, s-maxage=300, stale-while-revalidate=1800',
   });

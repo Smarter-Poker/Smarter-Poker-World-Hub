@@ -26,6 +26,10 @@ const AdminTelemetryAndDigestPanel = dynamic(
     () => import('../../src/components/trivia/admin/AdminTelemetryAndDigestPanel'),
     { ssr: false },
 );
+const AdminQuestionEditorModal = dynamic(
+    () => import('../../src/components/trivia/admin/AdminQuestionEditorModal'),
+    { ssr: false },
+);
 
 const ADMIN_POOL_PATH = '/admin/trivia-pool';
 
@@ -380,6 +384,7 @@ export default function TriviaPoolDashboard({
     const [calibrationReason, setCalibrationReason] = useState('Empirical Difficulty Calibration Re-Tier');
     const [actionBusy, setActionBusy] = useState(false);
     const [actionFeedback, setActionFeedback] = useState(null);
+    const [editingQuestionRow, setEditingQuestionRow] = useState(null);
     const reasonInputRef = useRef(null);
     const approveBtnRef = useRef(null);
     const quarantineBtnRef = useRef(null);
@@ -989,7 +994,7 @@ export default function TriviaPoolDashboard({
                             <Card title="Track B (Grok-3-Mini)" value={`${trackBTotal.toLocaleString()} / 7,500`} subtitle={`${Math.round((trackBTotal / 7500) * 100)}% - fact-verified`} color="#86daff" />
                         </div>
 
-                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Questions By Category" style={{ marginBottom: 24 }}>
+                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Questions By Category" style={{ marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -1413,7 +1418,7 @@ export default function TriviaPoolDashboard({
                         ) : visibleQueueItems.length === 0 ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>No Questions Match The Selected Queue Filter.</div>
                         ) : (
-                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Curation Queue Questions">
+                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Curation Queue Questions" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                     <thead>
                                         <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -1599,8 +1604,31 @@ export default function TriviaPoolDashboard({
                                                     </td>
                                                     <td style={{ padding: '10px 10px', fontSize: 13, lineHeight: 1.45 }}>
                                                         <div>{item.question}</div>
-                                                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-                                                            ID {item.questionId.slice(0, 8)} · Source {item.source}
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+                                                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+                                                                ID {item.questionId.slice(0, 8)} · Source {item.source}
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                data-edit-pool-question={item.questionId}
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setEditingQuestionRow(item);
+                                                                }}
+                                                                style={{
+                                                                    minHeight: 44,
+                                                                    padding: '6px 12px',
+                                                                    borderRadius: 6,
+                                                                    fontSize: 12,
+                                                                    fontWeight: 700,
+                                                                    cursor: 'pointer',
+                                                                    background: 'rgba(12, 85, 192, 0.28)',
+                                                                    color: '#86daff',
+                                                                    border: '1px solid #86daff',
+                                                                }}
+                                                            >
+                                                                Edit Question
+                                                            </button>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -1685,7 +1713,7 @@ export default function TriviaPoolDashboard({
                                 No Empirical Difficulty Outliers Exceed The Current Threshold (Min Shown {minShown}).
                             </div>
                         ) : (
-                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Difficulty Outliers">
+                            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Difficulty Outliers" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                     <thead>
                                         <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -1749,6 +1777,19 @@ export default function TriviaPoolDashboard({
                                                             style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(74, 222, 128, 0.18)', color: '#f2f7ff', border: '1px solid rgba(74, 222, 128, 0.45)' }}
                                                         >
                                                             Hard
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            data-edit-calibration-question={row.question_id}
+                                                            onClick={() => setEditingQuestionRow({
+                                                                questionId: row.question_id,
+                                                                question: row.question_preview,
+                                                                category: row.category,
+                                                                difficulty: row.difficulty,
+                                                            })}
+                                                            style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(12, 85, 192, 0.28)', color: '#86daff', border: '1px solid #86daff' }}
+                                                        >
+                                                            Edit
                                                         </button>
                                                         <button
                                                             type="button"
@@ -1970,7 +2011,7 @@ export default function TriviaPoolDashboard({
                                     </div>
                                 ) : null}
 
-                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Active Trivia Cron Watchdog">
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Active Trivia Cron Watchdog" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                     <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                         Active Trivia Cron Jobs
                                     </div>
@@ -2017,7 +2058,7 @@ export default function TriviaPoolDashboard({
                                     </table>
                                 </div>
 
-                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Push Outbox Health">
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Push Outbox Health" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                     <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                         Push Outbox Delivery (Last 24 Hours)
                                     </div>
@@ -2045,7 +2086,7 @@ export default function TriviaPoolDashboard({
                                     </table>
                                 </div>
 
-                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Accuracy Outlier Questions">
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Accuracy Outlier Questions" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                     <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                         Empirical Answer Accuracy Outliers (30+ Human Answers)
                                     </div>
@@ -2110,7 +2151,7 @@ export default function TriviaPoolDashboard({
                                 </div>
 
                                 {watchdogData.preflight ? (
-                                    <div className={consoleStyles.tableWell} data-ops-preflight="true" tabIndex={0} role="region" aria-label="7:45 PM CT Nightly Pre-Flight Readiness">
+                                    <div className={consoleStyles.tableWell} data-ops-preflight="true" tabIndex={0} role="region" aria-label="7:45 PM CT Nightly Pre-Flight Readiness" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                         <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                             <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                                 7:45 PM CT Nightly Pre-Flight Readiness
@@ -2138,7 +2179,7 @@ export default function TriviaPoolDashboard({
                                 ) : null}
 
                                 {watchdogData.burnRateForecast?.categories?.length > 0 ? (
-                                    <div className={consoleStyles.tableWell} data-ops-burn-rate="true" tabIndex={0} role="region" aria-label="90-Day Category Burn-Rate Forecast">
+                                    <div className={consoleStyles.tableWell} data-ops-burn-rate="true" tabIndex={0} role="region" aria-label="90-Day Category Burn-Rate Forecast" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                         <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                             90-Day Category Burn-Rate Forecast ({watchdogData.burnRateForecast.dailyBurnRate} Questions Per Day)
                                         </div>
@@ -2170,7 +2211,7 @@ export default function TriviaPoolDashboard({
                                 ) : null}
 
                                 {watchdogData.fairPlayQueue ? (
-                                    <div className={consoleStyles.tableWell} data-ops-fair-play="true" tabIndex={0} role="region" aria-label="Fair Play Review Queue">
+                                    <div className={consoleStyles.tableWell} data-ops-fair-play="true" tabIndex={0} role="region" aria-label="Fair Play Review Queue" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%' }}>
                                         <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                             <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
                                                 Fair Play Review Queue (Human-Reviewed Only)
@@ -2361,9 +2402,23 @@ export default function TriviaPoolDashboard({
                     <section className="sd-panel" style={{ padding: 20 }}>
                         <AdminTelemetryAndDigestPanel
                             fetchWithAuth={adminPanelFetchWithAuth}
+                            onMutated={refreshPoolStatus}
                         />
                     </section>
                 )}
+
+                <AdminQuestionEditorModal
+                    isOpen={Boolean(editingQuestionRow)}
+                    questionRow={editingQuestionRow}
+                    fetchWithAuth={adminPanelFetchWithAuth}
+                    onClose={() => setEditingQuestionRow(null)}
+                    onSaved={() => {
+                        setEditingQuestionRow(null);
+                        void loadWorkbench();
+                        void refreshPoolStatus();
+                        if (watchdogData) void loadWatchdog();
+                    }}
+                />
             </div>
         </main>
     );

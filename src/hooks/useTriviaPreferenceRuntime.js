@@ -22,6 +22,22 @@ export function isFourColorDeckEnabled() {
     return readRuntimePreferences().fourColorDeck !== false;
 }
 
+export function isTriviaScreenShakeEnabled() {
+    if (typeof window === 'undefined') return false;
+    const preferences = readRuntimePreferences();
+    if (preferences.screenShake === false || preferences.reducedMotion === true) {
+        return false;
+    }
+    try {
+        if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return false;
+        }
+    } catch {
+        // Ignore matchMedia failures and honor stored preference.
+    }
+    return true;
+}
+
 export function applyTriviaPreferenceRuntime(preferences = readRuntimePreferences()) {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;

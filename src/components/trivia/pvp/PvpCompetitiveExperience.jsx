@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
+import { supabase } from '../../../lib/supabase';
 import { isValidTriviaUuid } from '../../../lib/trivia/socialGrowthHelpers.mjs';
 import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
@@ -50,6 +51,7 @@ import {
 } from './pvpModel.mjs';
 
 const DIAMOND_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const PVP_SESSION_SERIES_PREFIX = 'sp:trivia:pvp:bo3:';
 const ACTIVE_SESSION_STATES = new Set(['dealing', 'playing']);
 const TERMINAL_STATES = new Set(['result', 'search_ended']);
 const PVP_ACTION_ENDPOINTS = Object.freeze({
@@ -264,10 +266,71 @@ function formatReceiptLabel(reference, fallbackLabel = 'Record') {
     return trimmed.length > 24 ? `${fallbackLabel} #${trimmed.slice(0, 8)}` : trimmed;
 }
 
+async function computeSha256HexWithFallback(payloadText) {
+    const raw = String(payloadText || '');
+    try {
+        if (typeof crypto !== 'undefined' && crypto?.subtle?.digest && typeof TextEncoder !== 'undefined') {
+            const bytes = new TextEncoder().encode(raw);
+            const digest = await crypto.subtle.digest('SHA-256', bytes);
+            return Array.from(new Uint8Array(digest))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+    } catch {
+        // Fall through to deterministic fallback hash when Web Crypto is unavailable.
+    }
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 ^= (ch + i);
+        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return `fallback-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+function recordPvpSessionSeriesMatch({ opponentKey, opponentName, matchKey, outcome }) {
+    if (!opponentKey || !matchKey || typeof window === 'undefined') return null;
+    const storageKey = `${PVP_SESSION_SERIES_PREFIX}${opponentKey}`;
+    try {
+        const existingRaw = window.sessionStorage?.getItem(storageKey);
+        const existing = existingRaw ? JSON.parse(existingRaw) : null;
+        const matches = Array.isArray(existing?.matches) ? existing.matches.filter((m) => m && m.matchKey) : [];
+        if (!matches.some((m) => m.matchKey === matchKey)) {
+            matches.push({ matchKey, outcome });
+        }
+        let wins = 0;
+        let losses = 0;
+        let ties = 0;
+        for (const item of matches) {
+            if (item.outcome === 'win') wins += 1;
+            else if (item.outcome === 'loss') losses += 1;
+            else if (item.outcome === 'tie' || item.outcome === 'draw') ties += 1;
+        }
+        const summary = {
+            opponentKey,
+            opponentName: opponentName || existing?.opponentName || 'Rival',
+            matches: matches.slice(-12),
+            wins,
+            losses,
+            ties,
+            played: matches.length,
+        };
+        window.sessionStorage?.setItem(storageKey, JSON.stringify(summary));
+        return summary;
+    } catch {
+        return null;
+    }
+}
+
 function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title' }) {
     const [copiedNote, setCopiedNote] = useState('');
+    const [proofDownloadedNote, setProofDownloadedNote] = useState('');
     const receipts = Array.isArray(result?.receipts) ? result.receipts : [];
     const hasRawReferences = Boolean(result?.stakeReference || result?.settlementReference || receipts.some((r) => r?.reference));
+    const isSettledProofReady = Boolean(result?.settlementReference || result?.settledAt);
     const handleCopySupportSummary = async () => {
         const text = formatPvpSupportReceipt({ match, result });
         if (!text) return;
@@ -281,6 +344,39 @@ function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title'
             // Fall through to status message.
         }
         setCopiedNote('Receipt References Are Available Below.');
+    };
+    const handleDownloadFairPlayProof = async () => {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return;
+        const core = {
+            matchId: match?.id || result?.matchId || null,
+            settlementReference: result?.settlementReference || null,
+            settledAt: result?.settledAt || null,
+            rulesVersion: result?.rulesVersion || match?.rulesVersion || null,
+            stakeAmount: Number.isFinite(Number(result?.stake))
+                ? Number(result.stake)
+                : (Number.isFinite(Number(match?.stake)) ? Number(match.stake) : 0),
+            decision: result?.outcome || result?.decision || pvpOutcomeLabel(result),
+        };
+        const sha256Proof = await computeSha256HexWithFallback(JSON.stringify(core));
+        const proofPayload = {
+            ...core,
+            sha256Proof,
+        };
+        try {
+            const blob = new Blob([`${JSON.stringify(proofPayload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            const slug = String(core.matchId || core.settlementReference || 'match').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'match';
+            anchor.download = `smarter-poker-pvp-fair-play-proof-${slug}.json`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 1500);
+            setProofDownloadedNote('Fair-Play Proof JSON Downloaded.');
+        } catch {
+            setProofDownloadedNote('Fair-Play Proof Unavailable In This Browser.');
+        }
     };
     return (
         <section className="trivia-pvp-receipts" aria-labelledby={headingId}>
@@ -325,9 +421,33 @@ function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title'
                 >
                     Copy Receipt Summary
                 </button>
+                {isSettledProofReady ? (
+                    <button
+                        type="button"
+                        className="tc-word tc-ink--green"
+                        data-fair-play-receipt-download="true"
+                        onClick={() => void handleDownloadFairPlayProof()}
+                        style={{
+                            minHeight: '44px',
+                            padding: '6px 12px',
+                            border: '1px solid #4ade80',
+                            borderRadius: '8px',
+                            background: '#050607',
+                            color: '#4ade80',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Download Fair-Play Proof
+                    </button>
+                ) : null}
                 {copiedNote ? (
                     <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
                         {copiedNote}
+                    </span>
+                ) : null}
+                {proofDownloadedNote ? (
+                    <span className="tc-ink--green" role="status" style={{ fontSize: '0.84rem' }}>
+                        {proofDownloadedNote}
                     </span>
                 ) : null}
             </div>
@@ -646,7 +766,8 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         alignSelf: 'flex-start',
                                     }}
                                     onClick={() => onRematch({
-                                        stake: card.lastStake,
+                                        matchId: card.lastMatchId || null,
+                                        stake: card.lastStakeAmount ?? card.lastStake,
                                         opponent: {
                                             id: card.opponentId,
                                             displayName: card.opponentName,
@@ -677,8 +798,10 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         }}
                                         onClick={() => {
                                             const ladders = [10, 25, 50, 100];
-                                            const doubledStake = ladders.find((s) => s >= Number(card.lastStake) * 2) || 100;
+                                            const baseStake = Number(card.lastStakeAmount ?? card.lastStake);
+                                            const doubledStake = ladders.find((s) => s >= baseStake * 2) || 100;
                                             onRematch({
+                                                matchId: card.lastMatchId || null,
                                                 stake: doubledStake,
                                                 opponent: {
                                                     id: card.opponentId,
@@ -783,6 +906,7 @@ function PvpHistory({ history, loading, error, onPage, onRetry, onRematch = null
                                                     cursor: 'pointer',
                                                 }}
                                                 onClick={() => onRematch({
+                                                    matchId: item.matchId || item.id || null,
                                                     stake: item.stake,
                                                     opponent: item.opponent,
                                                     matchType: isHorse ? 'human_horse' : 'human_human',
@@ -852,7 +976,10 @@ export default function PvpCompetitiveExperience({
     const [selectedStake, setSelectedStake] = useState(null);
     const [dto, setDto] = useState(null);
     const [serverAnchor, setServerAnchor] = useState(null);
-    const [clockNow, setClockNow] = useState(() => Date.now());
+    const [clockNow, setClockNow] = useState(0);
+    useEffect(() => {
+        setClockNow(Date.now());
+    }, []);
     const [connection, setConnection] = useState('online');
     const [connectionMessage, setConnectionMessage] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -876,6 +1003,9 @@ export default function PvpCompetitiveExperience({
     const [categoryBreakdownLoading, setCategoryBreakdownLoading] = useState(false);
     const [lobbyChallengeCode, setLobbyChallengeCode] = useState('');
     const [challengeCopyNotice, setChallengeCopyNotice] = useState('');
+    const [incomingRematchToast, setIncomingRematchToast] = useState(null);
+    const [rematchToastBusy, setRematchToastBusy] = useState(false);
+    const [rematchToastError, setRematchToastError] = useState('');
 
     const latestDtoRef = useRef(null);
     const joinNonceRef = useRef(null);
@@ -1754,9 +1884,13 @@ export default function PvpCompetitiveExperience({
             ? target.opponent.displayName.trim()
             : null;
         const opponentId = target.opponent?.id || target.opponent?.userId || null;
+        const rawMatchId = typeof target.matchId === 'string' ? target.matchId.trim() : '';
+        const matchId = isValidTriviaUuid(rawMatchId) ? rawMatchId : null;
         onRequestRematch?.({
             isHorse: false,
+            matchId,
             stake: validStake,
+            stakeAmount: validStake,
             opponentId,
             opponentName,
         });
@@ -1911,6 +2045,109 @@ export default function PvpCompetitiveExperience({
 
     const serverState = showLobby ? 'idle' : (dto?.state || 'idle');
     const effectiveState = finishing ? 'settling' : serverState;
+    const isPvpActive = isActivePvpState(effectiveState);
+
+    useEffect(() => {
+        if (!user?.id || typeof window === 'undefined' || !supabase?.channel) {
+            setIncomingRematchToast(null);
+            return undefined;
+        }
+        let cancelled = false;
+        let channel = null;
+        const handleBroadcast = (envelope) => {
+            if (cancelled) return;
+            const payload = envelope?.payload || envelope || null;
+            if (!payload || typeof payload !== 'object') return;
+            const isRematchEvent = payload.action === 'rematch'
+                || payload.type === 'pvp_rematch_invite'
+                || envelope?.event === 'pvp_rematch_invite';
+            if (!isRematchEvent) return;
+            const code = typeof payload.challengeCode === 'string' ? payload.challengeCode.trim().toUpperCase() : '';
+            if (!/^[A-Z0-9]{6,16}$/.test(code)) return;
+            if (payload.challengerId && String(payload.challengerId) === String(user.id)) return;
+            const stakeNum = Number(payload.stakeAmount ?? payload.stake);
+            setRematchToastError('');
+            setIncomingRematchToast({
+                challengeCode: code,
+                stakeAmount: Number.isInteger(stakeNum) && stakeNum > 0 ? stakeNum : null,
+                fromMatchId: typeof payload.fromMatchId === 'string' ? payload.fromMatchId : null,
+                receivedAt: Date.now(),
+            });
+        };
+        try {
+            channel = supabase.channel(`trivia:pvp:user:${user.id}`, {
+                config: { broadcast: { self: false } },
+            });
+            channel = channel
+                .on('broadcast', { event: 'pvp_rematch_invite' }, handleBroadcast)
+                .on('broadcast', { event: 'state_update' }, handleBroadcast)
+                .on('broadcast', { event: 'match_update' }, handleBroadcast);
+            channel.subscribe();
+        } catch {
+            // Non-blocking realtime toast listener
+        }
+        return () => {
+            cancelled = true;
+            if (channel) {
+                try {
+                    supabase.removeChannel(channel);
+                } catch {
+                    // ignore cleanup warning
+                }
+            }
+        };
+    }, [user?.id]);
+
+    useEffect(() => {
+        if (isPvpActive) {
+            setIncomingRematchToast(null);
+            setRematchToastError('');
+        }
+    }, [isPvpActive]);
+
+    const handleAcceptRematchToast = useCallback(async () => {
+        const code = incomingRematchToast?.challengeCode;
+        if (!code || rematchToastBusy || !user?.id) return;
+        setRematchToastBusy(true);
+        setRematchToastError('');
+        try {
+            const headers = {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+            };
+            try {
+                const token = await getFreshAccessToken();
+                if (token) headers.Authorization = `Bearer ${token}`;
+            } catch (_tokenErr) {
+                // Cookie fallback handled server-side.
+            }
+            const response = await fetch('/api/trivia/challenges', {
+                method: 'POST',
+                headers,
+                credentials: 'include',
+                cache: 'no-store',
+                body: JSON.stringify({ action: 'accept', challengeCode: code }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || payload?.success !== true) {
+                throw new Error(payload?.error || 'Could Not Accept Rematch Challenge.');
+            }
+            setIncomingRematchToast(null);
+            setShowLobby(false);
+            const restored = await readDto('resume', { method: 'GET' });
+            if (restored && isActivePvpState(restored.state)) {
+                setNotice('Rematch Accepted - Entering Live Match Now.');
+            } else {
+                const stakeParam = payload.stakeAmount ? `&stake=${encodeURIComponent(String(payload.stakeAmount))}` : '';
+                void router.replace(`/hub/trivia/pvp?challenge=${encodeURIComponent(code)}${stakeParam}`, undefined, { shallow: true });
+                setNotice('Rematch Accepted - Confirm Server Quote To Enter.');
+            }
+        } catch (err) {
+            setRematchToastError(err?.message || 'Could Not Accept Rematch Challenge Right Now.');
+        } finally {
+            setRematchToastBusy(false);
+        }
+    }, [incomingRematchToast?.challengeCode, readDto, rematchToastBusy, router, user?.id]);
     const selectedQuote = quote?.stakes?.find((entry) => entry.stake === selectedStake) || null;
     const horseSeconds = pvpSecondsUntil(dto?.ticket?.horseEligibleAt, serverAnchor, clockNow);
     const searchSeconds = pvpSecondsUntil(dto?.ticket?.searchExpiresAt, serverAnchor, clockNow);
@@ -2011,6 +2248,31 @@ export default function PvpCompetitiveExperience({
             : null),
         [isSettledResult, postMatchRating, preMatchRating, result],
     );
+    const [sessionSeries, setSessionSeries] = useState(null);
+
+    useEffect(() => {
+        if (!isSettledResult || !match || !result) {
+            return;
+        }
+        if (isPvpHorseOpponent(match)) {
+            setSessionSeries(null);
+            return;
+        }
+        const opponentKey = resolvePvpOpponentKey(match)
+            || String(match?.opponent?.id || match?.opponent?.displayName || '').trim().toLowerCase();
+        const matchKey = String(result?.settlementReference || match?.id || '').trim();
+        if (!opponentKey || !matchKey) {
+            setSessionSeries(null);
+            return;
+        }
+        const updated = recordPvpSessionSeriesMatch({
+            opponentKey,
+            opponentName: displayOpponent(match),
+            matchKey,
+            outcome: String(result?.outcome || '').toLowerCase(),
+        });
+        setSessionSeries(updated);
+    }, [isSettledResult, match, result]);
 
     useEffect(() => {
         if (!isSettledResult || !effectiveReviewSessionId || !user?.id) {
@@ -2488,6 +2750,35 @@ export default function PvpCompetitiveExperience({
                         <>
                             <h2 className={`trivia-pvp-result-title tc-ink--${pvpOutcomeInk(result)}`}>{pvpOutcomeLabel(result)}</h2>
                             <p className="trivia-pvp-copy">{pvpDecisionSummary(result)}</p>
+                            {sessionSeries && sessionSeries.played >= 2 ? (
+                                <div
+                                    data-pvp-series-tracker="true"
+                                    role="status"
+                                    style={{
+                                        marginBottom: '12px',
+                                        padding: '10px 12px',
+                                        border: '1px solid #4ade80',
+                                        borderRadius: '8px',
+                                        background: '#0a1829',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <strong className="tc-ink--green" data-preserve-case="true">
+                                        {`Best-Of-3 Series Vs ${sessionSeries.opponentName}: Series ${sessionSeries.wins} - ${sessionSeries.losses}${sessionSeries.ties > 0 ? ` - ${sessionSeries.ties}` : ''}`}
+                                    </strong>
+                                    <span className="tc-ink--blue" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                                        {sessionSeries.wins >= 2
+                                            ? 'You Clinched Best-Of-3'
+                                            : sessionSeries.losses >= 2
+                                                ? 'Rival Clinched Best-Of-3'
+                                                : `Game ${sessionSeries.played} Complete`}
+                                    </span>
+                                </div>
+                            ) : null}
                             {settledH2h && settledH2h.played >= 1 ? (
                                 <div
                                     data-pvp-h2h-series="true"
@@ -2562,6 +2853,7 @@ export default function PvpCompetitiveExperience({
                                             cursor: 'pointer',
                                         }}
                                         onClick={() => void handleRematch({
+                                            matchId: match?.id || effectiveShareMatch?.id || result?.matchId || null,
                                             stake: result.stake,
                                             opponent: match?.opponent,
                                             matchType: settledIsHorse ? 'human_horse' : 'human_human',
@@ -2666,9 +2958,69 @@ export default function PvpCompetitiveExperience({
             headerAction={headerAction}
             primaryAction={primaryAction}
             secondaryAction={secondaryAction}
+            hideSeatTicketPill={isPvpActive}
             className="trivia-pvp-console"
             data-pvp-state={effectiveState}
         >
+            {incomingRematchToast && !isPvpActive ? (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    data-pvp-rematch-toast="true"
+                    data-rematch-code={incomingRematchToast.challengeCode}
+                    style={{
+                        marginBottom: '12px',
+                        padding: '12px 14px',
+                        border: '1px solid #4ade80',
+                        borderRadius: '10px',
+                        background: 'rgba(10, 24, 41, 0.96)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                    }}
+                >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <strong className="tc-ink--green">Rematch Challenge Incoming!</strong>
+                        <span style={{ color: '#f2f7ff', fontSize: '0.88rem' }}>
+                            Code {incomingRematchToast.challengeCode}
+                            {incomingRematchToast.stakeAmount ? ` • ${formatDiamonds(incomingRematchToast.stakeAmount)} Diamonds` : ''}
+                        </span>
+                        {rematchToastError ? (
+                            <span className="tc-ink--red" style={{ fontSize: '0.82rem' }}>{rematchToastError}</span>
+                        ) : null}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                        <TriviaGlassAction
+                            label={rematchToastBusy ? 'Accepting...' : 'Accept Rematch'}
+                            ink="green"
+                            disabled={rematchToastBusy}
+                            onClick={() => void handleAcceptRematchToast()}
+                        />
+                        <button
+                            type="button"
+                            className="tc-word tc-ink--silver"
+                            disabled={rematchToastBusy}
+                            style={{
+                                minHeight: '44px',
+                                padding: '6px 12px',
+                                border: '1px solid #445e77',
+                                borderRadius: '8px',
+                                background: '#050607',
+                                color: '#bdd0e2',
+                                cursor: 'pointer',
+                            }}
+                            onClick={() => {
+                                setIncomingRematchToast(null);
+                                setRematchToastError('');
+                            }}
+                        >
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+            ) : null}
             {body}
             {friendChallengeSlot}
             {user?.id && bootState === 'ready' && !isActivePvpState(effectiveState) && rivalryCards.length > 0 ? (

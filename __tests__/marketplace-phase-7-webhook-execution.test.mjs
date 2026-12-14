@@ -606,3 +606,66 @@ test('every stored Checkout Session claim fails closed before admission on missi
     });
   }
 });
+
+test('a paid renewal extends an admitted VIP whatever paid it (card, Link, Cash App, bank)', async () => {
+  // Regression guard for the Dec 2026 Link outage: the one-$1-month-per-card
+  // check reads the paying instrument. It must stay limited to a subscription's
+  // first admission. A renewal of an already admitted subscription projects the
+  // new period from Stripe's subscription alone and never reads a charge or a
+  // payment method, so a VIP who first paid with Link, Cash App or a bank
+  // account renews at full price exactly like a card.
+  const base = vipSubscription('active');
+  const renewed = {
+    ...base,
+    // A $1-first-month subscription keeps its intro marker for life.
+    metadata: { ...base.metadata, vip_intro_offer: 'first_month_1usd' },
+    current_period_start: 1_802_592_000,
+    current_period_end: 1_805_184_000,
+  };
+  const renewalInvoice = paidTriggerInvoice({
+    amount_paid: 1999,
+    charge: null,
+    payment_intent: 'pi_renewal',
+    billing_reason: 'subscription_cycle',
+    // Stripe dates a cycle invoice by the period that just ended.
+    period_start: 1_800_000_000,
+    period_end: 1_802_592_000,
+  });
+  const harness = makeHarness({
+    snapshots: [renewed, renewed],
+    withAdmittingClaim: false,
+    withPaymentContext: false,
+    initialSubscription: {
+      id: 'ledger-row-exact',
+      user_id: USER_ID,
+      stripe_subscription_id: SUBSCRIPTION_ID,
+      stripe_customer_id: CUSTOMER_ID,
+      tier: 'monthly',
+      status: 'active',
+    },
+  });
+
+  const result = await harness.handleStripeSubscriptionEvent(SUBSCRIPTION_ID, {
+    triggerInvoice: renewalInvoice,
+  });
+
+  assert.equal(result?.projected, true);
+  assert.deepEqual(harness.rpcCalls.map(({ name }) => name), [
+    'admit_vip_subscription_checkout',
+    'apply_vip_subscription_projection',
+  ]);
+  const projection = harness.rpcCalls[1].args;
+  assert.equal(projection.p_status, 'active');
+  assert.equal(projection.p_tier, 'monthly');
+  assert.equal(projection.p_cancel_at_period_end, false);
+  assert.equal(
+    new Date(projection.p_current_period_end).getTime(),
+    renewed.current_period_end * 1000,
+    'the renewal must extend VIP to the new period end',
+  );
+  // The harness Stripe has no charges or paymentMethods client: any read of
+  // the paying instrument on renewal would throw before projection.
+  assert.ok(!harness.providerReads.some(({ kind }) => /charge|payment-method/.test(kind)));
+  assert.deepEqual(harness.providerMutations, []);
+  assert.deepEqual(harness.databaseMutations, []);
+});
