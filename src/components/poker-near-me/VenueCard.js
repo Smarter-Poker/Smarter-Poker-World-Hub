@@ -828,6 +828,16 @@ function VenueCard({ venue, isFavorited, isNewcomer, hasPromo, onFavorite, onNav
                                 Club Social Page
                             </a>
                         )}
+                        {venue.commander_enabled === true && venue.venue_type !== 'home_game' && /^[1-9]\d{0,15}$/.test(String(venue.id ?? '')) && (
+                            <a
+                                href={`/commander/rewards/${encodeURIComponent(String(venue.id))}`}
+                                data-testid="venue-card-rewards-cta"
+                                className="pnm-commander-action pnm-commander-action--social"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                Check My Rewards
+                            </a>
+                        )}
                     </div>
                 );
             })()}

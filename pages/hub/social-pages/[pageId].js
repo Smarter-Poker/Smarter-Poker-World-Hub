@@ -3187,6 +3187,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
                             {/* Live Games Tab (#2) — Full Live Floor, Live Look & Waitlists */}
                             {activeTab === 'games' && (
                                 <LiveClubFloorPanel
+                                    showVenueOfferings
                                     page={page}
                                     floorData={floorData}
                                     loading={gamesLoading && !floorData}

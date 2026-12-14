@@ -2109,3 +2109,25 @@ test('L1: next.config.js AND vercel.json emit X-Robots-Tag: noindex, nofollow on
     }
   }
 });
+
+
+test('Commander venue offers and member rewards lookup are narrowly reachable; unrelated paths remain blocked', async () => {
+  const geo = JSON.parse(read('config/geo-blocks.json'));
+  const middleware = read('middleware.ts');
+  for (const p of ['/commander/rewards', '/api/commander/public/venue-offerings', '/api/commander/memberships/public-rewards']) {
+    assert.ok(geo.allow_paths.includes(p), p);
+    assert.ok(middleware.includes(`'${p}'`), p);
+  }
+  assert.ok(!geo.allow_paths.includes('/commander/rewards/'), 'no arbitrary path prefix');
+  const { invoke } = loadRealHubMiddleware();
+  for (const region of [{ country: 'US', region: 'WA' }, { country: 'US', region: 'MI' }, { country: 'US', region: 'IN' }, { country: 'CN' }]) {
+    for (const urlPath of ['/commander/rewards', '/commander/rewards/', '/commander/rewards/1996', '/api/commander/public/venue-offerings?venue_id=1996', '/api/commander/memberships/public-rewards?venue_id=1996']) {
+      const r = await invoke({ urlPath, geo: region });
+      assert.equal(r.passed, true, urlPath);
+    }
+    for (const urlPath of ['/commander/rewards-evil', '/commander/rewards/evil', '/commander/rewards/1996/evil', '/api/commander/public/venue-offerings-evil', '/api/commander/memberships/public-rewards-evil']) {
+      const r = await invoke({ urlPath, geo: region });
+      assert.equal(r.passed, false, urlPath);
+    }
+  }
+});
