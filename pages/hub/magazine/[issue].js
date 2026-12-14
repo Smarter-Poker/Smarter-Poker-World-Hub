@@ -383,12 +383,36 @@ function usableImageUrl(raw) {
     return url && !isMagazineFallbackImageUrl(url) ? url : '';
 }
 
-/** A small optimized copy of a page picture for the spread thumbnail strip. */
+// Remote picture hosts the image optimizer accepts (next.config.js remotePatterns).
+const THUMB_OPTIMIZABLE_REMOTE = /^https:\/\/([a-z0-9-]+\.supabase\.co|img\.youtube\.com)\//i;
+
+/** A plain local file the optimizer accepts: no query string, not itself an optimizer URL. */
+function isOptimizableLocalPath(url) {
+    return url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/_next/') && !url.includes('?');
+}
+
+/**
+ * A small optimized copy of a page picture for the spread thumbnail strip.
+ *
+ * Only sources the optimizer accepts go through /_next/image; anything else
+ * answers 400 and the thumbnail paints blank (2026-12-10, /hub/magazine/2026-11).
+ * Next 16 refuses a local source with a query string unless images.localPatterns
+ * lists that exact search, and it refuses a source that is already an
+ * /_next/image URL. So an /_next/image source is unwrapped and re-sized, and a
+ * local source with a query (the signed /api/news/email-image spot pictures) is
+ * shown as the page itself shows it.
+ */
 function magazineThumbUrl(raw) {
     const url = usableImageUrl(raw);
     if (!url) return '';
-    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\//i.test(url) && !url.startsWith('/')) return '';
-    return optimizedImageUrl(url, 256);
+    if (url.startsWith('/_next/image?')) {
+        const inner = new URLSearchParams(url.slice('/_next/image?'.length)).get('url') || '';
+        if (THUMB_OPTIMIZABLE_REMOTE.test(inner) || isOptimizableLocalPath(inner)) return optimizedImageUrl(inner, 256);
+        return url;
+    }
+    if (THUMB_OPTIMIZABLE_REMOTE.test(url) || isOptimizableLocalPath(url)) return optimizedImageUrl(url, 256);
+    if (url.startsWith('/') && !url.startsWith('//')) return url;
+    return '';
 }
 
 /** The page pictures a spread shows on screen (art direction 'none' shows no page picture). */
