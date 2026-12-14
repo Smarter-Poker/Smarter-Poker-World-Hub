@@ -7,8 +7,10 @@ export function absoluteShareImage(url) {
 // the site's default landscape card. Other images retain existing defaults.
 export function shareImageMetadata(url) {
   const path = String(absoluteShareImage(url) || '').split(/[?#]/)[0];
+  const isSvgOgCard = /^https:\/\/smarter\.poker\/api\/og\/league\//i.test(path) || /\.svg$/i.test(path);
   const isDynamicOgCard = /^https:\/\/smarter\.poker\/api\/og\//i.test(path);
-  const type = isDynamicOgCard || /\.png$/i.test(path) ? 'image/png'
+  const type = isSvgOgCard ? 'image/svg+xml'
+    : isDynamicOgCard || /\.png$/i.test(path) ? 'image/png'
     : /\.webp$/i.test(path) ? 'image/webp'
     : /\.jpe?g$/i.test(path) ? 'image/jpeg' : null;
   const suppliedClubLogo = path === 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/club-logos/the-felt-society/logo-20261020.png';

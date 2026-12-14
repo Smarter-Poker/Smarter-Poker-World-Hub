@@ -26,6 +26,7 @@ import {
   mapMyLeagueRows,
   formatMyLeagueRank,
   normalizeLeagueRankings,
+  buildLeaguesDirectorySchemas,
   LeagueLoadError,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
@@ -322,6 +323,11 @@ export default function LeaguesPage() {
         ? 'Completed Leagues'
         : 'All Leagues';
 
+  const directoryJsonLd = [
+    ...buildLeaguesDirectorySchemas(leagues),
+    commanderBreadcrumbs('Poker Leagues', '/hub/commander/leagues'),
+  ];
+
   return (
     <CommanderPageShell>
     <>
@@ -329,7 +335,7 @@ export default function LeaguesPage() {
         title="Poker Leagues"
         description="Season Long Poker Leagues At Club Commander Venues With Points Standings, Schedules And Leaderboards For Every Member."
         canonical="/hub/commander/leagues"
-        jsonLd={commanderBreadcrumbs('Poker Leagues', '/hub/commander/leagues')}
+        jsonLd={directoryJsonLd}
       />
 
       <div className="cmd-page">

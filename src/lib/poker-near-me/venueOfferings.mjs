@@ -1,9 +1,12 @@
 /**
- * Club Commander opt-in public offerings (membership plans and earned rewards
- * ladder) for Poker Near Me. Reads the zero-PII Commander feed
- * GET /api/commander/public/venue-offerings?venue_id=<id>; rooms that have not
- * opted in return nothing to show.
+ * Club Commander opt-in public offerings (membership plans, earned rewards
+ * ladder, and active poker leagues) for Poker Near Me. Reads the zero-PII
+ * Commander feed GET /api/commander/public/venue-offerings?venue_id=<id>, with
+ * fallback to GET /api/commander/leagues/active?venue_id=<id> for active room
+ * leagues.
  */
+import { getScoringLabel, formatPrizePoolSummary } from '../commanderLeagueDisplay.js';
+import { publicVenueLeaguesUrl, normalizePublicVenueLeague } from '../commanderPublicReads.js';
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const PERIODS = [
@@ -100,12 +103,43 @@ export function normalizeVenueOfferings(json) {
         })).filter((t) => t.label),
       }
     : null;
-  if (!plans.length && !(rewards && rewards.tiers.length)) return null;
-  return { plans, rewards: rewards && rewards.tiers.length ? rewards : null };
+  const rawLeagues = d.leagues_published === false
+    ? []
+    : (Array.isArray(d.leagues) ? d.leagues : (Array.isArray(d.active_leagues) ? d.active_leagues : []));
+  const leagues = rawLeagues
+    .map((l) => normalizePublicVenueLeague(l, { getScoringLabel, formatPrizePoolSummary }))
+    .filter(Boolean);
+  if (!plans.length && !(rewards && rewards.tiers.length) && !leagues.length) return null;
+  return { plans, rewards: rewards && rewards.tiers.length ? rewards : null, leagues };
 }
 
 const cache = new Map();
+const leaguesCache = new Map();
 const TTL_MS = 60_000;
+
+function matchesVenueScope(leagueEntry, numericVenueId) {
+  if (!leagueEntry) return false;
+  if (Number.isFinite(leagueEntry.venueId) && leagueEntry.venueId > 0) {
+    return leagueEntry.venueId === numericVenueId;
+  }
+  if (Array.isArray(leagueEntry.venues) && leagueEntry.venues.length > 0) {
+    return leagueEntry.venues.includes(numericVenueId);
+  }
+  // When the endpoint already scoped by ?venue_id=<id> and omitted venue columns, accept the row.
+  return true;
+}
+
+/** Normalize `/api/commander/leagues/active?venue_id=<id>` response payload. */
+export function normalizeVenueActiveLeaguesResponse(json, venueId = null) {
+  const rawList = Array.isArray(json?.data?.leagues)
+    ? json.data.leagues
+    : (Array.isArray(json?.leagues) ? json.leagues : (Array.isArray(json?.data) ? json.data : []));
+  const numericVenueId = Number(venueId);
+  const hasScope = Number.isSafeInteger(numericVenueId) && numericVenueId > 0;
+  return rawList
+    .map((l) => normalizePublicVenueLeague(l, { getScoringLabel, formatPrizePoolSummary }))
+    .filter((entry) => Boolean(entry) && (!hasScope || matchesVenueScope(entry, numericVenueId)));
+}
 
 /** One shared request per venue per minute, so many cards never stampede the feed. */
 export function fetchVenueOfferings(venueId, fetchImpl = (typeof fetch === 'function' ? fetch : null)) {
@@ -121,6 +155,38 @@ export function fetchVenueOfferings(venueId, fetchImpl = (typeof fetch === 'func
   return promise;
 }
 
+/**
+ * Fetch active Club Commander poker leagues for a venue:
+ *   1. Uses `venue-offerings` `leagues` field when already published there.
+ *   2. Falls back to `/api/commander/leagues/active?venue_id=<id>`.
+ */
+export function fetchVenueActiveLeagues(venueId, fetchImpl = (typeof fetch === 'function' ? fetch : null)) {
+  const id = String(venueId ?? '');
+  if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id)) || !fetchImpl) return Promise.resolve([]);
+  const hit = leaguesCache.get(id);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.promise;
+
+  const promise = (async () => {
+    const offerings = await fetchVenueOfferings(id, fetchImpl);
+    if (offerings && Array.isArray(offerings.leagues) && offerings.leagues.length > 0) {
+      return offerings.leagues.filter((entry) => matchesVenueScope(entry, Number(id)));
+    }
+    try {
+      const res = await fetchImpl(publicVenueLeaguesUrl(id));
+      if (!res || !res.ok) return [];
+      const json = await res.json();
+      if (json && json.success === false) return [];
+      return normalizeVenueActiveLeaguesResponse(json, id);
+    } catch {
+      return [];
+    }
+  })();
+
+  leaguesCache.set(id, { at: Date.now(), promise });
+  return promise;
+}
+
 export function __resetVenueOfferingsCache() {
   cache.clear();
+  leaguesCache.clear();
 }

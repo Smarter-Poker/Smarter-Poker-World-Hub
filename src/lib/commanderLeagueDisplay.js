@@ -369,6 +369,15 @@ export function parseScoringConfig(raw) {
       deal_chop_rule: 'official_order',
       reentry_rule: 'best_finish_only',
       teams_enabled: false,
+      leader_bounty_bonus: 0,
+      best_flight_per_day: false,
+      max_cash_hours_per_day: 0,
+      semi_final_enabled: false,
+      semi_final_name: 'Semi-Final Playoff',
+      semi_final_qualify_count: 0,
+      semi_final_advance_count: 0,
+      parent_league_id: null,
+      parent_league_name: '',
     };
   }
 
@@ -443,6 +452,15 @@ export function parseScoringConfig(raw) {
     deal_chop_rule: dealRule,
     reentry_rule: reentryRule,
     teams_enabled: Boolean(obj.teams_enabled || obj.team_scoring_enabled),
+    leader_bounty_bonus: Math.max(0, toSafeNumber(obj.leader_bounty_bonus, 0)),
+    best_flight_per_day: Boolean(obj.best_flight_per_day),
+    max_cash_hours_per_day: Math.max(0, toSafeNumber(obj.max_cash_hours_per_day, 0)),
+    semi_final_enabled: Boolean(obj.semi_final_enabled),
+    semi_final_name: pickString(obj, ['semi_final_name'], 'Semi-Final Playoff'),
+    semi_final_qualify_count: Math.max(0, Math.round(toSafeNumber(obj.semi_final_qualify_count, 0))),
+    semi_final_advance_count: Math.max(0, Math.round(toSafeNumber(obj.semi_final_advance_count, 0))),
+    parent_league_id: pickString(obj, ['parent_league_id'], '') || null,
+    parent_league_name: pickString(obj, ['parent_league_name', 'regional_circuit_name', 'circuit_name'], ''),
   };
 }
 
@@ -1093,15 +1111,36 @@ export function safeHttpsUrl(url) {
 
 /** Normalize data.league.sponsor; null when there is no sponsor name. */
 export function normalizeSponsor(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const name = safeText(raw.name, '').trim();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const name = safeText(raw.name ?? raw.sponsor_name, '').trim();
   if (!name) return null;
   return {
     name,
-    tagline: safeText(raw.tagline, '').trim(),
-    logo_url: safeHttpsUrl(raw.logo_url),
-    url: safeHttpsUrl(raw.url),
+    tagline: safeText(raw.tagline ?? raw.sponsor_tagline, '').trim(),
+    logo_url: safeHttpsUrl(raw.logo_url ?? raw.sponsor_logo_url),
+    url: safeHttpsUrl(raw.url ?? raw.sponsor_url),
   };
+}
+
+/** Resolve sponsor attribution across public-standings, league row, or scoring_system JSONB. */
+export function resolveLeagueSponsor(league, publicStandingsData = null) {
+  const candidates = [
+    publicStandingsData?.league?.sponsor,
+    publicStandingsData?.sponsor,
+    league?.sponsor,
+  ];
+  let parsedScoring = league?.scoring_system;
+  if (typeof parsedScoring === 'string' && parsedScoring.trim().startsWith('{')) {
+    try { parsedScoring = JSON.parse(parsedScoring); } catch (_) { parsedScoring = null; }
+  }
+  if (parsedScoring && typeof parsedScoring === 'object' && !Array.isArray(parsedScoring)) {
+    candidates.push(parsedScoring.sponsor, parsedScoring);
+  }
+  for (const candidate of candidates) {
+    const normalized = normalizeSponsor(candidate);
+    if (normalized) return normalized;
+  }
+  return null;
 }
 
 /** Normalize data.payout_ladder [{ place, pct, amount, player_name }]. */
@@ -1181,4 +1220,396 @@ export function disputeErrorMessage(code, status, serverMessage = '') {
   }
   if (Number(status) === 401) return 'Sign In To Ask The Director';
   return safeText(serverMessage, '').trim() || 'Could Not Send Your Question';
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 Ecosystem Extensions (2026-12-14):
+//   - Multi-Stage Semi-Final, Regional Circuit & Advanced Scoring Rules
+//   - XSS-Safe Schema.org EventSeries / CollectionPage / ItemList JSON-LD
+//   - 1-Click Share Standings Summary Builder
+//   - Bilingual English / Español (EN / ES) Player UI Dictionary
+// ---------------------------------------------------------------------------
+
+const SAFE_ROUTE_ID_RE = /^[0-9a-zA-Z_-]{1,64}$/;
+
+function cleanCopyText(value, fallback = '') {
+  const str = safeText(value, fallback)
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return str || fallback;
+}
+
+/**
+ * Summarize Multi-Stage Semi-Final, Regional Circuit, Leader Bounty, Multi-Flight
+ * Best-Flight, and Daily Cash Hours Cap rules when configured on a league.
+ */
+export function buildCircuitAndAdvancedRules(cfgInput, league = null) {
+  const cfg = cfgInput?.formula ? cfgInput : parseScoringConfig(cfgInput ?? league?.scoring_system);
+  const rawParentId = safeText(league?.parent_league_id || cfg.parent_league_id, '').trim();
+  const parentLeagueId = SAFE_ROUTE_ID_RE.test(rawParentId) ? rawParentId : null;
+  const parentLeagueName = cleanCopyText(league?.parent_league_name || cfg.parent_league_name, '');
+  const semiFinalEnabled = Boolean(cfg.semi_final_enabled);
+  const leaderBountyBonus = Math.max(0, toSafeNumber(cfg.leader_bounty_bonus, 0));
+  const bestFlightPerDay = Boolean(cfg.best_flight_per_day);
+  const maxCashHoursPerDay = Math.max(0, toSafeNumber(cfg.max_cash_hours_per_day, 0));
+
+  let semiFinalSummary = '';
+  if (semiFinalEnabled) {
+    if (cfg.semi_final_qualify_count > 0 && cfg.semi_final_advance_count > 0) {
+      semiFinalSummary = `Top ${cfg.semi_final_qualify_count} Enter ${cfg.semi_final_name}, Top ${cfg.semi_final_advance_count} Advance To Final`;
+    } else if (cfg.semi_final_qualify_count > 0) {
+      semiFinalSummary = `Top ${cfg.semi_final_qualify_count} Qualify For ${cfg.semi_final_name}`;
+    } else {
+      semiFinalSummary = `${cfg.semi_final_name} Stage Precedes Championship Final`;
+    }
+  }
+
+  const items = [];
+  if (parentLeagueId || parentLeagueName) {
+    items.push({
+      key: 'regional_circuit',
+      label: 'Regional Circuit Qualifier',
+      value: parentLeagueName || 'Linked Regional Circuit Championship',
+      href: parentLeagueId ? `/hub/commander/leagues/${encodeURIComponent(parentLeagueId)}` : null,
+    });
+  }
+  if (semiFinalEnabled) {
+    items.push({
+      key: 'semi_final',
+      label: 'Multi-Stage Playoff',
+      value: semiFinalSummary,
+      href: null,
+    });
+  }
+  if (leaderBountyBonus > 0) {
+    items.push({
+      key: 'leader_bounty_bonus',
+      label: 'Points Leader Bounty',
+      value: `+${leaderBountyBonus.toLocaleString()} Bonus Pts`,
+      href: null,
+    });
+  }
+  if (bestFlightPerDay) {
+    items.push({
+      key: 'best_flight_per_day',
+      label: 'Multi-Flight Day Rule',
+      value: 'Best Flight Per Day Counts',
+      href: null,
+    });
+  }
+  if (maxCashHoursPerDay > 0) {
+    items.push({
+      key: 'max_cash_hours_per_day',
+      label: 'Daily Cash Hours Cap',
+      value: `Max ${maxCashHoursPerDay} ${maxCashHoursPerDay === 1 ? 'Hour' : 'Hours'} / Day`,
+      href: null,
+    });
+  }
+
+  return {
+    hasAdvancedRules: items.length > 0,
+    parentLeagueId,
+    parentLeagueName,
+    parentLeagueHref: parentLeagueId ? `/hub/commander/leagues/${encodeURIComponent(parentLeagueId)}` : null,
+    semiFinalEnabled,
+    semiFinalName: cfg.semi_final_name,
+    semiFinalSummary,
+    leaderBountyBonus,
+    bestFlightPerDay,
+    maxCashHoursPerDay,
+    items,
+  };
+}
+
+/**
+ * Serialize JSON-LD safely for <script type="application/ld+json"> so </script>,
+ * HTML comments, or line separators can never break out into the page DOM.
+ */
+export function serializeSafeJsonLd(doc) {
+  return JSON.stringify(doc ?? {})
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function toIsoDateOrNull(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^(\d{4}-\d{2}-\d{2})T/.exec(s);
+  return m ? m[1] : null;
+}
+
+/**
+ * Build Schema.org CollectionPage + ItemList nodes for /hub/commander/leagues.
+ */
+export function buildLeaguesDirectorySchemas(leagues = []) {
+  const list = (Array.isArray(leagues) ? leagues : [])
+    .filter(l => l && typeof l === 'object' && SAFE_ROUTE_ID_RE.test(String(l.id || '')))
+    .slice(0, 50);
+
+  const collectionNode = {
+    '@type': 'CollectionPage',
+    '@id': 'https://smarter.poker/hub/commander/leagues#collection',
+    name: 'Club Commander Poker Leagues',
+    url: 'https://smarter.poker/hub/commander/leagues',
+    description: 'Season Long Poker Leagues At Club Commander Venues With Points Standings, Schedules And Leaderboards For Every Member.',
+    mainEntity: { '@id': 'https://smarter.poker/hub/commander/leagues#list' },
+  };
+
+  const itemListNode = {
+    '@type': 'ItemList',
+    '@id': 'https://smarter.poker/hub/commander/leagues#list',
+    name: 'Active And Upcoming Club Commander Poker Leagues',
+    numberOfItems: list.length,
+    itemListElement: list.map((l, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      url: `https://smarter.poker/hub/commander/leagues/${encodeURIComponent(String(l.id))}`,
+      name: cleanCopyText(l.name, 'Poker League'),
+    })),
+  };
+
+  return [collectionNode, itemListNode];
+}
+
+/**
+ * Build Schema.org EventSeries + ItemList nodes for /hub/commander/leagues/[id].
+ */
+export function buildLeagueDetailJsonLd({ id, league, standings = [], events = [], sponsor = null } = {}) {
+  const safeId = SAFE_ROUTE_ID_RE.test(String(id || '')) ? String(id) : null;
+  if (!safeId || !league || typeof league !== 'object') return [];
+
+  const name = cleanCopyText(league.name, 'Poker League');
+  const season = cleanCopyText(league.season, '');
+  const fullName = season ? `${name} (${season})` : name;
+  const pageUrl = `https://smarter.poker/hub/commander/leagues/${encodeURIComponent(safeId)}`;
+  const ogUrl = `https://smarter.poker/api/og/league/${encodeURIComponent(safeId)}`;
+  const startDate = toIsoDateOrNull(league.season_start) || '2026-01-01';
+  const rawEnd = toIsoDateOrNull(league.season_end);
+  const endDate = rawEnd && rawEnd >= startDate ? rawEnd : startDate;
+  const description = cleanCopyText(
+    league.description,
+    `Official Standings, Points Formula, And Event Schedule For ${fullName} On Club Commander.`
+  );
+
+  const eventSeries = {
+    '@type': 'EventSeries',
+    '@id': `${pageUrl}#series`,
+    name: fullName,
+    description,
+    url: pageUrl,
+    image: ogUrl,
+    startDate,
+    endDate,
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: {
+      '@type': 'Place',
+      name: cleanCopyText(league.venue_name, 'Club Commander Partner Poker Room'),
+      address: {
+        '@type': 'PostalAddress',
+        addressCountry: 'US',
+      },
+    },
+    organizer: {
+      '@type': 'Organization',
+      name: 'Club Commander On Smarter.Poker',
+      url: 'https://smarter.poker/hub/commander',
+    },
+    performer: {
+      '@type': 'Organization',
+      name: 'Club Commander League Players',
+    },
+  };
+
+  const resolvedSponsor = sponsor || resolveLeagueSponsor(league);
+  if (resolvedSponsor) {
+    eventSeries.sponsor = {
+      '@type': 'Organization',
+      name: cleanCopyText(resolvedSponsor.name),
+      ...(resolvedSponsor.url ? { url: resolvedSponsor.url } : {}),
+    };
+  }
+
+  const allEvents = Array.isArray(events) ? events.slice(0, 12) : [];
+  if (allEvents.length > 0) {
+    eventSeries.subEvent = allEvents.map((ev) => {
+      const evStart = toIsoDateOrNull(ev.scheduled_start || ev.date) || startDate;
+      return {
+        '@type': 'Event',
+        name: cleanCopyText(ev.name, 'League Event'),
+        startDate: evStart,
+        endDate: evStart,
+        eventStatus: 'https://schema.org/EventScheduled',
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        image: ogUrl,
+        description: `${cleanCopyText(ev.name, 'League Event')} In ${fullName}.`,
+        location: eventSeries.location,
+        organizer: eventSeries.organizer,
+        performer: eventSeries.performer,
+      };
+    });
+  }
+
+  const topStandings = (Array.isArray(standings) ? standings : [])
+    .filter(s => s && typeof s === 'object' && cleanCopyText(s.player_name, ''))
+    .slice(0, 25);
+
+  const standingsList = {
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#standings`,
+    name: `${fullName} Leaderboard Standings`,
+    numberOfItems: topStandings.length,
+    itemListOrder: 'https://schema.org/ItemListOrderAscending',
+    itemListElement: topStandings.map((entry, idx) => {
+      const rank = toPositiveIntOrNull(entry.rank) || idx + 1;
+      const pts = Math.max(0, toSafeNumber(entry.points, 0));
+      const pName = cleanCopyText(entry.player_name, 'Player');
+      return {
+        '@type': 'ListItem',
+        position: rank,
+        name: `#${rank} ${pName} - ${pts.toLocaleString()} Pts`,
+      };
+    }),
+  };
+
+  return [eventSeries, standingsList];
+}
+
+/**
+ * Build Web Share API / Clipboard payload for 1-Click Share Standings.
+ */
+export function buildLeagueSharePayload({ id, league, standings = [], lang = 'en' } = {}) {
+  const safeId = SAFE_ROUTE_ID_RE.test(String(id || '')) ? String(id) : '';
+  const url = safeId
+    ? `https://smarter.poker/hub/commander/leagues/${encodeURIComponent(safeId)}`
+    : 'https://smarter.poker/hub/commander/leagues';
+  const name = cleanCopyText(league?.name, 'Poker League');
+  const season = cleanCopyText(league?.season, '');
+  const title = season ? `${name} - ${season}` : name;
+
+  const topThree = (Array.isArray(standings) ? standings : [])
+    .filter(s => s && cleanCopyText(s.player_name, ''))
+    .slice(0, 3)
+    .map((s, idx) => {
+      const r = toPositiveIntOrNull(s.rank) || idx + 1;
+      const pts = Math.max(0, toSafeNumber(s.points, 0));
+      return `#${r} ${cleanCopyText(s.player_name)} (${pts.toLocaleString()} Pts)`;
+    });
+
+  const isEs = String(lang || 'en').toLowerCase() === 'es';
+  const text = topThree.length > 0
+    ? (isEs
+      ? `Clasificacion en vivo de ${title}: ${topThree.join(' | ')}`
+      : `Live Standings For ${title}: ${topThree.join(' | ')}`)
+    : (isEs
+      ? `Consulta la clasificacion y reglas de ${title} en Club Commander.`
+      : `Check Out Standings And Rules For ${title} On Club Commander.`);
+
+  return { title, text, url };
+}
+
+export const LEAGUE_UI_ES = Object.freeze({
+  'Back': 'Volver',
+  'League Details': 'Detalles De La Liga',
+  'League Not Found': 'Liga No Encontrada',
+  'All Leagues': 'Todas Las Ligas',
+  'Players': 'Jugadores',
+  'Events': 'Eventos',
+  'Your Position': 'Tu Posicion',
+  'Points': 'Puntos',
+  'Projected Stack': 'Stack Proyectado',
+  'Presented By': 'Presentado Por',
+  'Join League': 'Unirse A La Liga',
+  'You Joined The League': 'Te Uniste A La Liga',
+  'Share Standings': 'Compartir Clasificacion',
+  'Link Copied': 'Enlace Copiado',
+  'My Season': 'Mi Temporada',
+  'Standings': 'Clasificacion',
+  'Awards': 'Premios',
+  'Rules': 'Reglas',
+  'Qualified': 'Clasificados',
+  'Cut Line': 'Linea De Corte',
+  'Championship Cut Line': 'Linea De Corte Al Campeonato',
+  'Clinched': 'Asegurado',
+  'Sign In To See Standings': 'Inicia Sesion Para Ver La Clasificacion',
+  'Sign In': 'Iniciar Sesion',
+  'Standings Are Not Available For This League': 'La Clasificacion No Esta Disponible Para Esta Liga',
+  'Standings Could Not Load': 'No Se Pudo Cargar La Clasificacion',
+  'No Standings Yet': 'Aun No Hay Clasificacion',
+  'Upcoming Events': 'Proximos Eventos',
+  'Completed Events': 'Eventos Completados',
+  'No Events Scheduled': 'No Hay Eventos Programados',
+  'Live': 'En Vivo',
+  'Completed': 'Completado',
+  'Upcoming': 'Proximo',
+  'Season Secondary Awards': 'Premios Secundarios De La Temporada',
+  'No Secondary Awards Yet': 'Aun No Hay Premios Secundarios',
+  'Team Standings': 'Clasificacion Por Equipos',
+  'Hall Of Fame': 'Salon De La Fama',
+  'Scoring Formula': 'Formula De Puntuacion',
+  'Game Variant': 'Variante De Juego',
+  'Schedule Cadence': 'Frecuencia De Juego',
+  'Bonus Points': 'Puntos De Bonificacion',
+  'Attendance Points': 'Puntos Por Asistencia',
+  'Knockout Bonus': 'Bono Por Eliminacion',
+  'Final Table Bonus': 'Bono De Mesa Final',
+  'In-The-Money Bonus': 'Bono En Premios (ITM)',
+  'Early-Bird Bonus': 'Bono Por Puntualidad',
+  'Points Leader Bounty': 'Bounty Al Lider De Puntos',
+  'Season Rules & Eligibility': 'Reglas De Temporada Y Elegibilidad',
+  'Best-N Event Cap': 'Limite De Mejores Eventos',
+  'Drop Lowest Weeks': 'Descarte De Semanas Bajas',
+  'Min Events To Qualify': 'Minimo De Eventos Para Clasificar',
+  'Min Field Size': 'Minimo De Jugadores',
+  'Min Qualifying Buy-In': 'Buy-In Minimo Clasificatorio',
+  'Qualifying Events': 'Eventos Clasificatorios',
+  'Regional Circuit & Multi-Stage Rules': 'Circuito Regional Y Reglas De Etapas',
+  'Regional Circuit Qualifier': 'Clasificatorio De Circuito Regional',
+  'View Regional Circuit': 'Ver Circuito Regional',
+  'Multi-Stage Playoff': 'Eliminatoria Multi-Etapa',
+  'Multi-Flight Day Rule': 'Regla De Multiples Vuelos Por Dia',
+  'Best Flight Per Day Counts': 'Cuenta El Mejor Vuelo Del Dia',
+  'Daily Cash Hours Cap': 'Tope Diario De Horas En Cash',
+  'Placement Points Table': 'Tabla De Puntos Por Posicion',
+  'Tiebreaker Priority Order': 'Orden De Desempate',
+  'Prize Pool & Payout Ladder': 'Pozo De Premios Y Pagos',
+  'Funding Source': 'Fuente Del Pozo',
+  'Accrued Prize Pool': 'Pozo Acumulado',
+  'Guaranteed Prize Pool': 'Pozo Garantizado',
+  'Projected Season Payouts': 'Pagos Proyectados De Temporada',
+  'Championship Final': 'Final De Campeonato',
+  'Event Name': 'Nombre Del Evento',
+  'Qualification Rule': 'Regla De Clasificacion',
+  'Starting Stack Formula': 'Formula De Stack Inicial',
+  'Deal / Chop & Re-Entry Rules': 'Reglas De Pacto Y Reentrada',
+  'Deal / Chop Points': 'Puntos En Pacto / Chop',
+  'Re-Entry Policy': 'Politica De Reentrada',
+  'What You Need': 'Lo Que Necesitas',
+  'Rank': 'Rango',
+  'Wins': 'Victorias',
+  'Not Yet Ranked': 'Sin Rango Aun',
+  'Chance To Make The Final': 'Probabilidad De Llegar A La Final',
+  'Chance To Win The Season': 'Probabilidad De Ganar La Temporada',
+  'Rank History': 'Historial De Rango',
+  'Did Not Play': 'No Jugo',
+  'Rivals': 'Rivales',
+  'Badges': 'Insignias',
+  'Question My Points': 'Consultar Mis Puntos',
+  'Retry': 'Reintentar',
+});
+
+/**
+ * Translate a Title Case UI label to Español when lang === 'es', falling back
+ * cleanly to the original English string.
+ */
+export function translateLeagueUi(label, lang = 'en') {
+  const text = safeText(label, '');
+  if (String(lang || 'en').toLowerCase() !== 'es') return text;
+  return LEAGUE_UI_ES[text] || text;
 }

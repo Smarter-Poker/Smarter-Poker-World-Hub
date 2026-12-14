@@ -211,6 +211,7 @@ function VenueOfferingsChip({ venueId }) {
             const parts = [];
             if (o.plans.length) parts.push('Memberships');
             if (o.rewards) parts.push('Rewards');
+            if (o.leagues && o.leagues.length) parts.push('Leagues');
             setLabel(parts.join(' & '));
         });
         if (typeof IntersectionObserver !== 'function') {

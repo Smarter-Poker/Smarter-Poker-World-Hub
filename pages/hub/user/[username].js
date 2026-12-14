@@ -58,6 +58,7 @@ import VideoLibraryConsole, {
 } from '../../../src/components/video-library/console/VideoLibraryConsole';
 import auxiliaryReelsStyles from '../../../src/components/reels/AuxiliaryReelsSurfaces.module.css';
 import HandStatsCard from '../../../src/components/profile/HandStatsCard';
+import LeagueTrophyCase from '../../../src/components/profile/LeagueTrophyCase';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import { removeOwnedReels } from '../../../src/lib/removeOwnedReels';
 import { BROWSER_POST_SELECT } from '../../../src/lib/socialPostShape';
@@ -5364,6 +5365,9 @@ export default function UserProfilePage() {
               {/* At The Tables: real hand numbers, the same block for every profile (Phase 8) */}
               <HandStatsCard userId={profile.id} isOwnProfile={isOwnProfile} />
 
+              {/* Verified Club Commander League Trophies & Active Race Badges */}
+              <LeagueTrophyCase userId={profile.id} isOwnProfile={isOwnProfile} />
+
               {/* Poker Trivia Readiness & Trophy Showcase (owner's own profile) */}
               {isOwnProfile && currentUser?.id ? (
                 <OwnProfileTriviaReadiness userId={currentUser.id} />
@@ -6025,6 +6029,7 @@ export default function UserProfilePage() {
           {/* POKER ACTIVITY TAB */}
           {activeTab === 'poker' && (
             <div>
+              <LeagueTrophyCase userId={profile.id} isOwnProfile={isOwnProfile} />
               {pokerLoading ? (
                 <PokerSkeleton />
               ) : (

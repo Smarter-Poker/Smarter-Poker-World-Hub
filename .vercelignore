@@ -345,3 +345,8 @@ _legacy_sql/
 /__tests__/global-header-approved.test.mjs
 /__tests__/global-header-profile-frame-law.test.mjs
 /__tests__/reliability-incident-non-owner-live.test.mjs
+/__tests__/push-*.test.mjs
+/__tests__/pa-*.test.mjs
+/__tests__/reel-*.test.mjs
+/__tests__/notification-*.test.mjs
+/__tests__/home-game*.test.mjs
