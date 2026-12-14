@@ -148,3 +148,103 @@ test('journey API requires verified auth and writes only allowlisted first-party
     event_data: { game_id: GAME, stage: 'results', viewport: 'mobile', elapsed_ms: 250 },
   }]);
 });
+
+test('ops funnel reports use the same trusted global or owner scope as telemetry', async () => {
+  const reports = [
+    { id: 'r1', user_id: 'player-a', game_id: GAME, question_id: 'q1', reason: 'inaccurate_answer', created_at: '2026-12-14T10:00:00Z', resolved_at: null },
+    { id: 'r2', user_id: 'player-b', game_id: GAME, question_id: 'q1', reason: 'inaccurate_answer', created_at: '2026-12-14T09:00:00Z', resolved_at: '2026-12-14T09:30:00Z' },
+  ];
+  async function request(user, reportFailure = null) {
+    const operations = [];
+    const tables = {
+      training_events: [
+        { id: 'e1', user_id: 'player-a', event_type: 'training_journey', event_data: { game_id: GAME, stage: 'play' } },
+        { id: 'e2', user_id: 'player-b', event_type: 'training_journey', event_data: { game_id: GAME, stage: 'play' } },
+      ],
+      training_question_reports: reports,
+    };
+    const db = {
+      from(table) {
+        let rows = [...tables[table]];
+        const query = {
+          select(columns) { operations.push({ table, type: 'select', columns }); return this; },
+          eq(column, value) { operations.push({ table, type: 'eq', column, value }); rows = rows.filter(row => row[column] === value); return this; },
+          order() { return this; },
+          limit(limit) { operations.push({ table, type: 'limit', limit }); rows = rows.slice(0, limit); return this; },
+          then(resolve, reject) {
+            if (table === 'training_question_reports' && reportFailure === 'rejected') return Promise.reject(new Error('synthetic report outage')).then(resolve, reject);
+            const result = table === 'training_question_reports' && reportFailure === 'returned'
+              ? { data: null, error: { message: 'synthetic report outage' } }
+              : { data: rows, error: null };
+            return Promise.resolve(result).then(resolve, reject);
+          },
+        };
+        return query;
+      },
+    };
+    const route = await loadModule('pages/api/training/ops-funnel.js', {
+      '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user }) },
+      '../../../src/lib/supabaseServerClient': { createClient: () => db },
+      '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
+      '../../../src/utils/trainingApiUtils': { withTiming: () => {} },
+      '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
+      [CONTRACT]: journeyContract,
+    }, { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.test', SUPABASE_SERVICE_ROLE_KEY: 'fixture-only' } }, console: { warn() {} } });
+    const response = {
+      headers: {},
+      setHeader(name, value) { this.headers[name] = value; },
+      status(code) { this.code = code; return this; },
+      json(value) { this.body = JSON.parse(JSON.stringify(value)); },
+    };
+    await route.default({ method: 'GET', headers: { authorization: 'Bearer fixture' } }, response);
+    return { response, operations };
+  }
+
+  const admin = await request({ id: 'admin', app_metadata: { role: 'admin' } });
+  assert.equal(admin.response.code, 200);
+  assert.equal(admin.response.body.scope, 'global');
+  assert.equal(admin.response.body.stages.play, 2);
+  assert.deepEqual(admin.response.body.reportCoverage, { scope: 'global', available: true, sampleCount: 2, limit: 250 });
+  assert.deepEqual(admin.response.body.topReportedSpots, [{ gameId: GAME, questionId: 'q1', reportCount: 2, openCount: 1, topReason: 'inaccurate_answer' }]);
+  assert.ok(!admin.operations.some(op => op.type === 'eq' && op.column === 'user_id'));
+
+  for (const user of [
+    { id: 'player-a' },
+    { id: 'player-a', user_metadata: { role: 'admin', is_admin: true } },
+  ]) {
+    const result = await request(user);
+    assert.equal(result.response.code, 200);
+    assert.equal(result.response.body.scope, 'user');
+    assert.equal(result.response.body.stages.play, 1);
+    assert.deepEqual(result.response.body.reportCoverage, { scope: 'user', available: true, sampleCount: 1, limit: 250 });
+    assert.deepEqual(result.response.body.topReportedSpots, [{ gameId: GAME, questionId: 'q1', reportCount: 1, openCount: 1, topReason: 'inaccurate_answer' }]);
+    assert.deepEqual(result.operations.filter(op => op.type === 'eq' && op.column === 'user_id').map(op => [op.table, op.value]), [['training_events', 'player-a'], ['training_question_reports', 'player-a']]);
+    assert.ok(!JSON.stringify(result.response.body).includes('player-b'));
+  }
+
+  const empty = await request({ id: 'player-c' });
+  assert.deepEqual(empty.response.body.reportCoverage, { scope: 'user', available: true, sampleCount: 0, limit: 250 });
+  assert.deepEqual(empty.response.body.topReportedSpots, []);
+
+  for (const failure of ['returned', 'rejected']) {
+    const result = await request({ id: 'player-a' }, failure);
+    assert.equal(result.response.code, 200);
+    assert.deepEqual(result.response.body.reportCoverage, { scope: 'user', available: false, sampleCount: null, limit: 250 });
+    assert.deepEqual(result.response.body.topReportedSpots, []);
+    assert.equal(result.response.body.stages.play, 1);
+  }
+});
+
+test('dashboard binds ops telemetry to the active account and distinguishes unavailable reports', () => {
+  const source = readFileSync(new URL('../pages/hub/training/session-dashboard.js', import.meta.url), 'utf8');
+  for (const marker of [
+    'useAuthUser()',
+    'opsResult?.ownerId === opsOwnerId',
+    'sequence === opsSequence.current && getAuthUser()?.id === opsOwnerId',
+    'if (isCurrent() && res.ok && json?.success)',
+    'reportCoverage?.available === false',
+    'Question Reports Are Temporarily Unavailable',
+    'No Question Reports In The Recent Sample',
+    "'Global Question Reports' : 'Your Question Reports'",
+  ]) assert.ok(source.includes(marker), marker);
+});
