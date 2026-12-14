@@ -36,9 +36,6 @@ function PlanCard({ plan }) {
     <li
       data-testid="venue-membership-plan"
       style={{
-        flex: '0 0 auto',
-        width: '220px',
-        scrollSnapAlign: 'start',
         listStyle: 'none',
         padding: '12px',
         borderRadius: '10px',
@@ -155,12 +152,10 @@ export default function VenueMembershipRewards({ venueId, enabled = true }) {
           <ul
             style={{
               margin: 0,
-              padding: '0 0 4px',
-              display: 'flex',
+              padding: 0,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
               gap: '10px',
-              overflowX: 'auto',
-              scrollSnapType: 'x mandatory',
-              WebkitOverflowScrolling: 'touch',
             }}
           >
             {plans.map((p) => <PlanCard key={p.key || p.name} plan={p} />)}
