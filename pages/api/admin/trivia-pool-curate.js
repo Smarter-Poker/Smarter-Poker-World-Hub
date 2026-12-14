@@ -7,7 +7,9 @@
  *   review_queue or unaudited backlog. A curator can also retrieve one exact
  *   questionId, including an audited or quarantined question, without changing it.
  * - POST: executes bounded, reason-required batch curation via
- *   trivia_pool_batch_curate_v1 (approve, quarantine, set_difficulty_*).
+ *   trivia_pool_batch_curate_v2 (approve, quarantine, set_difficulty_*).
+ *   Only approval uses the owner-approved session-only content policy;
+ *   quarantine and difficulty changes retain their second-factor requirement.
  */
 
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
@@ -620,23 +622,27 @@ async function handler(req, res) {
             return res.status(403).json({ success: false, error: 'operator_capability_required' });
         }
 
-        // Full HMAC verification: middleware only checks cookie shape/expiry.
-        const mfaGate = await requireMfaEnrolled(req, client, operator.user);
-        if (!mfaGate.ok) {
-            return res.status(mfaGate.status || 403).json({
-                success: false,
-                error: mfaGate.reason || 'MFA challenge required',
-                requiresMfa: true,
-                requiresEnrollment: mfaGate.requiresEnrollment === true,
-            });
-        }
-
         const parsed = parseBatchBody(req.body);
         if (!parsed.ok) {
             return res.status(400).json({ success: false, error: parsed.error });
         }
 
         const { questionIds, action, reason } = parsed.value;
+
+        // The exact approval operation needs verified curation authority, not
+        // MFA. Every other mutation keeps its existing handler proof gate as
+        // well as the wrapper's signature, session and revocation checks.
+        if (action !== 'approve') {
+            const mfaGate = await requireMfaEnrolled(req, client, operator.user);
+            if (!mfaGate.ok) {
+                return res.status(mfaGate.status || 403).json({
+                    success: false,
+                    error: mfaGate.reason || 'MFA challenge required',
+                    requiresMfa: true,
+                    requiresEnrollment: mfaGate.requiresEnrollment === true,
+                });
+            }
+        }
 
         // Enforce server-side structural & hard poker-logic validation before
         // approving questions into the live serving pool. Reject/quarantine and
@@ -720,4 +726,4 @@ async function handler(req, res) {
 
 // adminSession 'handler': this route authorises its own callers. requireTriviaOperator: platform admin or trivia operator.
 // Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
-export default withAdminSecondFactor(handler, { adminSession: 'handler' });
+export default withAdminSecondFactor(handler, { adminSession: 'handler', secondFactor: 'trivia-content', triviaContentRoute: '/api/admin/trivia-pool-curate' });
