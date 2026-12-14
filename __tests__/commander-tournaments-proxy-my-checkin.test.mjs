@@ -18,15 +18,20 @@ import vm from 'node:vm';
 import { fakeRes, loadRoute } from './helpers/route-harness.mjs';
 
 const ROUTE = 'pages/api/commander/tournaments/[[...path]].js';
+const CHECKIN_ROUTE = 'pages/api/commander-player-checkin/[id].js';
 const TID = '11111111-2222-3333-4444-555555555555';
 
-async function load({ upstreamStatus = 200, upstreamBody = { success: true, data: { code: 'x' } } } = {}) {
+async function load({ upstreamStatus = 200, upstreamBody = { success: true, data: { code: 'x' } }, rateAllowed = true } = {}) {
   const calls = [];
   const limits = [];
   const route = await loadRoute(ROUTE, {
     imports: {
       apiRateLimit: {
-        applyRateLimit: (_req, _res, limit) => { limits.push(limit); return true; },
+        applyRateLimit: (_req, res, limit) => {
+          limits.push(limit);
+          if (!rateAllowed) res.status(429).json({ error: 'Too Many Requests' });
+          return rateAllowed;
+        },
         LIMITS: { read: 'READ', write: 'WRITE' },
       },
     },
@@ -43,6 +48,112 @@ async function load({ upstreamStatus = 200, upstreamBody = { success: true, data
   });
   return { handler: route.default, calls, limits };
 }
+
+async function loadCheckIn(options) {
+  const actual = await load(options);
+  const alias = await loadRoute(CHECKIN_ROUTE, {
+    imports: { '[[...path]]': { default: actual.handler } },
+  });
+  return { ...actual, handler: alias.default };
+}
+
+function deployedRewrite(pathname) {
+  const { convertRewrites } = require('next/dist/compiled/@vercel/routing-utils');
+  const rules = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites;
+  for (const rule of convertRewrites(rules)) {
+    const pattern = new RegExp(rule.src);
+    if (pattern.test(pathname)) return pathname.replace(pattern, rule.dest);
+  }
+  return null;
+}
+
+test('deployed check-in rewrite selects the local player guard before the Commander catch-all', () => {
+  const { convertRewrites } = require('next/dist/compiled/@vercel/routing-utils');
+  const rules = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites;
+  const selected = convertRewrites(rules).find(rule => new RegExp(rule.src).test(`/api/commander/tournaments/${TID}/my-checkin`));
+  assert.equal(selected?.check, true, 'Vercel must resolve the destination against the deployed filesystem');
+  assert.ok(fs.existsSync(new URL(`../${CHECKIN_ROUTE}`, import.meta.url)), 'the local destination must be deployed as a real API page');
+  assert.equal(
+    deployedRewrite(`/api/commander/tournaments/${TID}/my-checkin`),
+    `/api/commander-player-checkin/${TID}`,
+  );
+  assert.equal(deployedRewrite(`/api/commander-player-checkin/${TID}`), null, 'local destination must not be rewritten upstream again');
+  for (const path of [
+    '/api/commander/tournaments',
+    '/api/commander/tournaments/my',
+    `/api/commander/tournaments/${TID}`,
+    `/api/commander/tournaments/${TID}/clock`,
+    `/api/commander/tournaments/${TID}/entries`,
+    `/api/commander/tournaments/${TID}/register`,
+    `/api/commander/tournaments/${TID}/my-checkin/extra`,
+    '/api/commander/staff',
+  ]) {
+    assert.equal(deployedRewrite(path), `https://commander.smarter.poker/api/${path.slice('/api/commander/'.length)}`, 'canonical staff and unrelated routes retain their external owner');
+  }
+});
+
+test('deployed check-in entry delegates GET and PUT to the real filtered and rate-limited proxy', async () => {
+  for (const method of ['GET', 'PUT']) {
+    const { handler, calls, limits } = await loadCheckIn();
+    const res = fakeRes();
+    await handler({
+      method,
+      query: { id: TID, path: ['another-tournament', 'entries'] },
+      url: `/api/commander-player-checkin/${TID}?path=entries`,
+      headers: { authorization: 'Bearer player-token', cookie: 'staff-cookie', 'x-staff-session': 'staff-token', 'content-type': 'application/json' },
+      body: method === 'PUT' ? { alerts: false } : undefined,
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers['cache-control'], 'no-store');
+    assert.deepEqual(limits, [method === 'GET' ? 'READ' : 'WRITE']);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, `https://commander.smarter.poker/api/tournaments/${TID}/my-checkin?path=entries`);
+    assert.deepEqual(Object.keys(calls[0].init.headers).sort(), ['Authorization', 'Content-Type']);
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer player-token');
+    assert.equal(calls[0].init.method, method);
+    assert.equal(calls[0].init.body, method === 'PUT' ? JSON.stringify({ alerts: false }) : undefined);
+  }
+});
+
+test('check-in entry rejects other methods before any upstream call', async () => {
+  const { handler, calls } = await loadCheckIn();
+  for (const method of ['POST', 'DELETE', 'PATCH', 'OPTIONS']) {
+    const res = fakeRes();
+    await handler({ method, query: { id: TID }, headers: {}, body: {} }, res);
+    assert.equal(res.statusCode, 405);
+    assert.equal(res.headers.allow, 'GET, PUT');
+    assert.equal(res.body.error.code, 'METHOD_NOT_ALLOWED');
+    assert.equal(res.headers['cache-control'], 'no-store');
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('check-in entry preserves invalid-path, rate-limit and upstream refusal results', async () => {
+  const invalid = await loadCheckIn();
+  for (const id of [undefined, 'bad/path', ['first', 'second']]) {
+    const res = fakeRes();
+    await invalid.handler({ method: 'GET', query: { id }, headers: {} }, res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.error.code, 'INVALID_PATH');
+  }
+  assert.equal(invalid.calls.length, 0);
+  for (const method of ['GET', 'PUT']) {
+    const limited = await loadCheckIn({ rateAllowed: false });
+    const res = fakeRes();
+    await limited.handler({ method, query: { id: TID }, headers: {}, body: {} }, res);
+    assert.equal(res.statusCode, 429);
+    assert.equal(limited.calls.length, 0);
+    assert.deepEqual(limited.limits, [method === 'GET' ? 'READ' : 'WRITE']);
+  }
+  for (const status of [401, 404]) {
+    const refused = await loadCheckIn({ upstreamStatus: status, upstreamBody: { success: false, error: { code: String(status) } } });
+    const res = fakeRes();
+    await refused.handler({ method: 'GET', query: { id: TID }, headers: {} }, res);
+    assert.equal(res.statusCode, status);
+    assert.equal(JSON.parse(res.body).error.code, String(status));
+    assert.equal(res.headers['cache-control'], 'no-store');
+  }
+});
 
 const req = (method, path, { headers = {}, body, url } = {}) => ({
   method,

@@ -95,6 +95,8 @@ for (const route of ROUTES) {
   const budget = budgets[route];
   const routeTest = route === '/hub/poker-near-me' ? pnmMeasuredTest : test;
   routeTest(`mobile budget: ${route}`, async ({ page }) => {
+    const requiredLcpImage = route === '/hub/preflop-charts'
+      ? '/images/smarterdesign/preflop-modes/range.webp' : null;
     // These route budgets and header edge assertions are defined at 375px.
     // The project's iPhone 13 device otherwise supplies a 390px viewport.
     await page.setViewportSize({ width: 375, height: 812 });
@@ -187,10 +189,15 @@ for (const route of ROUTES) {
 
     await page.goto(route, { waitUntil: 'load', timeout: 90_000 });
     await page.waitForTimeout(1500);
-    await page.waitForFunction(() => {
-      const w = window as unknown as { __mobileBudgetLcp?: number[]; __mobileBudgetLcpSupported?: boolean };
-      return !w.__mobileBudgetLcpSupported || (w.__mobileBudgetLcp?.length ?? 0) > 0;
-    }, undefined, { timeout: 15_000 }).catch(() => undefined);
+    // A delayed Preflop menu once passed on the footer's earlier paint. The
+    // same bounded observer must see the actual Range artwork before scoring.
+    await page.waitForFunction((requiredImage) => {
+      const w = window as unknown as { __mobileBudgetLcp?: number[]; __mobileBudgetLcpSupported?: boolean; __mobileBudgetLcpDetails?: LcpTimingDetails };
+      if (!w.__mobileBudgetLcpSupported) return true;
+      if (!(w.__mobileBudgetLcp?.length ?? 0)) return false;
+      return !requiredImage || (!!w.__mobileBudgetLcpDetails?.url
+        && new URL(w.__mobileBudgetLcpDetails.url, location.href).pathname === requiredImage);
+    }, requiredLcpImage, { timeout: 15_000 }).catch(() => undefined);
     await page.waitForTimeout(300);
 
     const metrics = await page.evaluate(async () => {
@@ -287,7 +294,8 @@ for (const route of ROUTES) {
           frameTop: frameRect.top, frameBottom: frameRect.bottom,
         };
       });
-      return { lcp, lcpSupported, timings, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers, headerTargets };
+      const lcpImagePath = details?.url ? new URL(details.url, location.href).pathname : null;
+      return { lcp, lcpSupported, lcpImagePath, timings, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers, headerTargets };
     });
 
     await Promise.all(scriptMeasurements);
@@ -338,6 +346,9 @@ for (const route of ROUTES) {
     expect(jsKb, `${route} ships ${jsKb}KB of first-party JS (budget ${budget.jsKb}KB); heaviest:\n  ${heaviest}`).toBeLessThanOrEqual(budget.jsKb);
     expect(metrics.lcpSupported, `${route} ran in a browser without Largest Contentful Paint`).toBe(true);
     expect(metrics.lcp, `${route} never reported a Largest Contentful Paint`).toBeGreaterThan(0);
+    if (requiredLcpImage) {
+      expect(metrics.lcpImagePath, `${route} must measure the Range artwork, not an earlier footer paint`).toBe(requiredLcpImage);
+    }
     expect(metrics.lcp, `${route} LCP ${Math.round(metrics.lcp)}ms (budget ${budget.lcpMs}ms); last LCP element ${metrics.lcpElement}; timings ${JSON.stringify(metrics.timings)}`).toBeLessThanOrEqual(budget.lcpMs);
     if (budget.converted) {
       expect(metrics.smallText, `${route} renders ${metrics.smallText} text nodes under 12px: ${metrics.smallTextNodes.join('; ')}`).toBe(0);
