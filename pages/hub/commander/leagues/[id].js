@@ -192,7 +192,7 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent }) {
             maxLength={DISPUTE_MAX_LENGTH}
             rows={3}
             className="w-full rounded-lg bg-[#0D192E] border border-[#445E77] p-3 text-base text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
-            placeholder="Example: I Finished 3rd On Tuesday But Got 4th Place Points"
+            placeholder="Example: I Finished Third On Tuesday But Got Fourth Place Points"
           />
           {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
           {sent && !error && <p className="text-sm text-[#22D3EE]">Question Sent To The Director</p>}
@@ -699,12 +699,11 @@ export default function LeagueDetailPage() {
   });
 
   // My Season - signed-in only; any 401/404 hides the tab quietly.
-  const mySeasonKey = mounted && id && currentUserId ? `/api/commander/leagues/${id}/my-season` : null;
-  const { data: mySeasonRaw } = useSWR(mySeasonKey, fetchMyLeagueJson);
+  const { data: mySeasonRaw } = useSWR(mounted && id && currentUserId ? `/api/commander/leagues/${id}/my-season` : null, fetchMyLeagueJson);
   const mySeason = normalizeMySeason(mySeasonRaw);
   const hasMySeason = Boolean(mySeason?.me);
-  const disputeKey = hasMySeason ? `/api/commander/leagues/${id}/dispute` : null;
-  const { data: disputeRaw, mutate: refreshDisputes } = useSWR(disputeKey, fetchMyLeagueJson);
+  
+  const { data: disputeRaw, mutate: refreshDisputes } = useSWR(hasMySeason ? `/api/commander/leagues/${id}/dispute` : null, fetchMyLeagueJson);
   const { disputes, hasOpen: hasOpenDispute } = normalizeDisputes(disputeRaw?.disputes);
   const activeTab = resolveLeagueTab({ persistedTab, pickedThisVisit, hasMySeason, validTabs: VALID_TABS });
 
