@@ -4,7 +4,8 @@
  * Protected by Trivia operator authority (requireTriviaOperator).
  * - GET: returns empirical difficulty calibration outliers, per-category
  *   eligible pool depth & 90-day supply alerts, and sample rows from either
- *   review_queue or unaudited backlog.
+ *   review_queue or unaudited backlog. A curator can also retrieve one exact
+ *   questionId, including an audited or quarantined question, without changing it.
  * - POST: executes bounded, reason-required batch curation via
  *   trivia_pool_batch_curate_v1 (approve, quarantine, set_difficulty_*).
  */
@@ -495,6 +496,68 @@ async function handler(req, res) {
         if (!operator) return;
 
         if (req.method === 'GET') {
+            if (req.query?.questionId !== undefined) {
+                if (!operator.canCurate) {
+                    return res.status(403).json({ success: false, error: 'operator_capability_required' });
+                }
+                const rawId = req.query.questionId;
+                if (typeof rawId !== 'string' || !UUID_RE.test(rawId.trim())) {
+                    return res.status(400).json({ success: false, error: 'invalid_question_id' });
+                }
+                const questionId = rawId.trim().toLowerCase();
+                const { data: question, error: questionError } = await client
+                    .from('trivia_questions')
+                    .select('id, category, difficulty, question, options, correct_index, explanation, quality_score, audit_verified, source, created_at')
+                    .eq('id', questionId)
+                    .maybeSingle();
+                if (questionError) {
+                    try { reportApiError(questionError, { route: '/api/admin/trivia-pool-curate', op: 'question_lookup' }); } catch (_) {}
+                    return res.status(503).json({ success: false, error: 'question_lookup_unavailable' });
+                }
+                if (!question) {
+                    return res.status(404).json({ success: false, error: 'question_not_found' });
+                }
+                const { data: eligibility, error: eligibilityError } = await client
+                    .from('trivia_question_eligibility_v1')
+                    .select('question_id, open_valid_reports, reject_reasons')
+                    .eq('question_id', questionId)
+                    .maybeSingle();
+                if (eligibilityError || !Array.isArray(eligibility?.reject_reasons)) {
+                    if (eligibilityError) {
+                        try { reportApiError(eligibilityError, { route: '/api/admin/trivia-pool-curate', op: 'question_lookup_eligibility' }); } catch (_) {}
+                    }
+                    return res.status(503).json({ success: false, error: 'question_eligibility_unavailable' });
+                }
+                const item = {
+                    questionId: question.id,
+                    category: question.category,
+                    difficulty: question.difficulty,
+                    question: question.question,
+                    options: Array.isArray(question.options) ? question.options : [],
+                    correctIndex: question.correct_index,
+                    explanation: typeof question.explanation === 'string' ? question.explanation : '',
+                    qualityScore: question.quality_score,
+                    auditVerified: question.audit_verified,
+                    source: question.source || 'unset',
+                    createdAt: question.created_at || null,
+                    priority: null,
+                    openValidReports: Number(eligibility.open_valid_reports || 0),
+                    rejectReasons: eligibility.reject_reasons,
+                };
+                return res.status(200).json({
+                    success: true,
+                    generatedAt: new Date().toISOString(),
+                    operator: {
+                        roles: operator.context.roles,
+                        capabilities: operator.context.capabilities,
+                        canCurate: operator.canCurate,
+                    },
+                    queue: {
+                        mode: 'question_lookup', questionId, category: 'all', priority: 'default',
+                        items: [{ ...item, isThinCategory: Boolean(isThinCategory(item.category)), qualityAudit: auditTriviaQuestionStructure(item) }],
+                    },
+                });
+            }
             const queueMode = req.query?.queue === 'unaudited' ? 'unaudited' : 'review_queue';
             const rawPriority = typeof req.query?.priority === 'string' ? req.query.priority.trim() : '';
             const priorityMode = rawPriority || 'default';
