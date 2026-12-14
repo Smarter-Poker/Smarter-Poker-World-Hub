@@ -683,3 +683,204 @@ export function normalizeSecondaryAward(raw, metricSuffix = 'Pts') {
     subtitle: safeText(raw.subtitle || raw.period || raw.month, '').trim(),
   };
 }
+
+// ---------------------------------------------------------------------------
+// My Season (2026-12-13): the signed-in player's own season view, fed by
+// GET /api/commander/leagues/[id]/my-season. Every helper below tolerates a
+// missing or partial payload so an older Commander deploy never breaks the page.
+// ---------------------------------------------------------------------------
+
+function toPositiveIntOrNull(value) {
+  const n = Math.trunc(toSafeNumber(value, NaN));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * Normalize the my-season payload into a safe display shape.
+ * Returns null when there is nothing to show (no payload at all).
+ */
+export function normalizeMySeason(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+  const rawMe = raw.me && typeof raw.me === 'object' ? raw.me : null;
+  const me = rawMe
+    ? {
+      rank: toPositiveIntOrNull(rawMe.rank),
+      points: toSafeNumber(rawMe.points, 0),
+      player_name: safeText(rawMe.player_name, 'Player'),
+      events_played: Math.max(0, Math.trunc(toSafeNumber(rawMe.events_played, 0))),
+      wins: Math.max(0, Math.trunc(toSafeNumber(rawMe.wins, 0))),
+      qualified: Boolean(rawMe.qualified),
+      clinched: Boolean(rawMe.clinched),
+      points_from_cut: rawMe.points_from_cut === null || rawMe.points_from_cut === undefined
+        ? null
+        : toSafeNumber(rawMe.points_from_cut, null),
+    }
+    : null;
+
+  const history = (Array.isArray(raw.history) ? raw.history : [])
+    .filter(h => h && typeof h === 'object')
+    .map(h => ({
+      event_date: h.event_date || null,
+      tournament_name: safeText(h.tournament_name, 'League Event'),
+      finish_position: toPositiveIntOrNull(h.finish_position),
+      points: toSafeNumber(h.points, 0),
+      rank_after: toPositiveIntOrNull(h.rank_after),
+    }));
+
+  const rawNeeded = raw.needed && typeof raw.needed === 'object' ? raw.needed : null;
+  const neededMessage = rawNeeded ? safeText(rawNeeded.message, '').trim() : '';
+  const needed = rawNeeded && neededMessage
+    ? {
+      cut_rank: toPositiveIntOrNull(rawNeeded.cut_rank),
+      points_to_cut: toSafeNumber(rawNeeded.points_to_cut, null),
+      finish_needed_next: toPositiveIntOrNull(rawNeeded.finish_needed_next),
+      message: neededMessage,
+    }
+    : null;
+
+  const rivals = (Array.isArray(raw.rivals) ? raw.rivals : [])
+    .filter(r => r && typeof r === 'object' && safeText(r.player_name, '').trim())
+    .map(r => ({
+      player_name: safeText(r.player_name, '').trim(),
+      rank: toPositiveIntOrNull(r.rank),
+      points: toSafeNumber(r.points, 0),
+      ahead: Math.max(0, Math.trunc(toSafeNumber(r.ahead, 0))),
+      behind: Math.max(0, Math.trunc(toSafeNumber(r.behind, 0))),
+    }));
+
+  const rawProjection = raw.projection && typeof raw.projection === 'object' ? raw.projection : null;
+  const projection = rawProjection
+    ? {
+      make_final_pct: toSafeNumber(rawProjection.make_final_pct, null),
+      win_season_pct: toSafeNumber(rawProjection.win_season_pct, null),
+      simulations: Math.max(0, Math.trunc(toSafeNumber(rawProjection.simulations, 0))),
+    }
+    : null;
+
+  const badges = (Array.isArray(raw.badges) ? raw.badges : [])
+    .filter(b => b && typeof b === 'object' && safeText(b.label, '').trim())
+    .map((b, idx) => ({
+      id: safeText(b.id, '') || `badge-${idx}`,
+      label: safeText(b.label, '').trim(),
+      description: safeText(b.description, '').trim(),
+      earned_at: b.earned_at || null,
+    }));
+
+  const alerts = (Array.isArray(raw.alerts) ? raw.alerts : [])
+    .filter(a => a && typeof a === 'object' && safeText(a.message, '').trim())
+    .map(a => ({ type: safeText(a.type, 'info'), message: safeText(a.message, '').trim() }));
+
+  return {
+    me,
+    history,
+    needed,
+    rivals,
+    projection,
+    badges,
+    alerts,
+    titles: Math.max(0, Math.trunc(toSafeNumber(raw.titles, 0))),
+  };
+}
+
+/**
+ * Lay out a season rank history as an SVG polyline. Rank is inverted so a
+ * better (lower) rank sits higher on the chart. Entries without rank_after
+ * are skipped. Returns null when fewer than one plottable point exists.
+ */
+export function buildRankChart(history, { width = 320, height = 120, padding = 12 } = {}) {
+  const rows = (Array.isArray(history) ? history : [])
+    .map(h => toPositiveIntOrNull(h?.rank_after))
+    .filter(r => r !== null);
+  if (rows.length === 0) return null;
+
+  const bestRank = Math.min(...rows);
+  const worstRank = Math.max(...rows);
+  const span = worstRank - bestRank;
+  const innerW = Math.max(1, width - padding * 2);
+  const innerH = Math.max(1, height - padding * 2);
+
+  const points = rows.map((rank, i) => {
+    const x = rows.length === 1 ? padding + innerW / 2 : padding + (innerW * i) / (rows.length - 1);
+    const y = span === 0 ? padding + innerH / 2 : padding + (innerH * (rank - bestRank)) / span;
+    return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, rank };
+  });
+
+  return {
+    width,
+    height,
+    points,
+    polyline: points.map(p => `${p.x},${p.y}`).join(' '),
+    bestRank,
+    worstRank,
+  };
+}
+
+/**
+ * Format a 0-100 probability for a stat tile ('42%', 'Under 1%', 'Over 99%', '--').
+ */
+export function formatChancePercent(pct) {
+  const n = toSafeNumber(pct, NaN);
+  if (!Number.isFinite(n)) return '--';
+  const clamped = Math.min(100, Math.max(0, n));
+  if (clamped === 0) return '0%';
+  if (clamped === 100) return '100%';
+  if (clamped < 1) return 'Under 1%';
+  if (clamped > 99) return 'Over 99%';
+  return `${Math.round(clamped)}%`;
+}
+
+/**
+ * Head-to-head record text for a rival ('Ahead 5 / Behind 2').
+ */
+export function formatRivalRecord(rival) {
+  const ahead = Math.max(0, Math.trunc(toSafeNumber(rival?.ahead, 0)));
+  const behind = Math.max(0, Math.trunc(toSafeNumber(rival?.behind, 0)));
+  return `Ahead ${ahead} / Behind ${behind}`;
+}
+
+export const DISPUTE_MIN_LENGTH = 10;
+export const DISPUTE_MAX_LENGTH = 600;
+
+/**
+ * Client-side check for a "Question My Points" message, mirroring the
+ * Commander API (trimmed, whitespace collapsed, 10 to 600 characters).
+ */
+export function validateDisputeMessage(message) {
+  const text = typeof message === 'string' ? message.trim().replace(/\s+/g, ' ') : '';
+  if (text.length < DISPUTE_MIN_LENGTH) {
+    return { ok: false, text, error: 'Tell The Director What Looks Wrong (At Least 10 Characters)' };
+  }
+  return { ok: true, text: text.slice(0, DISPUTE_MAX_LENGTH), error: '' };
+}
+
+/**
+ * Normalize the dispute list and report whether one is still open.
+ */
+export function normalizeDisputes(raw) {
+  const list = (Array.isArray(raw) ? raw : [])
+    .filter(d => d && typeof d === 'object')
+    .map((d, idx) => ({
+      id: safeText(d.id, '') || `dispute-${idx}`,
+      message: safeText(d.message, '').trim(),
+      status: String(d.status || '').toLowerCase() === 'resolved' ? 'resolved' : 'open',
+      resolution: safeText(d.resolution, '').trim(),
+      resolved_by: safeText(d.resolved_by, '').trim(),
+      opened_at: d.opened_at || null,
+      resolved_at: d.resolved_at || null,
+    }))
+    .filter(d => d.message);
+  return { disputes: list, hasOpen: list.some(d => d.status === 'open') };
+}
+
+/**
+ * Pick the tab to show: an explicit choice made on this visit wins; otherwise
+ * a signed-in player with a season lands on My Season.
+ */
+export function resolveLeagueTab({ persistedTab, pickedThisVisit, hasMySeason, validTabs }) {
+  const valid = validTabs instanceof Set ? validTabs : new Set(validTabs || []);
+  if (pickedThisVisit && valid.has(persistedTab) && (persistedTab !== 'mine' || hasMySeason)) return persistedTab;
+  if (hasMySeason) return 'mine';
+  if (valid.has(persistedTab) && persistedTab !== 'mine') return persistedTab;
+  return 'standings';
+}

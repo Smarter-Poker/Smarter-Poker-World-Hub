@@ -28,6 +28,10 @@ import {
   CheckCircle2,
   Zap,
   Crown,
+  AlertCircle,
+  Target,
+  Swords,
+  MessageSquare,
 } from 'lucide-react';
 import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
@@ -50,9 +54,336 @@ import {
   findCutLineIndex,
   normalizeSecondaryAward,
   safeText,
+  formatOrdinal,
+  normalizeMySeason,
+  buildRankChart,
+  formatChancePercent,
+  formatRivalRecord,
+  validateDisputeMessage,
+  normalizeDisputes,
+  resolveLeagueTab,
+  DISPUTE_MAX_LENGTH,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
-const VALID_TABS = new Set(['standings', 'events', 'awards', 'scoring']);
+const VALID_TABS = new Set(['mine', 'standings', 'events', 'awards', 'scoring']);
+
+// Reads one of the signed-in player's endpoints. 401/404 (signed out, or an
+// older Commander deploy without the route) resolve to null so the section hides.
+async function fetchMyLeagueJson(url) {
+  const token = getAccessToken();
+  if (!token) return null;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+    .catch(() => ({ ok: false, status: 0 }));
+  if (!res.ok) return null;
+  try {
+    const body = await res.json();
+    return body && body.success !== false ? (body.data ?? null) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function RankHistoryChart({ history }) {
+  const chart = buildRankChart(history, { width: 320, height: 120, padding: 14 });
+  if (!chart) return null;
+  const last = chart.points[chart.points.length - 1];
+  return (
+    <svg
+      viewBox={`0 0 ${chart.width} ${chart.height}`}
+      className="w-full h-auto"
+      role="img"
+      aria-label={`Rank History: Best ${formatOrdinal(chart.bestRank)}, Now ${formatOrdinal(last.rank)}`}
+    >
+      <line x1="14" y1="14" x2={chart.width - 14} y2="14" stroke="#445E77" strokeOpacity="0.5" strokeDasharray="3 3" />
+      <line x1="14" y1={chart.height - 14} x2={chart.width - 14} y2={chart.height - 14} stroke="#445E77" strokeOpacity="0.5" strokeDasharray="3 3" />
+      <text x={chart.width - 14} y="10" textAnchor="end" fontSize="9" fill="#8FA6BE">#{chart.bestRank}</text>
+      {chart.worstRank !== chart.bestRank && (
+        <text x={chart.width - 14} y={chart.height - 2} textAnchor="end" fontSize="9" fill="#8FA6BE">#{chart.worstRank}</text>
+      )}
+      {chart.points.length > 1 && (
+        <polyline points={chart.polyline} fill="none" stroke="#22D3EE" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      )}
+      {chart.points.map((p, i) => (
+        <circle
+          key={`${p.x}-${i}`}
+          cx={p.x}
+          cy={p.y}
+          r={i === chart.points.length - 1 ? 4 : 2.5}
+          fill={i === chart.points.length - 1 ? '#22D3EE' : '#0D192E'}
+          stroke="#22D3EE"
+          strokeWidth="1.5"
+        />
+      ))}
+    </svg>
+  );
+}
+
+function ChanceTile({ label, value }) {
+  return (
+    <div className="cmd-panel p-3 text-center">
+      <p className="text-[11px] text-[#9FB3C8]">{label}</p>
+      <p className="text-xl font-bold text-[#22D3EE] mt-0.5">{formatChancePercent(value)}</p>
+    </div>
+  );
+}
+
+function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent }) {
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError('');
+    const check = validateDisputeMessage(message);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    setSending(true);
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) {
+        setError('Sign In To Ask The Director');
+        return;
+      }
+      const res = await fetch(`/api/commander/leagues/${leagueId}/dispute`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: check.text }),
+      });
+      let body = null;
+      try { body = await res.json(); } catch (_) { body = null; }
+      if (!res.ok) {
+        setError(safeText(body?.error?.message, '') || 'Could Not Send Your Question');
+        if (res.status === 409) onSent();
+        return;
+      }
+      setMessage('');
+      setSent(true);
+      onSent();
+    } catch (_) {
+      setError('Could Not Send Your Question');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="cmd-panel p-4 space-y-3">
+      <div className="flex items-center gap-2">
+        <MessageSquare className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+        <h3 className="font-semibold text-white">Question My Points</h3>
+      </div>
+      {hasOpen ? (
+        <p className="text-sm text-[#9FB3C8]">
+          Your Question Is With The Director. You Can Ask Another Once It Is Answered.
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-2">
+          <label htmlFor="league-dispute-message" className="block text-sm text-[#9FB3C8]">
+            Think Your Points Are Wrong? Tell The Director What Looks Off.
+          </label>
+          <textarea
+            id="league-dispute-message"
+            value={message}
+            onChange={e => { setMessage(e.target.value); setError(''); setSent(false); }}
+            maxLength={DISPUTE_MAX_LENGTH}
+            rows={3}
+            className="w-full rounded-lg bg-[#0D192E] border border-[#445E77] p-3 text-base text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+            placeholder="Example: I Finished 3rd On Tuesday But Got 4th Place Points"
+          />
+          {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
+          {sent && !error && <p className="text-sm text-[#22D3EE]">Question Sent To The Director</p>}
+          <button
+            type="submit"
+            disabled={sending}
+            className="cmd-btn cmd-btn-primary w-full h-12 font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {sending ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : 'Send Question'}
+          </button>
+        </form>
+      )}
+      {disputes.length > 0 && (
+        <div className="pt-3 border-t border-[#445E77]/60 space-y-2.5">
+          <p className="text-xs font-semibold text-[#9FB3C8]">Your Questions</p>
+          {disputes.map(d => (
+            <div key={d.id} className="p-3 rounded-lg bg-[#0D192E] border border-[#445E77]/60 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm text-white break-words min-w-0">{d.message}</p>
+                <span className={`px-1.5 py-0.5 rounded text-[11px] font-semibold shrink-0 ${d.status === 'resolved'
+                  ? 'bg-[#445E77]/20 text-[#9FB3C8] border border-[#445E77]'
+                  : 'bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40'
+                  }`}>
+                  {d.status === 'resolved' ? 'Answered' : 'Open'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#8FA6BE]">Asked {formatShortDate(d.opened_at)}</p>
+              {d.status === 'resolved' && d.resolution && (
+                <div className="pl-2.5 border-l-2 border-[#22D3EE]/60">
+                  <p className="text-sm text-[#CBD5E1] break-words">{d.resolution}</p>
+                  <p className="text-[11px] text-[#8FA6BE] mt-0.5">
+                    {d.resolved_by ? `${d.resolved_by} · ` : ''}{formatShortDate(d.resolved_at)}
+                  </p>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSent }) {
+  const { me, history, needed, rivals, projection, badges, alerts, titles } = season;
+  const recentFirst = [...history].reverse();
+  return (
+    <section className="space-y-4">
+      {alerts.length > 0 && (
+        <ul className="space-y-2" aria-label="Season Alerts">
+          {alerts.map((a, idx) => (
+            <li
+              key={`${a.type}-${idx}`}
+              className="flex items-start gap-2 p-3 rounded-lg bg-[#22D3EE]/10 border border-[#22D3EE]/40 text-sm text-white"
+            >
+              <AlertCircle className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{a.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {needed && (
+        <div className="cmd-panel p-4 border-[#22D3EE]/40">
+          <div className="flex items-center gap-2 mb-1.5">
+            <Target className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+            <h3 className="font-semibold text-white">What You Need</h3>
+          </div>
+          <p className="text-sm text-[#CBD5E1]">{needed.message}</p>
+        </div>
+      )}
+
+      {me && (
+        <div className="grid grid-cols-3 gap-2">
+          <div className="cmd-panel p-3 text-center">
+            <p className="text-[11px] text-[#9FB3C8]">Rank</p>
+            <p className="text-base font-bold text-white">{me.rank ? `#${me.rank}` : '--'}</p>
+          </div>
+          <div className="cmd-panel p-3 text-center">
+            <p className="text-[11px] text-[#9FB3C8]">Events</p>
+            <p className="text-base font-bold text-white">{me.events_played.toLocaleString()}</p>
+          </div>
+          <div className="cmd-panel p-3 text-center">
+            <p className="text-[11px] text-[#9FB3C8]">Wins</p>
+            <p className="text-base font-bold text-[#22D3EE]">{me.wins.toLocaleString()}</p>
+          </div>
+        </div>
+      )}
+
+      {projection && (
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-2">
+            <ChanceTile label="Chance To Make The Final" value={projection.make_final_pct} />
+            <ChanceTile label="Chance To Win The Season" value={projection.win_season_pct} />
+          </div>
+          {projection.simulations > 0 && (
+            <p className="text-[11px] text-[#8FA6BE] text-center">
+              Based On {projection.simulations.toLocaleString()} Simulated Finishes
+            </p>
+          )}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="cmd-panel p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+            <h3 className="font-semibold text-white">Rank History</h3>
+          </div>
+          <RankHistoryChart history={history} />
+          <div className="divide-y divide-[#445E77]/60">
+            {recentFirst.map((h, idx) => (
+              <div key={`${h.event_date}-${h.tournament_name}-${idx}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-white truncate">{h.tournament_name}</p>
+                  <p className="text-xs text-[#9FB3C8]">
+                    {formatShortDate(h.event_date)}
+                    {h.finish_position ? ` · Finished ${formatOrdinal(h.finish_position)}` : ''}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-semibold text-[#22D3EE]">+{h.points.toLocaleString()} Pts</p>
+                  {h.rank_after && <p className="text-xs text-[#9FB3C8]">Rank #{h.rank_after}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {rivals.length > 0 && (
+        <div className="cmd-panel p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Swords className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+            <h3 className="font-semibold text-white">Rivals</h3>
+          </div>
+          <div className="divide-y divide-[#445E77]/60">
+            {rivals.map((r, idx) => (
+              <div key={`${r.player_name}-${idx}`} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-white truncate">{r.player_name}</p>
+                  <p className="text-xs text-[#9FB3C8]">
+                    {r.rank ? `#${r.rank} · ` : ''}{r.points.toLocaleString()} Pts
+                  </p>
+                </div>
+                <p className={`text-xs font-semibold shrink-0 ${r.ahead >= r.behind ? 'text-[#22D3EE]' : 'text-[#EF4444]'}`}>
+                  {formatRivalRecord(r)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(badges.length > 0 || titles > 0) && (
+        <div className="cmd-panel p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+              <h3 className="font-semibold text-white">Badges</h3>
+            </div>
+            {titles > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
+                <Crown className="w-3 h-3" aria-hidden="true" />
+                {titles} {titles === 1 ? 'Title' : 'Titles'}
+              </span>
+            )}
+          </div>
+          {badges.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              {badges.map(b => (
+                <div key={b.id} className="p-2.5 rounded-lg bg-[#0D192E] border border-[#445E77]/60">
+                  <p className="text-sm font-semibold text-white">{b.label}</p>
+                  {b.description && <p className="text-[11px] text-[#9FB3C8] mt-0.5">{b.description}</p>}
+                  {b.earned_at && <p className="text-[11px] text-[#8FA6BE] mt-0.5">{formatShortDate(b.earned_at)}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <QuestionMyPoints
+        leagueId={leagueId}
+        disputes={disputes}
+        hasOpen={hasOpenDispute}
+        onSent={onDisputeSent}
+      />
+    </section>
+  );
+}
 
 function RankDeltaBadge({ delta }) {
   if (delta === null || delta === undefined) return null;
@@ -298,8 +629,9 @@ export default function LeagueDetailPage() {
 
   const [isJoined, setIsJoined] = useState(false);
   const [joining, setJoining] = useState(false);
-  const [persistedTab, setActiveTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
-  const activeTab = VALID_TABS.has(persistedTab) ? persistedTab : 'standings';
+  const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
+  const [pickedThisVisit, setPickedThisVisit] = useState(false);
+  const setActiveTab = (tab) => { setPickedThisVisit(true); setPersistedTab(tab); };
 
   // Get current user ID from Supabase session (set by useEffect below)
   const [currentUserId, setCurrentUserId] = React.useState(null);
@@ -365,6 +697,16 @@ export default function LeagueDetailPage() {
       accruedPrizePool: Number(accruedPool) || 0,
     };
   });
+
+  // My Season - signed-in only; any 401/404 hides the tab quietly.
+  const mySeasonKey = mounted && id && currentUserId ? `/api/commander/leagues/${id}/my-season` : null;
+  const { data: mySeasonRaw } = useSWR(mySeasonKey, fetchMyLeagueJson);
+  const mySeason = normalizeMySeason(mySeasonRaw);
+  const hasMySeason = Boolean(mySeason?.me);
+  const disputeKey = hasMySeason ? `/api/commander/leagues/${id}/dispute` : null;
+  const { data: disputeRaw, mutate: refreshDisputes } = useSWR(disputeKey, fetchMyLeagueJson);
+  const { disputes, hasOpen: hasOpenDispute } = normalizeDisputes(disputeRaw?.disputes);
+  const activeTab = resolveLeagueTab({ persistedTab, pickedThisVisit, hasMySeason, validTabs: VALID_TABS });
 
   const league = swrData?.league || null;
   const standings = swrData?.standings || [];
@@ -630,8 +972,9 @@ export default function LeagueDetailPage() {
           )}
 
           {/* Tabs */}
-          <div className="grid grid-cols-4 border-b border-[#445E77]">
+          <div className={`grid ${hasMySeason ? 'grid-cols-5' : 'grid-cols-4'} border-b border-[#445E77]`}>
             {[
+              ...(hasMySeason ? [{ key: 'mine', label: 'My Season' }] : []),
               { key: 'standings', label: 'Standings' },
               { key: 'events', label: 'Events' },
               { key: 'awards', label: 'Awards' },
@@ -641,7 +984,7 @@ export default function LeagueDetailPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === tab.key
+                className={`py-3 ${hasMySeason ? 'text-xs sm:text-sm' : 'text-sm'} font-medium leading-tight border-b-2 transition-colors ${activeTab === tab.key
                   ? 'border-[#22D3EE] text-[#22D3EE]'
                   : 'border-transparent text-[#9FB3C8]'
                   }`}
@@ -650,6 +993,17 @@ export default function LeagueDetailPage() {
               </button>
             ))}
           </div>
+
+          {/* My Season Tab */}
+          {activeTab === 'mine' && hasMySeason && (
+            <MySeasonPanel
+              season={mySeason}
+              leagueId={id}
+              disputes={disputes}
+              hasOpenDispute={hasOpenDispute}
+              onDisputeSent={() => { refreshDisputes(); }}
+            />
+          )}
 
           {/* Standings Tab */}
           {activeTab === 'standings' && (

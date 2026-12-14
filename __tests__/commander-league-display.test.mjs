@@ -22,6 +22,13 @@ import {
   findCutLineIndex,
   normalizeSecondaryAward,
   safeText,
+  normalizeMySeason,
+  buildRankChart,
+  formatChancePercent,
+  formatRivalRecord,
+  validateDisputeMessage,
+  normalizeDisputes,
+  resolveLeagueTab,
 } from '../src/lib/commanderLeagueDisplay.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -223,4 +230,111 @@ test('league player pages never iterate raw scoring_system JSONB and wire public
   assert.match(detailSrc, /\/api\/commander\/leagues\/\$\{id\}\/public-standings/);
   assert.match(detailSrc, /standingsRes\.status === 404/);
   assert.match(detailSrc, /\/api\/commander\/leagues\/\$\{id\}\/standings/);
+});
+
+test('normalizeMySeason tolerates missing and partial payloads', () => {
+  assert.equal(normalizeMySeason(null), null);
+  assert.equal(normalizeMySeason([]), null);
+  const empty = normalizeMySeason({});
+  assert.equal(empty.me, null);
+  assert.deepEqual(empty.history, []);
+  assert.equal(empty.needed, null);
+  assert.equal(empty.projection, null);
+  assert.equal(empty.titles, 0);
+
+  const season = normalizeMySeason({
+    me: { rank: '4', points: 212.5, player_name: 'Dana', events_played: 6, wins: 1, qualified: true, clinched: false, points_from_cut: 18 },
+    history: [{ event_date: '2026-11-03', tournament_name: 'Tuesday Deep Stack', finish_position: 3, points: 40, rank_after: 9 }, null, 'junk'],
+    needed: { cut_rank: 18, points_to_cut: 0, finish_needed_next: 4, message: 'Finish 4th Or Better Next Week To Move Inside The Top 18' },
+    rivals: [{ player_name: 'Chris', rank: 3, points: 220, ahead: 5, behind: 2 }, { player_name: '' }],
+    projection: { make_final_pct: 87.4, win_season_pct: 6.2, simulations: 5000 },
+    badges: [{ id: 'b1', label: 'First Win', description: 'Won A League Event' }, { id: 'b2' }],
+    alerts: [{ type: 'rank', message: 'You Moved Up 3 Spots' }, { type: 'x', message: '' }],
+    titles: 2,
+  });
+  assert.equal(season.me.rank, 4);
+  assert.equal(season.me.points_from_cut, 18);
+  assert.equal(season.history.length, 1);
+  assert.equal(season.history[0].rank_after, 9);
+  assert.equal(season.needed.finish_needed_next, 4);
+  assert.equal(season.rivals.length, 1);
+  assert.equal(season.badges.length, 1);
+  assert.equal(season.alerts.length, 1);
+  assert.equal(season.titles, 2);
+  assert.equal(normalizeMySeason({ needed: { message: '   ' } }).needed, null);
+});
+
+test('buildRankChart inverts rank so a better rank sits higher', () => {
+  assert.equal(buildRankChart([]), null);
+  assert.equal(buildRankChart([{ rank_after: null }]), null);
+
+  const chart = buildRankChart(
+    [{ rank_after: 20 }, { rank_after: 12 }, { rank_after: null }, { rank_after: 4 }],
+    { width: 100, height: 60, padding: 10 }
+  );
+  assert.equal(chart.points.length, 3);
+  assert.equal(chart.bestRank, 4);
+  assert.equal(chart.worstRank, 20);
+  assert.equal(chart.points[0].x, 10);
+  assert.equal(chart.points[2].x, 90);
+  assert.equal(chart.points[0].y, 50);
+  assert.equal(chart.points[2].y, 10);
+  assert.ok(chart.points[1].y < chart.points[0].y);
+  assert.equal(chart.polyline, '10,50 50,30 90,10');
+
+  const single = buildRankChart([{ rank_after: 7 }], { width: 100, height: 60, padding: 10 });
+  assert.deepEqual(single.points[0], { x: 50, y: 30, rank: 7 });
+});
+
+test('formatChancePercent and formatRivalRecord read cleanly', () => {
+  assert.equal(formatChancePercent(87.4), '87%');
+  assert.equal(formatChancePercent(0), '0%');
+  assert.equal(formatChancePercent(0.4), 'Under 1%');
+  assert.equal(formatChancePercent(99.6), 'Over 99%');
+  assert.equal(formatChancePercent(100), '100%');
+  assert.equal(formatChancePercent(140), '100%');
+  assert.equal(formatChancePercent(null), '--');
+  assert.equal(formatChancePercent('abc'), '--');
+
+  assert.equal(formatRivalRecord({ ahead: 5, behind: 2 }), 'Ahead 5 / Behind 2');
+  assert.equal(formatRivalRecord(null), 'Ahead 0 / Behind 0');
+});
+
+test('dispute helpers mirror the Commander API rules', () => {
+  assert.equal(validateDisputeMessage('too short').ok, false);
+  assert.equal(validateDisputeMessage('   a    b   ').ok, false);
+  assert.equal(validateDisputeMessage(null).ok, false);
+  const good = validateDisputeMessage('  My   3rd place   points are missing  ');
+  assert.equal(good.ok, true);
+  assert.equal(good.text, 'My 3rd place points are missing');
+  assert.equal(validateDisputeMessage('x'.repeat(900)).text.length, 600);
+
+  assert.deepEqual(normalizeDisputes(null), { disputes: [], hasOpen: false });
+  const { disputes, hasOpen } = normalizeDisputes([
+    { id: 'd1', message: 'Wrong points', status: 'resolved', resolution: 'Fixed', resolved_by: 'Director' },
+    { id: 'd2', message: 'Still wrong', status: 'open' },
+    { id: 'd3', message: '' },
+  ]);
+  assert.equal(disputes.length, 2);
+  assert.equal(disputes[0].status, 'resolved');
+  assert.equal(hasOpen, true);
+});
+
+test('resolveLeagueTab lands a signed-in player on My Season unless they picked a tab', () => {
+  const validTabs = new Set(['mine', 'standings', 'events', 'awards', 'scoring']);
+  assert.equal(resolveLeagueTab({ persistedTab: 'events', pickedThisVisit: false, hasMySeason: true, validTabs }), 'mine');
+  assert.equal(resolveLeagueTab({ persistedTab: 'events', pickedThisVisit: true, hasMySeason: true, validTabs }), 'events');
+  assert.equal(resolveLeagueTab({ persistedTab: 'events', pickedThisVisit: false, hasMySeason: false, validTabs }), 'events');
+  assert.equal(resolveLeagueTab({ persistedTab: 'mine', pickedThisVisit: true, hasMySeason: false, validTabs }), 'standings');
+  assert.equal(resolveLeagueTab({ persistedTab: 'bogus', pickedThisVisit: false, hasMySeason: false, validTabs }), 'standings');
+});
+
+test('league detail page wires My Season and Question My Points to the Commander API', () => {
+  const detailSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/commander/leagues/[id].js'), 'utf8');
+  assert.match(detailSrc, /\/api\/commander\/leagues\/\$\{id\}\/my-season/);
+  assert.match(detailSrc, /\/api\/commander\/leagues\/\$\{leagueId\}\/dispute/);
+  assert.match(detailSrc, /label: 'My Season'/);
+  assert.match(detailSrc, /Chance To Make The Final/);
+  assert.match(detailSrc, /Chance To Win The Season/);
+  assert.doesNotMatch(detailSrc, /\.single\(\)/);
 });
