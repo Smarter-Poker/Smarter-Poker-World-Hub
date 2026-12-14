@@ -1414,8 +1414,11 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     // admitted (src/lib/store/vipDiscountedAdmission.mjs): a card that already
     // paid a $1 month for another account, or an account that already used its
     // comeback month, is refunded and ended through the same compensation as
-    // any other denied acquisition, with the reason on the Stripe refund. An
-    // unreadable answer throws and Stripe retries. Already-admitted
+    // any other denied acquisition, with the reason on the Stripe refund. A
+    // charge that cannot be fetched throws and Stripe retries; a paid charge
+    // with no card fingerprint (Link, Cash App, Amazon Pay...) is keyed by its
+    // own instrument or admitted on the account limit, never retried forever.
+    // Already-admitted
     // subscriptions and every other subscription are untouched.
     if (!existingSubscription && VIP_BLOCKING_SUBSCRIPTION_STATUSES.has(status)) {
         const discounted = await vipDiscountedAdmissionDecision({
