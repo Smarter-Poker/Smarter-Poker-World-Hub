@@ -70,6 +70,10 @@ const AUTH_ALWAYS_ALLOW = [
   '/commander/pass',
   '/commander/pass/',
   '/commander/desk-display',
+  // Read-only venue offerings and authenticated/card-secret member rewards lookup.
+  '/commander/rewards',
+  '/api/commander/public/venue-offerings',
+  '/api/commander/memberships/public-rewards',
   '/api/commander/public/member-prefill',
   '/api/commander/public/member-pass',
   '/api/commander/public/member-pass-wallet',
@@ -131,6 +135,8 @@ const AUTH_ALWAYS_ALLOW = [
 ];
 
 function isAuthAlwaysAllow(pathname: string): boolean {
+  // Only the numeric venue detail route, not arbitrary children or lookalikes.
+  if (/^\/commander\/rewards\/(?:[1-9]\d{0,15}\/?|)$/.test(pathname)) return true;
   for (const p of AUTH_ALWAYS_ALLOW) {
     if (p.endsWith('/') ? pathname.startsWith(p) : pathname === p) return true;
   }

@@ -94,8 +94,8 @@ function OwnProfileTriviaReadiness({ userId }) {
       const now = Date.now();
       let localDue = 0;
       for (const qid of Object.keys(localMap)) {
-        const meta = getQuestionBoxMeta(localMap, qid, now);
-        if (meta.isDue && !meta.isMastered) localDue += 1;
+        const questionBox = getQuestionBoxMeta(localMap, qid, now);
+        if (questionBox.isDue && !questionBox.isMastered) localDue += 1;
       }
       setReadiness((prev) => ({ ...prev, dueLeaksCount: localDue }));
     } catch {

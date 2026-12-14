@@ -125,19 +125,21 @@ function RewardsLadder({ rewards }) {
 }
 
 export default function VenueMembershipRewards({ venueId, enabled = true }) {
-  const [offerings, setOfferings] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const scope = enabled ? String(venueId ?? '') : '';
 
   useEffect(() => {
     let alive = true;
-    if (!enabled || !venueId) return undefined;
-    fetchVenueOfferings(venueId).then((o) => {
-      if (alive) setOfferings(o);
+    if (!/^[1-9]\d{0,15}$/.test(scope)) return undefined;
+    fetchVenueOfferings(scope).then((offerings) => {
+      if (alive) setReceipt({ scope, offerings });
     });
     return () => {
       alive = false;
     };
-  }, [venueId, enabled]);
+  }, [scope]);
 
+  const offerings = scope && receipt?.scope === scope ? receipt.offerings : null;
   if (!offerings) return null;
   const { plans, rewards } = offerings;
 
@@ -162,7 +164,18 @@ export default function VenueMembershipRewards({ venueId, enabled = true }) {
           </ul>
         </>
       )}
-      {rewards && <RewardsLadder rewards={rewards} />}
+      {rewards && (
+        <>
+          <RewardsLadder rewards={rewards} />
+          <a
+            href={`/commander/rewards/${encodeURIComponent(scope)}`}
+            data-testid="check-my-rewards-cta"
+            style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginTop: '10px', color: '#E0F2FE', fontWeight: 700 }}
+          >
+            Check My Rewards
+          </a>
+        </>
+      )}
     </section>
   );
 }
