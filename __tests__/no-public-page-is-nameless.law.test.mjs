@@ -89,11 +89,20 @@ function behindTheFence(rel, prefixes) {
  * and friends - writes its bytes to the response and renders nothing. It
  * has no head because it has no document, which is correct, not a defect.
  */
-function isResourceRoute(rel) {
-  const src = read(rel) || '';
+function isResourceRoute(rel, source = read(rel) || '') {
+  const src = withoutComments(source);
   const writesResponse = /res\.(write|end|setHeader\(\s*['"]Content-Type)/.test(src);
+  // The root sitemap delegates the same response to the shared XML writer.
+  // An import alone is not evidence: require its canonical module and a call
+  // that passes this request/response. The writer's real 200/304 behavior is
+  // exercised in gsc-series4-phase5.test.mjs.
+  const importsSitemapWriter = [...src.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)]
+    .some((match) => match[1].split(',').some((binding) => binding.trim() === 'sendSitemapXmlResponse')
+      && resolveLocal(rel, match[2]) === 'src/lib/seo/sitemapBuilders.mjs');
+  const delegatesResponse = importsSitemapWriter
+    && /\bsendSitemapXmlResponse\s*\(\s*req\s*,\s*res\s*,/.test(src);
   const rendersNothing = /export default function \w+\(\)\s*\{\s*return null;?\s*\}/.test(src);
-  return writesResponse && rendersNothing;
+  return (writesResponse || delegatesResponse) && rendersNothing;
 }
 
 function pageFiles(dir = 'pages', out = []) {
@@ -214,6 +223,21 @@ function titleReachableFrom(rel, depth = 2, seen = new Set()) {
   }
   return false;
 }
+
+test('resource recognition requires an invoked canonical writer and an empty component', () => {
+  const rel = 'pages/sitemap.xml.js';
+  const writerImport = "import { sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';";
+  const call = 'export async function getServerSideProps({ req, res }) { sendSitemapXmlResponse(req, res, xml); return { props: {} }; }';
+  const emptyComponent = 'export default function Sitemap() { return null; }';
+  const source = `${writerImport}\n${call}\n${emptyComponent}`;
+  assert.equal(isResourceRoute(rel, source), true);
+  assert.equal(isResourceRoute(rel, `${writerImport}\n${emptyComponent}`), false, 'an unused import does not write a response');
+  assert.equal(isResourceRoute(rel, `${call}\n${emptyComponent}`), false, 'an unimported name is not the shared writer');
+  assert.equal(isResourceRoute(rel, source.replace('sitemapBuilders.mjs', 'titleFit.js')), false, 'the name in another module proves nothing');
+  assert.equal(isResourceRoute(rel, source.replace('sendSitemapXmlResponse(req, res, xml)', 'sendSitemapXmlResponse(req, otherResponse, xml)')), false, 'the route response must reach the writer');
+  assert.equal(isResourceRoute(rel, source.replace('return null;', 'return <main>Page</main>;')), false, 'an HTML component still needs a title');
+  assert.equal(isResourceRoute(rel, `${call.replace('sendSitemapXmlResponse(req, res, xml)', 'res.end(xml)')}\n${emptyComponent}`), true, 'direct response writers remain recognized');
+});
 
 test('every page that paints says what it is', () => {
   const fence = disallowedPrefixes();

@@ -1971,7 +1971,7 @@ function TournamentPageExperience({ user, authLoading }) {
         <TriviaErrorBoundary pageName="Tournaments">
             <PageTransition>
                 <SEOHead
-                    title="Trivia Tournaments - 1 PM Matinee & 8 PM Nightly CT"
+                    title="Poker Trivia: 1 PM Matinee, 8 PM Nightly CT"
                     description="Smarter.Poker Trivia Tournaments Run Daily At 1 PM Matinee And 8 PM Nightly Central With Server-Timed Rounds, Full 256-Seat Brackets, Exact Diamond Terms, And Verifiable Settlement Receipts."
                     canonical={PAGE_PATH}
                     ogImage={dynamicOgImage}

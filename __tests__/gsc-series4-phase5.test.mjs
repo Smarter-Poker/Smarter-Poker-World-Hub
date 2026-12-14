@@ -65,6 +65,7 @@ test('sendSitemapXmlResponse returns 200 with ETag and Last-Modified headers on 
 
   assert.equal(res.statusCode, 200);
   assert.equal(notModified, false);
+  assert.equal(res.getHeader('Content-Type'), 'text/xml');
   assert.equal(res.getHeader('ETag'), computeSitemapEtag(xml));
   assert.equal(res.getHeader('Last-Modified'), extractLatestLastmodHttpDate(xml));
   assert.equal(res.getBody(), xml);

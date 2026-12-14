@@ -4,10 +4,10 @@
  * Standard oEmbed 1.0 JSON endpoint for Smarter.Poker embeddable poker quizzes
  * and live trivia tournament overlays.
  *
- * Strict origin & path allowlist:
- *   - https://smarter.poker/embed/trivia-quiz/<slug>
- *   - https://smarter.poker/hub/trivia/quiz/<slug>
- *   - https://smarter.poker/embed/trivia-live/<id>
+ * Strict origin & path allowlist (complete example URLs):
+ *   - https://smarter.poker/embed/trivia-quiz/icm-bubble-basics
+ *   - https://smarter.poker/hub/trivia/quiz/icm-bubble-basics
+ *   - https://smarter.poker/embed/trivia-live/latest
  */
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';

@@ -1422,7 +1422,7 @@ export default function App({ Component, pageProps }) {
                                   hamburger "Page Tutorial" row all read from
                                   src/tutorials/index.js. */}
                               <HubErrorBoundary name="Page Tutorial" fallback={<></>}>
-                                {!isTvDisplayRoute && !isPrintProofRoute && !hideGlobalChrome && <TutorialProvider />}
+                                {!isTvDisplayRoute && !hideGlobalChrome && !isPrintProofRoute && <TutorialProvider />}
                               </HubErrorBoundary>
                               {!isEmbedRoute && !isTvDisplayRoute && (
                                 <>
@@ -1497,7 +1497,7 @@ export default function App({ Component, pageProps }) {
                                   <ChunkLoadRecovery />
                                 </HubErrorBoundary>
                                 <HubErrorBoundary name="Welcome Modal" fallback={<></>}>
-                                  {!isTvDisplayRoute && !isPrintProofRoute && !hideGlobalChrome && <WelcomeModalGate />}
+                                  {!isTvDisplayRoute && !hideGlobalChrome && !isPrintProofRoute && <WelcomeModalGate />}
                                 </HubErrorBoundary>
                                 {!isEmbedRoute && !isTvDisplayRoute && (
                                   <HubErrorBoundary name="Easter Egg Watcher" fallback={<></>}>
