@@ -65,11 +65,58 @@ export function createTrainingReviewedCandidateReader(ledger) {
 
 export const readReviewedTrainingQuestionCandidates = createTrainingReviewedCandidateReader(APPROVED_TRAINING_QUESTION_REVIEWS);
 
+export function isReviewedExerciseQuestionId(gameId, questionId) {
+  return typeof gameId === 'string' && gameId.length > 0
+    && typeof questionId === 'string'
+    && questionId.startsWith('curated_' + gameId + '_L1_exercise_');
+}
+
+export function isReviewedExerciseRow(row, gameId) {
+  const q = row?.question_data;
+  return Boolean(
+    row
+    && isReviewedExerciseQuestionId(gameId, row.question_id)
+    && row.engine_type === 'PIO'
+    && row.source_classification === 'CURATED'
+    && q?.gameId === gameId
+    && q?.id === row.question_id
+    && q?.source === 'CURATED_SCENARIO'
+    && q?.scenario?.isCatalogExercise === true
+    && q?.scenario?.isConceptQuestion === true
+  );
+}
+
+/**
+ * Classify a game's reviewed candidate bank so incrementally adding reviewed
+ * solver questions to an exercise-bank game never drops its reviewed exercises.
+ */
+export function reviewedBankComposition(gameId, ledger = APPROVED_TRAINING_QUESTION_REVIEWS) {
+  const ids = reviewedTrainingQuestionCandidateIds(ledger, gameId);
+  const exerciseIds = [];
+  const nonExerciseIds = [];
+  for (const id of ids) {
+    if (isReviewedExerciseQuestionId(gameId, id)) exerciseIds.push(id);
+    else nonExerciseIds.push(id);
+  }
+  const mode = exerciseIds.length === 0
+    ? 'standard'
+    : nonExerciseIds.length === 0
+      ? 'exercise-only'
+      : 'mixed';
+  return {
+    mode,
+    totalCount: ids.length,
+    exerciseCount: exerciseIds.length,
+    nonExerciseCount: nonExerciseIds.length,
+    exerciseIds,
+    nonExerciseIds,
+  };
+}
+
 // A legacy game may have an unrelated chart or solver contract. Switch to
 // the exercise reader only for an exclusively reviewed exercise bank.
 export function hasReviewedExerciseBank(gameId, ledger = APPROVED_TRAINING_QUESTION_REVIEWS) {
-  const ids = reviewedTrainingQuestionCandidateIds(ledger, gameId);
-  return ids.length > 0 && ids.every(id => id.startsWith('curated_' + gameId + '_L1_exercise_'));
+  return reviewedBankComposition(gameId, ledger).mode === 'exercise-only';
 }
 
 export function trainingGameHasReviewedQuestions(gameId) {

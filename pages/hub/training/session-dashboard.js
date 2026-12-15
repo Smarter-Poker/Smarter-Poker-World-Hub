@@ -499,6 +499,68 @@ export default function SessionDashboard() {
   const opsSequence = useRef(0);
   const opsFunnel = !opsAuthLoading && opsOwnerId && opsResult?.ownerId === opsOwnerId
     && getAuthUser()?.id === opsOwnerId ? opsResult.data : null;
+  const [adminCoverageState, setAdminCoverageState] = useState(null);
+  const [adminCoverageLoading, setAdminCoverageLoading] = useState(false);
+  const [adminSearchQuery, setAdminSearchQuery] = useState('');
+  const [adminSourceKind, setAdminSourceKind] = useState('all');
+  const [adminSearchState, setAdminSearchState] = useState(null);
+  const [adminSearchLoading, setAdminSearchLoading] = useState(false);
+  const adminSequence = useRef(0);
+  const adminCoverage = opsFunnel?.scope === 'global' && adminCoverageState?.ownerId === opsOwnerId
+    && getAuthUser()?.id === opsOwnerId ? adminCoverageState.data : null;
+  const adminSearch = opsFunnel?.scope === 'global' && adminSearchState?.ownerId === opsOwnerId
+    && getAuthUser()?.id === opsOwnerId ? adminSearchState.data : null;
+
+  const fetchAdminCoverage = useCallback(async () => {
+    const sequence = ++adminSequence.current;
+    const isCurrent = () => sequence === adminSequence.current && getAuthUser()?.id === opsOwnerId;
+    if (opsAuthLoading || !opsOwnerId || opsFunnel?.scope !== 'global' || !isCurrent()) return;
+    try {
+      setAdminCoverageLoading(true);
+      const res = await authedFetch('/api/training/admin-inventory?view=coverage');
+      const json = await res.json().catch(() => null);
+      if (isCurrent() && res.ok && json?.success) {
+        setAdminCoverageState({ ownerId: opsOwnerId, data: json });
+      }
+    } catch {
+      /* non-blocking admin inventory */
+    } finally {
+      if (isCurrent()) setAdminCoverageLoading(false);
+    }
+  }, [opsAuthLoading, opsOwnerId, opsFunnel?.scope]);
+
+  const runAdminInventorySearch = useCallback(async (event) => {
+    if (event?.preventDefault) event.preventDefault();
+    const sequence = ++adminSequence.current;
+    const isCurrent = () => sequence === adminSequence.current && getAuthUser()?.id === opsOwnerId;
+    if (opsAuthLoading || !opsOwnerId || opsFunnel?.scope !== 'global' || !isCurrent()) return;
+    try {
+      setAdminSearchLoading(true);
+      const params = new URLSearchParams({ view: 'search', limit: '25' });
+      if (adminSearchQuery.trim()) params.set('q', adminSearchQuery.trim());
+      if (adminSourceKind !== 'all') params.set('sourceKind', adminSourceKind);
+      const res = await authedFetch(`/api/training/admin-inventory?${params.toString()}`);
+      const json = await res.json().catch(() => null);
+      if (isCurrent() && res.ok && json?.success) {
+        setAdminSearchState({ ownerId: opsOwnerId, data: json });
+      }
+    } catch {
+      /* non-blocking admin search */
+    } finally {
+      if (isCurrent()) setAdminSearchLoading(false);
+    }
+  }, [opsAuthLoading, opsOwnerId, opsFunnel?.scope, adminSearchQuery, adminSourceKind]);
+
+  useEffect(() => {
+    if (opsFunnel?.scope === 'global') {
+      fetchAdminCoverage();
+    } else {
+      setAdminCoverageState(null);
+      setAdminSearchState(null);
+    }
+  }, [opsFunnel?.scope, fetchAdminCoverage]);
+
+  useEffect(() => () => { adminSequence.current += 1; }, [opsOwnerId]);
 
   const fetchOpsFunnel = useCallback(async () => {
     const sequence = ++opsSequence.current;
@@ -924,6 +986,102 @@ export default function SessionDashboard() {
                   </p>
                 )}
               </section>
+              {opsFunnel?.scope === 'global' && (
+                <section
+                  className={`sd-panel ${sc.panel}`}
+                  data-training-admin-inventory="true"
+                  aria-labelledby="training-admin-inventory-title"
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div>
+                      <h2 id="training-admin-inventory-title" className={sc.sectionTitle} style={{ marginBottom: 4 }}>
+                        Admin Question-Bank Coverage &amp; Reviewed Inventory
+                      </h2>
+                      <p className={sc.copy} style={{ margin: 0 }}>
+                        Server-Authoritative Review Ledger Audit Across All 107 Games With Artifact Checksum Lookup.
+                      </p>
+                    </div>
+                    <button type="button" className="sd-button" onClick={fetchAdminCoverage}>
+                      Refresh Inventory
+                    </button>
+                  </div>
+                  {adminCoverageLoading && !adminCoverage ? (
+                    <p className={sc.copy} style={{ marginTop: 8 }}>Loading Reviewed Question Inventory...</p>
+                  ) : adminCoverage?.totals ? (
+                    <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
+                      <div className={sc.metrics}>
+                        <StatTile label="Playable Games" value={`${adminCoverage.totals.playableGames}/${adminCoverage.totals.totalGames}`} tone={adminCoverage.totals.gamesBelowMinimum === 0 ? 'up' : 'down'} />
+                        <StatTile label="Reviewed Questions" value={adminCoverage.totals.totalApproved} tone="ice" subtitle={adminCoverage.totals.projectionMismatchCount === 0 ? 'Zero Ledger Mismatches' : `${adminCoverage.totals.projectionMismatchCount} Mismatches`} />
+                        <StatTile label="Solver Decisions" value={adminCoverage.totals.sourceTotals?.solver_tree ?? 0} subtitle={`${adminCoverage.totals.solverBackedGames} Solver Games`} />
+                        <StatTile label="Revoked Records" value={adminCoverage.totals.totalRevoked} />
+                        <StatTile label="Target Gap" value={adminCoverage.totals.gapToTarget} subtitle={`Of ${adminCoverage.totals.targetQuestions} Target`} />
+                      </div>
+                      <form onSubmit={runAdminInventorySearch} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                          type="search"
+                          value={adminSearchQuery}
+                          onChange={(e) => setAdminSearchQuery(e.target.value)}
+                          placeholder="Search Question ID, Game ID, Reviewer, Or Artifact Checksum"
+                          aria-label="Search Reviewed Question Inventory"
+                          style={{
+                            flex: '1 1 240px',
+                            minHeight: 38,
+                            padding: '8px 12px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(124,158,187,0.35)',
+                            background: 'rgba(6, 18, 32, 0.85)',
+                            color: '#f2f7ff',
+                            fontSize: 13,
+                          }}
+                        />
+                        <select
+                          value={adminSourceKind}
+                          onChange={(e) => setAdminSourceKind(e.target.value)}
+                          aria-label="Filter By Evidence Source Kind"
+                          style={{
+                            minHeight: 38,
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(124,158,187,0.35)',
+                            background: 'rgba(6, 18, 32, 0.85)',
+                            color: '#f2f7ff',
+                            fontSize: 13,
+                          }}
+                        >
+                          <option value="all">All Sources</option>
+                          <option value="solver_tree">Solver Tree</option>
+                          <option value="exact_arithmetic">Exact Arithmetic</option>
+                          <option value="authored_concept">Authored Concept</option>
+                        </select>
+                        <button type="submit" className="sd-button sd-primary" disabled={adminSearchLoading}>
+                          {adminSearchLoading ? 'Searching...' : 'Search Ledger'}
+                        </button>
+                      </form>
+                      {adminSearch && (
+                        <div style={{ display: 'grid', gap: 6 }}>
+                          <p className={sc.copy} style={{ margin: 0 }}>
+                            Showing {adminSearch.items?.length || 0} Of {adminSearch.totalMatches} Matching Review Records
+                          </p>
+                          {Array.isArray(adminSearch.items) && adminSearch.items.length > 0 && (
+                            <ul className={sc.list}>
+                              {adminSearch.items.map((item, idx) => (
+                                <li key={`${item.reviewId || item.questionId}-${idx}`} className={sc.row}>
+                                  <span className={sc.rowLabel}>
+                                    {item.gameId} · {item.questionId} ({item.evidenceKind})
+                                  </span>
+                                  <strong className={item.status === 'approved' ? sc.up : sc.down}>
+                                    {item.status === 'approved' ? 'Approved' : 'Revoked'}
+                                  </strong>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </section>
+              )}
             </>
           )}
         </div>
