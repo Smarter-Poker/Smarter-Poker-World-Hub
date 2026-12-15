@@ -16,7 +16,9 @@ import {
 import { filterCachedRowsForGame } from '../src/lib/training/cacheContract.mjs';
 import {
   ORIGINAL_QUESTION_TARGET,
+  buildReportResolutionRecord,
   buildTrainingAdminCoverageSummary,
+  formatTrainingAdminCoverageCsv,
   searchTrainingReviewInventory,
 } from '../src/lib/training/adminReviewInventory.mjs';
 
@@ -195,7 +197,15 @@ test('searchTrainingReviewInventory supports shared artifactChecksum lookup and 
   assert.equal(byQuery.items.length, 10);
 });
 
-async function loadAdminInventoryHandler({ user, authError = null, authStatus = 200, reportRows = [], reportsError = null }) {
+async function loadAdminInventoryHandler({
+  user,
+  authError = null,
+  authStatus = 200,
+  reportRows = [],
+  reportsError = null,
+  answersCount = 0,
+  updatedReports = [],
+}) {
   const filePath = path.join(ROOT, 'pages/api/training/admin-inventory.js');
   const source = fs.readFileSync(filePath, 'utf8');
   const context = vm.createContext({
@@ -218,15 +228,39 @@ async function loadAdminInventoryHandler({ user, authError = null, authStatus = 
   });
   const mod = new vm.SourceTextModule(source, { identifier: filePath, context });
   const fakeSupabase = {
-    from() {
-      return {
-        select() { return this; },
-        order() { return this; },
-        limit() {
-          if (reportsError) return Promise.resolve({ data: null, error: reportsError });
-          return Promise.resolve({ data: reportRows, error: null });
+    from(table) {
+      let mode = 'select';
+      let countOnly = false;
+      const chain = {
+        select(_cols, opts) {
+          if (opts?.head) countOnly = true;
+          return chain;
         },
+        update() { mode = 'update'; return chain; },
+        order() { return chain; },
+        limit() { return chain; },
+        eq() { return chain; },
+        is() { return chain; },
+        not() { return chain; },
+        then(resolve, reject) {
+          const outcome = (() => {
+            if (mode === 'update') {
+              return reportsError
+                ? { data: null, error: reportsError }
+                : { data: updatedReports, error: null };
+            }
+            if (table === 'training_answers') {
+              return { count: answersCount, error: null };
+            }
+            if (reportsError) return { data: null, count: null, error: reportsError };
+            if (countOnly) return { count: reportRows.length, error: null };
+            return { data: reportRows, error: null };
+          })();
+          return Promise.resolve(outcome).then(resolve, reject);
+        },
+        catch(fn) { return this.then((v) => v, fn); },
       };
+      return chain;
     },
   };
   const mocks = {
@@ -238,10 +272,12 @@ async function loadAdminInventoryHandler({ user, authError = null, authStatus = 
     },
     '../../../src/lib/apiRateLimit': {
       applyRateLimit: () => true,
-      LIMITS: { read: {} },
+      LIMITS: { read: {}, write: {} },
     },
     '../../../src/utils/trainingApiUtils': {
       withTiming: () => {},
+      sanitizeParam: (v, max = 100) => (typeof v === 'string' ? v.trim().slice(0, max) : ''),
+      sanitizeIdentifier: (v, max = 180) => (typeof v === 'string' ? v.trim().slice(0, max) : ''),
     },
     '../../../src/lib/apiErrorHandler': {
       reportApiError: () => {},
@@ -253,7 +289,9 @@ async function loadAdminInventoryHandler({ user, authError = null, authStatus = 
       APPROVED_TRAINING_QUESTION_REVIEWS,
     },
     '../../../src/lib/training/adminReviewInventory.mjs': {
+      buildReportResolutionRecord,
       buildTrainingAdminCoverageSummary,
+      formatTrainingAdminCoverageCsv,
       searchTrainingReviewInventory,
     },
   };
@@ -280,17 +318,21 @@ function makeRes() {
     setHeader(k, v) { this.headers[k] = v; },
     status(code) { this.statusCode = code; return this; },
     json(payload) { this.body = payload; this.headersSent = true; return this; },
+    send(payload) { this.body = payload; this.headersSent = true; return this; },
   };
   return res;
 }
 
 test('admin-inventory API enforces 401/403/405 fail-closed and serves verified admins', async () => {
-  // 405 on POST
+  // 405 on DELETE
   const adminHandler = await loadAdminInventoryHandler({
     user: { id: 'admin-1', app_metadata: { role: 'admin' } },
+    reportRows: [{ id: '11111111-1111-4111-8111-111111111111', user_id: 'secret-user-id', game_id: 'cash-002', question_id: 'q-1', reason: 'inaccurate_answer', note: 'check EV', created_at: '2026-12-15T00:00:00Z', resolved_at: null, resolution: null }],
+    answersCount: 42,
+    updatedReports: [{ id: '11111111-1111-4111-8111-111111111111', game_id: 'cash-002', question_id: 'q-1', resolved_at: '2026-12-15T01:00:00Z', resolution: 'resolve (by admin-1)' }],
   });
   const res405 = makeRes();
-  await adminHandler({ method: 'POST', headers: { authorization: 'Bearer tok' }, query: {} }, res405);
+  await adminHandler({ method: 'DELETE', headers: { authorization: 'Bearer tok' }, query: {} }, res405);
   assert.equal(res405.statusCode, 405);
 
   // 401 without Bearer token
@@ -298,13 +340,16 @@ test('admin-inventory API enforces 401/403/405 fail-closed and serves verified a
   await adminHandler({ method: 'GET', headers: {}, query: {} }, res401);
   assert.equal(res401.statusCode, 401);
 
-  // 403 for ordinary player even with forged user_metadata.role
+  // 403 for ordinary player even with forged user_metadata.role (both GET and POST)
   const playerHandler = await loadAdminInventoryHandler({
     user: { id: 'user-1', user_metadata: { role: 'admin', is_admin: true }, app_metadata: {} },
   });
   const res403 = makeRes();
   await playerHandler({ method: 'GET', headers: { authorization: 'Bearer tok' }, query: {} }, res403);
   assert.equal(res403.statusCode, 403);
+  const res403Post = makeRes();
+  await playerHandler({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { reportId: '11111111-1111-4111-8111-111111111111', action: 'resolve' } }, res403Post);
+  assert.equal(res403Post.statusCode, 403);
 
   // 200 coverage for verified admin, even when reports table is unavailable
   const degradedHandler = await loadAdminInventoryHandler({
@@ -328,4 +373,59 @@ test('admin-inventory API enforces 401/403/405 fail-closed and serves verified a
   assert.equal(resSearch.statusCode, 200);
   assert.equal(resSearch.body.totalMatches, 35);
   assert.equal(resSearch.body.items.length, 5);
+
+  // 200 reports view strips user_id PII
+  const resReports = makeRes();
+  await adminHandler({
+    method: 'GET',
+    headers: { authorization: 'Bearer tok' },
+    query: { view: 'reports', status: 'open' },
+  }, resReports);
+  assert.equal(resReports.statusCode, 200);
+  assert.equal(resReports.body.count, 1);
+  assert.equal('user_id' in resReports.body.items[0], false);
+  assert.equal('userId' in resReports.body.items[0], false);
+
+  // 200 impact view returns bounded counts
+  const solverEntry = APPROVED_TRAINING_QUESTION_REVIEWS.reviews.find((r) => r.status === 'approved' && r.evidence?.kind === 'solver_tree');
+  const resImpact = makeRes();
+  await adminHandler({
+    method: 'GET',
+    headers: { authorization: 'Bearer tok' },
+    query: { view: 'impact', gameId: solverEntry.gameId, questionId: solverEntry.questionId },
+  }, resImpact);
+  assert.equal(resImpact.statusCode, 200);
+  assert.equal(resImpact.body.affectedAnswersCount, 42);
+  assert.ok(resImpact.body.sharedArtifactQuestionsCount >= 1);
+
+  // 200 CSV export sets attachment headers and neutralizes formula cells
+  const resCsv = makeRes();
+  await adminHandler({
+    method: 'GET',
+    headers: { authorization: 'Bearer tok' },
+    query: { view: 'export', format: 'csv' },
+  }, resCsv);
+  assert.equal(resCsv.statusCode, 200);
+  assert.match(String(resCsv.headers['Content-Type']), /text\/csv/);
+  assert.match(String(resCsv.body), /^game_id,name,category,/);
+  const formulaCsv = formatTrainingAdminCoverageCsv({
+    games: [{ gameId: '=CMD()', name: '+evil', category: 'CASH', difficulty: 1, bankMode: 'standard', reviewedCount: 30, projectionCount: 30, projectionMismatch: false, sourceBreakdown: {}, revokedCount: 0, openReportCount: 0, totalReportCount: 0, meetsMinimum: true }],
+  });
+  assert.match(formulaCsv, /'=CMD\(\),'\+evil,/);
+
+  // POST triage validates action/target and resolves cleanly
+  const resBadPost = makeRes();
+  await adminHandler({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'nuke' } }, resBadPost);
+  assert.equal(resBadPost.statusCode, 400);
+
+  const resGoodPost = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: { authorization: 'Bearer tok' },
+    body: { reportId: '11111111-1111-4111-8111-111111111111', action: 'quarantine_recommended', note: 'Check river EV' },
+  }, resGoodPost);
+  assert.equal(resGoodPost.statusCode, 200);
+  assert.equal(resGoodPost.body.action, 'quarantine_recommended');
+  assert.equal(resGoodPost.body.updatedCount, 1);
+  assert.match(resGoodPost.body.resolution, /quarantine_recommended: Check river EV \(by admin-1\)/);
 });

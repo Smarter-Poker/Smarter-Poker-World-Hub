@@ -227,3 +227,81 @@ export function searchTrainingReviewInventory({
     items: matched.slice(safeOffset, safeOffset + safeLimit),
   };
 }
+
+export const VALID_REPORT_TRIAGE_ACTIONS = Object.freeze([
+  'resolve',
+  'dismiss',
+  'quarantine_recommended',
+]);
+
+export function normalizeReportTriageAction(raw) {
+  const value = String(raw || '').trim().toLowerCase();
+  return VALID_REPORT_TRIAGE_ACTIONS.includes(value) ? value : null;
+}
+
+export function buildReportResolutionRecord({ action, note = '', adminUserId = '', resolvedAt = new Date().toISOString() }) {
+  const normalized = normalizeReportTriageAction(action);
+  if (!normalized) return null;
+  const cleanNote = String(note || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 400);
+  const cleanAdmin = String(adminUserId || 'admin').trim().slice(0, 64);
+  const summary = cleanNote
+    ? `${normalized}: ${cleanNote} (by ${cleanAdmin})`
+    : `${normalized} (by ${cleanAdmin})`;
+  return {
+    action: normalized,
+    resolved_at: resolvedAt,
+    resolution: summary.slice(0, 500),
+  };
+}
+
+function escapeCsvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+export function formatTrainingAdminCoverageCsv(summary) {
+  const headers = [
+    'game_id',
+    'name',
+    'category',
+    'difficulty',
+    'bank_mode',
+    'reviewed_count',
+    'projection_count',
+    'projection_mismatch',
+    'solver_tree_count',
+    'exact_arithmetic_count',
+    'authored_concept_count',
+    'revoked_count',
+    'open_reports',
+    'total_reports',
+    'meets_minimum',
+  ];
+  const lines = [headers.join(',')];
+  for (const game of Array.isArray(summary?.games) ? summary.games : []) {
+    lines.push([
+      game.gameId,
+      game.name,
+      game.category,
+      game.difficulty,
+      game.bankMode,
+      game.reviewedCount,
+      game.projectionCount,
+      game.projectionMismatch ? 'true' : 'false',
+      game.sourceBreakdown?.solver_tree ?? 0,
+      game.sourceBreakdown?.exact_arithmetic ?? 0,
+      game.sourceBreakdown?.authored_concept ?? 0,
+      game.revokedCount ?? 0,
+      game.openReportCount ?? 0,
+      game.totalReportCount ?? 0,
+      game.meetsMinimum ? 'true' : 'false',
+    ].map(escapeCsvCell).join(','));
+  }
+  return `${lines.join('\n')}\n`;
+}
+
