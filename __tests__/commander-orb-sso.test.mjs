@@ -39,3 +39,12 @@ test('openClubCommander takes the token from supabase.auth.getSession() and call
   assert.match(src, /Authorization: `Bearer \$\{accessToken\}`/);
   assert.doesNotMatch(src, /localStorage/);
 });
+
+test('openClubCommander stays same-origin inside installed standalone/fullscreen PWAs', () => {
+  const src = code(read('src/lib/commander/openClubCommander.js'));
+  assert.match(src, /export function isInstalledStandalonePwa/);
+  assert.match(src, /navigator\?\.standalone === true/);
+  assert.match(src, /display-mode: standalone/);
+  assert.match(src, /display-mode: fullscreen/);
+  assert.match(src, /if \(isInstalledStandalonePwa\(\)\)\s*\{\s*window\.location\.href = '\/commander\/login';\s*return;\s*\}/);
+});

@@ -173,7 +173,11 @@ for file in $AUTH_FILES; do
         # OAuth callback. That is the exact shape this check's own 2026-08-05
         # note warns about for pages/api: it pushes people to --no-verify,
         # which drops checks A and B (conflict markers) as collateral.
-        pages/auth/callback.js)
+        # src/lib/commander/openClubCommander.js (2026-11-27, pinned by
+        # __tests__/commander-orb-sso.test.mjs): requires supabase.auth.getSession()
+        # to refresh and hand a fresh bearer access_token to /api/auth/commander-sso
+        # on user click. getUser stays blocked.
+        pages/auth/callback.js|src/lib/commander/openClubCommander.js)
             if printf '%s' "$CONTENT" | grep -q 'supabase\.auth\.getUser'; then
                 echo "🚫 BLOCKED: $file contains supabase.auth.getUser()"
                 echo "   Use: import { getAuthUser } from '@/lib/authUtils'"
