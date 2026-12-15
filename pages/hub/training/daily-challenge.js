@@ -704,7 +704,7 @@ export default function DailyChallengePage() {
           >
             <div style={{ display: 'grid', gap: 2 }}>
               <strong style={{ fontSize: 13, color: '#f8fafc' }}>
-                7-Day Consistency: {dailyConsistency.completedCount} / {dailyConsistency.days} Days ({dailyConsistency.consistencyPct}%)
+                7-Day Consistency: {dailyConsistency.completedCount} / {countLabel(dailyConsistency.days, 'Day')} ({dailyConsistency.consistencyPct}%)
               </strong>
               <span style={{ fontSize: 12, color: '#94a3b8' }}>
                 Rolling Central Time Completion Window
