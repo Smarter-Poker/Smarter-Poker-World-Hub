@@ -36,6 +36,7 @@ import { estimateWaitMinutes } from '../../lib/social/clubLiveSnapshot.mjs';
 import { applyRealtimeFloorDelta } from '../../lib/social/realtimeFloorPatch.mjs';
 import LivePromoTickerBar from './LivePromoTickerBar';
 import VenueMembershipRewards from '../poker-near-me/VenueMembershipRewards';
+import VenueActiveLeagues from '../poker-near-me/VenueActiveLeagues';
 import PlayerIcmCalculatorModal from './PlayerIcmCalculatorModal';
 import LivePokerTableOval, { formatChipStack } from './LivePokerTableOval';
 import { resolveSocialPlayerAvatar, fallbackSocialPlayerAvatar } from '../../lib/social/playerAvatar.mjs';
@@ -2061,7 +2062,10 @@ export default function LiveClubFloorPanel({
         </div>
       )}
       {showVenueOfferings && !compact && /^[1-9]\d{0,15}$/.test(String(resolvedVenueId ?? '')) && (
-        <VenueMembershipRewards venueId={resolvedVenueId} />
+        <>
+          <VenueMembershipRewards venueId={resolvedVenueId} />
+          <VenueActiveLeagues venueId={resolvedVenueId} />
+        </>
       )}
     </div>
   );

@@ -25,6 +25,10 @@ export function publicVenueGamesUrl(venueId) {
 
 export const PUBLIC_LEAGUES_URL = '/api/commander/leagues/active';
 
+export function publicVenueLeaguesUrl(venueId) {
+  return `/api/commander/leagues/active?venue_id=${encodeURIComponent(venueId)}`;
+}
+
 const TYPE_LABELS = {
   high_hand: 'High Hand',
   bad_beat: 'Bad Beat',
@@ -60,5 +64,80 @@ export function normalizePublicGame(g) {
     ...g,
     table_number: g.table_number ?? g.commander_tables?.table_number ?? null,
     player_count: g.player_count ?? g.current_players ?? 0,
+  };
+}
+
+const ACTIVE_DISCOVERY_LEAGUE_STATUSES = new Set(['active', 'upcoming']);
+const SAFE_LEAGUE_ID_RE = /^[0-9a-zA-Z_-]{1,64}$/;
+
+/**
+ * Normalize a public league row (from venue-offerings `leagues` or
+ * `/api/commander/leagues/active?venue_id=<id>`) into the shape rendered by
+ * Poker Near Me and Venue Detail Active Poker Leagues cards.
+ */
+export function normalizePublicVenueLeague(raw, helpers = null) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = String(raw.id ?? raw.league_id ?? '').trim();
+  if (!SAFE_LEAGUE_ID_RE.test(id)) return null;
+  if (raw.is_practice) return null;
+
+  const status = String(raw.status || 'active').toLowerCase().trim();
+  if (!ACTIVE_DISCOVERY_LEAGUE_STATUSES.has(status)) return null;
+
+  const name = String(raw.name ?? raw.league_name ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!name) return null;
+
+  const season = String(raw.season ?? raw.season_label ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const scoringLabel = helpers?.getScoringLabel
+    ? helpers.getScoringLabel(raw.scoring_system ?? raw.scoring_formula)
+    : (typeof raw.scoring_label === 'string' && raw.scoring_label.trim()
+      ? raw.scoring_label.trim()
+      : 'Placement Table');
+
+  const prizeSummary = helpers?.formatPrizePoolSummary
+    ? helpers.formatPrizePoolSummary(raw, raw.accrued_prize_pool)
+    : null;
+
+  let prizeText = prizeSummary?.primaryText || '';
+  let prizeDetailText = prizeSummary?.detailText || '';
+  if (!prizeText) {
+    const accrued = Number(raw.accrued_prize_pool);
+    const gtd = Number(raw.prize_pool);
+    if (Number.isFinite(accrued) && accrued > 0) {
+      prizeText = `$${Math.round(accrued).toLocaleString('en-US')} Accrued`;
+      if (Number.isFinite(gtd) && gtd > 0) {
+        prizeDetailText = `$${Math.round(gtd).toLocaleString('en-US')} GTD`;
+      }
+    } else if (Number.isFinite(gtd) && gtd > 0) {
+      prizeText = `$${Math.round(gtd).toLocaleString('en-US')} GTD`;
+    }
+  }
+
+  const playerCount = Math.max(0, Math.trunc(Number(raw.player_count ?? raw.players_count ?? raw.total_players) || 0));
+  const eventsCount = Math.max(0, Math.trunc(Number(raw.events_count ?? raw.total_events) || 0));
+
+  return {
+    id,
+    name,
+    season,
+    status,
+    statusLabel: status === 'upcoming' ? 'Upcoming' : 'Active',
+    scoringLabel,
+    prizeText,
+    prizeDetailText,
+    playerCount,
+    eventsCount,
+    venueId: raw.venue_id != null ? Number(raw.venue_id) : null,
+    venues: Array.isArray(raw.venues) ? raw.venues.map(Number).filter(Number.isFinite) : null,
+    href: `/hub/commander/leagues/${encodeURIComponent(id)}`,
   };
 }

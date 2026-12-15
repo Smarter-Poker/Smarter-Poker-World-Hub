@@ -6,8 +6,10 @@
  */
 import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
+import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import {
   Trophy,
@@ -34,6 +36,9 @@ import {
   MessageSquare,
   RefreshCw,
   Lock,
+  Share2,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
@@ -72,6 +77,11 @@ import {
   formatSimulationsLine,
   formatFinalizationBanner,
   normalizeSponsor,
+  resolveLeagueSponsor,
+  buildCircuitAndAdvancedRules,
+  buildLeagueDetailJsonLd,
+  buildLeagueSharePayload,
+  translateLeagueUi,
   normalizePayoutLadder,
   normalizeHallOfFame,
   formatHallOfFameSubtitle,
@@ -274,7 +284,7 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [] }) 
   );
 }
 
-function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSent, disputeEvents }) {
+function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSent, disputeEvents, t = (s) => s }) {
   const { me, history, needed, rivals, projection, badges, alerts, titles } = season;
   const recentFirst = [...history].reverse();
   return (
@@ -297,7 +307,7 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
         <div className="cmd-panel p-4 border-[#22D3EE]/40">
           <div className="flex items-center gap-2 mb-1.5">
             <Target className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
-            <h3 className="font-semibold text-white">What You Need</h3>
+            <h3 className="font-semibold text-white">{t('What You Need')}</h3>
           </div>
           <p className="text-sm text-[#CBD5E1]">{needed.message}</p>
         </div>
@@ -306,17 +316,17 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
       {me && (
         <div className="grid grid-cols-3 gap-2">
           <div className="cmd-panel p-3 text-center">
-            <p className="text-[11px] text-[#9FB3C8]">Rank</p>
+            <p className="text-[11px] text-[#9FB3C8]">{t('Rank')}</p>
             <p className={me.rank ? 'text-base font-bold text-white' : 'text-sm font-semibold text-[#9FB3C8] leading-6'}>
-              {me.rank ? `#${me.rank}` : 'Not Yet Ranked'}
+              {me.rank ? `#${me.rank}` : t('Not Yet Ranked')}
             </p>
           </div>
           <div className="cmd-panel p-3 text-center">
-            <p className="text-[11px] text-[#9FB3C8]">Events</p>
+            <p className="text-[11px] text-[#9FB3C8]">{t('Events')}</p>
             <p className="text-base font-bold text-white">{me.events_played.toLocaleString()}</p>
           </div>
           <div className="cmd-panel p-3 text-center">
-            <p className="text-[11px] text-[#9FB3C8]">Wins</p>
+            <p className="text-[11px] text-[#9FB3C8]">{t('Wins')}</p>
             <p className="text-base font-bold text-[#22D3EE]">{me.wins.toLocaleString()}</p>
           </div>
         </div>
@@ -327,9 +337,9 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
           {/* make_final_pct is null when the league has no cut: no tile at all. */}
           <div className={`grid ${showMakeFinalChance(projection) ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
             {showMakeFinalChance(projection) && (
-              <ChanceTile label="Chance To Make The Final" value={projection.make_final_pct} />
+              <ChanceTile label={t('Chance To Make The Final')} value={projection.make_final_pct} />
             )}
-            <ChanceTile label="Chance To Win The Season" value={projection.win_season_pct} />
+            <ChanceTile label={t('Chance To Win The Season')} value={projection.win_season_pct} />
           </div>
           {formatSimulationsLine(projection) && (
             <p className="text-[11px] text-[#8FA6BE] text-center">
@@ -686,17 +696,51 @@ function RuleRow({ label, value, accent = false }) {
   );
 }
 
-export default function LeagueDetailPage() {
+function LeagueSeoHead({ id, league, standings = [], events = [], sponsor = null, noindex = false }) {
+  const safeId = typeof id === 'string' && /^[0-9a-zA-Z_-]{1,64}$/.test(id) ? id : '';
+  const leagueName = safeText(league?.name, '').trim();
+  const seasonText = safeText(league?.season, '').trim();
+  const title = leagueName
+    ? `${leagueName}${seasonText ? ` - ${seasonText}` : ''} | Club Commander`
+    : 'Poker League Standings | Club Commander';
+  const description = leagueName
+    ? `Live Points Standings, Scoring Rules, Event Schedule, And Season Leaderboard For ${leagueName} On Club Commander.`
+    : 'Live Poker League Standings, Points Leaderboards, And Event Schedules At Club Commander Venues.';
+  const canonical = safeId ? `/hub/commander/leagues/${encodeURIComponent(safeId)}` : undefined;
+  const ogImage = safeId ? `/api/og/league/${encodeURIComponent(safeId)}` : undefined;
+  const schemas = safeId && league
+    ? [
+        ...buildLeagueDetailJsonLd({ id: safeId, league, standings, events, sponsor }),
+        commanderBreadcrumbs(leagueName || 'Poker League', `/hub/commander/leagues/${encodeURIComponent(safeId)}`),
+      ]
+    : undefined;
+
+  return (
+    <SEOHead
+      title={title}
+      description={description}
+      canonical={canonical}
+      ogImage={ogImage}
+      noindex={noindex}
+      jsonLd={schemas}
+    />
+  );
+}
+
+export default function LeagueDetailPage({ initialId = null, initialSeoLeague = null }) {
   const router = useRouter();
-  const { id } = router.query;
+  const id = router.query.id || initialId;
 
   const [justJoined, setJustJoined] = useState(false);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
   const [joinSuccess, setJoinSuccess] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
+  const [lang, setLang] = usePersistedState('sp-commander-league-lang', 'en');
   const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
   const [pickedThisVisit, setPickedThisVisit] = useState(false);
   const setActiveTab = (tab) => { setPickedThisVisit(true); setPersistedTab(tab); };
+  const t = (label) => translateLeagueUi(label, lang);
 
   // Get current user ID from Supabase session (set by useEffect below)
   const [currentUserId, setCurrentUserId] = React.useState(null);
@@ -753,7 +797,7 @@ export default function LeagueDetailPage() {
       teamStandings: Array.isArray(sd.team_standings) ? sd.team_standings : [],
       hallOfFame: normalizeHallOfFame(sd.hall_of_fame),
       payoutLadder: normalizePayoutLadder(sd.payout_ladder),
-      sponsor: normalizeSponsor(sd.league?.sponsor ?? sd.sponsor),
+      sponsor: resolveLeagueSponsor(leagueData.data.league, sd) || normalizeSponsor(sd.league?.sponsor ?? sd.sponsor),
       accruedPrizePool: Number(summaryObj?.accrued_prize_pool) || 0,
     };
     // Live updates: poll the API routes. The raw league and standings tables
@@ -780,11 +824,32 @@ export default function LeagueDetailPage() {
   const teamStandings = swrData?.teamStandings || [];
   const hallOfFame = swrData?.hallOfFame || [];
   const payoutLadder = swrData?.payoutLadder || [];
-  const sponsor = swrData?.sponsor || null;
+  const sponsor = swrData?.sponsor || (league ? resolveLeagueSponsor(league) : null);
   const accruedPrizePool = swrData?.accruedPrizePool || 0;
 
   function goToSignIn() {
     router.push(`/auth/login?redirect=/hub/commander/leagues/${id}`);
+  }
+
+  async function handleShareStandings() {
+    const sharePayload = buildLeagueSharePayload({ id, league, standings, lang });
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(sharePayload);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(sharePayload.url);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2500);
+      }
+    } catch (_) {
+      // Clipboard unavailable in restricted WebView
+    }
   }
 
   async function handleJoinLeague() {
@@ -828,6 +893,7 @@ export default function LeagueDetailPage() {
   if (!mounted || loading) {
     return (
       <CommanderPageShell>
+        <LeagueSeoHead id={id} league={initialSeoLeague} noindex={!initialSeoLeague} />
         <div style={{ padding: 40 }}><SkeletonLoader variant="card" count={3} /></div>
       </CommanderPageShell>
     );
@@ -837,10 +903,11 @@ export default function LeagueDetailPage() {
     const failure = leagueErrorKind(leagueError) || 'not_found';
     return (
       <CommanderPageShell>
+        <LeagueSeoHead id={id} league={null} noindex={true} />
         <div className="cmd-page">
           <header className="cmd-header-bar">
             <div className="max-w-lg mx-auto px-4 py-3">
-              <h1 className="text-lg font-bold text-white">League Details</h1>
+              <h1 className="text-lg font-bold text-white">{t('League Details')}</h1>
             </div>
           </header>
           <main className="max-w-lg mx-auto px-4 py-12">
@@ -852,9 +919,9 @@ export default function LeagueDetailPage() {
               </div>
             ) : (
               <div className="cmd-panel">
-                <StateMessage icon={Trophy} message="League Not Found">
+                <StateMessage icon={Trophy} message={t('League Not Found')}>
                   <button type="button" className="cmd-btn h-11 px-5 font-semibold" onClick={() => router.push('/hub/commander/leagues')}>
-                    All Leagues
+                    {t('All Leagues')}
                   </button>
                 </StateMessage>
               </div>
@@ -926,14 +993,19 @@ export default function LeagueDetailPage() {
 
   const seasonChampion = league.status === 'completed' && standings.length > 0 ? standings[0] : null;
   const seasonLabel = safeText(league.season, '').trim();
+  const circuitRules = buildCircuitAndAdvancedRules(cfg, league);
+  const allLeagueEvents = [...upcomingEvents, ...completedEvents];
 
   return (
     <CommanderPageShell>
     <>
-      <SEOHead
-        title="League Details"
-        description="Smarter.Poker - The Future Of The Game."
-        noindex={true}
+      <LeagueSeoHead
+        id={id}
+        league={league}
+        standings={standings}
+        events={allLeagueEvents}
+        sponsor={sponsor}
+        noindex={false}
       />
 
       <div className="cmd-page">
@@ -943,7 +1015,7 @@ export default function LeagueDetailPage() {
             onClick={() => router.back()}
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            Back
+            {t('Back')}
           </button>
         </div>
         <header className="cmd-header-full text-white">
@@ -962,11 +1034,11 @@ export default function LeagueDetailPage() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-white/80">
               <span className="flex items-center gap-1">
                 <Users className="w-4 h-4" aria-hidden="true" />
-                {totalPlayers.toLocaleString()} Players
+                {totalPlayers.toLocaleString()} {t('Players')}
               </span>
               <span className="flex items-center gap-1">
                 <Calendar className="w-4 h-4" aria-hidden="true" />
-                {totalEvents.toLocaleString()} Events
+                {totalEvents.toLocaleString()} {t('Events')}
               </span>
               {prize.primaryText && (
                 <span className="flex items-center gap-1 text-[#10B981] font-medium">
@@ -985,7 +1057,7 @@ export default function LeagueDetailPage() {
             <div className="cmd-panel p-4 shadow-sm border-[#22D3EE]/40">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-medium text-[#9FB3C8]">Your Position</p>
+                  <p className="text-xs font-medium text-[#9FB3C8]">{t('Your Position')}</p>
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-2xl font-bold text-white">#{myRank}</p>
                     <RankDeltaBadge delta={myDelta} />
@@ -993,7 +1065,7 @@ export default function LeagueDetailPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs font-medium text-[#9FB3C8]">Points</p>
+                  <p className="text-xs font-medium text-[#9FB3C8]">{t('Points')}</p>
                   <p className="text-2xl font-bold text-[#22D3EE]">
                     {myPoints.toLocaleString()}
                   </p>
@@ -1008,7 +1080,7 @@ export default function LeagueDetailPage() {
                   ) : <span />}
                   {myProjectedChips !== null && (
                     <span className="text-[#86DAFF] font-semibold">
-                      Projected Stack: {myProjectedChips.toLocaleString()} Chips
+                      {t('Projected Stack')}: {myProjectedChips.toLocaleString()} Chips
                     </span>
                   )}
                 </div>
@@ -1018,11 +1090,90 @@ export default function LeagueDetailPage() {
         )}
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+          {/* 1-Click Share Standings & Bilingual EN / ES Toggle Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              data-testid="share-league-standings-btn"
+              onClick={handleShareStandings}
+              className="cmd-btn h-11 px-4 text-sm font-semibold inline-flex items-center gap-2"
+            >
+              <Share2 className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+              <span>{shareCopied ? t('Link Copied') : t('Share Standings')}</span>
+            </button>
+
+            <div
+              data-testid="league-lang-toggle"
+              role="group"
+              aria-label="Language Switcher"
+              className="inline-flex items-center gap-1"
+            >
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                aria-pressed={lang !== 'es'}
+                className={`px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${lang !== 'es' ? 'cmd-tab cmd-tab--active' : 'cmd-tab'}`}
+              >
+                <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('es')}
+                aria-pressed={lang === 'es'}
+                className={`px-3 py-2 rounded-lg text-xs font-semibold ${lang === 'es' ? 'cmd-tab cmd-tab--active' : 'cmd-tab'}`}
+              >
+                ES
+              </button>
+            </div>
+          </div>
+
           {finalizationBanner && (
             <div className="flex items-start gap-2 p-3 rounded-lg bg-[#22D3EE]/10 border border-[#22D3EE]/40 text-sm text-white" role="status">
               <CheckCircle2 className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" aria-hidden="true" />
               <span>{finalizationBanner}</span>
             </div>
+          )}
+
+          {/* Sponsor Attribution Banner */}
+          {sponsor && (
+            <section
+              data-testid="league-sponsor-banner"
+              className="cmd-panel p-4 border-[#1054AE]/70 bg-[#0D192E]"
+              aria-label="League Sponsor"
+            >
+              <div className="flex items-center gap-3">
+                {sponsor.logo_url && (
+                  <img
+                    src={sponsor.logo_url}
+                    alt={`${sponsor.name} Logo`}
+                    className="w-11 h-11 rounded-lg object-contain bg-[#0A1628] border border-[#445E77]/60 p-1 shrink-0"
+                    loading="lazy"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-[#CBD5E1]">
+                    {t('Presented By')}{' '}
+                    {sponsor.url ? (
+                      <a
+                        href={sponsor.url}
+                        target="_blank"
+                        rel="noopener noreferrer sponsored"
+                        className="font-semibold text-[#86DAFF] underline-offset-2 hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>{sponsor.name}</span>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-white">{sponsor.name}</span>
+                    )}
+                  </p>
+                  {sponsor.tagline && (
+                    <p className="text-xs text-[#9FB3C8] truncate mt-0.5">{sponsor.tagline}</p>
+                  )}
+                </div>
+              </div>
+            </section>
           )}
 
           {/* Overview & Metadata */}
@@ -1047,31 +1198,42 @@ export default function LeagueDetailPage() {
             {league.description && (
               <p className="text-sm text-[#9FB3C8]">{safeText(league.description)}</p>
             )}
-            {sponsor && (
-              <div className="flex items-center gap-3 pt-2 border-t border-[#445E77]/50">
-                {sponsor.logo_url && (
-                  <img src={sponsor.logo_url} alt={`${sponsor.name} Logo`} className="w-10 h-10 rounded object-contain bg-[#0D192E] shrink-0" loading="lazy" />
-                )}
-                <div className="min-w-0">
-                  <p className="text-sm text-[#CBD5E1]">
-                    Presented By{' '}
-                    {sponsor.url ? (
-                      <a href={sponsor.url} target="_blank" rel="noopener noreferrer sponsored" className="font-semibold text-[#22D3EE] underline-offset-2 hover:underline">
-                        {sponsor.name}
-                      </a>
-                    ) : (
-                      <span className="font-semibold text-white">{sponsor.name}</span>
-                    )}
-                  </p>
-                  {sponsor.tagline && <p className="text-xs text-[#9FB3C8] truncate">{sponsor.tagline}</p>}
-                </div>
-              </div>
-            )}
             <div className="flex items-center gap-2 text-sm text-[#8FA6BE]">
               <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{formatShortDate(league.season_start)} - {formatShortDate(league.season_end)}</span>
             </div>
           </section>
+
+          {/* Multi-Stage Semi-Final / Regional Circuit Callout */}
+          {circuitRules.hasAdvancedRules && (
+            <section
+              data-testid="league-circuit-summary"
+              className="cmd-panel p-4 space-y-2.5 border-[#22D3EE]/35"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-white">
+                  {t('Regional Circuit & Multi-Stage Rules')}
+                </h2>
+                {circuitRules.parentLeagueHref && (
+                  <Link
+                    href={circuitRules.parentLeagueHref}
+                    className="text-xs font-semibold text-[#86DAFF] hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>{t('View Regional Circuit')}</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+              <div className="divide-y divide-[#445E77]/50">
+                {circuitRules.items.map((item) => (
+                  <div key={item.key} className="flex items-start justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
+                    <span className="text-xs text-[#9FB3C8]">{t(item.label)}</span>
+                    <span className="text-xs font-semibold text-[#86DAFF] text-right">{item.value}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Join Button */}
           {!isJoined && league.status !== 'completed' && (
@@ -1080,7 +1242,7 @@ export default function LeagueDetailPage() {
               disabled={joining}
               className="cmd-btn cmd-btn-primary w-full h-14 text-lg font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {joining ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Join League'}
+              {joining ? <Loader2 className="w-5 h-5 animate-spin" /> : t('Join League')}
             </button>
           )}
           {joinError && (
@@ -1111,7 +1273,7 @@ export default function LeagueDetailPage() {
                   : 'border-transparent text-[#9FB3C8]'
                   }`}
               >
-                {tab.label}
+                {t(tab.label)}
               </button>
             ))}
           </div>
@@ -1125,6 +1287,7 @@ export default function LeagueDetailPage() {
               hasOpenDispute={hasOpenDispute}
               onDisputeSent={() => { refreshDisputes(); }}
               disputeEvents={completedEvents.filter(ev => ev.tournament_id)}
+              t={t}
             />
           )}
 
@@ -1134,17 +1297,17 @@ export default function LeagueDetailPage() {
               {standings.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   <div className="cmd-panel p-3 text-center">
-                    <p className="text-[11px] text-[#9FB3C8]">Players</p>
+                    <p className="text-[11px] text-[#9FB3C8]">{t('Players')}</p>
                     <p className="text-base font-bold text-white">{totalPlayers.toLocaleString()}</p>
                   </div>
                   <div className="cmd-panel p-3 text-center">
-                    <p className="text-[11px] text-[#9FB3C8]">Qualified</p>
+                    <p className="text-[11px] text-[#9FB3C8]">{t('Qualified')}</p>
                     <p className="text-base font-bold text-[#22D3EE]">
                       {(summary?.qualified_count ?? standings.filter(s => s.qualified || s.clinched).length).toLocaleString()}
                     </p>
                   </div>
                   <div className="cmd-panel p-3 text-center">
-                    <p className="text-[11px] text-[#9FB3C8]">Cut Line</p>
+                    <p className="text-[11px] text-[#9FB3C8]">{t('Cut Line')}</p>
                     <p className="text-base font-bold text-[#86DAFF]">
                       {cutLinePoints !== null && cutLinePoints > 0 ? `${cutLinePoints.toLocaleString()} Pts` : '--'}
                     </p>
@@ -1154,15 +1317,15 @@ export default function LeagueDetailPage() {
 
               <div className="cmd-panel overflow-hidden p-0">
                 {standingsState === 'sign_in' ? (
-                  <StateMessage icon={Lock} message="Sign In To See Standings">
+                  <StateMessage icon={Lock} message={t('Sign In To See Standings')}>
                     <button type="button" className="cmd-btn cmd-btn-primary h-11 px-5 font-semibold" onClick={goToSignIn}>
-                      Sign In
+                      {t('Sign In')}
                     </button>
                   </StateMessage>
                 ) : standingsState === 'not_found' ? (
-                  <StateMessage message="Standings Are Not Available For This League" />
+                  <StateMessage message={t('Standings Are Not Available For This League')} />
                 ) : standingsState === 'error' ? (
-                  <StateMessage message="Standings Could Not Load">
+                  <StateMessage message={t('Standings Could Not Load')}>
                     <RetryButton onRetry={() => refreshLeague()} />
                   </StateMessage>
                 ) : standings.length > 0 ? (
@@ -1183,7 +1346,7 @@ export default function LeagueDetailPage() {
                   </div>
                 ) : (
                   <div className="p-6 text-center text-[#9FB3C8]">
-                    No Standings Yet
+                    {t('No Standings Yet')}
                   </div>
                 )}
               </div>
@@ -1195,7 +1358,7 @@ export default function LeagueDetailPage() {
             <section className="space-y-5">
               {upcomingEvents.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-[#86DAFF]">Upcoming Events</h3>
+                  <h3 className="text-sm font-semibold text-[#86DAFF]">{t('Upcoming Events')}</h3>
                   {upcomingEvents.map(event => (
                     <EventCard key={event.key} event={event} />
                   ))}
@@ -1203,7 +1366,7 @@ export default function LeagueDetailPage() {
               )}
               {completedEvents.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-[#9FB3C8]">Completed Events</h3>
+                  <h3 className="text-sm font-semibold text-[#9FB3C8]">{t('Completed Events')}</h3>
                   {completedEvents.map(event => (
                     <EventCard key={event.key} event={event} />
                   ))}
@@ -1211,7 +1374,7 @@ export default function LeagueDetailPage() {
               )}
               {upcomingEvents.length === 0 && completedEvents.length === 0 && (
                 <div className="cmd-panel p-6 text-center text-[#9FB3C8]">
-                  No Events Scheduled
+                  {t('No Events Scheduled')}
                 </div>
               )}
             </section>
@@ -1222,7 +1385,7 @@ export default function LeagueDetailPage() {
             <section className="space-y-5">
               {/* Secondary Awards */}
               <div className="cmd-panel p-4 space-y-3">
-                <h3 className="font-semibold text-white">Season Secondary Awards</h3>
+                <h3 className="font-semibold text-white">{t('Season Secondary Awards')}</h3>
                 {awardCards.length > 0 ? (
                   <div className="space-y-2.5">
                     {awardCards.map(item => (
@@ -1235,14 +1398,14 @@ export default function LeagueDetailPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-[#9FB3C8]">No Secondary Awards Yet</p>
+                  <p className="text-sm text-[#9FB3C8]">{t('No Secondary Awards Yet')}</p>
                 )}
               </div>
 
               {/* Team Standings */}
               {teamStandings.length > 0 && (
                 <div className="cmd-panel p-4 space-y-3">
-                  <h3 className="font-semibold text-white">Team Standings</h3>
+                  <h3 className="font-semibold text-white">{t('Team Standings')}</h3>
                   <div className="divide-y divide-[#445E77]/60">
                     {teamStandings.map((team, idx) => (
                       <div key={team.team_name || idx} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
@@ -1274,7 +1437,7 @@ export default function LeagueDetailPage() {
                 <div className="cmd-panel p-4 space-y-3">
                   <div className="flex items-center gap-2">
                     <Crown className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
-                    <h3 className="font-semibold text-white">Hall Of Fame</h3>
+                    <h3 className="font-semibold text-white">{t('Hall Of Fame')}</h3>
                   </div>
                   {seasonChampion && (
                     <div className="p-3 rounded-lg bg-[#0D192E] border border-[#22D3EE]/50">
@@ -1322,7 +1485,7 @@ export default function LeagueDetailPage() {
               {/* Formula Overview */}
               <div className="cmd-panel p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-semibold text-white">Scoring Formula</h3>
+                  <h3 className="font-semibold text-white">{t('Scoring Formula')}</h3>
                   <span className="px-2 py-0.5 rounded text-xs font-medium bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
                     {cfg.formula.shortLabel}
                   </span>
@@ -1330,8 +1493,8 @@ export default function LeagueDetailPage() {
                 <p className="text-sm font-medium text-[#86DAFF]">{cfg.formula.label}</p>
                 <p className="text-sm text-[#9FB3C8]">{cfg.formula.description}</p>
                 <div className="pt-1">
-                  <RuleRow label="Game Variant" value={cfg.game_variant} />
-                  <RuleRow label="Schedule Cadence" value={cfg.cadence_label} />
+                  <RuleRow label={t('Game Variant')} value={cfg.game_variant} />
+                  <RuleRow label={t('Schedule Cadence')} value={cfg.cadence_label} />
                   {cfg.formula_type === 'field_linear' && (
                     <RuleRow label="Linear Multiplier" value={`${cfg.linear_multiplier}x`} accent />
                   )}
@@ -1349,42 +1512,55 @@ export default function LeagueDetailPage() {
 
               {/* Bonus Points */}
               <div className="cmd-panel p-4">
-                <h3 className="font-semibold text-white mb-2">Bonus Points</h3>
-                <RuleRow label="Attendance Points" value={`${cfg.participation} Pts`} />
-                <RuleRow label="Knockout Bonus" value={cfg.per_knockout > 0 ? `+${cfg.per_knockout} Pts / KO` : 'None'} accent={cfg.per_knockout > 0} />
-                <RuleRow label="Final Table Bonus" value={cfg.final_table_bonus > 0 ? `+${cfg.final_table_bonus} Pts` : 'None'} accent={cfg.final_table_bonus > 0} />
-                <RuleRow label="In-The-Money Bonus" value={cfg.itm_bonus > 0 ? `+${cfg.itm_bonus} Pts` : 'None'} accent={cfg.itm_bonus > 0} />
-                <RuleRow label="Early-Bird Bonus" value={cfg.early_bird_bonus > 0 ? `+${cfg.early_bird_bonus} Pts` : 'None'} accent={cfg.early_bird_bonus > 0} />
+                <h3 className="font-semibold text-white mb-2">{t('Bonus Points')}</h3>
+                <RuleRow label={t('Attendance Points')} value={`${cfg.participation} Pts`} />
+                <RuleRow label={t('Knockout Bonus')} value={cfg.per_knockout > 0 ? `+${cfg.per_knockout} Pts / KO` : 'None'} accent={cfg.per_knockout > 0} />
+                {cfg.leader_bounty_bonus > 0 && (
+                  <RuleRow label={t('Points Leader Bounty')} value={`+${cfg.leader_bounty_bonus} Pts`} accent />
+                )}
+                <RuleRow label={t('Final Table Bonus')} value={cfg.final_table_bonus > 0 ? `+${cfg.final_table_bonus} Pts` : 'None'} accent={cfg.final_table_bonus > 0} />
+                <RuleRow label={t('In-The-Money Bonus')} value={cfg.itm_bonus > 0 ? `+${cfg.itm_bonus} Pts` : 'None'} accent={cfg.itm_bonus > 0} />
+                <RuleRow label={t('Early-Bird Bonus')} value={cfg.early_bird_bonus > 0 ? `+${cfg.early_bird_bonus} Pts` : 'None'} accent={cfg.early_bird_bonus > 0} />
               </div>
+
+              {/* Multi-Stage Semi-Final & Regional Circuit Rules */}
+              {circuitRules.hasAdvancedRules && (
+                <div className="cmd-panel p-4">
+                  <h3 className="font-semibold text-white mb-2">{t('Regional Circuit & Multi-Stage Rules')}</h3>
+                  {circuitRules.items.map((item) => (
+                    <RuleRow key={item.key} label={t(item.label)} value={item.value} accent />
+                  ))}
+                </div>
+              )}
 
               {/* Season Cap & Eligibility */}
               <div className="cmd-panel p-4">
-                <h3 className="font-semibold text-white mb-2">Season Rules & Eligibility</h3>
+                <h3 className="font-semibold text-white mb-2">{t('Season Rules & Eligibility')}</h3>
                 <RuleRow
-                  label="Best-N Event Cap"
+                  label={t('Best-N Event Cap')}
                   value={cfg.best_n_events > 0 ? `Best ${cfg.best_n_events} Events Count` : 'All Events Count'}
                 />
                 <RuleRow
-                  label="Drop Lowest Weeks"
+                  label={t('Drop Lowest Weeks')}
                   value={cfg.drop_lowest_n > 0 ? `Lowest ${cfg.drop_lowest_n} Dropped` : 'None'}
                 />
                 <RuleRow
-                  label="Min Events To Qualify"
+                  label={t('Min Events To Qualify')}
                   value={cfg.min_events_to_qualify > 0 ? `${cfg.min_events_to_qualify} Events` : 'No Minimum'}
                 />
                 {cfg.min_players_for_points > 0 && (
-                  <RuleRow label="Min Field Size" value={`${cfg.min_players_for_points} Players`} />
+                  <RuleRow label={t('Min Field Size')} value={`${cfg.min_players_for_points} Players`} />
                 )}
                 {cfg.min_buyin_amount > 0 && (
-                  <RuleRow label="Min Qualifying Buy-In" value={formatCurrency(cfg.min_buyin_amount)} />
+                  <RuleRow label={t('Min Qualifying Buy-In')} value={formatCurrency(cfg.min_buyin_amount)} />
                 )}
-                <RuleRow label="Qualifying Events" value={cfg.event_filter_label} />
+                <RuleRow label={t('Qualifying Events')} value={cfg.event_filter_label} />
               </div>
 
               {/* Placement Points Table */}
               {cfg.points_by_place.length > 0 && (
                 <div className="cmd-panel p-4">
-                  <h3 className="font-semibold text-white mb-3">Placement Points Table</h3>
+                  <h3 className="font-semibold text-white mb-3">{t('Placement Points Table')}</h3>
                   <div className="grid grid-cols-2 gap-2">
                     {cfg.points_by_place.slice(0, 10).map(row => (
                       <div
@@ -1401,7 +1577,7 @@ export default function LeagueDetailPage() {
 
               {/* Tiebreaker Priority Order */}
               <div className="cmd-panel p-4">
-                <h3 className="font-semibold text-white mb-2">Tiebreaker Priority Order</h3>
+                <h3 className="font-semibold text-white mb-2">{t('Tiebreaker Priority Order')}</h3>
                 <ol className="space-y-1.5">
                   {cfg.tiebreakers.map((tb, idx) => (
                     <li key={tb.key} className="flex items-center gap-2.5 text-sm text-[#CBD5E1]">
@@ -1416,19 +1592,19 @@ export default function LeagueDetailPage() {
 
               {/* Prize Pool Funding & Payout Ladder */}
               <div className="cmd-panel p-4 space-y-3">
-                <h3 className="font-semibold text-white">Prize Pool & Payout Ladder</h3>
+                <h3 className="font-semibold text-white">{t('Prize Pool & Payout Ladder')}</h3>
                 <div>
-                  <RuleRow label="Funding Source" value={formatFundingRule(cfg)} />
+                  <RuleRow label={t('Funding Source')} value={formatFundingRule(cfg)} />
                   {prize.hasAccrued && (
-                    <RuleRow label="Accrued Prize Pool" value={formatCurrency(prize.accrued)} accent />
+                    <RuleRow label={t('Accrued Prize Pool')} value={formatCurrency(prize.accrued)} accent />
                   )}
                   {prize.hasGuaranteed && (
-                    <RuleRow label="Guaranteed Prize Pool" value={formatCurrency(prize.guaranteed)} />
+                    <RuleRow label={t('Guaranteed Prize Pool')} value={formatCurrency(prize.guaranteed)} />
                   )}
                 </div>
                 {payoutLadder.length > 0 && (
                   <div className="space-y-1.5 pt-2 border-t border-[#445E77]/60">
-                    <p className="text-xs font-semibold text-[#9FB3C8]">Projected Season Payouts</p>
+                    <p className="text-xs font-semibold text-[#9FB3C8]">{t('Projected Season Payouts')}</p>
                     {payoutLadder.map(row => (
                       <div key={row.place} className="flex items-center justify-between gap-3 text-sm py-1">
                         <span className="text-[#CBD5E1] min-w-0 truncate">
@@ -1466,18 +1642,18 @@ export default function LeagueDetailPage() {
               {/* Championship Final Rules */}
               {cfg.championship_enabled && (
                 <div className="cmd-panel p-4">
-                  <h3 className="font-semibold text-white mb-2">Championship Final</h3>
-                  <RuleRow label="Event Name" value={cfg.championship_name} accent />
-                  <RuleRow label="Qualification Rule" value={formatQualificationRule(cfg)} />
-                  <RuleRow label="Starting Stack Formula" value={formatStackConversionRule(cfg)} accent />
+                  <h3 className="font-semibold text-white mb-2">{t('Championship Final')}</h3>
+                  <RuleRow label={t('Event Name')} value={cfg.championship_name} accent />
+                  <RuleRow label={t('Qualification Rule')} value={formatQualificationRule(cfg)} />
+                  <RuleRow label={t('Starting Stack Formula')} value={formatStackConversionRule(cfg)} accent />
                 </div>
               )}
 
               {/* Deal / Chop & Re-Entry Rules */}
               <div className="cmd-panel p-4">
-                <h3 className="font-semibold text-white mb-2">Deal / Chop & Re-Entry Rules</h3>
-                <RuleRow label="Deal / Chop Points" value={getDealChopLabel(cfg)} />
-                <RuleRow label="Re-Entry Policy" value={getReentryLabel(cfg)} />
+                <h3 className="font-semibold text-white mb-2">{t('Deal / Chop & Re-Entry Rules')}</h3>
+                <RuleRow label={t('Deal / Chop Points')} value={getDealChopLabel(cfg)} />
+                <RuleRow label={t('Re-Entry Policy')} value={getReentryLabel(cfg)} />
               </div>
             </section>
           )}
@@ -1486,6 +1662,44 @@ export default function LeagueDetailPage() {
     </>
     </CommanderPageShell>
   );
+}
+
+export async function getServerSideProps({ params }) {
+  const rawId = typeof params?.id === 'string' ? params.id.trim() : '';
+  const initialId = /^[0-9a-zA-Z_-]{1,64}$/.test(rawId) ? rawId : null;
+  let initialSeoLeague = null;
+
+  if (initialId && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(initialId)) {
+    const origin = process.env.COMMANDER_API_ORIGIN || 'https://commander.smarter.poker';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2000);
+    try {
+      const res = await fetch(`${origin}/api/leagues/${encodeURIComponent(initialId)}`, {
+        signal: ctrl.signal,
+        headers: { accept: 'application/json' },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const l = json?.success ? json.data?.league : null;
+        if (l && typeof l === 'object' && !l.is_practice) {
+          initialSeoLeague = {
+            id: initialId,
+            name: safeText(l.name, 'Poker League'),
+            season: safeText(l.season, ''),
+            description: safeText(l.description, ''),
+            season_start: safeText(l.season_start, '') || null,
+            season_end: safeText(l.season_end, '') || null,
+          };
+        }
+      }
+    } catch (_) {
+      // Client SWR loads full league state in browser when server preview times out
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { props: { initialId, initialSeoLeague } };
 }
 
 LeagueDetailPage.getLayout = commanderPageLayout;

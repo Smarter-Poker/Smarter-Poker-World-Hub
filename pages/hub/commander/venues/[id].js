@@ -11,6 +11,7 @@ import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrum
 import { ArrowLeft, MapPin, Clock, Users, Phone, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueActiveLeagues';
 
 function GameRow({ game, onJoinWaitlist }) {
   const isFull = (game.player_count || 0) >= (game.max_players || 9);
@@ -388,6 +389,9 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
             )}
           </div>
+
+          {/* Active Poker Leagues */}
+          <VenueActiveLeagues venueId={venue.id} enabled={true} />
 
           {/* Promotions */}
           {promotions.length > 0 && (

@@ -13,6 +13,7 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAuthUser, getAccessToken, useRequireAuth } from '../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
+import LeagueTrophyCase from '../../../../src/components/profile/LeagueTrophyCase';
 import { openPageOverlay } from '../../../../src/stores/pageOverlayStore';
 
 function StatCard({ icon: Icon, label, value, subtext, color = '#22D3EE' }) {
@@ -338,6 +339,9 @@ export default function PlayerProfilePage() {
               </div>
             </section>
           )}
+
+          {/* Club Commander League Trophies */}
+          {profile?.id && <LeagueTrophyCase userId={profile.id} isOwnProfile={true} />}
 
           {/* Achievements */}
           <section>

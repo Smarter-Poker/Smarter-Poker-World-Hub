@@ -49,6 +49,7 @@ import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink
 import VenueWarmupAndSessionCard from '../../../src/components/poker-near-me/VenueWarmupAndSessionCard';
 import VenueFloorRulesSheet from '../../../src/components/poker-near-me/VenueFloorRulesSheet';
 import VenueMembershipRewards from '../../../src/components/poker-near-me/VenueMembershipRewards';
+import VenueActiveLeagues from '../../../src/components/poker-near-me/VenueActiveLeagues';
 import FloorTruthMicroReport from '../../../src/components/poker-near-me/FloorTruthMicroReport';
 import CasinoFloorModeToggle from '../../../src/components/poker-near-me/CasinoFloorModeToggle';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
@@ -2896,6 +2897,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               />
               <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
               <VenueMembershipRewards venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
+              <VenueActiveLeagues venueId={venue.id} enabled={venue.commander_enabled === true || Boolean(venue.commander_venue_id)} />
               <VenueFloorRulesSheet venue={venue} />
               <FloorTruthMicroReport
                 venueId={venue.id}
