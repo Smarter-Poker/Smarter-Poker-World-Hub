@@ -46,3 +46,18 @@ export function findMissingVipPromoAwards({
         checkedRenewal: paidRenewalInvoices.length,
     };
 }
+
+export function summarizeFailedVipPromoAwards({ signupAwards = [], renewalAwards = [] } = {}) {
+    const failedSignup = (signupAwards || []).filter(
+        (row) => row?.diamonds_status === 'failed' || row?.chips_status === 'failed'
+    );
+    const failedRenewal = (renewalAwards || []).filter(
+        (row) => row?.status === 'failed'
+    );
+    return {
+        ok: failedSignup.length === 0 && failedRenewal.length === 0,
+        failedSignup,
+        failedRenewal,
+        failedTotal: failedSignup.length + failedRenewal.length,
+    };
+}

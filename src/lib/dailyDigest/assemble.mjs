@@ -3,6 +3,7 @@ import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, 
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
+import { summarizeFailedVipPromoAwards } from '../store/vipPromoReconciliation.mjs';
 
 export { SMS_ERROR_LABELS };
 
@@ -800,6 +801,39 @@ export async function loadAcademyScorecard(sb, day, { timeoutMs = ACADEMY_SCOREC
 const REPORT_BUDGET_MS = 150000;
 
 /**
+ * VIP Promo Award Reconciliation (2026-12-15): checks vip_signup_promo_awards
+ * and vip_renewal_promo_awards over the trailing 48 hours for any failed award
+ * rows so a failed grant surfaces in Needs Your Attention. Never throws.
+ */
+export async function loadVipPromoReconciliation(sb, day) {
+    try {
+        if (!sb || typeof sb.from !== 'function') return { day, failedTotal: 0, failedSignup: [], failedRenewal: [] };
+        const sinceIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+        const [signupRes, renewalRes] = await Promise.all([
+            sb
+                .from('vip_signup_promo_awards')
+                .select('stripe_invoice_id, user_id, diamonds_status, chips_status, created_at')
+                .gte('created_at', sinceIso)
+                .limit(200),
+            sb
+                .from('vip_renewal_promo_awards')
+                .select('stripe_invoice_id, user_id, status, last_error, created_at')
+                .gte('created_at', sinceIso)
+                .limit(200),
+        ]);
+        if (signupRes?.error) return { day, error: signupRes.error.message };
+        if (renewalRes?.error) return { day, error: renewalRes.error.message };
+        const summary = summarizeFailedVipPromoAwards({
+            signupAwards: signupRes?.data || [],
+            renewalAwards: renewalRes?.data || [],
+        });
+        return { day, ...summary };
+    } catch (err) {
+        return { day, error: String(err?.message || err) };
+    }
+}
+
+/**
  * Loads the day's data once. The three reads are heavy, so the two reports
  * run after the main digest instead of racing it (and each other) for the
  * same database, and the caller loads once however many admins get the email.
@@ -907,6 +941,18 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     }
     if (digest) addRakebackInvoiceAttention(digest, rakebackInvoices);
     if (digest) addTourSourceAttention(digest, await loadTourSourceHealth(sb));
+    const vipPromoRecon = await loadVipPromoReconciliation(sb, day);
+    if (digest) digest.vip_promo_reconciliation = vipPromoRecon;
+    if (digest && vipPromoRecon && !vipPromoRecon.error && vipPromoRecon.failedTotal > 0) {
+        pushAttention(digest, {
+            rule: 'vip_promo_award_failed',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: `${vipPromoRecon.failedTotal} VIP promo award(s) failed in the last 48 hours (${vipPromoRecon.failedSignup.length} signup, ${vipPromoRecon.failedRenewal.length} renewal)`,
+            detail: vipPromoRecon,
+            dispatch: false,
+        });
+    }
     if (digest && !digest.academyReminder) {
         const academyReminder = await loadAcademyReminder(sb);
         if (academyReminder) digest.academyReminder = academyReminder;

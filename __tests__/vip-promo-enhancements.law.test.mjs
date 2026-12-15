@@ -8,7 +8,10 @@ import {
     buildVipPaymentFailedNotice,
     buildVipRenewalRewardNotice,
 } from '../src/lib/store/vipLifecycleNotices.mjs';
-import { findMissingVipPromoAwards } from '../src/lib/store/vipPromoReconciliation.mjs';
+import {
+    findMissingVipPromoAwards,
+    summarizeFailedVipPromoAwards,
+} from '../src/lib/store/vipPromoReconciliation.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => readFileSync(resolve(REPO, rel), 'utf8');
@@ -162,4 +165,24 @@ test('findMissingVipPromoAwards flags paid invoices missing signup or renewal pr
     assert.equal(gaps.ok, false);
     assert.deepEqual(gaps.missingIntro.map((x) => x.id), ['in_intro_missed']);
     assert.deepEqual(gaps.missingRenewal.map((x) => x.id), ['in_ren_missed']);
+});
+
+test('summarizeFailedVipPromoAwards and dailyDigest surface failed VIP promo awards', () => {
+    const clean = summarizeFailedVipPromoAwards({
+        signupAwards: [{ stripe_invoice_id: 'in_1', diamonds_status: 'awarded', chips_status: 'awarded' }],
+        renewalAwards: [{ stripe_invoice_id: 'in_2', status: 'awarded' }],
+    });
+    assert.equal(clean.ok, true);
+    assert.equal(clean.failedTotal, 0);
+
+    const failed = summarizeFailedVipPromoAwards({
+        signupAwards: [{ stripe_invoice_id: 'in_bad_1', diamonds_status: 'failed', chips_status: 'pending' }],
+        renewalAwards: [{ stripe_invoice_id: 'in_bad_2', status: 'failed' }],
+    });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.failedTotal, 2);
+
+    const digestSrc = read('src/lib/dailyDigest/assemble.mjs');
+    assert.match(digestSrc, /loadVipPromoReconciliation\(/);
+    assert.match(digestSrc, /rule:\s*'vip_promo_award_failed'/);
 });
