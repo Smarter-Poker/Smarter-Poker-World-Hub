@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/rules-of-hooks, react/display-name */
+/* eslint-disable react/display-name */
 /**
  * UNIVERSAL TRAINING TABLE — FULL IMPLEMENTATION
  * ═══════════════════════════════════════════════════════════════════════════
@@ -952,6 +952,10 @@ const Card = memo(({ card, size = 'medium' }: { card: string; size?: 'small' | '
         ? { width: 48, height: 64 }
         : { width: 64, height: 96 }, [size]);
 
+    // Parse card unconditionally before early return to preserve hook order (React #310).
+    const rank = useMemo(() => (isBack ? '' : card.slice(0, -1)), [card, isBack]);
+    const suit = useMemo(() => (isBack ? '' : card.slice(-1)), [card, isBack]);
+
     if (isBack) {
         return (
             <div style={{
@@ -968,10 +972,6 @@ const Card = memo(({ card, size = 'medium' }: { card: string; size?: 'small' | '
             </div>
         );
     }
-
-    // Parse card (e.g., "Ah" = Ace of hearts) - memoized
-    const rank = useMemo(() => card.slice(0, -1), [card]);
-    const suit = useMemo(() => card.slice(-1), [card]);
 
     const suitSymbols: Record<string, string> = {
         'h': '♥',

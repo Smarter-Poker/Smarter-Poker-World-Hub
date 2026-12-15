@@ -701,6 +701,29 @@ export function ClubStatementCard({ meta, isOwn, theme: C = defaultTheme }) {
 }
 ClubStatementCard.displayName = 'ClubStatementCard';
 
+function MessageStatusIcon({ isOwn, status, message, onRetry }) {
+    if (!isOwn) return null;
+    if (status === 'sending') return <span key="sending" style={{ opacity: 0.7, fontSize: 10 }}>○</span>;
+    if (status === 'failed') {
+        return (
+            <span
+                key="failed"
+                onClick={() => onRetry?.(message)}
+                style={{ color: '#E41E3F', fontSize: 10, cursor: 'pointer' }}
+                title="Failed - Tap To Retry"
+            >⚠</span>
+        );
+    }
+    if (status === 'read' || message?.is_read) {
+        return <span key="read" style={{ color: '#0084FF', fontSize: 10 }} title="Read">{'\u2713\u2713'}</span>;
+    }
+    if (status === 'delivered') {
+        return <span key="delivered" style={{ color: '#31A24C', fontSize: 10 }} title="Delivered">{'\u2713\u2713'}</span>;
+    }
+    return <span key="sent" style={{ color: '#65676B', fontSize: 10 }} title="Sent">{'\u2713'}</span>;
+}
+MessageStatusIcon.displayName = 'MessageStatusIcon';
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 💬 MESSAGE BUBBLE COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════
@@ -812,25 +835,6 @@ export function MessageBubble({
     };
 
     if (!message) return null;
-
-    const StatusIcon = () => {
-        if (!isOwn) return null;
-        if (status === 'sending') return <span style={{ opacity: 0.7, fontSize: 10 }}>○</span>;
-        if (status === 'failed') return (
-            <span
-                onClick={() => onRetry?.(message)}
-                style={{ color: '#E41E3F', fontSize: 10, cursor: 'pointer' }}
-                title="Failed - Tap To Retry"
-            >⚠</span>
-        );
-        if (status === 'read' || message.is_read) {
-            return <span style={{ color: '#0084FF', fontSize: 10 }} title="Read">{'\u2713\u2713'}</span>;
-        }
-        if (status === 'delivered') {
-            return <span style={{ color: '#31A24C', fontSize: 10 }} title="Delivered">{'\u2713\u2713'}</span>;
-        }
-        return <span style={{ color: '#65676B', fontSize: 10 }} title="Sent">{'\u2713'}</span>;
-    };
 
     const handleReaction = async (emoji) => {
         setReactions(prev => toggleMessageReaction(prev, emoji, currentUserId));
@@ -1323,7 +1327,7 @@ export function MessageBubble({
                         // A removed message never renders its attachment.
                         if (message.is_deleted) {
                             return (
-                                <span style={{ fontStyle: 'italic', opacity: 0.7 }}>
+                                <span key="unsent-message" style={{ fontStyle: 'italic', opacity: 0.7 }}>
                                     {isOwn ? 'You unsent a message' : 'This message was unsent'}
                                 </span>
                             );
@@ -1332,7 +1336,7 @@ export function MessageBubble({
                         // Photos, videos, GIFs and voice notes — current and
                         // retired payloads alike — go through the one dialect.
                         const media = parseMessageMedia(content);
-                        if (media) return <MediaAttachment media={media} dimensions={mediaDimensions} isOwn={isOwn} theme={C} />;
+                        if (media) return <MediaAttachment key="media-attachment" media={media} dimensions={mediaDimensions} isOwn={isOwn} theme={C} />;
 
                         // A Reliability Controller body is a list of lines. Only
                         // a message entitled to the controls keeps its breaks.
@@ -1341,7 +1345,7 @@ export function MessageBubble({
                         const incidentControls = reliabilityIncidentControls(message);
                         if (incidentControls) {
                             const parts = reliabilityMessageParts(content);
-                            return <div data-testid="reliability-incident-message">
+                            return <div key="reliability-incident-message" data-testid="reliability-incident-message">
                                 <ReliabilityMessageHeader label={parts.label} sentAt={message.created_at || message.timestamp}
                                     theme={C} />
                                 <ReliabilityIncidentControls incidentId={incidentControls.incidentId} href={incidentControls.href}
@@ -1351,7 +1355,7 @@ export function MessageBubble({
                                 </div>}
                             </div>;
                         }
-                        return <MessageContent content={content} isOwn={isOwn} theme={C} />;
+                        return <MessageContent key="message-content" content={content} isOwn={isOwn} theme={C} />;
                     })()}
                     {(() => {
                         let content = message.content || message.text || '';
@@ -1543,9 +1547,9 @@ export function MessageBubble({
                     alignItems: 'center',
                     gap: 4,
                 }}>
-                    {message.is_edited && !message.is_deleted && <span style={{ fontStyle: 'italic', opacity: 0.7 }}>Edited · </span>}
-                    {formatMessageTime(message.created_at || message.timestamp)}
-                    <StatusIcon />
+                    {message.is_edited && !message.is_deleted && <span key="edited-marker" style={{ fontStyle: 'italic', opacity: 0.7 }}>Edited · </span>}
+                    <span key="message-time">{formatMessageTime(message.created_at || message.timestamp)}</span>
+                    <MessageStatusIcon isOwn={isOwn} status={status} message={message} onRetry={onRetry} />
                 </span>
             )}
         </div>

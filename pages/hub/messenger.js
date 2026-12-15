@@ -2976,14 +2976,14 @@ function MessengerPage() {
 
     if (loading && clubAccess.userId !== user?.id) {
         return (
-            <>
+            <Fragment key="messenger-loading">
                 <SEOHead
                     title="Poker Messenger & Video Calls"
                     description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
                     canonical="/hub/messenger"
                     jsonLd={MESSENGER_SCHEMA}
                 />
-                <div style={{
+                <div key="messenger-loading-shell" style={{
                     minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden', boxSizing: 'border-box',
                     background: C.bg,
                     display: 'flex',
@@ -3020,21 +3020,21 @@ function MessengerPage() {
                         }
                     ` }} />
                 </div>
-            </>
+            </Fragment>
         );
     }
 
     // Not logged in — only show after loading completes to prevent flash
     if (!user && !loading) {
         return (
-            <>
+            <Fragment key="messenger-signed-out">
                 <SEOHead
                     title="Poker Messenger & Video Calls"
                     description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
                     canonical="/hub/messenger"
                     jsonLd={MESSENGER_SCHEMA}
                 />
-                <div style={{
+                <div key="messenger-signed-out-shell" style={{
                     minHeight: '100vh',
                     display: 'flex',
                     alignItems: 'center',
@@ -3062,7 +3062,7 @@ function MessengerPage() {
                         }}>Log In</Link>
                     </div>
                 </div>
-            </>
+            </Fragment>
         );
     }
 
@@ -3105,7 +3105,7 @@ function MessengerPage() {
         || (activeConversation?.is_group ? 'Group' : '');
 
     return (
-        <>
+        <Fragment key="messenger-authenticated">
             <SEOHead
                 title="Poker Messenger & Video Calls"
                 description="Chat With Poker Friends, Host WebRTC Video Calls, Share Interactive Hand Histories, And Coordinate Private Study Groups On Smarter.Poker Messenger. 100% Free."
@@ -3153,10 +3153,6 @@ function MessengerPage() {
                     @keyframes bounce {
                         0%, 60%, 100% { transform: translateY(0); }
                         30% { transform: translateY(-4px); }
-                    }
-                    @keyframes pulse {
-                        0%, 100% { transform: scale(1); opacity: 1; }
-                        50% { transform: scale(1.1); opacity: 0.8; }
                     }
                     @keyframes reactionPopIn {
                         0% { transform: scale(0.7); opacity: 0; }
@@ -3347,9 +3343,9 @@ function MessengerPage() {
                         clubNoticeUnread={messengerUnread?.noticeBoard}
                         onEnter={enterClubWorkspace} onExit={leaveClubWorkspace}
                         onFolder={folder => { setWorkspaceSelection(prev => ({ ...prev, folder })); if (['statements', 'notice-board'].includes(folder)) setShowSidebar(false); }} />
-                    {loading && <div role="status" style={{ padding: 12, color: C.textSec }}>Loading Inbox...</div>}
-                    {inboxError && <div role="alert" style={{ padding: 16, color: C.textSec }}>
-                        {inboxError}
+                    {loading && <div key="inbox-loading" role="status" style={{ padding: 12, color: C.textSec }}><span>Loading Inbox...</span></div>}
+                    {inboxError && <div key="inbox-error" role="alert" style={{ padding: 16, color: C.textSec }}>
+                        <span>{inboxError}</span>{' '}
                         <button type="button" onClick={() => loadConversationsRef.current?.(user.id)}>Retry</button>
                     </div>}
 
@@ -3374,7 +3370,7 @@ function MessengerPage() {
                                 </div>
                                 <div>
                                     <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>Message Requests</div>
-                                    <div style={{ fontSize: 12, color: C.textSec }}>{messageRequestCount} Pending {messageRequestCount === 1 ? 'request' : 'requests'}</div>
+                                    <div style={{ fontSize: 12, color: C.textSec }}><span>{`${messageRequestCount} Pending ${messageRequestCount === 1 ? 'request' : 'requests'}`}</span></div>
                                 </div>
                             </div>
                             <div style={{
@@ -3390,7 +3386,7 @@ function MessengerPage() {
                     {/* Conversations List - Only show actual conversations with messages */}
                     <div hidden={['statements', 'notice-board'].includes(workspaceSelection.folder)}>
                         {loading || inboxError ? null : conversations.length === 0 ? (
-                            <div style={{ padding: 40, textAlign: 'center' }}>
+                            <div key="inbox-empty" style={{ padding: 40, textAlign: 'center' }}>
                                 <div style={{ fontSize: 48, marginBottom: 12 }}></div>
                                 {/* An empty CLUB inbox is not the same as an empty
                                     personal one, and saying "No Conversations Yet"
@@ -3424,7 +3420,7 @@ function MessengerPage() {
                                     }}>Search For People</button>}
                             </div>
                         ) : (
-                            <>                                {/* Regular Conversations */}
+                            <Fragment key="inbox-list">                                {/* Regular Conversations */}
                                 {organizeConversations(conversations, {
                                     pinnedIds: pinnedConvoIds,
                                     unreadOnly: router.query.filter === 'unread',
@@ -3575,7 +3571,7 @@ function MessengerPage() {
                                         })}
                                     </div>
                                 )}
-                            </>
+                            </Fragment>
                         )}
                     </div>
 
@@ -4273,10 +4269,10 @@ function MessengerPage() {
                                                     color: C.textSec,
                                                     marginBottom: 10,
                                                 }}>
-                                                    Shared Media ({sharedMedia.length})
+                                                    <span>{`Shared Media (${sharedMedia.length})`}</span>
                                                 </div>
                                                 {sharedMedia.length === 0 ? (
-                                                    <div style={{
+                                                    <div key="shared-media-empty" style={{
                                                         padding: '24px 12px',
                                                         textAlign: 'center',
                                                         fontSize: 13,
@@ -4284,10 +4280,10 @@ function MessengerPage() {
                                                         background: C.bg,
                                                         borderRadius: 10,
                                                     }}>
-                                                        No Shared Photos Or Videos Yet
+                                                        <span>No Shared Photos Or Videos Yet</span>
                                                     </div>
                                                 ) : (
-                                                    <div style={{
+                                                    <div key="shared-media-grid" style={{
                                                         display: 'grid',
                                                         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                                                         gap: 6,
@@ -4393,7 +4389,7 @@ function MessengerPage() {
 
                 {/* Jarvis is now integrated as a conversation in the list */}
             </div >
-        </>
+        </Fragment>
     );
 }
 

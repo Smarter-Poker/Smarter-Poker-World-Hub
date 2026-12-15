@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
 import { requestCall } from '../../calls/CallProvider';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
@@ -407,7 +407,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
     return <div className={`dock-chat ${dragOver ? 'dock-chat-dragover' : ''}`} data-dock-conversation={id} onFocusCapture={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onDragOver={event => { if (Array.from(event.dataTransfer?.types || []).includes('Files')) { event.preventDefault(); setDragOver(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false); }} onDrop={event => { event.preventDefault(); setDragOver(false); const dropped = Array.from(event.dataTransfer?.files || []).find(f => resolveUploadMedia(f)); if (dropped) stageMedia(dropped); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onMinimize(); } }}>
         <header className="dock-chat-header">
             <img className="dock-chat-avatar" src={chatAvatarSrc} alt="" />
-            <button type="button" className="dock-chat-person" onClick={openFull}><strong>{name}</strong><small>{typing ? 'Typing...' : 'Messenger'}</small></button>
+            <button type="button" className="dock-chat-person" onClick={openFull}><strong>{name}</strong><small><span key={typing ? 'typing' : 'idle'}>{typing ? 'Typing...' : 'Messenger'}</span></small></button>
             {canCall && <button type="button" className="dock-call" aria-label={`Voice Call ${name}`} title="Voice Call" onClick={() => call('audio')}><Phone size={19} /></button>}
             {canCall && <button type="button" className="dock-call" aria-label={`Video Call ${name}`} title="Video Call" onClick={() => call('video')}><VideoCamera size={21} /></button>}
             <button type="button" aria-label="Expand Conversation" title="Open In Messenger" onClick={openFull}><Maximize2 size={17} /></button>
@@ -417,8 +417,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
         {conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}
-        {error && <div className="dock-chat-error" role="alert">{error} <button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}
-        {[...continuity.errors.values()].some(item => !(['draft', 'position'].includes(item.field) && continuity.state(item.conversationId || id)[item.field]?.conflict)) && <div className="dock-chat-error" role="status">Conversation Sync Needs Attention <button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
+        {error && <div key="dock-error" className="dock-chat-error" role="alert"><span>{error}</span>{' '}<button type="button" onClick={() => { void load(); void markVisible(); }}>Retry</button></div>}
+        {[...continuity.errors.values()].some(item => !(['draft', 'position'].includes(item.field) && continuity.state(item.conversationId || id)[item.field]?.conflict)) && <div key="dock-sync-error" className="dock-chat-error" role="status"><span>Conversation Sync Needs Attention</span>{' '}<button type="button" onClick={() => { void continuity.read(id); void continuity.write(id, 'draft'); void continuity.write(id, 'position'); }}>Retry</button></div>}
         <div className="dock-chat-messages" ref={scroll} role="log" aria-label={`Messages With ${name}`} aria-live="polite" onScroll={() => {
             if (scroll.current) nearBottom.current = scroll.current.scrollHeight - scroll.current.clientHeight - scroll.current.scrollTop < 64;
             if (engaged) {
@@ -427,9 +427,9 @@ export default function MessengerChat({ actorId, identity, conversation, service
             }
             void markVisible();
         }}>
-            {loading && <p role="status">Loading Messages...</p>}
-            {older && <button className="dock-history" type="button" onClick={() => void load(messages.find(message => isMessageId(message.id)))}>Load Earlier Messages</button>}
-            {!loading && !messages.length && !error && <p className="dock-empty">Start A Conversation With {name}</p>}
+            {loading && <p key="dock-loading" role="status"><span>Loading Messages...</span></p>}
+            {older && <button key="dock-history" className="dock-history" type="button" onClick={() => void load(messages.find(message => isMessageId(message.id)))}>Load Earlier Messages</button>}
+            {!loading && !messages.length && !error && <p key="dock-empty" className="dock-empty"><span>{`Start A Conversation With ${name}`}</span></p>}
             {messages.map(message => {
                 const own = message.sender_id === actorId;
                 const { replyQuote, body } = extractReplyPrefix(message.content || '');
@@ -438,21 +438,21 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 const payableInvoice = !message.is_deleted && isDockPayableInvoice(message);
                 return <div key={message.id} data-message-id={message.id} className={`dock-message ${own ? 'dock-own' : ''}`}>
                     <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
-                        {message.is_deleted ? <em>Message Removed</em> : payableInvoice ? <DockInvoiceCard conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
-                            : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
-                            : visualMedia ? <DockMedia media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
-                            : media?.kind === 'audio' ? <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></>
-                            : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
-                            : <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}{body}</>}
+                        {message.is_deleted ? <em key="dock-removed">Message Removed</em> : payableInvoice ? <DockInvoiceCard key="dock-invoice" conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
+                            : message.message_type === 'invoice' ? <button key="dock-open-invoice" type="button" onClick={openFull}>Open Invoice In Messenger</button>
+                            : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
+                            : media?.kind === 'audio' ? <Fragment key="dock-audio-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></Fragment>
+                            : String(body || '').startsWith('[CALL_RECEIPT]') ? <span key="dock-call-receipt" className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
+                            : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                     </div>
-                    {own && <small className="dock-message-status">{message.status === 'sending' ? 'Sending...' : message.status === 'failed' ? <button type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? 'Seen' : 'Sent'}</small>}
+                    {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
                     {!message.is_deleted && isMessageId(message.id) && <button type="button" className="dock-reply" aria-label="Reply To Message" onClick={() => { continuity.edit(id, 'draft', { text: draft.text, replyToId: message.id }); composer.current?.focus(); }}><Reply size={14} /></button>}
                 </div>;
             })}
-            {typing && <div className="dock-typing" role="status">{name} Is Typing...</div>}
+            {typing && <div key="dock-typing" className="dock-typing" role="status"><span>{`${name} Is Typing...`}</span></div>}
         </div>
         {newAvailable && <button type="button" className="dock-new-messages" onClick={() => { setNewAvailable(false); nearBottom.current = true; void load(); }}>New Messages</button>}
-        {draft.replyToId && <div className="dock-reply-banner">Replying To Message <button type="button" aria-label="Cancel Reply" onClick={() => { continuity.edit(id, 'draft', { text: draft.text, replyToId: null }); void continuity.write(id, 'draft'); }}><X size={14} /></button></div>}
+        {draft.replyToId && <div className="dock-reply-banner"><span>Replying To Message</span>{' '}<button type="button" aria-label="Cancel Reply" onClick={() => { continuity.edit(id, 'draft', { text: draft.text, replyToId: null }); void continuity.write(id, 'draft'); }}><X size={14} /></button></div>}
         {emojis && <div className="dock-emojis">{['\u{1f600}','\u{1f602}','\u{2764}\u{fe0f}','\u{1f44d}','\u{1f389}','\u{1f60e}'].map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onClick={() => { editDraft((draft.text + emoji).slice(0, 2000)); setEmojis(false); composer.current?.focus(); }}>{emoji}</button>)}</div>}
         {uploading && <div className="dock-upload-progress" role="status"><span>{uploadProgress != null ? `Uploading ${uploadProgress}%` : 'Uploading...'}</span><div className="dock-upload-bar"><div style={{ width: `${Math.max(5, uploadProgress ?? 15)}%` }} /></div><button type="button" aria-label="Cancel Upload" onClick={() => { try { uploadAbort.current?.abort(); } catch { /* ignore */ } }}>Cancel</button></div>}
         {pendingMedia && !uploading && <div className="dock-media-preview" data-attachment-preview>{pendingMedia.kind === 'video' ? <video src={pendingMedia.previewUrl} muted playsInline preload="metadata" /> : <img src={pendingMedia.previewUrl} alt="Attachment Preview" />}<span><strong>{pendingMedia.kind === 'video' ? 'Video Ready' : 'Photo Ready'}</strong><small>{pendingMedia.name}</small></span><button type="button" aria-label="Remove Attachment" onClick={clearPendingMedia}><X size={14} /></button></div>}

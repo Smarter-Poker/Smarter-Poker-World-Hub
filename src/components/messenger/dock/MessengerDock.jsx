@@ -347,19 +347,19 @@ export default function MessengerDock({ services }) {
         </aside>}
         {(chats.length > 0 || inbox) &&
         <div className={`messenger-dock ${layout.mobile ? 'dock-mobile' : ''}`} aria-label="Messenger Chat Dock" onKeyDown={event => { if (event.key === 'Escape' && inbox) { event.stopPropagation(); setInbox(false); } }} style={{ width: layout.width, height: layout.height, bottom }}>
-            {inbox ? <section className="dock-inbox" aria-label="Chats">
+            {inbox ? <section key="dock-inbox" className="dock-inbox" aria-label="Chats">
                 <header><strong>Chats</strong><button type="button" aria-label="Chat Settings" onClick={() => setSettings(value => !value)}><Settings size={20} /></button><button type="button" aria-label="Close Chat List" onClick={() => setInbox(false)}><X size={20} /></button></header>
                 {settings && <button type="button" className="dock-setting" onClick={togglePopups} aria-pressed={popups}><span>Pop-Up New Messages</span>{popups && <Check size={18} />}</button>}
                 <div className="dock-inbox-scroll">
-                    {loading && !conversations.length && <p role="status">Loading Messages...</p>}
-                    {(error || inboxError) && <div role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
-                    {!loading && !error && !inboxError && !conversations.length && <p>No Conversations Yet</p>}
+                    {loading && !conversations.length && <p key="dock-inbox-loading" role="status"><span>Loading Messages...</span></p>}
+                    {(error || inboxError) && <div key="dock-inbox-error" role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
+                    {!loading && !error && !inboxError && !conversations.length && <p key="dock-inbox-empty"><span>No Conversations Yet</span></p>}
                     {conversations.map(conversation => <button type="button" className="dock-conversation" key={conversation.id} onClick={() => resolve(conversation.id)}>
                         <Portrait conversation={conversation} /><span><strong>{dockName(conversation)}</strong><small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small></span>
                         {conversation.unreadCount > 0 && <b className="dock-count">{conversation.unreadCount}</b>}
                     </button>)}
                 </div>
-                <button type="button" className="dock-open-full" onClick={() => openMessenger()}>Open Messenger <ExternalLink size={16} /></button>
+                <button type="button" className="dock-open-full" onClick={() => openMessenger()}><span>Open Messenger</span>{' '}<ExternalLink size={16} /></button>
             </section> : layout.expanded.map(chat => <section className="dock-window" key={chat.id} aria-label={`Chat With ${dockName(chat.conversation)}`}>
                 <MessengerChat key={`${actorId}:${chat.id}`} actorId={actorId} identity={identity} conversation={chat.conversation} services={services} continuityOwner={continuityOwner.current}
                     onMinimize={() => windowAction('minimize', chat.id)} onClose={() => windowAction('close', chat.id)} onRead={() => { dispatch({ type: 'read', id: chat.id }); requestRefresh(); }} />

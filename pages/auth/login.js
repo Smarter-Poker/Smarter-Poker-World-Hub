@@ -612,7 +612,7 @@ export default function LoginPage() {
       <BridgeAuthShell title="Welcome Back">
         <AuthEntryChoices current="login" query={router.query} />
         {existingUser ? (
-          <div className="bridge-field" aria-label="Signed In Account">
+          <div key="existing-user" className="bridge-field" aria-label="Signed In Account">
             <p className="bridge-foot">Signed In As <strong>{existingUser}</strong></p>
             <button
               type="button"
