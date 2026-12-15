@@ -26,6 +26,7 @@ import {
   buildGroundedMatrixAnswer,
   computeLeakIndexFromAnswers,
   computeEloUpdate,
+  evaluateActiveTableRtaGate,
   validateFollowUpHandContext,
   validateJarvisExplanationText,
 } from '../src/lib/training/wave8Logic.mjs';
@@ -439,8 +440,19 @@ test('6. Jarvis T08.01-T08.11 regression library: uncertainty, immutable context
     assert.deepEqual(out.immutableContext.board, ['As', 'Kd', '7c']);
   }
 
-  // ask-matrix route enforces context lock with 409 JARVIS_CONTEXT_MISMATCH
+  // ask-matrix route enforces context lock with 409 JARVIS_CONTEXT_MISMATCH and active-table RTA lock (423)
   const askMatrixSrc = readText('pages/api/training/ask-matrix.js');
   assert.match(askMatrixSrc, /validateFollowUpHandContext/);
   assert.match(askMatrixSrc, /JARVIS_CONTEXT_MISMATCH/);
+  assert.match(askMatrixSrc, /evaluateActiveTableRtaGate/);
+  assert.match(askMatrixSrc, /RTA_ACTIVE_TABLE_BLOCKED/);
+
+  // Active-table RTA guardrail blocks only live seated players (ignores left / sitting-out / eliminated seats)
+  assert.equal(evaluateActiveTableRtaGate([]).blocked, false);
+  assert.equal(evaluateActiveTableRtaGate([{ id: 's1', table_id: 't1', left_at: '2026-12-15T00:00:00Z', is_sitting_out: false, status: 'left' }]).blocked, false);
+  assert.equal(evaluateActiveTableRtaGate([{ id: 's2', table_id: 't1', left_at: null, is_sitting_out: true, status: 'active' }]).blocked, false);
+  const blocked = evaluateActiveTableRtaGate([{ id: 's3', table_id: 't9', left_at: null, is_sitting_out: false, status: 'active' }]);
+  assert.equal(blocked.blocked, true);
+  assert.equal(blocked.reason, 'ACTIVE_LIVE_TABLE_SEAT');
+  assert.equal(blocked.activeTableCount, 1);
 });

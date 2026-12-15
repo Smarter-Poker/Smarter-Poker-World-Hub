@@ -8,6 +8,7 @@
  * from `buildPioV31WhyAnalysis` — zero ungrounded or invented numbers.
  */
 
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
@@ -16,6 +17,7 @@ import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31WhyAnalysis } from '../../../src/lib/training/pioV31WhyEngine.mjs';
 import {
   buildGroundedMatrixAnswer,
+  evaluateActiveTableRtaGate,
   validateFollowUpHandContext,
 } from '../../../src/lib/training/wave8Logic.mjs';
 
@@ -86,6 +88,37 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabase();
+
+    // Active-Table RTA Protection Guardrail: if the caller is authenticated and
+    // actively seated at a live Club Arena table, pause custom solver lookups.
+    if (req.headers?.authorization) {
+      try {
+        const { user } = await getServerUserWithFallback(req, supabase);
+        if (user?.id) {
+          const { data: seatRows, error: seatError } = await supabase
+            .from('table_seats')
+            .select('id, table_id, left_at, is_sitting_out, status')
+            .eq('user_id', user.id)
+            .is('left_at', null)
+            .limit(5);
+          if (!seatError && Array.isArray(seatRows) && seatRows.length > 0) {
+            const rtaGate = evaluateActiveTableRtaGate(seatRows);
+            if (rtaGate.blocked) {
+              return res.status(423).json({
+                success: false,
+                code: 'RTA_ACTIVE_TABLE_BLOCKED',
+                error: rtaGate.disclosure,
+                rtaGate,
+              });
+            }
+          }
+        }
+      } catch (_rtaCheckErr) {
+        // Fail-open on transient seat-lookup failure so normal study stays available
+        void _rtaCheckErr;
+      }
+    }
+
     let query = supabase
       .from('solved_spots_gold')
       .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status, audited_at')

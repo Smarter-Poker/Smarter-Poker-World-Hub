@@ -25,6 +25,7 @@ import {
   buildTrainingAdminCoverageSummary,
   formatTrainingAdminCoverageCsv,
   searchTrainingReviewInventory,
+  summarizeQuestionConfusionFlags,
 } from '../../../src/lib/training/adminReviewInventory.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -234,6 +235,30 @@ export default async function handler(req, res) {
         totalReportsCount: !reportsRes?.error && Number.isFinite(reportsRes?.count) ? reportsRes.count : null,
         openReportsCount: !openReportsRes?.error && Number.isFinite(openReportsRes?.count) ? openReportsRes.count : null,
         reviewRecords: ledgerMatches,
+      });
+    }
+
+    if (view === 'confusion') {
+      const gameFilter = sanitizeParam(req.query?.gameId, 100);
+      const minAttempts = Number.parseInt(req.query?.minAttempts, 10) || 5;
+      const limit = Number.parseInt(req.query?.limit, 10) || 50;
+      let query = supabase
+        .from('training_answers')
+        .select('game_id, question_id, answer_id, is_correct, answered_at')
+        .order('answered_at', { ascending: false })
+        .limit(1000);
+      if (gameFilter) query = query.eq('game_id', gameFilter);
+
+      const { data, error } = await query;
+      if (error) {
+        return res.status(503).json({ success: false, error: 'Confusion telemetry is temporarily unavailable' });
+      }
+      const confusion = summarizeQuestionConfusionFlags(data || [], { minAttempts, limit });
+      return res.status(200).json({
+        success: true,
+        view: 'confusion',
+        gameId: gameFilter || null,
+        ...confusion,
       });
     }
 

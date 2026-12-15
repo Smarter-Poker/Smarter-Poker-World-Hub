@@ -26,7 +26,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { runTrainingPersistenceQuery } from '../../../src/lib/training/trainingPersistence.mjs';
-import { assessSampleConfidence, summarizeSm2DueLeaks } from '../../../src/lib/training/sm2LeakQueue.mjs';
+import { assessSampleConfidence, buildWeeklyLeakDigest, summarizeSm2DueLeaks } from '../../../src/lib/training/sm2LeakQueue.mjs';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -362,14 +362,21 @@ export default async function handler(req, res) {
 
             const sessions = sessResult.data || [];
             const answers = ansResult.data || [];
-            const spacedRepDue = countSm2DueSpots(answers, bridgeResult.data || [], rawGameId);
+            const sm2DueSummary = summarizeSm2DueLeaks(answers, bridgeResult.data || [], { gameIdFilter: rawGameId });
+            const spacedRepDue = sm2DueSummary.totalDue;
 
             const recommendations = buildRecommendations(sessions, answers, spacedRepDue);
+            const weeklyDigest = buildWeeklyLeakDigest({
+                answers,
+                bridgedLeakRows: bridgeResult.data || [],
+                sm2DueSummary,
+            });
 
             return res.status(200).json({
                 success: true,
                 recommendation: recommendations[0] || null,
                 alternatives: recommendations.slice(1),
+                weeklyDigest,
                 analytics: {
                     totalSessions: sessions.length,
                     totalHands: answers.length,

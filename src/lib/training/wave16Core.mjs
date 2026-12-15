@@ -1039,3 +1039,56 @@ export function buildForensicSpotReportBundle({
     actionTimeline: sanitizeForensicValue(Array.isArray(actionTimeline) ? actionTimeline.slice(0, 40) : [], 0),
   };
 }
+
+// -----------------------------------------------------------------------------
+// 9. Honest 5-Hand Starter Diagnostic Scorer (Zero Fabricated Readiness Scores)
+// -----------------------------------------------------------------------------
+
+const STARTER_CATEGORY_GAME_MAP = Object.freeze({
+  preflop: 'cash-001',
+  flop: 'cash-002',
+  turn_river: 'cash-012',
+  pot_odds: 'adv-006',
+  mental_game: 'psy-001',
+});
+
+export function scoreStarterDiagnostic(gradedAnswers = []) {
+  const valid = (Array.isArray(gradedAnswers) ? gradedAnswers : [])
+    .filter((entry) => entry && typeof entry === 'object' && typeof entry.isCorrect === 'boolean')
+    .slice(0, 5);
+
+  const completedCount = valid.length;
+  const correctCount = valid.filter((e) => e.isCorrect).length;
+  const accuracyPct = completedCount > 0 ? Math.round((correctCount / completedCount) * 100) : null;
+
+  let recommendedDifficulty = 'simple';
+  if (completedCount >= 5 && accuracyPct >= 80) {
+    recommendedDifficulty = 'exact';
+  } else if (completedCount > 0 && accuracyPct >= 50) {
+    recommendedDifficulty = 'grouped';
+  }
+
+  const missedCategories = [];
+  for (const entry of valid) {
+    const cat = String(entry.category || '').trim().toLowerCase();
+    if (!entry.isCorrect && Object.prototype.hasOwnProperty.call(STARTER_CATEGORY_GAME_MAP, cat)) {
+      const gameId = STARTER_CATEGORY_GAME_MAP[cat];
+      if (!missedCategories.includes(gameId)) missedCategories.push(gameId);
+    }
+  }
+  for (const fallbackId of ['cash-002', 'adv-006', 'psy-001']) {
+    if (missedCategories.length >= 3) break;
+    if (!missedCategories.includes(fallbackId)) missedCategories.push(fallbackId);
+  }
+
+  return {
+    completedCount,
+    correctCount,
+    accuracyPct,
+    recommendedDifficulty,
+    recommendedGames: missedCategories.slice(0, 3),
+    caveat: completedCount < 5
+      ? `Preliminary placement based on ${completedCount} of 5 starter hands. Complete all 5 hands for full starter routing.`
+      : 'Initial difficulty and game routing derived strictly from your 5 graded starter decisions.',
+  };
+}

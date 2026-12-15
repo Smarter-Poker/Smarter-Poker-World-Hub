@@ -254,6 +254,93 @@ export function buildReportResolutionRecord({ action, note = '', adminUserId = '
   };
 }
 
+/**
+ * Automated confusion/high-miss detection over bounded `training_answers` rows.
+ * Flags questions where players miss at or above `missRateThreshold` across at
+ * least `minAttempts` decisions so QC can inspect wording or UI friction early.
+ */
+export function summarizeQuestionConfusionFlags(
+  answerRows = [],
+  { minAttempts = 5, missRateThreshold = 0.65, limit = 50 } = {},
+) {
+  const safeMinAttempts = Math.max(2, Number.parseInt(minAttempts, 10) || 5);
+  const safeThreshold = Number.isFinite(Number(missRateThreshold))
+    ? Math.max(0.2, Math.min(1, Number(missRateThreshold)))
+    : 0.65;
+  const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 50));
+
+  const buckets = new Map();
+  for (const row of Array.isArray(answerRows) ? answerRows : []) {
+    const gameId = String(row?.game_id || '').trim();
+    const questionId = String(row?.question_id || '').trim();
+    if (!gameId || !questionId) continue;
+    const key = `${gameId}::${questionId}`;
+    let entry = buckets.get(key);
+    if (!entry) {
+      entry = {
+        gameId,
+        questionId,
+        attempts: 0,
+        misses: 0,
+        wrongAnswers: new Map(),
+        lastAnsweredAt: null,
+      };
+      buckets.set(key, entry);
+    }
+    entry.attempts += 1;
+    if (row.is_correct === false) {
+      entry.misses += 1;
+      const ans = String(row.answer_id || 'unknown');
+      entry.wrongAnswers.set(ans, (entry.wrongAnswers.get(ans) || 0) + 1);
+    }
+    const ts = row.answered_at || null;
+    if (ts && (!entry.lastAnsweredAt || ts > entry.lastAnsweredAt)) {
+      entry.lastAnsweredAt = ts;
+    }
+  }
+
+  const flagged = [];
+  for (const entry of buckets.values()) {
+    if (entry.attempts < safeMinAttempts) continue;
+    const missRate = entry.misses / entry.attempts;
+    if (missRate < safeThreshold) continue;
+
+    let topWrongAnswerId = null;
+    let topWrongCount = 0;
+    for (const [ansId, cnt] of entry.wrongAnswers.entries()) {
+      if (cnt > topWrongCount || (cnt === topWrongCount && ansId < String(topWrongAnswerId || ''))) {
+        topWrongAnswerId = ansId;
+        topWrongCount = cnt;
+      }
+    }
+
+    flagged.push({
+      gameId: entry.gameId,
+      questionId: entry.questionId,
+      attempts: entry.attempts,
+      misses: entry.misses,
+      missRatePct: Math.round(missRate * 1000) / 10,
+      topWrongAnswerId,
+      topWrongSharePct: entry.misses > 0 ? Math.round((topWrongCount / entry.misses) * 1000) / 10 : 0,
+      lastAnsweredAt: entry.lastAnsweredAt,
+    });
+  }
+
+  flagged.sort((a, b) => (
+    (b.missRatePct - a.missRatePct)
+    || (b.attempts - a.attempts)
+    || a.questionId.localeCompare(b.questionId)
+  ));
+
+  return {
+    sampledAnswers: Array.isArray(answerRows) ? answerRows.length : 0,
+    minAttempts: safeMinAttempts,
+    missRateThresholdPct: Math.round(safeThreshold * 100),
+    flaggedCount: flagged.length,
+    items: flagged.slice(0, safeLimit),
+  };
+}
+
 function escapeCsvCell(value) {
   const raw = value === null || value === undefined ? '' : String(value);
   // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
