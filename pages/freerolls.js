@@ -404,9 +404,9 @@ function formatLiveStatusBadge(status) {
 function formatBadgeStyle(tier) {
   if (tier === 'gold') {
     return {
-      color: '#F59E0B',
-      bg: 'rgba(245, 158, 11, 0.14)',
-      border: 'rgba(245, 158, 11, 0.45)',
+      color: '#4E9CFF',
+      bg: 'rgba(78, 156, 255, 0.14)',
+      border: 'rgba(78, 156, 255, 0.45)',
     };
   }
   if (tier === 'green') {
@@ -748,10 +748,10 @@ function MyCrossClubFreerollsSection() {
                     {Number(card.streak_weeks) > 0 && (
                       <span style={{
                         padding: '4px 9px',
-                        backgroundColor: 'rgba(245, 158, 11, 0.14)',
-                        border: '1px solid rgba(245, 158, 11, 0.4)',
+                        backgroundColor: 'rgba(78, 156, 255, 0.14)',
+                        border: '1px solid rgba(78, 156, 255, 0.4)',
                         borderRadius: 0,
-                        color: '#F59E0B',
+                        color: '#4E9CFF',
                         fontSize: '11px',
                         fontWeight: 700,
                       }}>
@@ -1449,8 +1449,8 @@ function LiveCardroomFreerollsSection() {
             borderRadius: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#F59E0B', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
-            <Trophy size={15} color="#F59E0B" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#4E9CFF', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
+            <Trophy size={15} color="#4E9CFF" />
             <span>CLUB COMMANDER HALL OF CHAMPIONS</span>
           </div>
           <h3 style={{ fontSize: '21px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 14px' }}>
@@ -1517,9 +1517,9 @@ function LiveCardroomFreerollsSection() {
                       gap: '5px',
                       padding: '8px 12px',
                       borderRadius: 0,
-                      backgroundColor: 'rgba(245, 158, 11, 0.14)',
-                      border: '1px solid rgba(245, 158, 11, 0.4)',
-                      color: '#F59E0B',
+                      backgroundColor: 'rgba(78, 156, 255, 0.14)',
+                      border: '1px solid rgba(78, 156, 255, 0.4)',
+                      color: '#4E9CFF',
                       textDecoration: 'none',
                       fontSize: '12px',
                       fontWeight: 700,
