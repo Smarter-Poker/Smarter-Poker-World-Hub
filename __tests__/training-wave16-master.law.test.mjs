@@ -380,6 +380,40 @@ test('Law 2: Wave 16 Core Engine & Math Laws + curriculumLite parity', async () 
   const mathOnly = filterAndSortTrainingGames(TRAINING_LIBRARY, { truthClassification: 'MATHEMATICALLY_EXACT' });
   assert.equal(mathOnly.length, 82);
 
+  // 2g-3. Daily study goal contract & PII-free coach share CSV export
+  const goalLight = core.evaluateDailyStudyGoal({ handsToday: 6, goalTier: 'light', currentStreak: 4, streakFreezeAvailable: false });
+  assert.equal(goalLight.targetHands, 10);
+  assert.equal(goalLight.remainingHands, 4);
+  assert.equal(goalLight.progressPct, 60);
+  assert.equal(goalLight.goalMet, false);
+  const goalGrinder = core.evaluateDailyStudyGoal({ handsToday: 55, goalTier: 'grinder', currentStreak: 9, streakFreezeAvailable: true });
+  assert.equal(goalGrinder.targetHands, 50);
+  assert.equal(goalGrinder.remainingHands, 0);
+  assert.equal(goalGrinder.progressPct, 100);
+  assert.equal(goalGrinder.goalMet, true);
+
+  const coachCsv = core.buildCoachShareReportCsv({
+    windowDays: 7,
+    decisionsInWindow: 14,
+    accuracyPct: 71,
+    sm2DueTotal: 3,
+    calibration: { sampleCount: 5, avgBrierScore: 0.14, overconfidentMissCount: 1, wellCalibratedCount: 4 },
+    topLeaks: [{ gameId: '=cash-002', position: 'BTN', street: 'flop', missCount: 3, avgEvLossBb: 0.45 }],
+  });
+  assert.match(coachCsv, /^section,metric,value,detail\n/);
+  assert.match(coachCsv, /'=cash-002 \(BTN flop\)/, 'Coach CSV export must neutralize spreadsheet formula prefixes');
+  assert.match(coachCsv, /Avg Measured EV Loss: 0\.45 BB/);
+
+  // UI wiring verification for Content Basis filter, Weekly Digest, and Admin Confusion Flags
+  const filterSheetSrc = readText('src/components/training/lobby/TrainingFiltersSheet.jsx');
+  assert.match(filterSheetSrc, /truthClassification/);
+  assert.match(filterSheetSrc, /Content Basis/);
+  const dashSrc = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashSrc, /data-training-weekly-digest="true"/);
+  assert.match(dashSrc, /data-training-admin-confusion="true"/);
+  assert.match(dashSrc, /buildCoachShareReportCsv/);
+  assert.match(dashSrc, /evaluateDailyStudyGoal/);
+
   // 2h. buildForensicSpotReportBundle (PII/token sanitization)
   const bundle = core.buildForensicSpotReportBundle({
     question: makeValidFlopQuestion(),

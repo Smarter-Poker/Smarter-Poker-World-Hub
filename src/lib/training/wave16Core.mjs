@@ -1092,3 +1092,92 @@ export function scoreStarterDiagnostic(gradedAnswers = []) {
       : 'Initial difficulty and game routing derived strictly from your 5 graded starter decisions.',
   };
 }
+
+// -----------------------------------------------------------------------------
+// 10. Daily Study Goal Contract & PII-Free Coach Share CSV Report
+// -----------------------------------------------------------------------------
+
+const STUDY_GOAL_TIERS = Object.freeze({
+  light: Object.freeze({ id: 'light', label: 'Light (10 Hands)', targetHands: 10 }),
+  standard: Object.freeze({ id: 'standard', label: 'Standard (25 Hands)', targetHands: 25 }),
+  grinder: Object.freeze({ id: 'grinder', label: 'Grinder (50 Hands)', targetHands: 50 }),
+});
+
+export function evaluateDailyStudyGoal({
+  handsToday = 0,
+  goalTier = 'standard',
+  currentStreak = 0,
+  streakFreezeAvailable = false,
+} = {}) {
+  const key = String(goalTier || 'standard').trim().toLowerCase();
+  const tier = Object.prototype.hasOwnProperty.call(STUDY_GOAL_TIERS, key)
+    ? STUDY_GOAL_TIERS[key]
+    : STUDY_GOAL_TIERS.standard;
+  const completed = Math.max(0, Math.round(clampFinite(handsToday, 0, 10000, 0)));
+  const remainingHands = Math.max(0, tier.targetHands - completed);
+  const progressPct = Math.min(100, Math.round((completed / tier.targetHands) * 100));
+  const goalMet = completed >= tier.targetHands;
+  const safeStreak = Math.max(0, Math.round(clampFinite(currentStreak, 0, 3650, 0)));
+
+  return {
+    tierId: tier.id,
+    tierLabel: tier.label,
+    targetHands: tier.targetHands,
+    handsToday: completed,
+    remainingHands,
+    progressPct,
+    goalMet,
+    currentStreak: safeStreak,
+    streakFreezeAvailable: Boolean(streakFreezeAvailable),
+  };
+}
+
+function escapeCoachCsvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+export function buildCoachShareReportCsv(weeklyDigest) {
+  const digest = weeklyDigest && typeof weeklyDigest === 'object' ? weeklyDigest : {};
+  const lines = [
+    'section,metric,value,detail',
+    [
+      'summary',
+      'window_days',
+      digest.windowDays ?? 7,
+      digest.sampleConfidence?.caveat || 'Verified Weekly Study Window',
+    ].map(escapeCoachCsvCell).join(','),
+    [
+      'summary',
+      'decisions_in_window',
+      digest.decisionsInWindow ?? 0,
+      digest.accuracyPct !== null && digest.accuracyPct !== undefined ? `${digest.accuracyPct}% Accuracy` : 'No Decisions Yet',
+    ].map(escapeCoachCsvCell).join(','),
+    [
+      'summary',
+      'sm2_due_total',
+      digest.sm2DueTotal ?? 0,
+      'Due Spaced-Repetition Reviews',
+    ].map(escapeCoachCsvCell).join(','),
+    [
+      'calibration',
+      'avg_brier_score',
+      digest.calibration?.avgBrierScore ?? '',
+      `Samples: ${digest.calibration?.sampleCount ?? 0} | Overconfident Misses: ${digest.calibration?.overconfidentMissCount ?? 0} | Well Calibrated: ${digest.calibration?.wellCalibratedCount ?? 0}`,
+    ].map(escapeCoachCsvCell).join(','),
+  ];
+
+  for (const leak of Array.isArray(digest.topLeaks) ? digest.topLeaks : []) {
+    lines.push([
+      'top_leak',
+      `${leak.gameId || 'unknown'} (${leak.position || 'ANY'} ${leak.street || 'general'})`,
+      `${leak.missCount ?? 0} Misses`,
+      leak.avgEvLossBb !== null && leak.avgEvLossBb !== undefined
+        ? `Avg Measured EV Loss: ${leak.avgEvLossBb} BB`
+        : 'EV Not Measured',
+    ].map(escapeCoachCsvCell).join(','));
+  }
+
+  return `${lines.join('\n')}\n`;
+}

@@ -3342,6 +3342,9 @@ function UniversalDynamicTable({
             return false;
         }
     });
+    const [reducedMotion, setReducedMotion] = React.useState(false);
+    const [handedness, setHandedness] = React.useState('right');
+    const [untimedMode, setUntimedMode] = React.useState(false);
 
     const handleToggleColorblind = useCallback(() => {
         prefsUserTouchedRef.current = true;
@@ -3393,6 +3396,9 @@ function UniversalDynamicTable({
                     setAudioCoaching(prefs.audioCoaching);
                     try { localStorage.setItem(audioCoachingStorageKey, String(prefs.audioCoaching)); } catch {}
                 }
+                if (typeof prefs.reducedMotion === 'boolean') setReducedMotion(prefs.reducedMotion);
+                if (prefs.handedness === 'left' || prefs.handedness === 'right') setHandedness(prefs.handedness);
+                if (typeof prefs.untimedMode === 'boolean') setUntimedMode(prefs.untimedMode);
                 const nextScale = Number(prefs.textScale) >= 1.1 ? 'large' : 'normal';
                 setTextScale(nextScale);
                 try { localStorage.setItem(textScaleStorageKey, nextScale); } catch {}
@@ -3416,6 +3422,9 @@ function UniversalDynamicTable({
                 feltTheme,
                 textScale: textScale === 'large' ? 1.15 : 1,
                 audioCoaching: Boolean(audioCoaching),
+                reducedMotion: Boolean(reducedMotion),
+                handedness,
+                untimedMode: Boolean(untimedMode),
             };
             authedFetch('/api/training/preferences', {
                 method: 'PUT',
@@ -3431,7 +3440,7 @@ function UniversalDynamicTable({
                 prefsSyncTimerRef.current = null;
             }
         };
-    }, [colorblindMatrix, fourColorDeck, feltTheme, textScale, audioCoaching]);
+    }, [colorblindMatrix, fourColorDeck, feltTheme, textScale, audioCoaching, reducedMotion, handedness, untimedMode]);
     const toggleDisplayMode = useCallback(() => {
         setDisplayMode(prev => {
             const next = prev === 'bb' ? 'chips' : 'bb';
