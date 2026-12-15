@@ -53,6 +53,7 @@ import {
   resolveDailyTournamentAnchor,
 } from '../../../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import { PNM_DEFAULT_TIME_ZONE, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 
 let _supabase = null;
 const dtRouteCache = new Map();
@@ -925,6 +926,72 @@ async function handler(req, res) {
           //  END PHASE 20
           // ═══════════════════════════════════════════════════════════
 
+          // ═══════════════════════════════════════════════════════════
+          //  CLUB COMMANDER SCHEDULED TOURNAMENTS UNION
+          //  Authoritative operator-created schedules from `commander_tournaments`
+          //  surface live on Poker Near Me without waiting on scraper cycles and
+          //  take precedence over stale scraped rows for the same slot.
+          // ═══════════════════════════════════════════════════════════
+          try {
+              const cmdStartBase = isSpecificDay && candidateDates.length > 0
+                  ? candidateDates[0]
+                  : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+              const cmdEndBase = isSpecificDay && candidateDates.length > 0
+                  ? candidateDates[candidateDates.length - 1]
+                  : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+              // Pad by 1 day on each edge to handle UTC vs venue-local timezone offsets
+              const cmdRangeStartIso = new Date(`${cmdStartBase}T00:00:00.000Z`).getTime() - 24 * 60 * 60 * 1000;
+              const cmdRangeEndIso = new Date(`${cmdEndBase}T23:59:59.999Z`).getTime() + 24 * 60 * 60 * 1000;
+              const cmdVenueIdsFilter = requestedVenueIds
+                  ? requestedVenueIds
+                  : (requestedVenueId ? [requestedVenueId] : null);
+              const cmdResult = await fetchCommanderTournamentsForPnm(getSupabase(), {
+                  rangeStartIso: new Date(cmdRangeStartIso).toISOString(),
+                  rangeEndIso: new Date(cmdRangeEndIso).toISOString(),
+                  venueIds: cmdVenueIdsFilter,
+                  state: safeStateParam || null,
+                  search: safeVenue || null,
+              });
+              if (cmdResult.degraded) {
+                  sourceWarnings.push('commander_tournaments_unavailable');
+              } else if (Array.isArray(cmdResult.rows) && cmdResult.rows.length > 0) {
+                  const candidateDateSet = new Set(candidateDates);
+                  const parsedMinBuyinCmd = minBuyin !== undefined && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+                  const parsedMaxBuyinCmd = maxBuyin !== undefined && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+                  const filteredCmdRows = cmdResult.rows.filter((ct) => {
+                      if (isSpecificDay && candidateDateSet.size > 0 && !candidateDateSet.has(ct.event_date)) {
+                          return false;
+                      }
+                      if (Number.isFinite(parsedMinBuyinCmd) && (Number(ct.buy_in) || 0) < parsedMinBuyinCmd) return false;
+                      if (Number.isFinite(parsedMaxBuyinCmd) && (Number(ct.buy_in) || 0) > parsedMaxBuyinCmd) return false;
+                      if (safeGameType && safeGameType !== 'all' && !String(ct.game_type || '').toLowerCase().includes(safeGameType.toLowerCase())) {
+                          return false;
+                      }
+                      return true;
+                  });
+                  if (filteredCmdRows.length > 0) {
+                      const cmdSlotKeys = new Set(
+                          filteredCmdRows.map((ct) => `${ct.venue_id}|${ct.event_date}|${String(ct.start_time || '').toLowerCase().trim()}`)
+                      );
+                      // Authoritative Commander schedule supersedes scraped duplicate for the same venue+date+start_time
+                      tournaments = tournaments.filter((t) => {
+                          if (t.is_commander_tournament) return true;
+                          const slotKey = `${t.venue_id}|${t.event_date || ''}|${String(t.start_time || '').toLowerCase().trim()}`;
+                          return !cmdSlotKeys.has(slotKey);
+                      });
+                      for (const ct of filteredCmdRows) {
+                          tournaments.push({
+                              ...ct,
+                              source_url: ct.source_url ?? null,
+                          });
+                      }
+                  }
+              }
+          } catch (cmdErr) {
+              sourceWarnings.push('commander_tournaments_unavailable');
+              console.warn('[daily-tournaments] Commander tournaments UNION failed (non-fatal):', cmdErr?.message || cmdErr);
+          }
+
           // Filter by state if provided (Ensures Charity/Tours are caught)
           if (safeStateParam) {
               tournaments = tournaments.filter(t =>
@@ -932,11 +999,19 @@ async function handler(req, res) {
               );
           }
 
-          // Filter by venue type (Ensures Charity/Tours are cleanly routed)
+          // Filter by venue type (normalizes card_room <-> poker_club and home_game <-> Home Game)
           if (type) {
-              tournaments = tournaments.filter(t =>
-                  t.venueType?.toLowerCase().includes(type.toLowerCase())
-              );
+              const normType = String(type).toLowerCase().trim();
+              tournaments = tournaments.filter(t => {
+                  const vt = String(t.venueType || '').toLowerCase().trim();
+                  if (normType === 'card_room' || normType === 'poker_club' || normType === 'club') {
+                      return vt.includes('card_room') || vt.includes('card room') || vt.includes('poker_club') || vt.includes('poker club');
+                  }
+                  if (normType === 'home_game' || normType === 'home_games' || normType === 'home game') {
+                      return Boolean(t.is_home_game) || vt.includes('home_game') || vt.includes('home game');
+                  }
+                  return vt.includes(normType);
+              });
           }
 
           // Filter by minGuaranteed post-UNION so $0-guaranteed home games are excluded

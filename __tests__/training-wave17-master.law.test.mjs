@@ -480,6 +480,18 @@ test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Color
       if (parsed.pathname.startsWith('/api/training/')) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
       }
+      if (parsed.pathname === '/hub/training/glossary') {
+        return new Response(
+          '<html><body>Proof Of Math<div data-training-board-texture-explorer="true"></div></body></html>',
+          { status: 200, headers: { 'Content-Type': 'text/html' } },
+        );
+      }
+      if (parsed.pathname === '/hub/training/drills/cash-002') {
+        return new Response(
+          '<html><body><span data-drill-truth-code="SOLVER_VERIFIED"></span><a data-training-methodology-link="true">Proof Of Math</a></body></html>',
+          { status: 200, headers: { 'Content-Type': 'text/html' } },
+        );
+      }
       return new Response(
         '<html><head><script type="application/ld+json">{"@type":"WebPage"}</script></head></html>',
         { status: 200, headers: { 'Content-Type': 'text/html' } },
@@ -490,7 +502,7 @@ test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Color
       fetchImpl: mockFetch,
     });
     assert.equal(receipt.ok, true, `Canary must pass all checks: ${JSON.stringify(receipt.checks.filter((c) => !c.ok))}`);
-    assert.equal(receipt.checks.length, 15, 'Canary must execute exactly 15 checks including replay-hand-drill');
+    assert.equal(receipt.checks.length, 18, 'Canary must execute all 18 checks including Wave T Proof Of Math & admin health fail-closed');
   }
 
   // e2e/* is excluded from Vercel upload by .vercelignore; enforce in full repo / CI checkouts.

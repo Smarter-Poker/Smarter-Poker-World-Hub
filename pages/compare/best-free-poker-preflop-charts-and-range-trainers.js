@@ -14,6 +14,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-poker-preflop-charts-and-range-trainers';
@@ -141,6 +142,12 @@ export default function BestFreePreflopChartsAndRangeTrainersPage() {
             Compare The Top Free And Paid Preflop Chart Viewers, Custom 13x13 Range Builders, And Position Drill Platforms For 6-Max Cash Games And Multi-Table Tournaments.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Free Preflop Charts And Range Trainers"
+          redirectPath="/compare/best-free-poker-preflop-charts-and-range-trainers"
+        />
 
         <CompareMiniTryout mode="preflop" />
 

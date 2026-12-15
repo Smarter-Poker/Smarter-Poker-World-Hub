@@ -15,6 +15,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 
 const PAGE_PATH = '/compare/best-free-online-poker-clubs-with-friends';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -151,6 +152,12 @@ export default function BestFreeOnlinePokerClubsWithFriendsPage() {
             Free To Play For Adults 18+. Zero Real-Money Gambling. Smarter.Poker Private Clubs Use Play Credits With No Cash Value.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Free Online Poker Clubs With Friends"
+          redirectPath="/compare/best-free-online-poker-clubs-with-friends"
+        />
 
         <section aria-labelledby="clubs-list" style={{ marginBottom: 28 }}>
           <h2 id="clubs-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top Free Online Poker Club Platforms Compared</h2>

@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-pko-bounty-calculators';
@@ -133,6 +134,12 @@ export default function BestFreePkoBountyCalculatorsPage() {
             Progressive Knockout And Mystery Bounty Tournaments Require Exact Bounty-Adjusted ICM And Bubble Factor Math. Compare The Top Free And Paid PKO Calculators Below.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Free PKO Bounty Calculators"
+          redirectPath="/compare/best-free-pko-bounty-calculators"
+        />
 
         <CompareMiniTryout mode="pko" />
 

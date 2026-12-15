@@ -48,6 +48,7 @@ import {
   isoDateToLocalDate,
   venueTodayIso,
 } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 
 // Hoisted out of getVenueInfo's inner loop — this used to run twice per
 // candidate comparison on the hot path.
@@ -421,7 +422,7 @@ async function handler(req, res) {
     // indistinguishable from "no tournaments anywhere": the loops destructured
     // only `{ data }`, so an error produced `undefined`, the loop broke, and the
     // response still said success:true / total:0.
-    const sourceDegraded = { venues: false, daily: false, series: false, tour: false, home: false };
+    const sourceDegraded = { venues: false, daily: false, series: false, tour: false, home: false, commander: false };
 
     // Fetch all independent calendar tables concurrently (venues + active event
     // sources) rather than sequentially. Five sequential paginated PostgREST scans
@@ -557,6 +558,7 @@ async function handler(req, res) {
       prefetchedTournamentSeriesResult,
       prefetchedTourResult,
       prefetchedHomeResult,
+      prefetchedCommanderResult,
     ] = await Promise.all([
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
       includeDaily
@@ -577,6 +579,14 @@ async function handler(req, res) {
       includeSeries ? runSafeFetch(() => fetchAllRows(buildTournamentSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
       includeTour ? runSafeFetch(() => fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })) : Promise.resolve(null),
       includeHome ? runSafeFetch(() => fetchAllRows(buildHomeGameQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
+      includeDaily
+        ? runSafeFetch(() => fetchCommanderTournamentsForPnm(sb, {
+            rangeStartIso: new Date(Date.parse(`${rangeStartKey}T00:00:00.000Z`) - 24 * 60 * 60 * 1000).toISOString(),
+            rangeEndIso: new Date(Date.parse(`${rangeEndKey}T23:59:59.999Z`) + 24 * 60 * 60 * 1000).toISOString(),
+            state: safeState && safeState.length === 2 ? safeState.toUpperCase() : null,
+            search: search || null,
+          }))
+        : Promise.resolve(null),
     ]);
 
     try {
@@ -748,6 +758,73 @@ async function handler(req, res) {
                   : true,
               });
             }
+          }
+        }
+
+        // Union authoritative Club Commander scheduled tournaments into dailyEvents
+        if (prefetchedCommanderResult?.__threw || prefetchedCommanderResult?.degraded) {
+          sourceDegraded.commander = true;
+        } else if (Array.isArray(prefetchedCommanderResult?.rows) && prefetchedCommanderResult.rows.length > 0) {
+          const parsedMinBuyinCmd = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+          const parsedMaxBuyinCmd = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+          const cmdSlotKeys = new Set();
+          const cmdMapped = [];
+          for (const ct of prefetchedCommanderResult.rows) {
+            if (!ct.event_date || ct.event_date < rangeStartKey || ct.event_date > rangeEndKey) continue;
+            const venueToday = venueTodayById.get(Number(ct.venue_id));
+            if (venueToday && ct.event_date < venueToday) continue;
+            if (safeCity && !String(ct.city || '').toLowerCase().includes(safeCity.toLowerCase())) continue;
+            if (Number.isFinite(parsedMinBuyinCmd) && (Number(ct.buy_in) || 0) < parsedMinBuyinCmd) continue;
+            if (Number.isFinite(parsedMaxBuyinCmd) && (Number(ct.buy_in) || 0) > parsedMaxBuyinCmd) continue;
+            if (safeGameType && safeGameType !== 'all' && !normalizeGameType(ct.game_type).toLowerCase().includes(safeGameType.toLowerCase())) continue;
+            let distanceMi = null;
+            if (lat && lng && ct.latitude != null && ct.longitude != null) {
+              const d = haversineMi(parseFloat(lat), parseFloat(lng), parseFloat(ct.latitude), parseFloat(ct.longitude));
+              if (Number.isFinite(d)) distanceMi = Math.round(d * 10) / 10;
+            }
+            cmdSlotKeys.add(`${ct.venue_id}|${ct.event_date}|${String(ct.start_time || '').toLowerCase().trim()}`);
+            cmdMapped.push({
+              source: 'daily',
+              source_event_id: ct.id,
+              daily_tournament_id: ct.id,
+              commander_tournament_id: ct.commander_tournament_id,
+              is_commander_tournament: true,
+              commander_enabled: true,
+              event_date: ct.event_date,
+              is_recurring: false,
+              recurrence_label: null,
+              event_name: ct.tournament_name,
+              venue_name: ct.venue_name,
+              venue_id: ct.venue_id,
+              city: ct.city || null,
+              state: ct.state || null,
+              buy_in: ct.buy_in > 0 ? ct.buy_in : null,
+              buy_in_display: ct.buy_in > 0 ? formatMoney(ct.buy_in) : null,
+              game_type: normalizeGameType(ct.game_type),
+              guaranteed: ct.guaranteed > 0 ? ct.guaranteed : null,
+              guaranteed_display: ct.guaranteed > 0 ? formatMoney(ct.guaranteed) : null,
+              start_time: ct.start_time || null,
+              starting_stack: ct.starting_stack || null,
+              level_duration_minutes: ct.level_duration_minutes || null,
+              blind_levels: null,
+              late_registration: ct.late_registration || null,
+              rebuy_addon: null,
+              bounty_amount: ct.bounty_amount > 0 ? ct.bounty_amount : null,
+              structure_sheet_url: null,
+              source_url: ct.source_url || null,
+              format: ct.format || null,
+              distance_mi: distanceMi,
+              latitude: ct.latitude != null ? parseFloat(ct.latitude) : null,
+              longitude: ct.longitude != null ? parseFloat(ct.longitude) : null,
+              logo_url: ct.logo_url || null,
+              is_charity: String(ct.venueType || '').toLowerCase().includes('charity'),
+              last_verified: ct.scrape_timestamp || new Date().toISOString(),
+              is_stale: false,
+            });
+          }
+          if (cmdMapped.length > 0) {
+            dailyEvents = dailyEvents.filter((ev) => !cmdSlotKeys.has(`${ev.venue_id}|${ev.event_date}|${String(ev.start_time || '').toLowerCase().trim()}`));
+            dailyEvents.push(...cmdMapped);
           }
         }
       } catch (e) {

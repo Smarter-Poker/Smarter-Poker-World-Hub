@@ -74,9 +74,13 @@ test('the list page reads the mapped row, never my_rank, and never prints Rank #
 // 3. List cards
 test('league cards read events_count and champion_name, not organizer, venue or accrued pool', () => {
   const src = strip(read(LIST));
-  assert.match(src, /league\.events_count/);
-  assert.match(src, /league\.champion_name/);
-  assert.doesNotMatch(src, /organizer_name|venue_name|accrued_prize_pool|League Organizer/);
+  const cardMatch = src.match(/function LeagueCard\([\s\S]*?\nfunction MyLeagueCard\(/);
+  assert.ok(cardMatch, 'LeagueCard component must exist');
+  const cardSrc = cardMatch[0];
+  assert.match(cardSrc, /league\.events_count/);
+  assert.match(cardSrc, /league\.champion_name/);
+  assert.doesNotMatch(cardSrc, /organizer_name|venue_name|accrued_prize_pool|League Organizer/);
+  assert.doesNotMatch(src, /organizer_name|accrued_prize_pool|League Organizer/);
 });
 
 // 4. Session refresh and no staff route

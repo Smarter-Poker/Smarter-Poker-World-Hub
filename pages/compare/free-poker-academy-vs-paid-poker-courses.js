@@ -19,6 +19,7 @@ import React from 'react';
 import Link from 'next/link';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -194,6 +195,12 @@ export default function FreePokerAcademyVsPaidCoursesPage() {
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Free Poker Academy Vs Paid Poker Courses"
+          redirectPath="/compare/free-poker-academy-vs-paid-poker-courses"
+        />
 
         <section
           aria-labelledby="side-by-side-matrix-heading"

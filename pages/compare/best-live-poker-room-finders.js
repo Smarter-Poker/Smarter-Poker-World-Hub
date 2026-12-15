@@ -14,6 +14,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const PAGE_PATH = '/compare/best-live-poker-room-finders';
@@ -120,6 +121,12 @@ export default function BestLivePokerRoomFindersPage() {
             Find Cash Games, Daily Tournaments, And 2027 Major Series Stops Faster. Compare Smarter.Poker Against Legacy Poker Room Apps Below.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Live Poker Room Finders"
+          redirectPath="/compare/best-live-poker-room-finders"
+        />
 
         <section aria-labelledby="pnm-list" style={{ marginBottom: 28 }}>
           <h2 id="pnm-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top Live Poker Directory Platforms</h2>

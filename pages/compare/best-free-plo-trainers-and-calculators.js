@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-plo-trainers-and-calculators';
@@ -147,6 +148,12 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
             Side-By-Side Comparison Of The Top Free And Paid Pot-Limit Omaha Equity Calculators, Wrap Out Analyzers, And GTO Training Platforms Across PLO4, PLO5, PLO6, And PLO8.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Free PLO Trainers And Calculators"
+          redirectPath="/compare/best-free-plo-trainers-and-calculators"
+        />
 
         <CompareMiniTryout mode="plo" />
 

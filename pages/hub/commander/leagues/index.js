@@ -31,6 +31,7 @@ import {
   formatDivisionLabel,
   buildVenueCareerLeaderboardUrl,
   normalizeCareerLeaders,
+  resolveLeagueVenueId,
   LeagueLoadError,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
@@ -56,7 +57,7 @@ async function fetchVenueCareerLeaders(url) {
 function AllTimeVenueLeadersSection({ venues, selectedVenueId, onSelectVenue, mounted }) {
   const [open, setOpen] = useState(false);
   const activeVenueId = selectedVenueId || venues[0]?.id || '';
-  const { data: careerData, error: careerError, isLoading: careerLoading } = useSWR(mounted && open && activeVenueId ? buildVenueCareerLeaderboardUrl(activeVenueId, 15) : null, fetchVenueCareerLeaders);
+  const { data: careerData, error: careerError, isLoading: careerLoading, mutate: retryCareerLeaders } = useSWR(mounted && open && activeVenueId ? buildVenueCareerLeaderboardUrl(activeVenueId, 15) : null, fetchVenueCareerLeaders);
 
   if (!activeVenueId) return null;
   const leaders = careerData?.leaders || [];
@@ -109,7 +110,18 @@ function AllTimeVenueLeadersSection({ venues, selectedVenueId, onSelectVenue, mo
           {careerLoading ? (
             <p className="text-sm text-[#9FB3C8]">Loading Venue Leaders...</p>
           ) : careerError ? (
-            <p className="text-sm text-[#9FB3C8]">Venue Leaders Could Not Load</p>
+            <div className="flex items-center justify-between gap-3" role="alert">
+              <p className="text-sm text-[#9FB3C8]">Venue Leaders Could Not Load</p>
+              <button
+                type="button"
+                data-testid="all-time-venue-leaders-retry"
+                onClick={() => retryCareerLeaders()}
+                className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                Retry
+              </button>
+            </div>
           ) : leaders.length === 0 ? (
             <p className="text-sm text-[#9FB3C8]">No Career Leaders Recorded Yet</p>
           ) : (
@@ -423,12 +435,12 @@ export default function LeaguesPage() {
     ...leagues.filter((l) => l.status !== 'active'),
   ];
   for (const l of orderedForVenues) {
-    const vid = safeText(l?.venue_id, '').trim();
+    const vid = resolveLeagueVenueId(l);
     if (!vid || seenVenueIds.has(vid)) continue;
     seenVenueIds.add(vid);
     venueOptions.push({
       id: vid,
-      name: safeText(l?.name, 'Poker Venue'),
+      name: safeText(l?.venue_name, '').trim() || `Venue #${vid}`,
     });
   }
 

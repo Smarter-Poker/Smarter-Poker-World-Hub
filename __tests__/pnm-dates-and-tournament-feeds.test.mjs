@@ -22,6 +22,7 @@ import * as pnmToday from '../src/lib/poker-near-me/pnmToday.mjs';
 import * as httpCache from '../src/lib/poker-near-me/httpCache.mjs';
 import * as serving from '../src/lib/poker-near-me/dailyTournamentServing.mjs';
 import * as seriesRouteIdentity from '../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import * as commanderTournamentBridge from '../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
@@ -181,6 +182,7 @@ function dailyDeps(db) {
     '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs': publicVenuePrivacy,
     '../../../src/lib/poker-near-me/dailyTournamentServing.mjs': serving,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   };
 }
 
@@ -364,6 +366,7 @@ test('the events calendar serves no closed room and no date already over at its 
     '../../../src/lib/home-games/geoPrivacy': { publicDistanceToGroup: () => null },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   });
   const res = fakeRes();
   await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', query: { dateRange: 'week', type: 'daily', limit: '500' }, headers: {} }, res));
@@ -412,6 +415,7 @@ test('tournament alerts only match listed rooms on dates that are not over', asy
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/poker-near-me/listedRooms.mjs': listedRooms,
     '../../../src/lib/poker-near-me/pnmToday.mjs': pnmToday,
+    '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs': commanderTournamentBridge,
   });
   const res = fakeRes();
   await withClock(SUNDAY_NIGHT, () => api.default({ method: 'GET', query: { match: 'true' }, headers: { authorization: 'Bearer t' } }, res));

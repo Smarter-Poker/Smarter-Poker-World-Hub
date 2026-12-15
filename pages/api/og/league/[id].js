@@ -10,7 +10,7 @@
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { resolveLeagueSponsor, safeText } from '../../../../src/lib/commanderLeagueDisplay';
+import { resolveLeagueSponsor, safeText, shortenPublicName } from '../../../../src/lib/commanderLeagueDisplay';
 import { isPubliclyVisibleLeague } from '../../../../src/lib/profile/leagueTrophyModel';
 import { redactPublicDisplayName, renderLeagueOgSvg } from '../../../../src/lib/og/leagueOgSvg';
 
@@ -52,6 +52,16 @@ async function renderPngOrFallbackSvg(svg, forceSvg) {
   return { contentType: 'image/svg+xml; charset=utf-8', body: svg };
 }
 
+function isPracticeLeague(league) {
+  if (!league || typeof league !== 'object') return false;
+  if (Boolean(league.is_practice)) return true;
+  let rawScoring = league.scoring_system;
+  if (typeof rawScoring === 'string' && rawScoring.trim().startsWith('{')) {
+    try { rawScoring = JSON.parse(rawScoring); } catch { rawScoring = null; }
+  }
+  return Boolean(rawScoring && typeof rawScoring === 'object' && rawScoring.practice === true);
+}
+
 async function loadLeagueFromSupabase(supabase, id) {
   if (!supabase) return null;
   const { data: league, error: leagueErr } = await supabase
@@ -61,7 +71,7 @@ async function loadLeagueFromSupabase(supabase, id) {
     .maybeSingle();
 
   if (leagueErr || !league) return null;
-  if (Boolean(league.is_practice)) return { notFound: true };
+  if (isPracticeLeague(league)) return { notFound: true };
   const status = String(league.status || '').toLowerCase().trim();
   if (!['active', 'upcoming', 'completed'].includes(status)) return { notFound: true };
 
@@ -101,11 +111,17 @@ async function loadLeagueFromSupabase(supabase, id) {
     }
   }
 
-  const standings = topRows.map((row, idx) => ({
-    rank: Number(row.rank) > 0 ? Number(row.rank) : idx + 1,
-    player_name: safeText(row.player_name, '').trim() || profileMap.get(String(row.player_id)) || 'Player',
-    points: Number(row.points) || 0,
-  }));
+  const standings = topRows.map((row, idx) => {
+    const rawName = safeText(row.player_name, '').trim();
+    const safeName = rawName
+      ? shortenPublicName(rawName)
+      : (profileMap.get(String(row.player_id)) || 'Player');
+    return {
+      rank: Number(row.rank) > 0 ? Number(row.rank) : idx + 1,
+      player_name: safeName || 'Player',
+      points: Number(row.points) || 0,
+    };
+  });
 
   return {
     league,
@@ -137,8 +153,13 @@ async function loadLeagueFromCommanderApi(id) {
 
   const league = leagueJson?.success ? leagueJson.data?.league : null;
   if (!league) return null;
+  if (isPracticeLeague(league)) return { notFound: true };
   const sd = standingsJson?.success ? (standingsJson.data || {}) : {};
-  const standings = Array.isArray(sd.standings) ? sd.standings.slice(0, 3) : [];
+  const standings = (Array.isArray(sd.standings) ? sd.standings.slice(0, 3) : []).map((row, idx) => ({
+    ...row,
+    rank: Number(row?.rank) > 0 ? Number(row.rank) : idx + 1,
+    player_name: shortenPublicName(row?.player_name) || 'Player',
+  }));
 
   return {
     league,
