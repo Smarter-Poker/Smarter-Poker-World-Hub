@@ -28,8 +28,8 @@ const ROUTES = [
   { path: '/hub/poker-tours', selectors: ['[data-testid="tour-state-filter"]', '[data-testid="tour-gtd-filter"]'] },
   { path: '/hub/tours/WSOP', selectors: ['[data-testid="festival-budget-estimator"]', 'main#main-content'] },
   { path: '/hub/poker-near-me/in/nv/las-vegas', selectors: ['main#main-content', 'a[href*="/hub/daily-tournaments"]', 'a[href*="/hub/poker-near-me/compare"]'] },
-  { path: '/hub/events-calendar', selectors: ['[data-testid="calendar-weekend-filter-btn"]', 'main#main-content'] },
   { path: '/hub/poker-near-me/claim-venue', selectors: ['main#main-content', 'input#pnm-claim-search'] },
+  { path: '/hub/events-calendar', selectors: ['[data-testid="calendar-weekend-filter-btn"]', 'main#main-content'] },
 ];
 
 async function main() {
@@ -70,8 +70,8 @@ async function main() {
 
   // Interactive E2E assertions on Desktop
   const interactions = [];
-  // 1. Events Calendar weekend filter toggle (already on /hub/events-calendar from last ROUTES item)
-  await desktopPage.waitForLoadState('load');
+  // 1. Events Calendar weekend filter toggle (always navigate explicitly so route order cannot break it)
+  await desktopPage.goto(`${origin}/hub/events-calendar`, { waitUntil: 'load', timeout: 30000 });
   const disclosureSummary = desktopPage.locator('details.ec-map-filter-disclosure:not([open]) > summary').first();
   if (await disclosureSummary.count() > 0) {
     await disclosureSummary.click();

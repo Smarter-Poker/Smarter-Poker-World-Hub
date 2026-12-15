@@ -743,7 +743,7 @@ export default async function handler(req, res) {
         mergedBaseVenues.push(v);
       }
     }
-    if (!venue && !venueIdParam) {
+    if (!venue) {
       for (const cv of commanderBridge.commanderVenues || []) {
         if (cv.venue_id != null && !seenVenueIds.has(String(cv.venue_id))) {
           seenVenueIds.add(String(cv.venue_id));

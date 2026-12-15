@@ -35,7 +35,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(postHeight) : null;
     if (ro && document.body) ro.observe(document.body);
     return () => { if (ro) ro.disconnect(); };
-  }, [initialSlug, loading, liveGames.length, tournaments.length]);
+  }, [initialSlug, loading, liveGames.length, tournaments.length, commanderPromos.length, commanderActiveTournaments.length]);
 
   useEffect(() => {
     if (!initialSlug) {
@@ -91,17 +91,33 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
         setCommanderActiveTournaments(cmdActive.slice(0, 4));
         setCommanderPromos(cmdPromos.slice(0, 4));
         const dtList = Array.isArray(dtRes?.tournaments) ? dtRes.tournaments : [];
-        const mergedTournaments = dtList.length > 0
-          ? dtList
-          : cmdUpcoming.map((ct) => ({
-              id: `cmd_up_${ct.id}`,
-              tournament_name: ct.name || 'Club Commander Tournament',
-              buy_in: Number(ct.buyin_amount || 0) + Number(ct.buyin_fee || 0),
-              guaranteed: Number(ct.guaranteed_pool || 0) || null,
-              starting_stack: Number(ct.starting_chips || 0) || null,
-              start_time: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : null,
-              is_commander_tournament: true,
-            }));
+        const safeVenueTz = (() => {
+          const tz = v?.timezone || 'America/Chicago';
+          try {
+            new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date());
+            return tz;
+          } catch {
+            return 'America/Chicago';
+          }
+        })();
+        const normSlot = (s) => String(s || '').toLowerCase().replace(/^0(\d)/, '$1').replace(/\s+/g, '');
+        const mappedCmdUpcoming = cmdUpcoming.map((ct) => ({
+          id: `cmd_up_${ct.id}`,
+          tournament_name: ct.name || 'Club Commander Tournament',
+          buy_in: ct.buyin_amount != null ? Number(ct.buyin_amount) + Number(ct.buyin_fee || 0) : null,
+          guaranteed: Number(ct.guaranteed_pool || 0) || null,
+          starting_stack: Number(ct.starting_chips || 0) || null,
+          start_time: ct.scheduled_start
+            ? new Date(ct.scheduled_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: safeVenueTz })
+            : null,
+          is_commander_tournament: true,
+        }));
+        // Commander upcoming tournaments merge alongside daily rows, winning on slot collision.
+        const cmdSlots = new Set(mappedCmdUpcoming.map((cu) => normSlot(cu.start_time)).filter(Boolean));
+        const mergedTournaments = [
+          ...mappedCmdUpcoming,
+          ...dtList.filter((dt) => !dt.is_commander_tournament && !cmdSlots.has(normSlot(dt.start_time))),
+        ];
         setTournaments(mergedTournaments.slice(0, rowLimit));
         setLoading(false);
       })
@@ -228,7 +244,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                           {extras ? <span style={{ display: 'block', fontSize: 12, opacity: 0.78 }}>{extras}</span> : null}
                         </span>
                         <span className="pnm-embed-row-meta">
-                          {t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
+                          {t.buy_in === 0 ? 'Freeroll' : t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
                           {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} Gtd` : ''}
                           {pdfUrl ? (
                             <>

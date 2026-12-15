@@ -34,6 +34,7 @@ export default function CommanderClaimVenuePage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const [hasSearched, setHasSearched] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [selectedVenue, setSelectedVenue] = useState(null);
@@ -67,7 +68,7 @@ export default function CommanderClaimVenuePage() {
         const res = await fetch(`/api/poker/venues?id=${encodeURIComponent(vid)}`, { cache: 'no-store' });
         if (!res.ok) return;
         const json = await res.json();
-        const found = json?.venue || (Array.isArray(json?.data) ? json.data[0] : null);
+        const found = json?.venue || (Array.isArray(json?.data) ? json.data[0] : (json?.data && typeof json.data === 'object' ? json.data : null));
         if (!cancelled && found && found.id) {
           setSelectedVenue(found);
           setSearchQuery(found.name || '');
@@ -96,6 +97,7 @@ export default function CommanderClaimVenuePage() {
       }
       const list = Array.isArray(json.data) ? json.data : (Array.isArray(json.venues) ? json.venues : []);
       setSearchResults(list.filter((v) => v && v.venue_type !== 'home_game'));
+      setHasSearched(true);
     } catch (err) {
       setSearchError(err?.message || 'Venue Search Failed. Please Try Again.');
     } finally {
@@ -270,6 +272,15 @@ export default function CommanderClaimVenuePage() {
               </p>
             )}
 
+            {hasSearched && !searching && !searchError && searchResults.length === 0 && (
+              <div role="status" style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', fontSize: '14px', color: '#cbd5e1' }}>
+                No Matching Poker Near Me Listings Found For &ldquo;{searchQuery.trim()}&rdquo;.{' '}
+                <Link href="/commander/register?from=pnm_claim" style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'underline' }}>
+                  Register A New Room On Club Commander
+                </Link>
+              </div>
+            )}
+
             {searchResults.length > 0 && (
               <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: '10px' }}>
                 {searchResults.map((v) => {
@@ -366,6 +377,31 @@ export default function CommanderClaimVenuePage() {
                   View Public Listing
                 </Link>
               </div>
+
+              {(selectedVenue.is_claimed === true || selectedVenue.commander_enabled === true) && (
+                <div
+                  role="status"
+                  data-testid="claim-venue-already-claimed-banner"
+                  style={{
+                    marginBottom: '14px',
+                    padding: '12px 14px',
+                    borderRadius: '8px',
+                    background: 'rgba(14, 165, 233, 0.14)',
+                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                    color: '#e0f2fe',
+                    fontSize: '14px',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong>This Listing Is Already Claimed Or Connected To Club Commander.</strong>{' '}
+                  If You Are An Authorized Owner Or Manager Requesting Access Or An Ownership Transfer, Submit Your
+                  Verification Details Below For Admin Review Or{' '}
+                  <Link href="/commander/login" style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>
+                    Sign In To Club Commander
+                  </Link>
+                  .
+                </div>
+              )}
 
               {!signedIn ? (
                 <div style={{ padding: '14px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155' }}>

@@ -70,6 +70,22 @@ export function analyzeBridgeHealth({ venues = [], homeGroups = [], socialPages 
   };
 }
 
+async function fetchAllRows(buildQuery, pageSize = 1000, maxPages = 20) {
+  const rows = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const from = page * pageSize;
+    const to = from + pageSize - 1;
+    const { data, error } = await buildQuery().range(from, to);
+    if (error) {
+      throw new Error(`Supabase query error (range ${from}-${to}): ${error.message || error}`);
+    }
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return rows;
+}
+
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -79,16 +95,12 @@ async function main() {
     return;
   }
   const sb = createClient(url, key);
-  const [vRes, hgRes, spRes] = await Promise.all([
-    sb.from('poker_venues').select('id, name, city, state, commander_enabled, is_claimed, is_active, is_suppressed, canonical_venue_id').limit(5000),
-    sb.from('commander_home_groups').select('id, name, city, state, is_active, is_private').eq('is_active', true).eq('is_private', false).limit(1000),
-    sb.from('social_pages').select('linked_entity_id, linked_entity_type, is_public').eq('linked_entity_type', 'home_group').limit(1000),
+  const [venues, homeGroups, socialPages] = await Promise.all([
+    fetchAllRows(() => sb.from('poker_venues').select('id, name, city, state, commander_enabled, is_claimed, is_active, is_suppressed, canonical_venue_id').order('id', { ascending: true })),
+    fetchAllRows(() => sb.from('commander_home_groups').select('id, name, city, state, is_active, is_private').eq('is_active', true).eq('is_private', false).order('id', { ascending: true })),
+    fetchAllRows(() => sb.from('social_pages').select('linked_entity_id, linked_entity_type, is_public').eq('linked_entity_type', 'home_group').order('linked_entity_id', { ascending: true })),
   ]);
-  const report = analyzeBridgeHealth({
-    venues: vRes.data || [],
-    homeGroups: hgRes.data || [],
-    socialPages: spRes.data || [],
-  });
+  const report = analyzeBridgeHealth({ venues, homeGroups, socialPages });
   console.log(JSON.stringify(report, null, 2));
 }
 

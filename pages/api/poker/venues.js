@@ -715,7 +715,7 @@ export default async function handler(req, res) {
           requestMaxResults = maxResults;
           requestFilters = { id, state, city, type: effectiveType, tournaments, search, featured, commander_only };
           let venues = [];
-          if (commander_only === 'true' || req.query?._rt) {
+          if (commander_only === 'true' || active_only === 'true' || req.query?._rt) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
               res.setHeader('CDN-Cache-Control', 'private, no-store');
               res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
@@ -2378,7 +2378,12 @@ export default async function handler(req, res) {
               if (row.name) row.name = venueDisplayName(row.name);
               // Internal capVenues marker — never part of the public shape.
               if (row._merged_social !== undefined) delete row._merged_social;
-              const liveTablesCount = Number(row.live_summary?.active_tables ?? row.live_tables_count ?? 0);
+              const liveTablesCount = Number(
+                  row.live_summary?.tables_running ??
+                  row.live_summary?.active_tables ??
+                  row.live_tables_count ??
+                  0
+              );
               if (liveTablesCount > 0) {
                   row.live_tables_count = liveTablesCount;
                   row.has_live_tables = true;
@@ -2426,7 +2431,7 @@ export default async function handler(req, res) {
           };
 
           res.setHeader('Vary', 'Accept-Encoding');
-          if (commander_only !== 'true') {
+          if (commander_only !== 'true' && active_only !== 'true') {
               const etag = computeWeakEtag(compactMode ? 'vc' : 'v', {
                   total: responseBody.total,
                   offset: responseBody.offset,

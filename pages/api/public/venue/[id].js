@@ -92,6 +92,7 @@ export default async function handler(req, res) {
           trust_score,
           is_featured,
           commander_enabled,
+          is_claimed,
           has_tournaments,
           about,
           tagline,
@@ -501,6 +502,13 @@ export default async function handler(req, res) {
                 name,
                 tournament_type,
                 buyin_amount,
+                buyin_fee,
+                variant,
+                starting_chips,
+                late_registration_levels,
+                bounty_amount,
+                broadcast_to_smarter,
+                settings,
                 scheduled_start,
                 status,
                 current_entries,
@@ -509,11 +517,14 @@ export default async function handler(req, res) {
                 players_remaining
               `)
               .eq('venue_id', id)
+              .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
               .in('status', ['scheduled', 'registering', 'registration', 'running', 'break', 'final_table'])
               .order('scheduled_start', { ascending: true })
               .limit(20);
             if (tourneysError) console.warn('[venue-detail] Commander tournaments query error (pv path):', tourneysError.message);
-            return tourneysData || [];
+            return (tourneysData || [])
+              .filter((t) => !(t?.settings && typeof t.settings === 'object' && t.settings.test_batch))
+              .map(({ settings: _settings, ...rest }) => rest);
           } catch (cmdErr) {
             console.warn('[venue-detail] Commander tournaments query failed (pv path):', cmdErr.message);
             reportApiError(cmdErr, req);
@@ -555,9 +566,11 @@ export default async function handler(req, res) {
                 name,
                 description,
                 promotion_type,
+                prize_value,
                 start_time,
                 end_time,
-                days_active
+                days_active,
+                days_of_week
               `)
               .eq('venue_id', id)
               .eq('is_active', true)

@@ -79,6 +79,7 @@ test('commanderTournamentBridge: fetchCommanderTournamentsForPnm filters out unl
       const chain = {
         select() { return chain; },
         eq() { return chain; },
+        or() { return chain; },
         in() { return chain; },
         not() { return chain; },
         gte() { return chain; },

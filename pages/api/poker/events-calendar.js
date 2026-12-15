@@ -767,22 +767,38 @@ async function handler(req, res) {
         } else if (Array.isArray(prefetchedCommanderResult?.rows) && prefetchedCommanderResult.rows.length > 0) {
           const parsedMinBuyinCmd = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
           const parsedMaxBuyinCmd = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+          const normEcSlotTime = (st) => {
+            if (!st) return '';
+            const s = String(st).trim();
+            if (/^\d{1,2}:\d{2}/.test(s) || /\d{1,2}(?::\d{2})?\s*(AM|PM)/i.test(s)) {
+              return String(parseTimeMinutes(s));
+            }
+            return s.toLowerCase();
+          };
           const cmdSlotKeys = new Set();
           const cmdMapped = [];
           for (const ct of prefetchedCommanderResult.rows) {
             if (!ct.event_date || ct.event_date < rangeStartKey || ct.event_date > rangeEndKey) continue;
             const venueToday = venueTodayById.get(Number(ct.venue_id));
             if (venueToday && ct.event_date < venueToday) continue;
+            if (safeState && safeState.length !== 2 && !String(ct.state || '').toLowerCase().includes(safeState.toLowerCase())) continue;
             if (safeCity && !String(ct.city || '').toLowerCase().includes(safeCity.toLowerCase())) continue;
             if (Number.isFinite(parsedMinBuyinCmd) && (Number(ct.buy_in) || 0) < parsedMinBuyinCmd) continue;
             if (Number.isFinite(parsedMaxBuyinCmd) && (Number(ct.buy_in) || 0) > parsedMaxBuyinCmd) continue;
             if (safeGameType && safeGameType !== 'all' && !normalizeGameType(ct.game_type).toLowerCase().includes(safeGameType.toLowerCase())) continue;
             let distanceMi = null;
-            if (lat && lng && ct.latitude != null && ct.longitude != null) {
-              const d = haversineMi(parseFloat(lat), parseFloat(lng), parseFloat(ct.latitude), parseFloat(ct.longitude));
-              if (Number.isFinite(d)) distanceMi = Math.round(d * 10) / 10;
+            if (lat && lng) {
+              if (ct.latitude != null && ct.longitude != null) {
+                const d = haversineMi(parseFloat(lat), parseFloat(lng), parseFloat(ct.latitude), parseFloat(ct.longitude));
+                if (Number.isFinite(d)) {
+                  if (d > maxRadius) continue;
+                  distanceMi = Math.round(d * 10) / 10;
+                }
+              } else if (hasExplicitRadius) {
+                continue;
+              }
             }
-            cmdSlotKeys.add(`${ct.venue_id}|${ct.event_date}|${String(ct.start_time || '').toLowerCase().trim()}`);
+            cmdSlotKeys.add(`${ct.venue_id}|${ct.event_date}|${normEcSlotTime(ct.start_time)}`);
             cmdMapped.push({
               source: 'daily',
               source_event_id: ct.id,
@@ -824,7 +840,7 @@ async function handler(req, res) {
             });
           }
           if (cmdMapped.length > 0) {
-            dailyEvents = dailyEvents.filter((ev) => !cmdSlotKeys.has(`${ev.venue_id}|${ev.event_date}|${String(ev.start_time || '').toLowerCase().trim()}`));
+            dailyEvents = dailyEvents.filter((ev) => !cmdSlotKeys.has(`${ev.venue_id}|${ev.event_date}|${normEcSlotTime(ev.start_time)}`));
             dailyEvents.push(...cmdMapped);
           }
         }
