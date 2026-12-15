@@ -16,7 +16,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('Phase 27 Law 1: venues.js clears CDN-Cache-Control and Vercel-CDN-Cache-Control on degraded/private/catch paths, commanderBridge propagates degraded flag, and APIs support HEAD', () => {
   const venuesApi = read('pages/api/poker/venues.js');
   assert.match(venuesApi, /const setNoStoreHeaders = \(\) => \{[\s\S]*?CDN-Cache-Control', 'private, no-store'[\s\S]*?Vercel-CDN-Cache-Control', 'private, no-store'/, 'venues.js must clear CDN cache headers on degraded and private UUID responses');
-  assert.match(venuesApi, /if \(directory\.degraded\) setNoStoreHeaders\(\);/, 'view=directory degraded fallback must clear CDN cache headers');
+  assert.match(venuesApi, /if \(directory\.degraded\) \{\s*res\.setHeader\('CDN-Cache-Control', 'private, no-store'\);/, 'view=directory degraded fallback must clear CDN cache headers');
   assert.match(venuesApi, /if \(isUuid\) \{\s*\/\/ Phase 41[\s\S]*?setNoStoreHeaders\(\);/, 'private home-game UUID detail must clear CDN cache headers');
 
   const bridge = read('src/lib/poker-near-me/commanderBridge.mjs');

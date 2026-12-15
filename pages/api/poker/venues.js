@@ -575,7 +575,11 @@ export default async function handler(req, res) {
               if (directory.snapshot?.generated_at) {
                   res.setHeader('X-PNM-Snapshot-Generated-At', directory.snapshot.generated_at);
               }
-              if (directory.degraded) setNoStoreHeaders();
+              if (directory.degraded) {
+                  res.setHeader('CDN-Cache-Control', 'private, no-store');
+                  res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
+              }
+              if (directory.degraded) res.setHeader('Cache-Control', 'no-store');
               if (req.method === 'HEAD' && typeof res.end === 'function') return res.status(200).end();
               return res.status(200).json({ success: true, ...directory, data: redactPublicVenues(directory.data), home_groups: [], total_home_groups: 0 });
           } catch (directoryError) {
