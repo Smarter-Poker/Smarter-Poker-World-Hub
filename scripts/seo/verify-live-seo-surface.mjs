@@ -1966,6 +1966,33 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 84. Phase 26: Dynamic shareable /api/og/poker-iq SVG card returns 200 image/svg+xml
+  {
+    const res = await fetchImpl(`${origin}/api/og/poker-iq?score=96&verdict=Solver+Approved`);
+    const ct = res.headers.get('content-type') || '';
+    const body = res.status === 200 ? await res.text() : '';
+    const ok = res.status === 200 && ct.includes('image/svg+xml') && body.includes('96/100') && body.includes('SMARTER.POKER');
+    record(
+      'phase26-og-poker-iq-card-live',
+      ok,
+      `status=${res.status} ct=${ct.slice(0, 20)}`,
+    );
+  }
+
+  // 85. Phase 26: City daily tournaments hub emits dynamic starting buy-in CTR metadata & lowest-buy-in FAQPage
+  {
+    const res = await fetchImpl(`${origin}/daily-tournaments/nevada/las-vegas`);
+    const html = res.status === 200 ? await res.text() : '';
+    const hasFaq = /What Is The Lowest Buy-In Daily Poker Tournament In Las Vegas/i.test(html);
+    const hasStartingFrom = /starting from \$/i.test(html);
+    const ok = res.status === 200 && hasFaq && hasStartingFrom;
+    record(
+      'phase26-city-tournaments-dynamic-ctr-faq',
+      ok,
+      `status=${res.status} faq=${hasFaq} startingFrom=${hasStartingFrom}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

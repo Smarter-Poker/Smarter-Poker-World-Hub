@@ -25,7 +25,39 @@ const OPTIONS = [
 
 export default function SmarterGoatBraceletSpotQuiz({ context = 'best-players-quiz' }) {
   const [selected, setSelected] = useState(null);
+  const [shareCopied, setShareCopied] = useState(false);
   const chosen = OPTIONS.find((o) => o.id === selected) || null;
+
+  const handleShareResult = async () => {
+    const score = selected === 'call' ? 96 : 64;
+    const shareText = `I Scored ${score}/100 On The Smarter.Poker 18 BB Championship Bracelet Spot (${chosen?.verdict || 'GTO Quiz'}). Can You Beat My Line? https://smarter.poker/learn/best-poker-players`;
+    trackSeoFunnelEvent('seo_goat_quiz_share_click', { context, choice: selected || 'none', score });
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'Smarter.Poker Championship Poker IQ Spot',
+          text: shareText,
+          url: 'https://smarter.poker/learn/best-poker-players',
+        });
+        return;
+      } catch (_) {
+        /* fall through to clipboard */
+      }
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 3000);
+      } catch (_) {
+        /* non-fatal */
+      }
+    }
+  };
+
+  const smsShareHref = `sms:&body=${encodeURIComponent(
+    `Can You Solve This 18 BB Championship Bracelet Poker Spot? Try It Free On Smarter.Poker: https://smarter.poker/learn/best-poker-players`,
+  )}`;
 
   const handlePick = (optionId) => {
     setSelected(optionId);
@@ -116,22 +148,55 @@ export default function SmarterGoatBraceletSpotQuiz({ context = 'best-players-qu
           <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55, color: '#E2E8F0' }}>
             {chosen.explanation}
           </p>
-          <button
-            type="button"
-            onClick={handleUnlock}
-            data-testid="goat-quiz-signup-cta"
-            style={{
-              padding: '10px 16px',
-              fontSize: 13.5,
-              fontWeight: 900,
-              cursor: 'pointer',
-              background: '#00D4FF',
-              color: '#06101F',
-              border: 'none',
-            }}
-          >
-            Save Your Score & Unlock Free Poker Academy
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={handleUnlock}
+              data-testid="goat-quiz-signup-cta"
+              style={{
+                padding: '10px 16px',
+                fontSize: 13.5,
+                fontWeight: 900,
+                cursor: 'pointer',
+                background: '#00D4FF',
+                color: '#06101F',
+                border: 'none',
+              }}
+            >
+              Save Your Score & Unlock Free Poker Academy
+            </button>
+            <button
+              type="button"
+              onClick={handleShareResult}
+              data-testid="goat-quiz-share-cta"
+              style={{
+                padding: '10px 14px',
+                fontSize: 13,
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: '#0F1F38',
+                color: '#7DD3FC',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+              }}
+            >
+              {shareCopied ? 'Score Copied To Clipboard' : 'Share My Result'}
+            </button>
+            <a
+              href={smsShareHref}
+              data-testid="goat-quiz-sms-group-cta"
+              style={{
+                padding: '10px 14px',
+                fontSize: 13,
+                fontWeight: 800,
+                textDecoration: 'none',
+                background: '#0F1F38',
+                color: '#E2E8F0',
+                border: '1px solid rgba(148, 163, 184, 0.4)',
+              }}
+            >
+              Text My Poker Group
+            </a>
+          </div>
         </div>
       ) : null}
     </section>
