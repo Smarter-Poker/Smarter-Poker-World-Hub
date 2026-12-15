@@ -97,35 +97,62 @@ export function isIsoCalendarDate(value) {
   return utcNoonOf(value) !== null;
 }
 
+const VALID_ZONE_CACHE = new Map();
+const PARTS_FMT_CACHE = new Map();
+
 /** A usable IANA zone name, or null (a bad zone must never throw). */
 export function validTimeZone(timeZone) {
   if (typeof timeZone !== 'string' || !timeZone.trim()) return null;
   const zone = timeZone.trim();
+  if (VALID_ZONE_CACHE.has(zone)) return VALID_ZONE_CACHE.get(zone);
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
+    if (VALID_ZONE_CACHE.size < 256) VALID_ZONE_CACHE.set(zone, zone);
     return zone;
   } catch {
+    if (VALID_ZONE_CACHE.size < 256) VALID_ZONE_CACHE.set(zone, null);
     return null;
   }
+}
+
+function getZonedPartsFormatter(zone) {
+  let fmt = PARTS_FMT_CACHE.get(zone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    if (PARTS_FMT_CACHE.size < 256) PARTS_FMT_CACHE.set(zone, fmt);
+  }
+  return fmt;
 }
 
 function zonedParts(at, timeZone) {
   const when = asDate(at);
   const zone = validTimeZone(timeZone);
   if (!when || !zone) return null;
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(when);
-  const part = (type) => parts.find((p) => p.type === type)?.value;
+  const parts = getZonedPartsFormatter(zone).formatToParts(when);
+  let year = '';
+  let month = '';
+  let day = '';
+  let hour = 0;
+  let minute = 0;
+  for (let i = 0; i < parts.length; i += 1) {
+    const p = parts[i];
+    if (p.type === 'year') year = p.value;
+    else if (p.type === 'month') month = p.value;
+    else if (p.type === 'day') day = p.value;
+    else if (p.type === 'hour') hour = Number(p.value) % 24;
+    else if (p.type === 'minute') minute = Number(p.value);
+  }
   return {
-    iso: `${part('year')}-${part('month')}-${part('day')}`,
-    minutes: (Number(part('hour')) % 24) * 60 + Number(part('minute')),
+    iso: `${year}-${month}-${day}`,
+    minutes: hour * 60 + minute,
   };
 }
 
