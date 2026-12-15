@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getAuthUser, getAccessToken } from '../../lib/authUtils';
+import { resolveCommanderHref } from '../../lib/commander/openClubCommander';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 import styles from './PokerNearMeHomeGameConsole.module.css';
 
@@ -53,7 +54,7 @@ export default function HostHomeGameButton({ className }) {
 
       if (!user || !accessToken) {
         // Truly unauthenticated → register flow.
-        window.location.href = `https://commander.smarter.poker${WIZARD_PATH}`;
+        window.location.href = resolveCommanderHref(WIZARD_PATH);
         return;
       }
 
@@ -70,10 +71,10 @@ export default function HostHomeGameButton({ className }) {
       }
 
       // Authenticated but no Commander access → register.
-      window.location.href = `https://commander.smarter.poker${WIZARD_PATH}`;
+      window.location.href = resolveCommanderHref(WIZARD_PATH);
     } catch (e) {
       console.warn('Commander access check failed:', e);
-      window.location.href = `https://commander.smarter.poker${WIZARD_PATH}`;
+      window.location.href = resolveCommanderHref(WIZARD_PATH);
     } finally {
       setChecking(false);
     }

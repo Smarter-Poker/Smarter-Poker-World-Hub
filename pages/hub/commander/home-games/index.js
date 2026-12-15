@@ -17,6 +17,7 @@ import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
 import { getAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
+import { resolveCommanderHref } from '../../../../src/lib/commander/openClubCommander';
 
 /* Inline HomeGameCard replaced by shared GroupCard component */
 
@@ -301,7 +302,7 @@ export default function PlayerHomeGamesHub() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.location.href = 'https://commander.smarter.poker/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate'}
+                  onClick={() => window.location.href = resolveCommanderHref('/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
                   className="cmd-btn cmd-btn-primary"
                 >
                   <UserPlus size={18} />
@@ -467,7 +468,7 @@ export default function PlayerHomeGamesHub() {
                 </button>
               ) : (
                 <button
-                  onClick={() => window.location.href = 'https://commander.smarter.poker/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate'}
+                  onClick={() => window.location.href = resolveCommanderHref('/commander/register?tier=home_game&from=club_commander&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
                   className="cmd-btn cmd-btn-primary mt-4"
                 >
                   HOST A GAME

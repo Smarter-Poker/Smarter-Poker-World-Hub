@@ -21,6 +21,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/router';
 import { getAuthUser, getAccessToken } from '../../lib/authUtils';
+import { resolveCommanderHref } from '../../lib/commander/openClubCommander';
 import { PokerNearMeConsoleIcon } from './PokerNearMeConsole';
 import styles from './PokerNearMeHomeGameConsole.module.css';
 
@@ -81,7 +82,7 @@ export default function CreateHomeGame({ onCancel }) {
       const accessToken = getAccessToken();
 
       if (!user || !accessToken) {
-        window.location.href = `https://commander.smarter.poker${WIZARD_PATH}`;
+        window.location.href = resolveCommanderHref(WIZARD_PATH);
         return;
       }
 
@@ -91,10 +92,10 @@ export default function CreateHomeGame({ onCancel }) {
       }
 
       // If we get here, they need to register.
-      window.location.href = `https://commander.smarter.poker${WIZARD_PATH}`;
+      window.location.href = resolveCommanderHref(WIZARD_PATH);
     } catch (e) {
       console.warn('Commander access check failed:', e);
-      window.location.href = `https://commander.smarter.poker${WIZARD_PATH}`;
+      window.location.href = resolveCommanderHref(WIZARD_PATH);
     } finally {
       setChecking(false);
     }
