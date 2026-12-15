@@ -839,6 +839,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   const [offlineFallbackData, setOfflineFallbackData] = useState(null);
   const [offlineFallbackMeta, setOfflineFallbackMeta] = useState(null);
   const [urlHydrated, setUrlHydrated] = useState(false);
+  const [hasHydrated, setHasHydrated] = useState(false);
+  useEffect(() => { setHasHydrated(true); }, []);
 
   // Hydrate shareable filter query parameters on initial route readiness.
   // Using React state (not a ref) guarantees the sync effect below runs
@@ -902,7 +904,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlHydrated, dateRange, eventType, gameType, buyInTier, minGuaranteed, sortBy, deferredSearchQuery, dayOfWeek, viewMode, userLocation?.state]);
 
-  const { data: apiData, error, isLoading: loading, mutate } = useSWR(
+  const { data: apiData, error, isLoading: swrLoading, mutate } = useSWR(
     apiUrl,
     fetchCalendarData,
     { fallback: swrFallback, revalidateOnFocus: false, dedupingInterval: 30000 }
@@ -964,7 +966,12 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     }, 500 + Math.random() * 2000); 
   });
 
-  const effectiveData = apiData || offlineFallbackData;
+  // During SSR and the first client hydration render, align strictly with
+  // getServerSideProps `fallbackData` so warm `sp_swr_cache_v1` entries from
+  // a prior visit (full 500-event payload vs SSR's 120-event compact slice)
+  // never diverge from server HTML and trigger React #425/#418/#423 errors.
+  const loading = !hasHydrated ? !fallbackData : swrLoading;
+  const effectiveData = !hasHydrated ? fallbackData : (apiData || offlineFallbackData);
   const events = effectiveData?.events || [];
   const totalCount = effectiveData?.total || 0;
   const dateCounts = effectiveData?.dateCounts || {};
