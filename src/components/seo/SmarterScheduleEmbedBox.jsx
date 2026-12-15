@@ -34,7 +34,7 @@ export default function SmarterScheduleEmbedBox({
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10 }}>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
             Free Zero-Cookie Poker Room &amp; Blog Widget
           </div>
           <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>

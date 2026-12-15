@@ -257,7 +257,7 @@ export default function SignupHealthDashboard(props) {
                             { label: 'Skipped / Errors', value: state.kingsClubInvites.email_errors },
                         ].map((k) => (
                             <div key={k.label} style={{ background: '#071321', border: '1px solid #1e3a5f', borderRadius: 0, padding: '10px 12px' }}>
-                                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{k.label}</div>
+                                <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{k.label}</div>
                                 <div style={{ fontSize: 22, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>{Number(k.value || 0)}</div>
                             </div>
                         ))}
