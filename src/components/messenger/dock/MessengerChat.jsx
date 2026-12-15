@@ -439,7 +439,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 return <div key={message.id} data-message-id={message.id} className={`dock-message ${own ? 'dock-own' : ''}`}>
                     <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
                         {message.is_deleted ? <em key="dock-removed">Message Removed</em> : payableInvoice ? <DockInvoiceCard key="dock-invoice" conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
-                            : message.message_type === 'invoice' ? <button key="dock-open-invoice" type="button" onClick={openFull}>Open Invoice In Messenger</button>
+                            : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
                             : media?.kind === 'audio' ? <Fragment key="dock-audio-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></Fragment>
                             : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
