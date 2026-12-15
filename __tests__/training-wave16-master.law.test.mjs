@@ -322,13 +322,30 @@ test('Law 2: Wave 16 Core Engine & Math Laws + curriculumLite parity', async () 
     feltTheme: 'invalid_theme',
     displayMode: 'bogus',
     audioCoaching: true,
+    reducedMotion: true,
+    handedness: 'LEFT',
+    untimedMode: false,
+    decisionTimerSeconds: 250,
     customHotkeys: { fold: 'F', nextHand: 'Enter' },
   });
   assert.equal(normPrefs.textScale, 1.35, 'textScale must clamp to max 1.35');
   assert.equal(normPrefs.feltTheme, 'obsidian', 'Invalid feltTheme must fall back to obsidian');
   assert.equal(normPrefs.displayMode, 'bb', 'Invalid displayMode must fall back to bb');
   assert.equal(normPrefs.audioCoaching, true);
+  assert.equal(normPrefs.reducedMotion, true);
+  assert.equal(normPrefs.handedness, 'left');
+  assert.equal(normPrefs.untimedMode, false);
+  assert.equal(normPrefs.decisionTimerSeconds, 120, 'decisionTimerSeconds must clamp to max 120');
   assert.equal(normPrefs.customHotkeys.fold, 'F');
+  const untimedPrefs = core.normalizeUserPreferences({ untimedMode: true, decisionTimerSeconds: 45, handedness: 'invalid' });
+  assert.equal(untimedPrefs.untimedMode, true);
+  assert.equal(untimedPrefs.decisionTimerSeconds, 0, 'untimedMode must force decisionTimerSeconds to 0');
+  assert.equal(untimedPrefs.handedness, 'right', 'Invalid handedness must fall back to right');
+  const defaultPrefs = core.normalizeUserPreferences();
+  assert.equal(defaultPrefs.reducedMotion, false);
+  assert.equal(defaultPrefs.handedness, 'right');
+  assert.equal(defaultPrefs.untimedMode, false);
+  assert.equal(defaultPrefs.decisionTimerSeconds, 30);
 
   // 2h. buildForensicSpotReportBundle (PII/token sanitization)
   const bundle = core.buildForensicSpotReportBundle({
