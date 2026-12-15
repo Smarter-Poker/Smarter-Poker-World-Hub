@@ -216,7 +216,7 @@ export default async function handler(req, res) {
       const { data: fullRows, error: fullError } = await supabase
         .from('solved_spots_gold')
         .select('id, game_type, stack_depth, street, scenario_hash, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
-        .in('id', topIds);
+        .in('id', topIds.slice(0, TOP_CANDIDATE_BATCH_SIZE));
 
       if (fullError) {
         reportApiError(fullError, req);
