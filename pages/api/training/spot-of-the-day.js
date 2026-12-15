@@ -188,14 +188,31 @@ export default async function handler(req, res) {
     let payload = null;
     let usedFallback = false;
 
+    const VALIDATED_INDEX_BUCKETS = [
+      { gameType: 'gto_v31_cash', stackDepth: 80 },
+      { gameType: 'gto_v31_tourney_icm', stackDepth: 40 },
+      { gameType: 'gto_v31_spin', stackDepth: 20 },
+      { gameType: 'gto_v31_tourney_icm', stackDepth: 80 },
+      { gameType: 'gto_v31_training_cash', stackDepth: 100 },
+    ];
+
     const loadDailySpot = async () => {
       const supabase = getSupabase();
-      // Step 1: Fetch lightweight id + scenario_hash only (~10 KB instead of 40+ MB of full JSONB)
+      // Step 1: Query leading columns of partial B-tree index idx_solved_spots_gold_type_stack_hash
+      // ((game_type, stack_depth, scenario_hash) WHERE quality_status = 'validated')
+      // Avoids LIKE 'v31:%' full sequential scans (~4ms vs ~8,300ms cold start).
+      const bucket = selectRendezvousItem(
+        dateCST,
+        VALIDATED_INDEX_BUCKETS,
+        (b) => `${b.gameType}:${b.stackDepth}`,
+      ) || VALIDATED_INDEX_BUCKETS[0];
+
       const { data: metaRows, error: metaError } = await supabase
         .from('solved_spots_gold')
         .select('id, scenario_hash')
         .eq('quality_status', 'validated')
-        .like('scenario_hash', 'v31:%')
+        .eq('game_type', bucket.gameType)
+        .eq('stack_depth', bucket.stackDepth)
         .order('scenario_hash', { ascending: true })
         .limit(200);
 

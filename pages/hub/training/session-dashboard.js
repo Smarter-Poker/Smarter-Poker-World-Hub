@@ -515,6 +515,7 @@ export default function SessionDashboard() {
   const [adminConfusionState, setAdminConfusionState] = useState(null);
   const [weeklyDigestState, setWeeklyDigestState] = useState(null);
   const [adminHealthCheck, setAdminHealthCheck] = useState(null);
+  const [adminHealthError, setAdminHealthError] = useState(null);
   const [adminHealthBusy, setAdminHealthBusy] = useState(false);
   const [handMatchFormat, setHandMatchFormat] = useState('cash');
   const [handMatchStreet, setHandMatchStreet] = useState('flop');
@@ -658,12 +659,17 @@ export default function SessionDashboard() {
 
   const handleAdminHealthCheck = useCallback(async () => {
     setAdminHealthBusy(true);
+    setAdminHealthError(null);
     try {
       const res = await authedFetch('/api/training/admin-inventory?view=health');
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
         setAdminHealthCheck(data);
+      } else {
+        setAdminHealthError(data?.error || `Integrity Check Failed (HTTP ${res.status})`);
       }
+    } catch (err) {
+      setAdminHealthError(err?.message || 'Unable To Reach Admin Integrity Endpoint');
     } finally {
       setAdminHealthBusy(false);
     }
@@ -1142,6 +1148,12 @@ export default function SessionDashboard() {
                         type="button"
                         className="sd-button"
                         data-training-export-anki="true"
+                        disabled={!Array.isArray(weeklyDigest?.topLeaks) || weeklyDigest.topLeaks.length === 0}
+                        title={
+                          Array.isArray(weeklyDigest?.topLeaks) && weeklyDigest.topLeaks.length > 0
+                            ? 'Export Your Top Missed Spots As An Anki TSV Study Deck'
+                            : 'Complete Training Hands With Missed Spots To Export An Anki Deck'
+                        }
                         onClick={handleExportAnkiTsv}
                       >
                         Export Anki TSV
@@ -1342,6 +1354,30 @@ export default function SessionDashboard() {
                       </button>
                     </div>
                   </div>
+                  {adminHealthError && (
+                    <div
+                      role="alert"
+                      data-admin-health-error="true"
+                      style={{
+                        marginTop: 10,
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(255, 102, 116, 0.45)',
+                        background: 'rgba(239, 68, 68, 0.12)',
+                        color: '#fecaca',
+                        fontSize: 13,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <span>{adminHealthError}</span>
+                      <button type="button" className="sd-button" onClick={handleAdminHealthCheck}>
+                        Retry
+                      </button>
+                    </div>
+                  )}
                   {adminHealthCheck && (
                     <div
                       data-admin-health-result="true"

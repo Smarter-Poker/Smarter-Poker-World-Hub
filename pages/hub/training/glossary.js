@@ -151,6 +151,15 @@ export default function GlossaryPage() {
   const [rightTextureId, setRightTextureId] = useState('coordinated_wet');
   const leftTexture = BOARD_TEXTURE_PROFILES.find((p) => p.id === leftTextureId) || BOARD_TEXTURE_PROFILES[0];
   const rightTexture = BOARD_TEXTURE_PROFILES.find((p) => p.id === rightTextureId) || BOARD_TEXTURE_PROFILES[2];
+
+  useEffect(() => {
+    if (!router.isReady || router.query?.section !== 'methodology') return;
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('methodology');
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [router.isReady, router.query?.section]);
   const [favorites, setFavorites] = useState(new Set());
 
 

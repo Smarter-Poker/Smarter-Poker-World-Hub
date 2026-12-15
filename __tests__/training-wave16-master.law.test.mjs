@@ -776,3 +776,55 @@ test('Law 7: Wave O-R engines, UI wiring, ledger integrity audit, and RTA/admin 
     assert.equal(audit.leakedRevokedSelections, 0);
   }
 });
+
+// =============================================================================
+// LAW 8: Root-Cause Hardening Guards — Prevents Regression Of All 8 Audited
+//        Wiring, Layout, Truth-Labeling, Error-Handling & Cold-Start Fixes
+// =============================================================================
+
+test('Law 8: Root-cause hardening prevents regression of reducedMotion, grid span, handedness, methodology scroll, drills truth badge, admin error surface, Anki empty guard, and spot-of-the-day index scan', () => {
+  const arena = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(
+    arena,
+    /const reduceMotion = Boolean\(osReduceMotion \|\| reducedMotion\)/,
+    'In-arena reducedMotion toggle must feed into effective reduceMotion',
+  );
+  assert.match(
+    arena,
+    /data-arena-handedness=\{handedness\}/,
+    'Action grid must reflect handedness layout mirroring',
+  );
+  for (const attr of ['data-arena-fatigue-banner="true"', 'data-arena-pot-odds-scratchpad="true"', 'data-arena-confidence-picker="true"']) {
+    const idx = arena.indexOf(attr);
+    assert.ok(idx !== -1, `Expected ${attr} in UniversalDynamicTable.jsx`);
+    const slice = arena.slice(idx, idx + 260);
+    assert.match(slice, /gridColumn:\s*'1 \/ -1'/, `${attr} must span full action grid width (gridColumn: 1 / -1)`);
+  }
+
+  const glossary = readText('pages/hub/training/glossary.js');
+  assert.match(
+    glossary,
+    /router\.query\?\.section !== 'methodology'/,
+    'Glossary page must auto-scroll to #methodology when ?section=methodology is passed',
+  );
+  assert.match(glossary, /scrollIntoView/);
+
+  const drills = readText('pages/hub/training/drills/[gameId].js');
+  assert.match(drills, /trainingTruthClassificationForGame/);
+  assert.match(drills, /data-drill-truth-code=/);
+  assert.match(drills, /data-training-methodology-link="true"/);
+
+  const dashboard = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashboard, /data-admin-health-error="true"/, 'Admin integrity check must surface failures visibly');
+  assert.match(dashboard, /setAdminHealthError\(/);
+  assert.match(
+    dashboard,
+    /data-training-export-anki="true"[\s\S]{0,160}disabled=\{!Array\.isArray\(weeklyDigest\?\.topLeaks\)/,
+    'Export Anki TSV must disable cleanly when no missed spots exist',
+  );
+
+  const sotd = readText('pages/api/training/spot-of-the-day.js');
+  assert.match(sotd, /\.eq\('game_type',\s*bucket\.gameType\)/, 'Spot-of-the-day must query indexed leading column game_type');
+  assert.match(sotd, /\.eq\('stack_depth',\s*bucket\.stackDepth\)/, 'Spot-of-the-day must query indexed leading column stack_depth');
+  assert.doesNotMatch(sotd, /\.like\('scenario_hash',\s*'v31:%'\)/, 'Spot-of-the-day must never regress to unindexed LIKE v31:% sequential scan');
+});

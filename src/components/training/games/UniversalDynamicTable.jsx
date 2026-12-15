@@ -3245,8 +3245,10 @@ function UniversalDynamicTable({
     // drawn inside styles.basicTable.
     const ui = useCallback((n) => Math.round(n * feltScale), [feltScale]);
 
-    // Honour the OS "reduce motion" setting: no deal-in, no travel, no pulse.
-    const reduceMotion = useReducedMotion();
+    // Honour both the OS "reduce motion" setting and the in-arena toggle: no deal-in, no travel, no pulse.
+    const osReduceMotion = useReducedMotion();
+    const [reducedMotion, setReducedMotion] = React.useState(false);
+    const reduceMotion = Boolean(osReduceMotion || reducedMotion);
 
     // Phase 16's scaledTableHeight memo lived here for months with exactly one
     // reference -- its own declaration. The scale container it was computed for
@@ -3405,7 +3407,6 @@ function UniversalDynamicTable({
             return false;
         }
     });
-    const [reducedMotion, setReducedMotion] = React.useState(false);
     const [handedness, setHandedness] = React.useState('right');
     const [untimedMode, setUntimedMode] = React.useState(false);
     const [stakesPresetIdx, setStakesPresetIdx] = React.useState(0);
@@ -10342,7 +10343,8 @@ function UniversalDynamicTable({
                 // beyond that a third column, because a 2-wide grid of nine
                 // buttons would push the felt off a phone screen.
                 gridTemplateColumns: `repeat(${actionColumnCount}, minmax(0, 1fr))`,
-            }}>
+                direction: handedness === 'left' ? 'rtl' : 'ltr',
+            }} data-arena-handedness={handedness}>
                 {/* YOUR ACTION turn indicator */}
                 {!showFeedback && (
                     <motion.div
@@ -10351,8 +10353,8 @@ function UniversalDynamicTable({
                         aria-atomic="true"
                         data-training-answer-status={answerSaveState}
                         data-training-fold-confirmation={String(Boolean(foldProtectionPendingOptionId))}
-                        animate={{ opacity: [0.5, 1, 0.5] }}
-                        transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
+                        animate={reduceMotion ? { opacity: 1 } : { opacity: [0.5, 1, 0.5] }}
+                        transition={reduceMotion ? { duration: 0 } : { repeat: Infinity, duration: 2, ease: 'easeInOut' }}
                         style={{
                             // #48: inside the bar's reserved top padding, not
                             // hanging over the element above it.
@@ -10447,6 +10449,8 @@ function UniversalDynamicTable({
                         role="status"
                         data-arena-fatigue-banner="true"
                         style={{
+                            gridColumn: '1 / -1',
+                            direction: 'ltr',
                             width: '100%',
                             marginBottom: 8,
                             padding: '8px 12px',
@@ -10510,6 +10514,8 @@ function UniversalDynamicTable({
                     <div
                         data-arena-pot-odds-scratchpad="true"
                         style={{
+                            gridColumn: '1 / -1',
+                            direction: 'ltr',
                             width: '100%',
                             marginBottom: 8,
                             padding: '8px 12px',
@@ -10556,6 +10562,8 @@ function UniversalDynamicTable({
                     <div
                         data-arena-confidence-picker="true"
                         style={{
+                            gridColumn: '1 / -1',
+                            direction: 'ltr',
                             width: '100%',
                             display: 'flex',
                             alignItems: 'center',
@@ -10676,7 +10684,7 @@ function UniversalDynamicTable({
                     ) : null;
 
                     return (
-                        <div key={optionId} style={styles.actionButtonWrapper}>
+                        <div key={optionId} style={{ ...styles.actionButtonWrapper, direction: 'ltr' }}>
                             <ActionButton
                                 // `action` was hardcoded "fold", so every
                                 // button in the arena's action bar carried
