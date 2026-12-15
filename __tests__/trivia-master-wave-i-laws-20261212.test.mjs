@@ -100,7 +100,8 @@ test('WAVE I LAW 4: Cross-Hub readiness/countdown mounting, unified SRS + Leak D
     assert.match(seatPill, /sessionStorage/);
     assert.match(seatPill, /role="timer"/);
     assert.match(seatPill, /aria-live="off"/);
-    assert.match(read('pages/hub/index.js'), /SeatTicketCountdownPill/);
+    assert.doesNotMatch(read('pages/hub/index.js'), /SeatTicketCountdownPill/);
+    assert.match(read('src/components/trivia/console/TriviaConsole.jsx'), /SeatTicketCountdownPill/);
     assert.match(read('src/components/trivia/console/TriviaConsole.jsx'), /initTriviaRumTelemetry/);
 
     const nightlyBanner = read('src/components/trivia/NightlyCountdownBanner.jsx');

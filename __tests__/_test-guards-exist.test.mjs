@@ -1693,3 +1693,5 @@ import './pnm-phase26-intelligence-a11y-seo.law.test.mjs';
 import './pnm-phase27-forensic-hardening.law.test.mjs';
 // 2026-12-15: Club Arena HubFrame suppresses framed UniversalHeader natively; OfflineBar and GuestConversionBar clear UniversalHeader.
 import './global-header-chrome-layers.law.test.mjs';
+// 2026-12-15: World Hub home (/hub) mounts no floating top-band resume/countdown bars under UniversalHeader.
+import './hub-home-no-floating-header-bars.law.test.mjs';
