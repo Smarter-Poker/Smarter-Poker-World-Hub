@@ -360,7 +360,7 @@ export default function GlossaryPage() {
             style={{
               marginTop: 28,
               padding: 18,
-              borderRadius: 14,
+              borderRadius: 8,
               border: '1px solid rgba(134, 218, 255, 0.25)',
               background: 'rgba(8, 22, 38, 0.92)',
               display: 'grid',
@@ -380,7 +380,7 @@ export default function GlossaryPage() {
                 <div
                   key={item.code}
                   data-truth-code={item.code}
-                  style={{ padding: 12, borderRadius: 10, border: '1px solid rgba(134, 218, 255, 0.2)', background: 'rgba(4, 14, 26, 0.85)' }}
+                  style={{ padding: 12, borderRadius: 8, border: '1px solid rgba(134, 218, 255, 0.2)', background: 'rgba(4, 14, 26, 0.85)' }}
                 >
                   <div style={{ fontSize: 13, fontWeight: 800, color: '#86daff', marginBottom: 4 }}>{item.label}</div>
                   <div style={{ fontSize: 17, fontWeight: 900, color: '#f4fbff', marginBottom: 4 }}>
@@ -402,7 +402,7 @@ export default function GlossaryPage() {
                   <div
                     key={side}
                     data-texture-compare-card={side}
-                    style={{ padding: 12, borderRadius: 10, border: '1px solid rgba(134, 218, 255, 0.22)', background: 'rgba(4, 14, 26, 0.9)', display: 'grid', gap: 6 }}
+                    style={{ padding: 12, borderRadius: 8, border: '1px solid rgba(134, 218, 255, 0.22)', background: 'rgba(4, 14, 26, 0.9)', display: 'grid', gap: 6 }}
                   >
                     <select
                       aria-label={side === 'left' ? 'First Board Texture' : 'Second Board Texture'}
