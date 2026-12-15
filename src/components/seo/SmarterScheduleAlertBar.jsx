@@ -133,6 +133,7 @@ export default function SmarterScheduleAlertBar({
         type="button"
         onClick={handleClick}
         style={{
+          minHeight: '44px',
           padding: '10px 16px',
           background: '#00D4FF',
           color: '#06101F',

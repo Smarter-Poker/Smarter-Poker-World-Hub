@@ -768,8 +768,9 @@ export default async function handler(req, res) {
     let catalogGameCount = 0;
     let venuesWithObservedEvidence = 0;
     let venuesWithEstimatedEvidence = 0;
-    for (const vd of venuesWithMeta) {
-      const catalogGames = vd.games.filter((game) => game.observation_kind === 'catalog');
+    for (const vd of mergedBaseVenues) {
+      const games = Array.isArray(vd.games) ? vd.games : [];
+      const catalogGames = games.filter((game) => game.observation_kind === 'catalog');
       if (catalogGames.length > 0) {
         catalogVenueCount++;
         catalogGameCount += catalogGames.length;
@@ -778,7 +779,7 @@ export default async function handler(req, res) {
         staleVenueCount++;
         continue;
       }
-      const currentGames = vd.games.filter((game) => (
+      const currentGames = games.filter((game) => (
         game.live_count_known !== false && game.is_stale !== true
       ));
       const simGames = currentGames.filter((game) => game.observation_kind === 'estimated');
@@ -815,15 +816,15 @@ export default async function handler(req, res) {
     // Counting only live here is what made the page read 0 tables while the
     // list underneath it was full of games.
     // ─────────────────────────────────────────────────────────────────────────
-    const liveWaiting = venues.reduce(
-      (sum, v) => sum + v.games.reduce((s, g) => (
+    const liveWaiting = mergedBaseVenues.reduce(
+      (sum, v) => sum + (Array.isArray(v.games) ? v.games : []).reduce((s, g) => (
         s + (g.observation_kind === 'observed'
           && g.live_count_known !== false
           && g.is_stale !== true ? (g.players_waiting || 0) : 0)
       ), 0), 0
     );
-    const simulatedWaiting = venues.reduce(
-      (sum, v) => sum + v.games.reduce((s, g) => (
+    const simulatedWaiting = mergedBaseVenues.reduce(
+      (sum, v) => sum + (Array.isArray(v.games) ? v.games : []).reduce((s, g) => (
         s + (g.observation_kind === 'estimated'
           && g.live_count_known !== false
           && g.is_stale !== true ? (g.players_waiting || 0) : 0)
@@ -852,7 +853,7 @@ export default async function handler(req, res) {
 
     const dataAgeMinutes = newestStamp === null ? null : Math.round((now - newestStamp) / 60000);
     const oldestDataAgeMinutes = oldestStamp === null ? null : Math.round((now - oldestStamp) / 60000);
-    const venuesWithCurrentActivity = venuesWithMeta.filter((venueData) => (
+    const venuesWithCurrentActivity = mergedBaseVenues.filter((venueData) => (
       !venueData.is_stale && venueData.tables_running_total > 0
     ));
     const observedVenueCount = venuesWithCurrentActivity.filter((venueData) => (
@@ -962,6 +963,8 @@ export default async function handler(req, res) {
           venue_id: v.venue_id ?? null,
           venue_slug: v.venue_slug || null,
           venue_name: v.venue_name,
+          venue_type: v.venue_type || null,
+          is_commander_live: Boolean(v.is_commander_live),
           bravo_slug: v.bravo_slug || null,
           state: v.state || null,
           city: v.city || null,
