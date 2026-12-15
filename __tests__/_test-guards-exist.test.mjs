@@ -1686,3 +1686,5 @@ import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';
 import './pnm-phase26-intelligence-a11y-seo.law.test.mjs';
 import './pnm-phase27-forensic-hardening.law.test.mjs';
+// 2026-12-15: Club Arena HubFrame suppresses framed UniversalHeader natively; OfflineBar and GuestConversionBar clear UniversalHeader.
+import './global-header-chrome-layers.law.test.mjs';
