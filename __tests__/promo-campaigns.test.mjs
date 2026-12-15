@@ -569,28 +569,20 @@ test('buildPromoSignupUrl, storage helpers, device ID helper, and authSwitchHref
     assert.match(DEFAULT_PROMO_DRAFT.smsBody, /https:\/\/smarter\.poker\/go\/promo/);
 });
 
-test('25 free signup chips are gated exclusively behind verified promotional signup tokens', () => {
+test('25 signup chips are no longer paid by phone verification alone; they require the paid $1 VIP signup', () => {
     const goPromoSrc = read('pages/go/promo.js');
     const signupSrc = read('pages/auth/signup.js');
     const callbackSrc = read('pages/auth/callback.js');
     const verifyPhoneSrc = read('pages/hub/verify-phone.js');
-    const consoleSrc = read('src/components/gates/VerificationConsole.jsx');
     const verifyOtpSrc = read('pages/api/sms/verify-otp.js');
 
     assert.match(goPromoSrc, /buildPromoSignupUrl\(/);
     assert.match(goPromoSrc, /permanent:\s*false/);
     assert.match(signupSrc, /promo_signup_token:\s*promoSignupToken/);
     assert.match(callbackSrc, /promo_signup_token:\s*pendingPt/);
-    assert.match(verifyPhoneSrc, /getOrCreateClubArenaDeviceId/);
-    assert.match(verifyPhoneSrc, /\/hub\/club-arena\/\?welcome=chips/);
-    assert.match(consoleSrc, /Free Chips Added In Kings Club/);
-    assert.match(verifyOtpSrc, /verifyPromoSignupToken\(candidatePromoToken\)/);
-    assert.match(verifyOtpSrc, /supabase\.rpc\('fn_sp_grant_promo_signup_chips'/);
-    assert.ok(
-        verifyOtpSrc.indexOf('verifyPromoSignupToken(candidatePromoToken)') <
-        verifyOtpSrc.indexOf("supabase.rpc('fn_sp_grant_promo_signup_chips'"),
-        'verify-otp must verify the HMAC promo token before calling fn_sp_grant_promo_signup_chips'
-    );
+    assert.match(verifyPhoneSrc, /VerifyWelcomeChoice/);
+    assert.doesNotMatch(verifyOtpSrc, /fn_sp_grant_promo_signup_chips/);
+    assert.match(verifyOtpSrc, /requestVipSignupChips/);
 });
 
 test('testOnly dispatch accepts admin @smarter.poker inboxes and renders inline status + live preview', async () => {
