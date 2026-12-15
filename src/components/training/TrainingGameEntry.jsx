@@ -1,4 +1,4 @@
-import { reviewedGameId } from '../../lib/training/trainingReviewCoverage.mjs';
+import { reviewedGameId, trainingTruthClassificationForGame } from '../../lib/training/trainingReviewCoverage.mjs';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -68,9 +68,13 @@ export default function TrainingGameEntry({
     typeof entryDescription === 'string' && entryDescription.trim().length >= 110
       ? entryDescription.trim()
       : description;
-  const facts = game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
-    config?.format && { label: 'Table Format', value: config.format },
-    config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
+  const truthClassification = trainingTruthClassificationForGame(hrefGameId || gameId);
+  const facts = [
+    ...(game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
+      config?.format && { label: 'Table Format', value: config.format },
+      config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
+    ]),
+    { label: 'Content Basis', value: truthClassification.label, truthCode: truthClassification.code },
   ].filter(Boolean);
 
   return (
@@ -113,7 +117,11 @@ export default function TrainingGameEntry({
             {(facts.length > 0 || difficulty > 0) && (
               <div className={s.entryFacts} aria-label="Game Details">
                 {facts.map((fact) => (
-                  <div key={fact.label} className={`sd-metric ${s.metric}`}>
+                  <div
+                    key={fact.label}
+                    className={`sd-metric ${s.metric}`}
+                    {...(fact.truthCode ? { 'data-truth-classification': fact.truthCode } : {})}
+                  >
                     <span className={s.metricLabel}>{fact.label}</span>
                     <strong className={s.metricValue}>{fact.value}</strong>
                   </div>

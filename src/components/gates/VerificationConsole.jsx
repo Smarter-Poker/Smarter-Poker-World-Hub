@@ -27,7 +27,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, vipDays, welcomeDiamonds,
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel,
     countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
-    channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone }) {
+    channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
+    choice = 'phone', onChangeChoice, checkoutHref }) {
     if (stage === 'done' && !alreadyVerified) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-atomic="true">
             <span className={styles.confirmationMark} aria-hidden="true" />
@@ -39,7 +40,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 {bonusDiamonds > 0 && <span>{bonusDiamonds} Verification Diamonds Added</span>}
                 {promoChips > 0 && <span>{promoChips} Free Chips Added In Kings Club</span>}
             </p>}
-            <span className={styles.confirmationDestination}>{continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
+            <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...' : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
         </section>
     </main>;
 
@@ -65,18 +66,29 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     const destinationDisplay = normalizedPhone || `+1 ${formatPhone(phone)}`;
     const activeChannelLabel = CHANNEL_LABELS[channel] || 'SMS Text';
     const isInternational = countryCode !== '+1';
+    // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month
+    // only. The 500 Diamonds and 25 chips come with the paid $1 VIP signup, so the
+    // artwork's subtitle and its diamond plate are reprinted with live words.
+    const isVipPick = choice === 'vip';
+    const headline = isCode
+        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : 'Enter The Code To Claim 1 Month Free VIP')
+        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : 'Verify Your Phone Number To Get 1 Month Of VIP Free');
     return <main className={styles.page}>
         <section className={styles.console} aria-labelledby="verification-title" aria-busy={busy || checking}>
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
             <h1 id="verification-title" className={styles.srOnly}>{complete ? 'Phone Verified' : 'Welcome To Smarter.Poker'}</h1>
-            <p className={styles.srOnly}>Verify Your Phone Number To Unlock Your Welcome Package: 1 Month Free VIP And 500 Diamonds.</p>
-            {isCode && <p className={styles.codeHeadline}><strong>Enter The Code To Claim 1 Month Free VIP And 500 Diamonds</strong></p>}
+            <p className={styles.srOnly}>Verify Your Phone Number To Get 1 Month Of VIP Free. The $1 VIP Signup Also Includes 500 Diamonds And 25 Chips.</p>
+            {!complete && !checking && <p className={styles.codeHeadline}><strong>{headline}</strong></p>}
+            {!complete && !checking && <p className={styles.diamondPlate} data-diamond-plate="">
+                <strong>500 Diamonds + 25 Chips</strong>
+                <span>{isVipPick ? 'With Your $1 VIP Signup' : 'With $1 VIP Signup Only'}</span>
+            </p>}
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
             {complete && !alreadyVerified && <div className={styles.rewardStatus} role="status">
                 {packageStatus === 'withheld_disposable' ? 'Welcome Package Not Eligible' : <>
                     <span>{vipDays > 0 ? `${vipDays}-Day VIP Activated` : 'VIP Already On Your Account'}</span>
-                    <span>{welcomeDiamonds > 0 ? `+${welcomeDiamonds} Diamonds Added` : packageStatus === 'mint_refused' ? 'Diamonds Pending' : 'Welcome Diamonds Already Claimed'}</span>
+                    {welcomeDiamonds > 0 && <span>+{welcomeDiamonds} Diamonds Added</span>}
                     {promoChips > 0 && <span>+{promoChips} Free Chips In Kings Club</span>}
                 </>}
             </div>}
@@ -131,6 +143,22 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <Link href="/hub" className={`${styles.hitbox} ${styles.hub}`} onClick={(event) => { event.preventDefault(); if (!busy && !checking) (complete ? goHub : skip)(); }} aria-label="Hub" />
             <Link href="/hub/help" className={`${styles.hitbox} ${styles.help}`} aria-label="Help" />
         </section>
+        {!complete && !checking && typeof onChangeChoice === 'function' && (
+            <section className={styles.choiceBar} aria-label="Your Welcome Pick" data-welcome-pick={choice}>
+                <p className={styles.choiceBarLine}>
+                    {isVipPick
+                        ? 'Your Pick: Join VIP For $1. Verify Your Phone, Then Pay $1 At Checkout.'
+                        : 'Your Pick: Verify Phone Only. 1 Month Of VIP Free, No Card Needed.'}
+                </p>
+                <div className={styles.choiceBarActions}>
+                    {isVipPick && checkoutHref && (
+                        <a className={styles.choiceBarBtn} href={checkoutHref} data-welcome-pick-checkout="">Go Straight To Checkout</a>
+                    )}
+                    <button type="button" className={styles.choiceBarBtn} onClick={onChangeChoice} disabled={busy}>Change Pick</button>
+                </div>
+                {isVipPick && <p className={styles.choiceBarNote}>Your 25 Chips Arrive Once Your Phone Is Verified.</p>}
+            </section>
+        )}
         {!complete && !checking && (
             <section className={styles.channelPanel} aria-label="International And Verification Method">
                 <p className={styles.channelTitle}>

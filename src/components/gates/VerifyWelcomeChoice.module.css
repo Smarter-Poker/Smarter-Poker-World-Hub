@@ -1,0 +1,89 @@
+/*
+ * The pick-one welcome step on #SMARTERDESIGN: the VIP masthead (crown seal,
+ * one-line live title) over one steel-rimmed panel of three whole-card
+ * choices. Rims are the approved console nine-slices: chrome-readout for the
+ * panel, chrome-active over cobalt for the paid offer, chrome-row for the
+ * others. Square corners. Text inks: white, silver, ice blue only.
+ */
+.page {
+  min-height: calc(100dvh - 56px);
+  display: flex;
+  justify-content: center;
+  padding: 12px 10px 80px;
+  background: #000;
+  box-sizing: border-box;
+}
+.stack {
+  width: min(620px, 100%);
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.panel {
+  box-sizing: border-box;
+  padding: clamp(12px, 3vw, 20px);
+  border: 6px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+  box-shadow: 0 18px 34px rgb(0 0 0 / 72%);
+  color: #f2f7ff;
+  font-family: var(--font-inter), Arial, sans-serif;
+}
+.lead {
+  margin: 0 0 12px;
+  color: #bdd0e2;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.choices {
+  display: grid;
+  gap: 10px;
+}
+.choice {
+  box-sizing: border-box;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  border-radius: 0;
+  background: linear-gradient(180deg, #263f58, #112338 39%, #071420 77%, #12283c);
+  color: #f2f7ff;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.primary {
+  border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+}
+.choice:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.89); }
+.choice:focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px; }
+.choice:disabled { cursor: not-allowed; filter: grayscale(0.6) brightness(0.72); }
+.choiceTitle {
+  font: 800 20px/1.15 var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1px 2px #001230;
+}
+.choiceLine {
+  font-size: 15px;
+  font-weight: 700;
+  color: #86daff;
+}
+.primary .choiceLine { color: #fff; }
+.choiceNote {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #bdd0e2;
+}
+.primary .choiceNote { color: #e3efff; }

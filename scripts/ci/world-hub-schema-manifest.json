@@ -1736,6 +1736,7 @@
     "commander_freeroll_qualifications": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "advanced_to_freeroll_id",
         "audit_flag",
         "bagged_chips",
         "bonus_chips",
@@ -1752,6 +1753,7 @@
         "id",
         "integrity_flags",
         "integrity_score",
+        "ironman_bonus_chips",
         "is_alternate",
         "is_qualified",
         "manually_added",
@@ -1764,6 +1766,8 @@
         "points_refunded",
         "qualified_at",
         "raffle_tickets",
+        "referral_bonus_chips",
+        "referred_by_player_id",
         "rsvp_at",
         "rsvp_status",
         "seat_draw_seat",
@@ -1773,6 +1777,7 @@
         "session_breakdown",
         "source_flight_id",
         "starting_chips",
+        "streak_weeks",
         "tier_label",
         "updated_at",
         "voucher_claimed_amount"
@@ -1781,6 +1786,7 @@
     "commander_freerolls": {
       "source": "live-supabase-gen-types",
       "columns": [
+        "alternate_call_state",
         "bubble_nudged_at",
         "chop_agreement",
         "completed_payout_total",
@@ -1788,6 +1794,7 @@
         "created_at",
         "created_by",
         "description",
+        "feeder_target_freeroll_id",
         "frozen_at",
         "id",
         "is_public",
@@ -1812,10 +1819,13 @@
         "rsvp_sent_at",
         "scheduled_date",
         "settings",
+        "sponsor_clicks",
+        "sponsor_impressions",
         "status",
         "template_id",
         "updated_at",
-        "venue_id"
+        "venue_id",
+        "winner_recap_payload"
       ]
     },
     "commander_game_types": {

@@ -64,7 +64,7 @@ You are the DEFINITIVE authority on Smarter.Poker with mastery of all 10 core ar
 
 ### 6. DIAMOND STORE & PAYMENTS
 - **Bundles**: Starter (1,000💎), Value (5,000💎), Premium (10,000💎), Ultimate (50,000💎)
-- **VIP Membership**: Monthly $20/month by card, first month $1 for a first-time card subscriber with a confirmed email (one time per account, card only); Yearly $200; Lifetime $500 (one payment). A Diamond-funded month is 2,000 Diamonds with no first-month discount. Cancel anytime. The 500 Diamond monthly stipend starts with the first full-price renewal. Purchase at /hub/vip-membership/monthly
+- **VIP Membership**: Monthly $20/month by card, first month $1 for a first-time card subscriber with a confirmed email (one time per account, card only), including 500 Diamonds and 25 Chips (25 Chips for new players, once per account); Yearly $200; Lifetime $500 (one payment). A Diamond-funded month is 2,000 Diamonds with no first-month discount. Cancel anytime. Every paid renewal gives 20 promo chips and 500 Diamonds; on the $1 offer it starts with the first full-price renewal. Verifying your phone number gives 1 month of VIP free, no card needed (VIP only, no Diamonds or chips). Purchase at /hub/vip-membership/monthly
 - **Stripe Checkout**: Add to cart → cart badge in header → review → payment → instant delivery
 - **Order History**: /hub/diamond-store/orders with status color-coding, Stripe receipts
 - **Uses**: Premium features, tournament entries, VIP memberships, Club Arena chip minting, exclusive content

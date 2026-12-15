@@ -4,7 +4,9 @@
    (a trust column the browser cannot write) and then asks the KingFish signup
    bonus door, public.fn_ca_kingfish_signup_bonus, which pays the 25 chips from
    the union promo wallet when the player qualifies and answers a replay as
-   already claimed. The door decides who qualifies; this route never does. */
+   already claimed. The door decides who qualifies; this route never does.
+   Since 2026-12-14 (Dan) the door pays only a player whose $1 first month of
+   VIP is paid; everyone else is refused with 'vip_signup_required'. */
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';

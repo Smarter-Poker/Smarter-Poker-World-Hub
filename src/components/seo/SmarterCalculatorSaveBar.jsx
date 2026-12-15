@@ -279,7 +279,7 @@ export default function SmarterCalculatorSaveBar({
       benefits: [
         '100% Free Forever - Zero Credit Card Required',
         'Save Every Studied Spot & Custom Range To Your Cloud Library',
-        'Includes 30-Day Free VIP + 500 Diamonds On Phone Verify',
+        'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
       ],
     });
   };

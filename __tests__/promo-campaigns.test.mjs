@@ -199,16 +199,21 @@ function createMockDb(initial = {}) {
     };
 }
 
-test('default Smarter.Poker promo draft puts 25 Free Chips first, defaults to non_accounts, and carries Oak Lawn PO Box', () => {
+test('default Smarter.Poker promo draft offers the free VIP month on phone verify and the $1 VIP signup, defaults to non_accounts, and carries Oak Lawn PO Box', () => {
+    // Dan, 2026-12-14: phone verification pays 1 month of VIP only; the 500
+    // Diamonds and 25 Chips come with the $1 first month of VIP.
     for (const field of ['subject', 'headline', 'body', 'smsBody']) {
         const text = DEFAULT_PROMO_DRAFT[field];
-        const chipsIdx = text.indexOf('25 Free Chips');
-        const vipIdx = text.indexOf('30-Day Free VIP');
-        const diamondsIdx = text.indexOf('500 Free Diamonds');
-        assert.ok(chipsIdx >= 0, `${field} must mention 25 Free Chips`);
-        assert.ok(vipIdx > chipsIdx, `${field} must place 25 Free Chips before 30-Day Free VIP`);
-        assert.ok(diamondsIdx > vipIdx, `${field} must place 30-Day Free VIP before 500 Free Diamonds`);
+        const vipIdx = text.search(/Free VIP Month|1 month of VIP free|Free VIP month/i);
+        const dollarIdx = text.indexOf('$1');
+        assert.ok(vipIdx >= 0, `${field} must offer the free VIP month`);
+        assert.ok(dollarIdx > vipIdx, `${field} must name the $1 VIP signup after the free VIP month`);
+        assert.match(text, /500 Diamonds/, `${field} must name the 500 Diamonds of the $1 signup`);
+        assert.match(text, /25 Chips/, `${field} must name the 25 Chips of the $1 signup`);
+        assert.doesNotMatch(text, /25 Free Chips|500 Free Diamonds/, `${field} must not promise free chips or diamonds`);
+        assert.doesNotMatch(text, /\$25 Chips/, `${field} never writes chips with a currency symbol`);
     }
+    assert.ok(DEFAULT_PROMO_DRAFT.smsBody.length <= 160, 'promo SMS fits one segment');
     assert.equal(DEFAULT_PROMO_DRAFT.scope, 'non_accounts');
     assert.equal(DEFAULT_PROMO_DRAFT.postalAddress, 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453');
     assert.equal(DEFAULT_POSTAL_ADDRESS, 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453');
@@ -564,28 +569,20 @@ test('buildPromoSignupUrl, storage helpers, device ID helper, and authSwitchHref
     assert.match(DEFAULT_PROMO_DRAFT.smsBody, /https:\/\/smarter\.poker\/go\/promo/);
 });
 
-test('25 free signup chips are gated exclusively behind verified promotional signup tokens', () => {
+test('25 signup chips are no longer paid by phone verification alone; they require the paid $1 VIP signup', () => {
     const goPromoSrc = read('pages/go/promo.js');
     const signupSrc = read('pages/auth/signup.js');
     const callbackSrc = read('pages/auth/callback.js');
     const verifyPhoneSrc = read('pages/hub/verify-phone.js');
-    const consoleSrc = read('src/components/gates/VerificationConsole.jsx');
     const verifyOtpSrc = read('pages/api/sms/verify-otp.js');
 
     assert.match(goPromoSrc, /buildPromoSignupUrl\(/);
     assert.match(goPromoSrc, /permanent:\s*false/);
     assert.match(signupSrc, /promo_signup_token:\s*promoSignupToken/);
     assert.match(callbackSrc, /promo_signup_token:\s*pendingPt/);
-    assert.match(verifyPhoneSrc, /getOrCreateClubArenaDeviceId/);
-    assert.match(verifyPhoneSrc, /\/hub\/club-arena\/\?welcome=chips/);
-    assert.match(consoleSrc, /Free Chips Added In Kings Club/);
-    assert.match(verifyOtpSrc, /verifyPromoSignupToken\(candidatePromoToken\)/);
-    assert.match(verifyOtpSrc, /supabase\.rpc\('fn_sp_grant_promo_signup_chips'/);
-    assert.ok(
-        verifyOtpSrc.indexOf('verifyPromoSignupToken(candidatePromoToken)') <
-        verifyOtpSrc.indexOf("supabase.rpc('fn_sp_grant_promo_signup_chips'"),
-        'verify-otp must verify the HMAC promo token before calling fn_sp_grant_promo_signup_chips'
-    );
+    assert.match(verifyPhoneSrc, /VerifyWelcomeChoice/);
+    assert.doesNotMatch(verifyOtpSrc, /fn_sp_grant_promo_signup_chips/);
+    assert.match(verifyOtpSrc, /requestVipSignupChips/);
 });
 
 test('testOnly dispatch accepts admin @smarter.poker inboxes and renders inline status + live preview', async () => {

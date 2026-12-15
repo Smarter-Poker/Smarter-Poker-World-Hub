@@ -444,7 +444,7 @@ export default function NewsletterCaptureBar({
                 {subscribed ? (
                     <div className={styles.confirmedRow} role="status">
                         <div className={styles.confirmedText}>
-                            You Are Subscribed - Check Your Inbox For Your Welcome Bonus
+                            You Are Subscribed - Check Your Inbox For Your Free VIP Month Offer
                         </div>
                         {!alwaysVisible && (
                             <button
@@ -464,14 +464,14 @@ export default function NewsletterCaptureBar({
                             <div className={styles.copyCol}>
                                 <div className={styles.eyebrowRow}>
                                     <span className={styles.eyebrow}>Smarter.Poker Weekly Wire</span>
-                                    <span className={styles.badge}>25 Free Bonus Chips</span>
+                                    <span className={styles.badge}>Free VIP Month</span>
                                 </div>
                                 <p className={styles.headline}>
                                     {deriveCaptureHeadline(cleanPath)}
                                 </p>
                                 {isInline && (
                                     <p className={styles.subcopy}>
-                                        New Subscribers Also Receive Instant Instructions For 25 Free Kings Club Chips, 30-Day VIP &amp; 500 Free Diamonds.
+                                        New Subscribers Also Receive Instant Instructions For A Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips.
                                     </p>
                                 )}
                             </div>

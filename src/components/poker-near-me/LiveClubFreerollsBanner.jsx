@@ -1,5 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+
+function sanitizeSponsorHref(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^https:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  return null;
+}
+
+function sendSponsorBeacon(freerollId, metric, { keepalive = false } = {}) {
+  if (!freerollId || typeof fetch !== 'function') return;
+  try {
+    fetch(`/api/commander/freerolls/${encodeURIComponent(freerollId)}/sponsor-metric`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metric }),
+      ...(keepalive ? { keepalive: true } : {}),
+    }).catch(() => {});
+  } catch (_) {
+    /* best-effort beacon */
+  }
+}
 
 function formatBannerDate(isoStr) {
   if (!isoStr) return 'Schedule TBA';
@@ -39,6 +62,17 @@ export default function LiveClubFreerollsBanner({
   title = 'Live Club Freerolls',
 }) {
   const [freerolls, setFreerolls] = useState([]);
+  const impressedSponsorIdsRef = useRef(new Set());
+
+  useEffect(() => {
+    if (!Array.isArray(freerolls) || freerolls.length === 0) return;
+    for (const ev of freerolls) {
+      if (!ev?.id || !ev?.sponsor?.name) continue;
+      if (impressedSponsorIdsRef.current.has(ev.id)) continue;
+      impressedSponsorIdsRef.current.add(ev.id);
+      sendSponsorBeacon(ev.id, 'impression');
+    }
+  }, [freerolls]);
 
   useEffect(() => {
     let active = true;
@@ -230,6 +264,50 @@ export default function LiveClubFreerollsBanner({
                 <div style={{ fontSize: '12px', color: '#8BA5C2', marginTop: '4px' }}>
                   {ev?.qualification_summary?.label || 'Club Qualifier'} · {Number(ev?.qualified_count) || 0} Qualified
                 </div>
+
+                {ev?.sponsor?.name && (() => {
+                  const sponsorHref = sanitizeSponsorHref(ev.sponsor.url);
+                  const badgeStyle = {
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    marginTop: '8px',
+                    padding: '4px 8px',
+                    backgroundColor: 'rgba(78, 156, 255, 0.1)',
+                    border: '1px solid rgba(78, 156, 255, 0.35)',
+                    borderRadius: 0,
+                    color: '#BACCDD',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  };
+                  if (sponsorHref) {
+                    return (
+                      <a
+                        href={sponsorHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`pnm-sponsor-badge-${ev.id}`}
+                        onClick={() => sendSponsorBeacon(ev.id, 'click', { keepalive: true })}
+                        style={badgeStyle}
+                      >
+                        <span>
+                          Presented By <strong style={{ color: '#4E9CFF' }}>{ev.sponsor.name}</strong>
+                        </span>
+                      </a>
+                    );
+                  }
+                  return (
+                    <div
+                      data-testid={`pnm-sponsor-badge-${ev.id}`}
+                      style={badgeStyle}
+                    >
+                      <span>
+                        Presented By <strong style={{ color: '#EBF3FC' }}>{ev.sponsor.name}</strong>
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '6px' }}>

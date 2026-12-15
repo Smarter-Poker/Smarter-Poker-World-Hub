@@ -1,0 +1,81 @@
+/**
+ * THE VIP SIGNUP PROMO (Dan, 2026-12-14).
+ *
+ *   "they need to actually sign up for vip, with a credit card and $1 cost to
+ *    get this promo."
+ *   "if they verify there phone number they will still get 1 month vip, but
+ *    only vip. no diamonds, no 25 chips."
+ *   "recurring billing should award 20 promo chips and 500 diamonds."
+ *
+ * One place owns the terms and the words, so every screen, email and help
+ * answer says the same thing and the figures match what the server pays.
+ *
+ * Who pays what:
+ *   - Verifying a phone: the free 30-day VIP month (pages/api/sms/verify-otp.js).
+ *     Nothing else.
+ *   - The paid $1 first month of VIP (a card subscription whose first invoice
+ *     is paid): 500 promotional Diamonds once per account and the 25 signup
+ *     chips for new players (public.fn_sp_vip_signup_promo_award, called by
+ *     the Stripe webhook). The chips keep every existing signup-chip law:
+ *     new players only, a verified phone, one award per account.
+ *   - Every paid renewal invoice: 20 promo chips from the Midway Union, once
+ *     per invoice (public.fn_sp_vip_renewal_promo_award), plus the existing
+ *     500 Diamonds VIP monthly stipend (pages/api/cron/vip-stipend.js).
+ */
+
+export const VIP_SIGNUP_PROMO = Object.freeze({
+  priceUsd: 1,
+  vipDays: 30,
+  diamonds: 500,
+  chips: 25,
+  renewalChips: 20,
+  renewalDiamonds: 500,
+  phoneVipDays: 30,
+});
+
+/* Display copy, written once. Title Case for UI labels (#SmarterDesign). */
+export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
+  // The paid offer.
+  offerTitle: 'Join VIP For $1',
+  offerLine: '$1 First Month Of VIP Includes 500 Diamonds And 25 Chips',
+  offerShort: '$1 VIP: 500 Diamonds + 25 Chips',
+  offerIncludes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
+  offerChipsNote: '25 Chips Are For New Players, Once Per Account.',
+  offerCta: 'Join VIP For $1',
+  // Phone verification only.
+  phoneTitle: 'Verify Your Phone For A Free VIP Month',
+  phoneLine: 'Verify Your Phone Number To Get 1 Month Of VIP Free. No Card Needed.',
+  phoneShort: 'Free VIP Month On Phone Verify',
+  phoneMenu: 'Get 1 Month Of VIP Free',
+  // Both, for marketing lines that name the two ways in.
+  bothShort: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+  // The renewal perk.
+  renewalPerk: '20 Promo Chips And 500 Diamonds Every Paid Renewal',
+  renewalPerkShort: '20 Promo Chips + 500 Diamonds Each Renewal',
+});
+
+/** Chip statuses that end in the 25 chips being paid later, not refused. */
+export const VIP_SIGNUP_CHIPS_PENDING_STATUSES = Object.freeze([
+  'phone_not_verified',
+  'waiting_for_club_join',
+]);
+
+/**
+ * Ask for the 25 signup chips of a player who already paid the $1 VIP signup
+ * (for instance, one who verified a phone after paying). The database door
+ * public.fn_sp_vip_signup_promo_claim_chips pays nothing to anyone without a
+ * paid signup on record, keeps every signup-chip law and records the answer.
+ * Never throws; returns { status, amount }.
+ */
+export async function requestVipSignupChips(supabase, userId) {
+  try {
+    const { data: grant, error } = await supabase.rpc('fn_sp_vip_signup_promo_claim_chips', {
+      p_user_id: userId,
+    });
+    if (error) return { status: 'rpc_error', amount: 0 };
+    const paid = grant?.success === true && grant?.replayed !== true && grant?.status !== 'already_granted';
+    return { status: grant?.status || 'refused', amount: paid ? Number(grant.amount || 0) : 0 };
+  } catch (_error) {
+    return { status: 'rpc_exception', amount: 0 };
+  }
+}

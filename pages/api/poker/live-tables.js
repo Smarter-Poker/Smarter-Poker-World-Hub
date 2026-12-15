@@ -167,6 +167,9 @@ function parseBoundingBox(raw) {
   return { west, south, east, north };
 }
 
+const LT_ROUTE_CACHE_TTL_MS = 15 * 1000;
+const ltRouteCache = new Map();
+
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -219,6 +222,37 @@ export default async function handler(req, res) {
     const targetVenueMeta = venueIdParam && /^\d+$/.test(String(venueIdParam).trim())
       ? VENUE_META_BY_ID.get(String(venueIdParam).trim()) || null
       : null;
+
+    const ltCacheKey = (req.method === 'GET' || req.method === 'HEAD') && !req.query._rt
+      ? JSON.stringify([
+          list === 'true' ? 1 : 0,
+          venue || '',
+          search || '',
+          parsedState || '',
+          gameParam || '',
+          venueIdParam || '',
+          parsedLimit ?? '',
+          parsedBbox ? parsedBbox.join(',') : '',
+          compactMode ? 1 : 0,
+          countsOnlyMode ? 1 : 0,
+        ])
+      : null;
+    if (ltCacheKey && ltRouteCache.has(ltCacheKey)) {
+      const cached = ltRouteCache.get(ltCacheKey);
+      if (Math.abs(Date.now() - cached.time) < LT_ROUTE_CACHE_TTL_MS) {
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        res.setHeader('Vary', 'Accept-Encoding');
+        if (cached.etag) {
+          res.setHeader('ETag', cached.etag);
+          const inmEarly = String(req.headers?.['if-none-match'] || '').trim();
+          if (inmEarly && inmEarly === cached.etag && typeof res.end === 'function') {
+            return res.status(304).end();
+          }
+        }
+        return res.status(200).json(cached.payload);
+      }
+      ltRouteCache.delete(ltCacheKey);
+    }
 
     // Mode 1: Return searchable venue list (name + slug only)
     if (list === 'true') {
@@ -1044,6 +1078,13 @@ export default async function handler(req, res) {
       }
       const liveEtag = `W/"lt-${(mh1 >>> 0).toString(36)}${(mh2 >>> 0).toString(36)}-${stableSig.length}"`;
       res.setHeader('ETag', liveEtag);
+      if (ltCacheKey && !payloadMetadata.degraded) {
+        if (!ltRouteCache.has(ltCacheKey) && ltRouteCache.size >= 60) {
+          const oldest = ltRouteCache.keys().next().value;
+          if (oldest !== undefined) ltRouteCache.delete(oldest);
+        }
+        ltRouteCache.set(ltCacheKey, { time: Date.now(), etag: liveEtag, payload: livePayload });
+      }
       const liveInm = String(req.headers?.['if-none-match'] || '').trim();
       if (liveInm && liveInm === liveEtag && typeof res.end === 'function') {
         return res.status(304).end();

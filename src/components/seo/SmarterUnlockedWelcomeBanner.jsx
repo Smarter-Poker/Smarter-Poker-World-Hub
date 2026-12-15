@@ -3,7 +3,7 @@
  *
  * Bridges the moment a guest finishes creating a free account from any SEO
  * unlock gate, calculator save bar, or quick-signup sheet directly into active
- * product usage (107 GTO Training Games + Claim 30-Day VIP & 500 Diamonds).
+ * product usage (107 GTO Training Games + Claim A Free VIP Month On Phone Verify).
  *
  * Zero static analytics.js imports (uses lightweight sendBeacon telemetry).
  * House style: #SMARTERDESIGN, Title Case, zero em dashes.
@@ -500,9 +500,9 @@ function resolveWelcomeBody(unlockKey) {
     if (key.includes(prefix)) return message;
   }
   if (key.includes('calc-save') || key.includes('preflop')) {
-    return 'Cloud Range & Calculation Sync Is Live. Claim Your Welcome Bonus Or Jump Into GTO Drills.';
+    return 'Cloud Range & Calculation Sync Is Live. Claim Your Free VIP Month Or Jump Into GTO Drills.';
   }
-  return 'Your Free Smarter.Poker Account Is Active. Claim Your Welcome Package Or Start 107 GTO Games.';
+  return 'Your Free Smarter.Poker Account Is Active. Claim Your Free VIP Month Or Start 107 GTO Games.';
 }
 
 export default function SmarterUnlockedWelcomeBanner() {
@@ -686,7 +686,7 @@ export default function SmarterUnlockedWelcomeBanner() {
             data-testid="unlocked-banner-claim-vip"
             onClick={() => dismiss('claim-vip')}
           >
-            Claim 30-Day VIP + 500 Diamonds
+            Claim Your Free VIP Month
           </Link>
           <Link
             href="/hub/training"
@@ -888,7 +888,7 @@ export default function SmarterUnlockedWelcomeBanner() {
           >
             {copiedInvite
               ? 'Invite Link Copied'
-              : 'Invite A Poker Friend (Free 30-Day VIP + 500 Diamonds)'}
+              : 'Invite A Poker Friend (Free 30-Day VIP)'}
           </button>
         </div>
       </div>

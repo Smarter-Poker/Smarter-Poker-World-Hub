@@ -25,6 +25,7 @@ import {
 } from '../../../../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
 import { vipDiscountedAdmissionDecision } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
+import { applyVipPromoAward } from '../../../../src/lib/store/vipPromoAwards.mjs';
 const {
     buildPrintfulItems,
     cancelPrintfulOrder,
@@ -1565,6 +1566,11 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
     if (subscriptionId) {
         const invoice = await pinnedEventInvoice(eventInvoice);
         const outcome = await handleStripeSubscriptionEvent(subscriptionId, { triggerInvoice: invoice });
+        // The paid $1 signup earns 500 Diamonds + 25 chips; a paid monthly
+        // renewal earns 20 promo chips (Dan, 2026-12-14). Idempotent on the
+        // Stripe ids; a database error throws so Stripe retries the event.
+        const promo = await applyVipPromoAward(getSupabase(), outcome, invoice);
+        if (promo.kind) console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
         await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
             subscription: outcome.subscription,
             invoice,

@@ -44,8 +44,12 @@ test('mounted verification page restores the code field after reload without sen
         setTimeout:()=>1,clearTimeout:()=>{},window:{location:{replace:()=>{}}},
         require:name=>{
             if(name==='react'||name==='react/jsx-runtime')return require(name);
-            if(name==='next/router')return {useRouter:()=>({query:{},replace:()=>{}})};
+            if(name==='next/router')return {useRouter:()=>({query:{choice:'phone'},replace:()=>{}})};
             if(name.endsWith('/VerificationConsole'))return {default:props=>React.createElement('div',{id:'console',...props})};
+            // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
+            // the page opens on the console rather than the pick-one welcome.
+            if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
             if(name.endsWith('/SEOHead'))return {default:()=>null};
             if(name.endsWith('/authUtils'))return {useRequireAuth:()=>({user:{id:'test-player'},checking:false}),getAccessToken:()=>'',authedFetch:async(...args)=>{sends.push(args);return {ok:true,json:async()=>({success:true})};}};
             if(name.endsWith('/supabase'))return {supabase:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{phone_verified:false}})})})}),auth:{updateUser:async()=>({})}}};
@@ -90,7 +94,7 @@ test('successful verification shows one confirmation for exactly two seconds the
     }).outputText;
     for (const [destination, verified] of [[null,false], ['/hub/club-arena/invite/shark-club?ref=1',false], [null,true], ['/hub/club-arena/invite/shark-club?ref=1',true]]) {
         const timers = new Map(), navigations = []; let serial = 0;
-        const router = {query:destination ? {next:destination} : {},replace:path=>navigations.push(path)};
+        const router = {query:destination ? {choice:'phone',next:destination} : {choice:'phone'},replace:path=>navigations.push(path)};
         const mod = {exports:{}};
         vm.runInNewContext(compiled, {
             exports:mod.exports,module:mod,console,sessionStorage:{getItem:()=>null,removeItem:()=>{},setItem:()=>{}},
@@ -101,6 +105,10 @@ test('successful verification shows one confirmation for exactly two seconds the
                 if(name==='react'||name==='react/jsx-runtime')return require(name);
                 if(name==='next/router')return {useRouter:()=>router};
                 if(name.endsWith('/VerificationConsole'))return {default:props=>React.createElement('div',{id:'console',...props})};
+            // 2026-12-14: these mounts name the phone-only pick (?choice=phone), so
+            // the page opens on the console rather than the pick-one welcome.
+            if(name.endsWith('/VerifyWelcomeChoice'))return {default:props=>React.createElement('div',{id:'choice',...props})};
+            if(name.endsWith('/useVipIntroOffer'))return {useVipIntroPrompt:()=>({state:'regular',copy:null,accountId:null,phoneOffer:null})};
                 if(name.endsWith('/SEOHead'))return {default:()=>null};
                 if(name.endsWith('/authUtils'))return {useRequireAuth:()=>({user:{id:'test-player'},checking:false}),getAccessToken:()=>'',authedFetch:async()=>({ok:true,status:200,json:async()=>({success:true,vipGranted:true,vipDays:30,welcomeDiamonds:500,diamondsAwarded:25})})};
                 if(name.endsWith('/supabase'))return {supabase:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{phone_verified:verified}})})})})}};

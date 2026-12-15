@@ -108,6 +108,8 @@ async function handler(req, res) {
       if (req.query._rt) {
         // Break 120s Edge Cache bounds when `useVenueRealtime` is asserting live mutations
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+        res.setHeader('CDN-Cache-Control', 'private, no-store');
+        res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
       } else {
         // [2026-08-30 DB-load pass] 15s barely collapsed anything: the backing
         // data changes on scraper cadence (hours), while the ILIKE day-filter
@@ -115,6 +117,8 @@ async function handler(req, res) {
         // five minutes stale-while-revalidate keeps the page instant and cuts
         // origin hits by ~8x.
         res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+        res.setHeader('CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+        res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
       }
     }
 
@@ -1064,7 +1068,6 @@ async function handler(req, res) {
                   fee_pct: t.fee_pct ?? null,
                   venueType: t.venueType,
                   timezone: t.venue_timezone ?? t.timezone ?? null,
-                  logo_url: t.logo_url ?? null,
                   commander_enabled: Boolean(t.commander_enabled),
                   is_home_game: Boolean(t.is_home_game),
                   club_code: t.home_group_club_code ?? t.club_code ?? null,
@@ -1072,9 +1075,9 @@ async function handler(req, res) {
                   pokerAtlasUrl: t.pokerAtlasUrl ?? null,
               }))
               : sanitizedTournaments;
-          // Deduplicate per-venue coordinates and slug into a compact venueMeta
-          // dictionary keyed by venue_id so 3,500+ rows stay well under the 2.5MB
-          // payload budget while preserving exact venue URLs and drive-time math.
+          // Deduplicate per-venue coordinates, logo, and slug into a compact venueMeta
+          // dictionary keyed by venue_id so 3,500+ rows stay well under 2MB
+          // while preserving exact venue URLs, logos, and drive-time math.
           const venueMeta = {};
           for (const t of sanitizedTournaments) {
               if (t.venue_id == null) continue;
@@ -1082,6 +1085,7 @@ async function handler(req, res) {
               if (venueMeta[key]) continue;
               const entry = {};
               if (t.venue_slug) entry.slug = t.venue_slug;
+              if (t.logo_url) entry.logo = t.logo_url;
               if (Number.isFinite(Number(t.latitude))) entry.lat = Math.round(Number(t.latitude) * 1e4) / 1e4;
               if (Number.isFinite(Number(t.longitude))) entry.lng = Math.round(Number(t.longitude) * 1e4) / 1e4;
               if (Object.keys(entry).length > 0) venueMeta[key] = entry;
@@ -1099,6 +1103,8 @@ async function handler(req, res) {
           const hasDegradedWarning = sourceWarnings.some(w => !ROUTINE_HYGIENE_WARNINGS.has(w));
           if (hasDegradedWarning) {
               res.setHeader('Cache-Control', 'private, no-store');
+              res.setHeader('CDN-Cache-Control', 'private, no-store');
+              res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
           }
           const payload = {
               success: true,
@@ -1162,6 +1168,7 @@ async function handler(req, res) {
                       lastUpdated: payload.lastUpdated,
                       compact: effectiveCompactMode,
                       includeGroups,
+                      venueMeta,
                       tournaments: publicTournaments,
                   }))
                   .digest('hex')

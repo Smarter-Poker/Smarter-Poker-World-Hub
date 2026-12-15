@@ -1036,7 +1036,7 @@ export function buildMagazineManifestFromVault({
             ? { label: 'POY Contenders Tracked', value: 'Top 25', detail: `${yearNum} Standings` }
             : { label: 'Title Winners Tracked', value: String(poyStandings.length || 0), detail: `${periodLabel} Champions Board` },
         { label: 'Specialty GTO Labs', value: '16+', detail: 'NLH, ICM, PLO4 & PLO5' },
-        { label: 'Kings Club Welcome', value: '25 Chips', detail: 'Plus 30d VIP & 500 Diamonds' },
+        { label: 'Kings Club Welcome', value: '25 Chips', detail: 'With $1 VIP & 500 Diamonds' },
         { label: 'Live Series Horizon', value: '60 Days', detail: 'Coast-To-Coast Radar' },
     ];
 
@@ -1128,29 +1128,29 @@ export function buildMagazineManifestFromVault({
                 coverImageStoragePath,
             },
         },
-        // p. 2: house_promo_spread (strictly Chips, zero `$`)
+        // p. 2: house_promo_spread (chip amounts strictly in Chips; the only `$` is the $1 VIP price)
         {
             pageNumber: 2,
             kind: 'house_promo_spread',
             department: 'Inside Front Cover',
             tocGroup: 'departments',
             runningHeader: 'Smarter.Poker & Kings Club 25450',
-            headline: '25 Free Chips + 30-Day Free VIP + 500 Free Diamonds',
+            headline: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
             subheadline: 'Join Kings Club (Club Code 25450) On Club Arena & Train With 42 Free Pro Poker Tools',
-            byline: 'Exclusive Reader Welcome Package',
+            byline: 'Exclusive Reader Welcome Offer',
             imageUrl: IMAGE_VAULT_FALLBACK_URL,
             masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            ctaLabel: 'Claim Free Welcome Package',
+            ctaLabel: 'Claim Your Free VIP Month',
             ctaUrl: promoSignupUrl,
             qrUrl: promoSignupUrl,
             paragraphs: [
-                'Create your free Smarter.Poker account via the QR code or link on this page and complete quick phone verification to unlock 25 Free Chips in Kings Club (Club Code 25450), a 30-Day Free VIP Card, and 500 Free Diamonds.',
+                'Create your free account via the QR code or link on this page and verify your phone for 1 month of VIP free. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), new players only.',
                 'Take a seat in 24/7 No-Limit Holdem, PLO4, PLO5, private 1v1 Heads-Up matches, and 3-handed Spin games with sub-second dealing and live Bad Beat Jackpot pools.',
             ],
             stats: [
-                { label: 'Kings Club Bonus', value: formatChipsOnly(25), detail: 'Club Code 25450' },
-                { label: 'VIP Membership', value: '30 Days', detail: 'Full Training & Pro Tools' },
-                { label: 'Diamond Vault', value: '500 Diamonds', detail: 'Instant Account Credit' },
+                { label: 'Kings Club Bonus', value: formatChipsOnly(25), detail: 'With $1 VIP, Club Code 25450' },
+                { label: 'VIP Membership', value: '30 Days', detail: 'Free On Phone Verify' },
+                { label: 'Diamond Vault', value: '500 Diamonds', detail: 'With $1 First Month Of VIP' },
             ],
         },
         // p. 3: editor_first_hand

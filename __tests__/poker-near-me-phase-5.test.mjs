@@ -20,7 +20,8 @@ test('series ISR payload is ranked, compact, and capped below the Next page-data
 
 test('series client sync rejects invalid responses and exposes cached recovery', () => {
   const source = read('pages/hub/poker-series.js');
-  assert.match(source, /if \(!response\.ok \|\| payload\?\.success === false\)/);
+  assert.match(source, /if \(!response\.ok \|\| payload\?\.success === false\)|etagFetchJson\(url/);
+  assert.match(source, /payload\?\.success === false/);
   assert.match(source, /data-source-state=\{syncState\}/);
   assert.match(source, /role="status"/);
   assert.match(source, /<time dateTime=\{lastSuccessfulSync\}>/);
@@ -48,7 +49,7 @@ test('daily schedules use complete paged queries, state-first filtering, and tru
   assert.doesNotMatch(page, /Source Verification/);
   assert.match(page, /SCHEDULE_OVERDUE_MS = 36 \* 60 \* 60 \* 1000/);
   assert.match(page, /'Update Overdue'/);
-  assert.match(page, /if \(!r\.ok\) throw new Error/);
+  assert.match(page, /if \(!r\.ok\) throw new Error|etagFetchJson\(rtUrl\)/);
   assert.match(page, /homeGameUrl\(t\)/);
 });
 

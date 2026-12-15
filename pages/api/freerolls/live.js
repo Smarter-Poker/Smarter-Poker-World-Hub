@@ -90,6 +90,92 @@ export function sanitizeSponsor(rawSettings) {
   };
 }
 
+export function sanitizeWinnerSpotlight(fr, venue = null) {
+  const recap = fr?.winner_recap_payload;
+  if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return null;
+
+  const basePool = Math.max(0, Number(fr?.prize_pool) || 0);
+  const progressiveAccrued = Math.max(0, Number(fr?.progressive_pool_accrued) || 0);
+  const effectivePool = Math.round((basePool + progressiveAccrued) * 100) / 100;
+
+  const rawWinners = Array.isArray(recap.winners_summary)
+    ? recap.winners_summary
+    : Array.isArray(recap.winners)
+      ? recap.winners
+      : Array.isArray(recap.top_finishers)
+        ? recap.top_finishers
+        : [];
+
+  const topFinishers = rawWinners
+    .slice(0, 3)
+    .map((entry, idx) => {
+      if (!entry || typeof entry !== 'object') return null;
+      const name = String(entry.player_name || entry.display_name || entry.name || '').trim();
+      if (!name) return null;
+      return {
+        place: Number(entry.finish_position ?? entry.place ?? entry.finish ?? idx + 1) || (idx + 1),
+        player_name: name,
+        payout: Math.max(0, Number(entry.payout_amount ?? entry.payout ?? entry.prize ?? entry.amount ?? 0) || 0),
+      };
+    })
+    .filter(Boolean);
+
+  const championName = String(
+    recap.champion_name ||
+    recap.winner_name ||
+    recap.first_place_name ||
+    topFinishers[0]?.player_name ||
+    ''
+  ).trim();
+
+  if (!championName) return null;
+
+  const winningPayout = Math.max(
+    0,
+    Number(
+      recap.champion_payout ??
+      recap.first_place_prize ??
+      recap.winning_payout ??
+      recap.prize_amount ??
+      topFinishers[0]?.payout ??
+      effectivePool
+    ) || 0
+  );
+
+  const entrantsCount = Math.max(
+    0,
+    Number(
+      recap.total_field ??
+      recap.entrants_count ??
+      recap.field_size ??
+      recap.total_entries ??
+      0
+    ) || 0
+  );
+  const completedAt = recap.completed_at || recap.generated_at || fr.scheduled_date || null;
+  const headline = String(recap.headline || recap.summary || '').trim() || null;
+
+  return {
+    id: fr.id,
+    venue_id: fr.venue_id ?? null,
+    freeroll_name: fr.name || 'Club Event',
+    scheduled_date: fr.scheduled_date || null,
+    completed_at: completedAt,
+    effective_prize_pool: effectivePool,
+    prize_description: fr.prize_description || null,
+    champion_name: championName,
+    winning_payout: winningPayout,
+    entrants_count: entrantsCount,
+    headline,
+    top_finishers: topFinishers,
+    public_standings_url: `/commander/freerolls/public/${encodeURIComponent(fr.id)}`,
+    pnm_venue_url: venue
+      ? `/hub/venues/${encodeURIComponent(venue.slug || venue.id)}`
+      : '/hub/poker-near-me/lobby',
+    venue,
+  };
+}
+
 export function formatQualificationLabel(fr) {
   const type = String(fr?.qualification_type || 'open').toLowerCase();
   const threshold = Number(fr?.qualification_threshold) || 0;
@@ -163,17 +249,17 @@ export async function fetchLiveCommanderFreerolls(
   let venueIdNum = null;
   if (venueIdRaw) {
     if (!/^\d+$/.test(venueIdRaw)) {
-      return { freerolls: [], count: 0, configured: true };
+      return { freerolls: [], count: 0, winner_spotlights: [], configured: true };
     }
     venueIdNum = Number.parseInt(venueIdRaw, 10);
     if (!Number.isFinite(venueIdNum) || venueIdNum <= 0) {
-      return { freerolls: [], count: 0, configured: true };
+      return { freerolls: [], count: 0, winner_spotlights: [], configured: true };
     }
   }
 
   const supabase = typeof getSupabase === 'function' ? await getSupabase() : getSupabase;
   if (!supabase) {
-    return { freerolls: [], count: 0, configured: false };
+    return { freerolls: [], count: 0, winner_spotlights: [], configured: false };
   }
 
   const hasPostFilter = Boolean(stateFilter || cityFilter || searchQuery);
@@ -182,7 +268,7 @@ export async function fetchLiveCommanderFreerolls(
   let frQuery = supabase
     .from('commander_freerolls')
     .select(
-      'id, venue_id, name, description, qualification_type, qualification_threshold, qualification_period, qualification_game_types, qualification_min_stakes, qualification_rules_text, qualification_start, qualification_end, scheduled_date, prize_pool, progressive_pool_accrued, prize_description, max_qualifiers, status, is_public, settings'
+      'id, venue_id, name, description, qualification_type, qualification_threshold, qualification_period, qualification_game_types, qualification_min_stakes, qualification_rules_text, qualification_start, qualification_end, scheduled_date, prize_pool, progressive_pool_accrued, prize_description, max_qualifiers, status, is_public, winner_recap_payload, sponsor_impressions, sponsor_clicks, settings'
     )
     .eq('is_public', true)
     .in('status', ['upcoming', 'qualifying', 'running', 'closed']);
@@ -200,13 +286,42 @@ export async function fetchLiveCommanderFreerolls(
   }
 
   const rows = Array.isArray(rawFreerolls) ? rawFreerolls : [];
-  if (rows.length === 0) {
-    return { freerolls: [], count: 0, configured: true };
+
+  // Also fetch up to 6 recent completed public freerolls with winner_recap_payload
+  let spotlightQuery = supabase
+    .from('commander_freerolls')
+    .select(
+      'id, venue_id, name, scheduled_date, prize_pool, progressive_pool_accrued, prize_description, status, is_public, winner_recap_payload, sponsor_impressions, sponsor_clicks, settings'
+    )
+    .eq('is_public', true)
+    .eq('status', 'completed');
+
+  if (venueIdNum !== null) {
+    spotlightQuery = spotlightQuery.eq('venue_id', venueIdNum);
+  }
+  if (typeof spotlightQuery.not === 'function') {
+    spotlightQuery = spotlightQuery.not('winner_recap_payload', 'is', null);
   }
 
-  // Batch fetch venue metadata for all referenced venue_ids
+  let rawSpotlights = [];
+  try {
+    const { data: spRows, error: spError } = await spotlightQuery
+      .order('scheduled_date', { ascending: false })
+      .limit(24);
+    if (!spError && Array.isArray(spRows)) {
+      rawSpotlights = spRows.filter((r) => r && r.winner_recap_payload != null);
+    }
+  } catch (_) {
+    rawSpotlights = [];
+  }
+
+  if (rows.length === 0 && rawSpotlights.length === 0) {
+    return { freerolls: [], count: 0, winner_spotlights: [], configured: true };
+  }
+
+  // Batch fetch venue metadata for all referenced venue_ids (live + spotlights)
   const venueIds = [...new Set(
-    rows
+    [...rows, ...rawSpotlights]
       .map((r) => Number(r?.venue_id))
       .filter((id) => Number.isInteger(id) && id > 0)
   )];
@@ -284,30 +399,80 @@ export async function fetchLiveCommanderFreerolls(
     if (filteredRows.length >= boundedLimit) break;
   }
 
+  // Build winner spotlights (up to 6 recent completed public freerolls with non-null winner_recap_payload)
+  const winnerSpotlights = [];
+  for (const fr of rawSpotlights) {
+    if (!fr || !fr.id || fr.is_public === false) continue;
+    const vid = Number(fr.venue_id);
+    if (Number.isInteger(vid) && suppressedVenueIds.has(vid)) continue;
+    const venue = Number.isInteger(vid) ? venueById.get(vid) || null : null;
+
+    if (stateFilter) {
+      const venueStateNorm = normalizeStateToken(venue?.state || '');
+      if (!venueStateNorm || venueStateNorm !== stateFilter) continue;
+    }
+    if (cityFilter) {
+      const venueCityNorm = String(venue?.city || '').trim().toLowerCase();
+      if (!venueCityNorm || !venueCityNorm.includes(cityFilter)) continue;
+    }
+    if (searchQuery) {
+      const haystack = [fr.name, venue?.name, venue?.city, venue?.state]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(searchQuery)) continue;
+    }
+
+    const spotlight = sanitizeWinnerSpotlight(fr, venue);
+    if (spotlight) {
+      winnerSpotlights.push(spotlight);
+      if (winnerSpotlights.length >= 6) break;
+    }
+  }
+
   if (filteredRows.length === 0) {
-    return { freerolls: [], count: 0, configured: true };
+    return { freerolls: [], count: 0, winner_spotlights: winnerSpotlights, configured: true };
   }
 
   // Batch count qualified non-alternate seats WITHOUT reading any player PII
+  // Paginate .range(offset, offset + 999) per chunk to avoid silent 1000-row PostgREST truncation.
   const freerollIds = filteredRows.map(({ fr }) => fr.id);
   const qualifiedCounts = new Map();
+  const QUAL_PAGE_SIZE = 1000;
 
   for (let start = 0; start < freerollIds.length; start += 100) {
-    const { data: qualRows, error: qualError } = await supabase
-      .from('commander_freeroll_qualifications')
-      .select('freeroll_id')
-      .in('freeroll_id', freerollIds.slice(start, start + 100))
-      .eq('is_qualified', true)
-      .eq('is_alternate', false);
+    const chunkIds = freerollIds.slice(start, start + 100);
+    let offset = 0;
+    while (true) {
+      let qualQuery = supabase
+        .from('commander_freeroll_qualifications')
+        .select('freeroll_id')
+        .in('freeroll_id', chunkIds)
+        .eq('is_qualified', true)
+        .eq('is_alternate', false);
 
-    if (qualError) {
-      throw new Error(`commander_freeroll_qualifications query failed: ${qualError.message}`);
-    }
+      const hasRange = typeof qualQuery.range === 'function';
+      if (hasRange) {
+        qualQuery = qualQuery.range(offset, offset + QUAL_PAGE_SIZE - 1);
+      }
 
-    for (const qr of Array.isArray(qualRows) ? qualRows : []) {
-      const fid = qr?.freeroll_id;
-      if (!fid) continue;
-      qualifiedCounts.set(fid, (qualifiedCounts.get(fid) || 0) + 1);
+      const { data: qualRows, error: qualError } = await qualQuery;
+
+      if (qualError) {
+        throw new Error(`commander_freeroll_qualifications query failed: ${qualError.message}`);
+      }
+
+      const batch = Array.isArray(qualRows) ? qualRows : [];
+      for (const qr of batch) {
+        const fid = qr?.freeroll_id;
+        if (!fid) continue;
+        qualifiedCounts.set(fid, (qualifiedCounts.get(fid) || 0) + 1);
+      }
+
+      if (!hasRange || batch.length < QUAL_PAGE_SIZE) {
+        break;
+      }
+      offset += QUAL_PAGE_SIZE;
     }
   }
 
@@ -327,6 +492,12 @@ export async function fetchLiveCommanderFreerolls(
       label: formatQualificationLabel(fr),
     };
     const sponsor = sanitizeSponsor(fr.settings);
+    const rawDurationHours = Number(
+      fr?.settings?.tournament_config?.duration_hours ?? fr?.settings?.duration_hours
+    );
+    const durationHours = Number.isFinite(rawDurationHours) && rawDurationHours > 0
+      ? rawDurationHours
+      : null;
     const publicStandingsUrl = `/commander/freerolls/public/${encodeURIComponent(fr.id)}`;
     const calendarIcsUrl = fr.venue_id
       ? `/api/calendar/freerolls.ics?venue_id=${encodeURIComponent(fr.venue_id)}`
@@ -342,6 +513,7 @@ export async function fetchLiveCommanderFreerolls(
       description: fr.description || null,
       status: fr.status || 'upcoming',
       scheduled_date: fr.scheduled_date || null,
+      duration_hours: durationHours,
       prize_pool: basePool,
       progressive_pool_accrued: progressiveAccrued,
       effective_prize_pool: effectivePool,
@@ -355,6 +527,8 @@ export async function fetchLiveCommanderFreerolls(
       qualification_rules_text: qualSummary.qualification_rules_text,
       qualification_summary: qualSummary,
       sponsor,
+      sponsor_impressions: Math.max(0, Number(fr.sponsor_impressions) || 0),
+      sponsor_clicks: Math.max(0, Number(fr.sponsor_clicks) || 0),
       public_standings_url: publicStandingsUrl,
       calendar_ics_url: calendarIcsUrl,
       pnm_venue_url: pnmVenueUrl,
@@ -365,6 +539,7 @@ export async function fetchLiveCommanderFreerolls(
   return {
     freerolls,
     count: freerolls.length,
+    winner_spotlights: winnerSpotlights,
     configured: true,
   };
 }
@@ -383,12 +558,16 @@ export function createLiveFreerollsHandler({ getSupabase = resolveDefaultSupabas
     try {
       const result = await fetchLiveCommanderFreerolls(req?.query || {}, { getSupabase });
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      const data = {
+        freerolls: result.freerolls,
+        count: result.count,
+      };
+      if (result.configured) {
+        data.winner_spotlights = Array.isArray(result.winner_spotlights) ? result.winner_spotlights : [];
+      }
       return res.status(200).json({
         success: true,
-        data: {
-          freerolls: result.freerolls,
-          count: result.count,
-        },
+        data,
       });
     } catch (err) {
       await safeReportApiError(err, { route: '/api/freerolls/live', method: req?.method || 'GET' });

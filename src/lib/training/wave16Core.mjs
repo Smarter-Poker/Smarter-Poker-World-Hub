@@ -930,10 +930,20 @@ export function normalizeUserPreferences(raw = {}) {
 
   const rawFelt = String(src.feltTheme || 'obsidian').trim().toLowerCase();
   const rawDisplay = String(src.displayMode || 'bb').trim().toLowerCase();
+  const rawHandedness = String(src.handedness || 'right').trim().toLowerCase();
+  const untimedMode = src.untimedMode === true;
+  const rawTimer = Number(src.decisionTimerSeconds);
+  const decisionTimerSeconds = untimedMode || rawTimer === 0
+    ? 0
+    : Math.round(clampFinite(src.decisionTimerSeconds, 5, 120, 30));
 
   return {
     customHotkeys: sanitizeHotkeys(src.customHotkeys),
     thumbMode: src.thumbMode === true,
+    handedness: rawHandedness === 'left' ? 'left' : 'right',
+    reducedMotion: src.reducedMotion === true,
+    untimedMode,
+    decisionTimerSeconds,
     fourColorDeck: src.fourColorDeck !== false,
     feltTheme: VALID_FELT_THEMES.has(rawFelt) ? rawFelt : 'obsidian',
     colorblindMatrix: src.colorblindMatrix === true,

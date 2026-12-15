@@ -427,8 +427,8 @@ export default function SmarterQuickSignupSheet() {
         : 'Continue With Google (1-Tap Free)';
 
   const welcomeOfferCopy = isVipOfferVariant
-    ? 'Welcome Bonus: Includes Free 30-Day VIP + 500 Diamonds On Phone Verify'
-    : 'Includes Free 30-Day VIP + 500 Diamonds On Phone Verify';
+    ? 'Welcome Bonus: Free VIP Month On Phone Verify'
+    : 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips';
 
   return (
     <div

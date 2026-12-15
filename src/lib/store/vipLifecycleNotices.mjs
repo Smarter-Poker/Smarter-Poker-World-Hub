@@ -163,6 +163,7 @@ export function buildVipIntroConfirmationNotice({ subscription, invoice, tier, s
         headline: `Welcome To VIP: ${charged} Charged Today`,
         lines: [
             `Your Card Was Charged ${charged} Today For Your First Month Of Smarter.Poker VIP.`,
+            'Your $1 Signup Includes 500 Diamonds, Plus 25 Chips For New Players Once Your Phone Number Is Verified.',
             terms,
             'Cancel Anytime From Your VIP Command Center. Cancelling Stops Future Charges And Your Access Continues Until The End Of The Period You Paid For.',
         ],

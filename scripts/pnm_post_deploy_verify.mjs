@@ -105,7 +105,7 @@ async function main() {
     }
   }
 
-  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, sitemapRes, geoCityHtmlRes, geoCityMdRes, dailyMdRes, llmsRes, offeringsRes, dailyTel, toursTel, seriesTel, liveCountsTel] = await Promise.all([
+  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, sitemapRes, geoCityHtmlRes, geoCityMdRes, geoWeekendMdRes, dailyMdRes, llmsRes, offeringsRes, dailyTel, toursTel, seriesTel, liveCountsTel, eventsCalTel, venuesTel] = await Promise.all([
     probePng(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`),
     probePng(`${origin}/api/og/passport-card?rooms=5&states=3`),
     probePng(`${origin}/api/og/plan-card?title=7PM%20Daily&venue=Bellagio&buyin=%24200`),
@@ -115,6 +115,7 @@ async function main() {
     fetch(`${origin}/sitemap_index.xml`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/hub/poker-near-me/in/nv/las-vegas`, { signal: AbortSignal.timeout(20000) }),
     fetch(`${origin}/hub/poker-near-me/in/nv/las-vegas?format=md`, { signal: AbortSignal.timeout(20000) }),
+    fetch(`${origin}/hub/poker-near-me/in/nv/las-vegas/this-weekend?format=md`, { signal: AbortSignal.timeout(20000) }),
     fetch(`${origin}/hub/daily-tournaments?format=md`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/llms.txt`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/api/commander/public/venue-offerings?venue_id=1828`, { signal: AbortSignal.timeout(15000) }),
@@ -122,6 +123,8 @@ async function main() {
     probeApiTelemetry(`${origin}/api/poker/tours?limit=100`, { maxBytes: 500000 }),
     probeApiTelemetry(`${origin}/api/poker/series?limit=100`, { maxBytes: 1000000 }),
     probeApiTelemetry(`${origin}/api/poker/live-tables?countsOnly=1`, { maxBytes: 120000 }),
+    probeApiTelemetry(`${origin}/api/poker/events-calendar`, { maxBytes: 600000 }),
+    probeApiTelemetry(`${origin}/api/poker/venues?limit=100`, { maxBytes: 500000 }),
   ]);
   const compareMdCt = (compareMdRes.headers.get('content-type') || '').toLowerCase();
   const compareMdText = await compareMdRes.text();
@@ -136,6 +139,9 @@ async function main() {
   const geoCityMdCt = (geoCityMdRes.headers.get('content-type') || '').toLowerCase();
   const geoCityMdText = await geoCityMdRes.text();
   const geoCityMdOk = geoCityMdRes.status === 200 && geoCityMdCt.includes('text/markdown') && geoCityMdText.includes('Las Vegas');
+  const geoWeekendMdCt = (geoWeekendMdRes.headers.get('content-type') || '').toLowerCase();
+  const geoWeekendMdText = await geoWeekendMdRes.text();
+  const geoWeekendMdOk = geoWeekendMdRes.status === 200 && geoWeekendMdCt.includes('text/markdown') && geoWeekendMdText.trim().length > 50;
   const dailyMdCt = (dailyMdRes.headers.get('content-type') || '').toLowerCase();
   const dailyMdText = await dailyMdRes.text();
   const dailyMdOk = dailyMdRes.status === 200 && dailyMdCt.includes('text/markdown') && dailyMdText.trim().length > 50;
@@ -143,7 +149,8 @@ async function main() {
   const llmsTxtOk = llmsRes.status === 200 && llmsText.includes('/hub/poker-near-me/in/nv/las-vegas?format=md');
   const offeringsJson = await offeringsRes.json().catch(() => null);
   const commanderOfferingsFeedOk = offeringsRes.status === 200 && typeof offeringsJson?.success === 'boolean';
-  const payloadBudgetsOk = dailyTel.withinBudget && toursTel.withinBudget && seriesTel.withinBudget && liveCountsTel.withinBudget && liveCountsTel.status === 200;
+  const payloadBudgetsOk = dailyTel.status === 200 && dailyTel.withinBudget && toursTel.status === 200 && toursTel.withinBudget && seriesTel.status === 200 && seriesTel.withinBudget && liveCountsTel.status === 200 && liveCountsTel.withinBudget && eventsCalTel.status === 200 && eventsCalTel.withinBudget && venuesTel.status === 200 && venuesTel.withinBudget;
+  const coverageFloorsOk = canary.passed >= 24 && canary.failed === 0 && dailyTel.bytes >= 100000 && toursTel.bytes >= 20000 && seriesTel.bytes >= 10000 && venuesTel.bytes >= 20000;
 
   const report = {
     origin,
@@ -162,19 +169,23 @@ async function main() {
     sitemapIndexOk,
     geoCitySeoOk,
     geoCityMdOk,
+    geoWeekendMdOk,
     dailyMdOk,
     llmsTxtOk,
     commanderOfferingsFeedOk,
     payloadBudgetsOk,
+    coverageFloorsOk,
     apiTelemetry: {
       dailyTournaments: dailyTel,
       tours: toursTel,
       series: seriesTel,
       liveTablesCountsOnly: liveCountsTel,
+      eventsCalendar: eventsCalTel,
+      venues: venuesTel,
     },
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !geoCitySeoOk || !geoCityMdOk || !dailyMdOk || !llmsTxtOk || !commanderOfferingsFeedOk || !payloadBudgetsOk) {
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !geoCitySeoOk || !geoCityMdOk || !geoWeekendMdOk || !dailyMdOk || !llmsTxtOk || !commanderOfferingsFeedOk || !payloadBudgetsOk || !coverageFloorsOk) {
     process.exit(1);
   }
 }

@@ -166,6 +166,10 @@ _legacy_sql/
 /__tests__/news-*.test.mjs
 /__tests__/openclaw-*.test.mjs
 /__tests__/push-*.test.mjs
+# 2026-12-14: main sat at 13,999 of the 14,000-file ceiling, and the VIP
+# signup promo adds five files. The reel-* family (singular, beside reels-*)
+# has no member in build:vercel; GitHub runs it.
+/__tests__/reel-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
@@ -352,6 +356,8 @@ _legacy_sql/
 /__tests__/global-header-profile-frame-law.test.mjs
 /__tests__/reliability-incident-non-owner-live.test.mjs
 /__tests__/world-hub-live-commander-freerolls.test.mjs
+/__tests__/world-hub-freerolls-phase5.test.mjs
+/__tests__/world-hub-freerolls-hardening.test.mjs
 /__tests__/_test-guards-exist.test.mjs
 /__tests__/a-bad-scan-can-be-thrown-away.law.test.mjs
 /__tests__/a-bankroll-upsert-names-its-natural-key.law.test.mjs
