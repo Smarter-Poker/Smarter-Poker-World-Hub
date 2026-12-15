@@ -121,11 +121,11 @@ export async function runKingsClubInviteOffers(
   }
   if (!offers || offers.length === 0) return summary;
 
-  const userIds = offers.map((o) => o.user_id);
+  const userIds = offers.map((o) => o.user_id).slice(0, 50);
   const { data: profiles } = await sb
     .from('profiles')
     .select('id, username, full_name, email, phone')
-    .in('id', userIds);
+    .in('id', userIds.slice(0, 50));
 
   const profileMap = new Map((profiles || []).map((p) => [p.id, p]));
 

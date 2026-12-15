@@ -202,7 +202,7 @@ test('Phase 24: kingsClubInviteOffers builds branded messages, claims joins, sen
 });
 
 test('Phase 24: source wiring for KINGS CLUB 25-chip migration, join-club, cron, email guard & final-table-sim SEO', () => {
-  const migration = read('supabase/migrations/20261215023000_club_invite_chip_offers.sql');
+  const migration = read('supabase/migrations/20261215022753_club_invite_chip_offers_explicit_grants.sql');
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.club_invite_chip_offers/);
   assert.match(migration, /fn_claim_club_invite_chip_offers/);
   assert.match(migration, /fn_promo_disburse/);

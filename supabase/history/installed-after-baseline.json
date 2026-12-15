@@ -1413,7 +1413,7 @@
       "installedName": "trivia_choice_signals"
     },
     {
-      "path": "supabase/migrations/20261215023000_club_invite_chip_offers.sql",
+      "path": "supabase/migrations/20261215022753_club_invite_chip_offers_explicit_grants.sql",
       "sha256": "4eec75bca2932c58ec351fac314cb0c389967e8a2fd639363c63ed21be4c5719",
       "installedVersion": "20261215022753",
       "installedName": "club_invite_chip_offers_explicit_grants"
