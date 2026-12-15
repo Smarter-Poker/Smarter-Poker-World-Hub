@@ -3,25 +3,25 @@
  *
  * Inline Trivia question editor with live deterministic validation
  * (`validateQuestion`, `auditTriviaQuestionStructure`, `evaluatePokerQuestionTruth`),
- * MFA enforcement on save, and immutable revision + human/1 review + receipt
+ * verified editor authority, and immutable revision + human/1 review + receipt
  * persistence via `trivia_operator_edit_question_v2`.
  *
  * Actions:
  *   - action: 'preview' -> Runs all 3 live evaluators and returns
  *                          { ok: true, valid, errors, warnings, truthReport }
  *                          without mutating the database.
- *   - action: 'save'    -> Enforces MFA, rejects 422 if any blocking validation /
+ *   - action: 'save'    -> Rejects 422 if any blocking validation /
  *                          structural / poker hand-truth errors exist, otherwise
  *                          commits via `trivia_operator_edit_question_v2`.
  *
- * Protected by withAdminSecondFactor(handler, { adminSession: 'handler' }) AND
- * requireTriviaQuestionEditor inside the handler. Never falls back to anon key.
+ * The owner-approved Trivia content policy does not require a second factor
+ * for preview/save. The wrapper verifies the session and
+ * requireTriviaQuestionEditor verifies current authority. Never uses an anon key.
  */
 
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
@@ -224,18 +224,6 @@ async function handler(req, res) {
             });
         }
 
-        // action === 'save': enforce MFA gate BEFORE any mutation RPC
-        const mfaGate = await requireMfaEnrolled(req, client, operator.user);
-        if (!mfaGate.ok) {
-            return res.status(mfaGate.status || 403).json({
-                ok: false,
-                success: false,
-                error: mfaGate.reason || 'MFA challenge required',
-                requiresMfa: true,
-                requiresEnrollment: mfaGate.requiresEnrollment === true,
-            });
-        }
-
         if (!isValidTriviaUuid(rawQuestionId)) {
             return res.status(400).json({ ok: false, success: false, error: 'invalid_question_id' });
         }
@@ -296,22 +284,6 @@ async function handler(req, res) {
             return res.status(status).json({ ok: false, success: false, error: code });
         }
 
-        if (editResult.receipt_id && mfaGate.ok === true && Number.isFinite(mfaGate.verifiedAt)) {
-            try {
-                const { error: proofError } = await client.rpc('trivia_record_mfa_write_proof_v1', {
-                    p_operator_id: operator.user.id,
-                    p_action: 'question_inline_edit',
-                    p_receipt_id: editResult.receipt_id,
-                    p_mfa_verified_at: new Date(mfaGate.verifiedAt).toISOString(),
-                });
-                if (proofError) {
-                    console.warn('[trivia-question-edit] mfa proof rpc failed:', proofError.code || proofError.message);
-                }
-            } catch (proofException) {
-                console.warn('[trivia-question-edit] mfa proof rpc failed:', proofException?.message || proofException);
-            }
-        }
-
         return res.status(200).json({
             ok: true,
             success: true,
@@ -332,6 +304,6 @@ async function handler(req, res) {
     }
 }
 
-// adminSession 'handler': this route authorises its own callers. requireTriviaQuestionEditor: platform admin or trivia operator (curator/supervisor) with MFA on save.
+// adminSession 'handler': requireTriviaQuestionEditor checks platform admin or curator authority.
 // Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
-export default withAdminSecondFactor(handler, { adminSession: 'handler' });
+export default withAdminSecondFactor(handler, { adminSession: 'handler', secondFactor: 'trivia-content', triviaContentRoute: '/api/admin/trivia-question-edit' });
