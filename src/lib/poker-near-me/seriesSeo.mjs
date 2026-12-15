@@ -169,7 +169,29 @@ export function toSeoSeries(raw) {
     }
     return values.size === 1 ? values.values().next().value : null;
   };
-  const venueName = publicText(raw.venue_name) || publicText(raw.venue) || unanimousEventText('venue_name');
+  const deriveVenueFromSeriesUid = (uid, name) => {
+    const rawUid = s(uid);
+    if (!rawUid) return null;
+    const slug = rawUid.replace(/^(?:pa|hb|cm|sp)_/i, '').replace(/-(?:19|20)\d{2}(?:-\d{2})?$/, '');
+    const nameSlug = String(name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!nameSlug || !slug.startsWith(`${nameSlug}-`)) return null;
+    const tail = slug.slice(nameSlug.length + 1).replace(/^-+|-+$/g, '');
+    if (!tail || tail.length < 3) return null;
+    const ACRONYMS = new Set(['tch', 'mgm', 'wsop', 'wpt', 'mspt', 'rgps', 'pgt', 'tx', 'nv', 'fl', 'ca', 'pa', 'oh', 'ok', 'md', 'nj', 'ny', 'mi', 'az', 'wa', 'la', 'mt', 'ar']);
+    return tail
+      .split('-')
+      .filter(Boolean)
+      .map((w) => (ACRONYMS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(' ');
+  };
+  const venueName =
+    publicText(raw.venue_name) ||
+    publicText(raw.venue) ||
+    unanimousEventText('venue_name') ||
+    deriveVenueFromSeriesUid(raw.series_uid, raw.name);
   const city = publicText(raw.city) || unanimousEventText('city');
   const state = publicText(raw.state) || unanimousEventText('state');
   return {
@@ -411,6 +433,22 @@ export function seriesPlace(v) {
  *
  * The name alone is always kept; the venue is added where it fits.
  */
+export function seriesHeading(v) {
+  const name = typeof v?.name === 'string' ? v.name.trim() : '';
+  if (!name) return '';
+  const venue = realPlace(v?.venueName || v?.venue_name || v?.venue);
+  if (venue && !name.toLowerCase().includes(venue.toLowerCase())) {
+    return `${name} At ${venue}`;
+  }
+  const city = cityWithoutVenue(realPlace(v?.city), venue);
+  const state = realPlace(v?.state);
+  const place = [city, state].filter(Boolean).join(', ');
+  if (place && !name.toLowerCase().includes(place.toLowerCase())) {
+    return `${name} (${place})`;
+  }
+  return name;
+}
+
 export function seriesTitle(v) {
   const name = typeof v.name === 'string' ? v.name.trim() : '';
   const venue = realPlace(v.venueName);

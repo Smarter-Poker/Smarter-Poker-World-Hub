@@ -2033,6 +2033,72 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 88. Phase 28: GSC sibling series stops render distinct H1s (no duplicate-canonical collapse)
+  {
+    const [r35, r36] = await Promise.all([
+      fetchImpl(`${origin}/hub/series/5001035`),
+      fetchImpl(`${origin}/hub/series/5001036`),
+    ]);
+    const [h35, h36] = await Promise.all([
+      r35.status === 200 ? r35.text() : Promise.resolve(''),
+      r36.status === 200 ? r36.text() : Promise.resolve(''),
+    ]);
+    const h1a = (h35.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1]?.replace(/<[^>]+>/g, '').trim() || '';
+    const h1b = (h36.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1]?.replace(/<[^>]+>/g, '').trim() || '';
+    const ok = r35.status === 200 && r36.status === 200 && Boolean(h1a) && Boolean(h1b) && h1a !== h1b;
+    record(
+      'phase28-gsc-series-sibling-h1-disambiguation',
+      ok,
+      `s5001035="${h1a.slice(0, 48)}" s5001036="${h1b.slice(0, 48)}"`,
+    );
+  }
+
+  // 89. Phase 28: Bing short-meta venue pages (>= 125 chars)
+  {
+    const [r3041, r1856] = await Promise.all([
+      fetchImpl(`${origin}/hub/venues/3041`),
+      fetchImpl(`${origin}/hub/venues/1856`),
+    ]);
+    const [h3041, h1856] = await Promise.all([
+      r3041.status === 200 ? r3041.text() : Promise.resolve(''),
+      r1856.status === 200 ? r1856.text() : Promise.resolve(''),
+    ]);
+    const d1 = (h3041.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const d2 = (h1856.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const ok = r3041.status === 200 && r1856.status === 200 && d1.length >= 125 && d2.length >= 125;
+    record(
+      'phase28-bing-venue-meta-description-length',
+      ok,
+      `v3041=${d1.length}c v1856=${d2.length}c`,
+    );
+  }
+
+  // 90. Phase 28: Top Bing landing pages render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rIcm, rMap, rVenue] = await Promise.all([
+      fetchImpl(`${origin}/tools/icm-calculator`),
+      fetchImpl(`${origin}/hub/poker-near-me/map`),
+      fetchImpl(`${origin}/hub/venues/1870`),
+    ]);
+    const [hIcm, hMap, hVenue] = await Promise.all([
+      rIcm.status === 200 ? rIcm.text() : Promise.resolve(''),
+      rMap.status === 200 ? rMap.text() : Promise.resolve(''),
+      rVenue.status === 200 ? rVenue.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rIcm.status === 200 &&
+      rMap.status === 200 &&
+      rVenue.status === 200 &&
+      hIcm.includes('smarter-schedule-alert-bar') &&
+      hMap.includes('smarter-schedule-alert-bar') &&
+      hVenue.includes('smarter-schedule-alert-bar');
+    record(
+      'phase28-bing-top-pages-alert-bar-live',
+      ok,
+      `icm=${hIcm.includes('smarter-schedule-alert-bar')} map=${hMap.includes('smarter-schedule-alert-bar')} venue=${hVenue.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

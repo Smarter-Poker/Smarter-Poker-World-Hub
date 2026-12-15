@@ -11,6 +11,7 @@ import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-
 import { qualifiedScheduleZone, scheduleDateStatus } from '../../../src/lib/poker-near-me/scheduleTemporal.mjs';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import useHasMounted from '../../../src/hooks/useHasMounted';
@@ -35,6 +36,7 @@ import {
   originFrom,
   seriesCacheControl,
   seriesDescription,
+  seriesHeading,
   seriesPath,
   seriesPlace,
   seriesSchema,
@@ -610,7 +612,7 @@ function SeriesSummary({ series }) {
   const stateDirectoryPath = typeof series.stateDirectoryPath === 'string' ? series.stateDirectoryPath : null;
   return (
     <section className="series-summary" aria-label="Series Summary">
-      <h1>{series.name}</h1>
+      <h1>{seriesHeading(series) || series.name}</h1>
       {factKernel && <p className="series-aeo-kernel">{factKernel}</p>}
       <dl className="stats-grid-dl">
         {place && (
@@ -1454,7 +1456,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <span className="status-badge" data-tone={status.tone || 'neutral'}>{status.label}</span>
           </div>
 
-          <h1 className="series-title">{decodeHtml(series.name)}</h1>
+          <h1 className="series-title">{decodeHtml(seriesHeading(series) || series.name)}</h1>
 
           {/* Action Buttons */}
           <div className="action-buttons">
@@ -1544,6 +1546,12 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <p style={{ margin: 0 }}>{buildSeriesFactKernel(headlineSeries, venueName, formatDateRange(series.start_date, series.end_date))}</p>
           </div>
         </PokerNearMePanelShell>
+
+        <SmarterScheduleAlertBar
+          variant="series"
+          label={decodeHtml(seriesHeading(series) || series.name)}
+          redirectPath={`/hub/series/${encodeURIComponent(String(series.id || id || ''))}`}
+        />
 
         {/* Key Stats Grid */}
         <PokerNearMePanelShell className="stats-grid" bodyClassName="stats-grid__body" aria-label="Tournament Series Quick Facts">
