@@ -29,6 +29,24 @@ import {
 } from '../../../src/lib/training/adminReviewInventory.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const ADMIN_INVENTORY_TIMEOUT_MS = 6_500;
+
+async function withAdminTimeout(promise) {
+  if (typeof setTimeout !== 'function') return promise;
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error('TRAINING_ADMIN_INVENTORY_TIMEOUT');
+      err.code = 'TRAINING_ADMIN_INVENTORY_TIMEOUT';
+      reject(err);
+    }, ADMIN_INVENTORY_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+  }
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -158,7 +176,7 @@ export default async function handler(req, res) {
       else if (statusFilter === 'resolved') query = query.not('resolved_at', 'is', null);
       if (gameFilter) query = query.eq('game_id', gameFilter);
 
-      const { data, error } = await query;
+      const { data, error } = await withAdminTimeout(query);
       if (error) {
         return res.status(503).json({ success: false, error: 'Question reports are temporarily unavailable' });
       }
@@ -202,7 +220,7 @@ export default async function handler(req, res) {
           }).totalMatches
         : 0;
 
-      const [answersRes, reportsRes, openReportsRes] = await Promise.all([
+      const [answersRes, reportsRes, openReportsRes] = await withAdminTimeout(Promise.all([
         supabase
           .from('training_answers')
           .select('id', { count: 'exact', head: true })
@@ -222,7 +240,7 @@ export default async function handler(req, res) {
           .is('resolved_at', null)
           .then((r) => r)
           .catch(() => ({ count: null, error: { message: 'reports_unavailable' } })),
-      ]);
+      ]));
 
       return res.status(200).json({
         success: true,
@@ -249,7 +267,7 @@ export default async function handler(req, res) {
         .limit(1000);
       if (gameFilter) query = query.eq('game_id', gameFilter);
 
-      const { data, error } = await query;
+      const { data, error } = await withAdminTimeout(query);
       if (error) {
         return res.status(503).json({ success: false, error: 'Confusion telemetry is temporarily unavailable' });
       }
@@ -268,10 +286,12 @@ export default async function handler(req, res) {
         ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
         reportRows: [],
       });
-      const cacheCountsOutcome = await supabase
-        .rpc('training_solver_cache_game_counts_v1')
-        .then((result) => result)
-        .catch(() => ({ data: null, error: { message: 'cache_counts_unavailable' } }));
+      const cacheCountsOutcome = await withAdminTimeout(
+        supabase
+          .rpc('training_solver_cache_game_counts_v1')
+          .then((result) => result)
+          .catch(() => ({ data: null, error: { message: 'cache_counts_unavailable' } })),
+      );
       const cacheAvailable = !cacheCountsOutcome?.error && Array.isArray(cacheCountsOutcome?.data);
       const cacheRows = cacheAvailable ? cacheCountsOutcome.data : [];
       const cacheBelowFloorCount = cacheAvailable
@@ -316,13 +336,15 @@ export default async function handler(req, res) {
     }
 
     const reportLimit = 500;
-    const reportsOutcome = await supabase
-      .from('training_question_reports')
-      .select('game_id, resolved_at')
-      .order('created_at', { ascending: false })
-      .limit(reportLimit)
-      .then((result) => result)
-      .catch(() => ({ data: null, error: { message: 'reports_unavailable' } }));
+    const reportsOutcome = await withAdminTimeout(
+      supabase
+        .from('training_question_reports')
+        .select('game_id, resolved_at')
+        .order('created_at', { ascending: false })
+        .limit(reportLimit)
+        .then((result) => result)
+        .catch(() => ({ data: null, error: { message: 'reports_unavailable' } })),
+    );
 
     const reportsAvailable = !reportsOutcome?.error && Array.isArray(reportsOutcome?.data);
     const reportRows = reportsAvailable ? reportsOutcome.data : [];
@@ -361,6 +383,14 @@ export default async function handler(req, res) {
       },
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_ADMIN_INVENTORY_TIMEOUT') {
+      console.warn('[AdminInventory] Query exceeded timeout budget:', ADMIN_INVENTORY_TIMEOUT_MS);
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_ADMIN_INVENTORY_TIMEOUT',
+        error: 'Training admin inventory query timed out. Please retry.',
+      });
+    }
     try { reportApiError(err, req); } catch (_reportErr) {
       console.warn('[AdminInventory] Error reporting failed:', _reportErr?.message || _reportErr);
     }

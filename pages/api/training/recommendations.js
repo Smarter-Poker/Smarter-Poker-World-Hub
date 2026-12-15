@@ -28,6 +28,25 @@ function getSupabase() {
     return _supabase;
 }
 
+export const RECOMMENDATIONS_TIMEOUT_MS = 6_500;
+
+async function withRecommendationsTimeout(promise) {
+    if (typeof setTimeout !== 'function') return promise;
+    let timer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            const err = new Error('TRAINING_RECOMMENDATIONS_TIMEOUT');
+            err.code = 'TRAINING_RECOMMENDATIONS_TIMEOUT';
+            reject(err);
+        }, RECOMMENDATIONS_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([promise, timeoutPromise]);
+    } finally {
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+    }
+}
+
 // Build the catalog from the canonical 100+ game TRAINING_LIBRARY.
 const difficultyLabel = (d) => (d <= 2 ? 'beginner' : d === 3 ? 'intermediate' : 'advanced');
 const TRAINING_GAMES = (TRAINING_LIBRARY || []).filter(g => reviewedGameId(g.id)).map((g) => ({
@@ -67,16 +86,18 @@ export default async function handler(req, res) {
 
       try {
           // Fetch user's training history
-          const { data: sessions, error: sessionsError } = await callerSupabase(req)
-              .from('training_sessions')
-              .select('game_id, accuracy, hands_played, correct_count, created_at, attempt_id, training_attempts!training_sessions_attempt_fk!inner(id, user_id, status, practice_only)')
-              .eq('user_id', userId)
-              .eq('training_attempts.user_id', userId)
-              .eq('training_attempts.status', 'completed')
-              .eq('training_attempts.practice_only', false)
-              .not('attempt_id', 'is', null)
-              .order('created_at', { ascending: false })
-              .limit(100);
+          const { data: sessions, error: sessionsError } = await withRecommendationsTimeout(
+              callerSupabase(req)
+                  .from('training_sessions')
+                  .select('game_id, accuracy, hands_played, correct_count, created_at, attempt_id, training_attempts!training_sessions_attempt_fk!inner(id, user_id, status, practice_only)')
+                  .eq('user_id', userId)
+                  .eq('training_attempts.user_id', userId)
+                  .eq('training_attempts.status', 'completed')
+                  .eq('training_attempts.practice_only', false)
+                  .not('attempt_id', 'is', null)
+                  .order('created_at', { ascending: false })
+                  .limit(100),
+          );
 
           if (sessionsError) {
               console.warn('[Recommendations] Canonical sessions query failed:', sessionsError.message);
@@ -313,6 +334,15 @@ export default async function handler(req, res) {
           });
 
       } catch (error) {
+          if (error?.code === 'TRAINING_RECOMMENDATIONS_TIMEOUT') {
+              console.warn('[Recommendations] Query exceeded timeout budget:', RECOMMENDATIONS_TIMEOUT_MS);
+              return res.status(503).json({
+                  success: false,
+                  unavailable: true,
+                  code: 'TRAINING_RECOMMENDATIONS_TIMEOUT',
+                  error: 'Training recommendations timed out. Please retry.',
+              });
+          }
           console.warn('[Recommendations] Error:', error.message);
           return res.status(503).json({
               success: false,

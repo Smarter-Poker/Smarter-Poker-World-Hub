@@ -974,3 +974,43 @@ test('Law 10: Wave U API Timeout Guards, DB Index Migration, Jarvis Curriculum &
     assert.match(canarySrc, /\/hub\/training\/session-dashboard/);
   }
 });
+
+test('Law 11: Wave V Timeout Sweep (Admin Inventory & Recommendations), Daily 7-Day Strip & Spot Lab Jarvis Handoff', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+
+  // 11a. Timeout safeguards on admin-inventory and recommendations
+  const adminSrc = readText('pages/api/training/admin-inventory.js');
+  assert.match(adminSrc, /ADMIN_INVENTORY_TIMEOUT_MS/);
+  assert.match(adminSrc, /TRAINING_ADMIN_INVENTORY_TIMEOUT/);
+  assert.match(adminSrc, /Promise\.race\(/);
+
+  const recSrc = readText('pages/api/training/recommendations.js');
+  assert.match(recSrc, /RECOMMENDATIONS_TIMEOUT_MS/);
+  assert.match(recSrc, /TRAINING_RECOMMENDATIONS_TIMEOUT/);
+  assert.match(recSrc, /Promise\.race\(/);
+
+  // 11b. Deterministic 7-day Daily Challenge consistency strip
+  const strip = core.buildDailyConsistencyStrip({
+    completedDays: ['2026-12-15', '2026-12-14', { daily_id: '2026-12-11' }],
+    todayDateKey: '2026-12-15',
+    days: 7,
+  });
+  assert.equal(strip.days, 7);
+  assert.equal(strip.slots.length, 7);
+  assert.equal(strip.completedCount, 3);
+  assert.equal(strip.consistencyPct, 43);
+  assert.equal(strip.slots[6].dateKey, '2026-12-15');
+  assert.equal(strip.slots[6].isToday, true);
+  assert.equal(strip.slots[6].completed, true);
+  assert.equal(strip.slots[0].dateKey, '2026-12-09');
+  assert.equal(strip.slots[0].completed, false);
+
+  // 11c. Daily Challenge & Spot Lab Jarvis handoff wiring
+  const dailySrc = readText('pages/hub/training/daily-challenge.js');
+  assert.match(dailySrc, /buildDailyConsistencyStrip/);
+  assert.match(dailySrc, /data-daily-7day-strip="true"/);
+  assert.match(dailySrc, /data-daily-ask-jarvis="true"/);
+
+  const spotLabSrc = readText('pages/hub/training/spot-lab.js');
+  assert.match(spotLabSrc, /data-spot-lab-ask-jarvis="true"/);
+});

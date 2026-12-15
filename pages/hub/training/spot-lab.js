@@ -943,6 +943,14 @@ export default function SpotLabPage() {
                   Drill This Exact Spot In Arena →
                 </Link>
               )}
+              <Link
+                href={`/hub/training/jarvis?context=mistake&position=${encodeURIComponent(hydratedQueryContext?.position || 'BTN')}&street=${encodeURIComponent(hydratedQueryContext?.street || 'flop')}`}
+                className="sd-button"
+                data-spot-lab-ask-jarvis="true"
+                style={{ textDecoration: 'none' }}
+              >
+                Ask Jarvis About Spot
+              </Link>
             </div>
           </div>
 

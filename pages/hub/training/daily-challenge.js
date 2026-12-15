@@ -30,7 +30,7 @@ import DailyPersonalQuiz from '../../../src/components/training/DailyPersonalQui
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { trainingSourcePresentation } from '../../../src/lib/training/cacheTruthContract.mjs';
 import { formatTrainingQuestionPrompt } from '../../../src/lib/training/formatQuestionPrompt.mjs';
-import { buildSpoilerFreeDailyShareText } from '../../../src/lib/training/wave16Core.mjs';
+import { buildDailyConsistencyStrip, buildSpoilerFreeDailyShareText } from '../../../src/lib/training/wave16Core.mjs';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import styles from '../../../src/styles/training/daily-challenge-casino.module.css';
 
@@ -580,6 +580,24 @@ export default function DailyChallengePage() {
     window.setTimeout(() => setSpoilerShareStatus('idle'), 2500);
   };
 
+  const dailyConsistency = useMemo(
+    () => buildDailyConsistencyStrip({
+      completedDays,
+      todayDateKey: spotOfTheDay?.dateCST || dailyId || null,
+      days: 7,
+    }),
+    [completedDays, spotOfTheDay?.dateCST, dailyId],
+  );
+
+  const spotJarvisHref = useMemo(() => {
+    const params = new URLSearchParams({
+      context: 'mistake',
+      position: String(spotOfTheDay?.heroPosition || 'BTN').toUpperCase(),
+      street: String(spotOfTheDay?.street || 'flop').toLowerCase(),
+    });
+    return `/hub/training/jarvis?${params.toString()}`;
+  }, [spotOfTheDay?.heroPosition, spotOfTheDay?.street]);
+
   return (
     <>
       <SEOHead
@@ -610,7 +628,7 @@ export default function DailyChallengePage() {
               marginBottom: 14,
               background: 'rgba(15, 23, 42, 0.84)',
               border: '1px solid rgba(56, 189, 248, 0.32)',
-              borderRadius: 10,
+              borderRadius: 8,
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -640,6 +658,14 @@ export default function DailyChallengePage() {
                 >
                   Drill In Arena
                 </Link>
+                <Link
+                  href={spotJarvisHref}
+                  className="sd-button"
+                  data-daily-ask-jarvis="true"
+                  style={{ textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+                >
+                  Ask Jarvis
+                </Link>
                 <button
                   type="button"
                   className="sd-button"
@@ -657,6 +683,54 @@ export default function DailyChallengePage() {
             <div><span>Current Run</span><strong>{currentStreak}</strong><small>Day Streak</small></div>
             <div><span>History</span><strong>{completedDays.length}</strong><small>Days Completed</small></div>
             <div className={styles.rewardMetric}><span>Decision Record</span><strong>{recordStatus}</strong><small>Server Status</small></div>
+          </section>
+
+          {/* Wave V: 7-Day Daily Challenge Consistency Strip */}
+          <section
+            data-daily-7day-strip="true"
+            aria-label="7-Day Daily Challenge Consistency"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+              padding: '10px 14px',
+              marginBottom: 12,
+              borderRadius: 8,
+              background: 'rgba(15, 23, 42, 0.84)',
+              border: '1px solid rgba(56, 189, 248, 0.28)',
+            }}
+          >
+            <div style={{ display: 'grid', gap: 2 }}>
+              <strong style={{ fontSize: 13, color: '#f8fafc' }}>
+                7-Day Consistency: {dailyConsistency.completedCount} / {dailyConsistency.days} Days ({dailyConsistency.consistencyPct}%)
+              </strong>
+              <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                Rolling Central Time Completion Window
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {dailyConsistency.slots.map((slot) => (
+                <div
+                  key={slot.dateKey}
+                  title={`${slot.dateKey}: ${slot.completed ? 'Completed' : 'Open'}`}
+                  style={{
+                    minWidth: 38,
+                    padding: '4px 6px',
+                    borderRadius: 6,
+                    textAlign: 'center',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: slot.completed ? 'rgba(34, 197, 94, 0.2)' : 'rgba(30, 41, 59, 0.85)',
+                    border: `1px solid ${slot.completed ? 'rgba(34, 197, 94, 0.6)' : (slot.isToday ? 'rgba(56, 189, 248, 0.65)' : 'rgba(148, 163, 184, 0.25)')}`,
+                    color: slot.completed ? '#6ee7b7' : (slot.isToday ? '#38bdf8' : '#94a3b8'),
+                  }}
+                >
+                  {slot.dayLabel}
+                </div>
+              ))}
+            </div>
           </section>
 
           {/* Earned Streak Shield & Spoiler-Free Wordle Grid Share Bar */}
