@@ -306,8 +306,20 @@ export function providerForEndpoint(label) {
   return 'unknown';
 }
 
+export function githubCandidateTokens(env = {}) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of [env.GH_PAT, env.GITHUB_TOKEN, env.AUTOFIX_GITHUB_TOKEN]) {
+    const token = String(raw || '').trim();
+    if (!token || seen.has(token)) continue;
+    seen.add(token);
+    out.push(token);
+  }
+  return out;
+}
+
 export function isProviderConfigured(provider, env = {}) {
-  if (provider === 'github') return Boolean(String(env.GH_PAT || env.GITHUB_TOKEN || '').trim());
+  if (provider === 'github') return githubCandidateTokens(env).length > 0;
   if (provider === 'vercel') return Boolean(String(env.VERCEL_TOKEN || '').trim());
   if (provider === 'supabase') return Boolean(String(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || env.SUPABASE_ACCESS_TOKEN || '').trim());
   return false;
@@ -377,7 +389,33 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
   const supabase = { url: String(env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').trim(), key: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(), fetchImpl };
   if (!supabase.url || !supabase.key) throw new Error('the database is not configured');
 
-  const githubItems = await collectGithub({ token: String(env.GH_PAT || env.GITHUB_TOKEN || '').trim(), fetchImpl, coverage });
+  const ghTokens = githubCandidateTokens(env);
+  let githubItems = [];
+  if (ghTokens.length <= 1) {
+    githubItems = await collectGithub({ token: ghTokens[0] || '', fetchImpl, coverage });
+  } else {
+    let bestItems = [];
+    let bestCoverage = null;
+    for (const candidate of ghTokens) {
+      const attemptCoverage = newCoverage();
+      const attemptItems = await collectGithub({ token: candidate, fetchImpl, coverage: attemptCoverage });
+      const ghStatuses = Object.entries(attemptCoverage.endpoints)
+        .filter(([k]) => k.startsWith('github:'))
+        .map(([, v]) => v);
+      bestItems = attemptItems;
+      bestCoverage = attemptCoverage;
+      if (ghStatuses.length === 0 || ghStatuses.some((s) => s !== 401)) break;
+    }
+    githubItems = bestItems;
+    if (bestCoverage) {
+      coverage.complete.push(...bestCoverage.complete);
+      coverage.alert_on_removal.push(...bestCoverage.alert_on_removal);
+      coverage.accumulate.push(...bestCoverage.accumulate);
+      coverage.events_complete.push(...bestCoverage.events_complete);
+      Object.assign(coverage.endpoints, bestCoverage.endpoints);
+      Object.assign(coverage.gaps, bestCoverage.gaps);
+    }
+  }
   const vercel = await collectVercel({ token: String(env.VERCEL_TOKEN || '').trim(), teamId: String(env.VERCEL_TEAM_ID || '').trim(), fetchImpl, coverage, now });
 
   let roleItems = [];

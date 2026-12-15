@@ -178,3 +178,31 @@ test('Open Claw runs it daily (off the hour and the :55 break), with room for it
   assert.match(d, /\('\/api\/internal\/provider-account-watch',\s+dict\(hour=12, minute=41\)\)/);
   assert.match(d, /'\/api\/internal\/provider-account-watch': 90,/);
 });
+
+test('when GH_PAT returns 401 and a distinct fallback GITHUB_TOKEN works, GitHub collection falls back cleanly without leaking either token', async () => {
+  const EXPIRED = 'synthetic-expired-gh-pat-0123456789';
+  const BACKUP = 'synthetic-working-github-token-9876543210';
+  let sent;
+  const base = fakeFetch({ githubAll: true, observe: (b) => (sent = b) });
+  const fallbackFetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://api.github.com') && init.headers?.Authorization === `Bearer ${EXPIRED}`) {
+      return json(401, { message: 'Bad credentials' });
+    }
+    return base(url, init);
+  };
+  const { coverage, coverageAlerts } = await pw.runProviderAccountWatch({
+    env: { ...ENV, GH_PAT: EXPIRED, GITHUB_TOKEN: BACKUP },
+    fetchImpl: fallbackFetch,
+    trigger: 'on-demand',
+    now: 1797000100000,
+  });
+  assert.ok(coverage.complete.includes('github:ruleset'));
+  assert.equal(coverage.endpoints['github:org:members'], 200);
+  assert.equal(Object.values(coverage.endpoints).filter((s) => s === 401).length, 0);
+  const gapAlerts = pw.buildCoverageGapAlerts({ coverage, env: { ...ENV, GH_PAT: EXPIRED, GITHUB_TOKEN: BACKUP }, now: 1797000100000 });
+  assert.equal(gapAlerts.filter((a) => a.payload.http_status === 401).length, 0);
+  const serialized = JSON.stringify({ sent, coverage, gapAlerts });
+  assert.equal(serialized.includes(EXPIRED), false);
+  assert.equal(serialized.includes(BACKUP), false);
+});
