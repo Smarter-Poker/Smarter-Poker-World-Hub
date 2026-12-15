@@ -1702,7 +1702,7 @@ export async function runPhase8Wave22FortressCanary({
   // 69. Wave 19: Fixed-Flop GTO Drill Landers & Free Poker Tool Finder return 200 with application/ld+json
   {
     const paths = [
-      '/hub/training/drills/cash-001',
+      '/hub/training/drills/cash-006',
       '/hub/training/drills/cash-002',
       '/compare/finder',
     ];
@@ -1939,6 +1939,30 @@ export async function runPhase8Wave22FortressCanary({
       'phase24-signup-health-zero-tombstoned-probes',
       noProbeFlood,
       `total7d=${total7d}`,
+    );
+  }
+
+  // 82. Phase 25: Zero-cookie /embed/series-2027 countdown widget returns 200 with 2027 series links
+  {
+    const res = await fetchImpl(`${origin}/embed/series-2027`);
+    const html = res.status === 200 ? await res.text() : '';
+    const ok = res.status === 200 && html.includes('2027 Major Poker Series Schedules') && html.includes('/poker-series/2027');
+    record(
+      'phase25-embed-series-2027-live',
+      ok,
+      `status=${res.status}`,
+    );
+  }
+
+  // 83. Phase 25: KINGS CLUB invite link /i/ZG9YGMZ resolves cleanly with KINGS CLUB metadata
+  {
+    const res = await fetchImpl(`${origin}/i/ZG9YGMZ`);
+    const html = res.status === 200 ? await res.text() : '';
+    const ok = res.status === 200 && /KINGS CLUB/i.test(html) && html.includes('25450');
+    record(
+      'phase25-kings-club-invite-page-live',
+      ok,
+      `status=${res.status}`,
     );
   }
 
