@@ -313,40 +313,51 @@ export default function DailyTournaments() {
                     }));
                     setPlannedEvents(sanitized);
                     window.localStorage?.setItem('sp_pnm_daily_plan_v1', JSON.stringify(sanitized));
-                    return () => clearInterval(tick);
                 }
-            }
-            const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
-            if (savedPlan) {
-                const parsed = JSON.parse(savedPlan);
-                if (Array.isArray(parsed)) setPlannedEvents(parsed.slice(0, 12));
+            } else {
+                const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
+                if (savedPlan) {
+                    const parsed = JSON.parse(savedPlan);
+                    if (Array.isArray(parsed) && parsed.length > 0) setPlannedEvents(parsed.slice(0, 12));
+                } else {
+                    const offlinePlan = readDailyOfflineCache('saved_session_plan_v1');
+                    if (Array.isArray(offlinePlan?.data?.tournaments) && offlinePlan.data.tournaments.length > 0) {
+                        setPlannedEvents(offlinePlan.data.tournaments.slice(0, 12));
+                    }
+                }
             }
         } catch { /* non-fatal */ }
         // Best-effort signed-in cross-device sync via existing player-plans search contract
         import('../../src/services/pokerNearMePlayerPlanning')
             .then(({ listPlayerPlans }) => listPlayerPlans('search'))
-            .then((res) => {
-                if (!res?.ok || !Array.isArray(res.data?.plans)) return;
-                const cloudRow = res.data.plans.find((pl) => pl.name === 'My Daily Session Plan');
+            .then((plans) => {
+                if (!Array.isArray(plans)) return;
+                const cloudRow = plans.find((pl) => pl.name === 'My Daily Session Plan');
                 if (cloudRow) {
                     cloudPlanMetaRef.current = { id: cloudRow.id, revision: Number(cloudRow.revision) || 1, hydrated: true };
                 } else {
                     cloudPlanMetaRef.current.hydrated = true;
                 }
             })
-            .catch(() => {});
+            .catch(() => {
+                cloudPlanMetaRef.current.hydrated = true;
+            });
         return () => clearInterval(tick);
     }, []);
 
     const syncCloudPlan = useCallback((nextList) => {
         if (typeof window === 'undefined' || !cloudPlanMetaRef.current.hydrated) return;
-        import('../../src/services/pokerNearMePlayerPlanning')
-            .then(async ({ mutatePlayerPlan }) => {
+        Promise.all([
+            import('../../src/services/pokerNearMePlayerPlanning'),
+            import('../../src/lib/poker-near-me/playerPlanning'),
+        ])
+            .then(async ([{ mutatePlayerPlan }, { newPlanningOperationId }]) => {
                 const meta = cloudPlanMetaRef.current;
+                const operation_id = newPlanningOperationId();
                 if (!nextList.length) {
                     if (!meta.id) return;
-                    const res = await mutatePlayerPlan({ action: 'delete', id: meta.id, expected_revision: meta.revision });
-                    if (res?.ok) cloudPlanMetaRef.current = { id: null, revision: 0, hydrated: true };
+                    const res = await mutatePlayerPlan({ action: 'delete', id: meta.id, operation_id, expected_revision: meta.revision });
+                    if (res?.success) cloudPlanMetaRef.current = { id: null, revision: 0, hydrated: true };
                     return;
                 }
                 const compactTokens = nextList.slice(0, 12).map((p) => `${p.id || p.venue_id || 0}@${(p.start_time || '').replace(/\s+/g, '')}`).join(',').slice(0, 185);
@@ -359,14 +370,14 @@ export default function DailyTournaments() {
                 if (!meta.id) {
                     const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
                     if (!id) return;
-                    const res = await mutatePlayerPlan({ action: 'create', id, kind: 'search', name: 'My Daily Session Plan', document: doc });
-                    if (res?.ok && res.data?.plan) {
-                        cloudPlanMetaRef.current = { id: res.data.plan.id, revision: Number(res.data.plan.revision) || 1, hydrated: true };
+                    const res = await mutatePlayerPlan({ action: 'create', id, operation_id, kind: 'search', name: 'My Daily Session Plan', document: doc });
+                    if (res?.success && res?.plan) {
+                        cloudPlanMetaRef.current = { id: res.plan.id, revision: Number(res.plan.revision) || 1, hydrated: true };
                     }
                 } else {
-                    const res = await mutatePlayerPlan({ action: 'update', id: meta.id, name: 'My Daily Session Plan', document: doc, expected_revision: meta.revision });
-                    if (res?.ok && res.data?.plan) {
-                        cloudPlanMetaRef.current = { id: res.data.plan.id, revision: Number(res.data.plan.revision) || (meta.revision + 1), hydrated: true };
+                    const res = await mutatePlayerPlan({ action: 'update', id: meta.id, operation_id, kind: 'search', name: 'My Daily Session Plan', document: doc, expected_revision: meta.revision });
+                    if (res?.success && res?.plan) {
+                        cloudPlanMetaRef.current = { id: res.plan.id, revision: Number(res.plan.revision) || (meta.revision + 1), hydrated: true };
                     }
                 }
             })
@@ -475,27 +486,6 @@ export default function DailyTournaments() {
             setTimeout(() => setPlanOfflineSaved(false), 2500);
         } catch { /* ignore storage quota */ }
     }, [plannedEvents]);
-
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-        const onKeyDown = (e) => {
-            if (e.key === 'Escape' && submitModalOpen) {
-                setSubmitModalOpen(false);
-                return;
-            }
-            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-                const tag = String(e.target?.tagName || '').toLowerCase();
-                if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
-                const inputEl = document.querySelector('.search-input, input[type="search"]');
-                if (inputEl && typeof inputEl.focus === 'function') {
-                    e.preventDefault();
-                    inputEl.focus();
-                }
-            }
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [submitModalOpen]);
 
     const handleCopyPlanLink = useCallback(() => {
         if (typeof window === 'undefined' || plannedEvents.length === 0) return;
@@ -683,6 +673,7 @@ export default function DailyTournaments() {
             details: `Outdated Schedule Report: ${t.tournament_name || 'Daily Tournament'} (${formatTime(t.start_time) || 'TBD'}, $${t.buy_in || 0})`,
             venueId: Number.isFinite(vid) && vid > 0 ? vid : null,
         });
+        setReportReason('Wrong Start Time');
         setSubmitStatus('idle');
         setSubmitError('');
         setSubmitReference('');
@@ -700,7 +691,7 @@ export default function DailyTournaments() {
         const effMaxBuyin = selectedBuyin.max || smartSearchParsed?.maxBuyin || null;
         if (effMaxBuyin) p.set('maxBuyin', String(effMaxBuyin));
         const effGame = (selectedGameType && selectedGameType !== 'all') ? selectedGameType : (smartSearchParsed?.gameFamily || null);
-        if (effGame) p.set('gameType', effGame);
+        if (effGame) p.set('game_type', effGame);
         const effMinGtd = minGuaranteed || (smartSearchParsed?.minGuaranteed ? String(smartSearchParsed.minGuaranteed) : null);
         if (effMinGtd) p.set('minGuaranteed', effMinGtd);
         const hasNlOnlyIntent = Boolean(smartSearchParsed && (smartSearchParsed.stateCode || smartSearchParsed.maxBuyin || smartSearchParsed.minGuaranteed || smartSearchParsed.gameFamily || smartSearchParsed.sortBy));
@@ -1478,7 +1469,7 @@ export default function DailyTournaments() {
                                 {radarSavedToast ? 'Default Poker Radar Saved' : 'Save As Default Radar'}
                             </button>
                             <span role="status" aria-live="polite" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
-                                {scheduleLoading ? 'Loading Daily Tournaments' : `${sortedTournaments.length.toLocaleString()} Daily Tournaments Shown`}
+                                {loading ? 'Loading Daily Tournaments' : `${sortedTournaments.length.toLocaleString()} Daily Tournaments Shown`}
                             </span>
                         </div>
                         {!liveSwrData && offlineDailyFallback && (
@@ -1566,7 +1557,7 @@ export default function DailyTournaments() {
                                         >
                                             {planOfflineSaved ? 'Plan Saved Offline' : 'Save Plan Offline'}
                                         </button>
-                                        {plannedEvents[0] && (Number.isFinite(Number(plannedEvents[0].latitude)) && Number.isFinite(Number(plannedEvents[0].longitude)) ? (
+                                        {plannedEvents[0] && (plannedEvents[0].latitude != null && plannedEvents[0].longitude != null && plannedEvents[0].latitude !== '' && plannedEvents[0].longitude !== '' && Number.isFinite(Number(plannedEvents[0].latitude)) && Number.isFinite(Number(plannedEvents[0].longitude)) && (Number(plannedEvents[0].latitude) !== 0 || Number(plannedEvents[0].longitude) !== 0) ? (
                                             <a
                                                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${plannedEvents[0].latitude},${plannedEvents[0].longitude}`)}`}
                                                 target="_blank"
@@ -1884,7 +1875,7 @@ export default function DailyTournaments() {
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({
                                                     venue_id: targetVenueId,
-                                                    field: reportReason === 'Wrong Start Time' ? 'start_time' : reportReason === 'Wrong Buy-In' ? 'buy_in' : 'other',
+                                                    field: reportReason === 'Wrong Start Time' ? 'time' : reportReason === 'Event Canceled' ? 'closed' : 'other',
                                                     details: detailText.slice(0, 1000),
                                                     tournament: roomName.slice(0, 200),
                                                 }),
@@ -1898,6 +1889,7 @@ export default function DailyTournaments() {
                                             setSubmitReference(reportJson.reference || '');
                                             setSubmitStatus('sent');
                                             setSubmitForm({ room: '', cityState: '', details: '', venueId: null });
+                                            setReportReason('Wrong Start Time');
                                         } catch {
                                             setSubmitStatus('error');
                                             setSubmitError('Network Error Submitting Schedule Tip. Please Try Again.');

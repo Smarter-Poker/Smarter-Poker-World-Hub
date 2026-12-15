@@ -1208,11 +1208,11 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                     <span className="tour-region-tag tour-region-tag--count">
                                                         {evtCount} Events
                                                     </span>
-                                                ) : (
+                                                ) : (series.events_count === 0 || seriesPayload?.meta?.source === 'database') ? (
                                                     <span className="tour-region-tag" data-testid="series-schedule-pending-badge">
                                                         Schedule Pending
                                                     </span>
-                                                )}
+                                                ) : null}
                                                 {series.main_event_buyin && (
                                                     <span className="tour-region-tag tour-region-tag--money">
                                                         {formatMoney(series.main_event_buyin)} Main

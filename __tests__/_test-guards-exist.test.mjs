@@ -1664,3 +1664,5 @@ import './trivia-master-wave-k-laws-20261212.test.mjs';
 import './pnm-phase22-ecosystem-perf-hardening.law.test.mjs';
 // Poker Near Me Phase 23: Edge CDN headers, live-tables 15s snapshot cache, venueMeta logo dedup, ETag SWR rollout, Player Radar, Corridor ICS/offline, Commander deep links, and coverage-floor verification.
 import './pnm-phase23-cdn-payload-player-loop.law.test.mjs';
+// Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
+import './pnm-phase24-forensic-root-cause.law.test.mjs';

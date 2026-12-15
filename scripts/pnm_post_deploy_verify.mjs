@@ -56,6 +56,7 @@ async function probeApiTelemetry(url, { maxBytes = null } = {}) {
     withinBudget: maxBytes ? bytes <= maxBytes : true,
     vercelCache: res.headers.get('x-vercel-cache') || null,
     cacheControl: res.headers.get('cache-control') || null,
+    cdnCacheControl: res.headers.get('cdn-cache-control') || res.headers.get('vercel-cdn-cache-control') || null,
     hasEtag: Boolean(res.headers.get('etag')),
   };
 }
@@ -149,7 +150,7 @@ async function main() {
   const llmsTxtOk = llmsRes.status === 200 && llmsText.includes('/hub/poker-near-me/in/nv/las-vegas?format=md');
   const offeringsJson = await offeringsRes.json().catch(() => null);
   const commanderOfferingsFeedOk = offeringsRes.status === 200 && typeof offeringsJson?.success === 'boolean';
-  const payloadBudgetsOk = dailyTel.status === 200 && dailyTel.withinBudget && toursTel.status === 200 && toursTel.withinBudget && seriesTel.status === 200 && seriesTel.withinBudget && liveCountsTel.status === 200 && liveCountsTel.withinBudget && eventsCalTel.status === 200 && eventsCalTel.withinBudget && venuesTel.status === 200 && venuesTel.withinBudget;
+  const payloadBudgetsOk = dailyTel.status === 200 && dailyTel.withinBudget && dailyTel.hasEtag && toursTel.status === 200 && toursTel.withinBudget && toursTel.hasEtag && seriesTel.status === 200 && seriesTel.withinBudget && seriesTel.hasEtag && liveCountsTel.status === 200 && liveCountsTel.withinBudget && liveCountsTel.hasEtag && eventsCalTel.status === 200 && eventsCalTel.withinBudget && eventsCalTel.hasEtag && venuesTel.status === 200 && venuesTel.withinBudget && venuesTel.hasEtag;
   const coverageFloorsOk = canary.passed >= 24 && canary.failed === 0 && dailyTel.bytes >= 100000 && toursTel.bytes >= 20000 && seriesTel.bytes >= 10000 && venuesTel.bytes >= 20000;
 
   const report = {

@@ -118,22 +118,37 @@ export function fetchVenueOfferings(venueId, fetchImpl = (typeof fetch === 'func
   const id = String(venueId ?? '');
   if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id)) || !fetchImpl) return Promise.resolve(null);
   const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.promise;
+  if (hit && Math.abs(Date.now() - hit.at) < TTL_MS) return hit.promise;
   const offlineKey = `venue_offerings:${id}`;
   const promise = fetchImpl(`/api/commander/public/venue-offerings?venue_id=${id}`)
     .then(async (res) => {
       if (!res || !res.ok) {
-        if (!res || (typeof res.status === 'number' && res.status >= 500)) {
+        const isTransient = !res || (typeof res.status === 'number' && (res.status >= 500 || res.status === 408 || res.status === 429));
+        if (isTransient) {
+          cache.delete(id);
           return readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null;
         }
         return null;
       }
       const json = await res.json();
+      if (!json || json.success !== true) {
+        cache.delete(id);
+        return readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null;
+      }
       const normalized = normalizeVenueOfferings(json);
-      writePnmOfflineCache(offlineKey, normalized, STATE_PACK_TTL_MS);
+      if (normalized != null) {
+        writePnmOfflineCache(offlineKey, normalized, STATE_PACK_TTL_MS);
+      }
       return normalized;
     })
-    .catch(() => readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null);
+    .catch(() => {
+      cache.delete(id);
+      return readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null;
+    });
+  if (!cache.has(id) && cache.size >= 200) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(id, { at: Date.now(), promise });
   return promise;
 }

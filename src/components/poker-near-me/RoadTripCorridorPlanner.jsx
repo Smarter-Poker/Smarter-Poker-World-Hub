@@ -27,18 +27,24 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    let hasQueryRoute = false;
     try {
       const sp = new URLSearchParams(window.location.search);
       const qFrom = sp.get('corridorFrom');
       const qTo = sp.get('corridorTo');
       const qDetour = Number(sp.get('corridorDetour'));
-      if (qFrom && US_HUBS.some((h) => h.id === qFrom)) setOriginId(qFrom);
-      if (qTo && US_HUBS.some((h) => h.id === qTo)) setDestId(qTo);
+      if (qFrom && US_HUBS.some((h) => h.id === qFrom)) { setOriginId(qFrom); hasQueryRoute = true; }
+      if (qTo && US_HUBS.some((h) => h.id === qTo)) { setDestId(qTo); hasQueryRoute = true; }
       if ([25, 40, 80].includes(qDetour)) setMaxDetourMi(qDetour);
     } catch { /* ignore */ }
     const saved = readPnmOfflineCache('corridor_trip_v1', { allowExpiredWhenOffline: true });
     if (Array.isArray(saved?.data?.stops) && saved.data.stops.length > 0) {
       setOfflineStops(saved.data.stops);
+      if (!hasQueryRoute) {
+        if (saved.data.originId && US_HUBS.some((h) => h.id === saved.data.originId)) setOriginId(saved.data.originId);
+        if (saved.data.destId && US_HUBS.some((h) => h.id === saved.data.destId)) setDestId(saved.data.destId);
+        if ([25, 40, 80].includes(Number(saved.data.maxDetourMi))) setMaxDetourMi(Number(saved.data.maxDetourMi));
+      }
     }
   }, []);
 
@@ -63,11 +69,24 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
       url.searchParams.set('corridorFrom', originId);
       url.searchParams.set('corridorTo', destId);
       url.searchParams.set('corridorDetour', String(maxDetourMi));
+      const str = url.toString();
+      const markCopied = () => {
+        setLinkCopied(true);
+        setTimeout(() => setLinkCopied(false), 2500);
+      };
       if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(url.toString()).catch(() => {});
+        navigator.clipboard.writeText(str).then(markCopied).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        if (document.execCommand('copy')) markCopied();
+        document.body.removeChild(ta);
       }
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2500);
     } catch { /* ignore */ }
   };
 
@@ -167,7 +186,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
                 border: '1px solid rgba(148, 163, 184, 0.35)',
                 background: '#0f172a',
                 color: '#f8fafc',
-                fontSize: '13px',
+                fontSize: '16px',
               }}
             >
               {US_HUBS.map((h) => (
@@ -188,7 +207,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
                 border: '1px solid rgba(148, 163, 184, 0.35)',
                 background: '#0f172a',
                 color: '#f8fafc',
-                fontSize: '13px',
+                fontSize: '16px',
               }}
             >
               {US_HUBS.map((h) => (

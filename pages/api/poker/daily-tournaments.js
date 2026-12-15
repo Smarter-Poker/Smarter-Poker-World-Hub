@@ -59,7 +59,7 @@ const dtRouteCache = new Map();
 const DT_CACHE_TTL_MS = 60 * 1000;
 const DT_KNOWN_CACHE_KEYS = [
     'day', 'exact_date', 'state', 'venue', 'type', 'minBuyin', 'maxBuyin',
-    'game_type', 'minGuaranteed', 'sort', 'venue_id', 'venue_ids',
+    'game_type', 'gameType', 'minGuaranteed', 'sort', 'venue_id', 'venue_ids',
     'include_groups', 'compact', 'limit',
 ];
 function getSupabase() {
@@ -140,6 +140,7 @@ async function handler(req, res) {
               minBuyin: _minBuyin,
               maxBuyin: _maxBuyin,
               game_type: _game_type,
+              gameType: _gameType,
               minGuaranteed: _minGuaranteed,
               sort: _sort = 'time',
               venue_id: _venue_id,
@@ -165,7 +166,7 @@ async function handler(req, res) {
           const type = safeStr(_type);
           const minBuyin = safeStr(_minBuyin);
           const maxBuyin = safeStr(_maxBuyin);
-          const game_type = safeStr(_game_type);
+          const game_type = safeStr(_game_type ?? _gameType);
           const minGuaranteed = safeStr(_minGuaranteed);
           const sort = safeStr(_sort) || 'time';
           const venue_id = safeStr(_venue_id);
@@ -215,8 +216,12 @@ async function handler(req, res) {
                           return res.status(304).end();
                       }
                   }
+                  if (req.method === 'HEAD' && typeof res.end === 'function') {
+                      return res.status(200).end();
+                  }
                   return res.status(200).json(cached.data);
               }
+              dtRouteCache.delete(dtCacheKey);
           }
 
           // venue_ids scopes the read to the caller's nearby rooms (Near Me Now).
@@ -1070,6 +1075,7 @@ async function handler(req, res) {
                   timezone: t.venue_timezone ?? t.timezone ?? null,
                   commander_enabled: Boolean(t.commander_enabled),
                   is_home_game: Boolean(t.is_home_game),
+                  home_group_id: t.home_group_id ?? null,
                   club_code: t.home_group_club_code ?? t.club_code ?? null,
                   slug: t.home_group_slug ?? t.slug ?? null,
                   pokerAtlasUrl: t.pokerAtlasUrl ?? null,
@@ -1086,8 +1092,10 @@ async function handler(req, res) {
               const entry = {};
               if (t.venue_slug) entry.slug = t.venue_slug;
               if (t.logo_url) entry.logo = t.logo_url;
-              if (Number.isFinite(Number(t.latitude))) entry.lat = Math.round(Number(t.latitude) * 1e4) / 1e4;
-              if (Number.isFinite(Number(t.longitude))) entry.lng = Math.round(Number(t.longitude) * 1e4) / 1e4;
+              const latNum = t.latitude != null && t.latitude !== '' ? Number(t.latitude) : NaN;
+              const lngNum = t.longitude != null && t.longitude !== '' ? Number(t.longitude) : NaN;
+              if (Number.isFinite(latNum) && (latNum !== 0 || lngNum !== 0)) entry.lat = Math.round(latNum * 1e4) / 1e4;
+              if (Number.isFinite(lngNum) && (latNum !== 0 || lngNum !== 0)) entry.lng = Math.round(lngNum * 1e4) / 1e4;
               if (Object.keys(entry).length > 0) venueMeta[key] = entry;
           }
           const stateCounts = countByField(publicTournaments, 'state');

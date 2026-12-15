@@ -88,6 +88,7 @@ function isoFromUtcMs(ms) {
 }
 
 function asDate(at) {
+  if (at === null) return null;
   const when = at instanceof Date ? at : new Date(at === undefined ? Date.now() : at);
   return Number.isFinite(when.getTime()) ? when : null;
 }
@@ -100,6 +101,16 @@ export function isIsoCalendarDate(value) {
 const VALID_ZONE_CACHE = new Map();
 const PARTS_FMT_CACHE = new Map();
 
+function setBoundedCache(map, key, value, maxSize = 256) {
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= maxSize) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
 /** A usable IANA zone name, or null (a bad zone must never throw). */
 export function validTimeZone(timeZone) {
   if (typeof timeZone !== 'string' || !timeZone.trim()) return null;
@@ -107,10 +118,10 @@ export function validTimeZone(timeZone) {
   if (VALID_ZONE_CACHE.has(zone)) return VALID_ZONE_CACHE.get(zone);
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
-    if (VALID_ZONE_CACHE.size < 256) VALID_ZONE_CACHE.set(zone, zone);
+    setBoundedCache(VALID_ZONE_CACHE, zone, zone);
     return zone;
   } catch {
-    if (VALID_ZONE_CACHE.size < 256) VALID_ZONE_CACHE.set(zone, null);
+    setBoundedCache(VALID_ZONE_CACHE, zone, null);
     return null;
   }
 }
@@ -127,7 +138,7 @@ function getZonedPartsFormatter(zone) {
       minute: '2-digit',
       hourCycle: 'h23',
     });
-    if (PARTS_FMT_CACHE.size < 256) PARTS_FMT_CACHE.set(zone, fmt);
+    setBoundedCache(PARTS_FMT_CACHE, zone, fmt);
   }
   return fmt;
 }
@@ -273,11 +284,11 @@ export function usTodayIsoDates(at = new Date()) {
  */
 export function countByLocalDay(instants, { timeZone = PNM_DEFAULT_TIME_ZONE, now = new Date(), days = 7 } = {}) {
   const zone = validTimeZone(timeZone) || PNM_DEFAULT_TIME_ZONE;
-  const today = isoDateInTimeZone(now, zone);
+  const today = isoDateInTimeZone(now, zone) || isoDateInTimeZone(new Date(), zone);
   const buckets = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     const date = addDaysToIsoDate(today, -offset);
-    buckets.push({ date, dayName: weekdayOfIsoDate(date).slice(0, 3), count: 0 });
+    buckets.push({ date, dayName: (weekdayOfIsoDate(date) || '').slice(0, 3), count: 0 });
   }
   const byDate = new Map(buckets.map((bucket) => [bucket.date, bucket]));
   let counted = 0;

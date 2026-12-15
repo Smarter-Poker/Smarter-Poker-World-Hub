@@ -230,7 +230,7 @@ async function handler(req, res) {
         // Memory Cache Check
         if (routeCache.has(routeCacheKey)) {
           const cached = routeCache.get(routeCacheKey);
-          if (Date.now() - cached.time < CACHE_TTL_MS) {
+          if (Math.abs(Date.now() - cached.time) < CACHE_TTL_MS) {
             if (cached.etag) {
               res.setHeader('ETag', cached.etag);
               const inm = String(req.headers?.['if-none-match'] || '').trim();
@@ -240,6 +240,7 @@ async function handler(req, res) {
             }
             return res.status(200).json(cached.data);
           }
+          routeCache.delete(routeCacheKey);
         }
       }
 

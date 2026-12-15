@@ -24,11 +24,11 @@ import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink
 import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
-const RakeCostCalculator = dynamic(() => import('../../../src/components/poker-near-me/RakeCostCalculator'), { ssr: false });
-const RoadTripCorridorPlanner = dynamic(() => import('../../../src/components/poker-near-me/RoadTripCorridorPlanner'), { ssr: false });
 import dynamic from 'next/dynamic';
 import { fetchVenueOfferings } from '../../../src/lib/poker-near-me/venueOfferings.mjs';
 import { etagFetchJson } from '../../../src/lib/poker-near-me/offlineCache';
+const RakeCostCalculator = dynamic(() => import('../../../src/components/poker-near-me/RakeCostCalculator'), { ssr: false });
+const RoadTripCorridorPlanner = dynamic(() => import('../../../src/components/poker-near-me/RoadTripCorridorPlanner'), { ssr: false });
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
@@ -283,12 +283,11 @@ export default function PokerRoomComparePage({
 
   const syncUrl = (nextList, nextMode = compareMode) => {
     const ids = nextList.map((v) => v.id).join(',');
-    const query = {};
+    const query = { ...(router.query || {}) };
+    delete query.venues;
+    delete query.mode;
     if (ids) query.venues = ids;
     if (nextMode === 'tournaments') query.mode = 'tournaments';
-    for (const k of ['corridorFrom', 'corridorTo', 'corridorDetour']) {
-      if (router.query?.[k]) query[k] = router.query[k];
-    }
     router.replace({ pathname: '/hub/poker-near-me/compare', query }, undefined, { shallow: true });
   };
 
@@ -904,7 +903,7 @@ export default function PokerRoomComparePage({
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#ffffff', marginBottom: '4px' }}>
                                       <span>{t.tournament_name || t.name || 'Daily Tournament'}</span>
                                       {grade && (
-                                        <span data-testid="compare-structure-grade" style={{ padding: '2px 7px', borderRadius: '999px', fontSize: '11px', background: 'rgba(56, 189, 248, 0.18)', color: '#7dd3fc', whiteSpace: 'nowrap' }}>
+                                        <span data-testid="compare-structure-grade" style={{ padding: '2px 7px', borderRadius: '999px', fontSize: '12px', background: 'rgba(56, 189, 248, 0.18)', color: '#7dd3fc', whiteSpace: 'nowrap' }}>
                                           {grade.label}
                                         </span>
                                       )}
@@ -913,6 +912,7 @@ export default function PokerRoomComparePage({
                                       {[
                                         t.buy_in ? `$${Number(t.buy_in).toLocaleString()} Buy-In` : null,
                                         t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()} GTD` : null,
+                                        Number(t.fee_pct) > 0 ? `${Number(t.fee_pct).toFixed(0)}% Fee` : null,
                                         cover ? `${cover.entries} To Cover` : null,
                                         stackInfo ? `${stackInfo.bbs} BB Start` : null,
                                         dur ? dur.label : null,

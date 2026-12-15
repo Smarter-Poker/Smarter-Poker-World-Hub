@@ -537,7 +537,10 @@ export default async function handler(req, res) {
     // narrows this below once it knows whether the answer carries Home Games
     // (venueCacheControl, src/lib/poker-near-me/venueApiCache.mjs).
     if (req.method === 'GET' || req.method === 'HEAD') {
-      res.setHeader('Cache-Control', venueCacheControl({ req }));
+      const ccVal = req.query?._rt ? 'private, no-store, max-age=0' : venueCacheControl({ req });
+      res.setHeader('Cache-Control', ccVal);
+      res.setHeader('CDN-Cache-Control', ccVal);
+      res.setHeader('Vercel-CDN-Cache-Control', ccVal);
     }
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
@@ -693,13 +696,18 @@ export default async function handler(req, res) {
               // it is cached no longer than the public Home Games directory
               // itself (/hub/home-games/in/[state]); the casino/room-only
               // directory keeps its longer window. See venueApiCache.mjs.
-              res.setHeader('Cache-Control', venueCacheControl({ req, homeGames: true }));
+              const hgCc = req.query?._rt ? 'private, no-store, max-age=0' : venueCacheControl({ req, homeGames: true });
+              res.setHeader('Cache-Control', hgCc);
+              res.setHeader('CDN-Cache-Control', hgCc);
+              res.setHeader('Vercel-CDN-Cache-Control', hgCc);
           }
           requestMaxResults = maxResults;
           requestFilters = { id, state, city, type: effectiveType, tournaments, search, featured, commander_only };
           let venues = [];
           if (commander_only === 'true') {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+              res.setHeader('CDN-Cache-Control', 'private, no-store');
+              res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
           }
           let hasMore = false;
           let pagingSource = 'database';
