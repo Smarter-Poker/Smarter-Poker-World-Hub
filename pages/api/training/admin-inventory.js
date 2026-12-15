@@ -1,24 +1,33 @@
 /**
- * GET /api/training/admin-inventory
+ * GET / POST /api/training/admin-inventory
  * -----------------------------------------------------------------------------
- * Admin-only read-only endpoint exposing the 107-game reviewed question
- * coverage report and searchable review ledger audit metadata (including
- * shared solver artifact checksum lookup). Never exposes answer choices or
- * solution payloads and fails closed (401/403) for unauthenticated or
- * non-admin callers.
+ * Admin-only endpoint exposing:
+ *   - GET ?view=coverage : 107-game reviewed question coverage & report counts
+ *   - GET ?view=search   : searchable review ledger metadata + artifactChecksum lookup
+ *   - GET ?view=reports  : bounded question dispute queue (zero reporter PII)
+ *   - GET ?view=impact   : bounded affected-attempt & shared-artifact impact counts
+ *   - GET ?view=export   : downloadable CSV/JSON 107-game coverage certification report
+ *   - POST               : auditable dispute triage (resolve / dismiss / quarantine_recommended)
+ *
+ * Never exposes answer choices, solution payloads, or player PII. Fails closed
+ * (401/403) for unauthenticated or non-admin callers.
  */
 
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from '../../../src/lib/training/approvedQuestionReviews.mjs';
 import {
+  buildReportResolutionRecord,
   buildTrainingAdminCoverageSummary,
+  formatTrainingAdminCoverageCsv,
   searchTrainingReviewInventory,
 } from '../../../src/lib/training/adminReviewInventory.mjs';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 let _supabase = null;
 function getSupabase() {
@@ -36,12 +45,13 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization');
 
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  if (!applyRateLimit(req, res, LIMITS.read)) return;
+  const rateLimitBucket = req.method === 'POST' ? LIMITS.write : LIMITS.read;
+  if (!applyRateLimit(req, res, rateLimitBucket)) return;
 
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) {
@@ -67,7 +77,55 @@ export default async function handler(req, res) {
       return res.status(403).json({ success: false, error: 'Admin access required' });
     }
 
+    // ── POST: Dispute triage (resolve / dismiss / quarantine_recommended) ──
+    if (req.method === 'POST') {
+      const record = buildReportResolutionRecord({
+        action: req.body?.action,
+        note: req.body?.note,
+        adminUserId: user.id,
+      });
+      if (!record) {
+        return res.status(400).json({ success: false, error: 'Invalid triage action' });
+      }
+      const reportId = typeof req.body?.reportId === 'string' && UUID_RE.test(req.body.reportId.trim())
+        ? req.body.reportId.trim()
+        : null;
+      const gameId = sanitizeParam(req.body?.gameId, 100);
+      const questionId = sanitizeIdentifier(req.body?.questionId, 180);
+
+      if (!reportId && (!gameId || !questionId)) {
+        return res.status(400).json({ success: false, error: 'Provide reportId or both gameId and questionId' });
+      }
+
+      let updateQuery = supabase
+        .from('training_question_reports')
+        .update({
+          resolved_at: record.resolved_at,
+          resolution: record.resolution,
+        });
+      if (reportId) {
+        updateQuery = updateQuery.eq('id', reportId);
+      } else {
+        updateQuery = updateQuery.eq('game_id', gameId).eq('question_id', questionId).is('resolved_at', null);
+      }
+      const { data: updatedRows, error: updateError } = await updateQuery.select('id, game_id, question_id, resolved_at, resolution');
+      if (updateError) {
+        console.warn('[AdminInventory] Report triage failed:', updateError.message);
+        return res.status(500).json({ success: false, error: 'Could not update report triage state' });
+      }
+      const updated = Array.isArray(updatedRows) ? updatedRows : [];
+      return res.status(200).json({
+        success: true,
+        action: record.action,
+        updatedCount: updated.length,
+        resolvedAt: record.resolved_at,
+        resolution: record.resolution,
+      });
+    }
+
+    // ── GET views ──────────────────────────────────────────────────────────
     const view = String(req.query?.view || 'coverage').trim().toLowerCase();
+
     if (view === 'search') {
       const result = searchTrainingReviewInventory({
         ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
@@ -83,6 +141,99 @@ export default async function handler(req, res) {
         success: true,
         view: 'search',
         ...result,
+      });
+    }
+
+    if (view === 'reports') {
+      const statusFilter = String(req.query?.status || 'open').trim().toLowerCase();
+      const gameFilter = sanitizeParam(req.query?.gameId, 100);
+      const limit = Math.min(100, Math.max(1, Number.parseInt(req.query?.limit, 10) || 50));
+      let query = supabase
+        .from('training_question_reports')
+        .select('id, game_id, question_id, reason, note, created_at, resolved_at, resolution')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (statusFilter === 'open') query = query.is('resolved_at', null);
+      else if (statusFilter === 'resolved') query = query.not('resolved_at', 'is', null);
+      if (gameFilter) query = query.eq('game_id', gameFilter);
+
+      const { data, error } = await query;
+      if (error) {
+        return res.status(503).json({ success: false, error: 'Question reports are temporarily unavailable' });
+      }
+      const items = (Array.isArray(data) ? data : []).map((row) => ({
+        id: row.id,
+        gameId: row.game_id,
+        questionId: row.question_id,
+        reason: row.reason,
+        note: row.note || null,
+        createdAt: row.created_at,
+        resolvedAt: row.resolved_at || null,
+        resolution: row.resolution || null,
+      }));
+      return res.status(200).json({
+        success: true,
+        view: 'reports',
+        status: statusFilter,
+        count: items.length,
+        items,
+      });
+    }
+
+    if (view === 'impact') {
+      const questionId = sanitizeIdentifier(req.query?.questionId, 180);
+      const gameId = sanitizeParam(req.query?.gameId, 100);
+      if (!questionId) {
+        return res.status(400).json({ success: false, error: 'questionId required' });
+      }
+      const ledgerMatches = searchTrainingReviewInventory({
+        ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
+        gameId,
+        query: questionId,
+        limit: 20,
+      }).items.filter((item) => item.questionId === questionId);
+      const artifactChecksum = ledgerMatches.find((item) => item.artifactChecksum)?.artifactChecksum || null;
+      const sharedArtifactMatches = artifactChecksum
+        ? searchTrainingReviewInventory({
+            ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
+            artifactChecksum,
+            limit: 100,
+          }).totalMatches
+        : 0;
+
+      const [answersRes, reportsRes, openReportsRes] = await Promise.all([
+        supabase
+          .from('training_answers')
+          .select('id', { count: 'exact', head: true })
+          .eq('question_id', questionId)
+          .then((r) => r)
+          .catch(() => ({ count: null, error: { message: 'answers_unavailable' } })),
+        supabase
+          .from('training_question_reports')
+          .select('id', { count: 'exact', head: true })
+          .eq('question_id', questionId)
+          .then((r) => r)
+          .catch(() => ({ count: null, error: { message: 'reports_unavailable' } })),
+        supabase
+          .from('training_question_reports')
+          .select('id', { count: 'exact', head: true })
+          .eq('question_id', questionId)
+          .is('resolved_at', null)
+          .then((r) => r)
+          .catch(() => ({ count: null, error: { message: 'reports_unavailable' } })),
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        view: 'impact',
+        questionId,
+        gameId: gameId || ledgerMatches[0]?.gameId || null,
+        artifactChecksum,
+        sharedArtifactQuestionsCount: sharedArtifactMatches,
+        affectedAnswersCount: !answersRes?.error && Number.isFinite(answersRes?.count) ? answersRes.count : null,
+        totalReportsCount: !reportsRes?.error && Number.isFinite(reportsRes?.count) ? reportsRes.count : null,
+        openReportsCount: !openReportsRes?.error && Number.isFinite(openReportsRes?.count) ? openReportsRes.count : null,
+        reviewRecords: ledgerMatches,
       });
     }
 
@@ -103,6 +254,23 @@ export default async function handler(req, res) {
       ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
       reportRows,
     });
+
+    if (view === 'export') {
+      const format = String(req.query?.format || 'json').trim().toLowerCase();
+      if (format === 'csv') {
+        const csv = formatTrainingAdminCoverageCsv(summary);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="training-coverage-107.csv"');
+        return res.status(200).send(csv);
+      }
+      res.setHeader('Content-Disposition', 'attachment; filename="training-coverage-107.json"');
+      return res.status(200).json({
+        success: true,
+        view: 'export',
+        exportedAt: new Date().toISOString(),
+        ...summary,
+      });
+    }
 
     return res.status(200).json({
       success: true,

@@ -505,11 +505,16 @@ export default function SessionDashboard() {
   const [adminSourceKind, setAdminSourceKind] = useState('all');
   const [adminSearchState, setAdminSearchState] = useState(null);
   const [adminSearchLoading, setAdminSearchLoading] = useState(false);
+  const [adminReportsState, setAdminReportsState] = useState(null);
+  const [adminTriageBusyId, setAdminTriageBusyId] = useState(null);
+  const [adminExportBusy, setAdminExportBusy] = useState(false);
   const adminSequence = useRef(0);
   const adminCoverage = opsFunnel?.scope === 'global' && adminCoverageState?.ownerId === opsOwnerId
     && getAuthUser()?.id === opsOwnerId ? adminCoverageState.data : null;
   const adminSearch = opsFunnel?.scope === 'global' && adminSearchState?.ownerId === opsOwnerId
     && getAuthUser()?.id === opsOwnerId ? adminSearchState.data : null;
+  const adminReports = opsFunnel?.scope === 'global' && adminReportsState?.ownerId === opsOwnerId
+    && getAuthUser()?.id === opsOwnerId ? adminReportsState.data : null;
 
   const fetchAdminCoverage = useCallback(async () => {
     const sequence = ++adminSequence.current;
@@ -517,10 +522,17 @@ export default function SessionDashboard() {
     if (opsAuthLoading || !opsOwnerId || opsFunnel?.scope !== 'global' || !isCurrent()) return;
     try {
       setAdminCoverageLoading(true);
-      const res = await authedFetch('/api/training/admin-inventory?view=coverage');
-      const json = await res.json().catch(() => null);
-      if (isCurrent() && res.ok && json?.success) {
-        setAdminCoverageState({ ownerId: opsOwnerId, data: json });
+      const [covRes, repRes] = await Promise.all([
+        authedFetch('/api/training/admin-inventory?view=coverage'),
+        authedFetch('/api/training/admin-inventory?view=reports&status=open&limit=25'),
+      ]);
+      const covJson = await covRes.json().catch(() => null);
+      const repJson = await repRes.json().catch(() => null);
+      if (isCurrent() && covRes.ok && covJson?.success) {
+        setAdminCoverageState({ ownerId: opsOwnerId, data: covJson });
+      }
+      if (isCurrent() && repRes.ok && repJson?.success) {
+        setAdminReportsState({ ownerId: opsOwnerId, data: repJson });
       }
     } catch {
       /* non-blocking admin inventory */
@@ -528,6 +540,47 @@ export default function SessionDashboard() {
       if (isCurrent()) setAdminCoverageLoading(false);
     }
   }, [opsAuthLoading, opsOwnerId, opsFunnel?.scope]);
+
+  const handleAdminExport = useCallback(async (format) => {
+    if (opsAuthLoading || !opsOwnerId || opsFunnel?.scope !== 'global') return;
+    try {
+      setAdminExportBusy(true);
+      const res = await authedFetch(`/api/training/admin-inventory?view=export&format=${format}`);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = format === 'csv' ? 'training-coverage-107.csv' : 'training-coverage-107.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      /* non-blocking export */
+    } finally {
+      setAdminExportBusy(false);
+    }
+  }, [opsAuthLoading, opsOwnerId, opsFunnel?.scope]);
+
+  const handleAdminReportTriage = useCallback(async (reportId, action) => {
+    if (opsAuthLoading || !opsOwnerId || opsFunnel?.scope !== 'global' || !reportId) return;
+    try {
+      setAdminTriageBusyId(reportId);
+      const res = await authedFetch('/api/training/admin-inventory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportId, action }),
+      });
+      if (res.ok) {
+        await fetchAdminCoverage();
+      }
+    } catch {
+      /* non-blocking triage */
+    } finally {
+      setAdminTriageBusyId(null);
+    }
+  }, [opsAuthLoading, opsOwnerId, opsFunnel?.scope, fetchAdminCoverage]);
 
   const runAdminInventorySearch = useCallback(async (event) => {
     if (event?.preventDefault) event.preventDefault();
@@ -557,6 +610,7 @@ export default function SessionDashboard() {
     } else {
       setAdminCoverageState(null);
       setAdminSearchState(null);
+      setAdminReportsState(null);
     }
   }, [opsFunnel?.scope, fetchAdminCoverage]);
 
@@ -1001,9 +1055,17 @@ export default function SessionDashboard() {
                         Server-Authoritative Review Ledger Audit Across All 107 Games With Artifact Checksum Lookup.
                       </p>
                     </div>
-                    <button type="button" className="sd-button" onClick={fetchAdminCoverage}>
-                      Refresh Inventory
-                    </button>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" className="sd-button" onClick={fetchAdminCoverage}>
+                        Refresh Inventory
+                      </button>
+                      <button type="button" className="sd-button" disabled={adminExportBusy} onClick={() => handleAdminExport('csv')}>
+                        Export CSV
+                      </button>
+                      <button type="button" className="sd-button" disabled={adminExportBusy} onClick={() => handleAdminExport('json')}>
+                        Export JSON
+                      </button>
+                    </div>
                   </div>
                   {adminCoverageLoading && !adminCoverage ? (
                     <p className={sc.copy} style={{ marginTop: 8 }}>Loading Reviewed Question Inventory...</p>
@@ -1072,6 +1134,52 @@ export default function SessionDashboard() {
                                   <strong className={item.status === 'approved' ? sc.up : sc.down}>
                                     {item.status === 'approved' ? 'Approved' : 'Revoked'}
                                   </strong>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                      {adminReports && Array.isArray(adminReports.items) && (
+                        <div style={{ display: 'grid', gap: 6 }}>
+                          <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                            Open Question Disputes ({adminReports.count})
+                          </strong>
+                          {adminReports.items.length === 0 ? (
+                            <p className={sc.copy} style={{ margin: 0 }}>Zero Open Question Disputes.</p>
+                          ) : (
+                            <ul className={sc.list}>
+                              {adminReports.items.slice(0, 10).map((rep) => (
+                                <li key={rep.id} className={sc.row} style={{ flexWrap: 'wrap', gap: 8 }}>
+                                  <span className={sc.rowLabel}>
+                                    {rep.gameId} · {rep.questionId} ({rep.reason})
+                                  </span>
+                                  <span style={{ display: 'inline-flex', gap: 6 }}>
+                                    <button
+                                      type="button"
+                                      className="sd-button"
+                                      disabled={adminTriageBusyId === rep.id}
+                                      onClick={() => handleAdminReportTriage(rep.id, 'resolve')}
+                                    >
+                                      Resolve
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="sd-button"
+                                      disabled={adminTriageBusyId === rep.id}
+                                      onClick={() => handleAdminReportTriage(rep.id, 'quarantine_recommended')}
+                                    >
+                                      Flag Quarantine
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="sd-button"
+                                      disabled={adminTriageBusyId === rep.id}
+                                      onClick={() => handleAdminReportTriage(rep.id, 'dismiss')}
+                                    >
+                                      Dismiss
+                                    </button>
+                                  </span>
                                 </li>
                               ))}
                             </ul>
