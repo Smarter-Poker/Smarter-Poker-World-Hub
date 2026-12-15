@@ -945,11 +945,20 @@ export function mapMyLeagueRows(rows) {
     .map(row => {
       const nested = row.commander_leagues && typeof row.commander_leagues === 'object' ? row.commander_leagues : {};
       const status = String(nested.status || row.league_status || row.status || '').toLowerCase();
+      let rawScoring = nested.scoring_system ?? row.scoring_system;
+      if (typeof rawScoring === 'string' && rawScoring.trim().startsWith('{')) {
+        try { rawScoring = JSON.parse(rawScoring); } catch { rawScoring = null; }
+      }
+      const isPractice = Boolean(
+        nested.is_practice
+        || row.is_practice
+        || (rawScoring && typeof rawScoring === 'object' && rawScoring.practice)
+      );
       return {
         id: row.league_id || nested.id || null,
         name: safeText(nested.name || row.league_name || row.name, 'League'),
         status,
-        is_practice: Boolean(nested.is_practice || row.is_practice),
+        is_practice: isPractice,
         rank: toPositiveIntOrNull(row.rank),
         points: toSafeNumber(row.points, 0),
         events_played: Math.max(0, Math.trunc(toSafeNumber(row.events_played, 0))),
@@ -1814,20 +1823,55 @@ export function computePathToClinch(board = null, myRow = null, cfgInput = null)
 }
 
 /**
- * Build the Commander public calendar (.ics) subscription URL for a league.
+ * Shorten a full personal name to "First L." for public URLs and OG cards.
+ * Single-word handles pass through unchanged; already-shortened names stay idempotent.
+ */
+export function shortenPublicName(name) {
+  const cleaned = safeText(name, '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
+  if (!cleaned) return '';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] || '';
+  const lastToken = parts[parts.length - 1].replace(/\.+$/, '');
+  if (!lastToken) return parts[0];
+  return `${parts[0]} ${lastToken.charAt(0).toUpperCase()}.`;
+}
+
+/**
+ * Resolve a league's venue_id across direct venue_id, summary.venue_id, and
+ * legacy `venues: [id]` arrays when `venue_id` is null.
+ */
+export function resolveLeagueVenueId(league, summary = null) {
+  const direct = league?.venue_id ?? summary?.venue_id;
+  if (direct !== null && direct !== undefined && String(direct).trim() !== '') {
+    const str = String(direct).trim();
+    const num = Number(str);
+    if (!Number.isFinite(num) || num > 0) {
+      return str;
+    }
+  }
+  if (Array.isArray(league?.venues)) {
+    const found = league.venues.find((v) => Number.isFinite(Number(v)) && Number(v) > 0);
+    if (found !== undefined && found !== null) return String(found).trim();
+  }
+  return '';
+}
+
+/**
+ * Build the same-origin Commander public calendar (.ics) subscription URL for a league.
  */
 export function buildLeagueCalendarUrl(leagueId) {
   const id = safeText(leagueId, '').trim();
   if (!id) return '';
-  return `https://commander.smarter.poker/api/commander/public/league-calendar?league_id=${encodeURIComponent(id)}`;
+  return `/api/commander/public/league-calendar?league_id=${encodeURIComponent(id)}`;
 }
 
 /**
  * Format a league division or wildcard tier label in English or Espanol.
+ * Returns '' for empty or default 'open' divisions so non-division leagues do not show bogus pills.
  */
 export function formatDivisionLabel(division, lang = 'en') {
   const key = safeText(division, '').toLowerCase().trim().replace(/[\s-]+/g, '_');
-  if (!key) return '';
+  if (!key || key === 'open') return '';
   const isEs = String(lang || 'en').toLowerCase() === 'es';
   if (key === 'championship' || key === 'gold' || key === 'premier' || key === 'division_a' || key === 'a') {
     return isEs ? 'Campeonato' : 'Championship';
@@ -1911,22 +1955,22 @@ export function formatDisputeStatus(status, lang = 'en') {
 // ---------------------------------------------------------------------------
 
 /**
- * Build the Commander public standings CSV download URL for a league.
+ * Build the same-origin Commander public standings CSV download URL for a league.
  */
 export function buildLeagueCsvDownloadUrl(leagueId) {
   const id = safeText(leagueId, '').trim();
   if (!id) return '';
-  return `https://commander.smarter.poker/api/commander/public/league-standings?league_id=${encodeURIComponent(id)}&format=csv`;
+  return `/api/commander/public/league-standings?league_id=${encodeURIComponent(id)}&format=csv`;
 }
 
 /**
- * Build the Commander public venue all-time career leaderboard URL.
+ * Build the same-origin Commander public venue all-time career leaderboard URL.
  */
 export function buildVenueCareerLeaderboardUrl(venueId, limit = 25) {
   const id = safeText(venueId, '').trim();
   if (!id) return '';
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(toSafeNumber(limit, 25)) || 25));
-  return `https://commander.smarter.poker/api/commander/public/league-career?venue_id=${encodeURIComponent(id)}&limit=${encodeURIComponent(safeLimit)}`;
+  return `/api/commander/public/league-career?venue_id=${encodeURIComponent(id)}&limit=${encodeURIComponent(safeLimit)}`;
 }
 
 /**
@@ -1934,7 +1978,8 @@ export function buildVenueCareerLeaderboardUrl(venueId, limit = 25) {
  */
 export function normalizeCareerLeaders(payload) {
   const unwrapped = payload && typeof payload === 'object' && !Array.isArray(payload)
-    ? (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data) && !Array.isArray(payload.leaders)
+    ? (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+      && !Array.isArray(payload.leaders) && !Array.isArray(payload.leaderboard)
       ? payload.data
       : payload)
     : null;
@@ -1942,7 +1987,9 @@ export function normalizeCareerLeaders(payload) {
   const seasonsCounted = Math.max(0, Math.trunc(toSafeNumber(unwrapped?.seasons_counted, 0)));
   const rawLeaders = Array.isArray(payload)
     ? payload
-    : (Array.isArray(unwrapped?.leaders) ? unwrapped.leaders : []);
+    : (Array.isArray(unwrapped?.leaders)
+      ? unwrapped.leaders
+      : (Array.isArray(unwrapped?.leaderboard) ? unwrapped.leaderboard : []));
 
   const leaders = [];
   for (let i = 0; i < rawLeaders.length; i++) {
@@ -1953,8 +2000,8 @@ export function normalizeCareerLeaders(payload) {
     leaders.push({
       rank: toPositiveIntOrNull(row.rank) ?? (leaders.length + 1),
       player_name: playerName,
-      titles: Math.max(0, Math.trunc(toSafeNumber(row.titles, 0))),
-      lifetime_points: Math.max(0, Math.round(toSafeNumber(row.lifetime_points ?? row.points, 0))),
+      titles: Math.max(0, Math.trunc(toSafeNumber(row.titles ?? row.championship_titles, 0))),
+      lifetime_points: Math.max(0, Math.round(toSafeNumber(row.lifetime_points ?? row.career_points ?? row.points, 0))),
       career_wins: Math.max(0, Math.trunc(toSafeNumber(row.career_wins ?? row.wins, 0))),
       career_final_tables: Math.max(0, Math.trunc(toSafeNumber(row.career_final_tables ?? row.final_tables, 0))),
       best_season_points: Math.max(0, Math.round(toSafeNumber(row.best_season_points, 0))),
@@ -1980,7 +2027,8 @@ export function normalizeBubbleWatch(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return empty;
 
   const src = payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
-    && !payload.leader && !payload.top_climbers && !payload.newly_clinched && !payload.bubble_players
+    && !payload.leader && !payload.top_climbers && !payload.biggest_climbers
+    && !payload.newly_clinched && !payload.bubble_players && !payload.bubble_watch
     ? payload.data
     : payload;
 
@@ -1998,7 +2046,10 @@ export function normalizeBubbleWatch(payload) {
     }
   }
 
-  const topClimbers = (Array.isArray(src.top_climbers) ? src.top_climbers : [])
+  const rawClimbers = Array.isArray(src.top_climbers)
+    ? src.top_climbers
+    : (Array.isArray(src.biggest_climbers) ? src.biggest_climbers : []);
+  const topClimbers = rawClimbers
     .filter((item) => item && typeof item === 'object')
     .map((item) => {
       const playerName = safeText(item.player_name ?? item.name, '').trim();
@@ -2029,20 +2080,31 @@ export function normalizeBubbleWatch(payload) {
     })
     .filter(Boolean);
 
-  const bubblePlayers = (Array.isArray(src.bubble_players) ? src.bubble_players : [])
+  const rawBubble = Array.isArray(src.bubble_players)
+    ? src.bubble_players
+    : (Array.isArray(src.bubble_watch) ? src.bubble_watch : []);
+  const bubblePlayers = rawBubble
     .filter((item) => item && typeof item === 'object')
     .map((item) => {
       const playerName = safeText(item.player_name ?? item.name, '').trim();
       if (!playerName) return null;
-      const rawGap = item.points_from_cut ?? item.gap ?? item.points_to_cut;
+      const rawGap = item.points_from_cut ?? item.gap_to_cut ?? item.gap ?? item.points_to_cut;
+      const positionVsCut = safeText(item.position_vs_cut, '').trim().toLowerCase();
+      let pointsFromCut = rawGap === null || rawGap === undefined || rawGap === ''
+        ? null
+        : Math.round(toSafeNumber(rawGap, 0));
+      if (pointsFromCut !== null && pointsFromCut > 0 && (positionVsCut === 'above' || positionVsCut === 'above_cut' || positionVsCut === 'in' || positionVsCut === 'safe')) {
+        pointsFromCut = -pointsFromCut;
+      } else if (pointsFromCut !== null && pointsFromCut < 0 && (positionVsCut === 'below' || positionVsCut === 'below_cut' || positionVsCut === 'out' || positionVsCut === 'behind')) {
+        pointsFromCut = Math.abs(pointsFromCut);
+      }
       return {
         player_name: playerName,
         rank: toPositiveIntOrNull(item.rank),
         points: Math.max(0, Math.round(toSafeNumber(item.points, 0))),
-        points_from_cut: rawGap === null || rawGap === undefined || rawGap === ''
-          ? null
-          : Math.round(toSafeNumber(rawGap, 0)),
-        qualified: Boolean(item.qualified),
+        points_from_cut: pointsFromCut,
+        position_vs_cut: positionVsCut || null,
+        qualified: Boolean(item.qualified || positionVsCut === 'above' || positionVsCut === 'above_cut'),
         clinched: Boolean(item.clinched),
       };
     })

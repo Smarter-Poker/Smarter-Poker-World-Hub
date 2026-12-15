@@ -8,7 +8,7 @@
  */
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { formatMilestoneBadges, safeText } from '../../../../src/lib/commanderLeagueDisplay';
+import { formatMilestoneBadges, safeText, shortenPublicName } from '../../../../src/lib/commanderLeagueDisplay';
 import { renderLeagueWrappedSvg } from '../../../../src/lib/og/leagueWrappedSvg';
 
 export const LEAGUE_WRAPPED_CACHE_CONTROL = 'public, max-age=300, s-maxage=900';
@@ -78,10 +78,11 @@ export default async function handler(req, res) {
     const totalPlayers = Number(data.summary?.total_players ?? league.player_count) || standings.length || 0;
 
     let selectedRow = null;
-    if (requestedPlayer) {
-      const needle = requestedPlayer.toLowerCase();
+    const shortenedRequested = shortenPublicName(requestedPlayer);
+    if (shortenedRequested) {
+      const needle = shortenedRequested.toLowerCase();
       selectedRow = standings.find(
-        (r) => safeText(r?.player_name, '').trim().toLowerCase() === needle
+        (r) => shortenPublicName(r?.player_name).toLowerCase() === needle
       ) || null;
     } else if (standings.length > 0) {
       selectedRow = standings[0];
@@ -96,7 +97,7 @@ export default async function handler(req, res) {
       leagueName: safeText(league.name, 'Club Commander Poker League'),
       season: safeText(league.season ?? league.season_label, ''),
       venueName: safeText(league.venue_name, ''),
-      playerName: safeText(selectedRow?.player_name, requestedPlayer || 'League Player'),
+      playerName: shortenPublicName(selectedRow?.player_name || requestedPlayer) || 'League Player',
       rank: rowRank,
       totalPlayers,
       points: Number(selectedRow?.points) || 0,
@@ -122,7 +123,7 @@ export default async function handler(req, res) {
     const fallbackSvg = renderLeagueWrappedSvg({
       leagueName: 'Club Commander Poker League',
       season: 'Smarter.Poker',
-      playerName: requestedPlayer || 'League Player',
+      playerName: shortenPublicName(requestedPlayer) || 'League Player',
     });
     const rendered = await renderPngOrFallbackSvg(fallbackSvg, forceSvg);
     res.setHeader('Content-Type', rendered.contentType);

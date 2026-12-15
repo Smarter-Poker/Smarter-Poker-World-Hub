@@ -114,7 +114,7 @@ function BadgeChip({ label }) {
         background: theme.bg,
         border: `1px solid ${theme.border}`,
         color: theme.color,
-        fontSize: '11px',
+        fontSize: '12px',
         fontWeight: 800,
       }}
     >
@@ -195,7 +195,7 @@ export default function LeagueTrophyCase({ userId, isOwnProfile = false, initial
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#F2F7FF' }}>
               Club Commander League Trophies
             </h3>
-            <p style={{ margin: 0, fontSize: '11px', color: '#BDD0E2' }}>
+            <p style={{ margin: 0, fontSize: '12px', color: '#BDD0E2' }}>
               Verified Season Titles &amp; Active Race Badges
             </p>
           </div>
@@ -263,7 +263,7 @@ export default function LeagueTrophyCase({ userId, isOwnProfile = false, initial
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#4DC660', fontVariantNumeric: 'tabular-nums' }}>
                 {Number(summary.titles || 0).toLocaleString('en-US')}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>
                 Season Titles
               </div>
             </div>
@@ -271,7 +271,7 @@ export default function LeagueTrophyCase({ userId, isOwnProfile = false, initial
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#86DAFF', fontVariantNumeric: 'tabular-nums' }}>
                 {Number(summary.podiums || 0).toLocaleString('en-US')}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>
                 Top 3 Podiums
               </div>
             </div>
@@ -279,7 +279,7 @@ export default function LeagueTrophyCase({ userId, isOwnProfile = false, initial
               <div style={{ fontSize: '20px', fontWeight: 800, color: '#F2F7FF', fontVariantNumeric: 'tabular-nums' }}>
                 {Number(summary.active_races || trophies.length).toLocaleString('en-US')}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#BDD0E2', marginTop: '2px' }}>
                 Leagues Played
               </div>
             </div>
@@ -363,7 +363,7 @@ export default function LeagueTrophyCase({ userId, isOwnProfile = false, initial
                             background: 'rgba(34, 211, 238, 0.12)',
                             border: '1px solid rgba(34, 211, 238, 0.35)',
                             color: '#22D3EE',
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontWeight: 700,
                           }}
                         >

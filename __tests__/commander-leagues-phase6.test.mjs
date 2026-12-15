@@ -292,7 +292,8 @@ test('/api/og/league-wrapped/[id] renders 1200x630 PNG & ?format=svg from public
     await handler({ method: 'GET', query: { id: leagueUuid, player: 'Elena Vargas', format: 'svg' } }, svgRes);
     assert.equal(svgRes.statusCode, 200);
     assert.match(svgRes.headers['content-type'], /^image\/svg\+xml/);
-    assert.match(svgRes.body, /Elena Vargas/);
+    assert.match(svgRes.body, /Elena V\./);
+    assert.ok(!svgRes.body.includes('Elena Vargas'), 'full last name must never appear on wrapped card');
     assert.match(svgRes.body, /Lone Star Championship League/);
     assert.match(svgRes.body, /Season Champion/);
     assert.match(svgRes.body, /1,940 Pts/);
@@ -347,7 +348,7 @@ test('computePathToClinch, buildLeagueCalendarUrl, formatDivisionLabel, formatMi
 
   assert.equal(
     buildLeagueCalendarUrl('11111111-2222-4333-8444-555555555555'),
-    'https://commander.smarter.poker/api/commander/public/league-calendar?league_id=11111111-2222-4333-8444-555555555555'
+    '/api/commander/public/league-calendar?league_id=11111111-2222-4333-8444-555555555555'
   );
 
   assert.equal(formatDivisionLabel('championship', 'en'), 'Championship');
