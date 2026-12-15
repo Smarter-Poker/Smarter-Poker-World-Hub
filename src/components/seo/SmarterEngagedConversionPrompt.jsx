@@ -60,6 +60,7 @@ function promptCopyForPath(path) {
     };
   }
   if (
+    path.startsWith('/daily-tournaments') ||
     path.startsWith('/poker-rooms') ||
     path.startsWith('/poker-series') ||
     path.startsWith('/hub/venues') ||
@@ -143,15 +144,22 @@ export default function SmarterEngagedConversionPrompt() {
       triggerOnce('exit-intent');
     };
 
+    let maxScrollY = 0;
     const onScroll = () => {
       if (Date.now() - mountedAt < 15000) return;
       const docHeight = Math.max(
         document.documentElement.scrollHeight - window.innerHeight,
         1
       );
-      const ratio = window.scrollY / docHeight;
+      const y = window.scrollY;
+      if (y > maxScrollY) maxScrollY = y;
+      const ratio = y / docHeight;
       if (ratio >= 0.72) {
         triggerOnce('deep-scroll');
+        return;
+      }
+      if (maxScrollY / docHeight >= 0.45 && maxScrollY - y >= 140) {
+        triggerOnce('scroll-reversal');
       }
     };
 

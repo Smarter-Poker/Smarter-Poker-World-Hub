@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import {
@@ -401,6 +402,12 @@ export default function StateDailyTournamentsPage({
             </div>
           ) : null}
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="daily"
+          label={stateMeta.name}
+          redirectPath={pagePath}
+        />
 
         <section
           aria-label="Filter State Daily Tournaments"
