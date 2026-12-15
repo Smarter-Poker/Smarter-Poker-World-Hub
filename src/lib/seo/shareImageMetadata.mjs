@@ -6,8 +6,10 @@ export function absoluteShareImage(url) {
 // Known source dimensions are kept with the image identity, not guessed from
 // the site's default landscape card. Other images retain existing defaults.
 export function shareImageMetadata(url) {
-  const path = String(absoluteShareImage(url) || '').split(/[?#]/)[0];
-  const isSvgOgCard = /^https:\/\/smarter\.poker\/api\/og\/league\//i.test(path) || /\.svg$/i.test(path);
+  const full = String(absoluteShareImage(url) || '');
+  const path = full.split(/[?#]/)[0];
+  const isExplicitSvgQuery = /[?&]format=svg(?:&|$)/i.test(full);
+  const isSvgOgCard = isExplicitSvgQuery || /\.svg$/i.test(path);
   const isDynamicOgCard = /^https:\/\/smarter\.poker\/api\/og\//i.test(path);
   const type = isSvgOgCard ? 'image/svg+xml'
     : isDynamicOgCard || /\.png$/i.test(path) ? 'image/png'

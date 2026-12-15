@@ -11,7 +11,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../../src/components/seo/HubPageSummary';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
-import { Trophy, Users, Calendar, ChevronRight, Search, DollarSign, Award, Layers, AlertCircle, RefreshCw, Crown } from 'lucide-react';
+import { Trophy, Users, Calendar, CalendarPlus, ChevronRight, Search, DollarSign, Award, Layers, AlertCircle, RefreshCw, Crown } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import { getFreshAccessToken } from '../../../../src/lib/authUtils';
@@ -27,6 +27,8 @@ import {
   formatMyLeagueRank,
   normalizeLeagueRankings,
   buildLeaguesDirectorySchemas,
+  buildLeagueCalendarUrl,
+  formatDivisionLabel,
   LeagueLoadError,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
@@ -132,11 +134,21 @@ function LeagueCard({ league, onView }) {
   const prize = formatPrizePoolSummary({ prize_pool: league.prize_pool });
   const seasonLabel = safeText(league.season, '').trim();
   const championName = safeText(league.champion_name, '').trim();
+  const divisionBadge = formatDivisionLabel(league.division || (cfg.wildcard_enabled ? 'wildcard' : (cfg.divisions_enabled ? 'championship' : '')), 'en');
+  const calendarUrl = buildLeagueCalendarUrl(league.id);
 
   return (
-    <button
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => onView(league.id)}
-      className="w-full cmd-panel cmd-corner-lights p-4 text-left hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] transition-all group"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onView(league.id);
+        }
+      }}
+      className="w-full cmd-panel cmd-corner-lights p-4 text-left hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] transition-all group cursor-pointer"
     >
       {/* Corner glow lights */}
       <span className="cmd-light cmd-light-tl" />
@@ -177,6 +189,11 @@ function LeagueCard({ league, onView }) {
             Championship Final
           </span>
         )}
+        {divisionBadge && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#1054AE]/25 text-[#86DAFF] border border-[#1981EC]/50">
+            {divisionBadge}
+          </span>
+        )}
         {championName && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
             <Crown className="w-3 h-3" aria-hidden="true" />
@@ -213,9 +230,24 @@ function LeagueCard({ league, onView }) {
         <span className="text-xs text-[#9FB3C8]">
           {formatShortDate(league.season_start)} - {formatShortDate(league.season_end)}
         </span>
-        <ChevronRight className="w-5 h-5 text-[#9FB3C8] group-hover:text-[#22D3EE] transition-colors" />
+        <div className="flex items-center gap-2">
+          {calendarUrl && league.status !== 'completed' && (
+            <a
+              href={calendarUrl}
+              download
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Add ${safeText(league.name, 'League')} Schedule To Calendar`}
+              title="Add To Calendar"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-[#0D192E] text-[#86DAFF] border border-[#445E77] hover:border-[#22D3EE]"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Calendar</span>
+            </a>
+          )}
+          <ChevronRight className="w-5 h-5 text-[#9FB3C8] group-hover:text-[#22D3EE] transition-colors" />
+        </div>
       </div>
-    </button>
+    </div>
   );
 }
 
