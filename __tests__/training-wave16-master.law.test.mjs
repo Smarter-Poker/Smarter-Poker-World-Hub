@@ -736,12 +736,12 @@ test('Law 7: Wave O-R engines, UI wiring, ledger integrity audit, and RTA/admin 
   assert.match(hook, /serverEvidence:\s*\{/);
 
   const entry = readText('src/components/training/TrainingGameEntry.jsx');
-  assert.match(entry, /\/hub\/training\/methodology/);
+  assert.match(entry, /\/hub\/training\/glossary\?section=methodology/);
 
-  const methodology = readText('pages/hub/training/methodology.js');
-  assert.match(methodology, /data-training-methodology-hero="true"/);
-  assert.match(methodology, /data-training-board-texture-explorer="true"/);
-  assert.match(methodology, /countLabel\(item\.games,\s*'Game'\)/);
+  const glossary = readText('pages/hub/training/glossary.js');
+  assert.match(glossary, /data-training-methodology-hero="true"/);
+  assert.match(glossary, /data-training-board-texture-explorer="true"/);
+  assert.match(glossary, /countLabel\(item\.games,\s*'Game'\)/);
 
   const dashboard = readText('pages/hub/training/session-dashboard.js');
   assert.match(dashboard, /data-training-export-anki="true"/);

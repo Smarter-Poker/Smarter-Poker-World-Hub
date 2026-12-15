@@ -209,15 +209,14 @@ test('all 229 fixed-footer physical routes resolve to one exact-artwork family',
   // 227 with the Poker Trivia group mini-quiz page /hub/trivia/group-quiz (2026-12-12).
   // 228 with Organic Discovery Wave 19 programmatic GTO drill briefing route /hub/training/drills/[gameId] (2026-12-12).
   // 229 with Trivia Wave K interactive Quiz & OBS Embed Builder /hub/trivia/embeds (2026-12-12).
-  // 230 with Training Games Wave P public Proof-of-Math Methodology & Board-Texture Explorer /hub/training/methodology (2026-12-15).
-  assert.equal(applicable.length, 230);
+  assert.equal(applicable.length, 229);
   for (const { route, owners } of applicable) {
     assert.equal(owners.length, 1, `${route} resolves to ${owners.map((owner) => owner.id).join(', ')}`);
     assert.ok(owners[0].artwork, `${route} resolved to a legacy footer`);
   }
 
   const matrix = fs.readFileSync(path.join(ROOT, 'docs/world-hub-footer-route-matrix.md'), 'utf8');
-  assert.match(matrix, /\*\*Total applicable physical routes: 230\.\*\*/);
+  assert.match(matrix, /\*\*Total applicable physical routes: 229\.\*\*/);
   for (const { route } of applicable) {
     assert.ok(matrix.includes(`| \`${route}\` |`), `${route} is missing from the route matrix`);
   }

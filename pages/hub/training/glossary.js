@@ -22,6 +22,12 @@ import { eventBus, EventType } from '../../../src/engine/EventBus';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import { GLOSSARY_TERMS, GLOSSARY_CATEGORIES, glossaryTermPath } from '../../../src/content/glossary/terms';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
+import {
+  GTO_TRUTH_CLASSIFICATIONS,
+  trainingTruthClassificationForGame,
+} from '../../../src/lib/training/trainingReviewCoverage.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
 // TRAIN-WIRE-EMPTY-3c — adoption: shared empty-state primitive
@@ -81,6 +87,59 @@ const GLOSSARY_SEO_META = buildTrainingSeoMeta({
   })),
 });
 
+const BOARD_TEXTURE_PROFILES = Object.freeze([
+  {
+    id: 'dry_high',
+    label: 'Dry High-Card (A-7-2 Rainbow)',
+    rangeEdge: 'IP Preflop Raiser Advantage',
+    cbetProfile: 'High-Frequency Small Sizing (25% To 33% Pot)',
+    keyConcept: 'Strong Range Advantage And Low Draw Density Allow Frequent Small Continuation Bets With Both Thin Value And Backdoor Bluffs.',
+    recommendedGameId: 'cash-002',
+    recommendedGameLabel: 'Practice In C-Bet Academy',
+  },
+  {
+    id: 'paired_low',
+    label: 'Paired Low Board (8-8-3 Two-Tone)',
+    rangeEdge: 'IP Overpair Density Advantage',
+    cbetProfile: 'Polarized Mix Between Check And Small Bet',
+    keyConcept: 'Trips Are Rare For Both Ranges, So IP Leverages Overpair Advantage While Protecting Check-Backs With Medium Showdown Value.',
+    recommendedGameId: 'cash-021',
+    recommendedGameLabel: 'Practice In Mixed Strategies',
+  },
+  {
+    id: 'coordinated_wet',
+    label: 'Coordinated Wet Board (J-T-8 Two-Tone)',
+    rangeEdge: 'Closer Equity And Strong OOP Nut Density',
+    cbetProfile: 'Lower C-Bet Frequency With Larger Polarized Sizing',
+    keyConcept: 'Defender Connects Heavily With Straights And Two-Pair Combos; Aggressor Checks Medium Pairs Often And Sizes Up With Nutted Draws And Sets.',
+    recommendedGameId: 'cash-022',
+    recommendedGameLabel: 'Practice In Texture Reading',
+  },
+  {
+    id: 'suit_blocker',
+    label: 'Suited Blocker Sensitivity (K-9-4 Two-Tone)',
+    rangeEdge: 'Card Removal Drives Check Vs Bet Frequency',
+    cbetProfile: 'Identical Hand Class Splits Sharply By Suit',
+    keyConcept: 'Holding A Backdoor Flush Draw Or Blocking Opponent Continuing Combos Shifts Equilibrium Check Frequency By 48+ Percentage Points On Identical Ranks.',
+    recommendedGameId: 'adv-002',
+    recommendedGameLabel: 'Practice In Suit & Blocker Lab',
+  },
+]);
+
+const METHODOLOGY_BREAKDOWN = Object.freeze(
+  Object.values(GTO_TRUTH_CLASSIFICATIONS)
+    .filter((item) => item.code !== 'UNVERIFIED')
+    .map((item) => {
+      const matchingGames = TRAINING_LIBRARY.filter((g) => trainingTruthClassificationForGame(g.id).code === item.code);
+      return {
+        code: item.code,
+        label: item.label,
+        summary: item.summary,
+        games: matchingGames.length,
+      };
+    }),
+);
+
 export default function GlossaryPage() {
   const online = useOnlineStatus();
   const router = useRouter();
@@ -88,6 +147,10 @@ export default function GlossaryPage() {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [expanded, setExpanded] = useState(null);
+  const [leftTextureId, setLeftTextureId] = useState('dry_high');
+  const [rightTextureId, setRightTextureId] = useState('coordinated_wet');
+  const leftTexture = BOARD_TEXTURE_PROFILES.find((p) => p.id === leftTextureId) || BOARD_TEXTURE_PROFILES[0];
+  const rightTexture = BOARD_TEXTURE_PROFILES.find((p) => p.id === rightTextureId) || BOARD_TEXTURE_PROFILES[2];
   const [favorites, setFavorites] = useState(new Set());
 
 
@@ -289,6 +352,79 @@ export default function GlossaryPage() {
               compact
             />
           )}
+
+          {/* Wave P: Proof-Of-Math Methodology & Side-By-Side Board-Texture Comparison Explorer */}
+          <section
+            id="methodology"
+            data-training-methodology-hero="true"
+            style={{
+              marginTop: 28,
+              padding: 18,
+              borderRadius: 14,
+              border: '1px solid rgba(134, 218, 255, 0.25)',
+              background: 'rgba(8, 22, 38, 0.92)',
+              display: 'grid',
+              gap: 16,
+            }}
+          >
+            <div>
+              <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 800, color: '#f4fbff' }}>
+                Proof Of Math &amp; Content Verification
+              </h2>
+              <p style={{ margin: 0, color: '#bfd4e6', fontSize: 14, lineHeight: 1.55 }}>
+                Every Question Served Across All {countLabel(TRAINING_LIBRARY.length, 'Playable Game')} Carries An Explicit Content Basis Label. PioSOLVER 3.8.0 Fixed-Flop Solves Enforce A 0.5% Root-Pot Exploitability Ceiling, Valid Mixed Actions (&gt;= 5%) Are Never Penalized, And Active Club Arena Seats Trigger HTTP 423 RTA Protection.
+              </p>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              {METHODOLOGY_BREAKDOWN.map((item) => (
+                <div
+                  key={item.code}
+                  data-truth-code={item.code}
+                  style={{ padding: 12, borderRadius: 10, border: '1px solid rgba(134, 218, 255, 0.2)', background: 'rgba(4, 14, 26, 0.85)' }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 800, color: '#86daff', marginBottom: 4 }}>{item.label}</div>
+                  <div style={{ fontSize: 17, fontWeight: 900, color: '#f4fbff', marginBottom: 4 }}>
+                    {countLabel(item.games, 'Game')}
+                  </div>
+                  <p style={{ margin: 0, fontSize: 12, color: '#bfd4e6', lineHeight: 1.45 }}>{item.summary}</p>
+                </div>
+              ))}
+            </div>
+            <div data-training-board-texture-explorer="true" style={{ display: 'grid', gap: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#6ee7b7' }}>
+                Side-By-Side Board-Texture Comparison Explorer
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+                {[
+                  { side: 'left', value: leftTextureId, onChange: setLeftTextureId, profile: leftTexture },
+                  { side: 'right', value: rightTextureId, onChange: setRightTextureId, profile: rightTexture },
+                ].map(({ side, value, onChange, profile }) => (
+                  <div
+                    key={side}
+                    data-texture-compare-card={side}
+                    style={{ padding: 12, borderRadius: 10, border: '1px solid rgba(134, 218, 255, 0.22)', background: 'rgba(4, 14, 26, 0.9)', display: 'grid', gap: 6 }}
+                  >
+                    <select
+                      aria-label={side === 'left' ? 'First Board Texture' : 'Second Board Texture'}
+                      value={value}
+                      onChange={(e) => onChange(e.target.value)}
+                      style={{ minHeight: 36, padding: '6px 8px', borderRadius: 8, background: '#07182b', color: '#f4fbff', border: '1px solid rgba(134, 218, 255, 0.35)', fontWeight: 700 }}
+                    >
+                      {BOARD_TEXTURE_PROFILES.map((opt) => (
+                        <option key={opt.id} value={opt.id}>{opt.label}</option>
+                      ))}
+                    </select>
+                    <div style={{ fontSize: 12, color: '#86daff', fontWeight: 700 }}>Range Edge: {profile.rangeEdge}</div>
+                    <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700 }}>C-Bet Profile: {profile.cbetProfile}</div>
+                    <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>{profile.keyConcept}</p>
+                    <Link href={`/hub/training/drills/${profile.recommendedGameId}`} className="sd-button" style={{ justifySelf: 'start', marginTop: 4 }}>
+                      {profile.recommendedGameLabel}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </>
