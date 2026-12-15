@@ -28,7 +28,7 @@ const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
 const { readPioV31Spot, pioV31ComboIndex, PIO_V31_COMBO_ORDER } = await load('src/lib/training/pioV31Spot.mjs');
 const { buildPioV31RangeMatrix, buildPioV31WhyAnalysis } = await load('src/lib/training/pioV31WhyEngine.mjs');
-const { computeSm2LeakSchedule } = await load('src/lib/training/sm2LeakQueue.mjs');
+const { computeSm2LeakSchedule, summarizeSm2DueLeaks, assessSampleConfidence } = await load('src/lib/training/sm2LeakQueue.mjs');
 const {
   exactRemainingCombos,
   exactRangeComboCount,
@@ -273,4 +273,32 @@ test('5. Wave 6 exact analytical math drills wire adv-013 Combo Counting and mtt
   assert.equal(regBatch.length, 3);
   assert.match(regBatch[0].question, /Malmuth-Harville ICM/i);
   assert.ok(regBatch[0].scenario.exactMathMetrics.icmEdgePct > 0);
+});
+
+test('6. Unified SM-2 due-leak summarizer & sample-confidence contract wire smart-practice and recommendations', () => {
+  const nowMs = Date.parse('2026-12-15T00:00:00.000Z');
+  const answers = [
+    { game_id: 'cash-002', question_id: 'q-1', is_correct: false, classification: 'blunder', ev_loss: 0.6, solver_verified: true, ev_loss_measured: true, answered_at: '2026-12-13T00:00:00.000Z' },
+    { game_id: 'cash-002', question_id: 'q-2', is_correct: true, classification: 'optimal', ev_loss: 0, solver_verified: true, ev_loss_measured: true, answered_at: '2026-12-13T00:00:00.000Z' },
+    { game_id: 'mtt-003', question_id: 'q-3', is_correct: false, classification: 'mistake', ev_loss: null, solver_verified: false, ev_loss_measured: false, answered_at: '2026-12-14T00:00:00.000Z' },
+  ];
+  const summary = summarizeSm2DueLeaks(answers, [{ data: { gameId: 'cash-002' } }], { nowMs });
+  assert.equal(summary.totalDue, 3);
+  assert.equal(summary.dueFromAnswers, 2);
+  assert.equal(summary.dueFromBridged, 1);
+  assert.equal(summary.dueByGame['cash-002'], 2);
+  assert.equal(summary.dueByGame['mtt-003'], 1);
+  assert.equal(summary.topDueGames[0].gameId, 'cash-002');
+
+  assert.equal(assessSampleConfidence(2, { minModerate: 5, minHigh: 20 }).level, 'low');
+  assert.match(assessSampleConfidence(2, { minModerate: 5, minHigh: 20 }).caveat, /Low sample/);
+  assert.equal(assessSampleConfidence(8, { minModerate: 5, minHigh: 20 }).level, 'moderate');
+  assert.equal(assessSampleConfidence(25, { minModerate: 5, minHigh: 20 }).level, 'high');
+  assert.equal(assessSampleConfidence(25, { minModerate: 5, minHigh: 20 }).caveat, null);
+
+  const smartSrc = read('pages/api/training/smart-practice.js');
+  assert.match(smartSrc, /summarizeSm2DueLeaks/);
+  const recSrc = read('pages/api/training/recommendations.js');
+  assert.match(recSrc, /summarizeSm2DueLeaks/);
+  assert.match(recSrc, /assessSampleConfidence/);
 });

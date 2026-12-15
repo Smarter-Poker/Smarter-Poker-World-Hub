@@ -74,3 +74,83 @@ export function computeSm2LeakSchedule(historyAsc, nowMs = Date.now()) {
     isDue,
   };
 }
+
+/**
+ * Single source of truth for summarizing due SM-2 leak reviews across
+ * `training_answers` and optional bridged tool records.
+ */
+export function summarizeSm2DueLeaks(answers, bridgedLeakRows = [], { gameIdFilter = null, nowMs = Date.now() } = {}) {
+  const byKey = new Map();
+  const chronological = [...(Array.isArray(answers) ? answers : [])].sort((a, b) => (
+    (Date.parse(a?.answered_at || a?.created_at || '') || 0)
+    - (Date.parse(b?.answered_at || b?.created_at || '') || 0)
+  ));
+  for (const row of chronological) {
+    if (!row?.question_id || !row?.game_id) continue;
+    if (gameIdFilter && String(row.game_id) !== String(gameIdFilter)) continue;
+    const key = `${row.game_id}::${row.question_id}`;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(row);
+  }
+
+  const dueByGame = {};
+  let dueFromAnswers = 0;
+  for (const history of byKey.values()) {
+    const schedule = computeSm2LeakSchedule(history, nowMs);
+    if (schedule?.isDue) {
+      dueFromAnswers += 1;
+      const gid = String(schedule.gameId || 'unknown');
+      dueByGame[gid] = (dueByGame[gid] || 0) + 1;
+    }
+  }
+
+  let dueFromBridged = 0;
+  for (const row of Array.isArray(bridgedLeakRows) ? bridgedLeakRows : []) {
+    const d = row?.data;
+    if (!d) continue;
+    const gid = String(d.gameId || '');
+    if (gameIdFilter && gid !== String(gameIdFilter)) continue;
+    dueFromBridged += 1;
+    if (gid) dueByGame[gid] = (dueByGame[gid] || 0) + 1;
+  }
+
+  const topDueGames = Object.entries(dueByGame)
+    .map(([gameId, dueCount]) => ({ gameId, dueCount }))
+    .sort((a, b) => (b.dueCount - a.dueCount) || a.gameId.localeCompare(b.gameId));
+
+  return {
+    totalDue: dueFromAnswers + dueFromBridged,
+    dueFromAnswers,
+    dueFromBridged,
+    dueByGame,
+    topDueGames,
+  };
+}
+
+/**
+ * Honest sample-size confidence classification so adaptive coaching never
+ * treats 1-4 hands or 1-2 sessions as a statistically reliable mastery/leak verdict.
+ */
+export function assessSampleConfidence(sampleCount, { minModerate = 5, minHigh = 20, unit = 'decisions' } = {}) {
+  const n = Math.max(0, Number.parseInt(sampleCount, 10) || 0);
+  if (n >= minHigh) {
+    return {
+      level: 'high',
+      sampleCount: n,
+      caveat: null,
+    };
+  }
+  if (n >= minModerate) {
+    return {
+      level: 'moderate',
+      sampleCount: n,
+      caveat: `Moderate sample (${n} ${unit}); continue logging verified ${unit} to narrow variance.`,
+    };
+  }
+  return {
+    level: 'low',
+    sampleCount: n,
+    caveat: `Low sample (${n} ${unit}); treat trends as preliminary until at least ${minModerate} verified ${unit} are recorded.`,
+  };
+}
+
