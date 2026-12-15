@@ -1774,3 +1774,57 @@ export function buildJarvisStudyCurriculum({
     quickPrompts,
   };
 }
+
+// ============================================================================
+// WAVE V - DAILY CHALLENGE 7-DAY CONSISTENCY STRIP
+// ============================================================================
+
+const WEEKDAY_SHORT = Object.freeze(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+
+export function buildDailyConsistencyStrip({
+  completedDays = [],
+  todayDateKey = null,
+  days = 7,
+} = {}) {
+  const safeDays = Math.min(14, Math.max(1, Number.parseInt(days, 10) || 7));
+  const completedSet = new Set(
+    (Array.isArray(completedDays) ? completedDays : [])
+      .map((entry) => {
+        if (typeof entry === 'string') return entry.slice(0, 10);
+        if (entry && typeof entry === 'object') {
+          const raw = entry.daily_id || entry.dailyId || entry.date || entry.completed_at || '';
+          return String(raw).slice(0, 10);
+        }
+        return '';
+      })
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)),
+  );
+
+  const anchorStr = typeof todayDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todayDateKey.slice(0, 10))
+    ? todayDateKey.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+  const [y, m, d] = anchorStr.split('-').map((n) => Number.parseInt(n, 10));
+  const anchorUtc = Date.UTC(y, m - 1, d);
+
+  const slots = [];
+  for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
+    const dt = new Date(anchorUtc - offset * 86_400_000);
+    const key = dt.toISOString().slice(0, 10);
+    slots.push({
+      dateKey: key,
+      dayLabel: WEEKDAY_SHORT[dt.getUTCDay()],
+      completed: completedSet.has(key),
+      isToday: offset === 0,
+    });
+  }
+
+  const completedCount = slots.filter((s) => s.completed).length;
+  const consistencyPct = Math.round((completedCount / safeDays) * 100);
+
+  return {
+    days: safeDays,
+    completedCount,
+    consistencyPct,
+    slots,
+  };
+}
