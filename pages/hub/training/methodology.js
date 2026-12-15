@@ -104,7 +104,7 @@ export default function TrainingMethodologyPage({ totalGames = 107, totalApprove
   return (
     <>
       <SEOHead
-        title="Training Games Proof Of Math & Methodology"
+        title="Training Proof Of Math & Methodology"
         description="How Smarter.Poker verifies every Training Game question with PioSOLVER 3.8.0 convergence ceilings, individual editorial approval, and active-table RTA protection."
         canonical="/hub/training/methodology"
       />
