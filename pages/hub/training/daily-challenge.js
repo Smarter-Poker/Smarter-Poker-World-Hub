@@ -591,12 +591,16 @@ export default function DailyChallengePage() {
 
   const spotJarvisHref = useMemo(() => {
     const params = new URLSearchParams({
-      context: 'mistake',
+      context: 'spot',
+      source: 'daily-challenge',
       position: String(spotOfTheDay?.heroPosition || 'BTN').toUpperCase(),
       street: String(spotOfTheDay?.street || 'flop').toLowerCase(),
     });
+    if (Array.isArray(spotOfTheDay?.board) && spotOfTheDay.board.length > 0) {
+      params.set('board', spotOfTheDay.board.join(' '));
+    }
     return `/hub/training/jarvis?${params.toString()}`;
-  }, [spotOfTheDay?.heroPosition, spotOfTheDay?.street]);
+  }, [spotOfTheDay?.heroPosition, spotOfTheDay?.street, spotOfTheDay?.board]);
 
   return (
     <>

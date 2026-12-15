@@ -118,7 +118,7 @@ export default function JarvisDashboard() {
   useEffect(() => {
     if (!router.isReady) return;
     const rawContext = typeof router.query.context === 'string' ? router.query.context.trim().toLowerCase() : '';
-    if (rawContext !== 'weakness' && rawContext !== 'mistake') {
+    if (rawContext !== 'weakness' && rawContext !== 'mistake' && rawContext !== 'spot') {
       setCoachingHandoff(null);
       return;
     }
@@ -141,6 +141,33 @@ export default function JarvisDashboard() {
         returnHref: '/hub/training/weakness-scanner',
         returnLabel: 'Back To Weakness Scanner',
       });
+      setCoachPrompt(synthesized);
+      setCoachAnswer(null);
+      setCoachError(null);
+      return;
+    }
+
+    if (rawContext === 'spot') {
+      const source = qStr('source').toLowerCase();
+      const position = qStr('position');
+      const street = qStr('street');
+      const board = qStr('board');
+      const isDaily = source === 'daily-challenge';
+      const details = [
+        position ? `Position: ${position.toUpperCase()}` : null,
+        street ? `Street: ${street.toUpperCase()}` : null,
+        board ? `Board: ${board}` : null,
+      ].filter(Boolean).join(' | ');
+      const synthesized = `Analyze this ${isDaily ? 'Daily GTO Challenge' : 'Spot Lab'} solver spot${position ? ` from ${position.toUpperCase()}` : ''}${street ? ` on the ${street.toLowerCase()}` : ''}${board ? ` (board ${board})` : ''}. Explain the range advantage, nut advantage, sizing geometry, and top blocker heuristics for this node.`;
+      setCoachingHandoff({
+        context: 'spot',
+        badge: isDaily ? 'Daily Challenge Handoff' : 'Spot Lab Handoff',
+        summary: details || (isDaily ? 'Daily GTO Spot Analysis' : 'Spot Lab Range Analysis'),
+        returnHref: isDaily ? '/hub/training/daily-challenge' : '/hub/training/spot-lab',
+        returnLabel: isDaily ? 'Back To Daily Challenge' : 'Back To Spot Lab',
+      });
+      if (position) setHeroPosition(position.toUpperCase());
+      if (street) setActiveStreet(street.toLowerCase());
       setCoachPrompt(synthesized);
       setCoachAnswer(null);
       setCoachError(null);
@@ -178,6 +205,8 @@ export default function JarvisDashboard() {
     router.query.category,
     router.query.position,
     router.query.street,
+    router.query.board,
+    router.query.source,
     router.query.action,
     router.query.correct,
   ]);

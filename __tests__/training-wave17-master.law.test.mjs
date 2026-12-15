@@ -472,7 +472,11 @@ test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Color
         return new Response(JSON.stringify({ success: true }), { status: 200 });
       }
       if (parsed.pathname.startsWith('/api/og/')) {
-        return new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>', {
+        const isSpoilerFree = parsed.searchParams.get('spoilerFree') === '1';
+        const svgBody = isSpoilerFree
+          ? '<svg xmlns="http://www.w3.org/2000/svg"><text>BTN vs BB 80BB</text><text>As 7d 2c</text><text>cash-002</text></svg>'
+          : '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+        return new Response(svgBody, {
           status: 200,
           headers: { 'Content-Type': 'image/svg+xml' },
         });
@@ -514,7 +518,7 @@ test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Color
       fetchImpl: mockFetch,
     });
     assert.equal(receipt.ok, true, `Canary must pass all checks: ${JSON.stringify(receipt.checks.filter((c) => !c.ok))}`);
-    assert.equal(receipt.checks.length, 20, 'Canary must execute all 20 checks including Wave U Jarvis & Session Dashboard SSR');
+    assert.equal(receipt.checks.length, 21, 'Canary must execute all 21 checks including Wave W Spoiler-Free Spot OG Card');
   }
 
   // e2e/* is excluded from Vercel upload by .vercelignore; enforce in full repo / CI checkouts.

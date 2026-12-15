@@ -64,6 +64,25 @@ async function enforceLeaderboardRateLimit(req, res) {
     return true;
 }
 
+export const LEADERBOARD_TIMEOUT_MS = 6_500;
+
+async function withLeaderboardTimeout(promise) {
+    if (typeof setTimeout !== 'function') return promise;
+    let timer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            const err = new Error('TRAINING_LEADERBOARD_TIMEOUT');
+            err.code = 'TRAINING_LEADERBOARD_TIMEOUT';
+            reject(err);
+        }, LEADERBOARD_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([promise, timeoutPromise]);
+    } finally {
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+    }
+}
+
 export default async function handler(req, res) {
   try {
       res.setHeader('Vary', 'Authorization');
@@ -193,31 +212,37 @@ export default async function handler(req, res) {
 
           let candidateRows = [];
           if (sort === 'correct') {
-              const { data: correctRows, error } = await boardQuery()
-                  .order('questions_correct', { ascending: false })
-                  .order('accuracy', { ascending: false })
-                  .order('user_id', { ascending: true })
-                  .limit(fetchLimit);
+              const { data: correctRows, error } = await withLeaderboardTimeout(
+                  boardQuery()
+                      .order('questions_correct', { ascending: false })
+                      .order('accuracy', { ascending: false })
+                      .order('user_id', { ascending: true })
+                      .limit(fetchLimit),
+              );
               if (error) throw error;
               candidateRows = correctRows || [];
           } else {
-              const { data: rankedRows, error } = await boardQuery()
-                  .gte('questions_answered', minQuestions)
-                  .order('accuracy', { ascending: false })
-                  .order('questions_correct', { ascending: false })
-                  .order('user_id', { ascending: true })
-                  .limit(fetchLimit);
+              const { data: rankedRows, error } = await withLeaderboardTimeout(
+                  boardQuery()
+                      .gte('questions_answered', minQuestions)
+                      .order('accuracy', { ascending: false })
+                      .order('questions_correct', { ascending: false })
+                      .order('user_id', { ascending: true })
+                      .limit(fetchLimit),
+              );
 
               if (error) throw error;
 
               let provisionalRows = [];
               if ((rankedRows || []).length < fetchLimit) {
-                  const { data: provisionalData, error: provisionalError } = await boardQuery()
-                      .lt('questions_answered', minQuestions)
-                      .order('questions_correct', { ascending: false })
-                      .order('accuracy', { ascending: false })
-                      .order('user_id', { ascending: true })
-                      .limit(fetchLimit);
+                  const { data: provisionalData, error: provisionalError } = await withLeaderboardTimeout(
+                      boardQuery()
+                          .lt('questions_answered', minQuestions)
+                          .order('questions_correct', { ascending: false })
+                          .order('accuracy', { ascending: false })
+                          .order('user_id', { ascending: true })
+                          .limit(fetchLimit),
+                  );
                   if (provisionalError) throw provisionalError;
                   provisionalRows = provisionalData || [];
               }
@@ -226,16 +251,18 @@ export default async function handler(req, res) {
 
           let viewerRank = { myRank: null, myEntry: null };
           if (viewer) {
-              const { data: rankData, error: rankError } = await supabase.rpc(
-                  'fn_training_verified_leaderboard_rank_v3',
-                  {
-                      p_user_id: viewer.id,
-                      p_period_type: period,
-                      p_period_key: periodKey,
-                      p_dimension_type: dimensionType,
-                      p_dimension_key: dimensionKey,
-                      p_min_questions: minQuestions,
-                  }
+              const { data: rankData, error: rankError } = await withLeaderboardTimeout(
+                  supabase.rpc(
+                      'fn_training_verified_leaderboard_rank_v3',
+                      {
+                          p_user_id: viewer.id,
+                          p_period_type: period,
+                          p_period_key: periodKey,
+                          p_dimension_type: dimensionType,
+                          p_dimension_key: dimensionKey,
+                          p_min_questions: minQuestions,
+                      }
+                  ),
               );
               if (rankError) throw rankError;
               if (rankData && typeof rankData === 'object') {
@@ -357,6 +384,14 @@ export default async function handler(req, res) {
           });
 
       } catch (error) {
+          if (error?.code === 'TRAINING_LEADERBOARD_TIMEOUT') {
+              console.warn('[Leaderboard] Query exceeded timeout budget:', LEADERBOARD_TIMEOUT_MS);
+              return res.status(503).json({
+                  success: false,
+                  code: 'TRAINING_LEADERBOARD_TIMEOUT',
+                  error: 'Training leaderboard timed out. Please retry.',
+              });
+          }
           console.warn('[Leaderboard] Error:', error.message);
           return res.status(500).json({ success: false, error: 'Failed to fetch leaderboard' });
       }
