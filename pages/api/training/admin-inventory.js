@@ -269,15 +269,13 @@ export default async function handler(req, res) {
         reportRows: [],
       });
       const cacheCountsOutcome = await supabase
-        .from('training_solver_cache_game_counts_v1')
-        .select('game_id, active_count')
-        .limit(200)
+        .rpc('training_solver_cache_game_counts_v1')
         .then((result) => result)
         .catch(() => ({ data: null, error: { message: 'cache_counts_unavailable' } }));
       const cacheAvailable = !cacheCountsOutcome?.error && Array.isArray(cacheCountsOutcome?.data);
       const cacheRows = cacheAvailable ? cacheCountsOutcome.data : [];
       const cacheBelowFloorCount = cacheAvailable
-        ? cacheRows.filter((row) => Number(row.active_count || 0) < 20).length
+        ? cacheRows.filter((row) => Number(row.active_count ?? row.question_count ?? row.count ?? 0) < 20).length
         : null;
 
       const ledgerEntries = Array.isArray(APPROVED_TRAINING_QUESTION_REVIEWS)

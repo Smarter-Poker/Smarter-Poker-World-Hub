@@ -81,13 +81,15 @@ export function getStaticProps() {
     props: {
       totalGames: TRAINING_LIBRARY.length,
       totalApproved: Object.values(approvedByGame).reduce((s, n) => s + n, 0),
-      breakdown: Object.values(GTO_TRUTH_CLASSIFICATIONS).map((item) => ({
-        code: item.code,
-        label: item.label,
-        description: item.description,
-        games: gamesByCode[item.code] || 0,
-        questions: countsByCode[item.code] || 0,
-      })),
+      breakdown: Object.values(GTO_TRUTH_CLASSIFICATIONS)
+        .filter((item) => item.code !== 'UNVERIFIED')
+        .map((item) => ({
+          code: item.code,
+          label: item.label,
+          description: item.summary || item.description || '',
+          games: gamesByCode[item.code] || 0,
+          questions: countsByCode[item.code] || 0,
+        })),
     },
   };
 }
