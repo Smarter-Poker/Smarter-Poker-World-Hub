@@ -43,8 +43,22 @@ test('openClubCommander takes the token from supabase.auth.getSession() and call
 test('openClubCommander stays same-origin inside installed standalone/fullscreen PWAs', () => {
   const src = code(read('src/lib/commander/openClubCommander.js'));
   assert.match(src, /export function isInstalledStandalonePwa/);
+  assert.match(src, /export function resolveCommanderHref/);
   assert.match(src, /navigator\?\.standalone === true/);
   assert.match(src, /display-mode: standalone/);
   assert.match(src, /display-mode: fullscreen/);
   assert.match(src, /if \(isInstalledStandalonePwa\(\)\)\s*\{\s*window\.location\.href = '\/commander\/login';\s*return;\s*\}/);
+});
+
+test('Home Games launch buttons route through resolveCommanderHref instead of hardcoding commander.smarter.poker', () => {
+  for (const relPath of [
+    'src/components/poker-near-me/CreateHomeGame.jsx',
+    'src/components/poker-near-me/HostHomeGameButton.jsx',
+    'pages/hub/social-pages/create.js',
+    'pages/hub/commander/home-games/index.js',
+  ]) {
+    const src = code(read(relPath));
+    assert.match(src, /resolveCommanderHref\(/, `${relPath} must use resolveCommanderHref`);
+    assert.doesNotMatch(src, /window\.location\.href\s*=\s*['"`]https:\/\/commander\.smarter\.poker/, `${relPath} must not hardcode commander.smarter.poker in window.location.href`);
+  }
 });
