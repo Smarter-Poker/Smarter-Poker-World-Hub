@@ -14,6 +14,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import {
   SERIES_GUIDES,
@@ -166,6 +167,12 @@ export default function PokerSeriesDetailPage({ guide, peerGuides = [] }) {
           <p id="quick-answer-summary" style={styles.lead}>
             <strong>Direct Festival Overview:</strong> Hosted At <strong>{guide.hostVenue}</strong> In <strong>{guide.cityState}</strong> During <strong>{guide.typicalMonths}</strong>, The <strong>{guide.shortName}</strong> Spans Buy-Ins From <strong>{guide.buyInRange}</strong> Headlined By The <strong>{guide.mainEventBuyIn}</strong> ({guide.typicalGuarantee}).
           </p>
+
+          <SmarterScheduleAlertBar
+            variant="series"
+            label={guide.name}
+            redirectPath={`/poker-series/guides/${guide.slug}`}
+          />
 
           {/* Structure Analytics Grid */}
           <div style={styles.kpiGrid}>

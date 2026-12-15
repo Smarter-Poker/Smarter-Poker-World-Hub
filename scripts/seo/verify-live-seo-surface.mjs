@@ -2328,6 +2328,62 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 103. Phase 33: Poker room state & city guides render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rSt, rCity] = await Promise.all([
+      fetchImpl(`${origin}/poker-rooms/states/florida`),
+      fetchImpl(`${origin}/poker-rooms/guides/las-vegas`),
+    ]);
+    const [hSt, hCity] = await Promise.all([
+      rSt.status === 200 ? rSt.text() : Promise.resolve(''),
+      rCity.status === 200 ? rCity.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rSt.status === 200 &&
+      rCity.status === 200 &&
+      hSt.includes('smarter-schedule-alert-bar') &&
+      hCity.includes('smarter-schedule-alert-bar');
+    record(
+      'phase33-poker-rooms-state-city-cro-live',
+      ok,
+      `state=${hSt.includes('smarter-schedule-alert-bar')} city=${hCity.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 104. Phase 33: Series guides and game variant guides render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rSeries, rGame] = await Promise.all([
+      fetchImpl(`${origin}/poker-series/guides/wsop-las-vegas`),
+      fetchImpl(`${origin}/games/pot-limit-omaha`),
+    ]);
+    const [hSeries, hGame] = await Promise.all([
+      rSeries.status === 200 ? rSeries.text() : Promise.resolve(''),
+      rGame.status === 200 ? rGame.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rSeries.status === 200 &&
+      rGame.status === 200 &&
+      hSeries.includes('smarter-schedule-alert-bar') &&
+      hGame.includes('smarter-schedule-alert-bar');
+    record(
+      'phase33-series-guides-and-games-cro-live',
+      ok,
+      `series=${hSeries.includes('smarter-schedule-alert-bar')} game=${hGame.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 105. Phase 33: /learn/best-poker-players renders above-the-fold SmarterScheduleAlertBar
+  {
+    const rBest = await fetchImpl(`${origin}/learn/best-poker-players`);
+    const hBest = rBest.status === 200 ? await rBest.text() : '';
+    const ok = rBest.status === 200 && hBest.includes('smarter-schedule-alert-bar');
+    record(
+      'phase33-best-poker-players-cro-live',
+      ok,
+      `status=${rBest.status} alert=${hBest.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
