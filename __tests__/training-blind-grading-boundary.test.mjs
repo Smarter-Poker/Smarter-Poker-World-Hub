@@ -1,4 +1,8 @@
 import * as decisionCoaching from '../src/lib/training/decisionCoaching.mjs';
+import {
+  classifyDecisionSeverityTier,
+  evaluateConfidenceCalibration,
+} from '../src/lib/training/answerGradingContract.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -110,6 +114,8 @@ function loadRecordQuestionHandler({
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/training/answerGradingContract.mjs': {
       TrainingAnswerContractError,
+      classifyDecisionSeverityTier,
+      evaluateConfidenceCalibration,
       gradeTrainingAnswer: (input) => {
         onGrade(input);
         if (gradeTrainingAnswer) return gradeTrainingAnswer(input);

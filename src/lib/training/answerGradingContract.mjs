@@ -145,3 +145,129 @@ export function gradeTrainingAnswer({
     rng: rngEvidence,
   };
 }
+
+const CONFIDENCE_LABEL_MAP = Object.freeze({
+  low: 25,
+  medium: 60,
+  high: 90,
+});
+
+/**
+ * Derive an educational severity tier from a server-authoritative grade without
+ * mutating the canonical classification or fabricating EV when unmeasured.
+ * Valid mixed strategies (>= 5% solver frequency) are never penalized.
+ */
+export function classifyDecisionSeverityTier(grade) {
+  if (!grade || typeof grade !== 'object') {
+    return {
+      code: 'UNVERIFIED',
+      label: 'Unverified',
+      penalized: false,
+      mixedStrategyValid: false,
+      basis: 'unavailable',
+    };
+  }
+  const isCorrect = Boolean(grade.isCorrect);
+  if (grade.solverVerified !== true) {
+    return {
+      code: 'UNVERIFIED',
+      label: isCorrect ? 'Correct Key' : 'Incorrect Key',
+      penalized: !isCorrect,
+      mixedStrategyValid: false,
+      basis: 'authored_key',
+    };
+  }
+
+  const cls = String(grade.classification || '').toLowerCase();
+  const selFreq = Number.isFinite(Number(grade.selectedFrequency)) && grade.selectedFrequency !== null
+    ? Number(grade.selectedFrequency)
+    : null;
+  const optFreq = Number.isFinite(Number(grade.optimalFrequency)) && grade.optimalFrequency !== null
+    ? Number(grade.optimalFrequency)
+    : null;
+  const ev = grade.evLossMeasured === true && grade.evLoss !== null && Number.isFinite(Number(grade.evLoss))
+    ? Math.max(0, Number(grade.evLoss))
+    : null;
+  const basis = ev !== null ? 'measured_ev_and_frequency' : 'frequency';
+
+  if (cls === 'best' && (selFreq === null || optFreq === null || selFreq >= optFreq - 1e-6)) {
+    return { code: 'OPTIMAL', label: 'Optimal', penalized: false, mixedStrategyValid: false, basis };
+  }
+  if ((cls === 'best' || cls === 'correct') && selFreq !== null && selFreq >= 5) {
+    return { code: 'VALID_MIX', label: 'Valid Mix', penalized: false, mixedStrategyValid: true, basis };
+  }
+  if (ev !== null) {
+    if (ev <= 0.05) {
+      return { code: 'NEAR_OPTIMAL', label: 'Near Optimal', penalized: !isCorrect, mixedStrategyValid: false, basis: 'measured_ev' };
+    }
+    if (ev <= 0.25) {
+      return { code: 'INACCURACY', label: 'Inaccuracy', penalized: true, mixedStrategyValid: false, basis: 'measured_ev' };
+    }
+    if (ev <= 0.75) {
+      return { code: 'MISTAKE', label: 'Mistake', penalized: true, mixedStrategyValid: false, basis: 'measured_ev' };
+    }
+    return { code: 'BLUNDER', label: 'Blunder', penalized: true, mixedStrategyValid: false, basis: 'measured_ev' };
+  }
+  if (cls === 'best') {
+    return { code: 'OPTIMAL', label: 'Optimal', penalized: false, mixedStrategyValid: false, basis: 'frequency' };
+  }
+  if (cls === 'correct') {
+    return { code: 'VALID_MIX', label: 'Valid Mix', penalized: false, mixedStrategyValid: true, basis: 'frequency' };
+  }
+  if (cls === 'inaccuracy') {
+    return { code: 'INACCURACY', label: 'Inaccuracy', penalized: true, mixedStrategyValid: false, basis: 'frequency' };
+  }
+  if (cls === 'wrong') {
+    return { code: 'MISTAKE', label: 'Mistake', penalized: true, mixedStrategyValid: false, basis: 'frequency' };
+  }
+  if (cls === 'blunder') {
+    return { code: 'BLUNDER', label: 'Blunder', penalized: true, mixedStrategyValid: false, basis: 'frequency' };
+  }
+  return { code: 'UNVERIFIED', label: 'Unverified', penalized: !isCorrect, mixedStrategyValid: false, basis: 'frequency' };
+}
+
+/**
+ * Evaluate optional pre-answer player confidence calibration against the
+ * server-authoritative correctness outcome (Brier score contribution).
+ */
+export function evaluateConfidenceCalibration({ confidencePct, isCorrect }) {
+  if (confidencePct === null || confidencePct === undefined || confidencePct === '') return null;
+  let parsed = null;
+  if (typeof confidencePct === 'string') {
+    const trimmed = confidencePct.trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(CONFIDENCE_LABEL_MAP, trimmed)) {
+      parsed = CONFIDENCE_LABEL_MAP[trimmed];
+    } else if (trimmed !== '') {
+      parsed = Number(trimmed);
+    }
+  } else if (typeof confidencePct === 'number') {
+    parsed = confidencePct;
+  }
+  if (parsed === null || !Number.isFinite(parsed)) return null;
+
+  const clampedPct = Math.max(0, Math.min(100, Math.round(parsed)));
+  const probability = clampedPct / 100;
+  const outcome = isCorrect ? 1 : 0;
+  const brierScore = Number(((probability - outcome) ** 2).toFixed(4));
+
+  let status = 'developing';
+  let label = 'Developing Calibration';
+  if (clampedPct >= 75 && !isCorrect) {
+    status = 'overconfident_miss';
+    label = 'Overconfident Miss';
+  } else if (clampedPct <= 40 && isCorrect) {
+    status = 'underconfident_hit';
+    label = 'Underconfident Hit';
+  } else if (brierScore <= 0.16) {
+    status = 'well_calibrated';
+    label = 'Well Calibrated';
+  }
+
+  return {
+    confidencePct: clampedPct,
+    isCorrect: Boolean(isCorrect),
+    brierScore,
+    status,
+    label,
+  };
+}

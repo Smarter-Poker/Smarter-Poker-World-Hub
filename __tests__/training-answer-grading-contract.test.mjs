@@ -3,6 +3,8 @@ import test from 'node:test';
 
 import {
   TrainingAnswerContractError,
+  classifyDecisionSeverityTier,
+  evaluateConfidenceCalibration,
   gradeTrainingAnswer,
 } from '../src/lib/training/answerGradingContract.mjs';
 import { DIFFICULTY, simplifyActions } from '../src/engines/DifficultyEngine.js';
@@ -416,4 +418,73 @@ test('equal solver masses preserve option order and round the cumulative half po
     assert.equal(saved.expectedBandLabel, label);
     assert.equal(saved.target.id, assignedAction);
   }
+});
+
+test('classifyDecisionSeverityTier protects valid mixes, respects measured EV tiers, and marks unverified honestly', () => {
+  const optimal = classifyDecisionSeverityTier({
+    solverVerified: true, classification: 'best', isCorrect: true,
+    selectedFrequency: 65, optimalFrequency: 65, evLoss: 0, evLossMeasured: true,
+  });
+  assert.equal(optimal.code, 'OPTIMAL');
+  assert.equal(optimal.penalized, false);
+
+  const validMix = classifyDecisionSeverityTier({
+    solverVerified: true, classification: 'correct', isCorrect: true,
+    selectedFrequency: 18, optimalFrequency: 65, evLoss: 0.02, evLossMeasured: true,
+  });
+  assert.equal(validMix.code, 'VALID_MIX');
+  assert.equal(validMix.penalized, false);
+  assert.equal(validMix.mixedStrategyValid, true);
+
+  const nearOptimal = classifyDecisionSeverityTier({
+    solverVerified: true, classification: 'inaccuracy', isCorrect: false,
+    selectedFrequency: 2, optimalFrequency: 70, evLoss: 0.04, evLossMeasured: true,
+  });
+  assert.equal(nearOptimal.code, 'NEAR_OPTIMAL');
+
+  const inaccuracy = classifyDecisionSeverityTier({
+    solverVerified: true, classification: 'inaccuracy', isCorrect: false,
+    selectedFrequency: 2, optimalFrequency: 70, evLoss: 0.18, evLossMeasured: true,
+  });
+  assert.equal(inaccuracy.code, 'INACCURACY');
+  assert.equal(inaccuracy.penalized, true);
+
+  const mistake = classifyDecisionSeverityTier({
+    solverVerified: true, classification: 'wrong', isCorrect: false,
+    selectedFrequency: 0, optimalFrequency: 60, evLoss: 0.55, evLossMeasured: true,
+  });
+  assert.equal(mistake.code, 'MISTAKE');
+
+  const blunder = classifyDecisionSeverityTier({
+    solverVerified: true, classification: 'blunder', isCorrect: false,
+    selectedFrequency: 0, optimalFrequency: 95, evLoss: 1.25, evLossMeasured: true,
+  });
+  assert.equal(blunder.code, 'BLUNDER');
+
+  const unverified = classifyDecisionSeverityTier({
+    solverVerified: false, classification: 'best', isCorrect: true,
+    selectedFrequency: null, optimalFrequency: null, evLoss: 0, evLossMeasured: false,
+  });
+  assert.equal(unverified.code, 'UNVERIFIED');
+  assert.equal(unverified.basis, 'authored_key');
+  assert.equal(unverified.penalized, false);
+});
+
+test('evaluateConfidenceCalibration computes Brier score and detects overconfident misses and underconfident hits', () => {
+  assert.equal(evaluateConfidenceCalibration({ confidencePct: null, isCorrect: true }), null);
+  assert.equal(evaluateConfidenceCalibration({ confidencePct: 'invalid', isCorrect: true }), null);
+
+  const overconfident = evaluateConfidenceCalibration({ confidencePct: 95, isCorrect: false });
+  assert.equal(overconfident.status, 'overconfident_miss');
+  assert.equal(overconfident.brierScore, 0.9025);
+
+  const underconfident = evaluateConfidenceCalibration({ confidencePct: 'low', isCorrect: true });
+  assert.equal(underconfident.confidencePct, 25);
+  assert.equal(underconfident.status, 'underconfident_hit');
+  assert.equal(underconfident.brierScore, 0.5625);
+
+  const calibrated = evaluateConfidenceCalibration({ confidencePct: 'high', isCorrect: true });
+  assert.equal(calibrated.confidencePct, 90);
+  assert.equal(calibrated.status, 'well_calibrated');
+  assert.equal(calibrated.brierScore, 0.01);
 });
