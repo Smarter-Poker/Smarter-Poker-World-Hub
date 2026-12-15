@@ -97,6 +97,24 @@ export function getStaticProps() {
 export default function TrainingMethodologyPage({ totalGames = 107, totalApproved = 3297, breakdown = [] }) {
   const [leftId, setLeftId] = useState('dry_high');
   const [rightId, setRightId] = useState('coordinated_wet');
+  const [liveHealth, setLiveHealth] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [healthError, setHealthError] = useState(null);
+
+  const checkLiveHealth = async () => {
+    setLoading(true);
+    setHealthError(null);
+    try {
+      const res = await fetch('/api/training/health');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error('Live Training Health Check Failed');
+      setLiveHealth(data);
+    } catch (err) {
+      setHealthError(err?.message || 'Unable To Reach Live Training Health');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const leftProfile = BOARD_TEXTURE_PROFILES.find((p) => p.id === leftId) || BOARD_TEXTURE_PROFILES[0];
   const rightProfile = BOARD_TEXTURE_PROFILES.find((p) => p.id === rightId) || BOARD_TEXTURE_PROFILES[2];
@@ -134,6 +152,31 @@ export default function TrainingMethodologyPage({ totalGames = 107, totalApprove
             <p style={{ margin: 0, color: '#bfd4e6', lineHeight: 1.55, fontSize: 15 }}>
               Every Question Served In Smarter.Poker Training Games ({totalGames} Playable Games, {totalApproved} Individually Reviewed Records) Carries An Explicit Content Basis Label. Solver-Backed Spots Are Never Fabricated, Legacy Unverified Rows Remain Quarantined, And Active Club Arena Players Are Blocked From Real-Time Assistance Via Server-Enforced RTA Checks.
             </p>
+            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="sd-button"
+                disabled={loading}
+                onClick={checkLiveHealth}
+              >
+                {loading ? 'Loading Live Health...' : 'Check Live Catalog Health'}
+              </button>
+              {healthError && (
+                <>
+                  <span role="alert" style={{ color: '#ff6674', fontSize: 13, fontWeight: 700 }}>
+                    {healthError}
+                  </span>
+                  <button type="button" className="sd-button" onClick={checkLiveHealth}>
+                    Retry
+                  </button>
+                </>
+              )}
+              {liveHealth && !healthError && (
+                <span style={{ color: '#6ee7b7', fontSize: 13, fontWeight: 700 }}>
+                  Live Status: {String(liveHealth.status || 'ok').toUpperCase()} · {countLabel(liveHealth.slo?.catalogGames ?? totalGames, 'Catalog Game')}
+                </span>
+              )}
+            </div>
           </section>
 
           <section
