@@ -100,7 +100,7 @@ export default async function handler(req, res) {
     const { data: leaguesData, error: leaguesErr } = await supabase
       .from('commander_leagues')
       .select('*')
-      .in('id', leagueIds);
+      .in('id', leagueIds.slice(0, 25));
 
     if (leaguesErr) {
       res.setHeader('Cache-Control', 'no-store');
@@ -115,7 +115,7 @@ export default async function handler(req, res) {
       const { data: peerRows } = await supabase
         .from('commander_league_standings')
         .select('*')
-        .in('league_id', visibleLeagueIds)
+        .in('league_id', visibleLeagueIds.slice(0, 25))
         .limit(1000);
       if (Array.isArray(peerRows)) {
         allStandingsForLeagues = peerRows;
