@@ -5,8 +5,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     VIP_NOTICE_TYPES,
+    buildVipPaymentFailedNotice,
     buildVipRenewalRewardNotice,
 } from '../src/lib/store/vipLifecycleNotices.mjs';
+import { findMissingVipPromoAwards } from '../src/lib/store/vipPromoReconciliation.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => readFileSync(resolve(REPO, rel), 'utf8');
@@ -102,4 +104,62 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     // Webhook wires buildVipRenewalRewardNotice
     const webhook = read('pages/api/store/webhooks/stripe.js');
     assert.match(webhook, /buildVipRenewalRewardNotice\(/);
+});
+
+test('VIP visual polish: Promo Chips badge, guest bar single-line desktop & no VIP overlap', () => {
+    const storeData = read('src/data/diamondStoreData.js');
+    assert.match(storeData, /value:\s*'20 Promo Chips \+ 500 Diamonds'/);
+
+    const prompt = read('src/components/seo/SmarterEngagedConversionPrompt.jsx');
+    assert.match(prompt, /currentPath\.startsWith\('\/hub\/vip-membership'\)/);
+
+    const bar = read('src/components/seo/GuestConversionBar.jsx');
+    assert.match(bar, /@media \(min-width: 1024px\)/);
+    assert.match(bar, /\.sd-guest-bar__inner\s*\{\s*flex-wrap:\s*nowrap;/);
+});
+
+test('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips and 500 Diamonds', () => {
+    const notice = buildVipPaymentFailedNotice({
+        subscription: { id: 'sub_fail_1' },
+        invoice: {
+            id: 'in_fail_1',
+            subscription: 'sub_fail_1',
+            billing_reason: 'subscription_cycle',
+            paid: false,
+            amount_due: 2000,
+        },
+        status: 'past_due',
+    });
+    assert.ok(notice);
+    assert.match(notice.message, /20 Promo Chips And 500 Diamonds/);
+    assert.match(notice.email.text, /20 Promo Chips And 500 Diamonds/);
+});
+
+test('findMissingVipPromoAwards flags paid invoices missing signup or renewal promo receipts', () => {
+    const clean = findMissingVipPromoAwards({
+        paidIntroInvoices: [{ id: 'in_intro_1', paid: true }],
+        paidRenewalInvoices: [{ id: 'in_ren_1', paid: true }],
+        signupAwards: [{ stripe_invoice_id: 'in_intro_1' }],
+        renewalAwards: [{ stripe_invoice_id: 'in_ren_1' }],
+    });
+    assert.equal(clean.ok, true);
+    assert.equal(clean.missingIntro.length, 0);
+    assert.equal(clean.missingRenewal.length, 0);
+
+    const gaps = findMissingVipPromoAwards({
+        paidIntroInvoices: [
+            { id: 'in_intro_1', paid: true },
+            { id: 'in_intro_missed', paid: true },
+            { id: 'in_intro_unpaid', paid: false },
+        ],
+        paidRenewalInvoices: [
+            { id: 'in_ren_1', paid: true },
+            { id: 'in_ren_missed', paid: true },
+        ],
+        signupAwards: [{ stripe_invoice_id: 'in_intro_1' }],
+        renewalAwards: [{ stripe_invoice_id: 'in_ren_1' }],
+    });
+    assert.equal(gaps.ok, false);
+    assert.deepEqual(gaps.missingIntro.map((x) => x.id), ['in_intro_missed']);
+    assert.deepEqual(gaps.missingRenewal.map((x) => x.id), ['in_ren_missed']);
 });

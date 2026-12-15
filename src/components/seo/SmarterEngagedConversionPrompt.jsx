@@ -94,7 +94,10 @@ export default function SmarterEngagedConversionPrompt() {
 
   const rawPath = router?.asPath || router?.pathname || '/';
   const currentPath = String(rawPath).split(/[?#]/, 1)[0].trim() || '/';
-  const routeHidden = isGuestBarHiddenRoute(currentPath) || isGuestBarHiddenRoute(router?.pathname || '/');
+  const routeHidden =
+    isGuestBarHiddenRoute(currentPath) ||
+    isGuestBarHiddenRoute(router?.pathname || '/') ||
+    currentPath.startsWith('/hub/vip-membership');
 
   useEffect(() => {
     if (typeof window === 'undefined' || routeHidden) return undefined;
