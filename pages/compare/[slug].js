@@ -23,6 +23,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterHandPasteTeaser from '../../src/components/seo/SmarterHandPasteTeaser';
 import { resolveCompareLinkMesh } from '../../src/lib/seo/internalLinkMesh.mjs';
 import { resolveCompareEditorialDesk } from '../../src/lib/seo/authorityLinkGraph.mjs';
@@ -103,6 +104,12 @@ function ComparePage({ slug }) {
           )}
           <p className="cmp-body">{page.intro.text}</p>
           <p className="cmp-disclosure">{PLAY_CREDIT_DISCLOSURE.value}</p>
+
+          <SmarterScheduleAlertBar
+            variant="compare"
+            label={page.h1}
+            redirectPath={`/compare/${page.slug}`}
+          />
 
           {page.table && (
             <div className="cmp-table-wrap" style={{ overflowX: 'auto' }}>

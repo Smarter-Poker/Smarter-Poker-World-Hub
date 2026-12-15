@@ -18,6 +18,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -267,6 +268,12 @@ function RakeCalculatorPage({
         <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
           Live Cash Game Rake &amp; Time-Charge Comparison Calculator
         </h1>
+
+        <SmarterScheduleAlertBar
+          variant="tool"
+          label="Live Cash Rake Calculator"
+          redirectPath="/tools/rake-calculator"
+        />
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
           <strong>Direct Answer:</strong> In A Standard US Live Cash Game Charging <strong>10% Up To A $6 Cap Plus A $2 Promotional Drop</strong>, A Player Winning 3.5 Pots Per Hour Pays <strong>$24.22 Per Hour ($24,220 Per 1,000 Hours)</strong> In Combined Rake. Switching To A <strong>$7 Per Half-Hour Timed Seat Charge ($14/Hr)</strong> Saves Active Players Over <strong>$10,000 Per Year</strong> And Enables Profitable Wider Preflop Ranges.

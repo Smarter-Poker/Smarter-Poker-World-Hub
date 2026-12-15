@@ -3,6 +3,7 @@ import Link from 'next/link';
 import QRCodeCore from 'qrcode/lib/core/qrcode.js';
 import SEOHead from '../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../src/components/seo/SmarterQuickSignupSheet';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
@@ -2125,6 +2126,12 @@ export default function FreerollsPage() {
             secondaryLabel="Enter Tournament Lobby"
           />
         </div>
+
+        <SmarterScheduleAlertBar
+          variant="freerolls"
+          label="Daily Free Poker Tournaments"
+          redirectPath="/freerolls"
+        />
 
         <section aria-label="Daily Freerolls Countdown" style={{ textAlign: 'center', marginBottom: '40px' }}>
 
