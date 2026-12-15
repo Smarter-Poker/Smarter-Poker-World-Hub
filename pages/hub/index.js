@@ -91,6 +91,7 @@ export default function HubPage() {
     const [cardCustomizerOpen, setCardCustomizerOpen] = useState(false);
     // null = unknown yet, true/false once the profile row has been read.
     const [phonePromptEligible, setPhonePromptEligible] = useState(null);
+    const [pendingVipChipsNudge, setPendingVipChipsNudge] = useState(false);
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
@@ -147,6 +148,7 @@ export default function HubPage() {
                 if (cancelled || request !== generation || !profile) return;
                 const eligible = shouldOfferPhoneWelcome(profile);
                 setPhonePromptEligible(eligible);
+                setPendingVipChipsNudge(profile.phone_verified === false && profile.is_vip === true);
                 if (!eligible) return;
                 const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
                 let skippedThisSession = false;
@@ -305,7 +307,11 @@ export default function HubPage() {
             {/* Transient reminder for a player who skipped the welcome screen:
                 same corner and lifetime as DiamondToast, once per session. */}
             <HubErrorBoundary name="Welcome Package Nudge" fallback={<></>}>
-                <WelcomePackageNudge eligible={!redirectingToWelcome && phonePromptEligible === true} userId={user?.id} />
+                <WelcomePackageNudge
+                    eligible={!redirectingToWelcome && (phonePromptEligible === true || pendingVipChipsNudge === true)}
+                    userId={user?.id}
+                    isVip={pendingVipChipsNudge === true}
+                />
                 {/* A pending club invite continues to its join page, once a
                     session, but never on top of the welcome-screen redirect. */}
                 <PendingInviteForward enabled={phonePromptEligible !== null && !redirectingToWelcome} />

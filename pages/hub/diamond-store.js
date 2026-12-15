@@ -641,7 +641,7 @@ const VIP_FAQ = [
   },
   {
     q: 'Do I Keep My 500 Bonus Diamonds?',
-    a: 'Yes. The 500 Diamonds Credited To Active Monthly And Yearly Subscriptions Stay In Your Balance. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
+    a: 'Yes. The 500 Diamonds And 20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal Stay In Your Account. Lifetime VIP Instead Receives 2,000 Promotional Diamonds On The First Of Each Month; Each Lifetime Lot Expires 90 Days After It Is Issued If It Is Not Used.',
   },
   {
     q: 'Does A New Term Stack With The One I Have?',
@@ -669,7 +669,7 @@ const VIP_FAQ = [
   },
   {
     q: 'What Payment Methods Are Accepted?',
-    a: 'Monthly, Yearly, And Lifetime VIP Accept All Major Credit And Debit Cards Through Our Secure Stripe Checkout, Including Apple Pay And Google Pay Where Your Device Supports Them. Every VIP Term Also Accepts Diamonds: 2,000 Diamond Monthly, 20,000 Yearly, Or 50,000 Lifetime.',
+    a: 'Monthly, Yearly, And Lifetime VIP Accept All Major Credit And Debit Cards Through Our Secure Stripe Checkout, Including Apple Pay And Google Pay Where Your Device Supports Them. Every VIP Term Also Accepts Diamonds: 2,000 Diamonds Monthly, 20,000 Yearly, Or 50,000 Lifetime.',
   },
 ];
 
