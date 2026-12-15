@@ -652,6 +652,21 @@ export default function DailyTournaments() {
         (url) => etagFetchJson(url).then((d) => {
             // BUG FIX: SWR gracefully passes soft 200 JSON errors. Force strict extraction.
             if (d && d.success === false) throw new Error(d.error || 'Failed to fetch API events');
+            if (d && Array.isArray(d.tournaments) && d.venueMeta && typeof d.venueMeta === 'object') {
+                d = {
+                    ...d,
+                    tournaments: d.tournaments.map((row) => {
+                        const vm = row?.venue_id != null ? d.venueMeta[String(row.venue_id)] : null;
+                        if (!vm) return row;
+                        return {
+                            ...row,
+                            venue_slug: row.venue_slug || vm.slug || null,
+                            latitude: row.latitude ?? vm.lat ?? null,
+                            longitude: row.longitude ?? vm.lng ?? null,
+                        };
+                    }),
+                };
+            }
             if (d?.tournaments?.length > 0 && offlineCacheKey) {
                 writeDailyOfflineCache(offlineCacheKey, { ...d, tournaments: d.tournaments.slice(0, 150) });
             }

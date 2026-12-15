@@ -1064,17 +1064,28 @@ async function handler(req, res) {
                   fee_pct: t.fee_pct ?? null,
                   venueType: t.venueType,
                   timezone: t.venue_timezone ?? t.timezone ?? null,
-                  latitude: t.latitude ?? null,
-                  longitude: t.longitude ?? null,
                   logo_url: t.logo_url ?? null,
                   commander_enabled: Boolean(t.commander_enabled),
                   is_home_game: Boolean(t.is_home_game),
                   club_code: t.home_group_club_code ?? t.club_code ?? null,
                   slug: t.home_group_slug ?? t.slug ?? null,
-                  venue_slug: t.venue_slug ?? null,
                   pokerAtlasUrl: t.pokerAtlasUrl ?? null,
               }))
               : sanitizedTournaments;
+          // Deduplicate per-venue coordinates and slug into a compact venueMeta
+          // dictionary keyed by venue_id so 3,500+ rows stay well under the 2.5MB
+          // payload budget while preserving exact venue URLs and drive-time math.
+          const venueMeta = {};
+          for (const t of sanitizedTournaments) {
+              if (t.venue_id == null) continue;
+              const key = String(t.venue_id);
+              if (venueMeta[key]) continue;
+              const entry = {};
+              if (t.venue_slug) entry.slug = t.venue_slug;
+              if (Number.isFinite(Number(t.latitude))) entry.lat = Math.round(Number(t.latitude) * 1e4) / 1e4;
+              if (Number.isFinite(Number(t.longitude))) entry.lng = Math.round(Number(t.longitude) * 1e4) / 1e4;
+              if (Object.keys(entry).length > 0) venueMeta[key] = entry;
+          }
           const stateCounts = countByField(publicTournaments, 'state');
 
           // Routine data-hygiene suppression counts stay in meta.warnings for
@@ -1108,6 +1119,7 @@ async function handler(req, res) {
               dateBasis: anchor.kind === 'date' ? 'viewer_date' : anchor.kind === 'all' ? 'all_current_dates' : 'venue_local',
               totalVenues: distinctVenues,
               lastUpdated,
+              venueMeta,
               tournaments: publicTournaments,
               stateCounts,
               // Compact state-key map by default (eliminates 3x payload triplication;
