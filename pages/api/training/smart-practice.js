@@ -26,6 +26,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { runTrainingPersistenceQuery } from '../../../src/lib/training/trainingPersistence.mjs';
+import { assessSampleConfidence, summarizeSm2DueLeaks } from '../../../src/lib/training/sm2LeakQueue.mjs';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -42,62 +43,9 @@ function getSupabase() {
 // ●● Position and street config ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 const POSITIONS = ['BTN', 'CO', 'HJ', 'MP', 'UTG', 'SB', 'BB'];
 const STREETS = ['PREFLOP', 'FLOP', 'TURN', 'RIVER'];
-const SM2_INTERVAL_DAYS = [0, 1, 3, 7, 21];
-const SM2_EV_LEAK_THRESHOLD_BB = 0.15;
-const SM2_GRADUATION_STREAK = 2;
 
 function countSm2DueSpots(answers, bridgedLeakRows, gameIdFilter = null, nowMs = Date.now()) {
-    const byKey = new Map();
-    const chronological = [...(Array.isArray(answers) ? answers : [])].sort((a, b) => (
-        (Date.parse(a?.answered_at || '') || 0) - (Date.parse(b?.answered_at || '') || 0)
-    ));
-    for (const row of chronological) {
-        if (!row?.question_id || !row?.game_id) continue;
-        const key = `${row.game_id}::${row.question_id}`;
-        if (!byKey.has(key)) byKey.set(key, []);
-        byKey.get(key).push(row);
-    }
-
-    let dueCount = 0;
-    for (const history of byKey.values()) {
-        let everLeaked = false;
-        let consecutiveClean = 0;
-        let intervalStep = 0;
-        let lastSeenMs = 0;
-        for (const row of history) {
-            const ts = Date.parse(row.answered_at || '') || nowMs;
-            const rawMeasuredEv = row.solver_verified === true
-                && row.ev_loss_measured === true
-                && row.ev_loss != null
-                && row.ev_loss !== ''
-                ? Number(row.ev_loss)
-                : NaN;
-            const measuredEvLoss = Number.isFinite(rawMeasuredEv) ? Math.max(0, rawMeasuredEv) : 0;
-            const isLeak = row.is_correct === false
-                || ['blunder', 'mistake', 'wrong', 'inaccuracy'].includes(String(row.classification || '').toLowerCase())
-                || measuredEvLoss >= SM2_EV_LEAK_THRESHOLD_BB;
-            lastSeenMs = Math.max(lastSeenMs, ts);
-            if (isLeak) {
-                everLeaked = true;
-                consecutiveClean = 0;
-                intervalStep = 0;
-            } else if (everLeaked) {
-                consecutiveClean += 1;
-                intervalStep = Math.min(SM2_INTERVAL_DAYS.length - 1, intervalStep + 1);
-            }
-        }
-        if (!everLeaked || consecutiveClean >= SM2_GRADUATION_STREAK) continue;
-        const intervalDays = SM2_INTERVAL_DAYS[intervalStep] ?? 1;
-        if (nowMs >= lastSeenMs + intervalDays * 86_400_000) {
-            dueCount += 1;
-        }
-    }
-
-    const bridgedDue = (Array.isArray(bridgedLeakRows) ? bridgedLeakRows : [])
-        .map((r) => r?.data)
-        .filter((d) => d && (!gameIdFilter || String(d.gameId || '') === String(gameIdFilter)));
-
-    return dueCount + bridgedDue.length;
+    return summarizeSm2DueLeaks(answers, bridgedLeakRows, { gameIdFilter, nowMs }).totalDue;
 }
 
 function measuredSolverEvLoss(answer) {
@@ -429,6 +377,11 @@ export default async function handler(req, res) {
                         ? Math.round(answers.filter(a => a.is_correct).length / answers.length * 100)
                         : null,
                     spacedRepDue,
+                    sampleConfidence: assessSampleConfidence(answers.length, {
+                        minModerate: 10,
+                        minHigh: 40,
+                        unit: 'hands',
+                    }),
                 },
             });
 

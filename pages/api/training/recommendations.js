@@ -13,6 +13,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { reviewedGameId } from '../../../src/lib/training/trainingReviewCoverage.mjs';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY';
 import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/sessionEvidence.mjs';
+import { assessSampleConfidence, summarizeSm2DueLeaks } from '../../../src/lib/training/sm2LeakQueue.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -217,6 +218,36 @@ export default async function handler(req, res) {
               }
           }
 
+          // Non-blocking read of recent verified training answers for SM-2 due leak scheduling.
+          let sm2DueSummary = { totalDue: 0, dueFromAnswers: 0, dueFromBridged: 0, dueByGame: {}, topDueGames: [] };
+          try {
+              const answersRes = await callerSupabase(req)
+                  .from('training_answers')
+                  .select('game_id, question_id, is_correct, classification, ev_loss, solver_verified, ev_loss_measured, answered_at, created_at')
+                  .eq('user_id', userId)
+                  .order('answered_at', { ascending: false })
+                  .limit(300);
+              if (!answersRes?.error && Array.isArray(answersRes?.data)) {
+                  sm2DueSummary = summarizeSm2DueLeaks(answersRes.data);
+              }
+          } catch {
+              /* non-blocking SM-2 enrichment */
+          }
+
+          // Priority 0: Due SM-2 spaced-repetition leak reviews (verified answers)
+          for (const dueEntry of sm2DueSummary.topDueGames) {
+              if (recommendations.length >= 2) break;
+              const game = TRAINING_GAMES.find(g => g.id === dueEntry.gameId);
+              if (game && !recommendations.find(r => r.id === game.id)) {
+                  recommendations.push({
+                      ...game,
+                      reason: `${dueEntry.dueCount} verified SM-2 leak review${dueEntry.dueCount === 1 ? '' : 's'} due for spaced repetition.`,
+                      priority: 1,
+                      sm2DueCount: dueEntry.dueCount,
+                  });
+              }
+          }
+
           // Priority 2: Untried categories
           if (untriedCategories.length > 0 && recommendations.length < 4) {
               const untriedCat = untriedCategories[0];
@@ -261,6 +292,12 @@ export default async function handler(req, res) {
               message = "You're doing great! Keep up the consistent practice.";
           }
 
+          const sampleConfidence = assessSampleConfidence(scoredSessions.length, {
+              minModerate: 3,
+              minHigh: 10,
+              unit: 'scored sessions',
+          });
+
           return res.status(200).json({
               success: true,
               isNewUser: false,
@@ -270,6 +307,8 @@ export default async function handler(req, res) {
               categoryAccuracy,
               totalSessions: sessions.length,
               totalScoredSessions: scoredSessions.length,
+              sm2DueSummary,
+              sampleConfidence,
               message
           });
 

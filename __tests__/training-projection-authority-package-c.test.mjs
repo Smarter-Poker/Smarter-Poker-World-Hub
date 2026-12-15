@@ -1,4 +1,5 @@
 import * as reviewCoverage from '../src/lib/training/trainingReviewCoverage.mjs';
+import * as sm2LeakQueue from '../src/lib/training/sm2LeakQueue.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -106,6 +107,7 @@ function loadReadApi(relativePath, resultsByTable) {
     '../../../src/lib/training/trainingPersistence.mjs': {
       runTrainingPersistenceQuery: async (queryFactory) => queryFactory(),
     },
+    '../../../src/lib/training/sm2LeakQueue.mjs': sm2LeakQueue,
   };
   const exports = compileModule(relativePath, dependencies);
   return { handler: exports.default, calls };
