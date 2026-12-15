@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Layers, Scale } from 'lucide-react';
 import SEOHead from '../../../src/components/seo/SEOHead';
+import { authedFetch } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from '../../../src/lib/training/approvedQuestionReviews.mjs';
@@ -105,7 +106,7 @@ export default function TrainingMethodologyPage({ totalGames = 107, totalApprove
     setLoading(true);
     setHealthError(null);
     try {
-      const res = await fetch('/api/training/health');
+      const res = await authedFetch('/api/training/health');
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) throw new Error('Live Training Health Check Failed');
       setLiveHealth(data);
