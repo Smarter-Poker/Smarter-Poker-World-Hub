@@ -329,7 +329,10 @@ test('Day-0 Welcome Email and preference helpers round-trip cleanly with Vanguar
         unsubscribeUrl: 'https://smarter.poker/api/news/subscribe?unsubscribe=tok1',
         preferencesUrl: 'https://smarter.poker/hub/email-preferences?token=tok1',
     });
-    assert.match(leadWelcome.subject, /25 Free Chips/);
+    // Dan, 2026-12-14: phone verify pays a free VIP month; the 500 Diamonds
+    // and 25 Chips come with the $1 first month of VIP.
+    assert.match(leadWelcome.subject, /Free VIP Month, Or \$1 VIP With 500 Diamonds \+ 25 Chips/);
+    assert.doesNotMatch(leadWelcome.subject + leadWelcome.html, /25 Free Chips|500 Free Diamonds/);
     assert.match(leadWelcome.html, /pt=/);
     assert.doesNotMatch(leadWelcome.html, BANNED_PALETTE);
 

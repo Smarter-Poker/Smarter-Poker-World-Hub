@@ -35,8 +35,11 @@ const NOW = new Date('2026-11-27T12:00:00Z');
 const unverified = { phone_verified: false, is_vip: false, vip_tier: null, vip_expires_at: null, created_at: '2026-11-01T00:00:00Z' };
 const facts = (over = {}) => ({ profile: unverified, email: 'p@example.com', disposable: false, paid: { paid: false }, now: NOW, ...over });
 
-test('an unverified non-VIP account that was never paid is offered the free month and 500 diamonds', () => {
-  assert.deepEqual(decidePhoneWelcomeOffer(facts()), { eligible: true, reason: null, vipDays: 30, diamonds: 500 });
+// VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month
+// only. The 500 Diamonds and 25 chips belong to the paid $1 VIP signup.
+test('an unverified non-VIP account is offered the free VIP month only, no diamonds', () => {
+  assert.equal(PHONE_WELCOME_DIAMONDS, 0);
+  assert.deepEqual(decidePhoneWelcomeOffer(facts()), { eligible: true, reason: null, vipDays: 30, diamonds: 0 });
 });
 
 test('an account already paid the welcome diamonds is still offered the free month, without the diamonds', () => {
@@ -71,7 +74,8 @@ test('anything unknown fails closed: never eligible', () => {
 
 test('the client reads only an explicit eligible answer from a successful response', () => {
   const body = { success: true, phoneOffer: { eligible: true, reason: null, vipDays: 30, diamonds: 500 } };
-  assert.deepEqual(parsePhoneWelcomeOffer(true, body), { eligible: true, reason: null, vipDays: 30, diamonds: 500 });
+  // A stale route that still reports diamonds is read as the VIP month only.
+  assert.deepEqual(parsePhoneWelcomeOffer(true, body), { eligible: true, reason: null, vipDays: 30, diamonds: 0 });
   assert.equal(parsePhoneWelcomeOffer(false, body).eligible, false);
   assert.equal(parsePhoneWelcomeOffer(true, { success: false, phoneOffer: body.phoneOffer }).eligible, false);
   assert.equal(parsePhoneWelcomeOffer(true, { success: true }).eligible, false);
@@ -121,9 +125,9 @@ test('Skip is remembered per account for the session only', () => {
 test('the figures match what verify-otp actually pays', async () => {
   const otp = await read('pages/api/sms/verify-otp.js');
   assert.match(otp, new RegExp(`PHONE_VIP_TRIAL_DAYS\\s*=\\s*${PHONE_WELCOME_VIP_DAYS}\\b`));
-  assert.match(otp, new RegExp(`p_amount:\\s*${PHONE_WELCOME_DIAMONDS},`));
   assert.match(otp, /firstVerification = profile\?\.phone_verified !== true/);
-  assert.match(otp, /welcomePackageAlreadyPaid/);
+  // No welcome diamonds are minted on phone verification any more.
+  assert.doesNotMatch(otp, /rpc\(\s*['"](award_diamonds_v2|fn_ca_mint)['"]/);
 });
 
 test('the membership status route publishes phoneOffer from the shared decision', async () => {

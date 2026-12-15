@@ -17,7 +17,6 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 // 🛡️ ANTI-ABUSE: disposable-domain detection gates the Welcome Package.
 // antiAbuse.js was written for exactly this and had no caller until now.
 import { isDisposableEmail, normalizeEmail, hashEmail } from '../../../src/lib/antiAbuse';
-import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import {
     DEFAULT_POKER_AVATAR_PERSISTED,
     resolveBirthAvatarUrl,
@@ -176,47 +175,12 @@ export default async function handler(req, res) {
                   if (err_wallet) console.warn('[ensure-profile] player wallet re-assert deferred:', err_wallet.message);
               }
 
-              // ── The welcome grant is restartable from its own record (2026-09-08, Diamond
-              // Accounting Standard ruling 17; CLAUDE.md 10.12: no back-pay job). handle_new_user
-              // asks the Mint for the 500 under signup:<id> at birth. If the Mint refused (the
-              // diamond_issuance freeze was open), the profile sits at 0 with no signup: or
-              // seed: register row. A later login asks again for the SAME op id, so the grant
-              // is issued once the freeze lifts and never twice: an existing player carries a
-              // register row and is skipped before the Mint is asked.
-              // THE WELCOME PACKAGE IS EARNED BY PHONE VERIFICATION (2026-10-07, Dan):
-              // pages/api/sms/verify-otp.js issues the 500 under signup:<id> once the
-              // handset is confirmed. This re-ask therefore only runs for a player whose
-              // row already says phone_verified - it restarts a refused grant, it never
-              // starts one for an unverified account.
-              // Gated on the register, not on a zero balance (2026-10-08): any other
-              // credit (daily login, the 25-diamond phone award) landing first used to
-              // block the restart forever. welcomePackageAlreadyPaid is two indexed
-              // lookups and only runs for a verified account created after the Mint
-              // register started (older accounts answer "paid" with no query).
-              if (existingProfile.phone_verified === true) {
-                  try {
-                      const ownEmail = typeof authUser?.email === 'string' ? authUser.email.trim() : '';
-                      if (!isDisposableEmail(ownEmail)) {
-                          const paid = await welcomePackageAlreadyPaid(getSupabase(), user_id, existingProfile.created_at);
-                          if (!paid.paid) {
-                              const { data: minted, error: mintErr } = await getSupabase().rpc('fn_ca_mint', {
-                                  p_asset: 'diamonds',
-                                  p_destination: 'player',
-                                  p_target_id: user_id,
-                                  p_amount: 500,
-                                  p_reason: 'Welcome package re-asked by ensure-profile on a later login',
-                                  p_op_id: `signup:${user_id}`,
-                                  p_class: 'promotional',
-                              });
-                              if (mintErr || !(minted?.ok || minted?.replayed)) {
-                                  console.warn('[ensure-profile] The Mint did not issue the welcome grant on login:', mintErr?.message || minted?.reason);
-                              }
-                          }
-                      }
-                  } catch (grantErr) {
-                      console.warn('[ensure-profile] welcome grant check failed:', grantErr?.message || grantErr);
-                  }
-              }
+              // ── No welcome Diamonds on login (Dan, 2026-12-14) ──────────────────
+              // "if they verify there phone number they will still get 1 month vip,
+              // but only vip. no diamonds, no 25 chips." The signup:<id> re-ask that
+              // used to restart a refused phone welcome grant here is gone: the 500
+              // Diamonds now come only with the paid $1 first month of VIP
+              // (src/lib/store/vipSignupPromo.mjs, paid by the Stripe webhook).
 
               // ── ANTIGRAVITY FIX: Detect if profile was JUST created by the DB trigger ──
               const createdTime = new Date(existingProfile.created_at).getTime();
@@ -372,33 +336,9 @@ export default async function handler(req, res) {
            * path could never reach it and those accounts had no balance row at
            * all. Upsert on user_id, so calling it twice is harmless.
            */
-          // 2026-09-07 (Diamond Accounting Standard DR2, docs/DIAMOND-RULINGS.md): the welcome 500
-          // is ISSUED through the Mint, not inserted into the profile. The profile is born at 0 and
-          // fn_ca_mint credits it, journals it (class promotional) and registers it under op_id
-          // signup:<uid>, which is idempotent, so calling this twice grants once. The old body
-          // upserted user_diamond_balance, a mirror table that the profile trigger overwrites.
-          // 2026-10-07 (Dan): the welcome package is no longer granted at profile creation.
-          // The signup form stopped collecting a phone number; the player verifies it on
-          // /hub/verify-phone after first login and pages/api/sms/verify-otp.js issues the
-          // 500 (same op id, signup:<uid>) and the 30-day VIP card at that moment. This
-          // function is kept so both insert paths stay symmetrical, and it only pays a
-          // profile that already carries a server-side phone verification receipt.
-          const grantWelcomeDiamonds = async () => {
-              if (isDisposable) return;
-              if (!phoneVerified) return;
-              const { data: minted, error: mintErr } = await getSupabase().rpc('fn_ca_mint', {
-                  p_asset: 'diamonds',
-                  p_destination: 'player',
-                  p_target_id: user_id,
-                  p_amount: 500,
-                  p_reason: 'Signup welcome grant issued by ensure-profile',
-                  p_op_id: `signup:${user_id}`,
-                  p_class: 'promotional',
-              });
-              if (mintErr || !minted?.ok) {
-                  console.warn('[ANTIGRAVITY] Welcome grant was not issued by the Mint:', mintErr?.message || minted?.reason);
-              }
-          };
+          // 2026-12-14 (Dan): a new profile is never paid welcome Diamonds, at birth
+          // or on a phone verification. The 500 Diamonds and the 25 chips come only
+          // with the paid $1 first month of VIP (src/lib/store/vipSignupPromo.mjs).
 
           // ── Reserved-word guard ──
           // Calls the centralized public.is_reserved_username() so the JS path,
@@ -518,7 +458,7 @@ export default async function handler(req, res) {
                   streak_count: 0,
                   // 🛡️ Welcome package — withheld for disposable-domain signups.
                   // access_tier stays 'Full_Access': we gate the reward, not the app.
-                  diamonds: 0,   // The welcome 500 is issued by the Mint in grantWelcomeDiamonds (DR2)
+                  diamonds: 0,   // No welcome Diamonds at birth (2026-12-14: they come with the $1 VIP signup)
                   diamond_multiplier: 1.0,
                   skill_tier: 'Newcomer',
                   access_tier: 'Full_Access',
@@ -584,7 +524,6 @@ export default async function handler(req, res) {
                   });
               }
 
-              await grantWelcomeDiamonds();
 
               return res.json({
                   status: 'CREATED_MINIMAL',
@@ -596,9 +535,7 @@ export default async function handler(req, res) {
 
           console.info(`[ANTIGRAVITY] ✓ Profile created - username: ${finalUsername}`);
 
-          // CRITICAL: Ensure new users receive their welcome diamonds in the actual balance table!
-          await grantWelcomeDiamonds();
-                    // ── MySpace Tom: Auto-friend + auto-follow Dan Bekavac for every new user ──
+          // ── MySpace Tom: Auto-friend + auto-follow Dan Bekavac for every new user ──
           const DAN_BEKAVAC_ID = '47965354-0e56-43ef-931c-ddaab82af765';
           if (user_id !== DAN_BEKAVAC_ID) {
           // [2026-07-25] AWAITED, not fire-and-forget: on Vercel the lambda
@@ -642,7 +579,7 @@ export default async function handler(req, res) {
               created: true,
               welcomePackage: {
                   granted: !isDisposable && phoneVerified,
-                  diamonds: (!isDisposable && phoneVerified) ? 500 : 0,
+                  diamonds: 0, // VIP SIGNUP PROMO (2026-12-14): the 500 Diamonds come with the paid $1 VIP signup
                   vipDays: (!isDisposable && phoneVerified) ? 30 : 0,
                   ...(isDisposable
                       ? { withheldReason: 'disposable_email_domain' }

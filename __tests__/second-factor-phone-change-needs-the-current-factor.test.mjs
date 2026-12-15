@@ -46,6 +46,7 @@ async function routes(db) {
         welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid: true, reason: 'test' }) },
         promoSignupToken: { isValidDeviceUuid: () => false, verifyPromoSignupToken: () => ({ valid: false }) },
         sendEmailVerification: { sendEmailVerification: async () => ({ ok: true }) },
+        vipSignupPromo: { requestVipSignupChips: async () => ({ status: 'not_eligible' }) },
     };
     const loaded = {};
     for (const [name, path] of Object.entries({

@@ -287,7 +287,7 @@ export default function SmarterAccountUnlockGate({
         }}
       >
         <span style={{ color: '#86daff', flex: 'none' }} aria-hidden="true">▸</span>
-        <span>Bonus: Free 30-Day VIP + 500 Diamonds On Phone Verify</span>
+        <span>Bonus: Free VIP Month On Phone Verify</span>
       </div>
 
       <div className={styles.unlockActions}>

@@ -65,7 +65,7 @@ export default function NewUserWelcomeModal({ isOpen, onClose, userName }) {
                     {/* The official Welcome To Smarter.Poker image */}
                     <img
                         src="/images/welcome-popup.jpg"
-                        alt="Welcome To Smarter.Poker - 500 Diamonds + 30-Day VIP Card"
+                        alt="Welcome To Smarter.Poker - 30-Day VIP Card"
                         style={s.heroImage}
                         draggable={false}
                     />
@@ -77,7 +77,7 @@ export default function NewUserWelcomeModal({ isOpen, onClose, userName }) {
                         className="welcome-hotspot"
                         onClick={handleDiamonds}
                         style={{ ...s.hotspot, ...s.diamondsHotspot }}
-                        aria-label="View Your 500 Diamonds"
+                        aria-label="View Your Diamond Wallet"
                         title="Go to Diamond Wallet"
                     />
 

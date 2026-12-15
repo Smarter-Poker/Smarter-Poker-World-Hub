@@ -15,6 +15,12 @@
  * 2026-10-08 also found verify-otp re-granting the VIP card on every
  * re-verification, so first-verification-only is part of the law.
  *
+ * VIP SIGNUP PROMO (Dan, 2026-12-14): "if they verify there phone number they
+ * will still get 1 month vip, but only vip. no diamonds, no 25 chips." The
+ * phone package is now the 30-day VIP card alone; the 500 Diamonds and the
+ * 25 chips belong to the paid $1 VIP signup
+ * (__tests__/vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs).
+ *
  * This test reads source only. The installed database was read back when the
  * migration was applied; this keeps the repository from drifting away from it.
  */
@@ -84,24 +90,22 @@ test('the latest handle_new_user migration grants no VIP card and mints nothing 
   assert.doesNotMatch(fn, /is_vip\s*=\s*CASE/, 'ON CONFLICT must not re-grant VIP');
 });
 
-test('ensure-profile grants the package only behind a server-side phone verification', () => {
+test('ensure-profile grants the VIP card only behind a server-side phone verification, and mints nothing', () => {
   assert.match(ensureProfile, /is_vip: !isDisposable && phoneVerified,/, 'VIP on INSERT requires phoneVerified');
-  assert.match(ensureProfile, /if \(!phoneVerified\) return;/, 'grantWelcomeDiamonds refuses an unverified profile');
-  assert.match(ensureProfile, /if \(existingProfile\.phone_verified === true\) \{/, 'the later-login re-ask is gated on phone_verified');
-  assert.match(ensureProfile, /welcomePackageAlreadyPaid\(getSupabase\(\), user_id, existingProfile\.created_at\)/, 'the re-ask uses the same "already paid" answer as verify-otp');
+  assert.doesNotMatch(ensureProfile, /grantWelcomeDiamonds|rpc\(\s*'fn_ca_mint'/, 'no welcome diamonds are minted at profile creation or later login');
+  assert.match(ensureProfile, /diamonds: 0,/, 'the response reports no welcome diamonds');
   assert.match(ensureProfile, /\.select\('[^']*phone_verified[^']*'\)/, 'the EXISTS read selects phone_verified (it did not, once)');
   assert.match(ensureProfile, /withheldReason: 'phone_not_verified', claimAt: '\/hub\/verify-phone'/, 'the EXISTS response says the package is waiting on a phone');
   assert.match(ensureProfile, /const socialProfileCompleted = hadExplicitAlias;/, 'the social gate no longer requires a phone');
 });
 
-test('verify-otp is signed-in only, pays once, and honours the throwaway-inbox rule', () => {
+test('verify-otp is signed-in only, pays the VIP month once, and honours the throwaway-inbox rule', () => {
   assert.match(verifyOtp, /if \(!authedUserId\) \{\s*\n\s*return res\.status\(401\)/, 'no session is a hard 401');
   assert.match(verifyOtp, /const firstVerification = profile\?\.phone_verified !== true;/, 'first verification is detected');
   assert.match(verifyOtp, /const shouldGrantVip = firstVerification\s*\n\s*&& !isDisposable/, 'the VIP card is first-verification only and never for a disposable domain');
-  assert.match(verifyOtp, /p_op_id: `signup:\$\{authedUserId\}`/, 'the 500 is minted under the same idempotent op id handle_new_user used');
+  assert.doesNotMatch(verifyOtp, /rpc\(\s*['"](award_diamonds_v2|fn_ca_mint)['"]/, 'phone verification mints no diamonds');
   assert.match(verifyOtp, /return res\.status\(503\)\.json\(\{\s*\n\s*success: false,/, 'a failed profile write fails closed');
   assert.match(verifyOtp, /packageStatus,/, 'the response reports what happened to the package');
-  assert.match(verifyOtp, /welcomePackageAlreadyPaid\(supabase, authedUserId, profile\.created_at\)/, 'older accounts paid by seed:, signup_bonus or at birth are never paid a second 500');
   assert.match(verifyOtp, /\.select\('id'\);/, 'the profile write must return its row; zero rows is not "verified"');
   const lib = read('src/lib/welcomePackage.js');
   assert.match(lib, /MINT_REGISTER_STARTED = '2026-09-03T01:53:41Z'/, 'accounts older than the register were paid at birth with no record');
@@ -116,7 +120,7 @@ test('the welcome screen exists, is a hub page with the global header, and is re
   assert.match(verifyPage, /\.select\('phone_verified, is_vip, vip_tier'\)/, 'onboarding reads verified and VIP status without the private phone column');
   assert.doesNotMatch(verifyPage, /select\('[^']*\bphone\b[^_']/, 'the page must not select profiles.phone');
   assert.match(appRoot, /'\/hub\/verify-phone',/, '/hub/verify-phone inherits the approved global header');
-  assert.match(menus, /createMenuItem\.navigation\(\s*\n\s*'Verify Phone Number',\s*\n\s*'\/hub\/verify-phone'/, 'unverified players get the menu item');
+  assert.match(menus, /createMenuItem\.navigation\(\s*\n\s*'Verify Phone Number',\s*\n\s*'\/hub\/verify-phone\?choice=phone'/, 'unverified players get the menu item, on the phone-only path');
   assert.match(hubIndex, /router\.replace\('\/hub\/verify-phone\?welcome=1'\)/, 'the hub sends a young unverified player to the welcome screen');
   assert.match(hubIndex, /phone_prompt_dismissed_at/, 'the hub honours a dismissed prompt');
   assert.match(avatarCtx, /data\.welcomePackage\?\.granted === true/, 'the "500 Diamonds + VIP" popup only fires once the package was granted');

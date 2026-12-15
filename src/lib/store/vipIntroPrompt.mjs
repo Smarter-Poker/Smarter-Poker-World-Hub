@@ -67,10 +67,10 @@ export function vipIntroPromptState({ accountId = null, eligible = null, reason 
 
 export const VIP_INTRO_PROMPT_COPY = Object.freeze({
   intro: Object.freeze({
-    line: `New Subscribers: ${FIRST} First Month, Then ${REGULAR}/Month. Cancel Anytime.`,
+    line: `New Subscribers: ${FIRST} First Month With 500 Diamonds And 25 Chips, Then ${REGULAR}/Month. Cancel Anytime.`,
     price: FIRST,
     unit: ' First Month',
-    note: `Then ${REGULAR}/Month. Cancel Anytime. New Subscribers Only.`,
+    note: `Includes 500 Diamonds And 25 Chips. Then ${REGULAR}/Month. Cancel Anytime. New Subscribers Only.`,
     rowLabel: 'VIP First Month',
     rowValue: `${FIRST} For New Subscribers`,
     afterLabel: 'VIP After That',

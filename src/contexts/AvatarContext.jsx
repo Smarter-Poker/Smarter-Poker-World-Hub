@@ -178,7 +178,12 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 // package was actually granted; a brand-new unverified player is
                 // shown /hub/verify-phone instead, and its success screen is the
                 // welcome. ensure-profile says which case this is.
-                if ((data.created || data.isBrandNew) && data.welcomePackage?.granted === true) {
+                // VIP SIGNUP PROMO (2026-12-14): the popup's art promises "500
+                // Diamonds In Your Account", which phone verification no longer
+                // pays (the $1 VIP signup does), so it opens only for a package
+                // that really carried diamonds. ensure-profile reports 0 now.
+                if ((data.created || data.isBrandNew) && data.welcomePackage?.granted === true
+                    && Number(data.welcomePackage?.diamonds || 0) > 0) {
                     console.debug('[ANTIGRAVITY] Profile was missing or brand new - checking welcome modal for:', data.profile?.username);
 
                     // NEW USER WELCOME PACKAGE: Trigger welcome modal

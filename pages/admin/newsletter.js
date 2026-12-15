@@ -48,12 +48,12 @@ async function downloadDraftMagazinePdf(event) {
 }
 
 const INITIAL_PROMO_DRAFT = {
-    subject: 'Claim 25 Free Chips, 30-Day Free VIP & 500 Free Diamonds on Smarter.Poker',
-    headline: '25 Free Chips + 30-Day Free VIP + 500 Free Diamonds',
-    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to instantly receive 25 Free Chips in Kings Club (Club Code 25450), a 30-Day Free VIP Card, and 500 Free Diamonds.',
-    ctaLabel: 'Claim Your Free Rewards',
+    subject: 'Get A Free VIP Month On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
+    headline: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 1 month of VIP free, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450). The 25 Chips are for new players, once per account.',
+    ctaLabel: 'Claim Your Free VIP Month',
     ctaUrl: 'https://smarter.poker/auth/signup?redirect=%2Fhub%2Fclub-arena%2F%3Fjoin%3D25450',
-    smsBody: 'Smarter.Poker: Claim 25 Free Chips + 30-Day Free VIP + 500 Free Diamonds in Kings Club (Code 25450): https://smarter.poker/go/promo Reply STOP to opt out.',
+    smsBody: 'Smarter.Poker: Free VIP month on phone verify, or $1 VIP with 500 Diamonds + 25 Chips (Kings Club 25450): https://smarter.poker/go/promo Reply STOP to opt out.',
     postalAddress: 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453',
     channels: 'both',
     scope: 'non_accounts',

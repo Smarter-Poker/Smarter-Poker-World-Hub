@@ -434,6 +434,11 @@ test('LAW 6: Auth redirect chain preserves ?hand=<uuid> and rejects open redirec
         if (name === 'react' || name === 'react/jsx-runtime') return require(name);
         if (name === 'next/router') return { useRouter: () => ({ query, replace: (u) => navs.push(u) }) };
         if (name.endsWith('/VerificationConsole')) return { default: (props) => React.createElement('div', { id: 'console', ...props }) };
+        // 2026-12-14: the page opens on the pick-one welcome (1 USD VIP, phone
+        // only, or skip) unless ?choice= names a pick. Its Skip is the same skip.
+        if (name.endsWith('/VerifyWelcomeChoice')) return { default: (props) => React.createElement('div', { id: 'choice', ...props }) };
+        if (name.endsWith('/useVipIntroOffer')) return { useVipIntroPrompt: () => ({ state: 'regular', copy: null, accountId: null, phoneOffer: null }) };
+        if (name.endsWith('/vipIntroPrompt.mjs')) return { VIP_MONTHLY_PURCHASE_PATH: '/hub/vip-membership/monthly' };
         if (name.endsWith('/SEOHead')) return { default: () => null };
         if (name.endsWith('/authUtils')) return { useRequireAuth: () => ({ user: { id: 'u1' }, checking: false }), getAccessToken: () => '', authedFetch: async () => ({ ok: true, json: async () => ({ success: true }) }) };
         if (name.endsWith('/supabase')) return { supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { phone_verified: false } }) }) }) }), auth: { updateUser: async () => ({}) } } };
@@ -448,9 +453,11 @@ test('LAW 6: Auth redirect chain preserves ?hand=<uuid> and rejects open redirec
     await act(async () => {
       tree = create(React.createElement(mod.exports.default));
     });
-    const consoleProps = tree.root.findByProps({ id: 'console' }).props;
+    const shown = tree.root.findAll((node) => node.props && (node.props.id === 'console' || node.props.id === 'choice'));
+    assert.equal(shown.length, 1, 'verify-phone shows either the welcome pick or the console');
+    const consoleProps = shown[0].props;
     await act(async () => {
-      consoleProps.skip();
+      (consoleProps.id === 'choice' ? consoleProps.onSkip : consoleProps.skip)();
     });
     await act(async () => {
       tree.unmount();
@@ -458,9 +465,12 @@ test('LAW 6: Auth redirect chain preserves ?hand=<uuid> and rejects open redirec
     return { navs, continueLabel: consoleProps.continueLabel };
   };
 
-  const verifyNext = await runVerifySkip({ welcome: '1', next: DEEP_HAND_URL });
+  const verifyNext = await runVerifySkip({ welcome: '1', choice: 'phone', next: DEEP_HAND_URL });
   assert.deepEqual(verifyNext.navs, [DEEP_HAND_URL], 'verify-phone skip must preserve /hub/personal-assistant/review?hand=<uuid>');
   assert.equal(verifyNext.continueLabel, 'Continue');
+
+  const pickSkip = await runVerifySkip({ welcome: '1', next: DEEP_HAND_URL });
+  assert.deepEqual(pickSkip.navs, [DEEP_HAND_URL], 'the welcome pick Skip must preserve /hub/personal-assistant/review?hand=<uuid>');
 
   const verifyRedirect = await runVerifySkip({ welcome: '1', redirect: DEEP_HAND_URL });
   assert.deepEqual(verifyRedirect.navs, [DEEP_HAND_URL], 'verify-phone must also honor ?redirect=');

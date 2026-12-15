@@ -11,7 +11,8 @@
  * Standards enforced:
  *   - Zero em dashes (\u2014) or en dashes (\u2013)
  *   - Title Case headings
- *   - Compliant offer wording: "Free 30-Day VIP + 500 Diamonds On Phone Verify"
+ *   - Compliant offer wording: "Free 30-Day VIP On Phone Verify" (phone
+ *     verification pays the VIP month only, no Diamonds or chips; Dan, 2026-12-14)
  *   - Zero banned gold hexes (#FFD700, #D4AF37, #f5c542, #f59e0b, #fbbf24, #eab308, #d97706)
  *   - Zero PII emitted into URLs, headers, or untrusted fields
  */
@@ -35,21 +36,21 @@ const TRACK_CONFIG = Object.freeze({
     label: 'GTO Preflop Ranges',
     defaultNextPath: '/hub/training/preflop-charts',
     day0Subject: 'Your Saved GTO Preflop Ranges Are Ready + Claim Free 30-Day VIP',
-    day0Preview: 'Jump back into your saved GTO ranges and claim Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+    day0Preview: 'Jump back into your saved GTO ranges and claim Free 30-Day VIP On Phone Verify.',
     day0Heading: 'Your Saved GTO Ranges Are Unlocked',
     day0Intro:
       'Your Smarter.Poker account is live and your GTO preflop range study session is saved. Pick up right where you left off with full 100bb cash, MTT, and 3-bet range charts.',
     day0SpotlightTitle: 'Saved Spot Ready: GTO Preflop Range Charts',
     day0SpotlightBody:
-      'Drill open-raise, 3-bet, and 4-bet frequencies across every seat, then verify your phone in one tap to unlock Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+      'Drill open-raise, 3-bet, and 4-bet frequencies across every seat, then verify your phone in one tap to unlock Free 30-Day VIP On Phone Verify.',
     day0SecondaryLabel: 'Open Saved GTO Ranges',
     day1Intro:
       'You started sharpening your preflop ranges yesterday. Put that range discipline to the test in a 60-second solver decision.',
     day1SpotLine:
       '100bb Cash: CO opens 2.5bb, Hero 3-bets BTN with A5s, CO calls. Flop comes K-7-2 rainbow. What is the highest-EV solver play?',
-    day3BenefitTitle: 'Unlock Full GTO Preflop Ranges + 500 Diamonds',
+    day3BenefitTitle: 'Unlock Full GTO Preflop Ranges + Free VIP Month',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock full 100bb cash, MTT, and 3-bet solver range charts with unlimited saved spots.',
+      'Verify your phone in 15 seconds to claim Free 30-Day VIP On Phone Verify and unlock full 100bb cash, MTT, and 3-bet solver range charts with unlimited saved spots.',
     day7Title: 'Next GTO Challenge: 3-Bet Pot Preflop & Flop Frequencies',
     day7Body:
       'Build on your preflop range work with a quick solver rep focused on 100bb 3-bet pot continuation strategy across cash and MTT seats.',
@@ -63,21 +64,21 @@ const TRACK_CONFIG = Object.freeze({
     label: 'Poker Odds & Equity Calculator',
     defaultNextPath: '/tools/poker-odds-calculator',
     day0Subject: 'Your Saved Odds Calculations Are Ready + Claim Free 30-Day VIP',
-    day0Preview: 'Re-open your saved equity spot and claim Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+    day0Preview: 'Re-open your saved equity spot and claim Free 30-Day VIP On Phone Verify.',
     day0Heading: 'Your Poker Odds & Equity Workspace Is Ready',
     day0Intro:
       'Welcome to Smarter.Poker. Your odds and equity calculation session is saved inside your account alongside our full suite of free poker math calculators.',
     day0SpotlightTitle: 'Saved Tool Ready: Poker Odds & Equity Calculator',
     day0SpotlightBody:
-      'Save hand-vs-range matchups, track EV across streets, and unlock Free 30-Day VIP + 500 Diamonds On Phone Verify in one tap.',
+      'Save hand-vs-range matchups, track EV across streets, and unlock Free 30-Day VIP On Phone Verify in one tap.',
     day0SecondaryLabel: 'Return To Odds Calculator',
     day1Intro:
       'Yesterday you ran equity numbers in the Smarter.Poker calculator. Now see if your intuition matches the solver in a real 3-bet pot.',
     day1SpotLine:
       '100bb Cash: Hero holds A5s on the BTN after a CO open and 3-bet. On K-7-2 rainbow, do you range c-bet small, size up, or check back?',
-    day3BenefitTitle: 'Unlock Unlimited Equity Studies + 500 Diamonds',
+    day3BenefitTitle: 'Unlock Unlimited Equity Studies + Free VIP Month',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock saved hand-vs-range matchups, multi-street EV tracking, and full solver tools.',
+      'Verify your phone in 15 seconds to claim Free 30-Day VIP On Phone Verify and unlock saved hand-vs-range matchups, multi-street EV tracking, and full solver tools.',
     day7Title: 'Next GTO Challenge: Multi-Street Equity & Pot Odds Drill',
     day7Body:
       'Pair your hand-vs-range equity calculations with a 60-second GTO Hand Lab decision to test how raw equity translates into solver EV.',
@@ -91,21 +92,21 @@ const TRACK_CONFIG = Object.freeze({
     label: 'GTO Leak Finder',
     defaultNextPath: '/hub/personal-assistant',
     day0Subject: 'Your GTO Leak Audit Is Ready + Claim Free 30-Day VIP',
-    day0Preview: 'Inspect your saved leak report and claim Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+    day0Preview: 'Inspect your saved leak report and claim Free 30-Day VIP On Phone Verify.',
     day0Heading: 'Your GTO Leak Finder Report Is Saved',
     day0Intro:
       'Your Smarter.Poker account is ready and your GTO Leak Finder diagnostic is saved. Review your biggest EV leaks and train targeted drills directly in the Hub.',
     day0SpotlightTitle: 'Saved Audit Ready: GTO Leak Finder & Personal Assistant',
     day0SpotlightBody:
-      'Pinpoint 3-bet pot, c-bet, and river bluffing leaks fast, and verify your phone in one tap for Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+      'Pinpoint 3-bet pot, c-bet, and river bluffing leaks fast, and verify your phone in one tap for Free 30-Day VIP On Phone Verify.',
     day0SecondaryLabel: 'View Your Leak Audit',
     day1Intro:
       'Yesterday you ran a GTO Leak Finder check. One of the highest-EV leaks at 100bb is BTN 3-bet pot flop strategy - test your read in 60 seconds.',
     day1SpotLine:
       '100bb Cash: BTN 3-bet pot vs CO call on K-7-2 rainbow with A5s. Lock in your action and compare EV against the solver immediately.',
-    day3BenefitTitle: 'Unlock Full GTO Leak Finder Drills + 500 Diamonds',
+    day3BenefitTitle: 'Unlock Full GTO Leak Finder Drills + Free VIP Month',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock full Personal Assistant leak audits, targeted drill playlists, and solver reviews.',
+      'Verify your phone in 15 seconds to claim Free 30-Day VIP On Phone Verify and unlock full Personal Assistant leak audits, targeted drill playlists, and solver reviews.',
     day7Title: 'Next GTO Challenge: Targeted Turn & River Leak Repair',
     day7Body:
       'Jump back into Personal Assistant and GTO Hand Lab for a focused solver drill targeting the highest-EV postflop leaks.',
@@ -119,21 +120,21 @@ const TRACK_CONFIG = Object.freeze({
     label: 'Live Tournament Series Alerts',
     defaultNextPath: '/hub/poker-series',
     day0Subject: 'Your Tournament Series Reminder Is Set + Claim Free 30-Day VIP',
-    day0Preview: 'Your live series schedule alert is saved - claim Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+    day0Preview: 'Your live series schedule alert is saved - claim Free 30-Day VIP On Phone Verify.',
     day0Heading: 'Your Tournament Series Reminder Is Active',
     day0Intro:
       'Your Smarter.Poker account is live and your tournament series reminder is saved. Track verified event counts, buy-ins, start times, and guarantees across every major stop.',
     day0SpotlightTitle: 'Saved Reminder: Live Series Schedules & Guarantees',
     day0SpotlightBody:
-      'Keep your followed schedules synced on mobile and desktop, plus claim Free 30-Day VIP + 500 Diamonds On Phone Verify in one tap.',
+      'Keep your followed schedules synced on mobile and desktop, plus claim Free 30-Day VIP On Phone Verify in one tap.',
     day0SecondaryLabel: 'View Your Saved Series',
     day1Intro:
       'Before your next tournament flight starts, warm up your decision-making with a 1-minute solver challenge built for live grinders.',
     day1SpotLine:
       'BTN 3-Bet Spot: Facing a CO open and call on K-7-2 rainbow with A5s, pick the solver-approved line in under 60 seconds.',
-    day3BenefitTitle: 'Unlock Live Series Alerts & MTT Solver Tools + 500 Diamonds',
+    day3BenefitTitle: 'Unlock Live Series Alerts & MTT Solver Tools + Free VIP Month',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock synced series alerts, ICM warmup drills, and full MTT solver access.',
+      'Verify your phone in 15 seconds to claim Free 30-Day VIP On Phone Verify and unlock synced series alerts, ICM warmup drills, and full MTT solver access.',
     day7Title: 'Next GTO Challenge: Short-Stack ICM & Live MTT Warmup',
     day7Body:
       'Check your upcoming tournament series calendar and knock out a quick MTT solver challenge in GTO Hand Lab before your next flight.',
@@ -147,21 +148,21 @@ const TRACK_CONFIG = Object.freeze({
     label: 'Live Poker Rooms Near You',
     defaultNextPath: '/hub/poker-near-me/lobby',
     day0Subject: 'Your Saved Poker Rooms Are Ready + Claim Free 30-Day VIP',
-    day0Preview: 'Access your saved live poker rooms and claim Free 30-Day VIP + 500 Diamonds On Phone Verify.',
+    day0Preview: 'Access your saved live poker rooms and claim Free 30-Day VIP On Phone Verify.',
     day0Heading: 'Your Saved Live Poker Rooms Are Synced',
     day0Intro:
       'Welcome to Smarter.Poker. Your Poker Near Me room alerts and saved venues are synced to your account with live schedules, daily tournaments, and room details.',
     day0SpotlightTitle: 'Saved Rooms Ready: Poker Near Me Directory',
     day0SpotlightBody:
-      'Check live daily schedules, room structures, and nearby tournament series, and unlock Free 30-Day VIP + 500 Diamonds On Phone Verify in one tap.',
+      'Check live daily schedules, room structures, and nearby tournament series, and unlock Free 30-Day VIP On Phone Verify in one tap.',
     day0SecondaryLabel: 'Open Saved Poker Rooms',
     day1Intro:
       'Heading to a live poker room soon? Sharpen your 3-bet pot instincts before you sit down with a quick 1-minute solver spot.',
     day1SpotLine:
       'Live Cash Warmup: You 3-bet A5s on the BTN against a CO open and see K-7-2 rainbow. Can you match the solver frequency?',
-    day3BenefitTitle: 'Unlock Live Room Alerts & Cash Solver Warmups + 500 Diamonds',
+    day3BenefitTitle: 'Unlock Live Room Alerts & Cash Solver Warmups + Free VIP Month',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock live room alerts, bankroll tracking, and full cash-game GTO warmup packs.',
+      'Verify your phone in 15 seconds to claim Free 30-Day VIP On Phone Verify and unlock live room alerts, bankroll tracking, and full cash-game GTO warmup packs.',
     day7Title: 'Next GTO Challenge: Deep-Stack Live Cash Table Warmup',
     day7Body:
       'Review live room listings in Poker Near Me and run a quick 60-second cash-game solver challenge before you head to the felt.',
@@ -174,22 +175,22 @@ const TRACK_CONFIG = Object.freeze({
   'general-hub': {
     label: 'Smarter.Poker Hub',
     defaultNextPath: '/hub',
-    day0Subject: 'Welcome To Smarter.Poker: Claim Free 30-Day VIP + 500 Diamonds',
-    day0Preview: 'Your account is ready - claim Free 30-Day VIP + 500 Diamonds On Phone Verify in one tap.',
+    day0Subject: 'Welcome To Smarter.Poker: Claim Free 30-Day VIP',
+    day0Preview: 'Your account is ready - claim Free 30-Day VIP On Phone Verify in one tap.',
     day0Heading: 'Welcome To Smarter.Poker Hub',
     day0Intro:
       'Your free Smarter.Poker account is active. You now have one-login access to GTO Hand Lab, Preflop Charts, 42+ Free Poker Calculators, Poker Near Me, and Live Series Schedules.',
-    day0SpotlightTitle: 'Next Step: Unlock Your Welcome Package',
+    day0SpotlightTitle: 'Next Step: Unlock Your Free VIP Month',
     day0SpotlightBody:
-      'Verify your phone number in one tap to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock full solver training tools.',
+      'Verify your phone number in one tap to claim Free 30-Day VIP On Phone Verify and unlock full solver training tools.',
     day0SecondaryLabel: 'Explore Smarter.Poker Hub',
     day1Intro:
       'Ready for your first quick training rep? Spend 60 seconds in GTO Hand Lab and see how closely your instincts track the solver.',
     day1SpotLine:
       'BTN 3-Bet Spot: CO opens 2.5bb, Hero 3-bets A5s on the BTN, CO calls, flop is K-7-2 rainbow. Pick your play and inspect instant EV.',
-    day3BenefitTitle: 'Unlock Full Smarter.Poker Hub VIP + 500 Diamonds',
+    day3BenefitTitle: 'Unlock Full Smarter.Poker Hub VIP + Free VIP Month',
     day3BenefitBody:
-      'Verify your phone in 15 seconds to claim Free 30-Day VIP + 500 Diamonds On Phone Verify and unlock GTO Hand Lab, Preflop Charts, 42+ Free Calculators, and Live Series Alerts.',
+      'Verify your phone in 15 seconds to claim Free 30-Day VIP On Phone Verify and unlock GTO Hand Lab, Preflop Charts, 42+ Free Calculators, and Live Series Alerts.',
     day7Title: 'Next GTO Challenge: 60-Second Solver Decision Rep',
     day7Body:
       'Jump into GTO Hand Lab for a quick solver rep, inspect preflop charts, or open any of our 42+ free poker calculators in one tap.',
@@ -426,7 +427,7 @@ ${secondaryCtaUrl ? `<a href="${escapeHtml(secondaryCtaUrl)}" style="display:inl
 /**
  * Day-0 immediate activation email tailored to the player's organic signup
  * intent, highlighting their saved spot/reminder and 1-tap path to claim
- * Free 30-Day VIP + 500 Diamonds On Phone Verify at `/hub/verify-phone`.
+ * Free 30-Day VIP On Phone Verify at `/hub/verify-phone`.
  */
 export function buildOrganicWelcomeEmail({
   track,
@@ -448,7 +449,7 @@ export function buildOrganicWelcomeEmail({
 
   const subject = stripEmDashes(cfg.day0Subject);
   const previewText = stripEmDashes(cfg.day0Preview);
-  const rewardBannerText = 'Claim Free 30-Day VIP + 500 Diamonds On Phone Verify with one tap.';
+  const rewardBannerText = 'Claim Free 30-Day VIP On Phone Verify with one tap.';
 
   const { html, text } = renderEmailShell({
     cleanSite,
@@ -461,7 +462,7 @@ export function buildOrganicWelcomeEmail({
     cardEyebrow: '1-Tap Account Activation',
     cardTitle: cfg.day0SpotlightTitle,
     cardBody: cfg.day0SpotlightBody,
-    primaryCtaLabel: 'Verify Phone: Free 30-Day VIP + 500 Diamonds',
+    primaryCtaLabel: 'Verify Phone: Free 30-Day VIP',
     primaryCtaUrl: ctaUrl,
     secondaryCtaLabel: cfg.day0SecondaryLabel,
     secondaryCtaUrl: returnUrl,
@@ -494,12 +495,12 @@ export function buildDay1ActivationNudgeEmail({
 
   const subject = '1-Minute Challenge: Beat The Solver On This BTN 3-Bet Spot';
   const previewText = stripEmDashes(
-    `Take the 60-second BTN 3-Bet solver challenge (${cfg.label}) and claim Free 30-Day VIP + 500 Diamonds On Phone Verify.`,
+    `Take the 60-second BTN 3-Bet solver challenge (${cfg.label}) and claim Free 30-Day VIP On Phone Verify.`,
   );
 
   const ctaUrl = `${cleanSite}/hub/training/hand-lab?challenge=btn-3bet&track=${encodeURIComponent(resolvedTrack)}&utm_source=organic_drip&utm_medium=email&utm_campaign=day1_${encodeURIComponent(resolvedTrack)}`;
   const verifyUrl = `${cleanSite}/hub/verify-phone?next=${encodeURIComponent('/hub/training/hand-lab?challenge=btn-3bet')}&utm_source=organic_drip&utm_medium=email&utm_campaign=day1_${encodeURIComponent(resolvedTrack)}_vip`;
-  const rewardBannerText = 'Still unclaimed: Free 30-Day VIP + 500 Diamonds On Phone Verify.';
+  const rewardBannerText = 'Still unclaimed: Free 30-Day VIP On Phone Verify.';
 
   const { html, text } = renderEmailShell({
     cleanSite,
@@ -514,7 +515,7 @@ export function buildDay1ActivationNudgeEmail({
     cardBody: cfg.day1SpotLine,
     primaryCtaLabel: 'Play The 1-Minute Solver Challenge',
     primaryCtaUrl: ctaUrl,
-    secondaryCtaLabel: 'Claim Free 30-Day VIP + 500 Diamonds',
+    secondaryCtaLabel: 'Claim Free 30-Day VIP',
     secondaryCtaUrl: verifyUrl,
     rewardBannerText,
   });
@@ -531,7 +532,7 @@ export function buildDay1ActivationNudgeEmail({
 
 /**
  * Day-3 VIP urgency nudge for unverified organic users reminding them their
- * Free 30-Day VIP + 500 Diamonds On Phone Verify welcome package is waiting
+ * Free 30-Day VIP On Phone Verify month is waiting
  * and takes 15 seconds to claim, with track-contextualized benefits.
  */
 export function buildDay3VipUrgencyEmail({
@@ -544,33 +545,33 @@ export function buildDay3VipUrgencyEmail({
   const cfg = TRACK_CONFIG[resolvedTrack];
   const greetingName = sanitizeFirstName(firstName);
 
-  const subject = 'Your Free 30-Day VIP + 500 Diamonds Welcome Package Is Waiting';
+  const subject = 'Your Free 30-Day VIP Month Is Waiting';
   const previewText = stripEmDashes(
-    `Takes 15 seconds: verify your phone to claim Free 30-Day VIP + 500 Diamonds On Phone Verify (${cfg.label}).`,
+    `Takes 15 seconds: verify your phone to claim Free 30-Day VIP On Phone Verify (${cfg.label}).`,
   );
 
   const ctaUrl = `${origin}/hub/verify-phone?welcome=1&src=organic-day3-vip`;
   const secondaryUrl = `${origin}${cfg.defaultNextPath}?src=organic-day3-vip`;
   const rewardBannerText =
-    'Takes 15 seconds: claim Free 30-Day VIP + 500 Diamonds On Phone Verify before your welcome package expires.';
+    'Takes 15 seconds: claim Free 30-Day VIP On Phone Verify before your free VIP month offer expires.';
 
   const { html, text } = renderEmailShell({
     cleanSite: origin,
     subject,
     previewText,
     eyebrow: `Smarter.Poker | ${cfg.label}`,
-    heading: 'Claim Your Free 30-Day VIP + 500 Diamonds In 15 Seconds',
+    heading: 'Claim Your Free 30-Day VIP In 15 Seconds',
     greetingName,
     intro:
-      'your Free 30-Day VIP + 500 Diamonds welcome package is still waiting in your Smarter.Poker account. Phone verification takes 15 seconds and immediately unlocks your full toolkit.',
+      'your Free 30-Day VIP month is still waiting in your Smarter.Poker account. Phone verification takes 15 seconds and immediately unlocks your full toolkit.',
     cardEyebrow: `Day-3 VIP Reminder | ${cfg.label}`,
     cardTitle: cfg.day3BenefitTitle,
     cardBody: cfg.day3BenefitBody,
-    primaryCtaLabel: 'Claim Free 30-Day VIP + 500 Diamonds (15 Seconds)',
+    primaryCtaLabel: 'Claim Free 30-Day VIP (15 Seconds)',
     primaryCtaUrl: ctaUrl,
     secondaryCtaLabel: cfg.day0SecondaryLabel,
     secondaryCtaUrl: secondaryUrl,
-    rewardBannerEyebrow: 'Welcome Package Waiting',
+    rewardBannerEyebrow: 'Free VIP Month Waiting',
     rewardBannerText,
   });
 

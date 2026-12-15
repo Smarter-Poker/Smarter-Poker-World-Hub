@@ -118,7 +118,7 @@ export default function SmarterLearnBridgeCard({
       redirectPath: safePath,
       eyebrow: bridge.primaryTool.eyebrow,
       title: `Save ${bridge.label} & Practice Free`,
-      subtitle: 'Create Your Free Smarter.Poker Account To Save This Study Guide To Cloud, Launch Matched Solvers & Claim 30-Day VIP + 500 Diamonds.',
+      subtitle: 'Create Your Free Smarter.Poker Account To Save This Study Guide To Cloud, Launch Matched Solvers & Claim A Free VIP Month On Phone Verify.',
       benefits: [
         `Cloud-Synced Study Deck & Saved Notes For ${bridge.label}`,
         'Instant Access To 50 Free Poker Calculators & 13x13 GTO Matrices',

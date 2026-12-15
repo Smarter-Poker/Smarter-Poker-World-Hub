@@ -1982,13 +1982,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           unlockKey: 'venue-follow',
           eyebrow: 'Free Poker Room Alerts',
           title: 'Save Your Followed Room & Get Live Waitlist Alerts',
-          subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Sync Followed Rooms, Live Schedules, And Claim 30-Day Free VIP + 500 Diamonds.',
+          subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Sync Followed Rooms, Live Schedules, And Claim 30-Day Free VIP On Phone Verify.',
           source: 'venue-follow-button',
           redirectPath: venuePath,
           benefits: [
             '100% Free Forever - Zero Credit Card Required',
             'Sync Followed Poker Rooms & Live Tournament Schedules',
-            'Claim 30-Day Free VIP + 500 Diamonds On Phone Verify',
+            'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
           ],
         });
       }
@@ -2103,13 +2103,13 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         unlockKey: 'venue-follow',
         eyebrow: 'Live Poker Room Alerts',
         title: 'Get Live Stake & Waitlist Alerts For ' + venueName,
-        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Receive Live Cash Stake Alerts, Waitlist Movement, And Claim 30-Day Free VIP + 500 Diamonds.',
+        subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Receive Live Cash Stake Alerts, Waitlist Movement, And Claim 30-Day Free VIP On Phone Verify.',
         source: 'venue-stake-alert-button',
         redirectPath: venuePath,
         benefits: [
           '100% Free Forever - Zero Credit Card Required',
           'Instant Alerts When Live Stakes & Waitlists Open',
-          'Claim 30-Day Free VIP + 500 Diamonds On Phone Verify',
+          'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
         ],
       });
       return;

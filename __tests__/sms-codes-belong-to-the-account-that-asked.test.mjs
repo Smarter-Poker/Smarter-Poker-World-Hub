@@ -55,6 +55,7 @@ async function phoneRoutes() {
         welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid: true, reason: 'test' }) },
         promoSignupToken: { isValidDeviceUuid: () => false, verifyPromoSignupToken: () => ({ valid: false }) },
         sendEmailVerification: { sendEmailVerification: async () => ({ ok: true }) },
+        vipSignupPromo: { requestVipSignupChips: async () => ({ status: 'not_eligible' }) },
     };
     const send = await loadModule('pages/api/sms/send-otp.js', common, stack.context);
     const verify = await loadModule('pages/api/sms/verify-otp.js', common, stack.context);

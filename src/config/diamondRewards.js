@@ -687,8 +687,8 @@ export const REWARDS = {
 
   phone_verified: {
     key: 'phone_verified',
-    label: 'Verify Your Phone',
-    description: 'Confirm your phone number with a one-time code. Paid once, ever.',
+    label: 'Verify Your Phone For A Free VIP Month',
+    description: 'Confirm your phone number with a one-time code to get 1 month of VIP free. No card needed. Once per account.',
     diamonds: 25,
     maxPerDay: 1,
     category: 'profile',

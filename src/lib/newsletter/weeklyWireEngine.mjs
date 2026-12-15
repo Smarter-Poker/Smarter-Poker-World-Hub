@@ -1414,7 +1414,7 @@ function parseSnoozeUntilMs(source) {
 /**
  * Resolve all opted-in Weekly Wire recipients, honor snooze windows while keeping
  * `pref:wire_only` active, attach personalization metadata, and classify each into:
- *   - 'non_account'   -> receives 25 Free Chips + 30-Day VIP + 500 Diamonds Signup CTA (?pt=...)
+ *   - 'non_account'   -> receives Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips Signup CTA (?pt=...)
  *   - 'inactive_21d'  -> receives personal Accept Welcome-Back Offer CTA (?wb=...)
  *   - 'active_member' -> receives rotating Club Arena / Daily Challenge Spotlight CTA
  */
@@ -1842,8 +1842,8 @@ export function buildPromoBlockForSegment(
     );
     return {
         eyebrow: 'Newsletter Subscriber Account Upgrade',
-        headline: 'Create Your Free Smarter.Poker Account: Claim 30-Day VIP + 500 Diamonds On Phone Verify',
-        body: 'Upgrade your Weekly Wire subscription to a free Smarter.Poker account through this invitation and verify your phone number to unlock Free 30-Day VIP + 500 Diamonds On Phone Verify plus 25 Free Chips in Kings Club (Code 25450).',
+        headline: 'Create Your Free Smarter.Poker Account: Claim 30-Day VIP On Phone Verify',
+        body: 'Upgrade your Weekly Wire subscription to a free Smarter.Poker account through this invitation and verify your phone number to unlock Free 30-Day VIP On Phone Verify. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), for new players once per account.',
         ctaLabel: 'Create Free Account & Claim Rewards',
         ctaUrl: upgradeSignupUrl,
     };

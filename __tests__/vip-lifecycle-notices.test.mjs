@@ -21,6 +21,7 @@ import {
 } from '../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../src/lib/email/transactionalEmail.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
+import { applyVipPromoAward } from '../src/lib/store/vipPromoAwards.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const webhookSource = await read('pages/api/store/webhooks/stripe.js');
@@ -77,6 +78,8 @@ const firstInvoice = (overrides = {}) => ({
   billing_reason: 'subscription_create',
   amount_paid: 100,
   paid: true,
+  status: 'paid',
+  status_transitions: { paid_at: PERIOD_START },
   ...overrides,
 });
 
@@ -436,8 +439,8 @@ const wiringEnd = webhookSource.indexOf('// DISPUTES (Diamond Accounting Standar
 assert.ok(wiringStart > -1 && wiringEnd > wiringStart, 'the invoice handlers must be extractable');
 const wiringSource = webhookSource.slice(wiringStart, webhookSource.lastIndexOf('// ----', wiringEnd));
 
-function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved = null, deliver, pinnedInvoices = null } = {}) {
-  const calls = { subscriptionEvents: [], delivered: [], retrieves: [], invoiceRetrieves: [], ledgerReads: 0 };
+function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved = null, deliver, pinnedInvoices = null, rpcAnswer = null } = {}) {
+  const calls = { subscriptionEvents: [], delivered: [], retrieves: [], invoiceRetrieves: [], ledgerReads: 0, rpcs: [] };
   // The pinned client re-reads each event invoice. By default it returns the
   // event object itself, which is already the pinned 2023-10-16 shape.
   const seenInvoices = new Map();
@@ -458,8 +461,14 @@ function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved =
       return 'sent';
     },
     sendTransactionalEmail: async () => ({ ok: true }),
+    applyVipPromoAward,
     getSupabase: () => ({
       marker: 'supabase',
+      async rpc(name, args) {
+        calls.rpcs.push({ name, args });
+        if (rpcAnswer) return rpcAnswer(name, args);
+        return { data: { success: true, status: 'awarded' }, error: null };
+      },
       from(table) {
         assert.equal(table, 'vip_subscriptions');
         const query = {
@@ -524,22 +533,53 @@ test('a paid $1 first invoice settles the membership first and then sends the co
   assert.equal(harness.calls.delivered[0].userId, USER_ID);
   assert.equal(harness.calls.delivered[0].notice.type, 'vip_intro_confirmation');
   assert.equal(harness.calls.delivered[0].supabase.marker, 'supabase');
+  // The paid $1 signup earns the 500 Diamonds + 25 chips award (Dan, 2026-12-14).
+  assert.deepEqual(harness.calls.rpcs.map((call) => call.name), ['fn_sp_vip_signup_promo_award']);
+  assert.deepEqual(harness.calls.rpcs[0].args, {
+    p_user_id: USER_ID,
+    p_stripe_subscription_id: SUBSCRIPTION_ID,
+    p_stripe_invoice_id: 'in_first',
+    p_amount_paid_cents: 100,
+    p_paid_at: new Date(PERIOD_START * 1000).toISOString(),
+  });
 });
 
 test('a regular renewal, a full-price signup and an unprojected subscription send no confirmation', async () => {
   const renewal = loadWiring({ outcome: projected() });
   await renewal.handleInvoicePaymentSucceeded(firstInvoice({ billing_reason: 'subscription_cycle', amount_paid: 2000 }));
   assert.equal(renewal.calls.delivered.length, 0);
+  // ...but a paid renewal earns its 20 promo chips (Dan, 2026-12-14).
+  assert.deepEqual(renewal.calls.rpcs.map((call) => call.name), ['fn_sp_vip_renewal_promo_award']);
 
   const fullPrice = loadWiring({
     outcome: projected({ subscription: introSubscription({ metadata: { user_id: USER_ID, vip_tier: 'monthly' } }) }),
   });
   await fullPrice.handleInvoicePaymentSucceeded(firstInvoice({ amount_paid: 2000 }));
   assert.equal(fullPrice.calls.delivered.length, 0);
+  assert.equal(fullPrice.calls.rpcs.length, 0, 'a full-price first month is not the $1 signup');
 
   const ignored = loadWiring({ outcome: undefined });
   await ignored.handleInvoicePaymentSucceeded(firstInvoice());
   assert.equal(ignored.calls.delivered.length, 0);
+  assert.equal(ignored.calls.rpcs.length, 0);
+});
+
+test('a promo award database error fails the event before any notice, so Stripe retries it', async () => {
+  const harness = loadWiring({
+    outcome: projected(),
+    rpcAnswer: () => ({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }),
+  });
+  await assert.rejects(harness.handleInvoicePaymentSucceeded(firstInvoice()), /fn_sp_vip_signup_promo_award failed/);
+  assert.equal(harness.calls.delivered.length, 0);
+});
+
+test('a promo award that is not installed yet never fails the event', async () => {
+  const harness = loadWiring({
+    outcome: projected(),
+    rpcAnswer: () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }),
+  });
+  await harness.handleInvoicePaymentSucceeded(firstInvoice());
+  assert.equal(harness.calls.delivered.length, 1);
 });
 
 test('a membership failure still fails the event and nothing is sent', async () => {

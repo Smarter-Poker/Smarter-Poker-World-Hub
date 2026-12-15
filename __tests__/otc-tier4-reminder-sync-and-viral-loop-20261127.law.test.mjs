@@ -12,7 +12,7 @@
  *      and auto-checking Day-0 Win #1.
  *   2. src/components/seo/SmarterUnlockedWelcomeBanner.jsx — exported pure
  *      buildMemberShareReferralUrl(), #SMARTERDESIGN 1-click "Invite A Poker
- *      Friend (Free 30-Day VIP + 500 Diamonds)" button with clipboard copy +
+ *      Friend (Free 30-Day VIP)" button with clipboard copy +
  *      seo_member_referral_link_copied telemetry + "Invite Link Copied" state,
  *      sp:peak-utility-pwa CustomEvent dispatch on banner activation, zero
  *      lib/analytics imports, zero em/en dashes, never "Verified Rooms".
@@ -336,7 +336,7 @@ test('OTC-T4 LAW 2: SmarterUnlockedWelcomeBanner exports buildMemberShareReferra
   assert.doesNotMatch(src, /Verified Rooms/i, 'SmarterUnlockedWelcomeBanner must never say Verified Rooms');
   assert.match(src, /Listed Rooms/, 'SmarterUnlockedWelcomeBanner must keep Listed Rooms');
   assert.match(src, /export function buildMemberShareReferralUrl\(/);
-  assert.match(src, /Invite A Poker Friend \(Free 30-Day VIP \+ 500 Diamonds\)/);
+  assert.match(src, /Invite A Poker Friend \(Free 30-Day VIP\)/);
   assert.match(src, /Invite Link Copied/);
   assert.match(src, /seo_member_referral_link_copied/);
   assert.match(src, /new CustomEvent\('sp:peak-utility-pwa'/);
@@ -448,7 +448,7 @@ test('OTC-T4 LAW 2: SmarterUnlockedWelcomeBanner exports buildMemberShareReferra
     assert.equal(pwaEvent.detail?.unlockKey, 'series-alerts-event-reminder');
 
     const inviteBtn = tree.root.findByProps({ 'data-testid': 'unlocked-banner-invite-btn' });
-    assert.equal(inviteBtn.children.join(''), 'Invite A Poker Friend (Free 30-Day VIP + 500 Diamonds)');
+    assert.equal(inviteBtn.children.join(''), 'Invite A Poker Friend (Free 30-Day VIP)');
 
     await renderer.act(async () => {
       await inviteBtn.props.onClick();

@@ -41,7 +41,7 @@ test('Lifetime VIP receives its own defined digital benefit set', () => {
 
 test('finite allowances and the current stipend remain ordinary-plan benefits', () => {
   for (const title of [
-    '500 Bonus Diamonds Credited Every Month',
+    '20 Promo Chips And 500 Diamonds Every Paid Renewal',
     '100 Free Rabbit Hunts Every Month',
     '120 Extra Time Bank Seconds Every Month',
     '500 Free Throwables Every Month',
