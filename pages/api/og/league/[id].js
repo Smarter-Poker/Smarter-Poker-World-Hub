@@ -2,9 +2,10 @@
  * Dynamic OpenGraph League Social Preview Card
  * GET /api/og/league/[id]
  *
- * Returns a 1200x630 #SMARTERDESIGN metallic navy SVG social preview card
- * (`Content-Type: image/svg+xml`, `Cache-Control: public, s-maxage=120, stale-while-revalidate=600`)
- * with strict UUID validation, rate limiting, and zero-PII public leaderboard top 3.
+ * Returns a 1200x630 #SMARTERDESIGN metallic navy raster PNG social preview card
+ * (`Content-Type: image/png`) via `sharp` by default, with `?format=svg` and
+ * graceful SVG fallback when `sharp` is unavailable.
+ * Enforces GET/HEAD, strict UUID validation, rate limiting, and zero-PII public top 3.
  */
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
@@ -13,7 +14,7 @@ import { resolveLeagueSponsor, safeText } from '../../../../src/lib/commanderLea
 import { isPubliclyVisibleLeague } from '../../../../src/lib/profile/leagueTrophyModel';
 import { redactPublicDisplayName, renderLeagueOgSvg } from '../../../../src/lib/og/leagueOgSvg';
 
-export const LEAGUE_OG_CACHE_CONTROL = 'public, s-maxage=120, stale-while-revalidate=600';
+export const LEAGUE_OG_CACHE_CONTROL = 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600';
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const COMMANDER_API = process.env.COMMANDER_API_ORIGIN || 'https://commander.smarter.poker';
 
@@ -30,6 +31,25 @@ function getOptionalServiceSupabase() {
 function queryString(value) {
   if (Array.isArray(value)) value = value[0];
   return typeof value === 'string' ? value.trim() : null;
+}
+
+async function renderPngOrFallbackSvg(svg, forceSvg) {
+  if (forceSvg) {
+    return { contentType: 'image/svg+xml; charset=utf-8', body: svg };
+  }
+  try {
+    const sharpMod = await import('sharp');
+    const sharp = sharpMod?.default || sharpMod;
+    if (typeof sharp === 'function') {
+      const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
+      if (Buffer.isBuffer(png) && png.length > 0) {
+        return { contentType: 'image/png', body: png };
+      }
+    }
+  } catch (_) {
+    // Graceful fallback to SVG when sharp is unavailable in a minimal test environment
+  }
+  return { contentType: 'image/svg+xml; charset=utf-8', body: svg };
 }
 
 async function loadLeagueFromSupabase(supabase, id) {
@@ -75,7 +95,7 @@ async function loadLeagueFromSupabase(supabase, id) {
     const { data: profiles } = await supabase
       .from('profiles')
       .select('id, display_name, username')
-      .in('id', missingProfileIds.slice(0, 3));
+      .in('id', missingProfileIds.slice(0, 25));
     for (const p of Array.isArray(profiles) ? profiles : []) {
       profileMap.set(String(p.id), redactPublicDisplayName(p));
     }
@@ -141,6 +161,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ success: false, error: 'Valid league id required' });
   }
 
+  const forceSvg = queryString(req.query?.format)?.toLowerCase() === 'svg';
+
   try {
     let model = await loadLeagueFromSupabase(getOptionalServiceSupabase(), id);
     if (!model) {
@@ -162,12 +184,13 @@ export default async function handler(req, res) {
           }
     );
 
-    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    const rendered = await renderPngOrFallbackSvg(svg, forceSvg);
+    res.setHeader('Content-Type', rendered.contentType);
     res.setHeader('Cache-Control', LEAGUE_OG_CACHE_CONTROL);
     if (req.method === 'HEAD') {
       return res.status(200).end();
     }
-    return res.status(200).send(svg);
+    return res.status(200).send(rendered.body);
   } catch (err) {
     try { reportApiError(err, req); } catch (_reportError) {}
     const fallbackSvg = renderLeagueOgSvg({
@@ -178,8 +201,12 @@ export default async function handler(req, res) {
       },
       standings: [],
     });
-    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, s-maxage=60');
-    return res.status(200).send(fallbackSvg);
+    const rendered = await renderPngOrFallbackSvg(fallbackSvg, forceSvg);
+    res.setHeader('Content-Type', rendered.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120');
+    if (req.method === 'HEAD') {
+      return res.status(200).end();
+    }
+    return res.status(200).send(rendered.body);
   }
 }

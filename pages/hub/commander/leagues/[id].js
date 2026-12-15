@@ -4,7 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  * Per API_REFERENCE.md: GET /leagues/:id, GET /leagues/:id/public-standings
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -39,6 +39,15 @@ import {
   Share2,
   Globe,
   ExternalLink,
+  Bell,
+  CalendarPlus,
+  Download,
+  Search,
+  ChevronRight,
+  ChevronDown,
+  UserPlus,
+  Flame,
+  Radio,
 } from 'lucide-react';
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
@@ -87,9 +96,44 @@ import {
   formatHallOfFameSubtitle,
   joinErrorMessage,
   disputeErrorMessage,
+  computePathToClinch,
+  buildLeagueCalendarUrl,
+  formatDivisionLabel,
+  formatMilestoneBadges,
+  formatDisputeStatus,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
 const VALID_TABS = new Set(['mine', 'standings', 'events', 'awards', 'scoring']);
+const COMMANDER_API_ORIGIN = 'https://commander.smarter.poker';
+const STANDINGS_PAGE_SIZE = 25;
+
+function fireSponsorBeacon(leagueId, eventType) {
+  if (!leagueId || typeof window === 'undefined') return;
+  const payload = JSON.stringify({
+    league_id: String(leagueId),
+    event_type: eventType,
+    surface: 'hub',
+  });
+  const endpoint = `${COMMANDER_API_ORIGIN}/api/commander/public/league-sponsor-track`;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([payload], { type: 'application/json' });
+      if (navigator.sendBeacon(endpoint, blob)) return;
+    }
+  } catch (_) {
+    // Fall back to keepalive fetch
+  }
+  try {
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  } catch (_) {
+    // Telemetry is best-effort
+  }
+}
 
 // Reads one of the signed-in player's endpoints. 401/404 (signed out, or an
 // older Commander deploy without the route) resolve to null so the section hides.
@@ -153,7 +197,7 @@ function ChanceTile({ label, value }) {
   );
 }
 
-function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [] }) {
+function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [], lang = 'en' }) {
   const [message, setMessage] = useState('');
   const [tournamentId, setTournamentId] = useState('');
   const [sending, setSending] = useState(false);
@@ -260,18 +304,43 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [] }) 
             <div key={d.id} className="p-3 rounded-lg bg-[#0D192E] border border-[#445E77]/60 space-y-1.5">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm text-white break-words min-w-0">{d.message}</p>
-                <span className={`px-1.5 py-0.5 rounded text-[11px] font-semibold shrink-0 ${d.status === 'resolved'
-                  ? 'bg-[#445E77]/20 text-[#9FB3C8] border border-[#445E77]'
-                  : 'bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40'
+                <span className={`px-2 py-0.5 rounded text-xs font-semibold shrink-0 ${d.status === 'resolved'
+                  ? 'bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40'
+                  : d.status === 'dismissed'
+                    ? 'bg-[#445E77]/20 text-[#9FB3C8] border border-[#445E77]'
+                    : d.status === 'reviewing'
+                      ? 'bg-[#1981EC]/20 text-[#86DAFF] border border-[#1981EC]/50'
+                      : 'bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40'
                   }`}>
-                  {d.status === 'resolved' ? 'Answered' : 'Open'}
+                  {formatDisputeStatus(d.status, lang)}
                 </span>
               </div>
-              <p className="text-[11px] text-[#8FA6BE]">Asked {formatShortDate(d.opened_at)}</p>
-              {d.status === 'resolved' && d.resolution && (
+              <div className="flex items-center gap-1.5 text-xs text-[#9FB3C8]" data-testid="dispute-status-trail" aria-label="Dispute Status Trail">
+                {d.status === 'dismissed' ? (
+                  <span className="text-[#9FB3C8] font-medium">
+                    {formatDisputeStatus('open', lang)} {'->'} {formatDisputeStatus('dismissed', lang)}
+                  </span>
+                ) : (
+                  ['open', 'reviewing', 'resolved'].map((step, stepIdx) => {
+                    const order = { open: 0, reviewing: 1, resolved: 2 };
+                    const activeRank = order[d.status] ?? 0;
+                    const reached = stepIdx <= activeRank;
+                    return (
+                      <React.Fragment key={step}>
+                        {stepIdx > 0 && <span className="text-[#445E77]" aria-hidden="true">{'->'}</span>}
+                        <span className={reached ? 'text-[#22D3EE] font-semibold' : 'text-[#8FA6BE]'}>
+                          {formatDisputeStatus(step, lang)}
+                        </span>
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </div>
+              <p className="text-xs text-[#8FA6BE]">Asked {formatShortDate(d.opened_at)}</p>
+              {(d.status === 'resolved' || d.status === 'dismissed') && d.resolution && (
                 <div className="pl-2.5 border-l-2 border-[#22D3EE]/60">
                   <p className="text-sm text-[#CBD5E1] break-words">{d.resolution}</p>
-                  <p className="text-[11px] text-[#8FA6BE] mt-0.5">
+                  <p className="text-xs text-[#8FA6BE] mt-0.5">
                     {d.resolved_by ? `${d.resolved_by} · ` : ''}{formatShortDate(d.resolved_at)}
                   </p>
                 </div>
@@ -284,9 +353,386 @@ function QuestionMyPoints({ leagueId, disputes, hasOpen, onSent, events = [] }) 
   );
 }
 
-function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSent, disputeEvents, t = (s) => s }) {
+function NotificationPrefsPanel({ leagueId, mounted, t }) {
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [savedMsg, setSavedMsg] = useState('');
+  const [reminders, setReminders] = useState(true);
+  const [cutLineAlerts, setCutLineAlerts] = useState(true);
+  const [disputeUpdates, setDisputeUpdates] = useState(true);
+  const [quietStart, setQuietStart] = useState('22:00');
+  const [quietEnd, setQuietEnd] = useState('08:00');
+
+  useEffect(() => {
+    if (!mounted || !open || loaded || !leagueId) return;
+    let active = true;
+    (async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const token = await getFreshAccessToken();
+        if (!token) {
+          if (active) setError('Sign In To Manage Notification Preferences');
+          return;
+        }
+        const res = await fetch(
+          `${COMMANDER_API_ORIGIN}/api/commander/leagues/notification-prefs?league_id=${encodeURIComponent(leagueId)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (res.ok) {
+          const json = await res.json();
+          const prefs = json?.data?.prefs || json?.data || {};
+          if (active) {
+            if (typeof prefs.reminders === 'boolean') setReminders(prefs.reminders);
+            if (typeof prefs.cut_line_alerts === 'boolean') setCutLineAlerts(prefs.cut_line_alerts);
+            if (typeof prefs.dispute_updates === 'boolean') setDisputeUpdates(prefs.dispute_updates);
+            if (typeof prefs.quiet_hours_start === 'string' && prefs.quiet_hours_start) setQuietStart(prefs.quiet_hours_start);
+            if (typeof prefs.quiet_hours_end === 'string' && prefs.quiet_hours_end) setQuietEnd(prefs.quiet_hours_end);
+          }
+        }
+        if (active) setLoaded(true);
+      } catch (_) {
+        if (active) setError('Could Not Load Notification Preferences');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [mounted, open, loaded, leagueId]);
+
+  async function handleSave(e) {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    setSavedMsg('');
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) {
+        setError('Sign In To Save Notification Preferences');
+        return;
+      }
+      const res = await fetch(`${COMMANDER_API_ORIGIN}/api/commander/leagues/notification-prefs`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          league_id: leagueId,
+          reminders,
+          cut_line_alerts: cutLineAlerts,
+          dispute_updates: disputeUpdates,
+          quiet_hours_start: quietStart,
+          quiet_hours_end: quietEnd,
+        }),
+      });
+      if (!res.ok) {
+        setError('Could Not Save Notification Preferences');
+        return;
+      }
+      setSavedMsg('Notification Preferences Saved');
+    } catch (_) {
+      setError('Could Not Save Notification Preferences');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="cmd-panel p-4 space-y-3" data-testid="notification-prefs-panel">
+      <button
+        type="button"
+        data-testid="notification-prefs-toggle"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 text-left"
+      >
+        <span className="flex items-center gap-2 font-semibold text-white">
+          <Bell className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+          <span>{t('Notification Preferences')}</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 text-[#9FB3C8] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <form onSubmit={handleSave} className="space-y-3 pt-2 border-t border-[#445E77]/60">
+          {loading ? (
+            <p className="text-sm text-[#9FB3C8]">Loading Preferences...</p>
+          ) : (
+            <>
+              <label className="flex items-center justify-between gap-3 text-sm text-white">
+                <span>Reminders</span>
+                <input
+                  type="checkbox"
+                  checked={reminders}
+                  onChange={(e) => { setReminders(e.target.checked); setSavedMsg(''); }}
+                  className="w-4 h-4 accent-[#22D3EE]"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm text-white">
+                <span>Cut-Line Alerts</span>
+                <input
+                  type="checkbox"
+                  checked={cutLineAlerts}
+                  onChange={(e) => { setCutLineAlerts(e.target.checked); setSavedMsg(''); }}
+                  className="w-4 h-4 accent-[#22D3EE]"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm text-white">
+                <span>Dispute Updates</span>
+                <input
+                  type="checkbox"
+                  checked={disputeUpdates}
+                  onChange={(e) => { setDisputeUpdates(e.target.checked); setSavedMsg(''); }}
+                  className="w-4 h-4 accent-[#22D3EE]"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="league-quiet-start" className="block text-xs text-[#9FB3C8] mb-1">
+                    Quiet Hours Start
+                  </label>
+                  <input
+                    id="league-quiet-start"
+                    type="time"
+                    value={quietStart}
+                    onChange={(e) => { setQuietStart(e.target.value); setSavedMsg(''); }}
+                    className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white focus:outline-none focus:border-[#22D3EE]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="league-quiet-end" className="block text-xs text-[#9FB3C8] mb-1">
+                    Quiet Hours End
+                  </label>
+                  <input
+                    id="league-quiet-end"
+                    type="time"
+                    value={quietEnd}
+                    onChange={(e) => { setQuietEnd(e.target.value); setSavedMsg(''); }}
+                    className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white focus:outline-none focus:border-[#22D3EE]"
+                  />
+                </div>
+              </div>
+              {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
+              {savedMsg && !error && <p className="text-sm text-[#4DC660]" role="status">{savedMsg}</p>}
+              <button
+                type="submit"
+                disabled={saving}
+                className="cmd-btn cmd-btn-primary w-full h-11 text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : 'Save Preferences'}
+              </button>
+            </>
+          )}
+        </form>
+      )}
+    </div>
+  );
+}
+
+function TeamCaptainRosterRequestPanel({ leagueId, t }) {
+  const [open, setOpen] = useState(false);
+  const [requestType, setRequestType] = useState('add');
+  const [targetPlayer, setTargetPlayer] = useState('');
+  const [replacingPlayer, setReplacingPlayer] = useState('');
+  const [notes, setNotes] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    const target = targetPlayer.trim();
+    const replacing = replacingPlayer.trim();
+    if (!target) {
+      setError('Enter Target Player Name');
+      return;
+    }
+    if (requestType === 'substitute' && !replacing) {
+      setError('Enter Replacing Player Name');
+      return;
+    }
+    setSending(true);
+    try {
+      const token = await getFreshAccessToken();
+      if (!token) {
+        setError('Sign In To Submit A Roster Request');
+        return;
+      }
+      const res = await fetch(`${COMMANDER_API_ORIGIN}/api/commander/leagues/roster-request`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          league_id: leagueId,
+          request_type: requestType,
+          target_player_name: target,
+          ...(requestType === 'substitute' ? { replacing_player_name: replacing } : {}),
+          notes: notes.trim(),
+        }),
+      });
+      let body = null;
+      try { body = await res.json(); } catch (_) { body = null; }
+      if (!res.ok) {
+        setError(safeText(body?.error?.message || body?.error, 'Could Not Submit Roster Request'));
+        return;
+      }
+      setTargetPlayer('');
+      setReplacingPlayer('');
+      setNotes('');
+      setSuccess('Roster Request Sent To The Director');
+    } catch (_) {
+      setError('Could Not Submit Roster Request');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="cmd-panel p-4 space-y-3" data-testid="team-roster-request-panel">
+      <button
+        type="button"
+        data-testid="team-roster-request-toggle"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 text-left"
+      >
+        <span className="flex items-center gap-2 font-semibold text-white">
+          <UserPlus className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+          <span>{t('Team Captain Roster Request')}</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 text-[#9FB3C8] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <form onSubmit={handleSubmit} className="space-y-3 pt-2 border-t border-[#445E77]/60">
+          <div>
+            <label htmlFor="roster-request-type" className="block text-xs text-[#9FB3C8] mb-1">
+              Request Type
+            </label>
+            <select
+              id="roster-request-type"
+              value={requestType}
+              onChange={(e) => { setRequestType(e.target.value); setError(''); setSuccess(''); }}
+              className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white focus:outline-none focus:border-[#22D3EE]"
+            >
+              <option value="add">Add Player</option>
+              <option value="substitute">Substitute Player</option>
+              <option value="remove">Remove Player</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="roster-target-player" className="block text-xs text-[#9FB3C8] mb-1">
+              Target Player
+            </label>
+            <input
+              id="roster-target-player"
+              type="text"
+              value={targetPlayer}
+              onChange={(e) => { setTargetPlayer(e.target.value); setError(''); setSuccess(''); }}
+              placeholder="Player Display Name"
+              className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+            />
+          </div>
+          {requestType === 'substitute' && (
+            <div>
+              <label htmlFor="roster-replacing-player" className="block text-xs text-[#9FB3C8] mb-1">
+                Replacing Player
+              </label>
+              <input
+                id="roster-replacing-player"
+                type="text"
+                value={replacingPlayer}
+                onChange={(e) => { setReplacingPlayer(e.target.value); setError(''); setSuccess(''); }}
+                placeholder="Player Being Replaced"
+                className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+              />
+            </div>
+          )}
+          <div>
+            <label htmlFor="roster-request-notes" className="block text-xs text-[#9FB3C8] mb-1">
+              Notes
+            </label>
+            <textarea
+              id="roster-request-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => { setNotes(e.target.value); setError(''); setSuccess(''); }}
+              placeholder="Optional Notes For The League Director"
+              className="w-full rounded-lg bg-[#0D192E] border border-[#445E77] p-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+            />
+          </div>
+          {error && <p className="text-sm text-[#EF4444]" role="alert">{error}</p>}
+          {success && !error && <p className="text-sm text-[#4DC660]" role="status">{success}</p>}
+          <button
+            type="submit"
+            disabled={sending}
+            className="cmd-btn cmd-btn-primary w-full h-11 text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : 'Submit Roster Request'}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function MySeasonPanel({
+  season,
+  leagueId,
+  league,
+  cfg,
+  clinchBoard,
+  myStandingRow,
+  disputes,
+  hasOpenDispute,
+  onDisputeSent,
+  disputeEvents,
+  mounted,
+  lang = 'en',
+  t = (s) => s,
+}) {
   const { me, history, needed, rivals, projection, badges, alerts, titles } = season;
   const recentFirst = [...history].reverse();
+  const [wrappedCopied, setWrappedCopied] = useState(false);
+
+  const mergedMyRow = myStandingRow || me;
+  const pathToClinch = computePathToClinch(clinchBoard, mergedMyRow, cfg);
+  const playerNameForCard = safeText(mergedMyRow?.player_name || me?.player_name, '').trim();
+  const wrappedCardUrl = leagueId
+    ? `/api/og/league-wrapped/${encodeURIComponent(leagueId)}${playerNameForCard ? `?player=${encodeURIComponent(playerNameForCard)}` : ''}`
+    : '';
+  const milestoneBadges = formatMilestoneBadges(mergedMyRow, lang);
+
+  async function handleShareWrappedCard() {
+    if (!wrappedCardUrl) return;
+    const absoluteUrl = typeof window !== 'undefined'
+      ? `${window.location.origin}${wrappedCardUrl}`
+      : `https://smarter.poker${wrappedCardUrl}`;
+    const shareTitle = `${safeText(league?.name, 'Poker League')} - Season Wrapped`;
+    const shareText = playerNameForCard
+      ? `${playerNameForCard} Season Wrapped For ${safeText(league?.name, 'Club Commander League')}`
+      : `Season Wrapped For ${safeText(league?.name, 'Club Commander League')}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: shareTitle, text: shareText, url: absoluteUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(absoluteUrl);
+        setWrappedCopied(true);
+        setTimeout(() => setWrappedCopied(false), 2500);
+      }
+    } catch (_) {
+      // Clipboard unavailable
+    }
+  }
+
   return (
     <section className="space-y-4">
       {alerts.length > 0 && (
@@ -303,6 +749,88 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
         </ul>
       )}
 
+      {/* Interactive My Path To Clinch Card */}
+      <div className="cmd-panel p-4 border-[#22D3EE]/45 space-y-2.5" data-testid="my-path-to-clinch-card">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Target className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+            <h3 className="font-semibold text-white">{t('My Path To Clinch')}</h3>
+          </div>
+          <span className={`px-2 py-0.5 rounded text-xs font-semibold ${pathToClinch.status === 'clinched'
+            ? 'bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40'
+            : pathToClinch.status === 'qualified'
+              ? 'bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40'
+              : 'bg-[#1054AE]/25 text-[#86DAFF] border border-[#1981EC]/50'
+            }`}>
+            {pathToClinch.status === 'clinched'
+              ? 'Clinched'
+              : pathToClinch.status === 'qualified'
+                ? 'Qualified'
+                : pathToClinch.status === 'chasing'
+                  ? 'Chasing'
+                  : 'Open Race'}
+          </span>
+        </div>
+        <p className="text-sm font-medium text-[#F2F7FF]">{pathToClinch.summary}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9FB3C8]">
+          {pathToClinch.pointsGap > 0 && (
+            <span className="px-2 py-0.5 rounded bg-[#0D192E] border border-[#445E77]">
+              Gap: {pathToClinch.pointsGap.toLocaleString()} Pts
+            </span>
+          )}
+          {pathToClinch.eventsRemaining > 0 && (
+            <span className="px-2 py-0.5 rounded bg-[#0D192E] border border-[#445E77]">
+              {pathToClinch.eventsRemaining} Remaining {pathToClinch.eventsRemaining === 1 ? 'Event' : 'Events'}
+            </span>
+          )}
+        </div>
+        {pathToClinch.scenarios.length > 0 && (
+          <ul className="space-y-1 pt-1 border-t border-[#445E77]/50">
+            {pathToClinch.scenarios.map((line, idx) => (
+              <li key={idx} className="text-xs text-[#CBD5E1] flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3EE] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* 1-Tap Season Wrapped Card Share & Download */}
+      {wrappedCardUrl && (
+        <div className="cmd-panel p-4 border-[#1981EC]/50 space-y-2.5" data-testid="season-wrapped-card-panel">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="w-5 h-5 text-[#86DAFF]" aria-hidden="true" />
+              <h3 className="font-semibold text-white">{t('Season Wrapped Card')}</h3>
+            </div>
+            <span className="text-xs text-[#86DAFF] font-semibold">1200x630 PNG</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="season-wrapped-share-btn"
+              onClick={handleShareWrappedCard}
+              className="cmd-btn cmd-btn-primary h-11 px-3 text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+            >
+              <Share2 className="w-4 h-4" aria-hidden="true" />
+              <span>{wrappedCopied ? t('Link Copied') : 'Share Card'}</span>
+            </button>
+            <a
+              href={wrappedCardUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              download
+              data-testid="season-wrapped-download-link"
+              className="cmd-btn h-11 px-3 text-sm font-semibold inline-flex items-center justify-center gap-1.5 text-white"
+            >
+              <Download className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+              <span>Download PNG</span>
+            </a>
+          </div>
+        </div>
+      )}
+
       {needed && (
         <div className="cmd-panel p-4 border-[#22D3EE]/40">
           <div className="flex items-center gap-2 mb-1.5">
@@ -316,17 +844,17 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
       {me && (
         <div className="grid grid-cols-3 gap-2">
           <div className="cmd-panel p-3 text-center">
-            <p className="text-[11px] text-[#9FB3C8]">{t('Rank')}</p>
+            <p className="text-xs text-[#9FB3C8]">{t('Rank')}</p>
             <p className={me.rank ? 'text-base font-bold text-white' : 'text-sm font-semibold text-[#9FB3C8] leading-6'}>
               {me.rank ? `#${me.rank}` : t('Not Yet Ranked')}
             </p>
           </div>
           <div className="cmd-panel p-3 text-center">
-            <p className="text-[11px] text-[#9FB3C8]">{t('Events')}</p>
+            <p className="text-xs text-[#9FB3C8]">{t('Events')}</p>
             <p className="text-base font-bold text-white">{me.events_played.toLocaleString()}</p>
           </div>
           <div className="cmd-panel p-3 text-center">
-            <p className="text-[11px] text-[#9FB3C8]">{t('Wins')}</p>
+            <p className="text-xs text-[#9FB3C8]">{t('Wins')}</p>
             <p className="text-base font-bold text-[#22D3EE]">{me.wins.toLocaleString()}</p>
           </div>
         </div>
@@ -342,7 +870,7 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
             <ChanceTile label={t('Chance To Win The Season')} value={projection.win_season_pct} />
           </div>
           {formatSimulationsLine(projection) && (
-            <p className="text-[11px] text-[#8FA6BE] text-center">
+            <p className="text-xs text-[#8FA6BE] text-center">
               {formatSimulationsLine(projection)}
             </p>
           )}
@@ -404,7 +932,7 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
         </div>
       )}
 
-      {(badges.length > 0 || titles > 0) && (
+      {(badges.length > 0 || milestoneBadges.length > 0 || titles > 0) && (
         <div className="cmd-panel p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -418,18 +946,33 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
               </span>
             )}
           </div>
+          {milestoneBadges.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {milestoneBadges.map((label) => (
+                <span key={label} className="px-2 py-0.5 rounded text-xs font-semibold bg-[#1054AE]/25 text-[#86DAFF] border border-[#1981EC]/50">
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
           {badges.length > 0 && (
             <div className="grid grid-cols-2 gap-2">
               {badges.map(b => (
                 <div key={b.id} className="p-2.5 rounded-lg bg-[#0D192E] border border-[#445E77]/60">
                   <p className="text-sm font-semibold text-white">{b.label}</p>
-                  {b.description && <p className="text-[11px] text-[#9FB3C8] mt-0.5">{b.description}</p>}
-                  {b.earned_at && <p className="text-[11px] text-[#8FA6BE] mt-0.5">{formatShortDate(b.earned_at)}</p>}
+                  {b.description && <p className="text-xs text-[#9FB3C8] mt-0.5">{b.description}</p>}
+                  {b.earned_at && <p className="text-xs text-[#8FA6BE] mt-0.5">{formatShortDate(b.earned_at)}</p>}
                 </div>
               ))}
             </div>
           )}
         </div>
+      )}
+
+      <NotificationPrefsPanel leagueId={leagueId} mounted={mounted} t={t} />
+
+      {cfg?.teams_enabled && (
+        <TeamCaptainRosterRequestPanel leagueId={leagueId} t={t} />
       )}
 
       <QuestionMyPoints
@@ -438,6 +981,7 @@ function MySeasonPanel({ season, leagueId, disputes, hasOpenDispute, onDisputeSe
         hasOpen={hasOpenDispute}
         onSent={onDisputeSent}
         events={disputeEvents}
+        lang={lang}
       />
     </section>
   );
@@ -487,7 +1031,7 @@ function QualificationBadge({ qualified, clinched }) {
   return null;
 }
 
-function StandingRow({ entry, rank, isCurrentUser, cfg }) {
+function StandingRow({ entry, rank, isCurrentUser, cfg, lang = 'en' }) {
   const effectiveRank = Number(entry.rank) > 0 ? Number(entry.rank) : rank;
   const delta = resolveRankDelta(entry, effectiveRank);
   const points = Number(entry.points) || 0;
@@ -497,6 +1041,9 @@ function StandingRow({ entry, rank, isCurrentUser, cfg }) {
   const knockouts = Number(entry.knockouts) || 0;
   const finalTables = Number(entry.final_tables) || 0;
   const earnings = Number(entry.earnings) || 0;
+  const streakWeeks = Number(entry.streak_weeks) || 0;
+  const divisionLabel = formatDivisionLabel(entry.division || (entry.wildcard ? 'wildcard' : ''), lang);
+  const milestoneBadges = formatMilestoneBadges(entry, lang).slice(0, 2);
   const teamName = safeText(entry.team_name, '').trim();
 
   const champChips = Number(entry.championship_chips) > 0
@@ -525,6 +1072,22 @@ function StandingRow({ entry, rank, isCurrentUser, cfg }) {
               {isCurrentUser && <span className="text-xs ml-1">(You)</span>}
             </p>
             <QualificationBadge qualified={Boolean(entry.qualified)} clinched={Boolean(entry.clinched)} />
+            {divisionLabel && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-[#1054AE]/25 text-[#86DAFF] border border-[#1981EC]/50">
+                {divisionLabel}
+              </span>
+            )}
+            {streakWeeks >= 2 && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-semibold bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
+                <Flame className="w-3 h-3" aria-hidden="true" />
+                {streakWeeks}w Streak
+              </span>
+            )}
+            {milestoneBadges.map((badgeLabel) => (
+              <span key={badgeLabel} className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-[#0D192E] text-[#CBD5E1] border border-[#445E77]">
+                {badgeLabel}
+              </span>
+            ))}
           </div>
           {teamName && (
             <p className="text-[11px] text-[#86DAFF] truncate mt-0.5">
@@ -736,6 +1299,10 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const [joinError, setJoinError] = useState('');
   const [joinSuccess, setJoinSuccess] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
+  const [standingsSearchInput, setStandingsSearchInput] = useState('');
+  const [standingsQuery, setStandingsQuery] = useState('');
+  const [standingsPage, setStandingsPage] = useState(1);
+  const sponsorImpressionSentRef = useRef(false);
   const [lang, setLang] = usePersistedState('sp-commander-league-lang', 'en');
   const [persistedTab, setPersistedTab] = usePersistedState('sp-filters-commander-league-detail', 'standings');
   const [pickedThisVisit, setPickedThisVisit] = useState(false);
@@ -755,14 +1322,21 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   // SWR - parallel fetch of league details + public standings. Players only
   // ever read public-standings: /leagues/[id]/standings is staff-only.
   // Gated until mounted so swrLocalStorageProvider never mismatches SSR on repeat visits.
-  const swrKey = mounted && id ? `/api/commander/leagues/${id}` : null;
+  const standingsParams = new URLSearchParams();
+  if (standingsPage > 1 || standingsQuery) {
+    standingsParams.set('page', String(standingsPage));
+    standingsParams.set('limit', String(STANDINGS_PAGE_SIZE));
+    if (standingsQuery) standingsParams.set('q', standingsQuery);
+  }
+  const standingsQuerySuffix = standingsParams.toString() ? `?${standingsParams.toString()}` : '';
+  const swrKey = mounted && id ? `/api/commander/leagues/${id}${standingsQuerySuffix}` : null;
   const { data: swrData, error: leagueError, isLoading: loading, mutate: refreshLeague } = useSWR(swrKey, async () => {
     const token = await getFreshAccessToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     const [leagueRes, standingsRes] = await Promise.all([
       fetch(`/api/commander/leagues/${id}`, { headers }).catch(() => ({ ok: false, status: 0 })),
-      fetch(`/api/commander/leagues/${id}/public-standings`, { headers }).catch(() => ({ ok: false, status: 0 }))
+      fetch(`/api/commander/leagues/${id}/public-standings${standingsQuerySuffix}`, { headers }).catch(() => ({ ok: false, status: 0 }))
     ]);
 
     // 404 (missing or practice league) and 5xx/network are different screens.
@@ -793,6 +1367,8 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
       events: normalizeLeagueEvents({ scored: sd.events, scheduled: leagueData.data.events }),
       standings: Array.isArray(sd.standings) ? sd.standings : [],
       summary: summaryObj,
+      pagination: sd.pagination || null,
+      liveProjected: sd.live_projected || null,
       secondaryAwards: sd.secondary_awards || null,
       teamStandings: Array.isArray(sd.team_standings) ? sd.team_standings : [],
       hallOfFame: normalizeHallOfFame(sd.hall_of_fame),
@@ -826,6 +1402,15 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const payoutLadder = swrData?.payoutLadder || [];
   const sponsor = swrData?.sponsor || (league ? resolveLeagueSponsor(league) : null);
   const accruedPrizePool = swrData?.accruedPrizePool || 0;
+  const pagination = swrData?.pagination || null;
+  const liveProjected = swrData?.liveProjected || null;
+
+  // Privacy-safe sponsor impression beacon (fires once per mounted league view)
+  useEffect(() => {
+    if (!mounted || !id || !sponsor || sponsorImpressionSentRef.current) return;
+    sponsorImpressionSentRef.current = true;
+    fireSponsorBeacon(id, 'impression');
+  }, [mounted, id, sponsor]);
 
   function goToSignIn() {
     router.push(`/auth/login?redirect=/hub/commander/leagues/${id}`);
@@ -995,6 +1580,18 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const seasonLabel = safeText(league.season, '').trim();
   const circuitRules = buildCircuitAndAdvancedRules(cfg, league);
   const allLeagueEvents = [...upcomingEvents, ...completedEvents];
+  const calendarUrl = buildLeagueCalendarUrl(id);
+  const clinchBoard = { standings, summary, upcomingEvents, league };
+
+  const serverTotalPages = Number(pagination?.total_pages) || 0;
+  const isClientPaged = !pagination && standings.length > STANDINGS_PAGE_SIZE;
+  const totalStandingsPages = serverTotalPages > 0
+    ? serverTotalPages
+    : Math.max(1, Math.ceil(standings.length / STANDINGS_PAGE_SIZE));
+  const displayedStandings = isClientPaged
+    ? standings.slice((standingsPage - 1) * STANDINGS_PAGE_SIZE, standingsPage * STANDINGS_PAGE_SIZE)
+    : standings;
+  const showStandingsSearchOrPaging = totalPlayers > STANDINGS_PAGE_SIZE || standings.length > STANDINGS_PAGE_SIZE || Boolean(standingsQuery) || totalStandingsPages > 1;
 
   return (
     <CommanderPageShell>
@@ -1090,17 +1687,30 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
         )}
 
         <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
-          {/* 1-Click Share Standings & Bilingual EN / ES Toggle Bar */}
+          {/* 1-Click Share Standings, Calendar Subscribe & Bilingual EN / ES Toggle Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              data-testid="share-league-standings-btn"
-              onClick={handleShareStandings}
-              className="cmd-btn h-11 px-4 text-sm font-semibold inline-flex items-center gap-2"
-            >
-              <Share2 className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
-              <span>{shareCopied ? t('Link Copied') : t('Share Standings')}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="share-league-standings-btn"
+                onClick={handleShareStandings}
+                className="cmd-btn h-11 px-4 text-sm font-semibold inline-flex items-center gap-2"
+              >
+                <Share2 className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                <span>{shareCopied ? t('Link Copied') : t('Share Standings')}</span>
+              </button>
+              {calendarUrl && (
+                <a
+                  href={calendarUrl}
+                  download
+                  data-testid="add-league-calendar-btn"
+                  className="cmd-btn h-11 px-3 text-sm font-semibold inline-flex items-center gap-1.5 text-white"
+                >
+                  <CalendarPlus className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                  <span>{t('Add Schedule To Calendar')}</span>
+                </a>
+              )}
+            </div>
 
             <div
               data-testid="league-lang-toggle"
@@ -1159,6 +1769,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                         href={sponsor.url}
                         target="_blank"
                         rel="noopener noreferrer sponsored"
+                        onClick={() => fireSponsorBeacon(id, 'click')}
                         className="font-semibold text-[#86DAFF] underline-offset-2 hover:underline inline-flex items-center gap-1"
                       >
                         <span>{sponsor.name}</span>
@@ -1283,10 +1894,16 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
             <MySeasonPanel
               season={mySeason}
               leagueId={id}
+              league={league}
+              cfg={cfg}
+              clinchBoard={clinchBoard}
+              myStandingRow={myEntry}
               disputes={disputes}
               hasOpenDispute={hasOpenDispute}
               onDisputeSent={() => { refreshDisputes(); }}
               disputeEvents={completedEvents.filter(ev => ev.tournament_id)}
+              mounted={mounted}
+              lang={lang}
               t={t}
             />
           )}
@@ -1294,20 +1911,75 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
           {/* Standings Tab */}
           {activeTab === 'standings' && (
             <section className="space-y-3">
+              {liveProjected?.active && (
+                <div
+                  data-testid="live-as-it-stands-badge"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#22D3EE]/15 border border-[#22D3EE]/50 text-xs font-semibold text-[#22D3EE]"
+                  role="status"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Radio className="w-4 h-4 animate-pulse" aria-hidden="true" />
+                    <span>{t('Live As-It-Stands')}</span>
+                  </span>
+                  {safeText(liveProjected.event_name, '') && (
+                    <span className="text-[#F2F7FF] truncate">{safeText(liveProjected.event_name, '')}</span>
+                  )}
+                </div>
+              )}
+
+              {showStandingsSearchOrPaging && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setStandingsPage(1);
+                    setStandingsQuery(standingsSearchInput.trim());
+                  }}
+                  className="flex items-center gap-2"
+                  data-testid="standings-search-form"
+                >
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9FB3C8]" aria-hidden="true" />
+                    <input
+                      type="text"
+                      value={standingsSearchInput}
+                      onChange={(e) => setStandingsSearchInput(e.target.value)}
+                      placeholder={`${t('Search Standings')}...`}
+                      aria-label={t('Search Standings')}
+                      className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] pl-9 pr-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="cmd-btn h-11 px-4 text-sm font-semibold shrink-0"
+                  >
+                    Search
+                  </button>
+                  {standingsQuery && (
+                    <button
+                      type="button"
+                      onClick={() => { setStandingsSearchInput(''); setStandingsQuery(''); setStandingsPage(1); }}
+                      className="cmd-btn h-11 px-3 text-xs font-semibold shrink-0"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </form>
+              )}
+
               {standings.length > 0 && (
                 <div className="grid grid-cols-3 gap-2">
                   <div className="cmd-panel p-3 text-center">
-                    <p className="text-[11px] text-[#9FB3C8]">{t('Players')}</p>
+                    <p className="text-xs text-[#9FB3C8]">{t('Players')}</p>
                     <p className="text-base font-bold text-white">{totalPlayers.toLocaleString()}</p>
                   </div>
                   <div className="cmd-panel p-3 text-center">
-                    <p className="text-[11px] text-[#9FB3C8]">{t('Qualified')}</p>
+                    <p className="text-xs text-[#9FB3C8]">{t('Qualified')}</p>
                     <p className="text-base font-bold text-[#22D3EE]">
                       {(summary?.qualified_count ?? standings.filter(s => s.qualified || s.clinched).length).toLocaleString()}
                     </p>
                   </div>
                   <div className="cmd-panel p-3 text-center">
-                    <p className="text-[11px] text-[#9FB3C8]">{t('Cut Line')}</p>
+                    <p className="text-xs text-[#9FB3C8]">{t('Cut Line')}</p>
                     <p className="text-base font-bold text-[#86DAFF]">
                       {cutLinePoints !== null && cutLinePoints > 0 ? `${cutLinePoints.toLocaleString()} Pts` : '--'}
                     </p>
@@ -1328,21 +2000,25 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                   <StateMessage message={t('Standings Could Not Load')}>
                     <RetryButton onRetry={() => refreshLeague()} />
                   </StateMessage>
-                ) : standings.length > 0 ? (
+                ) : displayedStandings.length > 0 ? (
                   <div className="divide-y divide-[#445E77]/60">
-                    {standings.map((entry, index) => (
-                      <React.Fragment key={entry.player_id || entry.player_key || `${entry.player_name}-${index}`}>
-                        <StandingRow
-                          entry={entry}
-                          rank={index + 1}
-                          isCurrentUser={Boolean(currentUserId && entry.player_id === currentUserId)}
-                          cfg={cfg}
-                        />
-                        {cutLineIndex === index && (
-                          <CutLineDivider cutLinePoints={cutLinePoints} />
-                        )}
-                      </React.Fragment>
-                    ))}
+                    {displayedStandings.map((entry, index) => {
+                      const absoluteIdx = isClientPaged ? (standingsPage - 1) * STANDINGS_PAGE_SIZE + index : index;
+                      return (
+                        <React.Fragment key={entry.player_id || entry.player_key || `${entry.player_name}-${absoluteIdx}`}>
+                          <StandingRow
+                            entry={entry}
+                            rank={absoluteIdx + 1}
+                            isCurrentUser={Boolean(currentUserId && entry.player_id === currentUserId)}
+                            cfg={cfg}
+                            lang={lang}
+                          />
+                          {!standingsQuery && cutLineIndex === absoluteIdx && (
+                            <CutLineDivider cutLinePoints={cutLinePoints} />
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="p-6 text-center text-[#9FB3C8]">
@@ -1350,6 +2026,36 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                   </div>
                 )}
               </div>
+
+              {totalStandingsPages > 1 && (
+                <div
+                  className="flex items-center justify-between gap-2 pt-1"
+                  data-testid="standings-pagination"
+                  aria-label="Standings Pagination"
+                >
+                  <button
+                    type="button"
+                    disabled={standingsPage <= 1}
+                    onClick={() => setStandingsPage((p) => Math.max(1, p - 1))}
+                    className="cmd-btn h-11 px-3 text-sm font-semibold inline-flex items-center gap-1 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    <span>{t('Previous')}</span>
+                  </button>
+                  <span className="text-xs font-semibold text-[#CBD5E1]">
+                    Page {standingsPage} Of {totalStandingsPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={standingsPage >= totalStandingsPages}
+                    onClick={() => setStandingsPage((p) => Math.min(totalStandingsPages, p + 1))}
+                    className="cmd-btn h-11 px-3 text-sm font-semibold inline-flex items-center gap-1 disabled:opacity-40"
+                  >
+                    <span>{t('Next')}</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </section>
           )}
 

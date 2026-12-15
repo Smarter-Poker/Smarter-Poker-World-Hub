@@ -200,10 +200,11 @@ test('renderLeagueOgSvg renders 1200x630 #SMARTERDESIGN SVG, escapes XML entitie
 
   const ogUrl = absoluteShareImage('/api/og/league/11111111-2222-4333-8444-555555555555');
   assert.equal(ogUrl, 'https://smarter.poker/api/og/league/11111111-2222-4333-8444-555555555555');
-  assert.deepEqual(shareImageMetadata(ogUrl), { type: 'image/svg+xml', width: 1200, height: 630 });
+  assert.deepEqual(shareImageMetadata(ogUrl), { type: 'image/png', width: 1200, height: 630 });
+  assert.deepEqual(shareImageMetadata(`${ogUrl}?format=svg`), { type: 'image/svg+xml', width: 1200, height: 630 });
 });
 
-test('/api/og/league/[id] enforces GET/HEAD, validates UUID, sets SVG Content-Type & Cache-Control, and detail page wires ogImage', async () => {
+test('/api/og/league/[id] enforces GET/HEAD, validates UUID, sets PNG/SVG Content-Type & Cache-Control, and detail page wires ogImage', async () => {
   const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key';
 
@@ -277,11 +278,20 @@ test('/api/og/league/[id] enforces GET/HEAD, validates UUID, sets SVG Content-Ty
     await handler({ method: 'GET', query: { id: 'not-a-uuid' } }, badIdRes);
     assert.equal(badIdRes.statusCode, 400);
 
+    const okPngRes = makeRes();
+    await handler({ method: 'GET', query: { id: leagueUuid } }, okPngRes);
+    assert.equal(okPngRes.statusCode, 200);
+    assert.equal(okPngRes.headers['cache-control'], 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600');
+    assert.ok(
+      okPngRes.headers['content-type'] === 'image/png' || /^image\/svg\+xml/.test(okPngRes.headers['content-type']),
+      'default response must be PNG or graceful SVG fallback'
+    );
+
     const okRes = makeRes();
-    await handler({ method: 'GET', query: { id: leagueUuid } }, okRes);
+    await handler({ method: 'GET', query: { id: leagueUuid, format: 'svg' } }, okRes);
     assert.equal(okRes.statusCode, 200);
     assert.match(okRes.headers['content-type'], /^image\/svg\+xml/);
-    assert.equal(okRes.headers['cache-control'], 'public, s-maxage=120, stale-while-revalidate=600');
+    assert.equal(okRes.headers['cache-control'], 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600');
     assert.match(okRes.body, /Dallas Championship League/);
     assert.match(okRes.body, /TopGrinder/);
     assert.match(okRes.body, /980 Pts/);

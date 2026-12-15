@@ -378,6 +378,8 @@ export function parseScoringConfig(raw) {
       semi_final_advance_count: 0,
       parent_league_id: null,
       parent_league_name: '',
+      divisions_enabled: false,
+      wildcard_enabled: false,
     };
   }
 
@@ -461,6 +463,8 @@ export function parseScoringConfig(raw) {
     semi_final_advance_count: Math.max(0, Math.round(toSafeNumber(obj.semi_final_advance_count, 0))),
     parent_league_id: pickString(obj, ['parent_league_id'], '') || null,
     parent_league_name: pickString(obj, ['parent_league_name', 'regional_circuit_name', 'circuit_name'], ''),
+    divisions_enabled: Boolean(obj.divisions_enabled || (Array.isArray(obj.divisions) && obj.divisions.length > 0)),
+    wildcard_enabled: Boolean(obj.wildcard_enabled || toSafeNumber(obj.wildcard_slots, 0) > 0),
   };
 }
 
@@ -887,17 +891,27 @@ export function validateDisputeMessage(message) {
 export function normalizeDisputes(raw) {
   const list = (Array.isArray(raw) ? raw : [])
     .filter(d => d && typeof d === 'object')
-    .map((d, idx) => ({
-      id: safeText(d.id, '') || `dispute-${idx}`,
-      message: safeText(d.message, '').trim(),
-      status: String(d.status || '').toLowerCase() === 'resolved' ? 'resolved' : 'open',
-      resolution: safeText(d.resolution, '').trim(),
-      resolved_by: safeText(d.resolved_by, '').trim(),
-      opened_at: d.opened_at || null,
-      resolved_at: d.resolved_at || null,
-    }))
+    .map((d, idx) => {
+      const rawStatus = String(d.status || '').toLowerCase().trim();
+      const status = (rawStatus === 'resolved' || rawStatus === 'answered')
+        ? 'resolved'
+        : (rawStatus === 'reviewing' || rawStatus === 'in_review' || rawStatus === 'under_review')
+          ? 'reviewing'
+          : (rawStatus === 'dismissed' || rawStatus === 'closed')
+            ? 'dismissed'
+            : 'open';
+      return {
+        id: safeText(d.id, '') || `dispute-${idx}`,
+        message: safeText(d.message, '').trim(),
+        status,
+        resolution: safeText(d.resolution, '').trim(),
+        resolved_by: safeText(d.resolved_by, '').trim(),
+        opened_at: d.opened_at || null,
+        resolved_at: d.resolved_at || null,
+      };
+    })
     .filter(d => d.message);
-  return { disputes: list, hasOpen: list.some(d => d.status === 'open') };
+  return { disputes: list, hasOpen: list.some(d => d.status === 'open' || d.status === 'reviewing') };
 }
 
 /**
@@ -1602,14 +1616,288 @@ export const LEAGUE_UI_ES = Object.freeze({
   'Badges': 'Insignias',
   'Question My Points': 'Consultar Mis Puntos',
   'Retry': 'Reintentar',
+  'My Path To Clinch': 'Mi Camino Para Clasificar',
+  'Add Schedule To Calendar': 'Agregar Calendario',
+  'Season Wrapped Card': 'Tarjeta De Temporada',
+  'Notification Preferences': 'Preferencias De Notificacion',
+  'Team Captain Roster Request': 'Solicitud De Plantilla Del Capitan',
+  'Search Standings': 'Buscar En Clasificacion',
+  'Live As-It-Stands': 'En Vivo Proyectado',
+  'Previous': 'Anterior',
+  'Next': 'Siguiente',
 });
 
 /**
- * Translate a Title Case UI label to Español when lang === 'es', falling back
+ * Translate a Title Case UI label to Espanol when lang === 'es', falling back
  * cleanly to the original English string.
  */
 export function translateLeagueUi(label, lang = 'en') {
   const text = safeText(label, '');
   if (String(lang || 'en').toLowerCase() !== 'es') return text;
   return LEAGUE_UI_ES[text] || text;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 Ecosystem Helpers (2026-12-15):
+//   - Interactive Path To Clinch calculator
+//   - Calendar .ics subscription URL builder
+//   - Division, Milestone Badge, and Dispute Status formatters (EN / ES)
+// ---------------------------------------------------------------------------
+
+/**
+ * Compute an actionable "Path To Clinch" summary and scenario list for a player.
+ */
+export function computePathToClinch(board = null, myRow = null, cfgInput = null) {
+  const cfg = cfgInput?.formula ? cfgInput : parseScoringConfig(cfgInput ?? board?.league?.scoring_system);
+  const standings = Array.isArray(board)
+    ? board
+    : (Array.isArray(board?.standings) ? board.standings : []);
+  const summaryObj = board && !Array.isArray(board) && typeof board.summary === 'object' ? board.summary : null;
+
+  const explicitRemaining = board && !Array.isArray(board)
+    ? (board.events_remaining ?? summaryObj?.events_remaining)
+    : undefined;
+  let eventsRemaining = 0;
+  if (explicitRemaining !== undefined && explicitRemaining !== null && Number.isFinite(Number(explicitRemaining))) {
+    eventsRemaining = Math.max(0, Math.trunc(Number(explicitRemaining)));
+  } else if (Array.isArray(board?.upcomingEvents)) {
+    eventsRemaining = board.upcomingEvents.length;
+  } else if (Array.isArray(board?.upcoming)) {
+    eventsRemaining = board.upcoming.length;
+  } else if (cfg.planned_events > 0) {
+    const completed = Math.max(
+      0,
+      Math.trunc(toSafeNumber(summaryObj?.total_events ?? board?.completed_events, 0))
+    );
+    eventsRemaining = Math.max(0, cfg.planned_events - completed);
+  }
+
+  let cutLinePoints = null;
+  const rawCut = summaryObj?.cut_line_points ?? board?.cut_line_points;
+  if (rawCut !== undefined && rawCut !== null && Number.isFinite(Number(rawCut)) && Number(rawCut) > 0) {
+    cutLinePoints = Number(rawCut);
+  } else if (cfg.championship_enabled && standings.length > 0) {
+    if (cfg.championship_qualify_mode === 'min_points' && cfg.championship_min_points > 0) {
+      cutLinePoints = cfg.championship_min_points;
+    } else {
+      const cutIdx = Math.min(standings.length - 1, Math.max(0, (cfg.championship_qualify_count || 18) - 1));
+      const cutRow = standings[cutIdx];
+      if (cutRow && Number.isFinite(Number(cutRow.points))) {
+        cutLinePoints = Number(cutRow.points);
+      }
+    }
+  }
+
+  if (!myRow || typeof myRow !== 'object') {
+    return {
+      status: 'open',
+      pointsGap: 0,
+      eventsRemaining,
+      summary: eventsRemaining > 0
+        ? `Season Race Is Open With ${eventsRemaining} Remaining ${eventsRemaining === 1 ? 'Event' : 'Events'}`
+        : 'Season Race Is Open',
+      scenarios: ['Play Upcoming League Events To Build Your Leaderboard Points'],
+    };
+  }
+
+  const myPoints = Math.max(0, toSafeNumber(myRow.points, 0));
+  const myEventsPlayed = Math.max(0, Math.trunc(toSafeNumber(myRow.events_played, 0)));
+  const minEventsNeeded = cfg.min_events_to_qualify > myEventsPlayed
+    ? cfg.min_events_to_qualify - myEventsPlayed
+    : 0;
+
+  if (myRow.clinched) {
+    return {
+      status: 'clinched',
+      pointsGap: 0,
+      eventsRemaining,
+      summary: 'Championship Seat Clinched',
+      scenarios: [
+        'Your Championship Qualification Is Locked In',
+        'Every Additional Point Strengthens Your Starting Stack',
+      ],
+    };
+  }
+
+  const explicitGap = toSafeNumber(myRow.points_from_cut, NaN);
+  const computedGap = Number.isFinite(explicitGap) && explicitGap > 0
+    ? Math.ceil(explicitGap)
+    : (cutLinePoints !== null && cutLinePoints > myPoints ? Math.ceil(cutLinePoints - myPoints) : 0);
+
+  if (myRow.qualified && computedGap === 0 && minEventsNeeded === 0) {
+    const cushion = cutLinePoints !== null ? Math.max(0, Math.round(myPoints - cutLinePoints)) : 0;
+    const scenarios = [];
+    if (cushion > 0 && eventsRemaining > 0) {
+      scenarios.push(`Hold Your +${cushion.toLocaleString()} Pts Cushion Across ${eventsRemaining} Remaining ${eventsRemaining === 1 ? 'Event' : 'Events'}`);
+    } else if (cushion > 0) {
+      scenarios.push(`Currently +${cushion.toLocaleString()} Pts Above The Cut Line`);
+    } else {
+      scenarios.push('One More Cash Or Attendance Finish Locks In Your Cushion');
+    }
+    if (cfg.championship_enabled) {
+      scenarios.push('Higher Finish Positions Boost Your Championship Starting Chips');
+    }
+    return {
+      status: 'qualified',
+      pointsGap: 0,
+      eventsRemaining,
+      summary: cushion > 0
+        ? `Inside The Cut Line (+${cushion.toLocaleString()} Pts Cushion)`
+        : 'Inside The Championship Cut Line',
+      scenarios,
+    };
+  }
+
+  if (computedGap > 0 || minEventsNeeded > 0) {
+    const scenarios = [];
+    const participation = Math.max(0, toSafeNumber(cfg.participation, 10));
+    const placeRows = Array.isArray(cfg.points_by_place) ? cfg.points_by_place : [];
+
+    if (computedGap > 0) {
+      // Find lowest place in points_by_place that covers the gap in a single event
+      const singleCover = [...placeRows]
+        .reverse()
+        .find((row) => (Number(row.points) || 0) + participation >= computedGap);
+      if (singleCover) {
+        scenarios.push(`One Top-${singleCover.place} Finish Covers The ${computedGap.toLocaleString()} Pts Gap`);
+      } else if (placeRows.length > 0) {
+        const topPts = (Number(placeRows[0]?.points) || 100) + participation;
+        const winsNeeded = Math.max(1, Math.ceil(computedGap / Math.max(1, topPts)));
+        scenarios.push(`Target ${winsNeeded} Deep Final-Table ${winsNeeded === 1 ? 'Run' : 'Runs'} To Close The Gap`);
+      }
+
+      if (eventsRemaining >= 2) {
+        const perEventNeeded = Math.ceil(computedGap / Math.min(eventsRemaining, 2));
+        const twoEventCover = [...placeRows]
+          .reverse()
+          .find((row) => (Number(row.points) || 0) + participation >= perEventNeeded);
+        if (twoEventCover) {
+          scenarios.push(`Two Top-${twoEventCover.place} Finishes Average ${perEventNeeded.toLocaleString()} Pts Per Event`);
+        } else {
+          scenarios.push(`Average ${Math.ceil(computedGap / eventsRemaining).toLocaleString()} Pts Across ${eventsRemaining} Remaining Events`);
+        }
+      }
+    }
+
+    if (minEventsNeeded > 0) {
+      scenarios.push(`Play ${minEventsNeeded} More ${minEventsNeeded === 1 ? 'Event' : 'Events'} To Meet The ${cfg.min_events_to_qualify}-Event Minimum`);
+    }
+
+    const summary = computedGap > 0 && eventsRemaining > 0
+      ? `Need ${computedGap.toLocaleString()} Pts Across ${eventsRemaining} Remaining ${eventsRemaining === 1 ? 'Event' : 'Events'}`
+      : computedGap > 0
+        ? `Need ${computedGap.toLocaleString()} Pts To Reach The Cut Line`
+        : `Need ${minEventsNeeded} More ${minEventsNeeded === 1 ? 'Event' : 'Events'} To Qualify`;
+
+    return {
+      status: 'chasing',
+      pointsGap: computedGap,
+      eventsRemaining,
+      summary,
+      scenarios: scenarios.length > 0 ? scenarios : ['Earn Points In Remaining Events To Cross The Cut Line'],
+    };
+  }
+
+  return {
+    status: 'open',
+    pointsGap: 0,
+    eventsRemaining,
+    summary: eventsRemaining > 0
+      ? `Season Race Open With ${eventsRemaining} Remaining ${eventsRemaining === 1 ? 'Event' : 'Events'}`
+      : 'Season Race Is Open',
+    scenarios: ['Keep Playing Upcoming Events To Climb The Leaderboard'],
+  };
+}
+
+/**
+ * Build the Commander public calendar (.ics) subscription URL for a league.
+ */
+export function buildLeagueCalendarUrl(leagueId) {
+  const id = safeText(leagueId, '').trim();
+  if (!id) return '';
+  return `https://commander.smarter.poker/api/commander/public/league-calendar?league_id=${encodeURIComponent(id)}`;
+}
+
+/**
+ * Format a league division or wildcard tier label in English or Espanol.
+ */
+export function formatDivisionLabel(division, lang = 'en') {
+  const key = safeText(division, '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+  if (!key) return '';
+  const isEs = String(lang || 'en').toLowerCase() === 'es';
+  if (key === 'championship' || key === 'gold' || key === 'premier' || key === 'division_a' || key === 'a') {
+    return isEs ? 'Campeonato' : 'Championship';
+  }
+  if (key === 'silver' || key === 'division_b' || key === 'b') {
+    return isEs ? 'Plata' : 'Silver';
+  }
+  if (key === 'wildcard' || key === 'wild_card' || key === 'play_in' || key === 'playin') {
+    return isEs ? 'Comodin' : 'Wildcard';
+  }
+  return key
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+/**
+ * Derive non-PII milestone badges from a player standing row (EN / ES).
+ */
+export function formatMilestoneBadges(row, lang = 'en') {
+  if (!row || typeof row !== 'object') return [];
+  const isEs = String(lang || 'en').toLowerCase() === 'es';
+  const out = [];
+  const seen = new Set();
+  const pushBadge = (label) => {
+    const clean = cleanCopyText(label, '');
+    if (!clean || clean.includes('$')) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(clean);
+  };
+
+  if (row.defending_champion || row.is_defending_champion) {
+    pushBadge(isEs ? 'Campeon Defensor' : 'Defending Champ');
+  }
+  if (toSafeNumber(row.streak_weeks, 0) >= 3) {
+    pushBadge(isEs ? 'Hombre De Hierro' : 'Ironman');
+  }
+  if (toSafeNumber(row.final_tables, 0) >= 3) {
+    pushBadge(isEs ? 'Maquina De Mesa Final' : 'Final Table Machine');
+  }
+  if (toSafeNumber(row.knockouts, 0) >= 5) {
+    pushBadge(isEs ? 'Cazador De Bounties' : 'Bounty Hunter');
+  }
+
+  if (Array.isArray(row.badges)) {
+    for (const b of row.badges) {
+      if (typeof b === 'string') {
+        pushBadge(b);
+      } else if (b && typeof b === 'object' && typeof b.label === 'string') {
+        pushBadge(b.label);
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Format a dispute resolution status in clean Title Case (EN / ES).
+ */
+export function formatDisputeStatus(status, lang = 'en') {
+  const key = safeText(status, '').toLowerCase().trim();
+  const isEs = String(lang || 'en').toLowerCase() === 'es';
+  if (key === 'reviewing' || key === 'in_review' || key === 'under_review') {
+    return isEs ? 'En Revision' : 'Reviewing';
+  }
+  if (key === 'resolved' || key === 'answered') {
+    return isEs ? 'Resuelto' : 'Resolved';
+  }
+  if (key === 'dismissed' || key === 'closed') {
+    return isEs ? 'Desestimado' : 'Dismissed';
+  }
+  return isEs ? 'Abierto' : 'Open';
 }
