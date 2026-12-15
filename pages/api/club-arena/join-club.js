@@ -268,6 +268,14 @@ export default async function handler(req, res) {
             excludeUserId: user.id,
           }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
 
+          // Phase 24: Instant auto-payout for owner-authorized club invite chip offers
+          // (e.g. KINGS CLUB 25 free promo chips upon joining). Non-fatal if no offer exists.
+          try {
+            await getSupabase().rpc('fn_claim_club_invite_chip_offers', { p_user_id: user.id });
+          } catch (offerErr) {
+            console.warn('[join-club] club invite chip offer claim skipped:', offerErr?.message || offerErr);
+          }
+
           return res.status(200).json({
               success: true,
               club,

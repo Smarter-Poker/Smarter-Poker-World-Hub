@@ -28,7 +28,17 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel,
     countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
-    choice = 'phone', onChangeChoice, checkoutHref }) {
+    choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false }) {
+    if (checking) return <main className={styles.confirmationPage}>
+        <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
+            <h1>Loading Your Account...</h1>
+            <p>Checking Your Verification Status.</p>
+            <form onSubmit={(event) => { event.preventDefault(); }}>
+                <button type="submit" disabled style={{ display: 'none' }} aria-label="Loading Your Account...">Loading Your Account...</button>
+            </form>
+        </section>
+    </main>;
+
     if (stage === 'done' && !alreadyVerified) return <main className={styles.confirmationPage}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-atomic="true">
             <span className={styles.confirmationMark} aria-hidden="true" />
@@ -40,6 +50,11 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 {bonusDiamonds > 0 && <span>{bonusDiamonds} Verification Diamonds Added</span>}
                 {promoChips > 0 && <span>{promoChips} Free Chips Added In Kings Club</span>}
             </p>}
+            {showVipUpgradeNudge && checkoutHref && (
+                <p className={styles.confirmationRewards}>
+                    <a href={checkoutHref} data-phone-only-vip-nudge="">Want 500 Diamonds + 25 Chips? Join VIP For $1 Anytime</a>
+                </p>
+            )}
             <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...' : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
         </section>
     </main>;

@@ -537,7 +537,8 @@ test('/api/calendar/freerolls.ics supports ?venue_id= filtering and falls back g
   assert.equal(capturedParams.length, 1);
   assert.equal(capturedParams[0].venue_id, '77');
   assert.match(res.body, /UID:commander-freeroll-venue-fr-77@smarter\.poker/);
-  assert.match(res.body, /Morning Free Buy \(NLH\)/, 'preserves static daily Free Buy schedule');
+  assert.doesNotMatch(res.body, /Morning Free Buy \(NLH\)/, 'venue-scoped feed omits daily online Free Buy schedule');
+  assert.match(res.body, /X-WR-CALNAME:Austin Poker Room Freerolls \| Smarter\.Poker/);
 
   // Timeout / error resilience test: never fails .ics export
   const timeoutHandler = createFreerollsCalendarHandler({
@@ -550,7 +551,7 @@ test('/api/calendar/freerolls.ics supports ?venue_id= filtering and falls back g
   const fallbackRes = createMockRes();
   await timeoutHandler({ method: 'GET', query: {} }, fallbackRes);
   assert.equal(fallbackRes.statusCode, 200);
-  assert.match(fallbackRes.headers['Cache-Control'], /s-maxage=86400/);
+  assert.match(fallbackRes.headers['Cache-Control'], /s-maxage=60/);
   assert.ok(fallbackRes.body.includes('BEGIN:VCALENDAR'));
   assert.equal((fallbackRes.body.match(/BEGIN:VEVENT/g) || []).length, 10);
 

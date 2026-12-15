@@ -185,7 +185,11 @@ function buildLiveCommanderVevents(liveList, stamp) {
 
     let endDt = item.end_date ? new Date(item.end_date) : null;
     if (!endDt || Number.isNaN(endDt.getTime()) || endDt <= startDt) {
-      const durHours = Number(item?.settings?.duration_hours);
+      const durHours = Number(
+        item?.duration_hours ??
+        item?.settings?.tournament_config?.duration_hours ??
+        item?.settings?.duration_hours
+      );
       const safeHours = Number.isFinite(durHours) && durHours > 0 && durHours <= 72 ? durHours : 4;
       endDt = new Date(startDt.getTime() + safeHours * 60 * 60 * 1000);
     }
@@ -274,10 +278,16 @@ function buildLiveCommanderVevents(liveList, stamp) {
  * Builds standard RFC 5545 iCalendar feed for Smarter.Poker daily Free Buy freerolls
  * plus any active public Club Commander live cardroom freerolls.
  */
-export function buildFreerollsIcs({ liveFreerolls = [] } = {}) {
+export function buildFreerollsIcs({
+  liveFreerolls = [],
+  includeDailyOnline = true,
+  calendarName = null,
+} = {}) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
-  const events = [...freeBuyIcsEvents(), ...retiredFreerollIcsEvents('calendar-export')];
+  const events = includeDailyOnline
+    ? [...freeBuyIcsEvents(), ...retiredFreerollIcsEvents('calendar-export')]
+    : [];
 
   const vevents = events.flatMap((ev) => [
     'BEGIN:VEVENT',
@@ -297,6 +307,10 @@ export function buildFreerollsIcs({ liveFreerolls = [] } = {}) {
   ]);
 
   const liveVevents = buildLiveCommanderVevents(liveFreerolls, stamp);
+  const resolvedCalName = String(calendarName || '').trim() || 'Smarter.Poker Daily Freerolls';
+  const resolvedCalDesc = includeDailyOnline
+    ? FREE_BUY_SUMMARY
+    : `${resolvedCalName} - Live Club Commander Schedule On Smarter.Poker.`;
 
   return [
     'BEGIN:VCALENDAR',
@@ -304,9 +318,9 @@ export function buildFreerollsIcs({ liveFreerolls = [] } = {}) {
     'PRODID:-//Smarter Software//Smarter.Poker Freerolls//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:Smarter.Poker Daily Freerolls',
+    `X-WR-CALNAME:${cleanIcsText(resolvedCalName)}`,
     'X-WR-TIMEZONE:America/Chicago',
-    `X-WR-CALDESC:${cleanIcsText(FREE_BUY_SUMMARY)}`,
+    `X-WR-CALDESC:${cleanIcsText(resolvedCalDesc)}`,
     'BEGIN:VTIMEZONE',
     'TZID:America/Chicago',
     'BEGIN:STANDARD',

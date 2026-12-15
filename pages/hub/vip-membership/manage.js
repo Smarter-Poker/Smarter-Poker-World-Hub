@@ -639,6 +639,12 @@ export default function VipManagePage() {
                 <dt>{renewalLabel}</dt>
                 <dd>{formatDate(membership.currentPeriodEnd || membership.expiresAt)}</dd>
               </div>
+              {membership.recurring && !membership.cancelAtPeriodEnd && (
+                <div>
+                  <dt>Next Renewal Reward</dt>
+                  <dd>+20 Promo Chips &amp; +500 Diamonds</dd>
+                </div>
+              )}
             </dl>
             {membership.cancelAtPeriodEnd && (
               <p className={m.notice}>
@@ -836,6 +842,10 @@ export default function VipManagePage() {
                       After That Date VIP Turns Off And Your Account Returns To Standard Access.
                     </li>
                     <li>Your Card Is Not Charged Again.</li>
+                    <li>
+                      You Will Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500
+                      Diamonds.
+                    </li>
                     <li>
                       Coming Back Later Is At The Regular Price. The $1 First Month Is One Time Per
                       Account.

@@ -64,6 +64,7 @@ import './aeo-tool-schemas.test.mjs';
 import './aeo-freerolls-hub.test.mjs';
 import './world-hub-live-commander-freerolls.test.mjs';
 import './world-hub-freerolls-phase5.test.mjs';
+import './world-hub-freerolls-hardening.test.mjs';
 import './freeroll-prizes-are-chips.test.mjs';
 import './aeo-freerolls-calendar-og.test.mjs';
 import './aeo-freerolls-global-wiring.test.mjs';
@@ -1613,6 +1614,7 @@ import './commander-zxing-proxy.test.mjs';
 import './commander-member-invite.test.mjs';
 // 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
 import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
+import './vip-promo-enhancements.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
@@ -1664,5 +1666,7 @@ import './trivia-master-wave-k-laws-20261212.test.mjs';
 import './pnm-phase22-ecosystem-perf-hardening.law.test.mjs';
 // Poker Near Me Phase 23: Edge CDN headers, live-tables 15s snapshot cache, venueMeta logo dedup, ETag SWR rollout, Player Radar, Corridor ICS/offline, Commander deep links, and coverage-floor verification.
 import './pnm-phase23-cdn-payload-player-loop.law.test.mjs';
+// Phase 24: KINGS CLUB 25-chip invite auto-payout, email/SMS runner, tombstoned probe filter, email typo guard, and live canary hardening.
+import './world-hub-phase24-kings-club-invites-and-cro-hardening.law.test.mjs';
 // Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
 import './pnm-phase24-forensic-root-cause.law.test.mjs';

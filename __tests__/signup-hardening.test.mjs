@@ -380,6 +380,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
             if (name.endsWith('/SEOHead') || name.endsWith('/AuthEntryChoices')) return { default: () => null };
                 if (name.endsWith('/signupOutcome.mjs')) return signupOutcome;
                 if (name.endsWith('/firstTouch.mjs')) return { firstTouchMetadata: () => firstTouch.firstTouchMetadata(touchWin), beginOAuthAttribution: () => null, withAttributionNonce: (url) => url };
+                if (name.endsWith('/emailValidation.mjs')) return { validateSignupEmail: (raw) => ({ valid: /^[^\s@]+@[^\s@]+\.[a-z]{2,24}$/i.test(String(raw || '').trim()), email: String(raw || '').trim().toLowerCase(), suggestion: null, error: null }) };
                 if (name.endsWith('/redditWelcome.mjs')) return redditWelcome;
                 if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
                 if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };

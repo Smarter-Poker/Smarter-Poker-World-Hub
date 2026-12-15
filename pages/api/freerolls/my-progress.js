@@ -309,6 +309,23 @@ export async function fetchMyFreerollsProgress(
     const threshold = Math.max(0, Number(fr.qualification_threshold) || 0);
     const pctComplete = computePctComplete(q, fr);
 
+    // Self-scoped alternate call state: NEVER expose another player's call status or PII.
+    const rawAltState =
+      fr.alternate_call_state &&
+      typeof fr.alternate_call_state === 'object' &&
+      !Array.isArray(fr.alternate_call_state)
+        ? fr.alternate_call_state
+        : null;
+    const isSelfAlternateCallActive = Boolean(
+      rawAltState &&
+      rawAltState.active === true &&
+      rawAltState.player_id != null &&
+      String(rawAltState.player_id).trim() === cleanUserId
+    );
+    const alternateCallExpiresAt = isSelfAlternateCallActive && rawAltState.expires_at
+      ? String(rawAltState.expires_at)
+      : null;
+
     activeCards.push({
       freeroll_id: fr.id,
       freeroll_name: fr.name || 'Club Event',
@@ -331,9 +348,15 @@ export async function fetchMyFreerollsProgress(
       rsvp_status: q.rsvp_status || null,
       seat_draw_table: q.seat_draw_table ?? null,
       seat_draw_seat: q.seat_draw_seat ?? null,
+      starting_chips: q.starting_chips != null ? Math.max(0, Number(q.starting_chips) || 0) : null,
+      bonus_chips: Math.max(0, Number(q.bonus_chips) || 0),
       streak_weeks: streakWeeks,
       ironman_bonus_chips: ironmanBonusChips,
       referral_bonus_chips: referralBonusChips,
+      feeder_target_freeroll_id: fr.feeder_target_freeroll_id || null,
+      advanced_to_freeroll_id: q.advanced_to_freeroll_id || null,
+      alternate_call_active: isSelfAlternateCallActive,
+      alternate_call_expires_at: alternateCallExpiresAt,
       checked_in: Boolean(attendance?.checked_in_at),
       attendance_status: attendance?.checked_in_at
         ? 'checked_in'

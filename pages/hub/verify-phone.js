@@ -556,6 +556,9 @@ export default function VerifyPhonePage() {
         // the next session instead of popping up on the screen they land on.
         try { sessionStorage.setItem('sp_welcome_nudge_shown', '1'); } catch (_e) { /* ignore */ }
         try { capture(FunnelEvents.PHONE_VERIFY_SKIPPED, { welcome: isWelcome }); } catch (_e) { /* best-effort */ }
+        if (stage === 'choose') {
+            try { capture('vip_welcome_choice_picked', { choice: 'skip', welcome: isWelcome }); } catch (_e) { /* best-effort */ }
+        }
         try {
             supabase.auth.updateUser({ data: { [DISMISS_KEY]: new Date().toISOString() } })
                 .catch(() => { /* non-blocking */ });
@@ -574,9 +577,10 @@ export default function VerifyPhonePage() {
         if (busy) return;
         setChoice(value);
         rememberWelcomeChoice(user?.id, value);
+        try { capture('vip_welcome_choice_picked', { choice: value, welcome: isWelcome }); } catch (_e) { /* best-effort */ }
         setError('');
         setStage('phone');
-    }, [busy, user?.id]);
+    }, [busy, user?.id, isWelcome]);
     const changePick = useCallback(() => {
         if (busy) return;
         clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
@@ -707,6 +711,7 @@ export default function VerifyPhonePage() {
                 choice={choice}
                 onChangeChoice={changePick}
                 checkoutHref={VIP_MONTHLY_PURCHASE_PATH}
+                showVipUpgradeNudge={choice === 'phone' && (introState === 'intro' || introState === 'verify')}
             />
             )}
         </>

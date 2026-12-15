@@ -1411,6 +1411,12 @@
       "sha256": "28d538073929456ee390dd4fce1926739b0c32054f8a4d72338f7ee685f4d356",
       "installedVersion": "20261213205359",
       "installedName": "trivia_choice_signals"
+    },
+    {
+      "path": "supabase/migrations/20261215022753_club_invite_chip_offers_explicit_grants.sql",
+      "sha256": "4eec75bca2932c58ec351fac314cb0c389967e8a2fd639363c63ed21be4c5719",
+      "installedVersion": "20261215022753",
+      "installedName": "club_invite_chip_offers_explicit_grants"
     }
   ]
 }

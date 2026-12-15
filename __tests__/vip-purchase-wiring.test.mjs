@@ -112,7 +112,7 @@ test('paying for a membership in diamonds is offered and correctly wired', () =>
   // The FAQ promises this. If the button goes, the promise becomes false again.
   // The wording moved on 2026-09-05 when the Daily Pass left the same sentence
   // and lifetime joined it; the promise is what is pinned, not the phrasing.
-  assert.ok(/2,000 Diamond Monthly/.test(STORE), 'FAQ references the monthly diamond option');
+  assert.ok(/2,000 Diamonds? Monthly/.test(STORE), 'FAQ references the monthly diamond option');
   assert.ok(/50,000 Lifetime/.test(STORE), 'FAQ references the lifetime diamond option');
 });
 
