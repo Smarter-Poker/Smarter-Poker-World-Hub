@@ -160,6 +160,7 @@ _legacy_sql/
 /__tests__/commander-*.test.mjs
 /__tests__/news-*.test.mjs
 /__tests__/openclaw-*.test.mjs
+/__tests__/push-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
