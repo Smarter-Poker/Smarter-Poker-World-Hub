@@ -45,6 +45,7 @@ function seriesHydrationFixture() {
     '../../src/components/seo/SEOHead': { __esModule: true, default: empty, normalizeJsonLdGraph: (graph) => graph },
     '../../src/components/seo/FaqSection': empty,
     '../../src/components/seo/SmarterAccountUnlockGate': empty,
+    '../../src/lib/poker-near-me/offlineCache': { etagFetchJson: async () => null },
     // The real status, order and filter rules (2026-11-30), not a stand-in.
     '../../src/lib/poker-near-me/seriesDirectory.mjs': require('../src/lib/poker-near-me/seriesDirectory.mjs'),
   };
