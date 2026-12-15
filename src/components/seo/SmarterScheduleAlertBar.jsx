@@ -48,6 +48,22 @@ export default function SmarterScheduleAlertBar({
       subcopy: 'Store Payout Structures, Compare Deal Chops & Practice 100+ Free Poker Academy Spots.',
       ctaText: 'Save ICM Spot Free',
     },
+    tool: {
+      unlockKey: 'calculator-spot-save',
+      source: 'tool-calculator-top-bar',
+      eyebrow: 'Free Poker Math Sync',
+      heading: `Save ${label} Spots & Unlock 30 Days Free VIP`,
+      subcopy: 'Store Your Hand Math, Compare Preset Scenarios & Practice 100+ Free Poker Academy Drills.',
+      ctaText: 'Save Calculation Free',
+    },
+    learn: {
+      unlockKey: 'learn-progress-sync',
+      source: 'learn-hub-top-bar',
+      eyebrow: 'Free Strategy Progress Sync',
+      heading: `Save ${label} Progress & Unlock 30 Days Free VIP`,
+      subcopy: 'Bookmark Completed Lessons, Unlock Printable Charts & Drill 107 Free GTO Training Games.',
+      ctaText: 'Track Study Free',
+    },
     'series-2027': {
       unlockKey: 'series-2027-alert',
       source: 'series-2027-alert-bar',

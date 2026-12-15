@@ -2099,6 +2099,69 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 91. Phase 29: Top Bing calculators render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rOuts, rVar, rPot] = await Promise.all([
+      fetchImpl(`${origin}/tools/outs-calculator`),
+      fetchImpl(`${origin}/tools/variance-calculator`),
+      fetchImpl(`${origin}/tools/pot-odds-calculator`),
+    ]);
+    const [hOuts, hVar, hPot] = await Promise.all([
+      rOuts.status === 200 ? rOuts.text() : Promise.resolve(''),
+      rVar.status === 200 ? rVar.text() : Promise.resolve(''),
+      rPot.status === 200 ? rPot.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rOuts.status === 200 &&
+      rVar.status === 200 &&
+      rPot.status === 200 &&
+      hOuts.includes('smarter-schedule-alert-bar') &&
+      hVar.includes('smarter-schedule-alert-bar') &&
+      hPot.includes('smarter-schedule-alert-bar');
+    record(
+      'phase29-calculator-top-alert-bars-live',
+      ok,
+      `outs=${hOuts.includes('smarter-schedule-alert-bar')} variance=${hVar.includes('smarter-schedule-alert-bar')} potOdds=${hPot.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 92. Phase 29: Zero-cookie calculator embed boxes live on outs & variance pages
+  {
+    const [rOuts, rVar] = await Promise.all([
+      fetchImpl(`${origin}/tools/outs-calculator`),
+      fetchImpl(`${origin}/tools/variance-calculator`),
+    ]);
+    const [hOuts, hVar] = await Promise.all([
+      rOuts.status === 200 ? rOuts.text() : Promise.resolve(''),
+      rVar.status === 200 ? rVar.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rOuts.status === 200 &&
+      rVar.status === 200 &&
+      hOuts.includes('smarter-schedule-embed-box') &&
+      hVar.includes('smarter-schedule-embed-box');
+    record(
+      'phase29-calculator-embed-boxes-live',
+      ok,
+      `outs=${hOuts.includes('smarter-schedule-embed-box')} variance=${hVar.includes('smarter-schedule-embed-box')}`,
+    );
+  }
+
+  // 93. Phase 29: ChatGPT #1 converting hub (/learn) renders above-the-fold alert bar + Academy quiz embed box
+  {
+    const rLearn = await fetchImpl(`${origin}/learn`);
+    const hLearn = rLearn.status === 200 ? await rLearn.text() : '';
+    const ok =
+      rLearn.status === 200 &&
+      hLearn.includes('smarter-schedule-alert-bar') &&
+      hLearn.includes('smarter-schedule-embed-box');
+    record(
+      'phase29-learn-hub-cro-and-embed-live',
+      ok,
+      `status=${rLearn.status} alert=${hLearn.includes('smarter-schedule-alert-bar')} embed=${hLearn.includes('smarter-schedule-embed-box')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

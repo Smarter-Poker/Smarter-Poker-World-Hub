@@ -4,9 +4,11 @@ export default function SmarterScheduleEmbedBox({
   embedUrl = 'https://smarter.poker/embed/daily-tournaments?state=NV',
   label = 'Embed This Live Schedule On Your Site',
   height = 460,
+  iframeTitle = 'Smarter.Poker Live Poker Schedule',
+  description = 'Paste This Zero-Cookie Iframe On Any Poker Room Website, Home Game Page, Or Blog To Show Live Verified Schedules Automatically.',
 }) {
   const [copied, setCopied] = useState(false);
-  const iframeCode = `<iframe src="${embedUrl}" width="100%" height="${height}" style="border:0;" loading="lazy" title="Smarter.Poker Live Poker Schedule"></iframe>`;
+  const iframeCode = `<iframe src="${embedUrl}" width="100%" height="${height}" style="border:0;" loading="lazy" title="${iframeTitle}"></iframe>`;
 
   const handleCopy = async () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -60,7 +62,7 @@ export default function SmarterScheduleEmbedBox({
         </button>
       </div>
       <p style={{ margin: '0 0 10px', fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.5 }}>
-        Paste This Zero-Cookie Iframe On Any Poker Room Website, Home Game Page, Or Blog To Show Live Verified Schedules Automatically.
+        {description}
       </p>
       <code
         style={{

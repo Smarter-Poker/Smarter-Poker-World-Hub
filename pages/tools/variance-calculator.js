@@ -17,6 +17,8 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -300,6 +302,11 @@ export default function VarianceCalculatorPage({
 
         {!isEmbed && (
           <>
+            <SmarterScheduleAlertBar
+              variant="tool"
+              label="Poker Variance Simulator"
+              redirectPath="/tools/variance-calculator"
+            />
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
               <strong>Direct Answer:</strong> Poker Variance Scales With The <strong>Square Root Of Hand Volume</strong> While Expected Value Grows Linearly. Even A Strong <strong>4.5 BB/100 Winner In 6-Max NLHE (85 BB/100 SD)</strong> Faces A <strong>12.0% Probability Of Being A Net Loser Over 50,000 Hands</strong> And Requires <strong>137,088 Hands</strong> To Prove A Positive Winrate With 95% Statistical Confidence.
             </p>
@@ -614,6 +621,13 @@ export default function VarianceCalculatorPage({
               variant="calculator-pro"
               context="tools-variance-calculator"
               redirectPath={canonicalPath}
+            />
+            <SmarterScheduleEmbedBox
+              embedUrl="https://smarter.poker/tools/variance-calculator?embed=1"
+              label="Embed This Free Variance Simulator On Your Site"
+              iframeTitle="Smarter.Poker Free Variance Simulator"
+              description="Paste This Zero-Cookie Iframe On Any Poker Blog, Bankroll Guide, Or Club Site To Give Readers An Interactive Variance Simulator."
+              height={580}
             />
           </div>
         )}
