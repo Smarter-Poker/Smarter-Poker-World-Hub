@@ -50,7 +50,7 @@ test('Phase 22 Law 2: daily-tournaments and events-calendar APIs enforce routeCa
 
     assert.match(dtApi, /dtRouteCache\s*=\s*new Map\(\)/, 'daily-tournaments API must maintain process routeCache');
     assert.match(dtApi, /Math\.abs\(Date\.now\(\)\s*-\s*cached\.time\)\s*<\s*DT_CACHE_TTL_MS/, 'daily-tournaments routeCache must use clock-safe Math.abs TTL check');
-    assert.match(dtApi, /\{\s*concurrency:\s*4\s*\}/, 'daily-tournaments must paginate PostgREST concurrently');
+    assert.match(dtApi, /buildTournamentQuery\('all'\),\s*\{\s*concurrency:\s*4\s*\}/, 'daily-tournaments day=all must paginate PostgREST concurrently');
     assert.match(dtApi, /commander_enabled:\s*Boolean\(t\.commander_enabled\)/, 'daily-tournaments must project commander_enabled');
 
     assert.match(ecApi, /'north',\s*'south',\s*'east',\s*'west'/, 'events-calendar KNOWN_EC_KEYS must include map bbox keys');

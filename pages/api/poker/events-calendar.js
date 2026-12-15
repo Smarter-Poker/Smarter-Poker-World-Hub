@@ -438,7 +438,7 @@ async function handler(req, res) {
       if (safeCity) query = query.ilike('city', `%${safeCity}%`);
       return query;
     };
-    const buildDailyQuery = (rowMode = 'all') => {
+    const buildDailyBaseQuery = (rowMode = 'all') => {
       let query = sb.from('venue_daily_tournaments')
         // Keep `is_recurring`: expanded child rows have concrete dates but
         // still depend on the freshness of their weekly source template.
@@ -463,6 +463,8 @@ async function handler(req, res) {
       }
       return query;
     };
+    const buildDailyQuery = () => buildDailyBaseQuery('dated');
+    const buildDailyRecurringQuery = () => buildDailyBaseQuery('recurring');
     const buildSeriesQuery = () => {
       let query = sb.from('poker_series')
         .select('id, series_uid, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
@@ -546,8 +548,8 @@ async function handler(req, res) {
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
       includeDaily
         ? Promise.all([
-            runSafeFetch(() => fetchAllRows(() => buildDailyQuery('dated'), { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
-            runSafeFetch(() => fetchAllRows(() => buildDailyQuery('recurring'), { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
+            runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
+            runSafeFetch(() => fetchAllRows(buildDailyRecurringQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
           ]).then(([datedRes, recRes]) => {
             if (datedRes?.__threw) return datedRes;
             if (recRes?.__threw) return recRes;

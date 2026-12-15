@@ -391,8 +391,8 @@ async function handler(req, res) {
           let scheduleResult;
           if (isSpecificDay) {
               const [datedResult, recurringResult] = await Promise.all([
-                  fetchAllDailyTournamentRows(() => buildTournamentQuery('dated'), { concurrency: 4 }),
-                  fetchAllDailyTournamentRows(() => buildTournamentQuery('recurring'), { concurrency: 4 }),
+                  fetchAllDailyTournamentRows(() => buildTournamentQuery('dated')),
+                  fetchAllDailyTournamentRows(() => buildTournamentQuery('recurring')),
               ]);
               scheduleResult = combineDailyTournamentQueryResults({
                   dated: datedResult,
