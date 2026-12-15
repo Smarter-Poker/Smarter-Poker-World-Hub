@@ -679,15 +679,31 @@ test('authored cache pools reviewed concepts without moving rows or widening han
 });
 
 test('every advertised reviewed count matches the server and active banks cannot silently disappear', async () => {
-  const { reviewedQuestionCount } = await import('../src/lib/training/trainingReviewCoverage.mjs');
+  const {
+    reviewedQuestionCount,
+    trainingTruthClassificationForGame,
+    GTO_TRUTH_CLASSIFICATIONS,
+  } = await import('../src/lib/training/trainingReviewCoverage.mjs');
   const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
   const ids = new Set(TRAINING_LIBRARY.map(game => game.id));
   assert.equal(ids.size, TRAINING_LIBRARY.length);
   assert.equal(ids.size, 107);
+  const byTruth = new Map();
   for (const gameId of ids) {
     assert.ok(ids.has(gameId));
     assert.ok(reviewedQuestionCount(gameId) >= 30, gameId);
+    const truth = trainingTruthClassificationForGame(gameId);
+    assert.ok(truth && truth.code !== 'UNVERIFIED', `Reviewed game ${gameId} must have a verified truth classification`);
+    assert.doesNotMatch(truth.label, /[\u2014\u2013]/);
+    assert.doesNotMatch(truth.summary, /[\u2014\u2013]/);
+    byTruth.set(truth.code, (byTruth.get(truth.code) || 0) + 1);
   }
+  assert.equal(byTruth.get('SOLVER_VERIFIED'), 4);
+  assert.equal(byTruth.get('SOLVER_COMPARISON'), 1);
+  assert.equal(byTruth.get('EDUCATIONAL_CONCEPT'), 20);
+  assert.equal(byTruth.get('MATHEMATICALLY_EXACT'), 82);
+  assert.equal(trainingTruthClassificationForGame('constructor'), GTO_TRUTH_CLASSIFICATIONS.UNVERIFIED);
+  assert.equal(trainingTruthClassificationForGame('unknown-game-id'), GTO_TRUTH_CLASSIFICATIONS.UNVERIFIED);
   for (const gameId of ids) {
     const candidates = reviewedTrainingQuestionCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, gameId);
     assert.equal(reviewedQuestionCount(gameId), candidates.length, gameId);
