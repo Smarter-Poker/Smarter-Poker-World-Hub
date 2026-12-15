@@ -1666,3 +1666,5 @@ import './trivia-master-wave-k-laws-20261212.test.mjs';
 import './pnm-phase22-ecosystem-perf-hardening.law.test.mjs';
 // Poker Near Me Phase 23: Edge CDN headers, live-tables 15s snapshot cache, venueMeta logo dedup, ETag SWR rollout, Player Radar, Corridor ICS/offline, Commander deep links, and coverage-floor verification.
 import './pnm-phase23-cdn-payload-player-loop.law.test.mjs';
+// Phase 24: KINGS CLUB 25-chip invite auto-payout, email/SMS runner, tombstoned probe filter, email typo guard, and live canary hardening.
+import './world-hub-phase24-kings-club-invites-and-cro-hardening.law.test.mjs';

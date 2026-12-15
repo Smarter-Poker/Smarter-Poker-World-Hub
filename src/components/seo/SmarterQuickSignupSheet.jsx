@@ -11,6 +11,7 @@ import {
   beginOAuthAttribution,
   withAttributionNonce,
 } from '../../lib/acquisition/firstTouch.mjs';
+import { validateSignupEmail } from '../../lib/acquisition/emailValidation.mjs';
 import styles from './SmarterSeoKit.module.css';
 
 const PLATFORM_COUNTS_TTL_MS = 5 * 60 * 1000;
@@ -293,9 +294,12 @@ export default function SmarterQuickSignupSheet() {
   const handleEmailFormSubmit = (e) => {
     e.preventDefault();
     const trimmed = inlineEmail.trim().toLowerCase();
-    if (trimmed && !BASIC_EMAIL_RE.test(trimmed)) {
-      setOauthError('Please Enter A Valid Email Address Or Leave Blank To Continue.');
-      return;
+    if (trimmed) {
+      const emailCheck = validateSignupEmail(trimmed);
+      if (!emailCheck.valid) {
+        setOauthError(emailCheck.error || 'Please Enter A Valid Email Address Or Leave Blank To Continue.');
+        return;
+      }
     }
     try {
       recordUnlockIntent({
