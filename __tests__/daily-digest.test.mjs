@@ -1534,6 +1534,26 @@ test('late start, shortfalls, union books still open a day later and overdue inv
     assert.deepEqual(outOfWindow.attention, [], 'a late start is reported on the one digest that covers that morning');
 });
 
+test('a 4:06 AM post-maintenance-freeze Round 1 payout (6 min after 4:00 AM due) does not false-page rakeback_started_late, while 11+ min does', async () => {
+    const { addRakebackInvoiceAttention, RAKEBACK_LATE_START_MIN } = await import('../src/lib/dailyDigest/assemble.mjs');
+    assert.equal(RAKEBACK_LATE_START_MIN, 10);
+    const postThaw = { attention: [] };
+    addRakebackInvoiceAttention(postThaw, rakebackInvoicesFixture({
+        generated_at: '2026-12-14T13:03:00Z',
+        union: { start_minutes_late: 6, first_payout_ct: '4:06 AM', shortfalls: 0, books_status: 'complete' },
+        invoices: { overdue_count: 0 },
+    }));
+    assert.deepEqual(postThaw.attention, [], '4:06 AM (first payout tick after 4:00-4:05 AM daily maintenance freeze) is on time');
+
+    const genuinelyLate = { attention: [] };
+    addRakebackInvoiceAttention(genuinelyLate, rakebackInvoicesFixture({
+        generated_at: '2026-12-14T13:03:00Z',
+        union: { start_minutes_late: 11, first_payout_ct: '4:11 AM', shortfalls: 0, books_status: 'complete' },
+        invoices: { overdue_count: 0 },
+    }));
+    assert.deepEqual(genuinelyLate.attention.map((a) => a.rule), ['rakeback_started_late']);
+});
+
 test('an unreadable rakeback and invoice report says so in the card and in Needs Your Attention', async () => {
     const { addRakebackInvoiceAttention } = await import('../src/lib/dailyDigest/assemble.mjs');
     const { opsHealthRows } = await import('../src/lib/dailyDigest/render.mjs');
