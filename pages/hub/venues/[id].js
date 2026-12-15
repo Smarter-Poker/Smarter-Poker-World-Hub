@@ -267,18 +267,15 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
   // browser, so server copy never promises them.
   description += buildVenueOfferSentence(venue, scheduleCount);
   if (description.length < 125) {
-    const venueTypeLabel = String(venue.venue_type || '')
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase())
-      .trim();
     const streetAddr = typeof venue.address === 'string' ? venue.address.trim() : '';
-    if (streetAddr && !description.toLowerCase().includes(streetAddr.toLowerCase())) {
+    if (streetAddr && !description.toLowerCase().includes(streetAddr.toLowerCase()) && description.length + streetAddr.length + 13 <= 158) {
       description += ` Located At ${streetAddr}.`;
     }
-    if (description.length < 125) {
-      const stateScope = venue.state ? `In ${String(venue.state).trim().toUpperCase()}` : 'Near You';
-      const typePrefix = venueTypeLabel ? `${venueTypeLabel} Listing: ` : '';
-      description += ` ${typePrefix}Compare Nearby Poker Rooms ${stateScope} And Save Favorite Venues Free.`;
+    if (description.length < 125 && description.length + 34 <= 158) {
+      description += ' Compare Nearby Poker Rooms Free.';
+    }
+    if (description.length < 125 && description.length + 28 <= 158) {
+      description += ' Save Favorite Venues Free.';
     }
   }
 
