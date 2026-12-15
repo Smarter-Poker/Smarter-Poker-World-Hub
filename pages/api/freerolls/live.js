@@ -185,7 +185,7 @@ export async function fetchLiveCommanderFreerolls(
       'id, venue_id, name, description, qualification_type, qualification_threshold, qualification_period, qualification_game_types, qualification_min_stakes, qualification_rules_text, qualification_start, qualification_end, scheduled_date, prize_pool, progressive_pool_accrued, prize_description, max_qualifiers, status, is_public, settings'
     )
     .eq('is_public', true)
-    .in('status', LIVE_FREEROLL_STATUSES);
+    .in('status', ['upcoming', 'qualifying', 'running', 'closed']);
 
   if (venueIdNum !== null) {
     frQuery = frQuery.eq('venue_id', venueIdNum);
@@ -215,32 +215,34 @@ export async function fetchLiveCommanderFreerolls(
   const suppressedVenueIds = new Set();
 
   if (venueIds.length > 0) {
-    const { data: venueRows, error: venueError } = await supabase
-      .from('poker_venues')
-      .select('id, name, city, state, slug, logo_url, address, source, data_quality, is_active, is_suppressed')
-      .in('id', venueIds);
+    for (let start = 0; start < venueIds.length; start += 100) {
+      const { data: venueRows, error: venueError } = await supabase
+        .from('poker_venues')
+        .select('id, name, city, state, slug, logo_url, address, source, data_quality, is_active, is_suppressed')
+        .in('id', venueIds.slice(start, start + 100));
 
-    if (venueError) {
-      throw new Error(`poker_venues query failed: ${venueError.message}`);
-    }
-
-    for (const rawVenue of Array.isArray(venueRows) ? venueRows : []) {
-      const vid = Number(rawVenue?.id);
-      if (!Number.isInteger(vid)) continue;
-      if (rawVenue.is_suppressed === true || rawVenue.is_active === false) {
-        suppressedVenueIds.add(vid);
-        continue;
+      if (venueError) {
+        throw new Error(`poker_venues query failed: ${venueError.message}`);
       }
-      const redacted = redactPublicVenue(rawVenue);
-      venueById.set(vid, {
-        id: redacted.id,
-        name: redacted.name || null,
-        city: redacted.city || null,
-        state: redacted.state || null,
-        slug: redacted.slug || null,
-        logo_url: safeImageUrl(redacted.logo_url) || null,
-        address: redacted.address || null,
-      });
+
+      for (const rawVenue of Array.isArray(venueRows) ? venueRows : []) {
+        const vid = Number(rawVenue?.id);
+        if (!Number.isInteger(vid)) continue;
+        if (rawVenue.is_suppressed === true || rawVenue.is_active === false) {
+          suppressedVenueIds.add(vid);
+          continue;
+        }
+        const redacted = redactPublicVenue(rawVenue);
+        venueById.set(vid, {
+          id: redacted.id,
+          name: redacted.name || null,
+          city: redacted.city || null,
+          state: redacted.state || null,
+          slug: redacted.slug || null,
+          logo_url: safeImageUrl(redacted.logo_url) || null,
+          address: redacted.address || null,
+        });
+      }
     }
   }
 
@@ -290,21 +292,23 @@ export async function fetchLiveCommanderFreerolls(
   const freerollIds = filteredRows.map(({ fr }) => fr.id);
   const qualifiedCounts = new Map();
 
-  const { data: qualRows, error: qualError } = await supabase
-    .from('commander_freeroll_qualifications')
-    .select('freeroll_id')
-    .in('freeroll_id', freerollIds)
-    .eq('is_qualified', true)
-    .eq('is_alternate', false);
+  for (let start = 0; start < freerollIds.length; start += 100) {
+    const { data: qualRows, error: qualError } = await supabase
+      .from('commander_freeroll_qualifications')
+      .select('freeroll_id')
+      .in('freeroll_id', freerollIds.slice(start, start + 100))
+      .eq('is_qualified', true)
+      .eq('is_alternate', false);
 
-  if (qualError) {
-    throw new Error(`commander_freeroll_qualifications query failed: ${qualError.message}`);
-  }
+    if (qualError) {
+      throw new Error(`commander_freeroll_qualifications query failed: ${qualError.message}`);
+    }
 
-  for (const qr of Array.isArray(qualRows) ? qualRows : []) {
-    const fid = qr?.freeroll_id;
-    if (!fid) continue;
-    qualifiedCounts.set(fid, (qualifiedCounts.get(fid) || 0) + 1);
+    for (const qr of Array.isArray(qualRows) ? qualRows : []) {
+      const fid = qr?.freeroll_id;
+      if (!fid) continue;
+      qualifiedCounts.set(fid, (qualifiedCounts.get(fid) || 0) + 1);
+    }
   }
 
   const freerolls = filteredRows.map(({ fr, venue }) => {
