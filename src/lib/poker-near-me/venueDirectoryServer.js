@@ -33,7 +33,7 @@ export const VENUE_DIRECTORY_FIELD_LIST = [
   'has_tournaments', 'hours', 'hours_weekday', 'hours_weekend', 'timezone',
   'data_quality', 'scrape_status', 'scrape_source', 'source', 'last_scraped',
   'last_scraped_at', 'last_verified_at', 'location_integrity_revision',
-  'is_claimed', 'follower_count', 'social_links', 'is_active', 'is_suppressed',
+  'is_claimed', 'follower_count', 'social_links', 'is_active', 'is_suppressed', 'commander_enabled',
 ];
 
 export const VENUE_DIRECTORY_FIELDS = VENUE_DIRECTORY_FIELD_LIST.join(',');

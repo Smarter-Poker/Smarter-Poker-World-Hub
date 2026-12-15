@@ -1668,3 +1668,5 @@ import './pnm-phase22-ecosystem-perf-hardening.law.test.mjs';
 import './pnm-phase23-cdn-payload-player-loop.law.test.mjs';
 // Phase 24: KINGS CLUB 25-chip invite auto-payout, email/SMS runner, tombstoned probe filter, email typo guard, and live canary hardening.
 import './world-hub-phase24-kings-club-invites-and-cro-hardening.law.test.mjs';
+// Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
+import './pnm-phase24-forensic-root-cause.law.test.mjs';

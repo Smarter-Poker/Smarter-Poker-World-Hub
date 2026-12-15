@@ -868,7 +868,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     }
     if (typeof q.minGuaranteed === 'string' && /^\d+$/.test(q.minGuaranteed)) setMinGuaranteed(q.minGuaranteed);
     if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
-    if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
+    if (typeof q.view === 'string' && ['map', 'list', 'calendar'].includes(q.view)) setViewMode(q.view);
+    if (typeof q.q === 'string' && q.q.trim()) {
+      setSearchInput(q.q.trim());
+      setSearchQuery(q.q.trim());
+    }
     setUrlHydrated(true);
   }, [urlHydrated, router?.isReady, router?.query]);
 
@@ -889,7 +893,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (sortBy && sortBy !== 'date') nextQuery.sort = sortBy;
     if (deferredSearchQuery) nextQuery.q = deferredSearchQuery;
     if (dayOfWeek && dayOfWeek !== 'all') nextQuery.day = dayOfWeek;
-    if (viewMode && viewMode !== 'list') nextQuery.view = viewMode;
+    if (viewMode && viewMode !== 'map') nextQuery.view = viewMode;
     if (userLocation?.state) nextQuery.state = userLocation.state;
     const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
     if (changed) {
@@ -1252,7 +1256,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           ))}
         </div>
         <span className="sr-only" role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap' }}>
-          {loading ? 'Loading Poker Events' : `${(dayOfWeek !== 'all' ? dateGroups.totalFiltered : totalCount).toLocaleString()} Poker Events Found`}
+          {loading ? 'Loading Poker Events' : `${(dayOfWeek ? dateGroups.totalFiltered : totalCount).toLocaleString()} Poker Events Found`}
         </span>
         <details className="ec-map-filter-disclosure">
           <summary>Filters And Location{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}</summary>

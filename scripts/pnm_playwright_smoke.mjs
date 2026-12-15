@@ -89,9 +89,12 @@ async function main() {
   await desktopPage.waitForSelector('[data-testid="corridor-export-ics-btn"]', { state: 'attached', timeout: 15000 });
   interactions.push({ name: 'compare_membership_and_corridor_wiring', ok: true });
 
-  // 4. Daily Tournaments My Plan tray + Save Radar + Offline Plan + Copy Plan Link + Export ICS wiring
+  // 4. Daily Tournaments My Plan tray + Save Radar click + Report Outdated modal + Offline Plan wiring
   await desktopPage.goto(`${origin}/hub/daily-tournaments`, { waitUntil: 'load', timeout: 30000 });
-  await desktopPage.waitForSelector('[data-testid="daily-save-radar-btn"]', { state: 'visible', timeout: 20000 });
+  const radarBtn = desktopPage.locator('[data-testid="daily-save-radar-btn"]').first();
+  await radarBtn.waitFor({ state: 'visible', timeout: 20000 });
+  await radarBtn.click();
+  await desktopPage.waitForFunction(() => Boolean(window.localStorage.getItem('sp_pnm_player_radar_v1')), { timeout: 10000 });
   const planToggle = desktopPage.locator('[data-testid="daily-plan-toggle-btn"]').first();
   await planToggle.waitFor({ state: 'visible', timeout: 20000 });
   await planToggle.click();
@@ -99,7 +102,17 @@ async function main() {
   await desktopPage.waitForSelector('[data-testid="daily-plan-copy-link"]', { state: 'attached', timeout: 10000 });
   await desktopPage.waitForSelector('[data-testid="daily-plan-export-ics"]', { state: 'attached', timeout: 10000 });
   await desktopPage.waitForSelector('[data-testid="daily-plan-save-offline-btn"]', { state: 'attached', timeout: 10000 });
+  const reportBtn = desktopPage.locator('[data-testid="daily-report-outdated-btn"]').first();
+  await reportBtn.waitFor({ state: 'visible', timeout: 15000 });
+  await reportBtn.click();
+  await desktopPage.waitForSelector('[data-testid="daily-submit-schedule-modal"]', { state: 'visible', timeout: 10000 });
+  await desktopPage.waitForSelector('[data-testid="daily-report-reason-select"]', { state: 'visible', timeout: 10000 });
   interactions.push({ name: 'daily_plan_tray_and_export_wiring', ok: true });
+
+  // 5. Events Calendar ?view=calendar deep link renders ARIA grid without clobbering to map
+  await desktopPage.goto(`${origin}/hub/events-calendar?view=calendar`, { waitUntil: 'load', timeout: 30000 });
+  await desktopPage.waitForSelector('[role="grid"]', { state: 'visible', timeout: 15000 });
+  interactions.push({ name: 'events_calendar_view_deep_link', ok: true });
 
   await desktopPage.close();
 

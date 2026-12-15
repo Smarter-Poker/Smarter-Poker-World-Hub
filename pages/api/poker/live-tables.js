@@ -232,7 +232,7 @@ export default async function handler(req, res) {
           gameParam || '',
           venueIdParam || '',
           parsedLimit ?? '',
-          parsedBbox ? parsedBbox.join(',') : '',
+          parsedBbox ? `${parsedBbox.west},${parsedBbox.south},${parsedBbox.east},${parsedBbox.north}` : '',
           compactMode ? 1 : 0,
           countsOnlyMode ? 1 : 0,
         ])
@@ -248,6 +248,9 @@ export default async function handler(req, res) {
           if (inmEarly && inmEarly === cached.etag && typeof res.end === 'function') {
             return res.status(304).end();
           }
+        }
+        if (req.method === 'HEAD' && typeof res.end === 'function') {
+          return res.status(200).end();
         }
         return res.status(200).json(cached.payload);
       }
@@ -697,12 +700,14 @@ export default async function handler(req, res) {
 
     // Bridge live Club Commander cash floors AND public upcoming/live Commander home games
     let commanderBridge = { commanderVenues: [], homeGameVenues: [] };
+    let commanderDegraded = false;
     try {
       commanderBridge = await fetchCommanderLiveBridge(supabase, {
         nowMs: responseNow,
         venueId: venueIdParam && /^\d+$/.test(String(venueIdParam).trim()) ? String(venueIdParam).trim() : null,
       });
     } catch (cmdErr) {
+      commanderDegraded = true;
       console.warn('[live-tables] Commander live bridge skipped (non-fatal):', cmdErr?.message || cmdErr);
     }
 
@@ -1078,7 +1083,7 @@ export default async function handler(req, res) {
       }
       const liveEtag = `W/"lt-${(mh1 >>> 0).toString(36)}${(mh2 >>> 0).toString(36)}-${stableSig.length}"`;
       res.setHeader('ETag', liveEtag);
-      if (ltCacheKey && !payloadMetadata.degraded) {
+      if (ltCacheKey && !payloadMetadata.degraded && !commanderDegraded && !truncated) {
         if (!ltRouteCache.has(ltCacheKey) && ltRouteCache.size >= 60) {
           const oldest = ltRouteCache.keys().next().value;
           if (oldest !== undefined) ltRouteCache.delete(oldest);

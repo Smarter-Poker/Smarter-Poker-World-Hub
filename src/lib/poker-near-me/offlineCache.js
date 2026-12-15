@@ -230,15 +230,41 @@ export async function etagFetchJson(url, options = {}, fetchImpl = globalThis.fe
     throw new Error('fetch implementation unavailable');
   }
   const key = String(url || '');
-  const cached = etagMemoryCache.get(key);
-  const headers = { ...(options.headers || {}) };
-  if (cached?.etag && !headers['If-None-Match'] && !headers['if-none-match']) {
+  const method = String(options.method || 'GET').toUpperCase();
+  const useCache = method === 'GET';
+  const cached = useCache ? etagMemoryCache.get(key) : undefined;
+
+  let headers;
+  let callerSuppliedInm = false;
+  if (typeof Headers === 'function' && options.headers instanceof Headers) {
+    headers = {};
+    options.headers.forEach((v, k) => { headers[k] = v; });
+    callerSuppliedInm = options.headers.has('If-None-Match');
+  } else {
+    headers = { ...(options.headers || {}) };
+    callerSuppliedInm = Object.keys(headers).some((k) => k.toLowerCase() === 'if-none-match');
+  }
+
+  const sentCachedEtag = Boolean(useCache && cached?.etag && !callerSuppliedInm);
+  if (sentCachedEtag) {
     headers['If-None-Match'] = cached.etag;
   }
-  const res = await fetchImpl(key, { ...options, headers });
-  if (res.status === 304 && cached) {
-    return cached.data;
+
+  let res = await fetchImpl(key, { ...options, headers });
+  if (res.status === 304) {
+    if (sentCachedEtag && cached) {
+      etagMemoryCache.delete(key);
+      etagMemoryCache.set(key, cached);
+      return cached.data;
+    }
+    if (useCache && !callerSuppliedInm) {
+      const retryHeaders = { ...headers };
+      delete retryHeaders['If-None-Match'];
+      delete retryHeaders['if-none-match'];
+      res = await fetchImpl(key, { ...options, headers: retryHeaders, cache: 'no-store' });
+    }
   }
+
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = new Error(data?.error || `Request failed with HTTP ${res.status}`);
@@ -246,13 +272,19 @@ export async function etagFetchJson(url, options = {}, fetchImpl = globalThis.fe
     err.payload = data;
     throw err;
   }
-  const nextEtag = typeof res.headers?.get === 'function' ? res.headers.get('etag') : null;
-  if (nextEtag && data != null) {
-    if (!etagMemoryCache.has(key) && etagMemoryCache.size >= MAX_ETAG_ENTRIES) {
-      const oldestKey = etagMemoryCache.keys().next().value;
-      if (oldestKey !== undefined) etagMemoryCache.delete(oldestKey);
+  if (useCache) {
+    const nextEtag = typeof res.headers?.get === 'function' ? res.headers.get('etag') : null;
+    if (nextEtag && data != null) {
+      if (etagMemoryCache.has(key)) {
+        etagMemoryCache.delete(key);
+      } else if (etagMemoryCache.size >= MAX_ETAG_ENTRIES) {
+        const oldestKey = etagMemoryCache.keys().next().value;
+        if (oldestKey !== undefined) etagMemoryCache.delete(oldestKey);
+      }
+      etagMemoryCache.set(key, { etag: nextEtag, data });
+    } else {
+      etagMemoryCache.delete(key);
     }
-    etagMemoryCache.set(key, { etag: nextEtag, data });
   }
   return data;
 }

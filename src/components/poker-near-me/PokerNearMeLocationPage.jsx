@@ -187,7 +187,7 @@ function VenueCard({ venue }) {
             display: 'flex',
             flexWrap: 'wrap',
             gap: '8px',
-            padding: '8px 14px 12px',
+            padding: '8px 16px 12px',
             borderTop: '1px solid rgba(56, 189, 248, 0.2)',
           }}
         >
@@ -212,6 +212,7 @@ function VenueCard({ venue }) {
           </Link>
           <Link
             href={`/hub/commander/check-in/${encodeURIComponent(String(venue.id))}`}
+            data-testid="location-commander-checkin-link"
             style={{
               minHeight: '44px',
               padding: '0 12px',

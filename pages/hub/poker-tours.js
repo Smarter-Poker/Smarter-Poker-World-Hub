@@ -125,7 +125,10 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     
     const fetcher = async (url) => {
         const d = await etagFetchJson(url);
-        return d?.data || d;
+        if (d?.success === false) throw new Error(d?.error || 'Tours directory returned an error');
+        const arr = Array.isArray(d) ? d : d?.data;
+        if (!Array.isArray(arr)) throw new Error('Tours directory returned an invalid payload');
+        return arr;
     };
     const { data: liveTours, error: swrError, mutate: refreshTours } = useSWR('/api/poker/tours?include_series=true&limit=100&traveling_only=true', fetcher, {
         fallbackData: initialTours,
