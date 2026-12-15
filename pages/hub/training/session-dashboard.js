@@ -24,7 +24,12 @@ import TrainingSignInPrompt from '../../../src/components/training/TrainingSignI
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import sc from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
-import { buildCoachShareReportCsv, evaluateDailyStudyGoal } from '../../../src/lib/training/wave16Core.mjs';
+import {
+  buildAnkiStudyDeckTsv,
+  buildCoachShareReportCsv,
+  evaluateDailyStudyGoal,
+  matchClubArenaHandToTrainingGame,
+} from '../../../src/lib/training/wave16Core.mjs';
 // TRAIN-WIRE-EMPTY-1a — adoption: shared empty-state primitive
 
 
@@ -509,6 +514,12 @@ export default function SessionDashboard() {
   const [adminReportsState, setAdminReportsState] = useState(null);
   const [adminConfusionState, setAdminConfusionState] = useState(null);
   const [weeklyDigestState, setWeeklyDigestState] = useState(null);
+  const [adminHealthCheck, setAdminHealthCheck] = useState(null);
+  const [adminHealthBusy, setAdminHealthBusy] = useState(false);
+  const [handMatchFormat, setHandMatchFormat] = useState('cash');
+  const [handMatchStreet, setHandMatchStreet] = useState('flop');
+  const [handMatchPotType, setHandMatchPotType] = useState('srp');
+  const [handMatchStackBb, setHandMatchStackBb] = useState(100);
   const [studyGoalTier, setStudyGoalTier] = useState('standard');
   const [adminTriageBusyId, setAdminTriageBusyId] = useState(null);
   const [adminExportBusy, setAdminExportBusy] = useState(false);
@@ -644,6 +655,51 @@ export default function SessionDashboard() {
       .catch(() => { /* non-blocking weekly digest */ });
     return () => { active = false; };
   }, [opsAuthLoading, opsOwnerId]);
+
+  const handleAdminHealthCheck = useCallback(async () => {
+    setAdminHealthBusy(true);
+    try {
+      const res = await authedFetch('/api/training/admin-inventory?view=health');
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        setAdminHealthCheck(data);
+      }
+    } finally {
+      setAdminHealthBusy(false);
+    }
+  }, []);
+
+  const handleExportAnkiTsv = useCallback(() => {
+    if (!weeklyDigest || typeof document === 'undefined') return;
+    const spots = (Array.isArray(weeklyDigest.topLeaks) ? weeklyDigest.topLeaks : []).map((leak) => ({
+      gameId: leak.gameId,
+      position: leak.position,
+      street: leak.street,
+      evLossBb: leak.avgEvLossBb,
+      correctConcept: `${leak.gameId} (${leak.position} ${leak.street})`,
+      explanation: `Recurring leak from 7-day study window (${countLabel(leak.missCount, 'Miss', 'Misses')}).`,
+    }));
+    const tsv = buildAnkiStudyDeckTsv(spots);
+    const blob = new Blob([tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'smarter-poker-training-anki-deck.tsv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, [weeklyDigest]);
+
+  const handMatchResult = useMemo(
+    () => matchClubArenaHandToTrainingGame({
+      gameType: handMatchFormat,
+      street: handMatchStreet,
+      potType: handMatchPotType,
+      effectiveStackBb: handMatchStackBb,
+    }),
+    [handMatchFormat, handMatchStreet, handMatchPotType, handMatchStackBb],
+  );
 
   const handleExportCoachCsv = useCallback(() => {
     if (!weeklyDigest) return;
@@ -950,6 +1006,40 @@ export default function SessionDashboard() {
                   <StatTile label="Avg Accuracy" value={stats.avgAccuracy === null ? '-' : `${stats.avgAccuracy}%`} tone={stats.avgAccuracy !== null && stats.avgAccuracy >= 70 ? 'up' : 'ice'} />
                   <StatTile label="Measured EV Loss" value={stats.totalEV === null ? '-' : stats.totalEV.toFixed(3)} tone={stats.totalEV === null ? undefined : 'down'} subtitle={stats.totalEV === null ? 'No Solver-Measured Decisions' : `${stats.measuredEVDecisions} Measured Decisions`} />
                   <StatTile label="Pass Rate" value={stats.accuracySessions > 0 ? `${Math.round((stats.wins / stats.accuracySessions) * 100)}%` : '-'} tone="ice" subtitle={`${stats.wins}/${stats.accuracySessions} Scored Sessions`} />
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
+                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
+                      Match A Completed Club Arena Hand To A Reviewed Drill
+                    </h3>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+                      <select aria-label="Hand Format" value={handMatchFormat} onChange={(e) => setHandMatchFormat(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="cash">Cash Game</option>
+                        <option value="mtt">MTT Tournament</option>
+                        <option value="spins">Spins / 3-Max</option>
+                      </select>
+                      <select aria-label="Hand Street" value={handMatchStreet} onChange={(e) => setHandMatchStreet(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="preflop">Preflop</option>
+                        <option value="flop">Flop</option>
+                        <option value="turn">Turn</option>
+                        <option value="river">River</option>
+                      </select>
+                      <select aria-label="Pot Type" value={handMatchPotType} onChange={(e) => setHandMatchPotType(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="srp">Single-Raised Pot</option>
+                        <option value="3bp">3-Bet Pot</option>
+                        <option value="4bp">4-Bet Pot</option>
+                      </select>
+                      <select aria-label="Effective Stack" value={handMatchStackBb} onChange={(e) => setHandMatchStackBb(Number(e.target.value))} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value={20}>20 BB Short</option>
+                        <option value={40}>40 BB Mid</option>
+                        <option value={100}>100 BB Deep</option>
+                      </select>
+                      <Link href={handMatchResult.arenaHref} className="sd-button sd-primary">
+                        Launch {handMatchResult.gameTitle}
+                      </Link>
+                    </div>
+                    <p className={sc.copy} style={{ margin: 0, fontSize: 12 }}>
+                      {handMatchResult.caveat}
+                    </p>
+                  </div>
                 </section>
               )}
 
@@ -1048,6 +1138,14 @@ export default function SessionDashboard() {
                       >
                         Export Coach CSV
                       </button>
+                      <button
+                        type="button"
+                        className="sd-button"
+                        data-training-export-anki="true"
+                        onClick={handleExportAnkiTsv}
+                      >
+                        Export Anki TSV
+                      </button>
                     </div>
                   </div>
                   <div className={sc.metrics} style={{ marginBottom: 10 }}>
@@ -1086,6 +1184,40 @@ export default function SessionDashboard() {
                       ))}
                     </ul>
                   )}
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
+                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
+                      Match A Completed Club Arena Hand To A Reviewed Drill
+                    </h3>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+                      <select aria-label="Hand Format" value={handMatchFormat} onChange={(e) => setHandMatchFormat(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="cash">Cash Game</option>
+                        <option value="mtt">MTT Tournament</option>
+                        <option value="spins">Spins / 3-Max</option>
+                      </select>
+                      <select aria-label="Hand Street" value={handMatchStreet} onChange={(e) => setHandMatchStreet(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="preflop">Preflop</option>
+                        <option value="flop">Flop</option>
+                        <option value="turn">Turn</option>
+                        <option value="river">River</option>
+                      </select>
+                      <select aria-label="Pot Type" value={handMatchPotType} onChange={(e) => setHandMatchPotType(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="srp">Single-Raised Pot</option>
+                        <option value="3bp">3-Bet Pot</option>
+                        <option value="4bp">4-Bet Pot</option>
+                      </select>
+                      <select aria-label="Effective Stack" value={handMatchStackBb} onChange={(e) => setHandMatchStackBb(Number(e.target.value))} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value={20}>20 BB Short</option>
+                        <option value={40}>40 BB Mid</option>
+                        <option value={100}>100 BB Deep</option>
+                      </select>
+                      <Link href={handMatchResult.arenaHref} className="sd-button sd-primary">
+                        Launch {handMatchResult.gameTitle}
+                      </Link>
+                    </div>
+                    <p className={sc.copy} style={{ margin: 0, fontSize: 12 }}>
+                      {handMatchResult.caveat}
+                    </p>
+                  </div>
                 </section>
               )}
 
@@ -1199,6 +1331,9 @@ export default function SessionDashboard() {
                       <button type="button" className="sd-button" onClick={fetchAdminCoverage}>
                         Refresh Inventory
                       </button>
+                      <button type="button" className="sd-button" data-admin-health-check="true" disabled={adminHealthBusy} onClick={handleAdminHealthCheck}>
+                        {adminHealthBusy ? 'Checking...' : 'Run Integrity Check'}
+                      </button>
                       <button type="button" className="sd-button" disabled={adminExportBusy} onClick={() => handleAdminExport('csv')}>
                         Export CSV
                       </button>
@@ -1207,6 +1342,22 @@ export default function SessionDashboard() {
                       </button>
                     </div>
                   </div>
+                  {adminHealthCheck && (
+                    <div
+                      data-admin-health-result="true"
+                      style={{
+                        marginTop: 10,
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: adminHealthCheck.healthy ? '1px solid rgba(75, 232, 154, 0.45)' : '1px solid rgba(255, 102, 116, 0.45)',
+                        background: adminHealthCheck.healthy ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                        fontSize: 13,
+                      }}
+                    >
+                      <strong>{adminHealthCheck.healthy ? 'Catalog Integrity Verified' : 'Integrity Attention Needed'}:</strong>{' '}
+                      {`${adminHealthCheck.playableGames}/${adminHealthCheck.totalGames} Playable Games | ${adminHealthCheck.totalApproved} Approved | ${adminHealthCheck.projectionMismatchCount} Projection Mismatches | ${adminHealthCheck.duplicateActiveApprovals} Duplicate Approvals | ${adminHealthCheck.cacheBelowFloorCount ?? 'N/A'} Cache Below Floor`}
+                    </div>
+                  )}
                   {adminCoverageLoading && !adminCoverage ? (
                     <p className={sc.copy} style={{ marginTop: 8 }}>Loading Reviewed Question Inventory...</p>
                   ) : adminCoverage?.totals ? (
@@ -1349,6 +1500,40 @@ export default function SessionDashboard() {
                       )}
                     </div>
                   ) : null}
+                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
+                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
+                      Match A Completed Club Arena Hand To A Reviewed Drill
+                    </h3>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+                      <select aria-label="Hand Format" value={handMatchFormat} onChange={(e) => setHandMatchFormat(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="cash">Cash Game</option>
+                        <option value="mtt">MTT Tournament</option>
+                        <option value="spins">Spins / 3-Max</option>
+                      </select>
+                      <select aria-label="Hand Street" value={handMatchStreet} onChange={(e) => setHandMatchStreet(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="preflop">Preflop</option>
+                        <option value="flop">Flop</option>
+                        <option value="turn">Turn</option>
+                        <option value="river">River</option>
+                      </select>
+                      <select aria-label="Pot Type" value={handMatchPotType} onChange={(e) => setHandMatchPotType(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value="srp">Single-Raised Pot</option>
+                        <option value="3bp">3-Bet Pot</option>
+                        <option value="4bp">4-Bet Pot</option>
+                      </select>
+                      <select aria-label="Effective Stack" value={handMatchStackBb} onChange={(e) => setHandMatchStackBb(Number(e.target.value))} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
+                        <option value={20}>20 BB Short</option>
+                        <option value={40}>40 BB Mid</option>
+                        <option value={100}>100 BB Deep</option>
+                      </select>
+                      <Link href={handMatchResult.arenaHref} className="sd-button sd-primary">
+                        Launch {handMatchResult.gameTitle}
+                      </Link>
+                    </div>
+                    <p className={sc.copy} style={{ margin: 0, fontSize: 12 }}>
+                      {handMatchResult.caveat}
+                    </p>
+                  </div>
                 </section>
               )}
             </>

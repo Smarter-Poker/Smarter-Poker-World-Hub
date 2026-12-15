@@ -18,8 +18,12 @@ import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { flopFrequencyFeedback } from '../../../lib/training/reviewedHandPresentation.mjs';
 import {
     EXPLOIT_ARCHETYPES,
+    STAKES_PRESETS,
     buildExploitArchetypeDelta,
+    computePotOddsScratchpad,
+    evaluateSessionFatigueAlert,
     extractPokerGlossaryTerms,
+    formatEvLossInStakes,
     normalizeUserPreferences,
 } from '../../../lib/training/wave16Core.mjs';
 import { cacheQuestionsOffline } from '../../../lib/training/offlineQuestionCache';
@@ -1419,6 +1423,9 @@ function TrainingResultPopupModal({
     textScale = 'normal',
     exploitArchetype = null,
     ploTaxonomy = null,
+    severityTier = null,
+    confidenceCalibration = null,
+    stakesBigBlindDollars = 0,
 }) {
     const accentColor = verdictCorrect ? '#4be89a' : '#ff6674';
     const accentBorder = verdictCorrect ? 'rgba(75, 232, 154, 0.48)' : 'rgba(255, 102, 116, 0.52)';
@@ -1923,6 +1930,62 @@ function TrainingResultPopupModal({
                                 {heroCards?.length > 0 && <QuestionCards cards={heroCards} compact />}
                                 <span>Question {questionNumber} Of {totalQuestions}</span>
                             </div>
+                            {(severityTier?.label || confidenceCalibration?.calibrationLabel || (hasMeasuredEV && stakesBigBlindDollars > 0)) && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                                    {severityTier?.label && (
+                                        <span
+                                            data-training-severity-tier={severityTier.tier || 'unknown'}
+                                            style={{
+                                                padding: '2px 8px',
+                                                borderRadius: 6,
+                                                fontSize: 11,
+                                                fontWeight: 800,
+                                                border: severityTier.isPenalized === false
+                                                    ? '1px solid rgba(75, 232, 154, 0.5)'
+                                                    : '1px solid rgba(134, 218, 255, 0.45)',
+                                                background: severityTier.isPenalized === false
+                                                    ? 'rgba(16, 185, 129, 0.18)'
+                                                    : 'rgba(15, 23, 42, 0.72)',
+                                                color: severityTier.isPenalized === false ? '#6ee7b7' : '#86daff',
+                                            }}
+                                        >
+                                            {severityTier.label}
+                                        </span>
+                                    )}
+                                    {hasMeasuredEV && stakesBigBlindDollars > 0 && (
+                                        <span
+                                            data-training-stakes-ev="true"
+                                            style={{
+                                                padding: '2px 8px',
+                                                borderRadius: 6,
+                                                fontSize: 11,
+                                                fontWeight: 700,
+                                                border: '1px solid rgba(134, 218, 255, 0.4)',
+                                                background: 'rgba(15, 23, 42, 0.72)',
+                                                color: '#dbeaf7',
+                                            }}
+                                        >
+                                            {formatEvLossInStakes(evLoss, stakesBigBlindDollars).displayLabel}
+                                        </span>
+                                    )}
+                                    {confidenceCalibration?.calibrationLabel && (
+                                        <span
+                                            data-training-confidence-calibration="true"
+                                            style={{
+                                                padding: '2px 8px',
+                                                borderRadius: 6,
+                                                fontSize: 11,
+                                                fontWeight: 700,
+                                                border: '1px solid rgba(134, 218, 255, 0.35)',
+                                                background: 'rgba(15, 23, 42, 0.72)',
+                                                color: '#cbd5e1',
+                                            }}
+                                        >
+                                            {`${confidenceCalibration.calibrationLabel} (Brier ${Number(confidenceCalibration.brierScore ?? 0).toFixed(2)})`}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
                     <button
@@ -3345,6 +3408,62 @@ function UniversalDynamicTable({
     const [reducedMotion, setReducedMotion] = React.useState(false);
     const [handedness, setHandedness] = React.useState('right');
     const [untimedMode, setUntimedMode] = React.useState(false);
+    const [stakesPresetIdx, setStakesPresetIdx] = React.useState(0);
+    const [selectedConfidencePct, setSelectedConfidencePct] = React.useState(null);
+    const [showPotOddsScratchpad, setShowPotOddsScratchpad] = React.useState(false);
+    const [scratchpadPot, setScratchpadPot] = React.useState('10');
+    const [scratchpadBet, setScratchpadBet] = React.useState('5');
+    const [recentSessionDecisions, setRecentSessionDecisions] = React.useState([]);
+    const [fatigueDismissedAtCount, setFatigueDismissedAtCount] = React.useState(0);
+    const lastRecordedDecisionMsRef = React.useRef(null);
+
+    const activeStakesPreset = STAKES_PRESETS[stakesPresetIdx % STAKES_PRESETS.length] || STAKES_PRESETS[0];
+    const isRatedOrExamMode = Boolean(
+        trainerConfig?.isRated
+        || String(trainerConfig?.mode || '').toLowerCase() === 'exam'
+        || String(trainerConfig?.mode || '').toLowerCase() === 'rated'
+    );
+    const scratchpadResult = React.useMemo(
+        () => computePotOddsScratchpad({ potSize: Number(scratchpadPot), betSize: Number(scratchpadBet) }),
+        [scratchpadPot, scratchpadBet],
+    );
+    const fatigueAlert = React.useMemo(
+        () => evaluateSessionFatigueAlert(recentSessionDecisions),
+        [recentSessionDecisions],
+    );
+
+    React.useEffect(() => {
+        setSelectedConfidencePct(null);
+    }, [questionNumber, question?.id]);
+
+    React.useEffect(() => {
+        if (!showFeedback || !moveClassification) return;
+        const isCorrectMove = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
+        const dMs = lastRecordedDecisionMsRef.current;
+        setRecentSessionDecisions((prev) => [
+            ...prev.slice(-19),
+            { isCorrect: isCorrectMove, decisionMs: dMs },
+        ]);
+    }, [showFeedback, moveClassification, feedbackResult, questionNumber]);
+
+    const handleToggleReducedMotion = useCallback(() => {
+        prefsUserTouchedRef.current = true;
+        setReducedMotion((prev) => !prev);
+    }, []);
+
+    const handleToggleHandedness = useCallback(() => {
+        prefsUserTouchedRef.current = true;
+        setHandedness((prev) => (prev === 'left' ? 'right' : 'left'));
+    }, []);
+
+    const handleToggleUntimedMode = useCallback(() => {
+        prefsUserTouchedRef.current = true;
+        setUntimedMode((prev) => !prev);
+    }, []);
+
+    const handleCycleStakesPreset = useCallback(() => {
+        setStakesPresetIdx((prev) => (prev + 1) % STAKES_PRESETS.length);
+    }, []);
 
     const handleToggleColorblind = useCallback(() => {
         prefsUserTouchedRef.current = true;
@@ -6125,9 +6244,14 @@ function UniversalDynamicTable({
         const rngMeta = rngAvailable && rngMode && Number.isInteger(rngRoll)
             ? { rngRoll, rngMode: rngHighLow }
             : null;
-        if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs: Math.round(elapsed * 1000), ...(rngMeta || {}), ...(extraMeta || {}) });
+        const decisionMs = Math.round(elapsed * 1000);
+        lastRecordedDecisionMsRef.current = decisionMs;
+        const confidenceMeta = Number.isFinite(Number(selectedConfidencePct))
+            ? { confidencePct: Number(selectedConfidencePct) }
+            : null;
+        if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs, ...(rngMeta || {}), ...(confidenceMeta || {}), ...(extraMeta || {}) });
         try { busEmit('ARENA_HAND_ANSWERED', { answerId: resolvedId, timeSeconds: elapsed, questionNumber, gradingPending: true }); } catch (e) { console.warn('[App] Handled exception:', e); }
-    }, [showFeedback, selectedAnswer, computedFrequencies, onAnswer, questionNumber, correctAnswer, rngMode, rngHighLow, rngRoll, rngAvailable, displayOptions, options, foldProtectionEnabled, foldProtectionCheck?.shouldIntercept, foldProtectionPendingOptionId, currentStreet, heroStack, pot]);
+    }, [showFeedback, selectedAnswer, computedFrequencies, onAnswer, questionNumber, correctAnswer, rngMode, rngHighLow, rngRoll, rngAvailable, displayOptions, options, foldProtectionEnabled, foldProtectionCheck?.shouldIntercept, foldProtectionPendingOptionId, currentStreet, heroStack, pot, selectedConfidencePct]);
 
     // Restore previous focus when Mistake Review overlay closes
     const mistakeReviewPrevFocusRef = React.useRef(null);
@@ -7567,6 +7691,97 @@ function UniversalDynamicTable({
                                     onOpenHotkeyModal={() => setShowHotkeyModal(true)}
                                     outboxPendingCount={outboxPendingCount}
                                 />
+                                <button
+                                    type="button"
+                                    data-arena-a11y-reduced-motion="true"
+                                    aria-pressed={reducedMotion}
+                                    onClick={handleToggleReducedMotion}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: reducedMotion ? '1px solid rgba(75, 232, 154, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: reducedMotion ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: reducedMotion ? '#6ee7b7' : '#cbd5e1',
+                                    }}
+                                >
+                                    {reducedMotion ? 'Motion: Reduced' : 'Motion: Standard'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-arena-a11y-handedness="true"
+                                    aria-pressed={handedness === 'left'}
+                                    onClick={handleToggleHandedness}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: handedness === 'left' ? '1px solid rgba(134, 218, 255, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: handedness === 'left' ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: handedness === 'left' ? '#86daff' : '#cbd5e1',
+                                    }}
+                                >
+                                    {handedness === 'left' ? 'Hand: Left' : 'Hand: Right'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-arena-a11y-untimed="true"
+                                    aria-pressed={untimedMode}
+                                    onClick={handleToggleUntimedMode}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: untimedMode ? '1px solid rgba(75, 232, 154, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: untimedMode ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: untimedMode ? '#6ee7b7' : '#cbd5e1',
+                                    }}
+                                >
+                                    {untimedMode ? 'Clock: Untimed' : 'Clock: Timed'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-arena-stakes-ev-toggle="true"
+                                    onClick={handleCycleStakesPreset}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: activeStakesPreset.bigBlindDollars > 0 ? '1px solid rgba(134, 218, 255, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: activeStakesPreset.bigBlindDollars > 0 ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.05)',
+                                        color: activeStakesPreset.bigBlindDollars > 0 ? '#86daff' : '#cbd5e1',
+                                    }}
+                                >
+                                    {`Stakes: ${activeStakesPreset.label}`}
+                                </button>
+                                {!isRatedOrExamMode && (
+                                    <button
+                                        type="button"
+                                        data-arena-pot-odds-scratchpad-toggle="true"
+                                        aria-pressed={showPotOddsScratchpad}
+                                        onClick={() => setShowPotOddsScratchpad((prev) => !prev)}
+                                        style={{
+                                            padding: '2px 7px',
+                                            borderRadius: 4,
+                                            fontSize: 11,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            border: showPotOddsScratchpad ? '1px solid rgba(134, 218, 255, 0.65)' : '1px solid rgba(255,255,255,0.16)',
+                                            background: showPotOddsScratchpad ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                                            color: showPotOddsScratchpad ? '#86daff' : '#cbd5e1',
+                                        }}
+                                    >
+                                        Pot Odds
+                                    </button>
+                                )}
 
                                 {activeNormalizedVariant === 'plo8' && (
                                     <div
@@ -9962,7 +10177,7 @@ function UniversalDynamicTable({
                                 // One decision = one clock. See decisionKey.
                                 resetKey={decisionKey}
                                 showFeedback={showFeedback}
-                                active={Boolean(trainerConfig?.timerEnabled) && !externalModalOpen}
+                                active={Boolean(trainerConfig?.timerEnabled) && !untimedMode && !externalModalOpen}
                                 variant="plate"
                                 compact={isMobile}
                                 onUrgentWarning={(secLeft) => {
@@ -10227,6 +10442,160 @@ function UniversalDynamicTable({
                     top-left corner of the viewport is gone: it sat on top of the
                     felt, and the template gives the exit a proper home as the
                     "Back to Training" pill in the top bar. Same onExit. */}
+                {/* Wave O: Fatigue/Tilt Pacing Banner, Learning Pot-Odds Scratchpad & Optional Confidence Picker */}
+                {fatigueAlert.shouldAlert && fatigueDismissedAtCount < recentSessionDecisions.length && !showFeedback && (
+                    <div
+                        role="status"
+                        data-arena-fatigue-banner="true"
+                        style={{
+                            width: '100%',
+                            marginBottom: 8,
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                            border: '1px solid rgba(134, 218, 255, 0.45)',
+                            background: 'rgba(8, 25, 43, 0.92)',
+                            color: '#dbeaf7',
+                            fontSize: 12,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        <span>
+                            <strong>{fatigueAlert.headline}:</strong> {fatigueAlert.suggestion}
+                        </span>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                            {!untimedMode && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        handleToggleUntimedMode();
+                                        setFatigueDismissedAtCount(recentSessionDecisions.length);
+                                    }}
+                                    style={{
+                                        padding: '4px 10px',
+                                        borderRadius: 6,
+                                        border: '1px solid rgba(75, 232, 154, 0.55)',
+                                        background: 'rgba(16, 185, 129, 0.2)',
+                                        color: '#6ee7b7',
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Switch To Untimed
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setFatigueDismissedAtCount(recentSessionDecisions.length)}
+                                style={{
+                                    padding: '4px 9px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(255,255,255,0.2)',
+                                    background: 'rgba(255,255,255,0.06)',
+                                    color: '#cbd5e1',
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Dismiss
+                            </button>
+                        </div>
+                    </div>
+                )}
+                {showPotOddsScratchpad && !isRatedOrExamMode && (
+                    <div
+                        data-arena-pot-odds-scratchpad="true"
+                        style={{
+                            width: '100%',
+                            marginBottom: 8,
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                            border: '1px solid rgba(134, 218, 255, 0.4)',
+                            background: 'rgba(6, 20, 35, 0.94)',
+                            color: '#dbeaf7',
+                            fontSize: 12,
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 8,
+                        }}
+                    >
+                        <strong style={{ color: '#86daff' }}>Learning Scratchpad</strong>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <span>Pot</span>
+                            <input
+                                type="number"
+                                min="0.5"
+                                step="0.5"
+                                value={scratchpadPot}
+                                onChange={(e) => setScratchpadPot(e.target.value)}
+                                style={{ width: 62, padding: '2px 6px', borderRadius: 5, border: '1px solid rgba(134,218,255,0.35)', background: '#071525', color: '#f8fafc', fontSize: 12 }}
+                            />
+                        </label>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <span>Bet</span>
+                            <input
+                                type="number"
+                                min="0.5"
+                                step="0.5"
+                                value={scratchpadBet}
+                                onChange={(e) => setScratchpadBet(e.target.value)}
+                                style={{ width: 62, padding: '2px 6px', borderRadius: 5, border: '1px solid rgba(134,218,255,0.35)', background: '#071525', color: '#f8fafc', fontSize: 12 }}
+                            />
+                        </label>
+                        <span style={{ color: '#6ee7b7', fontWeight: 700 }}>
+                            {scratchpadResult.ok ? scratchpadResult.formulaSummary : scratchpadResult.error}
+                        </span>
+                    </div>
+                )}
+                {!showFeedback && !selectedAnswer && (
+                    <div
+                        data-arena-confidence-picker="true"
+                        style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: handedness === 'left' ? 'flex-start' : 'flex-end',
+                            gap: 6,
+                            marginBottom: 6,
+                        }}
+                    >
+                        <span style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}>Confidence (Optional):</span>
+                        {[
+                            { label: 'Low', pct: 25 },
+                            { label: 'Medium', pct: 65 },
+                            { label: 'High', pct: 90 },
+                        ].map((tier) => {
+                            const active = selectedConfidencePct === tier.pct;
+                            return (
+                                <button
+                                    key={tier.pct}
+                                    type="button"
+                                    aria-pressed={active}
+                                    data-arena-confidence-option={String(tier.pct)}
+                                    onClick={() => setSelectedConfidencePct((prev) => (prev === tier.pct ? null : tier.pct))}
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: 6,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: active ? '1px solid rgba(134, 218, 255, 0.7)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: active ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)',
+                                        color: active ? '#86daff' : '#cbd5e1',
+                                    }}
+                                >
+                                    {tier.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
                 {/* GTO WIZARD-STYLE: Render grouped/standard actions (up to 9) */}
                 {displayOptions.slice(0, 9).map((option, index) => {
                     const optionId = option.id || String.fromCharCode(97 + index);
@@ -10691,6 +11060,9 @@ function UniversalDynamicTable({
                         textScale={textScale}
                         exploitArchetype={activeExploitArchetype}
                         ploTaxonomy={ploHandTaxonomy}
+                        severityTier={fq?.serverEvidence?.severityTier || null}
+                        confidenceCalibration={fq?.serverEvidence?.confidenceCalibration || null}
+                        stakesBigBlindDollars={activeStakesPreset.bigBlindDollars}
                         onHighlightHandClass={(handCls) => {
                             setHighlightedMatrixHandClass(handCls);
                             setShowWave9MatrixOverlay(true);

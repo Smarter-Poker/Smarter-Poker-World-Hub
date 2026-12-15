@@ -1181,3 +1181,245 @@ export function buildCoachShareReportCsv(weeklyDigest) {
 
   return `${lines.join('\n')}\n`;
 }
+
+// -----------------------------------------------------------------------------
+// 11. Wave O: Session Fatigue/Tilt Pacing, Stakes EV, Pot-Odds Scratchpad,
+//     Anki TSV Export, and Club Arena Hand-to-Drill Matcher
+// -----------------------------------------------------------------------------
+
+export function evaluateSessionFatigueAlert(recentDecisions = []) {
+  const safe = (Array.isArray(recentDecisions) ? recentDecisions : [])
+    .filter((d) => d && typeof d === 'object' && typeof d.isCorrect === 'boolean')
+    .map((d) => ({
+      isCorrect: d.isCorrect,
+      decisionMs: Number.isFinite(Number(d.decisionMs)) && Number(d.decisionMs) > 0
+        ? Math.min(120000, Math.max(100, Math.round(Number(d.decisionMs))))
+        : null,
+    }));
+
+  if (safe.length < 6) {
+    return {
+      shouldAlert: false,
+      severity: 'none',
+      recentMisses: 0,
+      recentAvgMs: null,
+      baselineAvgMs: null,
+      headline: '',
+      suggestion: '',
+    };
+  }
+
+  const recentWindow = safe.slice(-5);
+  const baselineWindow = safe.slice(0, -5);
+  const recentMisses = recentWindow.filter((d) => !d.isCorrect).length;
+
+  const recentTimes = recentWindow.map((d) => d.decisionMs).filter((ms) => ms !== null);
+  const baselineTimes = baselineWindow.map((d) => d.decisionMs).filter((ms) => ms !== null);
+
+  const recentAvgMs = recentTimes.length >= 3
+    ? Math.round(recentTimes.reduce((s, v) => s + v, 0) / recentTimes.length)
+    : null;
+  const baselineAvgMs = baselineTimes.length >= 1
+    ? Math.round(baselineTimes.reduce((s, v) => s + v, 0) / baselineTimes.length)
+    : null;
+
+  const isSpeedingUp = recentAvgMs !== null
+    && baselineAvgMs !== null
+    && baselineAvgMs >= 2000
+    && recentAvgMs <= Math.round(baselineAvgMs * 0.6);
+
+  const isRapidClick = recentAvgMs !== null && recentAvgMs <= 1600;
+  const shouldAlert = recentMisses >= 3 && (isSpeedingUp || isRapidClick);
+
+  if (!shouldAlert) {
+    return {
+      shouldAlert: false,
+      severity: 'none',
+      recentMisses,
+      recentAvgMs,
+      baselineAvgMs,
+      headline: '',
+      suggestion: '',
+    };
+  }
+
+  const ratio = baselineAvgMs && recentAvgMs ? roundTo(baselineAvgMs / Math.max(1, recentAvgMs), 1) : null;
+  const speedText = ratio && ratio >= 1.5
+    ? `${ratio.toFixed(1)}x faster than your session baseline`
+    : 'much faster than normal study pace';
+
+  return {
+    shouldAlert: true,
+    severity: recentMisses >= 4 ? 'high' : 'moderate',
+    recentMisses,
+    recentAvgMs,
+    baselineAvgMs,
+    headline: 'Pace And Focus Check',
+    suggestion: sanitizeAsciiText(
+      `Your last 5 decisions were ${speedText} with ${recentMisses} mistakes. Take a 60-second reset or switch to Untimed Mode.`,
+      220,
+    ),
+  };
+}
+
+export const STAKES_PRESETS = deepFreezeEntries([
+  { id: 'bb', label: 'BB Only', bigBlindDollars: 0 },
+  { id: '1_2', label: '$1/$2', bigBlindDollars: 2 },
+  { id: '2_5', label: '$2/$5', bigBlindDollars: 5 },
+  { id: '5_10', label: '$5/$10', bigBlindDollars: 10 },
+  { id: '10_20', label: '$10/$20', bigBlindDollars: 20 },
+]);
+
+export function formatEvLossInStakes(evLossBb, bigBlindDollars = 0) {
+  const numEv = Number(evLossBb);
+  const bb = Number(bigBlindDollars);
+  if (!Number.isFinite(numEv)) {
+    return {
+      evLossBb: null,
+      bigBlindDollars: Number.isFinite(bb) && bb > 0 ? bb : 0,
+      perHandDollars: null,
+      per100HandsDollars: null,
+      displayLabel: '',
+    };
+  }
+  const absBb = roundTo(Math.abs(numEv), 2);
+  if (!Number.isFinite(bb) || bb <= 0) {
+    return {
+      evLossBb: absBb,
+      bigBlindDollars: 0,
+      perHandDollars: null,
+      per100HandsDollars: null,
+      displayLabel: absBb === 0 ? '0.00 BB' : `-${absBb.toFixed(2)} BB`,
+    };
+  }
+  const perHandDollars = roundTo(absBb * bb, 2);
+  const per100HandsDollars = roundTo(absBb * bb * 100, 0);
+  const displayLabel = absBb === 0
+    ? '0.00 BB ($0.00)'
+    : `-${absBb.toFixed(2)} BB (-$${perHandDollars.toFixed(2)} / hand, -$${per100HandsDollars} / 100)`;
+  return {
+    evLossBb: absBb,
+    bigBlindDollars: bb,
+    perHandDollars,
+    per100HandsDollars,
+    displayLabel,
+  };
+}
+
+export function computePotOddsScratchpad({ potSize, betSize } = {}) {
+  const pot = Number(potSize);
+  const bet = Number(betSize);
+  if (!Number.isFinite(pot) || !Number.isFinite(bet) || pot <= 0 || bet <= 0) {
+    return {
+      ok: false,
+      error: 'Enter positive pot and bet sizes to calculate pot odds and MDF.',
+    };
+  }
+  const totalPotIfCall = pot + 2 * bet;
+  const breakEvenEquityPct = roundTo((bet / totalPotIfCall) * 100, 1);
+  const potOddsRatio = roundTo((pot + bet) / bet, 2);
+  const mdfPct = roundTo((pot / (pot + bet)) * 100, 1);
+  const betPctOfPot = roundTo((bet / pot) * 100, 1);
+
+  return {
+    ok: true,
+    potSize: roundTo(pot, 2),
+    betSize: roundTo(bet, 2),
+    betPctOfPot,
+    breakEvenEquityPct,
+    potOddsRatio,
+    potOddsRatioLabel: `${potOddsRatio.toFixed(2)}:1`,
+    mdfPct,
+    formulaSummary: sanitizeAsciiText(
+      `Call ${roundTo(bet, 2)} into ${roundTo(pot, 2)} (${betPctOfPot}% pot) requires ${breakEvenEquityPct}% equity (${potOddsRatio.toFixed(2)}:1) | MDF: ${mdfPct}%`,
+      220,
+    ),
+  };
+}
+
+function escapeTsvCell(value) {
+  const raw = sanitizeAsciiText(value ?? '', 360).replace(/\t/g, ' ');
+  return /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+}
+
+export function buildAnkiStudyDeckTsv(missedSpots = []) {
+  const rows = (Array.isArray(missedSpots) ? missedSpots : [])
+    .filter((spot) => spot && typeof spot === 'object')
+    .slice(0, 200);
+
+  const lines = ['#separator:tab', '#html:false', '#columns:Front\tBack\tTags'];
+  for (const spot of rows) {
+    const gameId = sanitizeAsciiText(spot.gameId || 'training', 64);
+    const street = sanitizeAsciiText(spot.street || 'general', 24);
+    const pos = sanitizeAsciiText(spot.position || spot.heroPosition || 'ANY', 24);
+    const board = Array.isArray(spot.boardCards) && spot.boardCards.length > 0
+      ? `Board ${spot.boardCards.join(' ')}`
+      : sanitizeAsciiText(spot.board || '', 40);
+    const hand = Array.isArray(spot.heroCards) && spot.heroCards.length > 0
+      ? `Hero ${spot.heroCards.join(' ')}`
+      : sanitizeAsciiText(spot.heroHand || '', 24);
+    const front = [gameId, pos, street.toUpperCase(), hand, board].filter(Boolean).join(' | ');
+    const evPart = Number.isFinite(Number(spot.evLossBb))
+      ? `Measured EV Loss: ${roundTo(Math.abs(Number(spot.evLossBb)), 2)} BB`
+      : null;
+    const back = [
+      spot.correctConcept || spot.correctAction ? `Reviewed Play: ${sanitizeAsciiText(spot.correctConcept || spot.correctAction, 80)}` : null,
+      evPart,
+      spot.explanation ? sanitizeAsciiText(spot.explanation, 220) : 'Review this spot inside Smarter.Poker Training.',
+    ].filter(Boolean).join(' | ');
+    const tags = `smarter_poker ${gameId.replace(/[^a-z0-9_-]/gi, '_')} ${street.replace(/[^a-z0-9_-]/gi, '_')}`;
+    lines.push(`${escapeTsvCell(front)}\t${escapeTsvCell(back)}\t${escapeTsvCell(tags)}`);
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+export function matchClubArenaHandToTrainingGame(handSummary = {}) {
+  const src = handSummary && typeof handSummary === 'object' ? handSummary : {};
+  const gameType = String(src.gameType || src.format || 'cash').trim().toLowerCase();
+  const street = String(src.street || 'flop').trim().toLowerCase();
+  const potType = String(src.potType || 'srp').trim().toLowerCase();
+  const stackBb = Number.isFinite(Number(src.effectiveStackBb)) ? Number(src.effectiveStackBb) : 100;
+
+  let gameId = 'cash-002';
+  let gameTitle = 'C-Bet Academy';
+  let difficulty = 'grouped';
+
+  if (gameType.includes('spin') || gameType.includes('sng')) {
+    gameId = 'spins-003';
+    gameTitle = 'Spins Short-Stack Strategy';
+    difficulty = 'grouped';
+  } else if (gameType.includes('mtt') || gameType.includes('tournament')) {
+    gameId = stackBb <= 25 ? 'mtt-003' : 'mtt-001';
+    gameTitle = stackBb <= 25 ? 'Bubble Pressure' : 'MTT Fundamentals';
+    difficulty = stackBb <= 25 ? 'exact' : 'grouped';
+  } else if (potType === '3bp' || potType === '4bp') {
+    gameId = 'cash-007';
+    gameTitle = '3-Bet Pot Navigation';
+    difficulty = 'exact';
+  } else if (street === 'river') {
+    gameId = 'cash-012';
+    gameTitle = 'River Decisions';
+    difficulty = 'exact';
+  } else if (street === 'turn') {
+    gameId = 'cash-003';
+    gameTitle = 'Turn Barreling';
+    difficulty = 'grouped';
+  } else if (street === 'preflop') {
+    gameId = 'cash-001';
+    gameTitle = 'Preflop Opening Ranges';
+    difficulty = 'simple';
+  } else if (stackBb <= 40) {
+    gameId = 'cash-010';
+    gameTitle = 'Short-Stack Cash';
+    difficulty = 'grouped';
+  }
+
+  return {
+    gameId,
+    gameTitle,
+    difficulty,
+    arenaHref: `/hub/training/arena/${gameId}?difficulty=${encodeURIComponent(difficulty)}&source=club_arena_hand`,
+    caveat: 'Closest reviewed Training Game concept match for your completed Club Arena hand (not a live solver calculation for this exact board).',
+  };
+}
