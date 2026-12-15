@@ -30,12 +30,11 @@ import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineB
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
-import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates } from '../../src/lib/poker-near-me/offlineCache';
+import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates, etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import { describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
-import { etagFetchJson } from '../../src/lib/poker-near-me/etagFetch.mjs';
 
 function readDailyOfflineCache(key) {
     if (typeof window === 'undefined' || !key) return null;

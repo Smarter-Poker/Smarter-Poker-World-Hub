@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { etagFetchJson, __resetEtagFetchCache } from '../src/lib/poker-near-me/etagFetch.mjs';
+import { etagFetchJson, __resetEtagFetchCache } from '../src/lib/poker-near-me/offlineCache.js';
 import { validTimeZone, isoDateInTimeZone } from '../src/lib/poker-near-me/pnmToday.mjs';
 
 const REPO = process.cwd();
