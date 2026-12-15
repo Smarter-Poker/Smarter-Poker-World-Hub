@@ -32,6 +32,7 @@
 import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
+import { handleCommanderLinkClick } from '../../../src/lib/commander/openClubCommander';
 import PokerNearMeFamilyNav from '../../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PokerNearMeConsole, {
   PokerNearMePanelShell,
@@ -398,6 +399,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
           </Link>
           <Link
             href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
+            onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
             className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.topbarAction}`}
           >
             Host A Game
@@ -582,6 +584,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
               </p>
               <Link
                 href="https://commander.smarter.poker/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
+                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&from=poker_near_me&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
                 className={`${homeGameStyles.paintedAction} ${homeGameStyles.paintedActionPrimary} ${homeGameStyles.emptyAction}`}
               >
                 Host A Home Game

@@ -62,3 +62,17 @@ test('Home Games launch buttons route through resolveCommanderHref instead of ha
     assert.doesNotMatch(src, /window\.location\.href\s*=\s*['"`]https:\/\/commander\.smarter\.poker/, `${relPath} must not hardcode commander.smarter.poker in window.location.href`);
   }
 });
+
+test('Home Games static SEO pages intercept Commander links via handleCommanderLinkClick in standalone PWAs', () => {
+  const helperSrc = code(read('src/lib/commander/openClubCommander.js'));
+  assert.match(helperSrc, /export function handleCommanderLinkClick/);
+  for (const relPath of [
+    'pages/hub/home-games/in/index.js',
+    'pages/hub/home-games/in/[state]/index.js',
+    'pages/hub/home-games/in/[state]/[city].js',
+    'pages/hub/home-games/near-me.js',
+  ]) {
+    const src = code(read(relPath));
+    assert.match(src, /handleCommanderLinkClick\(/, `${relPath} must wire handleCommanderLinkClick for standalone PWA`);
+  }
+});
