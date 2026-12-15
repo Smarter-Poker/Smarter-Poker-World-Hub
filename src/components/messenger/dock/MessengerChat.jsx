@@ -442,7 +442,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                             : message.message_type === 'invoice' ? <button key="dock-open-invoice" type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
                             : media?.kind === 'audio' ? <Fragment key="dock-audio-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></Fragment>
-                            : String(body || '').startsWith('[CALL_RECEIPT]') ? <span key="dock-call-receipt" className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
+                            : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                     </div>
                     {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}
