@@ -161,6 +161,7 @@ export async function fetchCommanderTournamentsForPnm(supabase, {
       .from('commander_tournaments')
       .select('id, venue_id, name, tournament_type, variant, scheduled_start, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, bounty_amount, late_registration_levels, status, current_entries, broadcast_to_smarter, settings, created_at, updated_at')
       .eq('broadcast_to_smarter', true)
+      // in-list: bounded static constant SERVABLE_COMMANDER_TOURNAMENT_STATUSES (8 entries)
       .in('status', SERVABLE_COMMANDER_TOURNAMENT_STATUSES)
       .not('scheduled_start', 'is', null)
       .order('scheduled_start', { ascending: true })
