@@ -428,7 +428,7 @@ export default async function handler(req, res) {
         .eq('is_active', true)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .is('canonical_venue_id', null)
-        .eq('has_tournaments', true);
+        .or('has_tournaments.eq.true,commander_enabled.eq.true');
       if (stateToken) {
         stateQuery = stateQuery.eq('state', stateToken);
       }
@@ -488,18 +488,22 @@ export default async function handler(req, res) {
       return true;
     };
 
+    const cmdSlotTimeKey = (st) => {
+      const mins = parseTimeToMinutes(st);
+      return mins != null ? String(mins) : String(st || '').toLowerCase().trim();
+    };
     const cmdQualified = (!cmdResult?.degraded && Array.isArray(cmdResult?.rows))
       ? cmdResult.rows.filter(filterByCalendarBounds)
       : [];
     const cmdSlotKeys = new Set(
-      cmdQualified.map((ct) => `${ct.venue_id}|${ct.event_date}|${String(ct.start_time || '').toLowerCase().trim()}`)
+      cmdQualified.map((ct) => `${ct.venue_id}|${ct.event_date}|${cmdSlotTimeKey(ct.start_time)}`)
     );
 
     const qualified = [
       ...qualifyVenueTournamentRows(rows || []).filter((t) => {
         if (!filterByCalendarBounds(t)) return false;
         const d = String(t.event_date || '').slice(0, 10);
-        return !cmdSlotKeys.has(`${t.venue_id}|${d}|${String(t.start_time || '').toLowerCase().trim()}`);
+        return !cmdSlotKeys.has(`${t.venue_id}|${d}|${cmdSlotTimeKey(t.start_time)}`);
       }),
       ...cmdQualified,
     ];
@@ -536,11 +540,15 @@ export default async function handler(req, res) {
       .digest('hex')
       .slice(0, 24);
     const etag = `W/"cal-${etagHash}"`;
-    res.setHeader('ETag', etag);
     res.setHeader('Vary', 'Accept-Encoding');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
-    if (req.headers['if-none-match'] === etag) {
-      return res.status(304).end();
+    if (cmdResult?.degraded) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    } else {
+      res.setHeader('ETag', etag);
+      res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
+      if (req.headers['if-none-match'] === etag) {
+        return res.status(304).end();
+      }
     }
 
     const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: qualified });

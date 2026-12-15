@@ -9,7 +9,7 @@
  */
 
 import { isListedRoom } from './listedRooms.mjs';
-import { scheduleTimeZoneForVenue } from './pnmToday.mjs';
+import { scheduleTimeZoneForVenue, validTimeZone } from './pnmToday.mjs';
 
 export const SERVABLE_COMMANDER_TOURNAMENT_STATUSES = Object.freeze([
   'scheduled',
@@ -32,7 +32,7 @@ export function formatCommanderStartInZone(isoString, timeZone) {
   if (!isoString) return null;
   const d = new Date(isoString);
   if (!Number.isFinite(d.getTime())) return null;
-  const tz = timeZone || 'America/Chicago';
+  const tz = validTimeZone(timeZone) || 'America/Chicago';
   try {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: tz,
@@ -84,9 +84,10 @@ export function mapCommanderTournamentRow(row, venue) {
   const local = formatCommanderStartInZone(row.scheduled_start, tz);
   if (!local || !local.event_date) return null;
 
-  const buyinAmt = Number(row.buyin_amount || 0);
+  const hasBuyinAmt = row.buyin_amount !== null && row.buyin_amount !== undefined && row.buyin_amount !== '';
+  const buyinAmt = hasBuyinAmt ? Number(row.buyin_amount) : NaN;
   const buyinFee = Number(row.buyin_fee || 0);
-  const totalBuyin = Number.isFinite(buyinAmt) && buyinAmt > 0
+  const totalBuyin = Number.isFinite(buyinAmt) && buyinAmt >= 0
     ? Math.round(buyinAmt + (Number.isFinite(buyinFee) && buyinFee > 0 ? buyinFee : 0))
     : null;
   const guaranteed = Number(row.guaranteed_pool || 0);
@@ -157,67 +158,92 @@ export async function fetchCommanderTournamentsForPnm(supabase, {
     return { rows: [], degraded: false };
   }
   try {
-    let q = supabase
-      .from('commander_tournaments')
-      .select('id, venue_id, name, tournament_type, variant, scheduled_start, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, bounty_amount, late_registration_levels, status, current_entries, broadcast_to_smarter, settings, created_at, updated_at')
-      .eq('broadcast_to_smarter', true)
-      // in-list: bounded static constant SERVABLE_COMMANDER_TOURNAMENT_STATUSES (8 entries)
-      .in('status', SERVABLE_COMMANDER_TOURNAMENT_STATUSES)
-      .not('scheduled_start', 'is', null)
-      .order('scheduled_start', { ascending: true })
-      .limit(Math.min(Math.max(Number(limit) || 500, 1), 1000));
+    const baseSelect = 'id, venue_id, name, tournament_type, variant, scheduled_start, buyin_amount, buyin_fee, guaranteed_pool, starting_chips, bounty_amount, late_registration_levels, status, current_entries, broadcast_to_smarter, settings, created_at, updated_at';
+    const rowLimit = Math.min(Math.max(Number(limit) || 500, 1), 1000);
+    const buildTournamentQuery = (venueIdChunk = null) => {
+      let q = supabase
+        .from('commander_tournaments')
+        .select(baseSelect)
+        .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
+        // in-list: bounded static constant SERVABLE_COMMANDER_TOURNAMENT_STATUSES (8 entries)
+        .in('status', SERVABLE_COMMANDER_TOURNAMENT_STATUSES)
+        .not('scheduled_start', 'is', null)
+        .order('scheduled_start', { ascending: true })
+        .limit(rowLimit);
+      if (rangeStartIso) q = q.gte('scheduled_start', rangeStartIso);
+      if (rangeEndIso) q = q.lte('scheduled_start', rangeEndIso);
+      if (venueIdChunk) {
+        // in-list: bounded chunk of <= 100 numeric venue IDs
+        q = q.in('venue_id', venueIdChunk);
+      }
+      return q;
+    };
 
-    if (rangeStartIso) q = q.gte('scheduled_start', rangeStartIso);
-    if (rangeEndIso) q = q.lte('scheduled_start', rangeEndIso);
+    let tRows = [];
     if (Array.isArray(venueIds) && venueIds.length > 0) {
-      const numericIds = venueIds.map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0);
+      const numericIds = [...new Set(venueIds.map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0))];
       if (numericIds.length === 0) return { rows: [], degraded: false };
-      q = q.in('venue_id', numericIds.slice(0, 100));
+      for (let i = 0; i < numericIds.length; i += 100) {
+        const { data: chunkData, error: chunkErr } = await buildTournamentQuery(numericIds.slice(i, i + 100));
+        if (chunkErr) {
+          console.warn('[commanderTournamentBridge] commander_tournaments query error:', chunkErr.message);
+          return { rows: [], degraded: true };
+        }
+        if (Array.isArray(chunkData)) tRows.push(...chunkData);
+      }
+    } else {
+      const { data, error: tErr } = await buildTournamentQuery(null);
+      if (tErr) {
+        console.warn('[commanderTournamentBridge] commander_tournaments query error:', tErr.message);
+        return { rows: [], degraded: true };
+      }
+      tRows = Array.isArray(data) ? data : [];
     }
-    if (search && typeof search === 'string' && search.trim()) {
-      const clean = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 120);
-      if (clean) q = q.ilike('name', `%${clean}%`);
-    }
-
-    const { data: tRows, error: tErr } = await q;
-    if (tErr) {
-      console.warn('[commanderTournamentBridge] commander_tournaments query error:', tErr.message);
-      return { rows: [], degraded: true };
-    }
-    if (!Array.isArray(tRows) || tRows.length === 0) {
+    if (tRows.length === 0) {
       return { rows: [], degraded: false };
     }
 
     const distinctVenueIds = [...new Set(tRows.map((r) => Number(r.venue_id)).filter((n) => Number.isFinite(n) && n > 0))];
     if (distinctVenueIds.length === 0) return { rows: [], degraded: false };
 
-    let vq = supabase
-      .from('poker_venues')
-      .select('id, name, slug, city, state, latitude, longitude, logo_url, profile_photo_url, venue_type, timezone, commander_enabled, is_active, is_suppressed, canonical_venue_id, source, data_quality')
-      .in('id', distinctVenueIds.slice(0, 200))
-      .eq('is_active', true);
+    const vRows = [];
+    for (let i = 0; i < distinctVenueIds.length; i += 200) {
+      let vq = supabase
+        .from('poker_venues')
+        .select('id, name, slug, city, state, latitude, longitude, logo_url, profile_photo_url, venue_type, timezone, commander_enabled, is_active, is_suppressed, canonical_venue_id, source, data_quality')
+        // in-list: bounded chunk of <= 200 distinct venue IDs
+        .in('id', distinctVenueIds.slice(i, i + 200))
+        .eq('is_active', true);
 
-    if (state && typeof state === 'string' && state.trim().length === 2) {
-      vq = vq.eq('state', state.trim().toUpperCase());
-    }
+      if (state && typeof state === 'string' && state.trim().length === 2) {
+        vq = vq.eq('state', state.trim().toUpperCase());
+      }
 
-    const { data: vRows, error: vErr } = await vq;
-    if (vErr) {
-      console.warn('[commanderTournamentBridge] poker_venues join error:', vErr.message);
-      return { rows: [], degraded: true };
+      const { data: vChunk, error: vErr } = await vq;
+      if (vErr) {
+        console.warn('[commanderTournamentBridge] poker_venues join error:', vErr.message);
+        return { rows: [], degraded: true };
+      }
+      if (Array.isArray(vChunk)) vRows.push(...vChunk);
     }
 
     const venueById = new Map();
-    for (const v of vRows || []) {
+    for (const v of vRows) {
       if (isListedRoom(v)) venueById.set(Number(v.id), v);
     }
 
+    const searchNeedle = search && typeof search === 'string' ? search.trim().toLowerCase() : '';
     const mapped = [];
     for (const r of tRows) {
       const venue = venueById.get(Number(r.venue_id));
       if (!venue) continue;
       const item = mapCommanderTournamentRow(r, venue);
-      if (item) mapped.push(item);
+      if (!item) continue;
+      if (searchNeedle) {
+        const hay = `${item.tournament_name || ''} ${item.venue_name || ''} ${item.city || ''}`.toLowerCase();
+        if (!hay.includes(searchNeedle)) continue;
+      }
+      mapped.push(item);
     }
     return { rows: mapped, degraded: false };
   } catch (err) {

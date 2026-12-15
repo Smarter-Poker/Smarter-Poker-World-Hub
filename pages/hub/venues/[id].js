@@ -1508,7 +1508,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 description: p.description || '',
                 promo_type: p.promotion_type || 'special',
                 prize_value: p.prize_value || null,
-                days_active: p.days_of_week || null,
+                days_active: p.days_of_week || p.days_active || null,
                 start_time: p.start_time || null,
                 end_time: p.end_time || null,
                 source: 'club_commander',
@@ -3565,13 +3565,23 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             {/* UPCOMING TOURNAMENT SCHEDULE               */}
             {/* ============================================ */}
             {(() => {
+              const safeZone = (() => {
+                const candidate = venueZone || 'America/Chicago';
+                try {
+                  new Intl.DateTimeFormat('en-US', { timeZone: candidate }).format(new Date());
+                  return candidate;
+                } catch {
+                  return 'America/Chicago';
+                }
+              })();
+              const normStartTime = (raw) => String(raw || '').trim().toLowerCase().replace(/^0(\d)/, '$1').replace(/\s+/g, '');
               const cmdUpcoming = Array.isArray(commanderFloor?.upcoming_tournaments)
                 ? commanderFloor.upcoming_tournaments.map((ct) => ({
                     id: `cmd_upcoming_${ct.id}`,
-                    day_of_week: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleDateString('en-US', { weekday: 'long', timeZone: venueZone || 'America/Chicago' }) : 'Upcoming',
-                    start_time: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: venueZone || 'America/Chicago' }) : 'TBD',
+                    day_of_week: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleDateString('en-US', { weekday: 'long', timeZone: safeZone }) : 'Upcoming',
+                    start_time: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: safeZone }) : 'TBD',
                     tournament_name: ct.name || 'Club Commander Tournament',
-                    buy_in: Number(ct.buyin_amount || 0) + Number(ct.buyin_fee || 0),
+                    buy_in: ct.buyin_amount != null ? Number(ct.buyin_amount) + Number(ct.buyin_fee || 0) : null,
                     guaranteed: Number(ct.guaranteed_pool || 0) || null,
                     game_type: ct.variant || 'NLH',
                     starting_stack: Number(ct.starting_chips || 0) || null,
@@ -3583,7 +3593,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 ...cmdUpcoming,
                 ...(tournamentSchedule || []).filter((ts) => !cmdUpcoming.some((cu) =>
                   String(cu.day_of_week).toLowerCase() === String(ts.day_of_week || '').toLowerCase()
-                  && String(cu.start_time).toLowerCase() === String(ts.start_time || '').toLowerCase()
+                  && normStartTime(cu.start_time) === normStartTime(ts.start_time)
                 )),
               ];
               return combinedUpcoming.length > 0 && (
@@ -3937,7 +3947,10 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* No tournaments fallback */}
-            {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0) && venue.has_tournaments && (
+            {(!groupedSchedules || Object.keys(groupedSchedules || {}).length === 0)
+              && !(Array.isArray(commanderFloor?.active_tournaments) && commanderFloor.active_tournaments.length > 0)
+              && !(Array.isArray(commanderFloor?.upcoming_tournaments) && commanderFloor.upcoming_tournaments.length > 0)
+              && venue.has_tournaments && (
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>

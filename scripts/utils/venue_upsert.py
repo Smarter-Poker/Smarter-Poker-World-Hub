@@ -144,6 +144,7 @@ def fill_only_patch(existing, scraped):
 
 _EXISTING_COLUMNS = (
     "id,name,city,state,is_suppressed,is_active,address,phone,website,zip,"
+    "hours,hours_weekday,hours_weekend,games_offered,stakes_cash,"
     "latitude,longitude,venue_type,source,pokeratlas_url,data_quality,"
     "is_claimed,commander_enabled"
 )

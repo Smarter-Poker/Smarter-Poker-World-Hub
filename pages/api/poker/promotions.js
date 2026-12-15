@@ -6,6 +6,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
+import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -191,8 +192,36 @@ try {
           cmdPromoError = cmdRes.error;
           console.warn('Error fetching commander promotions:', cmdRes.error.message);
         } else {
-          cmdPromoData = cmdRes.data || [];
-          cmdPromoCount = cmdCntRes.count || cmdPromoData.length;
+          const rawCmdPromos = cmdRes.data || [];
+          // Filter out promotions belonging to suppressed, inactive, or aliased rooms.
+          const distinctPromoVenueIds = Array.from(new Set(
+            rawCmdPromos.map((p) => Number(p.venue_id)).filter((id) => Number.isFinite(id) && id > 0)
+          ));
+          let listedPromoVenueIds = null;
+          if (distinctPromoVenueIds.length > 0) {
+            listedPromoVenueIds = new Set();
+            for (let i = 0; i < distinctPromoVenueIds.length; i += 200) {
+              const chunk = distinctPromoVenueIds.slice(i, i + 200);
+              const { data: pvRows, error: pvErr } = await getSupabase()
+                .from('poker_venues')
+                .select('id, is_active, is_suppressed, canonical_venue_id')
+                // in-list: bounded 200-element chunk of distinct Commander promo venue IDs
+                .in('id', chunk);
+              if (pvErr) {
+                console.warn('Error checking venue visibility for commander promotions:', pvErr.message);
+                listedPromoVenueIds = null;
+                break;
+              }
+              for (const pv of pvRows || []) {
+                if (isListedRoom(pv)) listedPromoVenueIds.add(Number(pv.id));
+              }
+            }
+          }
+          cmdPromoData = listedPromoVenueIds
+            ? rawCmdPromos.filter((p) => listedPromoVenueIds.has(Number(p.venue_id)))
+            : rawCmdPromos;
+          const droppedCount = rawCmdPromos.length - cmdPromoData.length;
+          cmdPromoCount = Math.max(0, (cmdCntRes.count || rawCmdPromos.length) - droppedCount);
         }
       }
 

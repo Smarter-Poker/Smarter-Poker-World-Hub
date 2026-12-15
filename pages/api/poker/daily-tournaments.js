@@ -52,7 +52,7 @@ import {
   qualifyDailyTournamentRows,
   resolveDailyTournamentAnchor,
 } from '../../../src/lib/poker-near-me/dailyTournamentServing.mjs';
-import { PNM_DEFAULT_TIME_ZONE, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { PNM_DEFAULT_TIME_ZONE, isoDateInTimeZone, minutesInTimeZone, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
 import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 
 let _supabase = null;
@@ -959,8 +959,17 @@ async function handler(req, res) {
                   const parsedMinBuyinCmd = minBuyin !== undefined && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
                   const parsedMaxBuyinCmd = maxBuyin !== undefined && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
                   const filteredCmdRows = cmdResult.rows.filter((ct) => {
+                      const venueToday = isoDateInTimeZone(now, ct.timezone);
+                      if (venueToday && ct.event_date < venueToday) return false;
                       if (isSpecificDay && candidateDateSet.size > 0 && !candidateDateSet.has(ct.event_date)) {
                           return false;
+                      }
+                      if (startWindow.window) {
+                          const startMins = parseTime(ct.start_time);
+                          const nowMins = minutesInTimeZone(now, ct.timezone);
+                          if (startMins < 0 || nowMins == null) return false;
+                          const delta = startMins - nowMins;
+                          if (delta < startWindow.window.afterMin || delta > startWindow.window.beforeMin) return false;
                       }
                       if (Number.isFinite(parsedMinBuyinCmd) && (Number(ct.buy_in) || 0) < parsedMinBuyinCmd) return false;
                       if (Number.isFinite(parsedMaxBuyinCmd) && (Number(ct.buy_in) || 0) > parsedMaxBuyinCmd) return false;
@@ -970,13 +979,17 @@ async function handler(req, res) {
                       return true;
                   });
                   if (filteredCmdRows.length > 0) {
+                      const normSlotTime = (st) => {
+                          const m = parseTime(st);
+                          return m >= 0 ? String(m) : String(st || '').toLowerCase().trim();
+                      };
                       const cmdSlotKeys = new Set(
-                          filteredCmdRows.map((ct) => `${ct.venue_id}|${ct.event_date}|${String(ct.start_time || '').toLowerCase().trim()}`)
+                          filteredCmdRows.map((ct) => `${ct.venue_id}|${ct.event_date}|${normSlotTime(ct.start_time)}`)
                       );
                       // Authoritative Commander schedule supersedes scraped duplicate for the same venue+date+start_time
                       tournaments = tournaments.filter((t) => {
                           if (t.is_commander_tournament) return true;
-                          const slotKey = `${t.venue_id}|${t.event_date || ''}|${String(t.start_time || '').toLowerCase().trim()}`;
+                          const slotKey = `${t.venue_id}|${t.event_date || ''}|${normSlotTime(t.start_time)}`;
                           return !cmdSlotKeys.has(slotKey);
                       });
                       for (const ct of filteredCmdRows) {
@@ -1149,6 +1162,10 @@ async function handler(req, res) {
                   venueType: t.venueType && t.venueType !== 'Unknown' ? t.venueType : null,
                   timezone: t.venue_timezone ?? t.timezone ?? null,
                   commander_enabled: Boolean(t.commander_enabled),
+                  is_commander_tournament: Boolean(t.is_commander_tournament),
+                  commander_tournament_id: t.commander_tournament_id ?? null,
+                  current_entries: t.current_entries ?? null,
+                  status: t.is_commander_tournament ? (t.status ?? null) : null,
                   is_home_game: Boolean(t.is_home_game),
                   home_group_id: t.home_group_id ?? null,
                   club_code: t.home_group_club_code ?? t.club_code ?? null,

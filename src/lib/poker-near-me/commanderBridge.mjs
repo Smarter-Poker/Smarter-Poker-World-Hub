@@ -357,6 +357,8 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
   for (const t of cashTables) {
     const vid = Number(t.venue_id);
     if (!Number.isFinite(vid) || vid <= 0) continue;
+    // Skip suppressed, inactive, or aliased rooms that isListedRoom() excluded.
+    if (!venueById.has(vid)) continue;
     const vb = ensureVenueBucket(vid);
     const gKey = normalizeGameKey(t.game_type, t.stakes);
     if (!vb.gamesByKey.has(gKey)) {
@@ -382,6 +384,8 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
   for (const w of validWaitlist) {
     const vid = Number(w.venue_id);
     if (!Number.isFinite(vid) || vid <= 0) continue;
+    // Skip suppressed, inactive, or aliased rooms that isListedRoom() excluded.
+    if (!venueById.has(vid)) continue;
     const vb = ensureVenueBucket(vid);
     const gKey = normalizeGameKey(w.game_type, w.stakes);
     if (!vb.gamesByKey.has(gKey)) {
