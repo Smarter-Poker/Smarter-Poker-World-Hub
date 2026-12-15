@@ -135,11 +135,11 @@ test('PNM tournament APIs wire fetchCommanderTournamentsForPnm and normalize ven
 
 test('Venue claim flow & Club Commander onboarding bridge are wired end-to-end', () => {
   const claimCard = read('src/components/poker-near-me/VenueOwnerClaimCard.jsx');
-  const claimPage = read('pages/hub/commander/claim-venue.js');
+  const claimPage = read('pages/hub/poker-near-me/claim-venue.js');
   const venueDetail = read('pages/hub/venues/[id].js');
 
   assert.match(claimCard, /\/commander\/register\?venue_id=/);
-  assert.match(claimCard, /\/hub\/commander\/claim-venue\?venue_id=/);
+  assert.match(claimCard, /\/hub\/poker-near-me\/claim-venue\?venue_id=/);
 
   assert.match(claimPage, /\/api\/poker\/venue-contributions/);
   assert.match(claimPage, /role:\s*'owner'/);

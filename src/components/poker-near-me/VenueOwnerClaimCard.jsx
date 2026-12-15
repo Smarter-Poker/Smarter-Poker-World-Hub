@@ -61,7 +61,7 @@ export default function VenueOwnerClaimCard({ venue }) {
     ? 'charity'
     : 'club';
   const commanderRegisterHref = `/commander/register?venue_id=${encodeURIComponent(String(venue.id))}&tier=${recommendedCommanderTier}&from=pnm_venue`;
-  const claimVenueHref = `/hub/commander/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}`;
+  const claimVenueHref = `/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}`;
 
   return (
     <section

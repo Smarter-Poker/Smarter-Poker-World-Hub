@@ -147,7 +147,7 @@ export default function CommanderClaimVenuePage() {
   };
 
   const loginUrl = `/auth/login?redirect=${encodeURIComponent(
-    selectedVenue?.id ? `/hub/commander/claim-venue?venue_id=${selectedVenue.id}` : '/hub/commander/claim-venue'
+    selectedVenue?.id ? `/hub/poker-near-me/claim-venue?venue_id=${selectedVenue.id}` : '/hub/poker-near-me/claim-venue'
   )}`;
 
   const selectedTier = recommendedTierForVenue(selectedVenue);
