@@ -36,8 +36,11 @@ test('AEO Deep Dive: Freerolls Hub includes live countdown, tournament deep-link
   // Must link directly to tournament mode
   assert.ok(content.includes('/hub/club-arena?mode=tournament'), 'Must deep-link to tournament mode');
 
-  // Must include Google Calendar web intent link
-  assert.ok(content.includes('calendar.google.com/calendar/render'), 'Must include Google Calendar web intent link');
+  // Must include Google Calendar web intent link (either inline or via canonical helper)
+  assert.ok(
+    content.includes('calendar.google.com/calendar/render') || content.includes('buildFreerollGoogleCalendarUrl('),
+    'Must include Google Calendar web intent link'
+  );
 
   // Must use semantic details and summary for FAQs
   assert.ok(content.includes('<details'), 'Must use semantic details element');
