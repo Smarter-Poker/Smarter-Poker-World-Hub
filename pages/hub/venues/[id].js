@@ -748,6 +748,11 @@ export async function getServerSideProps({ params, query, req, res }) {
     }
   }
 
+  if (!venue) {
+    // Degraded SSR fallback (transient DB/API outage): never cache at edge or allow soft-404 indexing.
+    res?.setHeader?.('Cache-Control', 'private, no-store');
+  }
+
   return {
     props: {
       venueId: venue?.id != null ? String(venue.id) : id,
@@ -2604,7 +2609,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         canonical={seo.canonical}
         ogImage={seo.image || undefined}
         twitterCard="summary"
-        noindex={!isIndexable}
+        noindex={!isIndexable || !venue}
         geoRegion={seo.geoRegion}
         geoPlacename={seo.geoPlacename}
         geoPosition={seo.geoPosition}
