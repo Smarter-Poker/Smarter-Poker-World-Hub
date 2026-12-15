@@ -126,38 +126,68 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
           No Rooms Found Within ±{formatRadiusOption(maxDetourMi, distanceUnit)} Of This Route. Try Widening Detour Radius.
         </p>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
-          {stops.map((s) => (
-            <div
-              key={s.id}
+        <>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+            <Link
+              href={`/hub/daily-tournaments?plan=${encodeURIComponent(JSON.stringify(stops.slice(0, 10).map((s) => ({
+                venue_id: s.id ?? null,
+                venue_name: s.name || '',
+                tournament_name: 'Road Trip Session Stop',
+                start_time: '',
+                event_date: null,
+                buy_in: 0,
+                guaranteed: 0,
+              }))))}`}
+              data-testid="corridor-open-session-plan"
               style={{
-                padding: '10px 12px',
-                borderRadius: '10px',
-                background: 'rgba(30, 41, 59, 0.72)',
-                border: '1px solid rgba(56, 189, 248, 0.2)',
+                minHeight: '44px',
+                padding: '0 14px',
+                borderRadius: '8px',
+                background: '#0369a1',
+                color: '#ffffff',
                 fontSize: '12px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                textDecoration: 'none',
               }}
             >
-              <div style={{ fontWeight: 700, color: '#ffffff' }}>{s.name}</div>
-              <div style={{ color: '#cbd5e1', margin: '2px 0 6px' }}>
-                {[s.city, s.state].filter(Boolean).join(', ')} · {formatDistance(s._detourMi, distanceUnit) || `${s._detourMi} mi`} Off Route
-              </div>
-              <Link
-                href={`/hub/venues/${encodeURIComponent(s.slug || s.id)}`}
+              Open Corridor In Session Plan ({stops.length})
+            </Link>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+            {stops.map((s) => (
+              <div
+                key={s.id}
                 style={{
-                  minHeight: '44px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  color: '#7dd3fc',
-                  fontWeight: 700,
-                  textDecoration: 'none',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  background: 'rgba(30, 41, 59, 0.72)',
+                  border: '1px solid rgba(56, 189, 248, 0.2)',
+                  fontSize: '12px',
                 }}
               >
-                View Room
-              </Link>
-            </div>
-          ))}
-        </div>
+                <div style={{ fontWeight: 700, color: '#ffffff' }}>{s.name}</div>
+                <div style={{ color: '#cbd5e1', margin: '2px 0 6px' }}>
+                  {[s.city, s.state].filter(Boolean).join(', ')} · {formatDistance(s._detourMi, distanceUnit) || `${s._detourMi} mi`} Off Route
+                </div>
+                <Link
+                  href={`/hub/venues/${encodeURIComponent(s.slug || s.id)}`}
+                  style={{
+                    minHeight: '44px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    color: '#7dd3fc',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  View Room
+                </Link>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

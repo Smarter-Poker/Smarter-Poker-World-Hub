@@ -93,6 +93,51 @@
       ]
     },
     {
+      "source": "/commander/clock-setup",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/commander/displays/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/commander/td/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/commander/tournaments/:id/phone",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/commander/tournaments/:id/clock-display",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/api/commander/public/member-pass-wallet",
       "headers": [
         {
@@ -2341,6 +2386,10 @@
     {
       "source": "/api/commander/home-games/groups/:id/posts",
       "destination": "/api/home-games/groups/:id/posts"
+    },
+    {
+      "source": "/api/commander/tournaments/:id/my-checkin",
+      "destination": "/api/commander-player-checkin/:id"
     },
     {
       "source": "/api/commander/:path*",

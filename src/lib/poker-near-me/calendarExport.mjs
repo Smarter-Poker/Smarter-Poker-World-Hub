@@ -143,11 +143,138 @@ export function buildGoogleCalendarUrl(series) {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+function formatIcsUtcTimestamp(dateObj) {
+  return dateObj.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+}
+
+function describeLiveQualificationRules(ev) {
+  if (ev?.qualification_summary?.label) {
+    const extra = ev?.qualification_rules_text
+      ? ` - ${String(ev.qualification_rules_text).trim()}`
+      : '';
+    return `${ev.qualification_summary.label}${extra}`;
+  }
+  const type = String(ev?.qualification_type || 'open').toLowerCase();
+  const threshold = Number(ev?.qualification_threshold) || 0;
+  const period = String(ev?.qualification_period || '').trim();
+  const periodLabel = period && period !== 'custom' ? ` (${period})` : '';
+  let base = 'Club Qualifier';
+  if (type === 'open') base = 'Open Entry';
+  else if (type === 'cash_hours') base = threshold > 0 ? `${threshold} Cash Hours Required${periodLabel}` : `Cash Hours Qualifier${periodLabel}`;
+  else if (type === 'tournament_points') base = threshold > 0 ? `${threshold} Tournament Points Required${periodLabel}` : `Tournament Points Qualifier${periodLabel}`;
+  else if (type === 'hybrid') base = threshold > 0 ? `${threshold} Hours Or Points Required${periodLabel}` : `Hybrid Qualifier${periodLabel}`;
+  else if (type === 'high_hand') base = `High-Hand Qualifier${periodLabel}`;
+  else if (type === 'vip_tier') base = `VIP Tier Invitational${periodLabel}`;
+  else if (type === 'new_player') base = 'New Member Welcome Event';
+  else if (threshold > 0) base = `${threshold} Qualification Credits${periodLabel}`;
+
+  if (ev?.qualification_rules_text) {
+    return `${base} - ${String(ev.qualification_rules_text).trim()}`;
+  }
+  return base;
+}
+
+function buildLiveCommanderVevents(liveList, stamp) {
+  if (!Array.isArray(liveList) || liveList.length === 0) return [];
+  const lines = [];
+
+  for (const item of liveList) {
+    if (!item || !item.id || !item.scheduled_date) continue;
+    const startDt = new Date(item.scheduled_date);
+    if (Number.isNaN(startDt.getTime())) continue;
+
+    let endDt = item.end_date ? new Date(item.end_date) : null;
+    if (!endDt || Number.isNaN(endDt.getTime()) || endDt <= startDt) {
+      const durHours = Number(item?.settings?.duration_hours);
+      const safeHours = Number.isFinite(durHours) && durHours > 0 && durHours <= 72 ? durHours : 4;
+      endDt = new Date(startDt.getTime() + safeHours * 60 * 60 * 1000);
+    }
+
+    const idStr = String(item.id).trim();
+    const uid = `commander-freeroll-${idStr}@smarter.poker`;
+    const venueObj = item.venue && typeof item.venue === 'object' ? item.venue : null;
+    const venueName = String(venueObj?.name || item.venue_name || '').trim();
+    const venueCity = String(venueObj?.city || item.city || '').trim();
+    const venueState = String(venueObj?.state || item.state || '').trim();
+    const cityState = [venueCity, venueState].filter(Boolean).join(', ');
+    const rawLocation = [venueName, cityState].filter(Boolean).join(', ') || 'https://smarter.poker/freerolls';
+
+    const eventTitle = String(item.name || 'Live Club Event').trim();
+    const rawSummary = venueName ? `${eventTitle} - ${venueName}` : eventTitle;
+
+    const basePool = Math.max(0, Number(item.prize_pool) || 0);
+    const progPool = Math.max(0, Number(item.progressive_pool_accrued) || 0);
+    const effPoolCandidate = Number(item.effective_prize_pool);
+    const effPool = Number.isFinite(effPoolCandidate) && effPoolCandidate > 0
+      ? effPoolCandidate
+      : Math.round((basePool + progPool) * 100) / 100;
+
+    let prizeLine = '';
+    if (effPool > 0) {
+      prizeLine = `Prize Pool: $${effPool.toLocaleString('en-US')}${progPool > 0 ? ` (Includes $${progPool.toLocaleString('en-US')} Progressive Pool)` : ''}`;
+    } else if (item.prize_description) {
+      prizeLine = `Prize: ${String(item.prize_description).trim()}`;
+    }
+
+    const qualLine = `Qualification: ${describeLiveQualificationRules(item)}`;
+    const cutoffDt = item.qualification_end ? new Date(item.qualification_end) : null;
+    const cutoffLine = cutoffDt && !Number.isNaN(cutoffDt.getTime())
+      ? `Qualification Cutoff: ${cutoffDt.toISOString()}`
+      : '';
+
+    const sponsorName = String(
+      item?.sponsor?.name || (item?.settings?.sponsor?.enabled !== false ? item?.settings?.sponsor?.name || '' : '')
+    ).trim();
+    const sponsorLine = sponsorName ? `Presented By: ${sponsorName}` : '';
+
+    const standingsPath = item.public_standings_url || `/commander/freerolls/public/${encodeURIComponent(idStr)}`;
+    const standingsUrl = standingsPath.startsWith('http')
+      ? standingsPath
+      : `https://smarter.poker${standingsPath.startsWith('/') ? '' : '/'}${standingsPath}`;
+
+    const descLines = [
+      rawSummary,
+      rawLocation && !rawLocation.startsWith('http') ? `Venue: ${rawLocation}` : '',
+      prizeLine,
+      qualLine,
+      cutoffLine,
+      sponsorLine,
+      `Live Standings & Qualifiers: ${standingsUrl}`,
+    ].filter(Boolean);
+
+    const statusToken = String(item.status || '').toLowerCase() === 'cancelled'
+      ? 'CANCELLED'
+      : 'CONFIRMED';
+
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${formatIcsUtcTimestamp(startDt)}`,
+      `DTEND:${formatIcsUtcTimestamp(endDt)}`,
+      `SUMMARY:${cleanIcsText(rawSummary)}`,
+      `DESCRIPTION:${cleanIcsText(descLines.join('\n'))}`,
+      `LOCATION:${cleanIcsText(rawLocation)}`,
+      `URL:${standingsUrl}`,
+      `STATUS:${statusToken}`,
+      'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM',
+      'TRIGGER:-PT2H',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${cleanIcsText(`Reminder: ${rawSummary} starts in 2 hours`)}`,
+      'END:VALARM',
+      'END:VEVENT'
+    );
+  }
+
+  return lines;
+}
+
 /**
- * Builds standard RFC 5545 iCalendar feed for Smarter.Poker daily Free Buy freerolls.
- * Generates recurring daily tournament calendar events.
+ * Builds standard RFC 5545 iCalendar feed for Smarter.Poker daily Free Buy freerolls
+ * plus any active public Club Commander live cardroom freerolls.
  */
-export function buildFreerollsIcs() {
+export function buildFreerollsIcs({ liveFreerolls = [] } = {}) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
   const events = [...freeBuyIcsEvents(), ...retiredFreerollIcsEvents('calendar-export')];
@@ -168,6 +295,8 @@ export function buildFreerollsIcs() {
     'TRANSP:TRANSPARENT',
     'END:VEVENT',
   ]);
+
+  const liveVevents = buildLiveCommanderVevents(liveFreerolls, stamp);
 
   return [
     'BEGIN:VCALENDAR',
@@ -196,6 +325,7 @@ export function buildFreerollsIcs() {
     'END:DAYLIGHT',
     'END:VTIMEZONE',
     ...vevents,
+    ...liveVevents,
     'END:VCALENDAR',
   ].join('\r\n');
 }

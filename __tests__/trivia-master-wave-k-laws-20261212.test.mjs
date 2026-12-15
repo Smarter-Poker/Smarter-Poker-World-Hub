@@ -456,24 +456,28 @@ test('WAVE K LAW 4: Weekly Quests, Coach Decks, Audio Study, Watch Final, PvP Se
 });
 
 // ============================================================================
-// WAVE K LAW 5 — Admin Inline Editor (v2 + MFA + Live Validation), RUM SLO & Fair-Play Triage
+// WAVE K LAW 5 — Admin Inline Editor (v2 + Curation Authority + Live Validation), RUM SLO & Fair-Play Triage
 // ============================================================================
-test('WAVE K LAW 5: Admin inline question editor (v2 + MFA + 3 evaluators) and RUM SLO / Integrity Triage are fail-closed and wired', () => {
+test('WAVE K LAW 5: Admin inline question editor (v2 + curation authority + 3 evaluators) and RUM SLO / Integrity Triage are fail-closed and wired', () => {
   const editApi = read('pages/api/admin/trivia-question-edit.js');
   const sloApi = read('pages/api/admin/trivia-slo-and-integrity.js');
   const adminLaw = read('__tests__/admin-wrapper-requires-the-admin-role.law.test.mjs');
 
-  // Both new admin routes wrapped with withAdminSecondFactor(..., { adminSession: 'handler' }) & registered
-  assert.match(editApi, /withAdminSecondFactor\(handler,\s*\{\s*adminSession:\s*'handler'\s*\}\)/);
+  // Both stay wrapped and registered. Only the editor opts into the exact
+  // owner-approved content policy; SLO / Integrity keeps mandatory MFA.
+  assert.match(editApi, /withAdminSecondFactor\(handler,\s*\{\s*adminSession:\s*'handler',\s*secondFactor:\s*'trivia-content',\s*triviaContentRoute:\s*'\/api\/admin\/trivia-question-edit'\s*\}\)/);
   assert.match(sloApi, /withAdminSecondFactor\(handler,\s*\{\s*adminSession:\s*'handler'\s*\}\)/);
   assert.match(adminLaw, /pages\/api\/admin\/trivia-question-edit\.js/);
   assert.match(adminLaw, /pages\/api\/admin\/trivia-slo-and-integrity\.js/);
 
-  // Inline editor uses all 3 validators + MFA gate + trivia_operator_edit_question_v2
+  // Inline editor keeps all 3 validators, verified curation authority and the
+  // immutable edit RPC, without inventing a proof for a session-only operation.
   assert.match(editApi, /validateQuestion/);
   assert.match(editApi, /auditTriviaQuestionStructure/);
   assert.match(editApi, /evaluatePokerQuestionTruth/);
-  assert.match(editApi, /requireMfaEnrolled/);
+  assert.match(editApi, /await requireTriviaQuestionEditor\(req, res, client\)/);
+  assert.match(editApi, /p_operator_id: operator\.user\.id/);
+  assert.doesNotMatch(editApi, /requireMfaEnrolled|trivia_record_mfa_write_proof_v1/);
   assert.match(editApi, /trivia_operator_edit_question_v2/);
   assert.doesNotMatch(editApi, /trivia_operator_edit_question_v1/);
 

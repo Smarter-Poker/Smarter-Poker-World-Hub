@@ -6,8 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-    COMMANDER_PLANS, FIRST_MONTH_CENTS, priceLookupKey, firstMonthCouponId, ensurePlanPrice, ensureFirstMonthCoupon,
-    createCommanderCheckout, readCommanderCheckout, commanderEventMetadata, commanderEventSummary, forwardCommanderBillingEvent,
+    COMMANDER_PLANS, COMMANDER_MEMBER_PLAN_APP, FIRST_MONTH_CENTS, priceLookupKey, firstMonthCouponId, ensurePlanPrice, ensureFirstMonthCoupon,
+    createCommanderCheckout, readCommanderCheckout, createMemberPlanCheckout, readMemberPlanCheckout,
+    commanderEventMetadata, commanderEventSummary, forwardCommanderBillingEvent,
 } from '../src/lib/commanderBilling.mjs';
 import { mintRelayTicket, verifyRelayTicket, RELAY_PURPOSE_BILLING, RELAY_PURPOSE_BILLING_EVENT } from '../src/lib/relayTicket.js';
 import handler from '../pages/api/internal/commander-billing.js';
@@ -136,4 +137,111 @@ test('the store webhook hands Commander events over before any store handler', (
     const sw = src.indexOf('} else switch (event.type) {');
     assert.ok(hand > 0 && sw > hand);
     assert.ok(src.indexOf('eventClaimAcquired = claim?.claimed === true;') < hand, 'claimed before hand-over');
+});
+
+test('member_plan_checkout and member_plan_session enforce return-URL hosts, amount bounds, idempotency, and webhook forwarding', async () => {
+    const memberId = '11111111-1111-4111-8111-111111111111';
+    const planId = '22222222-2222-4222-8222-222222222222';
+    const operationId = '33333333-3333-4333-8333-333333333333';
+    const created = [];
+    const stripe = {
+        checkout: {
+            sessions: {
+                create: async (params, opts) => {
+                    created.push({ params, opts });
+                    return { id: 'cs_test_memberplan123456', url: 'https://checkout.stripe.com/c/pay/cs_test_memberplan123456' };
+                },
+                retrieve: async (id) => ({
+                    id,
+                    status: 'complete',
+                    payment_status: 'paid',
+                    amount_total: 3000,
+                    currency: 'usd',
+                    payment_intent: 'pi_test_123456',
+                    customer_details: { email: 'member@club.com' },
+                    metadata: {
+                        app: COMMANDER_MEMBER_PLAN_APP,
+                        venue_id: '1996',
+                        member_id: memberId,
+                        plan_id: planId,
+                        plan_name: 'Monthly Membership',
+                        amount_cents: '3000',
+                        promo_code: 'WELCOME10',
+                        apply_credit: 'true',
+                        operation_id: operationId,
+                    },
+                }),
+            },
+        },
+    };
+
+    const ok = await createMemberPlanCheckout(stripe, {
+        venueId: 1996,
+        venueName: 'Lodge Card Club',
+        memberId,
+        planId,
+        planName: 'Monthly Membership',
+        amountCents: 3000,
+        promoCode: 'WELCOME10',
+        applyCredit: true,
+        operationId,
+        email: 'member@club.com',
+        successUrl: 'https://smarter.poker/commander/rewards/1996?checkout_session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://smarter.poker/commander/rewards/1996?checkout=canceled',
+    });
+    assert.equal(ok.id, 'cs_test_memberplan123456');
+    assert.equal(created.length, 1);
+    assert.equal(created[0].params.mode, 'payment');
+    assert.equal(created[0].params.line_items[0].price_data.unit_amount, 3000);
+    assert.equal(created[0].params.metadata.app, COMMANDER_MEMBER_PLAN_APP);
+    assert.equal(created[0].params.payment_intent_data.metadata.operation_id, operationId);
+    assert.equal(created[0].opts.idempotencyKey, `commander-member-plan-${operationId}`);
+
+    // Reject open redirects, HTTP return URLs, missing {CHECKOUT_SESSION_ID}, and sub-$0.50 amounts
+    assert.equal((await createMemberPlanCheckout(stripe, {
+        venueId: 1996, memberId, planId, planName: 'Monthly', amountCents: 3000, operationId,
+        successUrl: 'https://evil.example.com/steal?s={CHECKOUT_SESSION_ID}',
+    })).error, 'Invalid Return URL');
+    assert.equal((await createMemberPlanCheckout(stripe, {
+        venueId: 1996, memberId, planId, planName: 'Monthly', amountCents: 3000, operationId,
+        successUrl: 'https://smarter.poker/commander/rewards/1996',
+    })).error, 'Invalid Return URL');
+    assert.equal((await createMemberPlanCheckout(stripe, {
+        venueId: 1996, memberId, planId, planName: 'Monthly', amountCents: 25, operationId,
+    })).error, 'Invalid Checkout Amount');
+
+    const session = await readMemberPlanCheckout(stripe, 'cs_test_memberplan123456');
+    assert.equal(session.venue_id, 1996);
+    assert.equal(session.member_id, memberId);
+    assert.equal(session.plan_id, planId);
+    assert.equal(session.amount_cents, 3000);
+    assert.equal(session.amount_total_cents, 3000);
+    assert.equal(session.apply_credit, true);
+    assert.equal(session.promo_code, 'WELCOME10');
+    assert.equal(session.payment_status, 'paid');
+
+    // Webhook summary recognizes member plan checkout without routing into Diamond Store
+    const event = {
+        id: 'evt_mp_1',
+        type: 'checkout.session.completed',
+        data: {
+            object: {
+                object: 'checkout.session',
+                id: 'cs_test_memberplan123456',
+                status: 'complete',
+                payment_status: 'paid',
+                amount_total: 3000,
+                currency: 'usd',
+                payment_intent: 'pi_test_123456',
+                metadata: created[0].params.metadata,
+            },
+        },
+    };
+    assert.equal(commanderEventMetadata(event).app, COMMANDER_MEMBER_PLAN_APP);
+    const summary = commanderEventSummary(event);
+    assert.equal(summary.app, COMMANDER_MEMBER_PLAN_APP);
+    assert.equal(summary.venue_id, 1996);
+    assert.equal(summary.member_plan.member_id, memberId);
+    assert.equal(summary.member_plan.operation_id, operationId);
+    assert.equal(summary.session.amount_total_cents, 3000);
 });

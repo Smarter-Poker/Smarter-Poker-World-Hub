@@ -69,6 +69,7 @@ function getToursFromRegistry(excludeStationary = false) {
             headquarters: tour.headquarters,
             established: tour.established,
             typical_buyins: tour.typical_buyins,
+            typical_schedule: tour.typical_schedule || null,
             regions: tour.regions || [],
             notes: tour.notes,
             series_2026: tour.series_2026 || [],
@@ -100,6 +101,7 @@ function mergeWithRegistry(dbTour, registryTour) {
         official_website: dbTour.official_website || registryTour.official_website || registryTour.official_url || null,
         // Bundled schedule fallback; qualified DB stop summaries are attached below.
         typical_buyins: registryTour.typical_buyins || null,
+        typical_schedule: registryTour.typical_schedule || null,
         regions: (Array.isArray(dbTour.regions) && dbTour.regions.length > 0)
             ? dbTour.regions
             : registryTour.regions || [],

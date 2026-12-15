@@ -22,6 +22,7 @@ import { verifyRelayTicket, RELAY_PURPOSE_BILLING } from '../../../src/lib/relay
 import {
     COMMANDER_PLANS, getStripe, ensurePlanPrice, ensureFirstMonthCoupon,
     createCommanderCheckout, readCommanderCheckout, createCommanderPortal,
+    createMemberPlanCheckout, readMemberPlanCheckout,
 } from '../../../src/lib/commanderBilling.mjs';
 
 export const config = { maxDuration: 30 };
@@ -68,6 +69,29 @@ export default async function handler(req, res) {
                     prices[tier] = { price: await ensurePlanPrice(stripe, tier), first_month_coupon: await ensureFirstMonthCoupon(stripe, tier) };
                 }
                 return res.status(200).json({ ok: true, prices });
+            }
+            case 'member_plan_checkout': {
+                const out = await createMemberPlanCheckout(stripe, {
+                    venueId: msg.venue_id,
+                    venueName: msg.venue_name,
+                    memberId: msg.member_id,
+                    planId: msg.plan_id,
+                    planName: msg.plan_name,
+                    amountCents: msg.amount_cents,
+                    promoCode: msg.promo_code,
+                    applyCredit: msg.apply_credit === true,
+                    operationId: msg.operation_id,
+                    email: msg.email,
+                    successUrl: msg.success_url,
+                    cancelUrl: msg.cancel_url,
+                });
+                if (out.error) return res.status(400).json({ ok: false, error: out.error });
+                return res.status(200).json({ ok: true, url: out.url, id: out.id });
+            }
+            case 'member_plan_session': {
+                const out = await readMemberPlanCheckout(stripe, msg.session_id);
+                if (out.error) return res.status(400).json({ ok: false, error: out.error });
+                return res.status(200).json({ ok: true, session: out });
             }
             default:
                 return res.status(400).json({ ok: false, error: 'Unknown Action' });

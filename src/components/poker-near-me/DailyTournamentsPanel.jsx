@@ -8,6 +8,7 @@ import { getInitialsColor, resolveVenueTimeZone } from './pnm-utils';
 import { qualifiedScheduleZone, scheduleCountdown } from '../../lib/poker-near-me/scheduleTemporal.mjs';
 import { homeGameUrl } from '../../lib/home-games/urls';
 import { safeImageUrl } from '../../lib/security/imageHosts.js';
+import LiveClubFreerollsBanner from './LiveClubFreerollsBanner';
 
 // ─── Game type normalization ───
 function formatGameType(raw) {
@@ -510,6 +511,7 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
 
   return (
     <div>
+      <LiveClubFreerollsBanner limit={4} title="Live Club Freerolls" />
       {/* Day-of-week tabs. Mobile phase 3: a wrapping row (it used to be a
           hidden-scrollbar rail, so on a phone Friday to Sunday were only
           reachable by sliding). */}

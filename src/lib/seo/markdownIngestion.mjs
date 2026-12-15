@@ -1826,7 +1826,18 @@ export function renderLocationDirectoryMarkdown({
     lines.push('');
   }
 
+  const stParam = stateCode ? `?state=${encodeURIComponent(String(stateCode).toUpperCase())}` : '';
+  const compareParam = Array.isArray(venues) && venues.length >= 2
+    ? `?venues=${encodeURIComponent(venues.slice(0, 3).map((v) => v.id).filter(Boolean).join(','))}`
+    : '';
   lines.push(
+    '## Related Live Poker Discovery Tools',
+    '',
+    `- [Daily & Nightly Poker Tournaments](https://smarter.poker/hub/daily-tournaments${stParam})`,
+    `- [Upcoming Poker Events & Festival Calendar](https://smarter.poker/hub/events-calendar${stParam})`,
+    `- [Side-By-Side Poker Room Compare](https://smarter.poker/hub/poker-near-me/compare${compareParam})`,
+    ...(stateCode ? [`- [Subscribable iCalendar (.ics) Tournament Feed](https://smarter.poker/api/poker/calendar-feed?state=${encodeURIComponent(String(stateCode).toUpperCase())}&day=all)`] : []),
+    '',
     '## Frequently Asked Questions',
     '',
     `### How Many Poker Rooms Are Listed In ${locationLabel}?`,

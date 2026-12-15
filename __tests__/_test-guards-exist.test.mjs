@@ -62,6 +62,7 @@ import './aeo-dynamic-og-cards.test.mjs';
 import './aeo-ai-agent-api.test.mjs';
 import './aeo-tool-schemas.test.mjs';
 import './aeo-freerolls-hub.test.mjs';
+import './world-hub-live-commander-freerolls.test.mjs';
 import './freeroll-prizes-are-chips.test.mjs';
 import './aeo-freerolls-calendar-og.test.mjs';
 import './aeo-freerolls-global-wiring.test.mjs';
@@ -1655,3 +1656,5 @@ import './social-live-tables-tournaments.law.test.mjs';
 // 2026-12-12 (Trivia Wave J 24-Hour Forensic Bug Hunt & Hardening): Postgrest thenable safety, 8 live SQL RPCs, OBS isolation, guest handoff, offline runner, unified SRS & PvP rematch.
 import './trivia-master-wave-j-forensic-hardening-20261212.test.mjs';
 import './trivia-master-wave-k-laws-20261212.test.mjs';
+// Poker Near Me Phase 22: ICU cache, ETag 304 SWR, SQL date bounds, map bbox, Commander Compare/offline offerings, full player loop, Geo-SEO/AEO Markdown, and 8-route E2E gates.
+import './pnm-phase22-ecosystem-perf-hardening.law.test.mjs';

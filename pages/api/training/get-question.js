@@ -1,7 +1,17 @@
 import { isFixedFlopGame } from '../../../src/lib/training/pioV31GameIds.mjs';
 import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
 import { exerciseGameType, exerciseSelectionError } from '../../../src/lib/training/catalogLessons.mjs';
-import { hasReviewedExerciseBank, assertTrainingQuestionReviewed, reviewedCacheLevel, reviewedCacheScope, preferReviewedLevel, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
+import * as questionReviewGate from '../../../src/lib/training/questionReviewGate.mjs';
+const {
+  hasReviewedExerciseBank,
+  assertTrainingQuestionReviewed,
+  reviewedCacheLevel,
+  reviewedCacheScope,
+  preferReviewedLevel,
+  readReviewedTrainingQuestionCandidates,
+  trainingGameHasReviewedQuestions,
+  trainingQuestionReviewUnavailableBody,
+} = questionReviewGate;
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * GET /api/training/get-question
@@ -321,7 +331,17 @@ export default async function handler(req, res) {
       ...(requestedFormat ? { format: requestedFormat } : {}),
     };
     const exerciseBank = hasReviewedExerciseBank(gameId);
-    const mathRevision = exerciseBank ? '' : distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'), {
+    const mixedExerciseBank = !exerciseBank
+      && typeof questionReviewGate.reviewedBankComposition === 'function'
+      && questionReviewGate.reviewedBankComposition(gameId).mode === 'mixed';
+    const hasAnyExerciseBank = exerciseBank || mixedExerciseBank;
+    const isExerciseRow = (row) => Boolean(
+      hasAnyExerciseBank
+      && (typeof questionReviewGate.isReviewedExerciseRow === 'function'
+        ? questionReviewGate.isReviewedExerciseRow(row, gameId)
+        : row?.question_data?.scenario?.isCatalogExercise === true),
+    );
+    const mathRevision = hasAnyExerciseBank ? '' : distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'), {
       targetStreet, bettingStructure: requestedBettingStructure,
     });
     const handOrdinal = Math.min(
@@ -358,15 +378,16 @@ export default async function handler(req, res) {
       const sourceOfTruth = pioQueryService.getGameConfig(gameId)?.sourceOfTruth;
       let rejectedForReview = false;
       const buildCanonicalCandidate = (candidate, sourceRow = null, kindOverride = null) => {
+        const rowIsExercise = exerciseBank || (mixedExerciseBank && (isExerciseRow(sourceRow) || candidate?.scenario?.isCatalogExercise === true));
         const row = buildTrainingCacheRow({
           question: candidate,
           questionId: sourceRow?.question_id || candidate?.id,
           gameId,
-          questionKind: exerciseBank ? 'PIO' : kindOverride || (preferredEngine === 'SCENARIO' ? 'SCENARIO'
+          questionKind: rowIsExercise ? 'PIO' : kindOverride || (preferredEngine === 'SCENARIO' ? 'SCENARIO'
             : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
-          gameType: exerciseBank ? exerciseGameType(gameId) : String(gameId).startsWith('mtt-') ? 'tournament'
+          gameType: rowIsExercise ? exerciseGameType(gameId) : String(gameId).startsWith('mtt-') ? 'tournament'
             : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
-          level: exerciseBank || gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && sourceRow?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
+          level: rowIsExercise || gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && sourceRow?.question_data?.scenario?.isExactArithmetic) ? 1 : reviewedCacheLevel(conceptEngine, sourceRow, level),
           generatedAt: sourceRow?.generated_at || new Date().toISOString(),
           id: sourceRow?.id || null,
         });
@@ -561,13 +582,18 @@ export default async function handler(req, res) {
               .select('id, question_data, question_id, engine_type, question_kind, canonical_policy, source_classification, quality_status, policy_version, policy_checksum, generated_at, source_created_at, level')
               .eq('game_id', gameId)
               .in('quality_status', ['active', 'active_fallback']);
-            query = reviewedCacheScope(query, conceptEngine, exerciseBank || gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : level);
+            if (!mixedExerciseBank) {
+              query = reviewedCacheScope(query, conceptEngine, exerciseBank || gameId === 'adv-002' || isFixedFlopGame(gameId) || (['adv-006', 'adv-013'].includes(gameId) && mathRevision) ? 1 : level);
+            }
             // Same rule as batch-preload: a validated Pio catalog game reads
             // its solver spots, and an ICMIZER chart game reads its audited
             // chart rows newest-first so older legacy/curated rows cannot crowd them out.
+            // A mixed bank reads both its reviewed solver and reviewed exercise rows.
             const declaredCacheCfg = pioQueryService.getGameConfig(gameId);
             if (exerciseBank) {
               query = query.eq('source_classification', 'CURATED').eq('question_kind', 'PIO');
+            } else if (mixedExerciseBank) {
+              query = query.in('source_classification', ['SOLVER_EXACT', 'CHART_AUDITED', 'CURATED']);
             } else if (declaredCacheCfg?.validatedPioCatalog === true) {
               query = query.eq('source_classification', 'SOLVER_EXACT').like('question_id', 'pio31:%');
             } else if (declaredCacheCfg?.sourceOfTruth === 'ICMIZER') {
@@ -615,10 +641,14 @@ export default async function handler(req, res) {
             .map((row) => ({ ...row, question_data: cacheQuestionFromRow(row) }))
             .filter((row) => cacheRowIsServingEligible(row)
               && !allocatedQuestionIds.has(row.question_id)
-              && (exerciseBank || conceptEngine === 'SCENARIO' || isFixedFlopGame(gameId)
+              && (hasAnyExerciseBank || conceptEngine === 'SCENARIO' || isFixedFlopGame(gameId)
                 || ['adv-002','adv-006','adv-013'].includes(gameId) || !seenQuestionIds.includes(row.question_id))),
           pioQueryService.getGameConfig(gameId),
-          exerciseBank ? { exerciseGameId: gameId } : {},
+          exerciseBank
+            ? { exerciseGameId: gameId }
+            : mixedExerciseBank
+              ? { allowMixedExerciseGameId: gameId }
+              : {},
         ).map((row) => ({
           ...row,
           question_data: normalizeCampaignQuestionWithoutFabrication(row?.question_data),
@@ -627,6 +657,7 @@ export default async function handler(req, res) {
           const declaredForRow = pioQueryService.getGameConfig(gameId);
           if (!q || !matchesFiniteMathCampaign(q, gameId, level, mathRevision) || !trainingQuestionMatchesSelection(q, attemptSelection)) return false;
           if (exerciseBank) return q.scenario?.isCatalogExercise === true;
+          if (mixedExerciseBank && isExerciseRow(row)) return q.scenario?.isCatalogExercise === true;
           if (!conceptFitsPokerRules(q.scenario?.spotType,
             requestedVariant || q.scenario?.variant,
             requestedBettingStructure || declaredForRow?.bettingStructure)) return false;
@@ -778,7 +809,7 @@ export default async function handler(req, res) {
       } : basePioConfig;
       const scenarioConfig = getGameScenarioConfig(gameId);
 
-      if (!question && exerciseBank) return res.status(422).json(trainingQuestionReviewUnavailableBody());
+      if (!question && hasAnyExerciseBank) return res.status(422).json(trainingQuestionReviewUnavailableBody());
       if (!question && pioConfig) {
         try {
           const deterministicEngine = await loadDeterministicGTOEngine();

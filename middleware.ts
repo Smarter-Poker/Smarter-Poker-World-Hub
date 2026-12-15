@@ -5,6 +5,7 @@ import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
 import { paidAcademyRedirect } from './src/lib/academy/paidAcademyEntry.mjs';
 import { presentsDecoy, requestAddress } from './src/lib/security/decoyCredentials.mjs';
+import { isTriviaContentPost } from './src/lib/trivia/contentOperationPolicy.mjs';
 import {
   MFA_SESSION_COOKIE,
   MFA_TRUSTED_DEVICE_COOKIE,
@@ -70,10 +71,18 @@ const AUTH_ALWAYS_ALLOW = [
   '/commander/pass',
   '/commander/pass/',
   '/commander/desk-display',
+  '/commander/clock-setup',
+  '/commander/displays/',
+  '/commander/td/',
+  '/commander/tournaments/',
+  '/audio/announcements/',
   // Read-only venue offerings and authenticated/card-secret member rewards lookup.
   '/commander/rewards',
+  '/api/commander/displays/live-clock',
+  '/api/commander/tournaments/',
   '/api/commander/public/venue-offerings',
   '/api/commander/memberships/public-rewards',
+  '/api/commander/memberships/mobile-checkout',
   '/api/commander/public/member-prefill',
   '/api/commander/public/member-pass',
   '/api/commander/public/member-pass-wallet',
@@ -373,8 +382,8 @@ export async function middleware(request: NextRequest) {
         return NextResponse.json({ error: 'Admin routes require authentication.' }, { status: 401 });
       }
 
-      // No admin secret = must be a human session. Require both
-      // Bearer auth and (for write methods) a valid MFA cookie.
+      // No admin secret = must be a human session. Require Bearer auth and,
+      // except for the scoped Trivia policy below, proof on write methods.
       // [Phase 6.1.22] MFA gate at the edge.
       const authHeader = request.headers.get('authorization');
       const hasBearer = authHeader?.startsWith('Bearer ') && (authHeader?.length ?? 0) > 20;
@@ -386,10 +395,16 @@ export async function middleware(request: NextRequest) {
         );
       }
 
-      // Require MFA cookie on any non-GET method. GET handlers are
+      // Require MFA cookie on non-read methods. GET handlers are
       // read-only introspection (health, check-*, list-*) and are
       // already covered by the Bearer check + handler-level auth.
       const method = request.method.toUpperCase();
+      // Owner-approved content policy (2026-12-14): these exact POST paths
+      // defer proof enforcement to withAdminSecondFactor, which verifies the
+      // session and parsed action. Only edit preview/save and curate approve
+      // omit MFA; quarantine, difficulty changes and unknown actions stay
+      // strict. Keep the bearer/decoy checks above and all handler authority.
+      const triviaContentPost = isTriviaContentPost(pathname, method);
       // [2026-12-11, wave 2] An authenticator-app sign-in (Supabase MFA,
       // aal2 with a 'totp' amr entry inside its 12 hours) is a second
       // factor too, and the preferred one. The edge cannot verify the
@@ -401,7 +416,7 @@ export async function middleware(request: NextRequest) {
       const authenticatorProof = totpProofFromClaims(bearerClaims, {
         expectedUserId: typeof bearerClaims?.sub === 'string' ? bearerClaims.sub : '',
       });
-      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && !authenticatorProof.ok) {
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && !triviaContentPost && !authenticatorProof.ok) {
         // [2026-08-04] Either factor satisfies the edge gate:
         //   - `mfa_session`        — 12h, minted on every code check
         //   - `mfa_trusted_device` — 30d, minted when the user asks
@@ -580,7 +595,7 @@ export const config = {
     // manifest.json, the prerender manifest) are deliberately NOT in the
     // extension list below. Pinned by
     // __tests__/club-arena-static-skips-middleware.test.mjs.
-    '/((?!api|_next/static|_next/image|favicon.ico|hub/club-arena/.*\\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|ogg|wav|m4a|mp4|webm)$).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|hub/club-arena/.*\\.(?:js|mjs|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp3|ogg|wav|m4a|mp4|webm)$|audio/announcements/.*\\.(?:mp3|ogg|wav|m4a|webm)$).*)',
     // Club Arena native app CORS (section 0) - nothing else runs on these
     '/api/club-arena/:path*',
     '/api/store/:path*',

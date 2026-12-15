@@ -16,8 +16,9 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Phase 18: daily-tournaments API selects poker_venues.venue_type and eliminates Unknown venueType fallback', () => {
   const src = read('pages/api/poker/daily-tournaments.js');
-  assert.ok(
-    src.includes("select('id, state, city, timezone, venue_type, address, zip, source, data_quality, logo_url, profile_photo_url')"),
+  assert.match(
+    src,
+    /\.select\(['"][^'"]*\bvenue_type\b[^'"]*['"]\)/,
     'daily-tournaments.js must select venue_type from poker_venues',
   );
   assert.ok(

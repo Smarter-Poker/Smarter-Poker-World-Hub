@@ -1,6 +1,6 @@
 {
   "project": "prj_op66GkZyZcygXQKm76iyycfVFAQx",
-  "captured": "2026-09-06T11:50:04.400Z",
+  "captured": "2026-12-15T00:08:18.937Z",
   "env": [
     {
       "key": "ADMIN_ROUTE_SECRET",
@@ -39,6 +39,12 @@
       "updatedAt": "2026-09-05T03:20:56.288Z"
     },
     {
+      "key": "DAILY_DIGEST_TO",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-16T04:41:43.241Z"
+    },
+    {
       "key": "DEPLOY_INTERNAL_SECRET",
       "target": "development,preview,production",
       "type": "encrypted",
@@ -54,13 +60,49 @@
       "key": "GH_PAT",
       "target": "development,preview,production",
       "type": "encrypted",
-      "updatedAt": "2026-09-06T09:45:13.979Z"
+      "updatedAt": "2026-12-15T00:08:17.985Z"
     },
     {
       "key": "HENDON_AUTO_SYNC_SECRET",
       "target": "production",
       "type": "encrypted",
       "updatedAt": "2026-03-25T03:00:12.944Z"
+    },
+    {
+      "key": "HORSE_SOLVER_V31_COMPACTOR_HMAC_SECRET",
+      "target": "preview",
+      "type": "sensitive",
+      "updatedAt": "2026-09-29T02:52:35.385Z"
+    },
+    {
+      "key": "HORSE_SOLVER_V31_COMPACTOR_HMAC_SECRET",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-23T21:53:52.147Z"
+    },
+    {
+      "key": "HORSE_SOLVER_V31_M1_HMAC_SECRET",
+      "target": "preview",
+      "type": "sensitive",
+      "updatedAt": "2026-09-29T02:52:34.306Z"
+    },
+    {
+      "key": "HORSE_SOLVER_V31_M1_HMAC_SECRET",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-07T00:21:49.876Z"
+    },
+    {
+      "key": "HORSE_SOLVER_V31_M2_HMAC_SECRET",
+      "target": "preview",
+      "type": "sensitive",
+      "updatedAt": "2026-09-29T02:52:34.856Z"
+    },
+    {
+      "key": "HORSE_SOLVER_V31_M2_HMAC_SECRET",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-07T00:30:20.123Z"
     },
     {
       "key": "INTERNAL_API_KEY",
@@ -84,7 +126,7 @@
       "key": "MANUS_API_KEY",
       "target": "production",
       "type": "encrypted",
-      "updatedAt": "2026-03-25T01:41:30.378Z"
+      "updatedAt": "2026-09-07T18:48:36.119Z"
     },
     {
       "key": "MY_PHONE_NUMBER",
@@ -123,6 +165,12 @@
       "updatedAt": "2026-04-03T22:11:24.754Z"
     },
     {
+      "key": "NEXT_PUBLIC_GUIDE_POSTHOG_KEY",
+      "target": "production",
+      "type": "encrypted",
+      "updatedAt": "2026-11-11T20:48:02.672Z"
+    },
+    {
       "key": "NEXT_PUBLIC_LIVEKIT_URL",
       "target": "production",
       "type": "encrypted",
@@ -133,6 +181,12 @@
       "target": "production",
       "type": "encrypted",
       "updatedAt": "2026-01-25T23:13:05.282Z"
+    },
+    {
+      "key": "NEXT_PUBLIC_REDDIT_PIXEL_ID",
+      "target": "development,preview,production",
+      "type": "plain",
+      "updatedAt": "2026-12-04T01:56:16.625Z"
     },
     {
       "key": "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
@@ -207,6 +261,60 @@
       "updatedAt": "2026-05-03T08:31:16.223Z"
     },
     {
+      "key": "PNM_MAX_SNAPSHOT_AGE_DAYS",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-02T16:49:46.368Z"
+    },
+    {
+      "key": "POSTHOG_REPORTING_API_KEY",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-13T00:48:21.907Z"
+    },
+    {
+      "key": "POSTHOG_REPORTING_PROJECT_ID",
+      "target": "production",
+      "type": "encrypted",
+      "updatedAt": "2026-11-11T20:48:01.288Z"
+    },
+    {
+      "key": "PRELUDE_API_KEY",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-12-07T17:13:51.484Z"
+    },
+    {
+      "key": "PRINTFUL_API_TOKEN",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-02T16:44:25.619Z"
+    },
+    {
+      "key": "PRINTFUL_AUTO_CONFIRM",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-02T16:46:21.066Z"
+    },
+    {
+      "key": "PRINTFUL_STORE_ID",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-02T16:44:27.053Z"
+    },
+    {
+      "key": "PRINTFUL_WEBHOOK_PUBLIC_KEY",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-17T11:53:25.204Z"
+    },
+    {
+      "key": "PRINTFUL_WEBHOOK_SECRET",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-17T11:53:24.882Z"
+    },
+    {
       "key": "PROBE_LOGIN_EMAIL",
       "target": "development,preview,production",
       "type": "sensitive",
@@ -229,6 +337,18 @@
       "target": "preview,production",
       "type": "sensitive",
       "updatedAt": "2026-05-18T15:40:19.474Z"
+    },
+    {
+      "key": "REDDIT_CAPI_TOKEN",
+      "target": "preview,production",
+      "type": "sensitive",
+      "updatedAt": "2026-12-06T16:53:37.116Z"
+    },
+    {
+      "key": "REDDIT_PIXEL_ID",
+      "target": "development,preview,production",
+      "type": "encrypted",
+      "updatedAt": "2026-12-04T01:56:16.625Z"
     },
     {
       "key": "RESEND_API_KEY",
@@ -255,10 +375,40 @@
       "updatedAt": "2026-05-03T08:31:16.587Z"
     },
     {
+      "key": "REWARD_INTEGRITY_MISSION_HASHES",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-12-09T17:08:26.340Z"
+    },
+    {
+      "key": "REWARD_INTEGRITY_STREAK_HASHES",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-12-09T17:08:26.340Z"
+    },
+    {
       "key": "SCRAPERAPI_KEY",
       "target": "development,preview,production",
       "type": "encrypted",
       "updatedAt": "2026-01-13T18:50:34.673Z"
+    },
+    {
+      "key": "SOLVER_WORKER_M1_HMAC_SECRET",
+      "target": "preview",
+      "type": "sensitive",
+      "updatedAt": "2026-10-07T05:04:05.241Z"
+    },
+    {
+      "key": "SOLVER_WORKER_M1_HMAC_SECRET",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-10-07T05:04:05.492Z"
+    },
+    {
+      "key": "SOLVER_WORKER_M2_HMAC_SECRET",
+      "target": "preview,production",
+      "type": "sensitive",
+      "updatedAt": "2026-09-10T16:22:51.002Z"
     },
     {
       "key": "STRIPE_SECRET_KEY",
@@ -270,19 +420,19 @@
       "key": "STRIPE_VIP_LIFETIME_PRICE_ID",
       "target": "preview,production",
       "type": "encrypted",
-      "updatedAt": "2026-09-05T18:16:27.693Z"
+      "updatedAt": "2026-11-02T01:09:55.569Z"
     },
     {
       "key": "STRIPE_VIP_MONTHLY_PRICE_ID",
       "target": "preview,production",
       "type": "encrypted",
-      "updatedAt": "2026-09-05T18:16:26.977Z"
+      "updatedAt": "2026-11-02T01:09:54.906Z"
     },
     {
       "key": "STRIPE_VIP_YEARLY_PRICE_ID",
       "target": "preview,production",
       "type": "encrypted",
-      "updatedAt": "2026-09-05T18:16:27.333Z"
+      "updatedAt": "2026-11-02T01:09:55.229Z"
     },
     {
       "key": "STRIPE_WEBHOOK_SECRET",
@@ -300,7 +450,61 @@
       "key": "SUPABASE_SERVICE_ROLE_KEY",
       "target": "production",
       "type": "sensitive",
-      "updatedAt": "2026-08-17T05:56:20.925Z"
+      "updatedAt": "2026-09-18T19:38:41.603Z"
+    },
+    {
+      "key": "SUPPORT_REPORTING_IMAP_PASSWORD",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-11T20:47:59.950Z"
+    },
+    {
+      "key": "TRAINING_GRADING_RECEIPT_SECRET",
+      "target": "development",
+      "type": "encrypted",
+      "updatedAt": "2026-09-06T23:13:37.357Z"
+    },
+    {
+      "key": "TRAINING_GRADING_RECEIPT_SECRET",
+      "target": "preview,production",
+      "type": "sensitive",
+      "updatedAt": "2026-09-06T23:13:35.886Z"
+    },
+    {
+      "key": "TRAINING_PHASE6_DELIVERY_EXPECTED_AUDIT_USER_ID",
+      "target": "development,preview,production",
+      "type": "plain",
+      "updatedAt": "2026-09-10T15:29:06.169Z"
+    },
+    {
+      "key": "TRIVIA_P3_SOLO_ENGINE_V3",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-24T07:11:57.545Z"
+    },
+    {
+      "key": "TRIVIA_PVP_ENABLED",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-24T04:23:23.860Z"
+    },
+    {
+      "key": "TRIVIA_PVP_HORSES_ENABLED",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-24T04:23:24.857Z"
+    },
+    {
+      "key": "TRIVIA_TOURNAMENT_HORSES_ENABLED",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-24T04:23:26.867Z"
+    },
+    {
+      "key": "TRIVIA_TOURNAMENTS_ENABLED",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-11-24T04:23:25.851Z"
     },
     {
       "key": "TWILIO_ACCOUNT_SID",
@@ -319,6 +523,12 @@
       "target": "production",
       "type": "encrypted",
       "updatedAt": "2026-01-24T20:46:36.896Z"
+    },
+    {
+      "key": "TWILIO_VERIFY_SERVICE_SID",
+      "target": "production",
+      "type": "sensitive",
+      "updatedAt": "2026-12-03T22:46:47.964Z"
     },
     {
       "key": "VAPID_PRIVATE_KEY",
@@ -348,13 +558,13 @@
       "key": "VERCEL_TOKEN",
       "target": "development",
       "type": "encrypted",
-      "updatedAt": "2026-05-10T13:47:27.005Z"
+      "updatedAt": "2026-12-15T00:08:18.462Z"
     },
     {
       "key": "VERCEL_TOKEN",
       "target": "production",
       "type": "sensitive",
-      "updatedAt": "2026-05-10T13:47:23.725Z"
+      "updatedAt": "2026-12-15T00:08:18.251Z"
     },
     {
       "key": "VITE_ANTIGRAVITY_ENABLED",

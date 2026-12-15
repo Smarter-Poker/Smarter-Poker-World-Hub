@@ -135,6 +135,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-memory-games-authored-reference',
     'training-memory-practice-authority',
     'training-milestone-reward-authority',
+    'training-mixed-bank-and-admin-inventory',
     'training-mixed-strategy-launch-authority',
     'training-multistreet-hand-manager',
     'training-next-street-authority',

@@ -353,6 +353,19 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
     && stack === Number(gameConfig?.pioStackDepth);
 }
 
+function matchesCatalogExerciseRow(row, exerciseGameId) {
+  const q = row?.question_data;
+  return Boolean(
+    row?.engine_type === 'PIO'
+    && row.source_classification === 'CURATED'
+    && q?.gameId === exerciseGameId
+    && q.id === row.question_id
+    && q.source === 'CURATED_SCENARIO'
+    && q.scenario?.isCatalogExercise === true
+    && q.scenario.isConceptQuestion === true
+  );
+}
+
 /**
  * Reject cache rows that belong to a different engine family before they can
  * bypass the configured solver. This is intentionally fail-closed for chart
@@ -360,19 +373,30 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
  */
 export function filterCachedRowsForGame(rows, gameConfig, options = {}) {
   if (options.exerciseGameId) {
-    return rows.filter(row => {
-      const q = row?.question_data;
-      return row?.engine_type === 'PIO' && row.source_classification === 'CURATED' &&
-        q?.gameId === options.exerciseGameId && q.id === row.question_id &&
-        q.source === 'CURATED_SCENARIO' && q.scenario?.isCatalogExercise === true &&
-        q.scenario.isConceptQuestion === true;
-    });
+    return rows.filter((row) => matchesCatalogExerciseRow(row, options.exerciseGameId));
   }
-  const streetCompatible = filterRowsToDeclaredStreet(rows, gameConfig);
-  const source = normalize(gameConfig?.sourceOfTruth);
+  const filterStandardRows = (candidateRows) => {
+    const streetCompatible = filterRowsToDeclaredStreet(candidateRows, gameConfig);
+    const source = normalize(gameConfig?.sourceOfTruth);
 
-  if (source === 'ICMIZER') return streetCompatible.filter((row) => isChartQuestion(row, gameConfig));
-  if (source === 'SCENARIO') return streetCompatible.filter(isScenarioQuestion);
+    if (source === 'ICMIZER') return streetCompatible.filter((row) => isChartQuestion(row, gameConfig));
+    if (source === 'SCENARIO') return streetCompatible.filter(isScenarioQuestion);
 
-  return streetCompatible.filter((row) => pioContractMatches(row, gameConfig, options));
+    return streetCompatible.filter((row) => pioContractMatches(row, gameConfig, options));
+  };
+
+  if (options.allowMixedExerciseGameId) {
+    const exerciseRows = [];
+    const standardRows = [];
+    for (const row of rows) {
+      if (matchesCatalogExerciseRow(row, options.allowMixedExerciseGameId)) {
+        exerciseRows.push(row);
+      } else {
+        standardRows.push(row);
+      }
+    }
+    return [...filterStandardRows(standardRows), ...exerciseRows];
+  }
+
+  return filterStandardRows(rows);
 }

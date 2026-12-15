@@ -116,21 +116,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (!error || errorDetail) return undefined;
     const t = setTimeout(() => setError(null), 8000);
-    const triviaHandoff = useMemo(() => {
-    const rawRedirect = Array.isArray(router.query?.redirect)
-      ? router.query.redirect[0]
-      : router.query?.redirect;
-    if (typeof rawRedirect !== 'string' || !isSafeRelativePath(rawRedirect)) return null;
-    try {
-      const parsed = new URL(rawRedirect, 'https://smarter.poker');
-      if (parsed.pathname !== '/hub/trivia/daily') return null;
-      return readGuestQuizHandoffFromUrl(parsed.searchParams);
-    } catch {
-      return null;
-    }
-  }, [router.query?.redirect]);
-
-  return () => clearTimeout(t);
+    return () => clearTimeout(t);
   }, [error, errorDetail]);
 
   // ── Show the reason the callback bounced us here (Dan 2026-08-25) ────────

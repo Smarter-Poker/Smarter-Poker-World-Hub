@@ -92,7 +92,7 @@ const PREFLOP_SCHEMA = hubProductSchema({
     ],
   },
 });
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 // confetti loaded lazily on first use
 let _confetti = null;
 async function fireConfetti(opts) {
@@ -138,9 +138,7 @@ import { useHaptics } from '../../src/hooks/useHaptics';
 import { useOnlineStatus, OFFLINE_TOAST } from '../../src/hooks/useOnlineStatus';
 import { TUTORIAL_WILL_OPEN_EVENT } from '../../src/tutorials';
 
-const PageTransition = dynamic(() => import('../../src/components/transitions/PageTransition'), {
-  ssr: false,
-});
+const PageTransition = dynamic(() => import('../../src/components/transitions/PageTransition'));
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), {
   ssr: false,
 });
@@ -497,19 +495,9 @@ const LEADERBOARD_COLUMNS = [
   },
 ];
 
-// Signals, in the same commit, that the client-only lab has mounted. It only
-// ever renders inside the ssr:false PageTransition, so the layout effect never
-// runs on the server.
-function LabMounted({ onMount }) {
-  useLayoutEffect(() => {
-    onMount();
-  }, [onMount]);
-  return null;
-}
-
-// First-paint skeleton that mirrors the menu: hero, daily card, seven mode
-// cards, the level list. One class (.preflop-skel) and one keyframe in
-// src/styles/worlds/preflop-smarterdesign.css.
+// Only the personal dashboard waits for its first load. The public heading,
+// navigation and mode artwork render before this skeleton, including in the
+// server HTML, so the first paint never waits for the account lookup.
 function MenuSkeleton() {
   return (
     <div
@@ -517,14 +505,7 @@ function MenuSkeleton() {
       aria-busy="true"
       aria-label="Loading Preflop Charts"
     >
-      <div className="preflop-skel" style={{ height: 230, marginBottom: 16 }} />
-      <div className="preflop-skel" style={{ height: 48, marginBottom: 14 }} />
       <div className="preflop-skel" style={{ height: 120, marginBottom: 14 }} />
-      <div className="preflop-mode-rail" aria-hidden="true">
-        {Array.from({ length: 7 }, (_, i) => (
-          <div key={i} className="preflop-skel" style={{ height: 112 }} />
-        ))}
-      </div>
       <div className="preflop-skel" style={{ height: 300, marginTop: 14 }} />
     </div>
   );
@@ -759,14 +740,6 @@ export default function MemoryGamesPage() {
   // RPC: public.rpc_memory_dashboard(uuid). Renders grade chip + per-level
   // mastery + daily-challenge state in one round-trip (replaces 5+ fetches).
   const [memoryDashboard, setMemoryDashboard] = useState(null);
-  // HOLD THE LAB'S PLACE (2026-10-16). The lab is client-only, so the server
-  // HTML held only the summary and the written-out ranges, and a phone painted
-  // them at the top; hydration then inserted ~4,400px of lab above them and
-  // moved the whole screen (mobile CLS 1.05). A viewport-tall spacer keeps
-  // that copy below the fold until the lab mounts and replaces it in the same
-  // commit. The server-rendered words and their order are unchanged.
-  const [labMounted, setLabMounted] = useState(false);
-  const markLabMounted = useCallback(() => setLabMounted(true), []);
   const [memoryDashboardLoading, setMemoryDashboardLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const isInitialLoad = useInitialLoadRef();
@@ -1921,13 +1894,8 @@ export default function MemoryGamesPage() {
 
   return (
     <>
-      {/* AEO phase 3 (2026-09-17): this MUST stay outside <PageTransition>.
-          PageTransition is dynamic(..., { ssr: false }), so a head that sits
-          inside it never reaches the server HTML. /hub/preflop-charts shipped
-          no title, no description and no canonical to any crawler, while
-          sitting in the sitemap at priority 0.7. The render-blocking Google
-          Fonts stylesheet went with it: the site self-hosts both families
-          through next/font, so the link fetched nothing this page used. */}
+      {/* Metadata stays independent of the visual shell and its loading
+          states. The page uses the site's self-hosted next/font families. */}
       <SEOHead
         title="Preflop Range Lab: Free Local Range Practice"
         description="Practice Authored Preflop Reference Ranges In Free Local Drills On Smarter.Poker. Results Stay On The Page: They Do Not Change Account Progress, Rank Or Rewards. Free To Play."
@@ -1948,8 +1916,6 @@ export default function MemoryGamesPage() {
       </Head>
 
     <PageTransition disableInitialAnimation>
-      <LabMounted onMount={markLabMounted} />
-
       <HubPageShell
         className="preflop"
         maxWidth={1080}
@@ -1988,9 +1954,7 @@ export default function MemoryGamesPage() {
 
           {/* Main Content */}
           <div style={styles.content}>
-            {mode === 'menu' && showMenuSkeleton && <MenuSkeleton />}
-
-            {mode === 'menu' && !showMenuSkeleton && (
+            {mode === 'menu' && (
               <PullToRefresh onRefresh={refreshMenu} disabled={anySheetOpen}>
                 <div className="preflop-menu">
                   {/* Title */}
@@ -2045,7 +2009,7 @@ export default function MemoryGamesPage() {
                               width={640}
                               height={360}
                               loading={m.featured ? 'eager' : 'lazy'}
-                              decoding="async"
+                              decoding={m.featured ? 'sync' : 'async'}
                             />
                           </span>
                           <span className="preflop-mode-scrim" aria-hidden="true" />
@@ -2087,6 +2051,8 @@ export default function MemoryGamesPage() {
                     })}
                   </div>
 
+                  {showMenuSkeleton ? <MenuSkeleton /> : (
+                    <>
                   {/* Leaderboard Section */}
                   {gameType === 'leaderboard' && (
                     <div className="preflop-board-panel is-gold">
@@ -2789,6 +2755,8 @@ export default function MemoryGamesPage() {
                       setGameNotice={setGameNotice}
                     />
                   )}
+                    </>
+                  )}
                 </div>
               </PullToRefresh>
             )}
@@ -3304,10 +3272,8 @@ export default function MemoryGamesPage() {
                 }
             `}</style>
     </PageTransition>
-    {/* Outside <PageTransition> for the same reason the head is, and
-        AFTER it so the app still opens at the top of the page: this is the
-        only body copy a crawler that runs no JavaScript ever sees here. */}
-    {!labMounted && <div aria-hidden="true" style={{ minHeight: '100dvh' }} />}
+    {/* Keep the explanatory copy after the server-rendered lab, in the same
+        reading order before and after hydration. */}
     <HubPageSummary page="preflop-charts" as="h1" />
     {/* The charts themselves, in words, for the reader and the engine that
         never run the lab above (AEO phase 3, 2026-09-19). */}

@@ -110,6 +110,11 @@ const NextStartingEventBanner = dynamic(
   { ssr: false }
 );
 
+const LiveClubFreerollsBanner = dynamic(
+  () => import('../../../src/components/poker-near-me/LiveClubFreerollsBanner'),
+  { ssr: false }
+);
+
 const VenueTrustBreakdown = dynamic(
   () => import('../../../src/components/poker-near-me/VenueTrustBreakdown'),
   { ssr: false }
@@ -1316,6 +1321,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       hours: venue.hours || null,
       hours_weekday: venue.hours_weekday,
       hours_weekend: venue.hours_weekend,
+      poker_tables: venue.poker_tables ?? null,
+      games_offered: venue.games_offered || [],
+      stakes_cash: venue.stakes_cash || [],
+      commander_enabled: venue.commander_enabled === true,
+      commander_venue_id: venue.commander_venue_id || null,
       daily_tournaments: venue.daily_tournaments || [],
     };
     const cacheKeys = new Set([
@@ -4626,6 +4636,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* ============================================ */}
+            {/* LIVE CLUB COMMANDER FREEROLLS SECTION         */}
+            {/* ============================================ */}
+            {venue?.id && (
+              <LiveClubFreerollsBanner
+                venueId={venue.id}
+                title="Live Club Freerolls At This Room"
+              />
+            )}
+
+            {/* ============================================ */}
             {/* PROMOTIONS SECTION                            */}
             {/* ============================================ */}
             {promotions.length > 0 && (
@@ -7082,6 +7102,28 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             flex-direction: column;
             text-align: center;
             gap: 12px;
+          }
+        }
+        @media print {
+          .pnm-console-family-nav,
+          .pnm-sd-top,
+          .action-buttons,
+          .checkin-btn,
+          .review-form,
+          .waitlist-join-link,
+          .nearby-venues-section,
+          .claim-section,
+          .map-section,
+          .venue-row-report {
+            display: none !important;
+          }
+          body,
+          main,
+          section,
+          .daily-tournaments-matrix-table {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            box-shadow: none !important;
           }
         }
       ` }} />
