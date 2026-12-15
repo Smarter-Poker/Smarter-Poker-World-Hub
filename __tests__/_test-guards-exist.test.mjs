@@ -64,6 +64,7 @@ import './aeo-tool-schemas.test.mjs';
 import './aeo-freerolls-hub.test.mjs';
 import './world-hub-live-commander-freerolls.test.mjs';
 import './world-hub-freerolls-phase5.test.mjs';
+import './world-hub-freerolls-hardening.test.mjs';
 import './freeroll-prizes-are-chips.test.mjs';
 import './aeo-freerolls-calendar-og.test.mjs';
 import './aeo-freerolls-global-wiring.test.mjs';
