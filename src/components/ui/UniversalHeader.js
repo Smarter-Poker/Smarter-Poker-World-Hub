@@ -325,9 +325,30 @@ export function createGlobalHeaderStore() {
 
 const sameHeaders = (a, b) => a.length === b.length && a.every((element, index) => element === b[index]);
 
+/**
+ * True when this World Hub document is loaded inside Club Arena's same-origin
+ * HubFrame (`<iframe data-ca-hub-frame="true">`), where Club Arena already
+ * renders the single hoisted GlobalHeader at viewport y = 0 above the action bar.
+ */
+export function isClubArenaHubFrame() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top && window.frameElement?.getAttribute?.('data-ca-hub-frame') === 'true';
+  } catch (_) {
+    return false;
+  }
+}
+
 export function GlobalHeaderSlot({ store }) {
   const [headers, setHeaders] = useState(() => store.snapshot());
+  const [framedInClubArena, setFramedInClubArena] = useState(false);
   useIsomorphicLayoutEffect(() => {
+    if (isClubArenaHubFrame()) {
+      setFramedInClubArena(true);
+      document.documentElement.style.setProperty('--sp-header-height', '0px');
+      document.documentElement.style.setProperty('--ca-global-header-height', '0px');
+      return undefined;
+    }
     const sync = () => setHeaders((previous) => {
       const next = store.snapshot();
       return sameHeaders(previous, next) ? previous : next;
@@ -337,6 +358,7 @@ export function GlobalHeaderSlot({ store }) {
     sync();
     return unsubscribe;
   }, [store]);
+  if (framedInClubArena) return null;
   // Positional keys: the next route's header reuses the same DOM.
   return headers.map((header, index) => <Fragment key={index}>{header}</Fragment>);
 }
@@ -1170,15 +1192,22 @@ export default function UniversalHeader({
   const backInProgressRef = useRef(false);
 
   // Publish the responsive header's REAL rendered height, including safe areas, as
-  // --sp-header-height on <html>; sub-bars use `top: var(--sp-header-height)`.
+  // --sp-header-height (and Club Arena parity alias --ca-global-header-height)
+  // on <html>; sub-bars use `top: var(--sp-header-height)`.
   const headerObserverRef = useRef(null);
+  const headerViewportCleanupRef = useRef(null);
   const publishHeaderHeight = useCallback((el) => {
     if (typeof window === 'undefined') return;
     if (headerObserverRef.current) {
       headerObserverRef.current.disconnect();
       headerObserverRef.current = null;
     }
+    if (headerViewportCleanupRef.current) {
+      headerViewportCleanupRef.current();
+      headerViewportCleanupRef.current = null;
+    }
     if (!el) return;
+    if (isClubArenaHubFrame()) return;
     const root = document.documentElement;
     // Writing a custom property on <html> re-styles the whole page (~470ms per
     // write on /hub/training in WebKit), and this used to write the same 40px
@@ -1189,7 +1218,10 @@ export default function UniversalHeader({
       const h = Math.round(measured ?? el.getBoundingClientRect().height);
       if (!(h > 0)) return;
       const value = `${h}px`;
-      if (root.style.getPropertyValue('--sp-header-height') !== value) root.style.setProperty('--sp-header-height', value);
+      if (root.style.getPropertyValue('--sp-header-height') !== value) {
+        root.style.setProperty('--sp-header-height', value);
+        root.style.setProperty('--ca-global-header-height', value);
+      }
     };
     write();
     if (typeof ResizeObserver === 'function') {
@@ -1200,6 +1232,12 @@ export default function UniversalHeader({
       });
       ro.observe(el);
       headerObserverRef.current = ro;
+    }
+    const vv = window.visualViewport;
+    if (vv) {
+      const onViewportResize = () => write();
+      vv.addEventListener('resize', onViewportResize, { passive: true });
+      headerViewportCleanupRef.current = () => vv.removeEventListener('resize', onViewportResize);
     }
   }, []);
 
@@ -1740,7 +1778,9 @@ export default function UniversalHeader({
         />
       )}
 
-      <div className="approved-global-header__clearance" aria-hidden="true" />
+      {!(isMounted && isClubArenaHubFrame()) && (
+        <div className="approved-global-header__clearance" aria-hidden="true" />
+      )}
       {headerInPlace}
 
 
