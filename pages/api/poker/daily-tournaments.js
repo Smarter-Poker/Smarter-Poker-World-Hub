@@ -1071,7 +1071,7 @@ async function handler(req, res) {
                   structure_speed: t.structure_speed ?? null,
                   entries_to_cover: t.entries_to_cover ?? null,
                   fee_pct: t.fee_pct ?? null,
-                  venueType: t.venueType,
+                  venueType: t.venueType && t.venueType !== 'Unknown' ? t.venueType : null,
                   timezone: t.venue_timezone ?? t.timezone ?? null,
                   commander_enabled: Boolean(t.commander_enabled),
                   is_home_game: Boolean(t.is_home_game),

@@ -9,6 +9,7 @@
  * Serves at https://smarter.poker/sitemap-tournaments.xml
  */
 
+import { createClient } from '@supabase/supabase-js';
 import {
   SERIES_GUIDE_PAGES,
   generateSitemapXml,
@@ -58,10 +59,31 @@ const TOURNAMENT_HUB_PAGES = [
   { path: '/hub/commander/tournaments', priority: '0.8', changefreq: 'daily' },
 ];
 
+async function fetchLatestTournamentEvidenceLastmod() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  try {
+    const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await sb
+      .from('venue_daily_tournaments')
+      .select('scrape_timestamp')
+      .eq('is_active', true)
+      .not('scrape_timestamp', 'is', null)
+      .order('scrape_timestamp', { ascending: false })
+      .limit(1);
+    if (error || !Array.isArray(data) || !data[0]?.scrape_timestamp) return null;
+    const iso = String(data[0].scrape_timestamp).slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getServerSideProps({ req, res }) {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const evidenceLastmod = await fetchLatestTournamentEvidenceLastmod();
   const sitemap = generateSitemapXml([
-    ...TOURNAMENT_HUB_PAGES.map((entry) => ({ ...entry, lastmod: todayIso })),
+    ...TOURNAMENT_HUB_PAGES.map((entry) => (evidenceLastmod ? { ...entry, lastmod: evidenceLastmod } : entry)),
     ...SERIES_GUIDE_PAGES,
   ]);
 

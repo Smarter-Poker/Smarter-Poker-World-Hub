@@ -35,6 +35,7 @@ import { describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } f
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import { parseSmartDiscoveryQuery } from '../../src/lib/poker-near-me/smartSearch.mjs';
+import { formatRoomTimezoneAbbr, buildBankrollSessionHandoffUrl } from '../../src/lib/poker-near-me/tournamentIntelligence.mjs';
 
 function readDailyOfflineCache(key) {
     if (typeof window === 'undefined' || !key) return null;
@@ -2570,6 +2571,29 @@ export default function DailyTournaments() {
                         .spinner { animation-duration: 2s !important; }
                     }
 
+                    /* ═══ Ink-Friendly Print Schedule View (@media print) ═══ */
+                    @media print {
+                        .controls-bar, .dt-toolbar-row, .pnm-filter-row, .card-actions,
+                        .dt-search-row, .dt-plan-tray, .day-tabs, .calendar-modal-overlay,
+                        nav, header, footer { display: none !important; }
+                        .daily-tournaments-page, .dt-layout, .tournament-card {
+                            background: #ffffff !important;
+                            color: #111827 !important;
+                            box-shadow: none !important;
+                        }
+                        .tournament-card {
+                            border: 1px solid #cbd5e1 !important;
+                            break-inside: avoid;
+                            page-break-inside: avoid;
+                            margin-bottom: 10px !important;
+                        }
+                        .card-time, .card-venue, .card-tournament-name, .card-buyin, .card-location, .tag {
+                            color: #111827 !important;
+                            background: transparent !important;
+                            border-color: #94a3b8 !important;
+                        }
+                    }
+
                     /* Hoisted TournamentCard styles (single page stylesheet instead of per-card DOM duplication) */
                     .dt-subscribe-link {
                         display: inline-flex;
@@ -2758,7 +2782,13 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                     <PokerIdentityMark src={t.logo_url} name={t.venue_name} size={56} />
                 </div>
                 <div className="card-top-meta">
-                    <span className="card-time">{formatTime(t.start_time)}</span>
+                    <span className="card-time">
+                        {formatTime(t.start_time)}
+                        {(() => {
+                            const tzAbbr = formatRoomTimezoneAbbr(t.state, t.timezone);
+                            return tzAbbr ? <span className="card-tz" data-testid="daily-card-tz"> {tzAbbr}</span> : null;
+                        })()}
+                    </span>
                     {t.tournament_name && t.tournament_name !== t.venue_name && !t.tournament_name.match(/Buy In$/i) && !t.tournament_name.match(/^(pdf_action|viewport|fc-head|rh-flat|cookie|null|undefined)$/i) && t.tournament_name.length < 120 && (
                         <p className="card-tournament-name">{t.tournament_name}</p>
                     )}
@@ -2861,7 +2891,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                     </button>
                 )}
                 <Link
-                    href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(t.venue_id || '')}&venue_name=${encodeURIComponent(t.venue_name || '')}&buy_in=${encodeURIComponent(t.buy_in || '')}&description=${encodeURIComponent(t.tournament_name || '')}`}
+                    href={buildBankrollSessionHandoffUrl(t)}
                     legacyBehavior
                 >
                     <a className="card-link" data-testid="daily-log-tournament-link">Log Tournament</a>

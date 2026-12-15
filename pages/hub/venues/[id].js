@@ -589,7 +589,7 @@ async function resolveVenueViaApi(req, id) {
 // commander_home_table_id and search_vector (a full tsvector that also bloated
 // every venue page's HTML).
 const PUBLIC_VENUE_FIELDS = [
-  'id', 'name', 'venue_type', 'address', 'city', 'state', 'country',
+  'id', 'name', 'venue_type', 'address', 'city', 'state', 'zip_code', 'zip', 'country',
   'latitude', 'longitude', 'lat', 'lng', 'phone', 'website',
   'hours', 'hours_weekday', 'hours_weekend',
   'poker_atlas_url', 'pokeratlas_url', 'has_tournaments',

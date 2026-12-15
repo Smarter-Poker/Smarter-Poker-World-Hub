@@ -240,7 +240,13 @@ export default async function handler(req, res) {
     if (ltCacheKey && ltRouteCache.has(ltCacheKey)) {
       const cached = ltRouteCache.get(ltCacheKey);
       if (Math.abs(Date.now() - cached.time) < LT_ROUTE_CACHE_TTL_MS) {
-        res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        if (countsOnlyMode && !req.query?._rt) {
+          res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+          res.setHeader('CDN-Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+          res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+        } else {
+          res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+        }
         res.setHeader('Vary', 'Accept-Encoding');
         if (cached.etag) {
           res.setHeader('ETag', cached.etag);
@@ -1060,6 +1066,11 @@ export default async function handler(req, res) {
         venues: outputVenues,
       };
       res.setHeader('Vary', 'Accept-Encoding');
+      if (countsOnlyMode && !req.query?._rt && !payloadMetadata.degraded && !commanderDegraded && !truncated) {
+        res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+        res.setHeader('CDN-Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+        res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+      }
       // Deterministic weak ETag excluding volatile age_minutes / data_age_minutes
       const stableSig = JSON.stringify({
         last_scrape: payloadMetadata.last_scrape,
