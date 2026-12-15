@@ -6244,12 +6244,11 @@ function UniversalDynamicTable({
         const rngMeta = rngAvailable && rngMode && Number.isInteger(rngRoll)
             ? { rngRoll, rngMode: rngHighLow }
             : null;
-        const decisionMs = Math.round(elapsed * 1000);
-        lastRecordedDecisionMsRef.current = decisionMs;
+        lastRecordedDecisionMsRef.current = Math.round(elapsed * 1000);
         const confidenceMeta = Number.isFinite(Number(selectedConfidencePct))
             ? { confidencePct: Number(selectedConfidencePct) }
             : null;
-        if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs, ...(rngMeta || {}), ...(confidenceMeta || {}), ...(extraMeta || {}) });
+        if (onAnswer) onAnswer(resolvedId, { answerTimeSeconds: elapsed, decisionMs: Math.round(elapsed * 1000), ...(rngMeta || {}), ...(confidenceMeta || {}), ...(extraMeta || {}) });
         try { busEmit('ARENA_HAND_ANSWERED', { answerId: resolvedId, timeSeconds: elapsed, questionNumber, gradingPending: true }); } catch (e) { console.warn('[App] Handled exception:', e); }
     }, [showFeedback, selectedAnswer, computedFrequencies, onAnswer, questionNumber, correctAnswer, rngMode, rngHighLow, rngRoll, rngAvailable, displayOptions, options, foldProtectionEnabled, foldProtectionCheck?.shouldIntercept, foldProtectionPendingOptionId, currentStreet, heroStack, pot, selectedConfidencePct]);
 
