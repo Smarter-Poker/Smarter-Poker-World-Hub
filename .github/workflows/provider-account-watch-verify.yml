@@ -34,7 +34,7 @@ jobs:
           body_file=$(mktemp)
           http_code=$(curl -sS -o "$body_file" -w "%{http_code}" \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "https://smarter.poker/api/internal/provider-account-watch?trigger=probe")
+            "https://smarter.poker/api/internal/provider-account-watch?trigger=on-demand")
           echo "HTTP status: ${http_code}"
           if [ "$http_code" != "200" ]; then
             echo "::error::provider-account-watch probe returned HTTP ${http_code}"
@@ -43,9 +43,17 @@ jobs:
           node -e '
             const fs = require("fs");
             const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-            const endpoints = data?.coverage?.endpoints || {};
+            const endpoints = data?.endpoints || data?.coverage?.endpoints || {};
+            const complete = data?.complete || data?.coverage?.complete || [];
+            const endpointCount = Object.keys(endpoints).length;
+            console.log("Run ID:", data?.run_id ?? "unknown");
+            console.log("Endpoints observed:", endpointCount);
+            console.log("Complete kinds:", complete.join(", "));
+            if (endpointCount === 0) {
+              console.error("No endpoint statuses returned; refusing vacuous pass.");
+              process.exit(1);
+            }
             const authErrors = Object.entries(endpoints).filter(([, s]) => s === 401 || s === 403);
-            console.log("Complete kinds:", (data?.coverage?.complete || []).join(", "));
             console.log("Auth errors (401/403):", authErrors.length);
             if (authErrors.length > 0) {
               console.error("Failing endpoints:", authErrors.map(([k, v]) => `${k}=${v}`).join(", "));
