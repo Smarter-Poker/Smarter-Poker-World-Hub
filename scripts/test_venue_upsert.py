@@ -142,6 +142,22 @@ class UpsertFlowTests(unittest.TestCase):
         self.assertNotIn("address", posted[0])
         self.assertEqual(posted[0]["name"], "New Charity Room")
 
+    def test_claimed_commander_venue_blocks_operator_owned_fields(self):
+        existing = {
+            "id": 1828, "name": "Lodge Card Club", "state": "TX", "city": "Round Rock",
+            "is_active": True, "is_suppressed": False,
+            "is_claimed": True, "commander_enabled": True,
+        }
+        scraped = {
+            "phone": "(512) 000-0000",
+            "website": "https://scraped.example",
+            "hours": "9am-5pm",
+            "address": "100 Main St",
+            "pokeratlas_url": "https://www.pokeratlas.com/poker-room/lodge",
+        }
+        patch = vu.fill_only_patch(existing, scraped)
+        self.assertEqual(patch, {"pokeratlas_url": "https://www.pokeratlas.com/poker-room/lodge"})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

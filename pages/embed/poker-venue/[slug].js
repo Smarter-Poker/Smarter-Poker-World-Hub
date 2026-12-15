@@ -14,6 +14,8 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
   const [venue, setVenue] = useState(null);
   const [liveGames, setLiveGames] = useState([]);
   const [tournaments, setTournaments] = useState([]);
+  const [commanderPromos, setCommanderPromos] = useState([]);
+  const [commanderActiveTournaments, setCommanderActiveTournaments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const showCash = initialView !== 'tournaments';
@@ -47,6 +49,8 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
     setVenue(null);
     setLiveGames([]);
     setTournaments([]);
+    setCommanderPromos([]);
+    setCommanderActiveTournaments([]);
 
     fetch(`/api/poker/venues?id=${encodeURIComponent(initialSlug)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -64,12 +68,15 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
         const dtVenueParam = isNumericId
           ? String(v.id)
           : (v.venue_type === 'home_game' ? `home_game_${v.id}` : null);
-        const [ltRes, dtRes] = await Promise.all([
+        const [ltRes, dtRes, cmdPubRes] = await Promise.all([
           showCash && isNumericId
             ? fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
             : Promise.resolve(null),
           showTournaments && dtVenueParam
             ? fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(dtVenueParam)}&compact=1&limit=${rowLimit}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            : Promise.resolve(null),
+          v.commander_enabled && isNumericId
+            ? fetch(`/api/public/venue/${encodeURIComponent(v.id)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
             : Promise.resolve(null),
         ]);
         if (cancelled) return;
@@ -77,7 +84,25 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
           ? ltRes.venues.find((lv) => String(lv.venue_id) === String(v.id)) || null
           : null;
         setLiveGames(Array.isArray(matchedLive?.games) ? matchedLive.games.slice(0, rowLimit) : []);
-        setTournaments(Array.isArray(dtRes?.tournaments) ? dtRes.tournaments.slice(0, rowLimit) : []);
+        const cmdData = cmdPubRes?.success ? cmdPubRes.data : null;
+        const cmdActive = Array.isArray(cmdData?.active_tournaments) ? cmdData.active_tournaments : [];
+        const cmdUpcoming = Array.isArray(cmdData?.upcoming_tournaments) ? cmdData.upcoming_tournaments : [];
+        const cmdPromos = Array.isArray(cmdData?.promotions) ? cmdData.promotions : [];
+        setCommanderActiveTournaments(cmdActive.slice(0, 4));
+        setCommanderPromos(cmdPromos.slice(0, 4));
+        const dtList = Array.isArray(dtRes?.tournaments) ? dtRes.tournaments : [];
+        const mergedTournaments = dtList.length > 0
+          ? dtList
+          : cmdUpcoming.map((ct) => ({
+              id: `cmd_up_${ct.id}`,
+              tournament_name: ct.name || 'Club Commander Tournament',
+              buy_in: Number(ct.buyin_amount || 0) + Number(ct.buyin_fee || 0),
+              guaranteed: Number(ct.guaranteed_pool || 0) || null,
+              starting_stack: Number(ct.starting_chips || 0) || null,
+              start_time: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : null,
+              is_commander_tournament: true,
+            }));
+        setTournaments(mergedTournaments.slice(0, rowLimit));
         setLoading(false);
       })
       .catch(() => {
@@ -91,9 +116,13 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
   }, [initialSlug, showCash, showTournaments, rowLimit]);
 
   const openStatus = venue ? getVenueOpenStatus(venue) : null;
+  const embedRefParam = venue?.id ? `?ref=embed_${encodeURIComponent(String(venue.id))}` : '';
   const venueUrl = venue?.slug
-    ? `https://smarter.poker/hub/venues/${encodeURIComponent(venue.slug)}`
-    : `https://smarter.poker/hub/venues/${encodeURIComponent(initialSlug || '')}`;
+    ? `https://smarter.poker/hub/venues/${encodeURIComponent(venue.slug)}${embedRefParam}`
+    : `https://smarter.poker/hub/venues/${encodeURIComponent(initialSlug || '')}${embedRefParam}`;
+  const waitlistUrl = venue?.commander_enabled && venue?.id
+    ? `https://smarter.poker/hub/commander/waitlist/${encodeURIComponent(String(venue.id))}${embedRefParam}`
+    : null;
 
   return (
     <>
@@ -146,12 +175,39 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                   })}
                 </ul>
               )}
+              {waitlistUrl && (
+                <div style={{ marginTop: 10 }}>
+                  <a
+                    href={waitlistUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="pnm-embed-link"
+                    style={{ display: 'inline-block', minHeight: 44, lineHeight: '24px' }}
+                  >
+                    Join Live Waitlist
+                  </a>
+                </div>
+              )}
             </section>
             )}
 
             {showTournaments && (
             <section className="pnm-embed-card">
               <h2 className="pnm-embed-section-title">Daily Tournaments</h2>
+              {commanderActiveTournaments.length > 0 && (
+                <ul className="pnm-embed-list" style={{ marginBottom: 10 }}>
+                  {commanderActiveTournaments.map((at, idx) => (
+                    <li key={`active-${at.id || idx}`} className="pnm-embed-row">
+                      <span className="pnm-embed-row-main">
+                        <strong>Live Now:</strong> {at.name || 'Club Commander Tournament'}
+                      </span>
+                      <span className="pnm-embed-row-meta">
+                        {Number(at.current_entries) > 0 ? `${at.current_entries} Entries` : 'Running'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {tournaments.length === 0 ? (
                 <p className="pnm-embed-muted">No Scheduled Daily Tournaments Listed Today.</p>
               ) : (
@@ -188,6 +244,20 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                   })}
                 </ul>
               )}
+            </section>
+            )}
+
+            {commanderPromos.length > 0 && (
+            <section className="pnm-embed-card">
+              <h2 className="pnm-embed-section-title">Live Room Promotions</h2>
+              <ul className="pnm-embed-list">
+                {commanderPromos.map((pr, idx) => (
+                  <li key={`promo-${pr.id || idx}`} className="pnm-embed-row">
+                    <span className="pnm-embed-row-main">{pr.name || pr.title || 'Room Promotion'}</span>
+                    <span className="pnm-embed-row-meta">{pr.prize_value ? `$${Number(pr.prize_value).toLocaleString()}` : 'Active'}</span>
+                  </li>
+                ))}
+              </ul>
             </section>
             )}
           </div>

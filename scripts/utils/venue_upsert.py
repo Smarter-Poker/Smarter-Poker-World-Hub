@@ -113,15 +113,27 @@ def find_matching_venue(candidates, venue):
     return None
 
 
+_OPERATOR_OWNED_FIELDS = frozenset({
+    "address", "phone", "website", "zip",
+    "hours", "hours_weekday", "hours_weekend",
+    "games_offered", "stakes_cash",
+})
+
+
 def fill_only_patch(existing, scraped):
     """Fields from `scraped` that may be written onto `existing`.
 
     Only fields the existing row leaves empty are filled; protected identity
-    fields are never written by an update.
+    fields are never written by an update. When a venue is claimed AND
+    Commander-enabled, operator-owned fields are also never overwritten by
+    background scrapers.
     """
+    is_commander_claimed = bool(existing.get("is_claimed")) and bool(existing.get("commander_enabled"))
     patch = {}
     for key, value in scraped.items():
         if key in _PROTECTED_FIELDS or _is_empty(value):
+            continue
+        if is_commander_claimed and key in _OPERATOR_OWNED_FIELDS:
             continue
         if key == "address" and not plausible_street_address(value):
             continue
@@ -132,7 +144,8 @@ def fill_only_patch(existing, scraped):
 
 _EXISTING_COLUMNS = (
     "id,name,city,state,is_suppressed,is_active,address,phone,website,zip,"
-    "latitude,longitude,venue_type,source,pokeratlas_url,data_quality"
+    "latitude,longitude,venue_type,source,pokeratlas_url,data_quality,"
+    "is_claimed,commander_enabled"
 )
 
 

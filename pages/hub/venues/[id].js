@@ -3518,9 +3518,75 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
             )}
 
             {/* ============================================ */}
+            {/* LIVE CLUB COMMANDER ACTIVE TOURNAMENTS       */}
+            {/* ============================================ */}
+            {Array.isArray(commanderFloor?.active_tournaments) && commanderFloor.active_tournaments.length > 0 && (
+              <section className="cash-game-schedule-section" data-testid="commander-active-tournaments">
+                <div className="section-header-row">
+                  <h2 className="section-title">Live Club Commander Tournaments Running Now</h2>
+                </div>
+                <div style={{ display: 'grid', gap: '10px', marginTop: '10px' }}>
+                  {commanderFloor.active_tournaments.map((at, idx) => (
+                    <div
+                      key={`cmd-live-t-${at.id || idx}`}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '12px 14px',
+                        background: 'rgba(14, 165, 233, 0.08)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: '#ffffff' }}>
+                          {at.name || 'Club Commander Tournament'}
+                        </div>
+                        <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '2px' }}>
+                          {String(at.status || 'running').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                          {Number(at.current_level) > 0 ? ` • Level ${at.current_level}` : ''}
+                          {Number(at.current_entries) > 0 ? ` • ${at.current_entries} Entries` : ''}
+                          {Number(at.players_remaining) > 0 ? ` • ${at.players_remaining} Remaining` : ''}
+                        </div>
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: '#7dd3fc' }}>
+                        {Number(at.buyin_amount) > 0 ? formatMoney(Number(at.buyin_amount) + Number(at.buyin_fee || 0)) : 'Live'}
+                        {Number(at.guaranteed_pool) > 0 ? ` • ${formatMoney(at.guaranteed_pool)} GTD` : ''}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* ============================================ */}
             {/* UPCOMING TOURNAMENT SCHEDULE               */}
             {/* ============================================ */}
-            {tournamentSchedule && tournamentSchedule.length > 0 && (
+            {(() => {
+              const cmdUpcoming = Array.isArray(commanderFloor?.upcoming_tournaments)
+                ? commanderFloor.upcoming_tournaments.map((ct) => ({
+                    id: `cmd_upcoming_${ct.id}`,
+                    day_of_week: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleDateString('en-US', { weekday: 'long', timeZone: venueZone || 'America/Chicago' }) : 'Upcoming',
+                    start_time: ct.scheduled_start ? new Date(ct.scheduled_start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: venueZone || 'America/Chicago' }) : 'TBD',
+                    tournament_name: ct.name || 'Club Commander Tournament',
+                    buy_in: Number(ct.buyin_amount || 0) + Number(ct.buyin_fee || 0),
+                    guaranteed: Number(ct.guaranteed_pool || 0) || null,
+                    game_type: ct.variant || 'NLH',
+                    starting_stack: Number(ct.starting_chips || 0) || null,
+                    late_registration: ct.late_registration_levels ? `Lvl ${ct.late_registration_levels}` : null,
+                    is_commander_tournament: true,
+                  }))
+                : [];
+              const combinedUpcoming = [
+                ...cmdUpcoming,
+                ...(tournamentSchedule || []).filter((ts) => !cmdUpcoming.some((cu) =>
+                  String(cu.day_of_week).toLowerCase() === String(ts.day_of_week || '').toLowerCase()
+                  && String(cu.start_time).toLowerCase() === String(ts.start_time || '').toLowerCase()
+                )),
+              ];
+              return combinedUpcoming.length > 0 && (
               <section className="cash-game-schedule-section">
                 <div className="section-header-row">
                   <h2 className="section-title">
@@ -3552,7 +3618,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       </tr>
                     </thead>
                     <tbody>
-                      {tournamentSchedule.map((t, idx) => (
+                      {combinedUpcoming.map((t, idx) => (
                         <tr key={t.id || idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                           <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '600', color: '#00D4FF' }}>
                             {t.day_of_week} • {t.start_time}
@@ -3606,7 +3672,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                   </table>
                 </div>
               </section>
-            )}
+              );
+            })()}
 
             {/* ============================================ */}
             {/* CASH GAME SCHEDULE SECTION                  */}

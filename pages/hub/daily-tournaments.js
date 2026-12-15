@@ -2829,6 +2829,15 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                     )}
                     {(t.city || t.state) && <p className="card-location">{[t.city, t.state].filter(Boolean).join(', ')}</p>}
                     <div className="card-tags">
+                        {t.is_commander_tournament && (
+                            <span
+                                className="tag"
+                                data-testid="daily-commander-verified-badge"
+                                style={{ borderColor: 'rgba(56, 189, 248, 0.55)', background: 'rgba(14, 165, 233, 0.18)', color: '#e0f2fe', fontWeight: 700 }}
+                            >
+                                Official Commander{Number(t.current_entries) > 0 ? ` • ${Number(t.current_entries)} Entries` : ''}
+                            </span>
+                        )}
                         <span className={`tag game-type ${(t.game_type || '').toLowerCase()}`}>{formatGameType(t.game_type)}</span>
                         {t.format && <span className="tag format">{t.format}</span>}
                         {t.guaranteed > 0 && <span className="tag guaranteed">{formatMoney(t.guaranteed)} GTD</span>}
