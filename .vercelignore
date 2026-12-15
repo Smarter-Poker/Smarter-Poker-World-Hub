@@ -47,6 +47,9 @@ node_modules/
 /scripts/academy-voice/
 /scripts/upload-academy-clips-to-storage.mjs
 /scripts/verify-academy-felt-mobile.mjs
+# Open Claw host-only cron dispatcher & deploy script (never read by Vercel build/runtime).
+/scripts/openclaw-cron-dispatcher.py
+/scripts/deploy-openclaw.sh
 
 # ── DATA SCRAPING OUTPUT (11k+ files — scraper logs only) ─────
 # These subdirs contain scraper logs/evidence NOT imported by code
