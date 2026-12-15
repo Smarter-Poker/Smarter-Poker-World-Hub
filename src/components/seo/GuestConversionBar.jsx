@@ -366,6 +366,24 @@ export default function GuestConversionBar() {
           letter-spacing: 0.05em;
           line-height: 1.2;
           white-space: nowrap;
+          flex-shrink: 0;
+        }
+
+        @media (min-width: 1024px) {
+          .sd-guest-bar__inner {
+            flex-wrap: nowrap;
+          }
+
+          .sd-guest-bar__copy {
+            flex-wrap: nowrap;
+            overflow: hidden;
+          }
+
+          .sd-guest-bar__text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
         }
 
         .sd-guest-bar__actions {
