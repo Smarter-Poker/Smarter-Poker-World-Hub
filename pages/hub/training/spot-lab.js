@@ -944,7 +944,7 @@ export default function SpotLabPage() {
                 </Link>
               )}
               <Link
-                href={`/hub/training/jarvis?context=mistake&position=${encodeURIComponent(hydratedQueryContext?.position || 'BTN')}&street=${encodeURIComponent(hydratedQueryContext?.street || 'flop')}`}
+                href={`/hub/training/jarvis?context=spot&source=spot-lab&position=${encodeURIComponent(hydratedQueryContext?.position || 'BTN')}&street=${encodeURIComponent(hydratedQueryContext?.street || 'flop')}${hydratedQueryContext?.board ? `&board=${encodeURIComponent(hydratedQueryContext.board)}` : ''}`}
                 className="sd-button"
                 data-spot-lab-ask-jarvis="true"
                 style={{ textDecoration: 'none' }}

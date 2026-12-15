@@ -254,6 +254,17 @@ export async function runTrainingPostDeployCanary({
     return { status: res.status };
   });
 
+  // 10. Wave W Spoiler-Free Spot OG Card consumer contract
+  await runCheck('GET /api/og/training-daily-card?spoilerFree=1 (Spot Card SVG)', async () => {
+    const res = await timedFetch('/api/og/training-daily-card?gameId=cash-002&street=flop&spot=BTN+vs+BB+80BB&board=As+7d+2c&spoilerFree=1');
+    if (res.status !== 200) throw new Error(`Expected HTTP 200, received ${res.status}`);
+    const body = await res.text();
+    if (!body.includes('BTN vs BB 80BB') || !body.includes('As 7d 2c') || !body.includes('cash-002')) {
+      throw new Error('Spoiler-free OG card did not render spot, board, and gameId parameters');
+    }
+    return { status: res.status, spotRendered: true };
+  });
+
   const passedCount = checks.filter((c) => c.ok).length;
   const failedCount = checks.length - passedCount;
 

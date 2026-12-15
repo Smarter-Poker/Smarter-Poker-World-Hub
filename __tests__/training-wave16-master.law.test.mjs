@@ -1014,3 +1014,42 @@ test('Law 11: Wave V Timeout Sweep (Admin Inventory & Recommendations), Daily 7-
   const spotLabSrc = readText('pages/hub/training/spot-lab.js');
   assert.match(spotLabSrc, /data-spot-lab-ask-jarvis="true"/);
 });
+
+test('Law 12: Wave W Forensic Hardening (Spoiler-Free Spot OG Consumer, Jarvis context=spot Handoff, Leaderboard Timeout & 21-Check Canary)', () => {
+  // 12a. OG card endpoint must honor spoilerFree=1, spot, street, board, and gameId
+  const ogSrc = readText('pages/api/og/training-daily-card.js');
+  assert.match(ogSrc, /isSpotCardMode/);
+  assert.match(ogSrc, /req\.query\?\.spoilerFree/);
+  assert.match(ogSrc, /req\.query\?\.spot/);
+  assert.match(ogSrc, /req\.query\?\.board/);
+  assert.match(ogSrc, /req\.query\?\.gameId/);
+  assert.match(ogSrc, /SMARTER\.POKER GTO STUDY SPOT/);
+
+  // 12b. Jarvis must support first-class context=spot handoff for Daily Challenge & Spot Lab
+  const jarvisSrc = readText('pages/hub/training/jarvis.js');
+  assert.match(jarvisSrc, /rawContext === 'spot'/);
+  assert.match(jarvisSrc, /Daily Challenge Handoff/);
+  assert.match(jarvisSrc, /Spot Lab Handoff/);
+  assert.match(jarvisSrc, /Back To Daily Challenge/);
+  assert.match(jarvisSrc, /Back To Spot Lab/);
+
+  const dailySrc = readText('pages/hub/training/daily-challenge.js');
+  assert.match(dailySrc, /context:\s*'spot'/);
+  assert.match(dailySrc, /source:\s*'daily-challenge'/);
+
+  const spotLabSrc = readText('pages/hub/training/spot-lab.js');
+  assert.match(spotLabSrc, /context=spot&source=spot-lab/);
+
+  // 12c. Leaderboard API timeout safeguard
+  const lbSrc = readText('pages/api/training/leaderboard.js');
+  assert.match(lbSrc, /LEADERBOARD_TIMEOUT_MS/);
+  assert.match(lbSrc, /TRAINING_LEADERBOARD_TIMEOUT/);
+  assert.match(lbSrc, /Promise\.race\(/);
+
+  // 12d. 21-check canary includes spoilerFree=1 OG card consumer assertion
+  if (fs.existsSync(absPath('scripts/ci/training-post-deploy-canary.mjs'))) {
+    const canarySrc = readText('scripts/ci/training-post-deploy-canary.mjs');
+    assert.match(canarySrc, /spoilerFree=1/);
+    assert.match(canarySrc, /BTN vs BB 80BB/);
+  }
+});
