@@ -1843,7 +1843,7 @@ export function buildPromoBlockForSegment(
     return {
         eyebrow: 'Newsletter Subscriber Account Upgrade',
         headline: 'Create Your Free Smarter.Poker Account: Claim 30-Day VIP On Phone Verify',
-        body: 'Upgrade your Weekly Wire subscription to a free Smarter.Poker account through this invitation and verify your phone number to unlock Free 30-Day VIP On Phone Verify. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), for new players once per account.',
+        body: 'Upgrade your Weekly Wire subscription to a free Smarter.Poker account through this invitation and verify your phone number to unlock Free 30-Day VIP On Phone Verify. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone.',
         ctaLabel: 'Create Free Account & Claim Rewards',
         ctaUrl: upgradeSignupUrl,
     };

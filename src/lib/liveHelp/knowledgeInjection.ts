@@ -154,7 +154,7 @@ ${JARVIS_KNOWLEDGE.worldHub.orbs.map(orb =>
                 knowledgeSections.push(`
 ## DIAMOND STORE
 - **Bundles**: Starter (1,000💎), Value (5,000💎), Premium (10,000💎), Ultimate (50,000💎)
-- **VIP Membership**: Monthly $20/month by card, first month $1 for a first-time card subscriber with a confirmed email (one time per account, card only), including 500 Diamonds and 25 Chips (25 Chips for new players, once per account); Yearly $200; Lifetime $500 (one payment)
+- **VIP Membership**: Monthly $20/month by card, first month $1 for a first-time card subscriber with a confirmed email (one time per account, card only), including 500 Diamonds and 25 Chips (once per account with a verified phone, available to all players with no expiration date); Yearly $200; Lifetime $500 (one payment)
 - **VIP With Diamonds**: A Diamond-funded month is 2,000 Diamonds with no first-month discount
 - **VIP Terms**: Cancel anytime. Every paid renewal gives 20 promo chips and 500 Diamonds; on the $1 offer it starts with the first full-price renewal. Verifying your phone number gives 1 month of VIP free, no card needed (VIP only, no Diamonds or chips). Purchase at /hub/vip-membership/monthly
 - **Checkout**: Add to cart → cart badge → review → Stripe payment → instant delivery
