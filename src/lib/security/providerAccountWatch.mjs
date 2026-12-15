@@ -31,6 +31,8 @@ import { alertEventKey, withDestination } from '../operationalAlerts.mjs';
 
 export const COVERAGE_GAP_ALERT_SOURCE = 'worldhub.provider-account-watch';
 export const COVERAGE_GAP_ALERT_NAME = 'ProviderAccountWatchCoverageGap';
+export const TOKEN_EXPIRING_ALERT_NAME = 'ProviderAccountTokenExpiringSoon';
+export const TOKEN_EXPIRY_WARNING_DAYS = 14;
 
 export const REPOS = [
   'Smarter-Poker/Smarter-Poker-World-Hub',
@@ -384,6 +386,50 @@ export function buildCoverageGapAlerts({ coverage, env = {}, now = Date.now() } 
   return alerts;
 }
 
+/**
+ * Build deduplicated Production Alerts when any manual Vercel API token is
+ * within TOKEN_EXPIRY_WARNING_DAYS (14 days) of expiry so credentials are
+ * rotated before they turn into HTTP 401/403 blind spots. Never includes any
+ * token secret (Vercel's /v5/user/tokens API never returns values).
+ */
+export function buildExpiringTokenAlerts({ items = [], now = Date.now(), warningDays = TOKEN_EXPIRY_WARNING_DAYS } = {}) {
+  const cutoffMs = now + warningDays * 86_400_000;
+  const utcDay = new Date(now).toISOString().slice(0, 10);
+  const alerts = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    if (item?.provider !== 'vercel' || item?.kind !== 'token') continue;
+    if (item?.detail?.origin !== 'manual') continue;
+    const exp = Number(item?.detail?.expiresAt);
+    if (!Number.isFinite(exp) || exp > cutoffMs) continue;
+    const daysRemaining = Math.max(0, Math.ceil((exp - now) / 86_400_000));
+    const tokenName = String(item?.detail?.name || item?.key || 'unknown').slice(0, 120);
+    const expiresAtIso = new Date(exp).toISOString();
+    alerts.push({
+      source: COVERAGE_GAP_ALERT_SOURCE,
+      event_key: alertEventKey({
+        source: COVERAGE_GAP_ALERT_SOURCE,
+        alertname: TOKEN_EXPIRING_ALERT_NAME,
+        provider: 'vercel',
+        token_id: String(item.key || ''),
+        day: utcDay,
+      }),
+      alertname: TOKEN_EXPIRING_ALERT_NAME,
+      status: 'firing',
+      severity: 'warning',
+      payload: withDestination({
+        summary: `Manual Vercel token "${tokenName}" expires in ${daysRemaining} day(s) (${expiresAtIso.slice(0, 10)})`,
+        provider: 'vercel',
+        token_id: String(item.key || ''),
+        token_name: tokenName,
+        expires_at: expiresAtIso,
+        days_remaining: daysRemaining,
+        next_step: `Rotate "${tokenName}" before ${expiresAtIso.slice(0, 10)} in Vercel account settings and update scripts/ci/vercel-env-baseline.json if stored in hub-vanguard.`,
+      }),
+    });
+  }
+  return alerts;
+}
+
 export async function runProviderAccountWatch({ env = process.env, fetchImpl = globalThis.fetch, trigger = 'scheduled', now = Date.now() } = {}) {
   const coverage = newCoverage();
   const supabase = { url: String(env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').trim(), key: String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim(), fetchImpl };
@@ -438,8 +484,12 @@ export async function runProviderAccountWatch({ env = process.env, fetchImpl = g
     p_trigger: trigger, p_items: items, p_events: events, p_coverage: coverage,
   });
 
-  // Emit deduplicated Production Alerts for any HTTP 401/403 blind spots on configured providers.
-  const gapAlerts = buildCoverageGapAlerts({ coverage, env, now });
+  // Emit deduplicated Production Alerts for any HTTP 401/403 blind spots on configured providers
+  // and any manual Vercel API tokens approaching expiry within 14 days.
+  const gapAlerts = [
+    ...buildCoverageGapAlerts({ coverage, env, now }),
+    ...buildExpiringTokenAlerts({ items: vercel.items, now }),
+  ];
   const coverageAlerts = { attempted: gapAlerts.length, recorded: 0 };
   if (gapAlerts.length > 0) {
     try {

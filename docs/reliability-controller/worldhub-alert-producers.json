@@ -1,0 +1,34 @@
+{
+  "$comment": "Every worldhub.* operational alert source recorded through fn_record_operational_alert(s) must declare its resolution path. Guarded by __tests__/every-worldhub-alert-producer-has-a-resolver.law.test.mjs so no new World Hub alert producer can ship without a resolve contract (class hardening for ProviderAccountWatchCoverageGap, 2026-12-14).",
+  "sources": {
+    "worldhub.auth-anomaly": {
+      "kind": "point-in-time",
+      "via": "Hourly security anomaly burst (2FA failure spike, Sign Out Everywhere burst, multi-account device login); reviewed per incident in operational_alert_events"
+    },
+    "worldhub.csp-report": {
+      "kind": "point-in-time",
+      "via": "CSP violation episode spike; reviewed per incident in operational_alert_events"
+    },
+    "worldhub.deploy-monitor": {
+      "kind": "twin-event",
+      "via": "pages/api/deploy-monitor.js posts resolved event on READY deployment for matching deploymentId"
+    },
+    "worldhub.provider-account-watch": {
+      "kind": "in-function",
+      "resolver": "Club Arena public.fn_provider_account_observe (migration 20261215001322)",
+      "condition": "A subsequent provider-account-watch run queries that provider and observes zero responses with that alert's HTTP status (401/403)"
+    },
+    "worldhub.push-health": {
+      "kind": "twin-event",
+      "via": "src/lib/push/pushHealthOperationalAlerts.mjs posts :resolved twin when push health recovers"
+    },
+    "worldhub.stripe-webhook": {
+      "kind": "point-in-time",
+      "via": "Stripe webhook delivery/signature anomaly; reviewed per incident in operational_alert_events"
+    },
+    "worldhub.trivia-questions": {
+      "kind": "twin-event",
+      "via": "pages/api/cron/trivia-pool-guard.js posts :resolved twin when trivia question pool recovers"
+    }
+  }
+}
