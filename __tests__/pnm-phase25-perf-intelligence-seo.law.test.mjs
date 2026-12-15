@@ -111,3 +111,14 @@ test('Phase 25 Law 6: post-deploy verifier probes real If-None-Match 304 and Pla
   assert.match(smoke, /mobile_daily_report_modal_and_overflow/, 'Playwright smoke must exercise mobile 390px modal open/close + overflow check');
   assert.match(smoke, /offline_venue_cache_banner/, 'Playwright smoke must exercise offline venue cache banner via setOffline(true)');
 });
+
+test('Phase 25 Law 7: daily-tournaments ETag excludes volatile lastUpdated for deterministic 304s, and VenueOfflineBanner is statically bundled + reactive to browser offline events', () => {
+  const dt = read('pages/api/poker/daily-tournaments.js');
+  const etagBlock = dt.slice(dt.indexOf('const etagHash ='), dt.indexOf('const etag ='));
+  assert.doesNotMatch(etagBlock, /lastUpdated/, 'daily-tournaments etagHash must exclude volatile lastUpdated timestamp so cross-isolate If-None-Match returns 304');
+
+  const venuePage = read('pages/hub/venues/[id].js');
+  assert.match(venuePage, /import VenueOfflineBanner from '\.\.\/\.\.\/\.\.\/src\/components\/poker-near-me\/VenueOfflineBanner';/, 'VenueOfflineBanner must be statically imported so it renders without a network chunk fetch while offline');
+  assert.match(venuePage, /window\.addEventListener\('offline', onOffline\)/, 'venue detail page must react immediately to browser offline events');
+  assert.match(venuePage, /\(isShowingOfflineCache \|\| isNetworkOffline\)/, 'VenueOfflineBanner must render when either offline fallback or browser offline state is active');
+});

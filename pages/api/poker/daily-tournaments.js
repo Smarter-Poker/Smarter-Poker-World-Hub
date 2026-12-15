@@ -1173,7 +1173,6 @@ async function handler(req, res) {
                       day: payload.day,
                       date: payload.date,
                       totalVenues: payload.totalVenues,
-                      lastUpdated: payload.lastUpdated,
                       compact: effectiveCompactMode,
                       includeGroups,
                       venueMeta,
@@ -1191,7 +1190,7 @@ async function handler(req, res) {
               }
               res.setHeader('ETag', etag);
               res.setHeader('Vary', 'Accept-Encoding');
-              if (req.headers['if-none-match'] === etag) {
+              if (String(req.headers?.['if-none-match'] || '').trim() === etag) {
                   return res.status(304).end();
               }
           }

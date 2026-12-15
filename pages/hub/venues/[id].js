@@ -126,10 +126,7 @@ const VenueMobileActionBar = dynamic(
   { ssr: false }
 );
 
-const VenueOfflineBanner = dynamic(
-  () => import('../../../src/components/poker-near-me/VenueOfflineBanner'),
-  { ssr: false }
-);
+import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
 
 const VenueOwnerClaimCard = dynamic(
   () => import('../../../src/components/poker-near-me/VenueOwnerClaimCard'),
@@ -1247,6 +1244,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     ? String(venue.id)
     : (/^\d+$/.test(String(routeId || '')) ? String(routeId) : null);
   const isShowingOfflineCache = !liveVenue && Boolean(offlineFallback?.data);
+  const [isNetworkOffline, setIsNetworkOffline] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const syncOnline = () => setIsNetworkOffline(window.navigator?.onLine === false);
+    const onOffline = () => setIsNetworkOffline(true);
+    const onOnline = () => setIsNetworkOffline(false);
+    syncOnline();
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -2683,7 +2695,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
         {venue && (
           <>
-            {isShowingOfflineCache && (
+            {(isShowingOfflineCache || isNetworkOffline) && (
               <VenueOfflineBanner
                 cachedAt={offlineFallback?.savedAt}
                 isExpired={Boolean(offlineFallback?.expired)}
