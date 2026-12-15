@@ -33,6 +33,9 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-busy="true">
             <h1>Loading Your Account...</h1>
             <p>Checking Your Verification Status.</p>
+            <form onSubmit={(event) => { event.preventDefault(); }}>
+                <button type="submit" disabled style={{ display: 'none' }} aria-label="Loading Your Account...">Loading Your Account...</button>
+            </form>
         </section>
     </main>;
 
