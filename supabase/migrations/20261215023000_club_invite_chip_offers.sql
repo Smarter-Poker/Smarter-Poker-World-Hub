@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS public.club_invite_chip_offers (
 
 ALTER TABLE public.club_invite_chip_offers ENABLE ROW LEVEL SECURITY;
 
+REVOKE ALL ON TABLE public.club_invite_chip_offers FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.club_invite_chip_offers TO authenticated;
+GRANT ALL ON TABLE public.club_invite_chip_offers TO service_role;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
