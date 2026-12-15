@@ -8,7 +8,7 @@
  */
 
 import { isFixedFlopGame } from '../../../../src/lib/training/pioV31GameIds.mjs';
-import { reviewedGameId } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
+import { reviewedGameId, trainingTruthClassificationForGame } from '../../../../src/lib/training/trainingReviewCoverage.mjs';
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -67,11 +67,20 @@ function getDifficultyTierLabel(difficulty) {
   return 'Mastery Boss (Tier 5/5)';
 }
 
-function getEngineLabel(engine) {
+function getEngineLabel(engine, gameId = null) {
+  if (gameId) {
+    const truth = trainingTruthClassificationForGame(gameId);
+    if (truth?.code === 'SOLVER_VERIFIED' || truth?.code === 'SOLVER_COMPARISON') {
+      return 'PioSOLVER 3.8.0 V31 GTO Engine';
+    }
+    if (truth?.label && truth.code !== 'UNVERIFIED') {
+      return `${truth.label} Verification Engine`;
+    }
+  }
   const key = String(engine || 'PIO').toUpperCase();
   if (key === 'CHART') return 'Nash Push/Fold Chart Engine';
   if (key === 'SCENARIO') return 'Live Scenario Decision Engine';
-  return 'PioSOLVER 3.8.0 V31 GTO Engine';
+  return 'Exact Math Verification Engine';
 }
 
 function buildSeoTitle(gameName) {
@@ -144,7 +153,7 @@ function buildMasteryBullets(game, config) {
   const focus = toTitleCase(game.description || game.focus || 'Execute Solver-Backed Lines');
   const format = toTitleCase(config.format || '6-Max Cash');
   const stack = String(config.stackDepth || '100BB');
-  const engineLabel = getEngineLabel(config.engine);
+  const engineLabel = getEngineLabel(config.engine, game.id);
   const category = String(game.category || 'CASH').toUpperCase();
 
   const bullet1 = `Core Focus: ${focus} Inside ${format} Spots At ${stack} Effective Stacks.`;
@@ -168,7 +177,7 @@ function buildFaqs(game, config) {
   const format = toTitleCase(config.format || '6-Max Cash');
   const stack = String(config.stackDepth || '100BB');
   const focus = toTitleCase(game.description || game.focus || 'Train Solver-Backed Decisions');
-  const engineLabel = getEngineLabel(config.engine);
+  const engineLabel = getEngineLabel(config.engine, game.id);
 
   return [
     {
@@ -245,7 +254,7 @@ export default function DrillBriefingPage({ game, config, related }) {
   const categoryLabel = getCategoryLabel(game.category);
   const formatLabel = toTitleCase(config.format);
   const difficultyLabel = getDifficultyTierLabel(game.difficulty);
-  const engineLabel = getEngineLabel(config.engine);
+  const engineLabel = getEngineLabel(config.engine, game.id);
   const overviewFocus = toTitleCase(game.description || game.focus);
   const masteryBullets = buildMasteryBullets(game, config);
   const faqs = buildFaqs(game, config);
@@ -370,6 +379,20 @@ export default function DrillBriefingPage({ game, config, related }) {
             >
               100% Free Browser Drill
             </span>
+            <span
+              data-drill-truth-code={trainingTruthClassificationForGame(game.id).code}
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: '#86daff',
+                border: '1px solid rgba(134,218,255,0.45)',
+                padding: '3px 10px',
+              }}
+            >
+              Content Basis: {trainingTruthClassificationForGame(game.id).label}
+            </span>
           </div>
 
           <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 12px', color: '#f8fafc' }}>
@@ -409,6 +432,22 @@ export default function DrillBriefingPage({ game, config, related }) {
               }}
             >
               Open Pro Spot Lab Matrix
+            </Link>
+            <Link
+              href="/hub/training/glossary?section=methodology"
+              data-training-methodology-link="true"
+              style={{
+                display: 'inline-block',
+                background: '#040d18',
+                color: '#86daff',
+                border: '1px solid rgba(134,218,255,0.45)',
+                fontWeight: 700,
+                fontSize: 14,
+                padding: '11px 18px',
+                textDecoration: 'none',
+              }}
+            >
+              Proof Of Math
             </Link>
           </div>
         </header>
