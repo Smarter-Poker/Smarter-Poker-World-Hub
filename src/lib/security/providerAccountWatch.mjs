@@ -399,8 +399,10 @@ export function buildExpiringTokenAlerts({ items = [], now = Date.now(), warning
   for (const item of Array.isArray(items) ? items : []) {
     if (item?.provider !== 'vercel' || item?.kind !== 'token') continue;
     if (item?.detail?.origin !== 'manual') continue;
-    const exp = Number(item?.detail?.expiresAt);
-    if (!Number.isFinite(exp) || exp > cutoffMs) continue;
+    const rawExp = item?.detail?.expiresAt;
+    if (rawExp === null || rawExp === undefined || rawExp === '') continue;
+    const exp = Number(rawExp);
+    if (!Number.isFinite(exp) || exp <= 0 || exp > cutoffMs) continue;
     const daysRemaining = Math.max(0, Math.ceil((exp - now) / 86_400_000));
     const tokenName = String(item?.detail?.name || item?.key || 'unknown').slice(0, 120);
     const expiresAtIso = new Date(exp).toISOString();
