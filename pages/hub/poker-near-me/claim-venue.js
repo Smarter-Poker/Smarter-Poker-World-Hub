@@ -275,9 +275,9 @@ export default function CommanderClaimVenuePage() {
             {hasSearched && !searching && !searchError && searchResults.length === 0 && (
               <div role="status" style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', fontSize: '14px', color: '#cbd5e1' }}>
                 No Matching Poker Near Me Listings Found For &ldquo;{searchQuery.trim()}&rdquo;.{' '}
-                <Link href="/commander/register?from=pnm_claim" style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'underline' }}>
+                <a href="https://commander.smarter.poker/commander/register?from=pnm_claim" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'underline' }}>
                   Register A New Room On Club Commander
-                </Link>
+                </a>
               </div>
             )}
 
@@ -396,9 +396,9 @@ export default function CommanderClaimVenuePage() {
                   <strong>This Listing Is Already Claimed Or Connected To Club Commander.</strong>{' '}
                   If You Are An Authorized Owner Or Manager Requesting Access Or An Ownership Transfer, Submit Your
                   Verification Details Below For Admin Review Or{' '}
-                  <Link href="/commander/login" style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>
+                  <a href="https://commander.smarter.poker/commander/login" target="_blank" rel="noopener noreferrer" style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>
                     Sign In To Club Commander
-                  </Link>
+                  </a>
                   .
                 </div>
               )}
