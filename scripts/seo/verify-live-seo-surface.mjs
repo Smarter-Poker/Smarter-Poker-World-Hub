@@ -2264,6 +2264,70 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 100. Phase 32: Commercial calculator/finder best-free hubs render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rIcm, rOdds, rFinder] = await Promise.all([
+      fetchImpl(`${origin}/compare/best-free-poker-icm-calculators`),
+      fetchImpl(`${origin}/compare/best-free-poker-odds-calculators`),
+      fetchImpl(`${origin}/compare/best-live-poker-room-finders`),
+    ]);
+    const [hIcm, hOdds, hFinder] = await Promise.all([
+      rIcm.status === 200 ? rIcm.text() : Promise.resolve(''),
+      rOdds.status === 200 ? rOdds.text() : Promise.resolve(''),
+      rFinder.status === 200 ? rFinder.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rIcm.status === 200 &&
+      rOdds.status === 200 &&
+      rFinder.status === 200 &&
+      hIcm.includes('smarter-schedule-alert-bar') &&
+      hOdds.includes('smarter-schedule-alert-bar') &&
+      hFinder.includes('smarter-schedule-alert-bar');
+    record(
+      'phase32-best-free-calc-and-finder-cro-live',
+      ok,
+      `icm=${hIcm.includes('smarter-schedule-alert-bar')} odds=${hOdds.includes('smarter-schedule-alert-bar')} finder=${hFinder.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 101. Phase 32: PLO, PKO, Clubs & Academy comparison hubs render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rPlo, rPko, rAcad] = await Promise.all([
+      fetchImpl(`${origin}/compare/best-free-plo-trainers-and-calculators`),
+      fetchImpl(`${origin}/compare/best-free-pko-bounty-calculators`),
+      fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses`),
+    ]);
+    const [hPlo, hPko, hAcad] = await Promise.all([
+      rPlo.status === 200 ? rPlo.text() : Promise.resolve(''),
+      rPko.status === 200 ? rPko.text() : Promise.resolve(''),
+      rAcad.status === 200 ? rAcad.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rPlo.status === 200 &&
+      rPko.status === 200 &&
+      rAcad.status === 200 &&
+      hPlo.includes('smarter-schedule-alert-bar') &&
+      hPko.includes('smarter-schedule-alert-bar') &&
+      hAcad.includes('smarter-schedule-alert-bar');
+    record(
+      'phase32-plo-pko-academy-compare-cro-live',
+      ok,
+      `plo=${hPlo.includes('smarter-schedule-alert-bar')} pko=${hPko.includes('smarter-schedule-alert-bar')} acad=${hAcad.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 102. Phase 32: Master /tools directory hub renders above-the-fold SmarterScheduleAlertBar
+  {
+    const rTools = await fetchImpl(`${origin}/tools`);
+    const hTools = rTools.status === 200 ? await rTools.text() : '';
+    const ok = rTools.status === 200 && hTools.includes('smarter-schedule-alert-bar');
+    record(
+      'phase32-tools-hub-cro-bar-live',
+      ok,
+      `status=${rTools.status} alert=${hTools.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
