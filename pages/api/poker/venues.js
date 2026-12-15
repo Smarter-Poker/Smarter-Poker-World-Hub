@@ -696,7 +696,7 @@ export default async function handler(req, res) {
               // it is cached no longer than the public Home Games directory
               // itself (/hub/home-games/in/[state]); the casino/room-only
               // directory keeps its longer window. See venueApiCache.mjs.
-              const hgCc = req.query?._rt ? 'private, no-store, max-age=0' : venueCacheControl({ req, homeGames: true });
+              const hgCc = venueCacheControl({ req, homeGames: true });
               res.setHeader('Cache-Control', hgCc);
               res.setHeader('CDN-Cache-Control', hgCc);
               res.setHeader('Vercel-CDN-Cache-Control', hgCc);
@@ -704,7 +704,7 @@ export default async function handler(req, res) {
           requestMaxResults = maxResults;
           requestFilters = { id, state, city, type: effectiveType, tournaments, search, featured, commander_only };
           let venues = [];
-          if (commander_only === 'true') {
+          if (commander_only === 'true' || req.query?._rt) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
               res.setHeader('CDN-Cache-Control', 'private, no-store');
               res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
