@@ -47,6 +47,14 @@ const ANSWER_SOURCE_OPTIONS = [
   ...ANSWER_SOURCE_ORDER.map((id) => ({ id, label: ANSWER_SOURCE_LABELS[id] })),
 ];
 
+const TRUTH_CLASSIFICATION_OPTIONS = [
+  { id: 'ALL', label: 'All Content Bases' },
+  { id: 'SOLVER_VERIFIED', label: 'Solver Verified' },
+  { id: 'SOLVER_COMPARISON', label: 'Solver Comparison' },
+  { id: 'MATHEMATICALLY_EXACT', label: 'Exact Math Drill' },
+  { id: 'EDUCATIONAL_CONCEPT', label: 'Mental Game Concept' },
+];
+
 const SORT_OPTIONS = [
   { key: 'recommended', dir: 'asc', label: 'Recommended' },
   { key: 'difficulty', dir: 'asc', label: 'Easiest First' },
@@ -63,6 +71,7 @@ const FILTER_GROUPS = [
   { label: 'Completion Status', field: 'statusFilter', options: STATUS_OPTIONS },
   { label: 'Access', field: 'accessFilter', options: ACCESS_OPTIONS },
   { label: 'Question Type', field: 'answerSource', options: ANSWER_SOURCE_OPTIONS },
+  { label: 'Content Basis', field: 'truthClassification', options: TRUTH_CLASSIFICATION_OPTIONS },
 ];
 
 export default function TrainingFiltersSheet({

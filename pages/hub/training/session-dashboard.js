@@ -24,6 +24,7 @@ import TrainingSignInPrompt from '../../../src/components/training/TrainingSignI
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import sc from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import { buildCoachShareReportCsv, evaluateDailyStudyGoal } from '../../../src/lib/training/wave16Core.mjs';
 // TRAIN-WIRE-EMPTY-1a — adoption: shared empty-state primitive
 
 
@@ -506,6 +507,9 @@ export default function SessionDashboard() {
   const [adminSearchState, setAdminSearchState] = useState(null);
   const [adminSearchLoading, setAdminSearchLoading] = useState(false);
   const [adminReportsState, setAdminReportsState] = useState(null);
+  const [adminConfusionState, setAdminConfusionState] = useState(null);
+  const [weeklyDigestState, setWeeklyDigestState] = useState(null);
+  const [studyGoalTier, setStudyGoalTier] = useState('standard');
   const [adminTriageBusyId, setAdminTriageBusyId] = useState(null);
   const [adminExportBusy, setAdminExportBusy] = useState(false);
   const adminSequence = useRef(0);
@@ -515,6 +519,10 @@ export default function SessionDashboard() {
     && getAuthUser()?.id === opsOwnerId ? adminSearchState.data : null;
   const adminReports = opsFunnel?.scope === 'global' && adminReportsState?.ownerId === opsOwnerId
     && getAuthUser()?.id === opsOwnerId ? adminReportsState.data : null;
+  const adminConfusion = opsFunnel?.scope === 'global' && adminConfusionState?.ownerId === opsOwnerId
+    && getAuthUser()?.id === opsOwnerId ? adminConfusionState.data : null;
+  const weeklyDigest = !opsAuthLoading && opsOwnerId && weeklyDigestState?.ownerId === opsOwnerId
+    && getAuthUser()?.id === opsOwnerId ? weeklyDigestState.data : null;
 
   const fetchAdminCoverage = useCallback(async () => {
     const sequence = ++adminSequence.current;
@@ -522,17 +530,22 @@ export default function SessionDashboard() {
     if (opsAuthLoading || !opsOwnerId || opsFunnel?.scope !== 'global' || !isCurrent()) return;
     try {
       setAdminCoverageLoading(true);
-      const [covRes, repRes] = await Promise.all([
+      const [covRes, repRes, confRes] = await Promise.all([
         authedFetch('/api/training/admin-inventory?view=coverage'),
         authedFetch('/api/training/admin-inventory?view=reports&status=open&limit=25'),
+        authedFetch('/api/training/admin-inventory?view=confusion&limit=15'),
       ]);
       const covJson = await covRes.json().catch(() => null);
       const repJson = await repRes.json().catch(() => null);
+      const confJson = await confRes.json().catch(() => null);
       if (isCurrent() && covRes.ok && covJson?.success) {
         setAdminCoverageState({ ownerId: opsOwnerId, data: covJson });
       }
       if (isCurrent() && repRes.ok && repJson?.success) {
         setAdminReportsState({ ownerId: opsOwnerId, data: repJson });
+      }
+      if (isCurrent() && confRes.ok && confJson?.success) {
+        setAdminConfusionState({ ownerId: opsOwnerId, data: confJson });
       }
     } catch {
       /* non-blocking admin inventory */
@@ -611,8 +624,60 @@ export default function SessionDashboard() {
       setAdminCoverageState(null);
       setAdminSearchState(null);
       setAdminReportsState(null);
+      setAdminConfusionState(null);
     }
   }, [opsFunnel?.scope, fetchAdminCoverage]);
+
+  useEffect(() => {
+    let active = true;
+    if (opsAuthLoading || !opsOwnerId) {
+      setWeeklyDigestState(null);
+      return () => { active = false; };
+    }
+    authedFetch('/api/training/smart-practice')
+      .then((res) => (res.ok ? res.json().catch(() => null) : null))
+      .then((json) => {
+        if (active && json?.success && json?.weeklyDigest && getAuthUser()?.id === opsOwnerId) {
+          setWeeklyDigestState({ ownerId: opsOwnerId, data: json.weeklyDigest });
+        }
+      })
+      .catch(() => { /* non-blocking weekly digest */ });
+    return () => { active = false; };
+  }, [opsAuthLoading, opsOwnerId]);
+
+  const handleExportCoachCsv = useCallback(() => {
+    if (!weeklyDigest) return;
+    try {
+      const csv = buildCoachShareReportCsv(weeklyDigest);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'smarter-poker-weekly-study-report.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      /* non-blocking export */
+    }
+  }, [weeklyDigest]);
+
+  const dailyStudyGoal = useMemo(() => {
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const handsToday = sessions
+      .filter((s) => String(s?.created_at || '').startsWith(todayPrefix))
+      .reduce((sum, s) => sum + (Number(s?.hands_played) || 0), 0);
+    const activeDays = new Set(
+      sessions.map((s) => String(s?.created_at || '').slice(0, 10)).filter((d) => d.length === 10),
+    ).size;
+    return evaluateDailyStudyGoal({
+      handsToday,
+      goalTier: studyGoalTier,
+      currentStreak: activeDays,
+      streakFreezeAvailable: activeDays >= 7,
+    });
+  }, [sessions, studyGoalTier]);
 
   useEffect(() => () => { adminSequence.current += 1; }, [opsOwnerId]);
 
@@ -949,6 +1014,81 @@ export default function SessionDashboard() {
               </>
               )}
               {/* Training Ops Funnel & Latency Telemetry */}
+              {weeklyDigest && (
+                <section
+                  className={`sd-panel ${sc.panel}`}
+                  data-training-weekly-digest="true"
+                  aria-labelledby="training-weekly-digest-title"
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                    <div>
+                      <h2 id="training-weekly-digest-title" className={sc.sectionTitle} style={{ marginBottom: 4 }}>
+                        Weekly Leak &amp; Calibration Digest
+                      </h2>
+                      <p className={sc.copy} style={{ margin: 0 }}>
+                        {dailyStudyGoal.tierLabel}: {dailyStudyGoal.handsToday} / {countLabel(dailyStudyGoal.targetHands, 'Hand')} Today ({dailyStudyGoal.progressPct}%)
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {['light', 'standard', 'grinder'].map((tier) => (
+                        <button
+                          key={tier}
+                          type="button"
+                          className="sd-button"
+                          aria-pressed={studyGoalTier === tier}
+                          onClick={() => setStudyGoalTier(tier)}
+                        >
+                          {tier === 'light' ? 'Light 10' : tier === 'standard' ? 'Standard 25' : 'Grinder 50'}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="sd-button"
+                        onClick={handleExportCoachCsv}
+                      >
+                        Export Coach CSV
+                      </button>
+                    </div>
+                  </div>
+                  <div className={sc.metrics} style={{ marginBottom: 10 }}>
+                    <div className={`sd-metric ${sc.metric}`}>
+                      <span className={sc.metricLabel}>7-Day Decisions</span>
+                      <strong className={sc.metricValue}>{weeklyDigest.decisionsInWindow}</strong>
+                    </div>
+                    <div className={`sd-metric ${sc.metric}`}>
+                      <span className={sc.metricLabel}>7-Day Accuracy</span>
+                      <strong className={sc.metricValue}>{weeklyDigest.accuracyPct !== null ? `${weeklyDigest.accuracyPct}%` : 'N/A'}</strong>
+                    </div>
+                    <div className={`sd-metric ${sc.metric}`}>
+                      <span className={sc.metricLabel}>SM-2 Reviews Due</span>
+                      <strong className={sc.metricValue}>{weeklyDigest.sm2DueTotal}</strong>
+                    </div>
+                    <div className={`sd-metric ${sc.metric}`}>
+                      <span className={sc.metricLabel}>Brier Calibration</span>
+                      <strong className={sc.metricValue}>
+                        {weeklyDigest.calibration?.avgBrierScore !== null && weeklyDigest.calibration?.avgBrierScore !== undefined
+                          ? weeklyDigest.calibration.avgBrierScore
+                          : 'N/A'}
+                      </strong>
+                    </div>
+                  </div>
+                  {Array.isArray(weeklyDigest.topLeaks) && weeklyDigest.topLeaks.length > 0 && (
+                    <ul className={sc.list}>
+                      {weeklyDigest.topLeaks.map((leak) => (
+                        <li key={`${leak.gameId}-${leak.position}-${leak.street}`} className={sc.row}>
+                          <span className={sc.rowLabel}>
+                            {leak.gameId} · {leak.position} · {leak.street} ({countLabel(leak.missCount, 'Miss', 'Misses')})
+                          </span>
+                          <Link href={leak.drillHref} className="sd-button">
+                            Drill Spot
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+
               <section
                 className={`sd-panel ${sc.panel}`}
                 data-training-ops-funnel="true"
@@ -1180,6 +1320,27 @@ export default function SessionDashboard() {
                                       Dismiss
                                     </button>
                                   </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                      {adminConfusion && Array.isArray(adminConfusion.items) && (
+                        <div style={{ display: 'grid', gap: 6 }} data-training-admin-confusion="true">
+                          <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                            Automated High-Miss Confusion Flags ({adminConfusion.flaggedCount})
+                          </strong>
+                          {adminConfusion.items.length === 0 ? (
+                            <p className={sc.copy} style={{ margin: 0 }}>Zero High-Miss Confusion Flags In Recent Sample.</p>
+                          ) : (
+                            <ul className={sc.list}>
+                              {adminConfusion.items.slice(0, 10).map((item) => (
+                                <li key={`${item.gameId}-${item.questionId}`} className={sc.row}>
+                                  <span className={sc.rowLabel}>
+                                    {item.gameId} · {item.questionId} ({countLabel(item.attempts, 'Attempt')}, Top Wrong: {item.topWrongAnswerId})
+                                  </span>
+                                  <strong className={sc.rowStat}>{item.missRatePct}% Miss</strong>
                                 </li>
                               ))}
                             </ul>
