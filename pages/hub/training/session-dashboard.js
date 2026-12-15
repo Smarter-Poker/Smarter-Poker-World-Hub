@@ -27,7 +27,12 @@ import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import {
   buildAnkiStudyDeckTsv,
   buildCoachShareReportCsv,
+  buildPositionStreetLeakHeatmap,
+  buildSpoilerFreeSpotCardUrl,
+  buildStreakAndLeakNotificationPayload,
+  buildWeeklyProgressJsonSnapshot,
   evaluateDailyStudyGoal,
+  evaluateDifficultyPromotionPrompt,
   matchClubArenaHandToTrainingGame,
 } from '../../../src/lib/training/wave16Core.mjs';
 // TRAIN-WIRE-EMPTY-1a — adoption: shared empty-state primitive
@@ -707,6 +712,46 @@ export default function SessionDashboard() {
     [handMatchFormat, handMatchStreet, handMatchPotType, handMatchStackBb],
   );
 
+  const leakHeatmap = useMemo(
+    () => buildPositionStreetLeakHeatmap(weeklyDigest?.topLeaks || []),
+    [weeklyDigest],
+  );
+
+  const difficultyPromo = useMemo(
+    () => evaluateDifficultyPromotionPrompt({
+      recentSessions: sessions,
+      currentDifficulty: sessions?.[0]?.difficulty || 'simple',
+    }),
+    [sessions],
+  );
+
+  const streakReminder = useMemo(
+    () => buildStreakAndLeakNotificationPayload({
+      dailyStudyGoal,
+      sm2DueTotal: weeklyDigest?.sm2DueTotal ?? 0,
+      pushPrefs: { streakAtRisk: true },
+    }),
+    [dailyStudyGoal, weeklyDigest],
+  );
+
+  const handleExportJsonSnapshot = useCallback(() => {
+    if (!weeklyDigest || typeof document === 'undefined') return;
+    const jsonText = buildWeeklyProgressJsonSnapshot({
+      weeklyDigest,
+      dailyStudyGoal,
+      heatmap: leakHeatmap,
+    });
+    const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'smarter-poker-training-progress-snapshot.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, [weeklyDigest, dailyStudyGoal, leakHeatmap]);
+
   const handleExportCoachCsv = useCallback(() => {
     if (!weeklyDigest) return;
     try {
@@ -1012,6 +1057,99 @@ export default function SessionDashboard() {
                   <StatTile label="Avg Accuracy" value={stats.avgAccuracy === null ? '-' : `${stats.avgAccuracy}%`} tone={stats.avgAccuracy !== null && stats.avgAccuracy >= 70 ? 'up' : 'ice'} />
                   <StatTile label="Measured EV Loss" value={stats.totalEV === null ? '-' : stats.totalEV.toFixed(3)} tone={stats.totalEV === null ? undefined : 'down'} subtitle={stats.totalEV === null ? 'No Solver-Measured Decisions' : `${stats.measuredEVDecisions} Measured Decisions`} />
                   <StatTile label="Pass Rate" value={stats.accuracySessions > 0 ? `${Math.round((stats.wins / stats.accuracySessions) * 100)}%` : '-'} tone="ice" subtitle={`${stats.wins}/${stats.accuracySessions} Scored Sessions`} />
+                  {streakReminder.shouldNotify && (
+                    <div
+                      data-training-streak-alert="true"
+                      style={{
+                        marginBottom: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(134, 218, 255, 0.35)',
+                        background: 'rgba(12, 34, 58, 0.65)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span><strong>{streakReminder.title}:</strong> {streakReminder.body}</span>
+                      <Link href={streakReminder.deepLinkHref} className="sd-button">
+                        Start Due Drill
+                      </Link>
+                    </div>
+                  )}
+                  {difficultyPromo.shouldPrompt && (
+                    <div
+                      data-training-difficulty-promo="true"
+                      style={{
+                        marginBottom: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(75, 232, 154, 0.45)',
+                        background: 'rgba(16, 185, 129, 0.14)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span><strong>{difficultyPromo.headline}</strong> {difficultyPromo.detail}</span>
+                      <Link
+                        href={`/hub/training/arena/cash-002?difficulty=${encodeURIComponent(difficultyPromo.nextDifficulty)}`}
+                        className="sd-button sd-primary"
+                      >
+                        Try {difficultyPromo.nextDifficulty === 'exact' ? 'Exact' : 'Grouped'} Mode
+                      </Link>
+                    </div>
+                  )}
+                  <div data-training-pos-street-heatmap="true" style={{ marginBottom: 12 }}>
+                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
+                      Position × Street Leak Heatmap (7-Day Window)
+                    </h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: '56px repeat(4, minmax(0, 1fr))', gap: 4, fontSize: 12 }}>
+                      <div />
+                      {leakHeatmap.streets.map((stName) => (
+                        <div key={stName} style={{ textAlign: 'center', fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
+                          {stName}
+                        </div>
+                      ))}
+                      {leakHeatmap.positions.map((posName) => (
+                        <React.Fragment key={posName}>
+                          <div style={{ fontWeight: 800, color: '#dbeaf7', display: 'flex', alignItems: 'center' }}>{posName}</div>
+                          {leakHeatmap.streets.map((stName) => {
+                            const cell = leakHeatmap.cells.find((c) => c.position === posName && c.street === stName);
+                            const bg = cell?.severity === 'hot'
+                              ? 'rgba(239, 68, 68, 0.28)'
+                              : cell?.severity === 'warm'
+                                ? 'rgba(56, 189, 248, 0.2)'
+                                : 'rgba(255, 255, 255, 0.04)';
+                            return (
+                              <Link
+                                key={`${posName}-${stName}`}
+                                href={cell?.drillHref || '/hub/training/arena/cash-002'}
+                                style={{
+                                  padding: '6px 4px',
+                                  borderRadius: 6,
+                                  textAlign: 'center',
+                                  textDecoration: 'none',
+                                  background: bg,
+                                  border: '1px solid rgba(134, 218, 255, 0.16)',
+                                  color: cell?.severity === 'hot' ? '#fecaca' : '#dbeaf7',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {cell?.missCount ? countLabel(cell.missCount, 'Miss', 'Misses') : 'Clear'}
+                              </Link>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
                   <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
                     <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
                       Match A Completed Club Arena Hand To A Reviewed Drill
@@ -1158,6 +1296,27 @@ export default function SessionDashboard() {
                       >
                         Export Anki TSV
                       </button>
+                      <button
+                        type="button"
+                        className="sd-button"
+                        data-training-export-json="true"
+                        onClick={handleExportJsonSnapshot}
+                      >
+                        Export JSON Backup
+                      </button>
+                      <a
+                        href={buildSpoilerFreeSpotCardUrl({
+                          gameId: weeklyDigest?.topLeaks?.[0]?.gameId || 'cash-002',
+                          street: weeklyDigest?.topLeaks?.[0]?.street || 'flop',
+                          heroPosition: weeklyDigest?.topLeaks?.[0]?.position || 'BTN',
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="sd-button"
+                        data-training-spoiler-free-card="true"
+                      >
+                        Share Study Card
+                      </a>
                     </div>
                   </div>
                   <div className={sc.metrics} style={{ marginBottom: 10 }}>
@@ -1196,6 +1355,99 @@ export default function SessionDashboard() {
                       ))}
                     </ul>
                   )}
+                  {streakReminder.shouldNotify && (
+                    <div
+                      data-training-streak-alert="true"
+                      style={{
+                        marginBottom: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(134, 218, 255, 0.35)',
+                        background: 'rgba(12, 34, 58, 0.65)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span><strong>{streakReminder.title}:</strong> {streakReminder.body}</span>
+                      <Link href={streakReminder.deepLinkHref} className="sd-button">
+                        Start Due Drill
+                      </Link>
+                    </div>
+                  )}
+                  {difficultyPromo.shouldPrompt && (
+                    <div
+                      data-training-difficulty-promo="true"
+                      style={{
+                        marginBottom: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(75, 232, 154, 0.45)',
+                        background: 'rgba(16, 185, 129, 0.14)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span><strong>{difficultyPromo.headline}</strong> {difficultyPromo.detail}</span>
+                      <Link
+                        href={`/hub/training/arena/cash-002?difficulty=${encodeURIComponent(difficultyPromo.nextDifficulty)}`}
+                        className="sd-button sd-primary"
+                      >
+                        Try {difficultyPromo.nextDifficulty === 'exact' ? 'Exact' : 'Grouped'} Mode
+                      </Link>
+                    </div>
+                  )}
+                  <div data-training-pos-street-heatmap="true" style={{ marginBottom: 12 }}>
+                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
+                      Position × Street Leak Heatmap (7-Day Window)
+                    </h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: '56px repeat(4, minmax(0, 1fr))', gap: 4, fontSize: 12 }}>
+                      <div />
+                      {leakHeatmap.streets.map((stName) => (
+                        <div key={stName} style={{ textAlign: 'center', fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
+                          {stName}
+                        </div>
+                      ))}
+                      {leakHeatmap.positions.map((posName) => (
+                        <React.Fragment key={posName}>
+                          <div style={{ fontWeight: 800, color: '#dbeaf7', display: 'flex', alignItems: 'center' }}>{posName}</div>
+                          {leakHeatmap.streets.map((stName) => {
+                            const cell = leakHeatmap.cells.find((c) => c.position === posName && c.street === stName);
+                            const bg = cell?.severity === 'hot'
+                              ? 'rgba(239, 68, 68, 0.28)'
+                              : cell?.severity === 'warm'
+                                ? 'rgba(56, 189, 248, 0.2)'
+                                : 'rgba(255, 255, 255, 0.04)';
+                            return (
+                              <Link
+                                key={`${posName}-${stName}`}
+                                href={cell?.drillHref || '/hub/training/arena/cash-002'}
+                                style={{
+                                  padding: '6px 4px',
+                                  borderRadius: 6,
+                                  textAlign: 'center',
+                                  textDecoration: 'none',
+                                  background: bg,
+                                  border: '1px solid rgba(134, 218, 255, 0.16)',
+                                  color: cell?.severity === 'hot' ? '#fecaca' : '#dbeaf7',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {cell?.missCount ? countLabel(cell.missCount, 'Miss', 'Misses') : 'Clear'}
+                              </Link>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
                   <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
                     <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
                       Match A Completed Club Arena Hand To A Reviewed Drill
@@ -1536,6 +1788,99 @@ export default function SessionDashboard() {
                       )}
                     </div>
                   ) : null}
+                  {streakReminder.shouldNotify && (
+                    <div
+                      data-training-streak-alert="true"
+                      style={{
+                        marginBottom: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(134, 218, 255, 0.35)',
+                        background: 'rgba(12, 34, 58, 0.65)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span><strong>{streakReminder.title}:</strong> {streakReminder.body}</span>
+                      <Link href={streakReminder.deepLinkHref} className="sd-button">
+                        Start Due Drill
+                      </Link>
+                    </div>
+                  )}
+                  {difficultyPromo.shouldPrompt && (
+                    <div
+                      data-training-difficulty-promo="true"
+                      style={{
+                        marginBottom: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(75, 232, 154, 0.45)',
+                        background: 'rgba(16, 185, 129, 0.14)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span><strong>{difficultyPromo.headline}</strong> {difficultyPromo.detail}</span>
+                      <Link
+                        href={`/hub/training/arena/cash-002?difficulty=${encodeURIComponent(difficultyPromo.nextDifficulty)}`}
+                        className="sd-button sd-primary"
+                      >
+                        Try {difficultyPromo.nextDifficulty === 'exact' ? 'Exact' : 'Grouped'} Mode
+                      </Link>
+                    </div>
+                  )}
+                  <div data-training-pos-street-heatmap="true" style={{ marginBottom: 12 }}>
+                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
+                      Position × Street Leak Heatmap (7-Day Window)
+                    </h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: '56px repeat(4, minmax(0, 1fr))', gap: 4, fontSize: 12 }}>
+                      <div />
+                      {leakHeatmap.streets.map((stName) => (
+                        <div key={stName} style={{ textAlign: 'center', fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
+                          {stName}
+                        </div>
+                      ))}
+                      {leakHeatmap.positions.map((posName) => (
+                        <React.Fragment key={posName}>
+                          <div style={{ fontWeight: 800, color: '#dbeaf7', display: 'flex', alignItems: 'center' }}>{posName}</div>
+                          {leakHeatmap.streets.map((stName) => {
+                            const cell = leakHeatmap.cells.find((c) => c.position === posName && c.street === stName);
+                            const bg = cell?.severity === 'hot'
+                              ? 'rgba(239, 68, 68, 0.28)'
+                              : cell?.severity === 'warm'
+                                ? 'rgba(56, 189, 248, 0.2)'
+                                : 'rgba(255, 255, 255, 0.04)';
+                            return (
+                              <Link
+                                key={`${posName}-${stName}`}
+                                href={cell?.drillHref || '/hub/training/arena/cash-002'}
+                                style={{
+                                  padding: '6px 4px',
+                                  borderRadius: 6,
+                                  textAlign: 'center',
+                                  textDecoration: 'none',
+                                  background: bg,
+                                  border: '1px solid rgba(134, 218, 255, 0.16)',
+                                  color: cell?.severity === 'hot' ? '#fecaca' : '#dbeaf7',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {cell?.missCount ? countLabel(cell.missCount, 'Miss', 'Misses') : 'Clear'}
+                              </Link>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
                   <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
                     <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
                       Match A Completed Club Arena Hand To A Reviewed Drill

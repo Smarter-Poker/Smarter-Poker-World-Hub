@@ -35,6 +35,7 @@ function getSupabase() {
 // still says when it was measured (`timestamp`) and how old it is (`ageMs`).
 export const PROBE_TTL_MS = 30_000;
 export const CACHE_TTL_MS = PROBE_TTL_MS;
+export const HEALTH_QUERY_TIMEOUT_MS = 6_500;
 const MIN_FRESH_BYPASS_MS = 5_000;
 let _probe = null; // { at, status, body }
 let _probeInFlight = null;
@@ -115,11 +116,11 @@ async function runProbe() {
             sparseGames: [],
         };
 
-        // 1. Supabase connectivity & exact Training SLO telemetry
+        // 1. Supabase connectivity & exact Training SLO telemetry (with bounded timeout guard)
         try {
             const supabase = getSupabase();
             const stalledCutoffIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-            const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes, stalledQueueRes] = await Promise.all([
+            const queriesPromise = Promise.all([
                 supabase.from('training_progress').select('id').limit(1),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated'),
                 supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO').eq('source_classification', 'SOLVER_EXACT'),
@@ -129,6 +130,20 @@ async function runProbe() {
                 supabase.rpc('training_solver_cache_game_counts_v1'),
                 supabase.from('training_custom_solve_queue').select('id', { count: 'exact', head: true }).in('status', ['queued', 'running']).lt('created_at', stalledCutoffIso),
             ]);
+            let timeoutTimer = null;
+            const timeoutPromise = new Promise((_, reject) => {
+                timeoutTimer = setTimeout(() => {
+                    const timeoutErr = new Error('TRAINING_DATABASE_TIMEOUT');
+                    timeoutErr.code = 'TRAINING_DATABASE_TIMEOUT';
+                    reject(timeoutErr);
+                }, HEALTH_QUERY_TIMEOUT_MS);
+            });
+            const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes, stalledQueueRes] = await Promise.race([
+                queriesPromise,
+                timeoutPromise,
+            ]).finally(() => {
+                if (timeoutTimer) clearTimeout(timeoutTimer);
+            });
 
             checks.supabase = probeRes.error ? 'degraded' : 'ok';
             if (!spotsRes.error && Number.isFinite(spotsRes.count)) slo.solvedSpotsValidated = spotsRes.count;
@@ -178,10 +193,11 @@ async function runProbe() {
                 console.warn('[TrainingHealth] Database probe failed:', probeRes.error.code || probeRes.error.message || probeRes.error);
             }
         } catch (err) {
-            checks.supabase = 'down';
-            checks.solverStore = 'down';
-            checks.cacheFloor = 'down';
-            checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
+            const isTimeout = err?.code === 'TRAINING_DATABASE_TIMEOUT' || err?.message === 'TRAINING_DATABASE_TIMEOUT';
+            checks.supabase = isTimeout ? 'degraded' : 'down';
+            checks.solverStore = isTimeout ? 'degraded' : 'down';
+            checks.cacheFloor = isTimeout ? 'degraded' : 'down';
+            checks.errorCode = isTimeout ? 'TRAINING_DATABASE_TIMEOUT' : 'TRAINING_DATABASE_UNAVAILABLE';
             console.warn('[TrainingHealth] Database probe threw:', err?.message || err);
         }
 

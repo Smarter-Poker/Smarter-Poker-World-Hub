@@ -828,3 +828,97 @@ test('Law 8: Root-cause hardening prevents regression of reducedMotion, grid spa
   assert.match(sotd, /\.eq\('stack_depth',\s*bucket\.stackDepth\)/, 'Spot-of-the-day must query indexed leading column stack_depth');
   assert.doesNotMatch(sotd, /\.like\('scenario_hash',\s*'v31:%'\)/, 'Spot-of-the-day must never regress to unindexed LIKE v31:% sequential scan');
 });
+
+// =============================================================================
+// LAW 9: Wave T Health Timeout Guard, Position x Street Heatmap, Opt-In
+//        Difficulty Promotion, Streak Payload, JSON Backup & 18-Check Canary
+// =============================================================================
+
+test('Law 9: Wave T engines, health timeout safeguard, dashboard wiring, and 18-check post-deploy canary', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+
+  // 9a. Position x Street leak heatmap
+  const map = core.buildPositionStreetLeakHeatmap([
+    { gameId: 'cash-012', position: 'BB', street: 'river', missCount: 5, avgEvLossBb: 0.42 },
+    { gameId: 'cash-002', position: 'BTN', street: 'flop', missCount: 2, avgEvLossBb: 0.18 },
+  ]);
+  assert.equal(map.positions.length, 6);
+  assert.equal(map.streets.length, 4);
+  assert.equal(map.cells.length, 24);
+  const bbRiver = map.cells.find((c) => c.position === 'BB' && c.street === 'river');
+  assert.equal(bbRiver.severity, 'hot');
+  assert.equal(bbRiver.missCount, 5);
+  assert.equal(bbRiver.drillGameId, 'cash-012');
+
+  // 9b. Opt-in difficulty promotion prompt
+  const noPromo = core.evaluateDifficultyPromotionPrompt({
+    recentSessions: [{ accuracy: 90 }, { accuracy: 88 }, { accuracy: 70 }],
+    currentDifficulty: 'simple',
+  });
+  assert.equal(noPromo.shouldPrompt, false);
+
+  const promo = core.evaluateDifficultyPromotionPrompt({
+    recentSessions: [{ accuracy: 92 }, { accuracy: 86 }, { accuracy: 89 }],
+    currentDifficulty: 'grouped',
+  });
+  assert.equal(promo.shouldPrompt, true);
+  assert.equal(promo.nextDifficulty, 'exact');
+  assert.match(promo.headline, /Ready For Exact Sizing/i);
+
+  // 9c. Streak-at-risk payload & JSON backup snapshot & spoiler-free card URL
+  const reminder = core.buildStreakAndLeakNotificationPayload({
+    dailyStudyGoal: { remainingHands: 5, currentStreak: 4, tierLabel: 'Standard (25 Hands)' },
+    sm2DueTotal: 3,
+    pushPrefs: { streakAtRisk: true },
+  });
+  assert.equal(reminder.shouldNotify, true);
+  assert.equal(reminder.kind, 'streak_at_risk');
+
+  const muted = core.buildStreakAndLeakNotificationPayload({
+    dailyStudyGoal: { remainingHands: 5, currentStreak: 4 },
+    sm2DueTotal: 3,
+    pushPrefs: { streakAtRisk: false },
+  });
+  assert.equal(muted.shouldNotify, false);
+
+  const jsonStr = core.buildWeeklyProgressJsonSnapshot({
+    weeklyDigest: { windowDays: 7, decisionsInWindow: 40, accuracyPct: 82, topLeaks: [] },
+    dailyStudyGoal: { tierId: 'standard', targetHands: 25, handsToday: 20, progressPct: 80, currentStreak: 4 },
+    heatmap: map,
+  });
+  const parsed = JSON.parse(jsonStr);
+  assert.equal(parsed.piiFree, true);
+  assert.equal(parsed.decisionsInWindow, 40);
+  assert.ok(parsed.hotCells.length >= 2);
+
+  const cardUrl = core.buildSpoilerFreeSpotCardUrl({
+    gameId: 'cash-002',
+    street: 'flop',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    stackDepth: 80,
+    boardCards: ['As', '7d', '2c'],
+  });
+  assert.match(cardUrl, /^\/api\/og\/training-daily-card\?/);
+  assert.match(cardUrl, /spoilerFree=1/);
+
+  // 9d. Health timeout guard + session-dashboard wiring + 18-check canary
+  const healthSrc = readText('pages/api/training/health.js');
+  assert.match(healthSrc, /HEALTH_QUERY_TIMEOUT_MS/);
+  assert.match(healthSrc, /Promise\.race\(/);
+  assert.match(healthSrc, /TRAINING_DATABASE_TIMEOUT/);
+
+  const dashSrc = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashSrc, /data-training-pos-street-heatmap="true"/);
+  assert.match(dashSrc, /data-training-difficulty-promo="true"/);
+  assert.match(dashSrc, /data-training-streak-alert="true"/);
+  assert.match(dashSrc, /data-training-export-json="true"/);
+  assert.match(dashSrc, /data-training-spoiler-free-card="true"/);
+
+  if (fs.existsSync(absPath('scripts/ci/training-post-deploy-canary.mjs'))) {
+    const canarySrc = readText('scripts/ci/training-post-deploy-canary.mjs');
+    assert.match(canarySrc, /\/api\/training\/admin-inventory\?view=health/);
+    assert.match(canarySrc, /\/hub\/training\/glossary/);
+    assert.match(canarySrc, /\/hub\/training\/drills\/cash-002/);
+  }
+});
