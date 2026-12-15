@@ -1026,7 +1026,7 @@ export default function SessionDashboard() {
                         Weekly Leak &amp; Calibration Digest
                       </h2>
                       <p className={sc.copy} style={{ margin: 0 }}>
-                        {dailyStudyGoal.tierLabel}: {dailyStudyGoal.handsToday}/{dailyStudyGoal.targetHands} Hands Today ({dailyStudyGoal.progressPct}%)
+                        {dailyStudyGoal.tierLabel}: {dailyStudyGoal.handsToday} / {countLabel(dailyStudyGoal.targetHands, 'Hand')} Today ({dailyStudyGoal.progressPct}%)
                       </p>
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1077,7 +1077,7 @@ export default function SessionDashboard() {
                       {weeklyDigest.topLeaks.map((leak) => (
                         <li key={`${leak.gameId}-${leak.position}-${leak.street}`} className={sc.row}>
                           <span className={sc.rowLabel}>
-                            {leak.gameId} · {leak.position} · {leak.street} ({leak.missCount} Misses)
+                            {leak.gameId} · {leak.position} · {leak.street} ({countLabel(leak.missCount, 'Miss', 'Misses')})
                           </span>
                           <Link href={leak.drillHref} className="sd-button">
                             Drill Spot
@@ -1338,7 +1338,7 @@ export default function SessionDashboard() {
                               {adminConfusion.items.slice(0, 10).map((item) => (
                                 <li key={`${item.gameId}-${item.questionId}`} className={sc.row}>
                                   <span className={sc.rowLabel}>
-                                    {item.gameId} · {item.questionId} ({item.attempts} Attempts, Top Wrong: {item.topWrongAnswerId})
+                                    {item.gameId} · {item.questionId} ({countLabel(item.attempts, 'Attempt')}, Top Wrong: {item.topWrongAnswerId})
                                   </span>
                                   <strong className={sc.rowStat}>{item.missRatePct}% Miss</strong>
                                 </li>
