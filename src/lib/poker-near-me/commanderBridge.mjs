@@ -22,6 +22,7 @@ import {
 } from '../social/clubLiveSnapshot.mjs';
 import { parseCanonicalCashGame } from './gameTaxonomy.mjs';
 import { LIVE_FLOOR_FRESH_MS, liveCashTables } from '../social/clubLiveSnapshot.mjs';
+import { isListedRoom } from './listedRooms.mjs';
 
 function roundApproxCoord(val) {
   const n = Number(val);
@@ -247,15 +248,17 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     }),
     filterVenueId
       ? Promise.resolve([])
-      : runBridgeQuery(() =>
-          supabase
+      : runBridgeQuery(() => {
+          const maxDate = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          return supabase
             .from('commander_home_games')
             .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, rsvp_yes, max_players, status')
             .gte('scheduled_date', todayDate)
+            .lte('scheduled_date', maxDate)
             .in('status', ['scheduled', 'confirmed', 'in_progress', 'active'])
             .order('scheduled_date', { ascending: true })
-            .limit(100)
-        ),
+            .limit(100);
+        }),
   ]);
 
   const freshByVenue = new Map();
@@ -280,12 +283,12 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     ...new Set((upcomingHomeGames || []).map((g) => g.group_id).filter(Boolean)),
   ];
 
-  const [venueRows, homeGroupRows] = await Promise.all([
+  const [venueRows, homeGroupRows, homeGroupSocialPages] = await Promise.all([
     venueIds.length > 0
       ? runBridgeQuery(() =>
           supabase
             .from('poker_venues')
-            .select('id, name, slug, city, state, latitude, longitude, venue_type, commander_enabled, is_active, is_suppressed')
+            .select('id, name, slug, city, state, latitude, longitude, venue_type, commander_enabled, is_active, is_suppressed, canonical_venue_id, source, data_quality')
             // in-list: bounded to 100 active Commander venues
             .in('id', venueIds.slice(0, 100))
             .eq('is_active', true)
@@ -296,7 +299,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
       ? runBridgeQuery(() =>
           supabase
             .from('commander_home_groups')
-            .select('id, name, city, state, latitude, longitude, default_game_type, default_stakes, is_active, is_private')
+            .select('id, name, city, state, latitude, longitude, default_game_type, default_stakes, is_active, is_private, last_activity_at, created_at, visibility_override_until')
             // in-list: bounded to 100 public home groups
             .in('id', homeGroupIds.slice(0, 100))
             .eq('is_active', true)
@@ -304,11 +307,21 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
             .limit(100)
         )
       : Promise.resolve([]),
+    homeGroupIds.length > 0
+      ? runBridgeQuery(() =>
+          supabase
+            .from('social_pages')
+            .select('linked_entity_id, is_public, slug')
+            .eq('linked_entity_type', 'home_group')
+            .in('linked_entity_id', homeGroupIds.slice(0, 100).map(String))
+            .limit(100)
+        )
+      : Promise.resolve([]),
   ]);
 
   const venueById = new Map();
   for (const v of venueRows || []) {
-    if (v && v.is_suppressed !== true) venueById.set(Number(v.id), v);
+    if (isListedRoom(v)) venueById.set(Number(v.id), v);
   }
 
   const sessionsByVenueTable = new Map();
@@ -467,13 +480,32 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     }
   }
 
-  // Public upcoming/live Commander home games (address-redacted)
-  const groupById = new Map((homeGroupRows || []).map((g) => [String(g.id), g]));
+  // Public upcoming/live Commander home games (address-redacted, 45-day active, public social page)
+  const inactivityCutoffMs = nowMs - 45 * 24 * 60 * 60 * 1000;
+  const hiddenHomeGroupIds = new Set();
+  for (const sp of homeGroupSocialPages || []) {
+    if (sp && sp.is_public === false) hiddenHomeGroupIds.add(String(sp.linked_entity_id));
+  }
+  const groupById = new Map();
+  for (const g of homeGroupRows || []) {
+    if (!g || g.is_private || !g.is_active) continue;
+    if (hiddenHomeGroupIds.has(String(g.id))) continue;
+    const hasActivityMeta = Boolean(g.last_activity_at || g.created_at || g.visibility_override_until);
+    if (hasActivityMeta) {
+      const lastActMs = g.last_activity_at ? Date.parse(g.last_activity_at) : 0;
+      const createdMs = g.created_at ? Date.parse(g.created_at) : 0;
+      const overrideMs = g.visibility_override_until ? Date.parse(g.visibility_override_until) : 0;
+      if (!(lastActMs >= inactivityCutoffMs || createdMs >= inactivityCutoffMs || overrideMs > nowMs)) {
+        continue;
+      }
+    }
+    groupById.set(String(g.id), g);
+  }
   const homeGameVenues = [];
   const homeGamesFlat = [];
   for (const hg of upcomingHomeGames || []) {
     const grp = groupById.get(String(hg.group_id));
-    if (!grp) continue; // private or inactive group — never emit
+    if (!grp) continue; // private, hidden, stale, or inactive group — never emit
     const gameType = String(hg.game_type || grp.default_game_type || 'NLH').toUpperCase();
     const stakes = String(hg.stakes || grp.default_stakes || '');
     const label = formatGameLabel(gameType, stakes);

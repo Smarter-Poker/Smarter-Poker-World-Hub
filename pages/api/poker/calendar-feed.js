@@ -18,6 +18,7 @@ import { cleanIcsText } from '../../../src/lib/poker-near-me/calendarExport.mjs'
 import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { fromPokerSeriesRouteId, toPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
 
 let _sb = null;
 function getSupabase() {
@@ -457,15 +458,24 @@ export default async function handler(req, res) {
     const venuesById = new Map(activeVenues.map((v) => [Number(v.id), v]));
     const activeIds = activeVenues.map((v) => Number(v.id));
 
-    const { rows, error: tErr } = await readVenueTournamentRows(sb, activeIds);
-    if (tErr) throw tErr;
-
     const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
     const startBound = rawStart ? String(rawStart).trim() : todayIso;
     const endBound = rawEnd ? String(rawEnd).trim() : null;
     const weekdayName = dayToken && dayToken !== 'all' && dayToken !== 'today' ? dayToken : null;
 
-    const qualified = qualifyVenueTournamentRows(rows || []).filter((t) => {
+    const [{ rows, error: tErr }, cmdResult] = await Promise.all([
+      readVenueTournamentRows(sb, activeIds),
+      fetchCommanderTournamentsForPnm(sb, {
+        rangeStartIso: new Date(Date.parse(`${startBound}T00:00:00.000Z`) - 24 * 60 * 60 * 1000).toISOString(),
+        rangeEndIso: endBound
+          ? new Date(Date.parse(`${endBound}T23:59:59.999Z`) + 24 * 60 * 60 * 1000).toISOString()
+          : undefined,
+        venueIds: activeIds,
+      }),
+    ]);
+    if (tErr) throw tErr;
+
+    const filterByCalendarBounds = (t) => {
       const d = t.event_date ? String(t.event_date).slice(0, 10) : null;
       if (!d) return false;
       if (d < startBound) return false;
@@ -476,7 +486,23 @@ export default async function handler(req, res) {
         if (dow && dow !== 'daily' && dow !== weekdayName) return false;
       }
       return true;
-    });
+    };
+
+    const cmdQualified = (!cmdResult?.degraded && Array.isArray(cmdResult?.rows))
+      ? cmdResult.rows.filter(filterByCalendarBounds)
+      : [];
+    const cmdSlotKeys = new Set(
+      cmdQualified.map((ct) => `${ct.venue_id}|${ct.event_date}|${String(ct.start_time || '').toLowerCase().trim()}`)
+    );
+
+    const qualified = [
+      ...qualifyVenueTournamentRows(rows || []).filter((t) => {
+        if (!filterByCalendarBounds(t)) return false;
+        const d = String(t.event_date || '').slice(0, 10);
+        return !cmdSlotKeys.has(`${t.venue_id}|${d}|${String(t.start_time || '').toLowerCase().trim()}`);
+      }),
+      ...cmdQualified,
+    ];
 
     qualified.sort((a, b) => {
       const dateCmp = String(a.event_date || '').localeCompare(String(b.event_date || ''));

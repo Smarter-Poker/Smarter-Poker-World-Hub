@@ -99,7 +99,9 @@ export default async function handler(req, res) {
           cover_photo_url,
           is_active,
           is_suppressed,
-          canonical_venue_id
+          canonical_venue_id,
+          source,
+          data_quality
         `)
         .eq('id', venueId)
         .maybeSingle();
@@ -602,10 +604,16 @@ export default async function handler(req, res) {
           }
         : null;
 
+      const safeVenue = redactPublicVenue(venue);
+      if (safeVenue && typeof safeVenue === 'object') {
+        delete safeVenue.source;
+        delete safeVenue.data_quality;
+      }
+
       return res.status(200).json({
         success: true,
         data: {
-          venue: redactPublicVenue(venue),
+          venue: safeVenue,
           live_games: liveGames,
           waitlists: liveWaitlists,
           live_summary: liveFloor?.summary || null,

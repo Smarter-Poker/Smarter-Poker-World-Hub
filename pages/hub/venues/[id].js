@@ -606,7 +606,7 @@ const PUBLIC_VENUE_FIELDS = [
   'latitude', 'longitude', 'lat', 'lng', 'phone', 'website',
   'hours', 'hours_weekday', 'hours_weekend',
   'poker_atlas_url', 'pokeratlas_url', 'has_tournaments',
-  'trust_score', 'is_featured', 'commander_enabled', 'is_active',
+  'trust_score', 'is_featured', 'is_claimed', 'commander_enabled', 'is_active',
   'profile_photo_url', 'cover_photo_url', 'logo_url',
   'about', 'tagline', 'slug', 'bravo_slug', 'pokeratlas_slug',
   'games_offered', 'stakes_cash', 'poker_tables',
@@ -767,6 +767,9 @@ export async function getServerSideProps({ params, query, req, res }) {
   if (!venue) {
     // Degraded SSR fallback (transient DB/API outage): never cache at edge or allow soft-404 indexing.
     res?.setHeader?.('Cache-Control', 'private, no-store');
+  } else if (venue.commander_enabled === true) {
+    // Live Club Commander venues update floor, waitlist, promotions, and tournaments in real time.
+    res?.setHeader?.('Cache-Control', 'private, no-cache, no-store, must-revalidate');
   }
 
   return {
@@ -1490,12 +1493,33 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           summary: d.live_summary || null,
           high_hands: d.high_hands || [],
           active_tournaments: d.active_tournaments || [],
+          upcoming_tournaments: d.upcoming_tournaments || [],
+          promotions: d.promotions || [],
           club_logo_url: d.club_logo_url || d.venue?.logo_url || null,
           room_open: d.room_open === true,
           source: 'commander',
           venue_id: d.venue?.id || Number(id) || null,
           checkins_24h: d.checkins_24h || 0,
         });
+        if (Array.isArray(d.promotions) && d.promotions.length > 0) {
+          setPromotions((prev) => {
+            const existingIds = new Set((prev || []).map((p) => String(p.id || p.title || '')));
+            const mapped = d.promotions
+              .map((p) => ({
+                id: `cmd_promo_${p.id}`,
+                title: p.name || p.title || 'Room Promotion',
+                description: p.description || '',
+                promo_type: p.promotion_type || 'special',
+                prize_value: p.prize_value || null,
+                days_active: p.days_of_week || null,
+                start_time: p.start_time || null,
+                end_time: p.end_time || null,
+                source: 'club_commander',
+              }))
+              .filter((p) => !existingIds.has(String(p.id)) && !existingIds.has(String(p.title)));
+            return mapped.length > 0 ? [...mapped, ...(prev || [])] : prev;
+          });
+        }
       }
     } catch (e) {
       console.warn('[VenueDetail] Commander floor fetch failed:', e?.message || e);
@@ -2885,7 +2909,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     {venue.is_featured && (
                       <span className="featured-badge">Featured</span>
                     )}
-                    {claimStatus === 'approved' && (
+                    {(venue.is_claimed === true || venueContributionAccess?.is_claimed === true || claimStatus === 'approved') && (
                       <span className="verified-inline-badge">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="20 6 9 17 4 12" />

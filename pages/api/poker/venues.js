@@ -1057,8 +1057,8 @@ export default async function handler(req, res) {
                       q = q.ilike('city', `%${city}%`);
                   }
                   if (effectiveType) {
-                      // Merge card_room into poker_club — they're the same thing
-                      if (effectiveType === 'poker_club') {
+                      // Merge card_room and poker_club — both represent standalone poker rooms
+                      if (effectiveType === 'poker_club' || effectiveType === 'card_room') {
                           q = q.in('venue_type', ['poker_club', 'card_room']);
                       } else {
                           q = q.eq('venue_type', effectiveType);
@@ -1929,6 +1929,7 @@ export default async function handler(req, res) {
 
               // Hydrate single Commander venue with real-time live_summary + linked social page
               if (venue.commander_enabled) {
+                  res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
                   try {
                       const { liveByVenueId, socialByVenueId } = await fetchLiveSummariesForVenues(getSupabase(), [venue]);
                       const liveSnap = liveByVenueId.get(String(numericVenueId));
@@ -2062,7 +2063,7 @@ export default async function handler(req, res) {
                               .select('venue_id, venue_name, day_of_week, start_time, buy_in, tournament_name, starting_stack, guaranteed, game_type, format, level_duration_minutes, late_registration, rebuy_addon, bounty_amount, structure_sheet_url, source_url')
                               .in('venue_id', charityIds)
                               .eq('is_active', true)
-                              .in('data_quality', ['scraped_verified', 'scraped_inferred'])
+                              .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
                               .or('is_suppressed.is.null,is_suppressed.eq.false')
                           : Promise.resolve({ data: [] }),
                       charityNames.length > 0
@@ -2072,7 +2073,7 @@ export default async function handler(req, res) {
                               .is('venue_id', null)
                               .in('venue_name', charityNames)
                               .eq('is_active', true)
-                              .in('data_quality', ['scraped_verified', 'scraped_inferred'])
+                              .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
                               .or('is_suppressed.is.null,is_suppressed.eq.false')
                           : Promise.resolve({ data: [] }),
                   ]);

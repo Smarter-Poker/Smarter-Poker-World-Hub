@@ -165,12 +165,43 @@ try {
         console.warn('Error fetching promotion notifications:', notifError);
       }
 
+      // Also fetch active Club Commander room promotions so operator-created promos surface live
+      const includeCommanderPromos = !page_type || page_type === 'all' || page_type === 'venue';
+      const numericPageId = page_id && /^\d+$/.test(String(page_id).trim()) ? Number(String(page_id).trim()) : null;
+      let cmdPromoData = [];
+      let cmdPromoError = null;
+      let cmdPromoCount = 0;
+      if (includeCommanderPromos && (!page_id || numericPageId != null)) {
+        let cmdQ = getSupabase()
+          .from('commander_promotions')
+          .select('id, venue_id, name, description, promotion_type, prize_value, days_of_week, start_time, end_time, created_at, updated_at')
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .range(0, mergeWindow - 1);
+        let cmdCountQ = getSupabase()
+          .from('commander_promotions')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true);
+        if (numericPageId != null) {
+          cmdQ = cmdQ.eq('venue_id', numericPageId);
+          cmdCountQ = cmdCountQ.eq('venue_id', numericPageId);
+        }
+        const [cmdRes, cmdCntRes] = await Promise.all([cmdQ, cmdCountQ]);
+        if (cmdRes.error) {
+          cmdPromoError = cmdRes.error;
+          console.warn('Error fetching commander promotions:', cmdRes.error.message);
+        } else {
+          cmdPromoData = cmdRes.data || [];
+          cmdPromoCount = cmdCntRes.count || cmdPromoData.length;
+        }
+      }
+
       // Exact row counts so a client knows when to stop paging. `total` used to
       // be the size of the merged PAGE, which never told the caller anything.
       let totalCount = null;
       try {
         const [{ count: actCount }, { count: nCount }] = await Promise.all([countQuery, notifCountQuery]);
-        totalCount = (actCount || 0) + (nCount || 0);
+        totalCount = (actCount || 0) + (nCount || 0) + cmdPromoCount;
       } catch (countErr) {
         console.warn('[promotions] exact count failed (non-fatal):', countErr?.message || countErr);
       }
@@ -200,12 +231,29 @@ try {
           source: 'notification',
           created_at: n.created_at,
         })),
+        ...(cmdPromoData || []).map(cp => ({
+          id: 'commander-promo-' + cp.id,
+          page_type: 'venue',
+          page_id: String(cp.venue_id),
+          venue_id: cp.venue_id,
+          page_name: lookupPageName(lookups, 'venue', String(cp.venue_id)),
+          title: cp.name,
+          content: cp.description || cp.name,
+          promotion_type: cp.promotion_type || null,
+          prize_value: cp.prize_value || null,
+          days_of_week: cp.days_of_week || null,
+          start_time: cp.start_time || null,
+          end_time: cp.end_time || null,
+          source: 'club_commander',
+          created_at: cp.updated_at || cp.created_at,
+        })),
       ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
       const pagedPromotions = promotions.slice(offsetNum, offsetNum + limitNum);
 
       // Public read-only: promotions change daily at most. Cache at the edge for
       // 5 minutes unless a secondary source query errored (never pin partial data).
+      const hasSecondaryError = Boolean(notifError || cmdPromoError);
       return sendJsonWithEtag(
         req,
         res,
@@ -218,8 +266,8 @@ try {
         },
         {
           prefix: 'promo',
-          cacheControl: notifError ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600',
-          skipEtag: Boolean(notifError),
+          cacheControl: hasSecondaryError ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600',
+          skipEtag: hasSecondaryError,
         },
       );
     } catch (err) {

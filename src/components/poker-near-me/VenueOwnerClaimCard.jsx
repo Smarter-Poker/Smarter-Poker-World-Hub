@@ -57,6 +57,12 @@ export default function VenueOwnerClaimCard({ venue }) {
     }
   };
 
+  const recommendedCommanderTier = String(venue.venue_type || '').toLowerCase().includes('charity')
+    ? 'charity'
+    : 'club';
+  const commanderRegisterHref = `/commander/register?venue_id=${encodeURIComponent(String(venue.id))}&tier=${recommendedCommanderTier}&from=pnm_venue`;
+  const claimVenueHref = `/hub/commander/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}`;
+
   return (
     <section
       aria-label="Manage This Poker Room"
@@ -136,7 +142,26 @@ export default function VenueOwnerClaimCard({ venue }) {
             {showEmbedPreview ? 'Hide Embed Preview' : 'Preview Live Widget'}
           </button>
           <Link
-            href="/features/club-commander"
+            href={commanderRegisterHref}
+            onClick={() => trackPnmAttribution('commander_register_click', { surface: 'venue_detail', venueId: venue.id, tier: recommendedCommanderTier })}
+            style={{
+              minHeight: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              border: '1px solid #0ea5e9',
+              background: 'rgba(14, 165, 233, 0.2)',
+              color: '#e0f2fe',
+              fontSize: '13px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            Launch Club Commander
+          </Link>
+          <Link
+            href={claimVenueHref}
             style={{
               minHeight: '44px',
               display: 'inline-flex',
@@ -151,7 +176,7 @@ export default function VenueOwnerClaimCard({ venue }) {
               textDecoration: 'none',
             }}
           >
-            Explore Club Commander
+            Already Have Commander? Claim Listing
           </Link>
         </div>
       </div>
