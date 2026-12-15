@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 
 const PAGE_PATH = '/compare/best-free-poker-odds-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -128,6 +129,12 @@ export default function BestFreeOddsCalculatorsPage() {
             Side-By-Side Breakdown Of The Top Poker Equity Calculators Across Platform Support, Game Variants (Hold’em, PLO4/5/6, Stud, Razz), And Real Pricing Without Hidden Subscriptions.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Free Poker Odds Calculators"
+          redirectPath="/compare/best-free-poker-odds-calculators"
+        />
 
         <section aria-labelledby="odds-list" style={{ marginBottom: 28 }}>
           <h2 id="odds-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top Poker Odds Calculators Compared</h2>
