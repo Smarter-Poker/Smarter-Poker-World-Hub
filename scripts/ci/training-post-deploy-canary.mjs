@@ -165,6 +165,7 @@ export async function runTrainingPostDeployCanary({
     '/api/training/ops-funnel',
     '/api/training/roi-correlation',
     '/api/training/replay-hand-drill',
+    '/api/training/admin-inventory?view=health',
   ]) {
     await runCheck(`GET ${authPath} (401 fail-closed)`, async () => {
       const res = await timedFetch(authPath);
@@ -202,6 +203,31 @@ export async function runTrainingPostDeployCanary({
       return { status: res.status, jsonLdBlocks: parsedBlocks.length };
     });
   }
+
+  // 8. Wave P/S Proof-of-Math & Truth Classification SSR checks
+  await runCheck('SSR GET /hub/training/glossary (200 + Proof Of Math)', async () => {
+    const res = await timedFetch('/hub/training/glossary', {
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (res.status !== 200) throw new Error(`Expected HTTP 200, received ${res.status}`);
+    const html = await res.text();
+    if (!html.includes('Proof Of Math') || !html.includes('data-training-board-texture-explorer')) {
+      throw new Error('Missing Proof Of Math or Board-Texture Explorer markers on /hub/training/glossary');
+    }
+    return { status: res.status, hasMethodology: true };
+  });
+
+  await runCheck('SSR GET /hub/training/drills/cash-002 (200 + Content Basis)', async () => {
+    const res = await timedFetch('/hub/training/drills/cash-002', {
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (res.status !== 200) throw new Error(`Expected HTTP 200, received ${res.status}`);
+    const html = await res.text();
+    if (!html.includes('data-drill-truth-code="SOLVER_VERIFIED"') || !html.includes('data-training-methodology-link="true"')) {
+      throw new Error('Missing SOLVER_VERIFIED truth badge or Proof Of Math link on /hub/training/drills/cash-002');
+    }
+    return { status: res.status, truthCode: 'SOLVER_VERIFIED' };
+  });
 
   const passedCount = checks.filter((c) => c.ok).length;
   const failedCount = checks.length - passedCount;

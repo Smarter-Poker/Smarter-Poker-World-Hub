@@ -1423,3 +1423,251 @@ export function matchClubArenaHandToTrainingGame(handSummary = {}) {
     caveat: 'Closest reviewed Training Game concept match for your completed Club Arena hand (not a live solver calculation for this exact board).',
   };
 }
+
+// -----------------------------------------------------------------------------
+// 12. Wave T: Position x Street Leak Heatmap, Opt-In Difficulty Promotion,
+//     Streak-At-Risk Notification Payload, JSON Backup Snapshot & Spot Card URL
+// -----------------------------------------------------------------------------
+
+const HEATMAP_POSITIONS = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+const HEATMAP_STREETS = Object.freeze(['preflop', 'flop', 'turn', 'river']);
+
+export function buildPositionStreetLeakHeatmap(topLeaks = []) {
+  const safeLeaks = Array.isArray(topLeaks) ? topLeaks : [];
+  const cellMap = new Map();
+
+  for (const pos of HEATMAP_POSITIONS) {
+    for (const street of HEATMAP_STREETS) {
+      cellMap.set(`${pos}|${street}`, {
+        position: pos,
+        street,
+        missCount: 0,
+        evLossSum: 0,
+        evLossSamples: 0,
+        topGameId: null,
+        topGameMisses: 0,
+      });
+    }
+  }
+
+  for (const leak of safeLeaks) {
+    if (!leak || typeof leak !== 'object') continue;
+    const rawPos = String(leak.position || '').trim().toUpperCase();
+    const pos = HEATMAP_POSITIONS.includes(rawPos) ? rawPos : 'BTN';
+    const rawStreet = String(leak.street || '').trim().toLowerCase();
+    const street = HEATMAP_STREETS.includes(rawStreet) ? rawStreet : 'flop';
+    const cell = cellMap.get(`${pos}|${street}`);
+    if (!cell) continue;
+    const misses = Math.max(0, Math.round(Number(leak.missCount) || 0));
+    cell.missCount += misses;
+    if (Number.isFinite(Number(leak.avgEvLossBb)) && misses > 0) {
+      cell.evLossSum += Math.abs(Number(leak.avgEvLossBb)) * misses;
+      cell.evLossSamples += misses;
+    }
+    if (leak.gameId && misses >= cell.topGameMisses) {
+      cell.topGameId = String(leak.gameId).trim();
+      cell.topGameMisses = misses;
+    }
+  }
+
+  const cells = [];
+  let maxMisses = 0;
+  for (const cell of cellMap.values()) {
+    if (cell.missCount > maxMisses) maxMisses = cell.missCount;
+    const avgEvLossBb = cell.evLossSamples > 0
+      ? roundTo(cell.evLossSum / cell.evLossSamples, 2)
+      : null;
+    const severity = cell.missCount >= 4 ? 'hot' : cell.missCount >= 1 ? 'warm' : 'clear';
+    const fallbackGameId = cell.street === 'preflop'
+      ? 'cash-001'
+      : cell.street === 'turn'
+        ? 'cash-003'
+        : cell.street === 'river'
+          ? 'cash-012'
+          : 'cash-002';
+    const drillGameId = cell.topGameId || fallbackGameId;
+    cells.push({
+      position: cell.position,
+      street: cell.street,
+      missCount: cell.missCount,
+      avgEvLossBb,
+      severity,
+      drillGameId,
+      drillHref: `/hub/training/arena/${encodeURIComponent(drillGameId)}?position=${encodeURIComponent(cell.position)}&street=${encodeURIComponent(cell.street)}`,
+    });
+  }
+
+  return {
+    positions: [...HEATMAP_POSITIONS],
+    streets: [...HEATMAP_STREETS],
+    maxMisses,
+    cells,
+  };
+}
+
+export function evaluateDifficultyPromotionPrompt({
+  recentSessions = [],
+  currentDifficulty = 'simple',
+} = {}) {
+  const normDiff = String(currentDifficulty || 'simple').trim().toLowerCase();
+  if (normDiff !== 'simple' && normDiff !== 'grouped') {
+    return {
+      shouldPrompt: false,
+      currentDifficulty: normDiff,
+      nextDifficulty: null,
+      qualifyingStreak: 0,
+      headline: '',
+      detail: '',
+    };
+  }
+
+  const completed = (Array.isArray(recentSessions) ? recentSessions : [])
+    .filter((s) => s && typeof s === 'object' && Number(s.accuracy ?? s.accuracyPct) >= 0)
+    .slice(0, 10);
+
+  let qualifyingStreak = 0;
+  for (const s of completed) {
+    const acc = Number(s.accuracy ?? s.accuracyPct);
+    if (Number.isFinite(acc) && acc >= 85) {
+      qualifyingStreak += 1;
+    } else {
+      break;
+    }
+  }
+
+  if (qualifyingStreak < 3) {
+    return {
+      shouldPrompt: false,
+      currentDifficulty: normDiff,
+      nextDifficulty: normDiff === 'simple' ? 'grouped' : 'exact',
+      qualifyingStreak,
+      headline: '',
+      detail: '',
+    };
+  }
+
+  const nextDifficulty = normDiff === 'simple' ? 'grouped' : 'exact';
+  const nextLabel = nextDifficulty === 'exact' ? 'Exact Sizing' : 'Grouped Sizing';
+
+  return {
+    shouldPrompt: true,
+    currentDifficulty: normDiff,
+    nextDifficulty,
+    qualifyingStreak,
+    headline: `Ready For ${nextLabel}?`,
+    detail: sanitizeAsciiText(
+      `You averaged 85%+ across ${qualifyingStreak} consecutive sessions on ${normDiff}. Optionally step up to ${nextLabel} on your next drill (your choice, never switched automatically).`,
+      220,
+    ),
+  };
+}
+
+export function buildStreakAndLeakNotificationPayload({
+  dailyStudyGoal = null,
+  sm2DueTotal = 0,
+  pushPrefs = null,
+} = {}) {
+  const streakEnabled = pushPrefs?.streakAtRisk !== false;
+  const goal = dailyStudyGoal && typeof dailyStudyGoal === 'object' ? dailyStudyGoal : null;
+  const remaining = Math.max(0, Math.round(Number(goal?.remainingHands) || 0));
+  const streak = Math.max(0, Math.round(Number(goal?.currentStreak) || 0));
+  const due = Math.max(0, Math.round(Number(sm2DueTotal) || 0));
+
+  if (!streakEnabled || (remaining === 0 && due === 0)) {
+    return {
+      shouldNotify: false,
+      kind: 'none',
+      title: '',
+      body: '',
+      deepLinkHref: '/hub/training',
+    };
+  }
+
+  if (streak > 0 && remaining > 0) {
+    return {
+      shouldNotify: true,
+      kind: 'streak_at_risk',
+      title: `Protect Your ${streak}-Day Study Streak`,
+      body: sanitizeAsciiText(
+        `Complete ${remaining} more ${remaining === 1 ? 'hand' : 'hands'} today to hit your ${goal?.tierLabel || 'Daily'} goal${due > 0 ? ` (${due} SM-2 reviews due)` : ''}.`,
+        200,
+      ),
+      deepLinkHref: '/hub/training/arena/cash-002?source=streak_reminder',
+    };
+  }
+
+  return {
+    shouldNotify: true,
+    kind: 'sm2_due',
+    title: 'Spaced-Repetition Reviews Ready',
+    body: sanitizeAsciiText(
+      `You have ${due} due SM-2 leak ${due === 1 ? 'review' : 'reviews'} queued for rapid retention.`,
+      200,
+    ),
+    deepLinkHref: '/hub/training/arena/cash-002?source=sm2_due',
+  };
+}
+
+export function buildWeeklyProgressJsonSnapshot({
+  weeklyDigest = null,
+  dailyStudyGoal = null,
+  heatmap = null,
+} = {}) {
+  const digest = weeklyDigest && typeof weeklyDigest === 'object' ? weeklyDigest : {};
+  const goal = dailyStudyGoal && typeof dailyStudyGoal === 'object' ? dailyStudyGoal : null;
+  const map = heatmap && typeof heatmap === 'object' ? heatmap : null;
+
+  return JSON.stringify({
+    schemaVersion: 'training.progress.snapshot.v1',
+    exportedAt: new Date().toISOString(),
+    piiFree: true,
+    windowDays: digest.windowDays ?? 7,
+    decisionsInWindow: digest.decisionsInWindow ?? 0,
+    accuracyPct: digest.accuracyPct ?? null,
+    sm2DueTotal: digest.sm2DueTotal ?? 0,
+    calibration: digest.calibration || null,
+    dailyStudyGoal: goal ? {
+      tierId: goal.tierId,
+      targetHands: goal.targetHands,
+      handsToday: goal.handsToday,
+      progressPct: goal.progressPct,
+      currentStreak: goal.currentStreak,
+    } : null,
+    topLeaks: Array.isArray(digest.topLeaks)
+      ? digest.topLeaks.slice(0, 25).map((l) => ({
+        gameId: sanitizeAsciiText(l.gameId || '', 64),
+        position: sanitizeAsciiText(l.position || 'ANY', 16),
+        street: sanitizeAsciiText(l.street || 'general', 24),
+        missCount: Number(l.missCount) || 0,
+        avgEvLossBb: l.avgEvLossBb ?? null,
+      }))
+      : [],
+    hotCells: Array.isArray(map?.cells)
+      ? map.cells.filter((c) => c.missCount > 0).map((c) => ({
+        position: c.position,
+        street: c.street,
+        missCount: c.missCount,
+        avgEvLossBb: c.avgEvLossBb,
+      }))
+      : [],
+  }, null, 2);
+}
+
+export function buildSpoilerFreeSpotCardUrl({
+  gameId = 'cash-002',
+  street = 'flop',
+  heroPosition = 'BTN',
+  villainPosition = 'BB',
+  stackDepth = 100,
+  boardCards = [],
+} = {}) {
+  const params = new URLSearchParams();
+  params.set('gameId', sanitizeAsciiText(gameId, 64));
+  params.set('street', sanitizeAsciiText(street, 20));
+  params.set('spot', sanitizeAsciiText(`${heroPosition} vs ${villainPosition} ${stackDepth}BB`, 64));
+  if (Array.isArray(boardCards) && boardCards.length > 0) {
+    params.set('board', boardCards.slice(0, 5).map((c) => sanitizeAsciiText(c, 4)).join(' '));
+  }
+  params.set('spoilerFree', '1');
+  return `/api/og/training-daily-card?${params.toString()}`;
+}
