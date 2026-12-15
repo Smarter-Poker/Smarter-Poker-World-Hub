@@ -98,7 +98,8 @@ test('every link it gives is ours, and every one of them is https', () => {
     // An example URL out of a generated family: the sitemap builds these
     // from the database, so the page file is what proves the route exists.
     const family = /^\/hub\/(venues|tours|series)\/[^/]+$/.test(p)
-      || (/^\/hub\/training\/drills\/[^/]+$/.test(p) && sitemap.includes('/hub/training/drills/'));
+      || (/^\/hub\/training\/drills\/[^/]+$/.test(p) && sitemap.includes('/hub/training/drills/'))
+      || (/^\/hub\/poker-near-me\/in\/[a-z]{2}(\/[a-z0-9-]+)?$/.test(p) && discovery.includes('/hub/poker-near-me/in/'));
     assert.ok(listed || family, `the sitemap does not list ${p}`);
   }
 });
