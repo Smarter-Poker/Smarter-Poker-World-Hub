@@ -304,6 +304,11 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
           suggestion: null,
           error: null,
         }),
+        needsEmailRepair: (raw) => ({
+          needsRepair: Boolean(String(raw || '').trim()) && !/^[^\s@]+@[^\s@]+\.[a-z]{2,24}$/i.test(String(raw || '').trim()),
+          suggestion: null,
+          error: null,
+        }),
       };
     }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
