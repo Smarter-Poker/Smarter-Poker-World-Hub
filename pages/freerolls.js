@@ -445,13 +445,13 @@ function LiveCardroomFreerollsSection() {
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#38bdf8', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
             <ShieldCheck size={16} color="#38bdf8" />
-            <span>CLUB COMMANDER VERIFIED VENUES</span>
+            <span>CLUB COMMANDER LISTED VENUES</span>
           </div>
           <h2 style={{ fontSize: '26px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 6px' }}>
             Live Cardroom &amp; Club Freerolls
           </h2>
           <p style={{ color: '#8BA5C2', fontSize: '15px', margin: 0 }}>
-            Discover Real-World Poker Room Qualifier Tournaments, Progressive Pools, And Verified Standings Powered By Club Commander.
+            Discover Real-World Poker Room Qualifier Tournaments, Progressive Pools, And Live Standings Powered By Club Commander.
           </p>
         </div>
 
@@ -477,7 +477,7 @@ function LiveCardroomFreerollsSection() {
           </a>
 
           <Link
-            href="/hub/poker-near-me"
+            href="/hub/poker-near-me/lobby"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -625,7 +625,7 @@ function LiveCardroomFreerollsSection() {
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '4px' }}>
             <Link
-              href="/hub/poker-near-me"
+              href="/hub/poker-near-me/lobby"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -683,7 +683,7 @@ function LiveCardroomFreerollsSection() {
             const cutoffCountdown = formatCutoffCountdown(cutoffTarget, nowMs);
             const standingsHref = ev?.public_standings_url || `/commander/freerolls/public/${encodeURIComponent(ev.id)}`;
             const icsHref = ev?.calendar_ics_url || (ev?.venue_id ? `/api/calendar/freerolls.ics?venue_id=${encodeURIComponent(ev.venue_id)}` : '/api/calendar/freerolls.ics');
-            const pnmHref = ev?.pnm_venue_url || (venue ? `/hub/venues/${encodeURIComponent(venue.slug || venue.id)}` : '/hub/poker-near-me');
+            const pnmHref = ev?.pnm_venue_url || (venue ? `/hub/venues/${encodeURIComponent(venue.slug || venue.id)}` : '/hub/poker-near-me/lobby');
 
             return (
               <article

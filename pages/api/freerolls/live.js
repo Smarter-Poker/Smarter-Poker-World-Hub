@@ -333,7 +333,7 @@ export async function fetchLiveCommanderFreerolls(
       : '/api/calendar/freerolls.ics';
     const pnmVenueUrl = venue
       ? `/hub/venues/${encodeURIComponent(venue.slug || venue.id)}`
-      : '/hub/poker-near-me';
+      : '/hub/poker-near-me/lobby';
 
     return {
       id: fr.id,
