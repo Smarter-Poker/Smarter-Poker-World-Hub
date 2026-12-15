@@ -712,6 +712,40 @@ export default function SessionDashboard() {
     [handMatchFormat, handMatchStreet, handMatchPotType, handMatchStackBb],
   );
 
+  const handleExportCoachCsv = useCallback(() => {
+    if (!weeklyDigest) return;
+    try {
+      const csv = buildCoachShareReportCsv(weeklyDigest);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'smarter-poker-weekly-study-report.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      /* non-blocking export */
+    }
+  }, [weeklyDigest]);
+
+  const dailyStudyGoal = useMemo(() => {
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const handsToday = sessions
+      .filter((s) => String(s?.created_at || '').startsWith(todayPrefix))
+      .reduce((sum, s) => sum + (Number(s?.hands_played) || 0), 0);
+    const activeDays = new Set(
+      sessions.map((s) => String(s?.created_at || '').slice(0, 10)).filter((d) => d.length === 10),
+    ).size;
+    return evaluateDailyStudyGoal({
+      handsToday,
+      goalTier: studyGoalTier,
+      currentStreak: activeDays,
+      streakFreezeAvailable: activeDays >= 7,
+    });
+  }, [sessions, studyGoalTier]);
+
   const leakHeatmap = useMemo(
     () => buildPositionStreetLeakHeatmap(weeklyDigest?.topLeaks || []),
     [weeklyDigest],
@@ -751,40 +785,6 @@ export default function SessionDashboard() {
     a.remove();
     URL.revokeObjectURL(url);
   }, [weeklyDigest, dailyStudyGoal, leakHeatmap]);
-
-  const handleExportCoachCsv = useCallback(() => {
-    if (!weeklyDigest) return;
-    try {
-      const csv = buildCoachShareReportCsv(weeklyDigest);
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'smarter-poker-weekly-study-report.csv';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      /* non-blocking export */
-    }
-  }, [weeklyDigest]);
-
-  const dailyStudyGoal = useMemo(() => {
-    const todayPrefix = new Date().toISOString().slice(0, 10);
-    const handsToday = sessions
-      .filter((s) => String(s?.created_at || '').startsWith(todayPrefix))
-      .reduce((sum, s) => sum + (Number(s?.hands_played) || 0), 0);
-    const activeDays = new Set(
-      sessions.map((s) => String(s?.created_at || '').slice(0, 10)).filter((d) => d.length === 10),
-    ).size;
-    return evaluateDailyStudyGoal({
-      handsToday,
-      goalTier: studyGoalTier,
-      currentStreak: activeDays,
-      streakFreezeAvailable: activeDays >= 7,
-    });
-  }, [sessions, studyGoalTier]);
 
   useEffect(() => () => { adminSequence.current += 1; }, [opsOwnerId]);
 
