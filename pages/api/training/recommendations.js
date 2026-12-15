@@ -223,7 +223,7 @@ export default async function handler(req, res) {
           try {
               const answersRes = await callerSupabase(req)
                   .from('training_answers')
-                  .select('game_id, question_id, is_correct, classification, ev_loss, solver_verified, ev_loss_measured, answered_at, created_at')
+                  .select('game_id, question_id, is_correct, classification, ev_loss, solver_verified, ev_loss_measured, answered_at')
                   .eq('user_id', userId)
                   .order('answered_at', { ascending: false })
                   .limit(300);
