@@ -52,7 +52,7 @@ CREATE INDEX IF NOT EXISTS idx_club_invite_chip_offers_pending
   ON public.club_invite_chip_offers (club_id, status)
   WHERE status = 'pending';
 
-CREATE OR REPLACE FUNCTION public.fn_claim_club_invite_chip_offers(
+CREATE FUNCTION public.fn_claim_club_invite_chip_offers(
   p_user_id uuid DEFAULT NULL
 )
 RETURNS jsonb
