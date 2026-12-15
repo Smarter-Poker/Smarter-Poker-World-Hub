@@ -198,7 +198,7 @@ export default function CityDailyTournamentsPage({
 
   const pageTitle =
     tournaments.length > 0 && lowestBuyIn > 0
-      ? `${cityName}, ${stateMeta.code} Daily Poker Tournaments: ${tournaments.length} Games From $${lowestBuyIn.toLocaleString('en-US')}`
+      ? `${cityName}, ${stateMeta.code} Poker Tournaments (${tournaments.length} From $${lowestBuyIn.toLocaleString('en-US')})`
       : `${cityName}, ${stateMeta.code} Daily Poker Tournaments`;
   const pageDescription =
     tournaments.length > 0 && lowestBuyIn > 0

@@ -9,6 +9,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   SERIES_2027_BASE_PATH,
@@ -109,6 +110,12 @@ export default function PokerSeries2027IndexPage() {
             .
           </p>
         </section>
+
+        <SmarterScheduleAlertBar
+          variant="series-2027"
+          label="2027 Poker Tournament Series"
+          redirectPath="/poker-series/2027"
+        />
 
         <section
           style={{

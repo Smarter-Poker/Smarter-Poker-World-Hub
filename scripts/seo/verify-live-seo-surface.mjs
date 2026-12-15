@@ -2384,6 +2384,54 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 106. Phase 34 Forensic: /hub/series/[id] SSR HTML and /poker-series/2027 both render SmarterScheduleAlertBar
+  {
+    const [rSeries, r2027] = await Promise.all([
+      fetchImpl(`${origin}/hub/series/5001035`),
+      fetchImpl(`${origin}/poker-series/2027`),
+    ]);
+    const [hSeries, h2027] = await Promise.all([
+      rSeries.status === 200 ? rSeries.text() : Promise.resolve(''),
+      r2027.status === 200 ? r2027.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rSeries.status === 200 &&
+      r2027.status === 200 &&
+      hSeries.includes('smarter-schedule-alert-bar') &&
+      h2027.includes('smarter-schedule-alert-bar');
+    record(
+      'phase34-series-ssr-and-2027-index-alert-bar-live',
+      ok,
+      `seriesSsr=${hSeries.includes('smarter-schedule-alert-bar')} s2027Index=${h2027.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 107. Phase 34 Forensic: /hub/poker-near-me/events-calendar meta description >= 125 chars
+  {
+    const rEv = await fetchImpl(`${origin}/hub/poker-near-me/events-calendar`);
+    const hEv = rEv.status === 200 ? await rEv.text() : '';
+    const desc = (hEv.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const ok = rEv.status === 200 && desc.length >= 125 && desc.length <= 160;
+    record(
+      'phase34-pnm-events-calendar-meta-desc-length',
+      ok,
+      `status=${rEv.status} descLen=${desc.length}c`,
+    );
+  }
+
+  // 108. Phase 34 Forensic: /daily-tournaments/nevada/las-vegas title stays <= 68 chars
+  {
+    const rLv = await fetchImpl(`${origin}/daily-tournaments/nevada/las-vegas`);
+    const hLv = rLv.status === 200 ? await rLv.text() : '';
+    const title = (hLv.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || '';
+    const ok = rLv.status === 200 && title.length > 0 && title.length <= 68;
+    record(
+      'phase34-city-tournaments-title-no-truncation',
+      ok,
+      `status=${rLv.status} titleLen=${title.length}c`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
