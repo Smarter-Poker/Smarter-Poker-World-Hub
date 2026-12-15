@@ -8,6 +8,7 @@ import PokerNearMeFamilyNav from './PokerNearMeFamilyNav';
 import PnmImageHeader from './PnmImageHeader';
 import DeepRouteSignalDeck from './DeepRouteSignalDeck';
 import PokerNearMeRecentRail from './PokerNearMeRecentRail';
+import SkipToMainLink from './SkipToMainLink';
 import { PokerNearMePanelShell } from './PokerNearMeConsole';
 import { rememberPokerPlace, capturePokerNearMeEvent } from '../../lib/poker-near-me/activity';
 import { buildLocationDirectorySchema, serializePokerJsonLd } from '../../lib/poker-near-me/structuredData';
@@ -170,6 +171,9 @@ function VenueCard({ venue }) {
               </span>
             )}
             {venue.is_featured && <span>Featured Room</span>}
+            {(venue.commander_enabled === true || Boolean(venue.commander_venue_id)) && (
+              <span data-testid="location-commander-badge">Club Commander Live</span>
+            )}
             {venue.trust_score > 0 && <span>Trust {Math.round(venue.trust_score)}</span>}
             {venue.location_quality?.status === 'verified' && <span>State-Coordinate Match</span>}
             {updatedLabel && <span>Updated {updatedLabel}</span>}
@@ -389,13 +393,31 @@ export default function PokerNearMeLocationPage({
             { label: stateCode ? 'Cities represented' : 'States represented', value: stateCode ? new Set(venues.map((venue) => venue.city).filter(Boolean)).size : states.length },
             { label: degraded ? 'Snapshot date' : 'Directory check', value: sourceDateLabel || 'Current request' },
           ]}
-          actions={<Link href="/hub/poker-near-me/map">Open Live Map</Link>}
+          actions={(
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <Link href="/hub/poker-near-me/map">Open Live Map</Link>
+              <Link href={stateCode ? `/hub/daily-tournaments?state=${encodeURIComponent(stateCode)}` : '/hub/daily-tournaments'}>
+                Daily Tournaments
+              </Link>
+              <Link href={stateCode ? `/hub/events-calendar?state=${encodeURIComponent(stateCode)}` : '/hub/events-calendar'}>
+                Events Calendar
+              </Link>
+              <Link
+                href={venues.length >= 2
+                  ? `/hub/poker-near-me/compare?venues=${encodeURIComponent(venues.slice(0, 3).map((v) => v.id).filter(Boolean).join(','))}`
+                  : '/hub/poker-near-me/compare'}
+              >
+                Compare Top Rooms
+              </Link>
+            </div>
+          )}
         />
       </div>
 
+      <SkipToMainLink targetId="main-content" />
       <PokerNearMeRecentRail currentHref={currentPath} />
 
-      <main className="pnm-location-listing__main">
+      <main id="main-content" className="pnm-location-listing__main">
         <p className="pnm-location-listing__summary" role="status">
           {degraded ? `Showing the published directory snapshot${sourceDateLabel ? ` from ${sourceDateLabel}` : ''}. ` : ''}
           {directoryCount} {directoryCount === 1 ? 'venue' : 'venues'} Found For {placeLabel}.

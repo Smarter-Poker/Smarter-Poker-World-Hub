@@ -2742,6 +2742,7 @@
       ],
       "headquarters": "Las Vegas, NV",
       "established": 2013,
+      "typical_schedule": "Periodic Partner Casino Stops",
       "notes": "Card Player Magazine sponsored tour.",
       "is_active": true
     },
@@ -2838,8 +2839,18 @@
       "tour_code": "CPT",
       "tour_name": "Celebrity Poker Tour",
       "tour_type": "national",
+      "priority": 3,
       "is_active": true,
       "official_url": "https://celebritypokertour.com/",
+      "headquarters": "Las Vegas, NV",
+      "established": 2023,
+      "typical_buyins": {
+        "min": 500,
+        "max": 5000,
+        "main_event": 2500
+      },
+      "typical_schedule": "Invitational & Championship Stops (Las Vegas, NV)",
+      "notes": "Televised celebrity and pro poker tour hosted at PokerGO Studio in Las Vegas.",
       "regions": [
         "NV",
         "US"
@@ -2899,10 +2910,21 @@
       "tour_code": "TPO",
       "tour_name": "Texas Poker Open",
       "tour_type": "regional",
+      "priority": 2,
       "is_active": true,
       "official_url": "https://www.pokeratlas.com/poker-tournaments",
+      "headquarters": "Houston, TX",
+      "established": 2024,
+      "typical_buyins": {
+        "min": 300,
+        "max": 5300,
+        "main_event": 3300
+      },
+      "typical_schedule": "Annual Spring Championship (Houston, TX)",
+      "notes": "Major Texas championship festival hosted at Champions Club Texas in Houston.",
       "regions": [
-        "TX"
+        "TX",
+        "US"
       ],
       "official_website": "https://www.pokeratlas.com/poker-tournaments"
     },
@@ -2933,9 +2955,20 @@
       "tour_code": "LSPS",
       "tour_name": "Lone Star Poker Series",
       "tour_type": "regional",
+      "priority": 3,
       "is_active": true,
       "official_url": "https://www.lonestarpokerseries.com/",
+      "headquarters": "Houston, TX",
+      "established": 2021,
+      "typical_buyins": {
+        "min": 200,
+        "max": 2500,
+        "main_event": 1100
+      },
+      "typical_schedule": "Spring & Fall Texas Stops",
+      "notes": "Texas regional championship series hosted at Champions Club in Houston.",
       "regions": [
+        "TX",
         "US"
       ],
       "official_website": "https://www.lonestarpokerseries.com/"
@@ -2944,9 +2977,20 @@
       "tour_code": "CCPS",
       "tour_name": "Champions Club Poker Series",
       "tour_type": "regional",
+      "priority": 3,
       "is_active": true,
       "official_url": "https://www.championsclubtexas.com/",
+      "headquarters": "Houston, TX",
+      "established": 2022,
+      "typical_buyins": {
+        "min": 200,
+        "max": 3300,
+        "main_event": 1500
+      },
+      "typical_schedule": "Quarterly Houston Festival Series",
+      "notes": "Signature multi-day tournament festivals at Champions Club Texas in Houston.",
       "regions": [
+        "TX",
         "US"
       ],
       "official_website": "https://www.championsclubtexas.com/"
@@ -2955,9 +2999,20 @@
       "tour_code": "PSPS",
       "tour_name": "Prime Social Poker Series",
       "tour_type": "regional",
+      "priority": 3,
       "is_active": true,
       "official_url": "https://www.primesocialtx.com/",
+      "headquarters": "Houston, TX",
+      "established": 2018,
+      "typical_buyins": {
+        "min": 200,
+        "max": 2500,
+        "main_event": 1100
+      },
+      "typical_schedule": "Seasonal Houston Championship Series",
+      "notes": "Regional multi-event tournament series at Prime Social Club in Houston, TX.",
       "regions": [
+        "TX",
         "US"
       ],
       "official_website": "https://www.primesocialtx.com/"
@@ -2966,9 +3021,22 @@
       "tour_code": "DPT",
       "tour_name": "Dakota Poker Tour",
       "tour_type": "regional",
+      "priority": 3,
       "is_active": true,
       "official_url": "https://www.pokeratlas.com/poker-tournaments",
+      "headquarters": "Fargo, ND",
+      "established": 2009,
+      "typical_buyins": {
+        "min": 100,
+        "max": 1100,
+        "main_event": 550
+      },
+      "typical_schedule": "Fall through Spring Upper Midwest Stops",
+      "notes": "Upper Midwest grassroots circuit running stops across North Dakota, South Dakota, and Minnesota.",
       "regions": [
+        "ND",
+        "SD",
+        "MN",
         "US"
       ],
       "official_website": "https://www.pokeratlas.com/poker-tournaments"
@@ -2997,6 +3065,7 @@
       ],
       "headquarters": "Las Vegas, NV",
       "established": 2014,
+      "typical_schedule": "Year-Round Charity Gala Stops Nationwide",
       "is_active": true,
       "notes": "National US traveling charity poker tour with stops across NV, FL, TX, CA, and NY."
     },
@@ -3024,6 +3093,7 @@
       ],
       "headquarters": "Las Vegas, NV",
       "established": 2017,
+      "typical_schedule": "Partner Series Ladies Events Year-Round",
       "is_active": true,
       "notes": "Active US traveling women's poker tour partnering with major casino series across NV, FL, TX, and CA."
     }

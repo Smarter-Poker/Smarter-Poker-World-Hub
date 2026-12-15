@@ -113,6 +113,12 @@ export function normalizeVenueOfferings(json) {
   return { plans, rewards: rewards && rewards.tiers.length ? rewards : null, leagues };
 }
 
+import {
+  readPnmOfflineCache,
+  writePnmOfflineCache,
+  STATE_PACK_TTL_MS,
+} from './offlineCache.js';
+
 const cache = new Map();
 const leaguesCache = new Map();
 const TTL_MS = 60_000;
@@ -147,10 +153,21 @@ export function fetchVenueOfferings(venueId, fetchImpl = (typeof fetch === 'func
   if (!/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id)) || !fetchImpl) return Promise.resolve(null);
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.promise;
+  const offlineKey = `venue_offerings:${id}`;
   const promise = fetchImpl(`/api/commander/public/venue-offerings?venue_id=${id}`)
-    .then((res) => (res && res.ok ? res.json() : null))
-    .then(normalizeVenueOfferings)
-    .catch(() => null);
+    .then(async (res) => {
+      if (!res || !res.ok) {
+        if (!res || (typeof res.status === 'number' && res.status >= 500)) {
+          return readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null;
+        }
+        return null;
+      }
+      const json = await res.json();
+      const normalized = normalizeVenueOfferings(json);
+      writePnmOfflineCache(offlineKey, normalized, STATE_PACK_TTL_MS);
+      return normalized;
+    })
+    .catch(() => readPnmOfflineCache(offlineKey, { allowExpiredWhenOffline: true })?.data || null);
   cache.set(id, { at: Date.now(), promise });
   return promise;
 }

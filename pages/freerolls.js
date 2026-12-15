@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import Head from 'next/head';
 import SEOHead from '../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
 import { openQuickSignup } from '../src/components/seo/SmarterQuickSignupSheet';
@@ -11,6 +10,7 @@ import { fitMetaDescription } from '../src/lib/seo/titleFit.js';
 import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
 import { FREE_BUY_SCHEDULE, FREE_BUY_GAME, FREE_BUY_SUMMARY, freeBuyPrizeLabel } from '../src/lib/freerolls/freeBuySchedule.mjs';
 import { setPublicSeoHtmlCache } from '../src/lib/seo/edgeCacheHeaders.mjs';
+import { safeImageUrl } from '../src/lib/security/imageHosts.js';
 import {
   Bell,
   Trophy, 
@@ -25,7 +25,9 @@ import {
   ExternalLink,
   Users,
   Coins,
-  Award
+  Award,
+  MapPin,
+  Search
 } from 'lucide-react';
 
 const DAILY_SCHEDULE = FREE_BUY_SCHEDULE.map((ev) => ({
@@ -308,6 +310,625 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
         </button>
       )}
     </div>
+  );
+}
+
+function formatCutoffCountdown(targetIso, nowMs) {
+  if (!targetIso || !nowMs) return null;
+  const targetMs = Date.parse(targetIso);
+  if (!Number.isFinite(targetMs)) return null;
+  const diffSec = Math.floor((targetMs - nowMs) / 1000);
+  if (diffSec <= 0) return 'Qualification Cutoff Reached';
+  const days = Math.floor(diffSec / 86400);
+  const hours = Math.floor((diffSec % 86400) / 3600);
+  const mins = Math.floor((diffSec % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h Left To Qualify`;
+  if (hours > 0) return `${hours}h ${mins}m Left To Qualify`;
+  return `${Math.max(1, mins)}m Left To Qualify`;
+}
+
+function formatScheduledDateTime(isoStr) {
+  if (!isoStr) return 'Date TBA';
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return 'Date TBA';
+  try {
+    return dt.toLocaleString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch (_) {
+    return dt.toISOString().slice(0, 16).replace('T', ' ');
+  }
+}
+
+function formatLiveStatusBadge(status) {
+  const s = String(status || 'upcoming').toLowerCase();
+  if (s === 'running') return { label: 'Live Now', color: '#00E676', bg: 'rgba(0, 230, 118, 0.14)', border: 'rgba(0, 230, 118, 0.45)' };
+  if (s === 'qualifying') return { label: 'Qualifying Open', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.45)' };
+  if (s === 'closed') return { label: 'Roster Locked', color: '#BACCDD', bg: 'rgba(186, 204, 221, 0.12)', border: 'rgba(186, 204, 221, 0.35)' };
+  return { label: 'Upcoming', color: '#4E9CFF', bg: 'rgba(78, 156, 255, 0.14)', border: 'rgba(78, 156, 255, 0.4)' };
+}
+
+function LiveCardroomFreerollsSection() {
+  const [liveEvents, setLiveEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedState, setSelectedState] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const [nowMs, setNowMs] = useState(null);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setNowMs(Date.now());
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+    fetch('/api/freerolls/live?limit=50', controller ? { signal: controller.signal } : undefined)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!active) return;
+        const list = Array.isArray(payload?.data?.freerolls) ? payload.data.freerolls : [];
+        setLiveEvents(list);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLiveEvents([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (controller) controller.abort();
+    };
+  }, []);
+
+  const availableStates = useMemo(() => {
+    const states = new Set();
+    for (const ev of liveEvents) {
+      const st = String(ev?.venue?.state || '').trim().toUpperCase();
+      if (st) states.add(st);
+    }
+    return [...states].sort();
+  }, [liveEvents]);
+
+  const filteredEvents = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return liveEvents.filter((ev) => {
+      if (selectedState) {
+        const st = String(ev?.venue?.state || '').trim().toUpperCase();
+        if (st !== selectedState) return false;
+      }
+      if (q) {
+        const haystack = [
+          ev?.name,
+          ev?.description,
+          ev?.venue?.name,
+          ev?.venue?.city,
+          ev?.venue?.state,
+          ev?.qualification_summary?.label,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [liveEvents, selectedState, searchText]);
+
+  return (
+    <section
+      id="live-cardroom-freerolls"
+      aria-label="Live Cardroom And Club Freerolls"
+      data-testid="live-cardroom-freerolls-section"
+      style={{ marginBottom: '56px', scrollMarginTop: '80px' }}
+    >
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        flexWrap: 'wrap',
+        gap: '16px',
+        marginBottom: '20px',
+      }}>
+        <div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#38bdf8', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
+            <ShieldCheck size={16} color="#38bdf8" />
+            <span>CLUB COMMANDER LISTED VENUES</span>
+          </div>
+          <h2 style={{ fontSize: '26px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 6px' }}>
+            Live Cardroom &amp; Club Freerolls
+          </h2>
+          <p style={{ color: '#8BA5C2', fontSize: '15px', margin: 0 }}>
+            Discover Real-World Poker Room Qualifier Tournaments, Progressive Pools, And Live Standings Powered By Club Commander.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <a
+            href="/api/calendar/freerolls.ics"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '9px 14px',
+              borderRadius: 0,
+              backgroundColor: 'rgba(0, 230, 118, 0.1)',
+              border: '1px solid rgba(0, 230, 118, 0.35)',
+              color: '#00E676',
+              textDecoration: 'none',
+              fontWeight: 700,
+              fontSize: '13px',
+            }}
+          >
+            <Calendar size={14} />
+            <span>Subscribe (.Ics)</span>
+          </a>
+
+          <Link
+            href="/hub/poker-near-me/lobby"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '9px 14px',
+              borderRadius: 0,
+              backgroundColor: 'rgba(78, 156, 255, 0.12)',
+              border: '1px solid rgba(78, 156, 255, 0.35)',
+              color: '#4E9CFF',
+              textDecoration: 'none',
+              fontWeight: 700,
+              fontSize: '13px',
+            }}
+          >
+            <MapPin size={14} />
+            <span>Explore Poker Near Me</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* State & Search Filter Bar */}
+      <div style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '12px',
+        padding: '14px 16px',
+        backgroundColor: '#101924',
+        border: '1px solid #1E2D3D',
+        borderRadius: 0,
+        marginBottom: '20px',
+        alignItems: 'center',
+      }}>
+        <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 0 }}>
+          <Search
+            size={15}
+            color="#7E9BB8"
+            style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+          />
+          <input
+            type="search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Search Cardroom, City, Or Event Name..."
+            aria-label="Search live cardroom freerolls"
+            data-testid="live-freerolls-search-input"
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '10px 12px 10px 36px',
+              backgroundColor: '#0B1118',
+              border: '1px solid #233547',
+              borderRadius: 0,
+              color: '#F0F4F8',
+              fontSize: '14px',
+              outline: 'none',
+            }}
+          />
+        </div>
+
+        <select
+          value={selectedState}
+          onChange={(e) => setSelectedState(e.target.value)}
+          aria-label="Filter live freerolls by state"
+          data-testid="live-freerolls-state-filter"
+          style={{
+            padding: '10px 14px',
+            backgroundColor: '#0B1118',
+            border: '1px solid #233547',
+            borderRadius: 0,
+            color: '#F0F4F8',
+            fontSize: '14px',
+            fontWeight: 600,
+            minWidth: '150px',
+          }}
+        >
+          <option value="">All States</option>
+          {availableStates.map((st) => (
+            <option key={st} value={st}>{st}</option>
+          ))}
+        </select>
+
+        {(selectedState || searchText) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedState('');
+              setSearchText('');
+            }}
+            style={{
+              padding: '10px 14px',
+              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid #233547',
+              borderRadius: 0,
+              color: '#BACCDD',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Clear Filters
+          </button>
+        )}
+      </div>
+
+      {loading ? (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: '28px 24px',
+            backgroundColor: '#101924',
+            border: '1px solid #1E2D3D',
+            borderRadius: 0,
+            color: '#8BA5C2',
+            fontSize: '14px',
+            textAlign: 'center',
+          }}
+        >
+          Checking Live Cardroom Schedules...
+        </div>
+      ) : filteredEvents.length === 0 ? (
+        <div
+          data-testid="live-freerolls-empty-state"
+          style={{
+            padding: '28px 24px',
+            backgroundColor: '#101924',
+            border: '1px solid #1E2D3D',
+            borderRadius: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '12px',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: '16px', fontWeight: 700, color: '#FFFFFF' }}>
+            {liveEvents.length > 0
+              ? 'No Cardroom Events Match Your Current Filter'
+              : 'Live Cardroom Qualifier Schedules Update As Rooms Publish Events'}
+          </div>
+          <p style={{ margin: 0, fontSize: '14px', color: '#8BA5C2', maxWidth: '640px', lineHeight: 1.5 }}>
+            {liveEvents.length > 0
+              ? 'Reset Your State Or Search Filter To View All Active Club Commander Qualifier Tournaments.'
+              : 'Browse Nearby Poker Rooms In Poker Near Me Or Subscribe To The Live .ICS Feed For Automatic Calendar Updates While Competing In Our Five Daily Online Free Buy Events Below.'}
+          </p>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '4px' }}>
+            <Link
+              href="/hub/poker-near-me/lobby"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '10px 18px',
+                borderRadius: 0,
+                backgroundColor: '#1877F2',
+                color: '#FFFFFF',
+                textDecoration: 'none',
+                fontWeight: 700,
+                fontSize: '13px',
+              }}
+            >
+              <MapPin size={14} />
+              <span>Find Venue In Poker Near Me</span>
+            </Link>
+            <a
+              href="/api/calendar/freerolls.ics"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '10px 18px',
+                borderRadius: 0,
+                backgroundColor: 'rgba(0, 230, 118, 0.1)',
+                border: '1px solid rgba(0, 230, 118, 0.35)',
+                color: '#00E676',
+                textDecoration: 'none',
+                fontWeight: 700,
+                fontSize: '13px',
+              }}
+            >
+              <Calendar size={14} />
+              <span>Subscribe (.Ics)</span>
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))',
+          gap: '18px',
+        }}>
+          {filteredEvents.map((ev) => {
+            const venue = ev?.venue || null;
+            const venueName = venue?.name || 'Club Commander Room';
+            const cityState = [venue?.city, venue?.state].filter(Boolean).join(', ');
+            const safeVenueLogo = safeImageUrl(venue?.logo_url);
+            const safeSponsorLogo = safeImageUrl(ev?.sponsor?.logo_url);
+            const statusStyle = formatLiveStatusBadge(ev?.status);
+            const effPool = Math.max(0, Number(ev?.effective_prize_pool) || 0);
+            const progPool = Math.max(0, Number(ev?.progressive_pool_accrued) || 0);
+            const qualLabel = ev?.qualification_summary?.label || 'Club Qualifier';
+            const cutoffTarget = ev?.qualification_end || ev?.scheduled_date || null;
+            const cutoffCountdown = formatCutoffCountdown(cutoffTarget, nowMs);
+            const standingsHref = ev?.public_standings_url || `/commander/freerolls/public/${encodeURIComponent(ev.id)}`;
+            const icsHref = ev?.calendar_ics_url || (ev?.venue_id ? `/api/calendar/freerolls.ics?venue_id=${encodeURIComponent(ev.venue_id)}` : '/api/calendar/freerolls.ics');
+            const pnmHref = ev?.pnm_venue_url || (venue ? `/hub/venues/${encodeURIComponent(venue.slug || venue.id)}` : '/hub/poker-near-me/lobby');
+
+            return (
+              <article
+                key={ev.id}
+                data-testid={`live-club-freeroll-card-${ev.id}`}
+                style={{
+                  backgroundColor: '#101924',
+                  border: '1px solid #1E2D3D',
+                  borderRadius: 0,
+                  padding: '20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '14px',
+                  minWidth: 0,
+                }}
+              >
+                <div>
+                  {/* Top Row: Venue City/State Badge + Status */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      {safeVenueLogo ? (
+                        <img
+                          src={safeVenueLogo}
+                          alt={venueName}
+                          width={28}
+                          height={28}
+                          style={{ width: '28px', height: '28px', objectFit: 'cover', borderRadius: 0, border: '1px solid #233547', flexShrink: 0 }}
+                        />
+                      ) : (
+                        <span style={{
+                          width: '28px',
+                          height: '28px',
+                          backgroundColor: '#162332',
+                          border: '1px solid #233547',
+                          borderRadius: 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#4E9CFF',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          flexShrink: 0,
+                        }}>
+                          {venueName.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#EBF3FC', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {venueName}
+                        </div>
+                        {cityState && (
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#7E9BB8' }}>
+                            <MapPin size={11} color="#4E9CFF" />
+                            <span>{cityState}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: 0,
+                      backgroundColor: statusStyle.bg,
+                      border: `1px solid ${statusStyle.border}`,
+                      color: statusStyle.color,
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.03em',
+                    }}>
+                      {statusStyle.label}
+                    </span>
+                  </div>
+
+                  {/* Title & Date */}
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 6px', lineHeight: 1.3 }}>
+                    {ev.name}
+                  </h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#BACCDD', marginBottom: '12px' }}>
+                    <Clock size={14} color="#4E9CFF" />
+                    <span>{formatScheduledDateTime(ev.scheduled_date)}</span>
+                  </div>
+
+                  {/* Prize Pool + Progressive Badge */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    padding: '10px 12px',
+                    backgroundColor: '#0D1620',
+                    border: '1px solid #1B2939',
+                    borderRadius: 0,
+                    marginBottom: '12px',
+                  }}>
+                    <Trophy size={15} color="#00E676" />
+                    <span style={{ fontSize: '15px', fontWeight: 800, color: '#00E676' }}>
+                      {effPool > 0
+                        ? `$${effPool.toLocaleString('en-US')} Prize Pool`
+                        : (ev.prize_description || 'Club Prize Pool')}
+                    </span>
+                    {progPool > 0 && (
+                      <span style={{
+                        padding: '2px 8px',
+                        borderRadius: 0,
+                        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        color: '#38bdf8',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                      }}>
+                        +${progPool.toLocaleString('en-US')} Progressive
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Qualification Requirement, Qualified Count & Cutoff Countdown */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#BACCDD' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <CheckCircle2 size={14} color="#38bdf8" style={{ flexShrink: 0 }} />
+                      <span style={{ fontWeight: 600 }}>{qualLabel}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', color: '#8BA5C2', fontSize: '12px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Users size={13} color="#4E9CFF" />
+                        <span>
+                          {Number(ev.qualified_count) || 0} Qualified
+                          {ev.max_qualifiers ? ` / ${ev.max_qualifiers} Cap` : ''}
+                        </span>
+                      </span>
+                      {cutoffCountdown && (
+                        <span style={{ color: '#38bdf8', fontWeight: 700 }}>
+                          {cutoffCountdown}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Optional Sponsor Strip */}
+                  {ev?.sponsor?.name && (
+                    <div style={{
+                      marginTop: '10px',
+                      paddingTop: '10px',
+                      borderTop: '1px solid #1B2939',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '12px',
+                      color: '#94AFCC',
+                    }}>
+                      {safeSponsorLogo && (
+                        <img
+                          src={safeSponsorLogo}
+                          alt={ev.sponsor.name}
+                          width={20}
+                          height={20}
+                          style={{ width: '20px', height: '20px', objectFit: 'contain', borderRadius: 0 }}
+                        />
+                      )}
+                      <span>
+                        Presented By <strong style={{ color: '#EBF3FC' }}>{ev.sponsor.name}</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Links */}
+                <div style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid #1B2939',
+                }}>
+                  <a
+                    href={standingsHref}
+                    style={{
+                      flex: '1 1 100%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      padding: '9px 14px',
+                      borderRadius: 0,
+                      backgroundColor: '#1877F2',
+                      color: '#FFFFFF',
+                      textDecoration: 'none',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span>Live Standings &amp; Qualifiers</span>
+                    <ExternalLink size={13} />
+                  </a>
+
+                  <Link
+                    href={pnmHref}
+                    style={{
+                      flex: '1 1 140px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      padding: '8px 10px',
+                      borderRadius: 0,
+                      backgroundColor: 'rgba(78, 156, 255, 0.12)',
+                      border: '1px solid rgba(78, 156, 255, 0.35)',
+                      color: '#4E9CFF',
+                      textDecoration: 'none',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <MapPin size={13} />
+                    <span>Find Venue In Poker Near Me</span>
+                  </Link>
+
+                  <a
+                    href={icsHref}
+                    style={{
+                      flex: '0 1 auto',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      padding: '8px 12px',
+                      borderRadius: 0,
+                      backgroundColor: 'rgba(0, 230, 118, 0.1)',
+                      border: '1px solid rgba(0, 230, 118, 0.35)',
+                      color: '#00E676',
+                      textDecoration: 'none',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <Calendar size={13} />
+                    <span>Subscribe (.Ics)</span>
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -701,6 +1322,9 @@ export default function FreerollsPage() {
             </div>
           </div>
         </section>
+
+          {/* Live Club Commander Cardroom Freerolls Discovery */}
+        <LiveCardroomFreerollsSection />
 
         {/* Daily Schedule Section */}
         <section id="schedule" style={{ marginBottom: '56px', scrollMarginTop: '80px' }}>

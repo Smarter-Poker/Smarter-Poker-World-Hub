@@ -1,7 +1,9 @@
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from './approvedQuestionReviews.mjs';
 import { validateQuestionBeforePublicServe } from './questionContract.mjs';
-import { evaluateTrainingQuestionReview, reviewedPresentationMatches, validateReviewedRoundVariety, TRAINING_QUESTION_REVIEW_VERSION } from './questionReviewContract.mjs';
+import { evaluateTrainingQuestionReview, reviewedPresentationMatches, validateReviewedRoundVariety, indexStaticTrainingReviewLedger, trainingReviewCandidateIds } from './questionReviewContract.mjs';
 import { selectInBatches } from '../inBatches.mjs';
+
+indexStaticTrainingReviewLedger(APPROVED_TRAINING_QUESTION_REVIEWS);
 
 export const TRAINING_QUESTION_REVIEW_REQUIRED = 'TRAINING_QUESTION_REVIEW_REQUIRED';
 export const TRAINING_QUESTION_REVIEW_MESSAGE = 'This Game Is Waiting For Individually Reviewed Questions.';
@@ -40,16 +42,7 @@ export function assertTrainingQuestionReviewed(question, servedQuestion = questi
 
 /** Candidate IDs only. Every returned body still needs its exact editorial and source checks. */
 export function reviewedTrainingQuestionCandidateIds(ledger, gameId) {
-  if (ledger?.contractVersion !== TRAINING_QUESTION_REVIEW_VERSION || !Array.isArray(ledger.reviews)) return [];
-  const reviews = ledger.reviews.filter((entry) => entry && typeof entry.questionId === 'string'
-    && entry.questionId.trim() && /^[a-f0-9]{64}$/.test(entry.questionFingerprint || ''));
-  const keyOf = (entry) => JSON.stringify([entry.questionId, entry.questionFingerprint]);
-  const revoked = new Set(reviews.filter((entry) => entry.status === 'revoked').map(keyOf));
-  const approvals = reviews.filter((entry) => entry.status === 'approved' && entry.gameId === gameId);
-  const counts = new Map();
-  for (const entry of approvals) counts.set(keyOf(entry), (counts.get(keyOf(entry)) || 0) + 1);
-  return [...new Set(approvals.filter((entry) => !revoked.has(keyOf(entry)) && counts.get(keyOf(entry)) === 1)
-    .map((entry) => entry.questionId))];
+  return trainingReviewCandidateIds(ledger, gameId);
 }
 
 /** Bind the selector once; runtime callers cannot provide a different ledger. */

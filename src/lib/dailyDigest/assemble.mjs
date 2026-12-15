@@ -134,8 +134,16 @@ export async function loadRakebackInvoices(sb, day, retry = {}) {
 
 /** Minutes a rakeback run may run past its 4:00 AM due time before it is raised as not finished. */
 export const RAKEBACK_GRACE_MIN = 30;
-/** Minutes after the due time a start counts as late. */
-export const RAKEBACK_LATE_START_MIN = 5;
+/**
+ * Minutes after the 4:00 AM Central due time before a start counts as late.
+ * The daily engine maintenance break freezes the platform from 4:00 to 4:05 AM
+ * Central (fn_platform_frozen()), the 4:05 AM tick books the run
+ * (weekly_accounting_payout_pauses), and Round 1 pays at 4:06 AM Central
+ * (start_minutes_late = 6). A 10-minute threshold covers the 5-minute
+ * maintenance freeze plus booking and one scheduler tick while still catching
+ * genuine delays (>= 11 minutes).
+ */
+export const RAKEBACK_LATE_START_MIN = 10;
 /** Hours after the due time the union books should be closed. */
 export const UNION_BOOKS_HOURS = 24;
 

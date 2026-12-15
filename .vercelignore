@@ -350,3 +350,8 @@ _legacy_sql/
 /__tests__/reel-*.test.mjs
 /__tests__/notification-*.test.mjs
 /__tests__/home-game*.test.mjs
+/__tests__/world-hub-live-commander-freerolls.test.mjs
+/__tests__/_test-guards-exist.test.mjs
+/__tests__/a-bad-scan-can-be-thrown-away.law.test.mjs
+/__tests__/a-bankroll-upsert-names-its-natural-key.law.test.mjs
+/__tests__/a-city-is-a-city.law.test.mjs

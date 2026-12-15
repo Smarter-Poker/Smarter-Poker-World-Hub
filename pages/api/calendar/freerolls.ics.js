@@ -1,24 +1,75 @@
 /**
  * FREEROLLS CALENDAR (.ics) EXPORT ENDPOINT
- * Serves standards-compliant iCalendar (.ics) feed for Daily Free Buy freerolls.
- * Compatible with Apple Calendar, Google Calendar, Outlook, and mobile calendar apps.
+ * Serves standards-compliant iCalendar (.ics) feed for Daily Free Buy freerolls
+ * enriched best-effort with public Club Commander live cardroom freerolls.
+ * Supports optional ?venue_id= filtering and degrades gracefully to the static
+ * daily schedule when offline or if the database times out.
  */
 import { buildFreerollsIcs } from '../../../src/lib/poker-near-me/calendarExport.mjs';
+import { fetchLiveCommanderFreerolls } from '../freerolls/live.js';
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
-    return res.status(405).json({ success: false, error: 'Method not allowed' });
-  }
+function scalarQuery(val) {
+  if (val == null) return '';
+  if (Array.isArray(val)) return val.length > 0 ? String(val[0] ?? '').trim() : '';
+  if (typeof val === 'object') return '';
+  return String(val).trim();
+}
 
+async function fetchWithTimeout(promiseFactory, timeoutMs) {
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('calendar_live_fetch_timeout')), timeoutMs);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  });
   try {
-    const icsContent = buildFreerollsIcs();
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="smarter-poker-freerolls.ics"');
-    res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=86400');
-    return res.status(200).send(icsContent);
-  } catch (error) {
-    console.error('[freerolls-calendar] export error:', error?.message || error);
-    return res.status(500).json({ success: false, error: 'Internal calendar export error' });
+    return await Promise.race([promiseFactory(), timeoutPromise]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
+
+export function createFreerollsCalendarHandler({
+  fetchLive = fetchLiveCommanderFreerolls,
+  timeoutMs = 2500,
+} = {}) {
+  return async function handler(req, res) {
+    if (req?.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
+      return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+
+    try {
+      const venueId = scalarQuery(req?.query?.venue_id);
+      let liveFreerolls = [];
+
+      try {
+        const result = await fetchWithTimeout(
+          () => fetchLive({ venue_id: venueId || undefined, limit: '100' }),
+          timeoutMs
+        );
+        if (Array.isArray(result?.freerolls)) {
+          liveFreerolls = result.freerolls;
+        }
+      } catch (_) {
+        // Best-effort live enrichment: fall back cleanly to static Free Buy schedule.
+        liveFreerolls = [];
+      }
+
+      const icsContent = buildFreerollsIcs({ liveFreerolls });
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="smarter-poker-freerolls.ics"');
+      res.setHeader(
+        'Cache-Control',
+        venueId
+          ? 'public, s-maxage=300, stale-while-revalidate=900'
+          : 'public, s-maxage=86400, stale-while-revalidate=86400'
+      );
+      return res.status(200).send(icsContent);
+    } catch (error) {
+      console.error('[freerolls-calendar] export error:', error?.message || error);
+      return res.status(500).json({ success: false, error: 'Internal calendar export error' });
+    }
+  };
+}
+
+export default createFreerollsCalendarHandler();

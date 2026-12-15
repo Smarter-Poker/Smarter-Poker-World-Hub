@@ -342,6 +342,8 @@ export default function TriviaPoolDashboard({
 }) {
     const [activeTab, setActiveTab] = useState('overview');
     const [queueMode, setQueueMode] = useState('review_queue');
+    const [questionLookupInput, setQuestionLookupInput] = useState('');
+    const [lookupQuestionId, setLookupQuestionId] = useState('');
     const [queueCategory, setQueueCategory] = useState('all');
     const [thinCategoriesFirst, setThinCategoriesFirst] = useState(true);
     const [mobileCompactOnly, setMobileCompactOnly] = useState(false);
@@ -373,6 +375,7 @@ export default function TriviaPoolDashboard({
     const [workbenchError, setWorkbenchError] = useState('');
     const [workbenchAttempted, setWorkbenchAttempted] = useState(false);
     const workbenchAttemptedRef = useRef(false);
+    const workbenchRequestRef = useRef(0);
     const [watchdogData, setWatchdogData] = useState(null);
     const [watchdogLoading, setWatchdogLoading] = useState(false);
     const [watchdogError, setWatchdogError] = useState('');
@@ -481,42 +484,65 @@ export default function TriviaPoolDashboard({
 
     const loadWorkbench = useCallback(async ({
         mode = queueMode,
+        questionId = lookupQuestionId,
         category = queueCategory,
         min = minShown,
         thinFirst = thinCategoriesFirst,
+        calibrationOnly = false,
     } = {}) => {
+        const requestId = ++workbenchRequestRef.current;
         workbenchAttemptedRef.current = true;
         setWorkbenchAttempted(true);
         setWorkbenchLoading(true);
         setWorkbenchError('');
+        if (!calibrationOnly) {
+            setSelectedIds([]);
+            setWorkbenchData((previous) => ({
+                ...previous,
+                queue: { ...previous?.queue, mode, items: [] },
+            }));
+        }
         try {
-            const params = new URLSearchParams({
-                queue: mode,
+            const params = new URLSearchParams(mode === 'question_lookup' && !calibrationOnly ? { questionId } : {
+                queue: mode === 'question_lookup' ? 'review_queue' : mode,
                 category,
                 priority: thinFirst ? 'thin_categories' : 'default',
                 minShown: String(min),
                 limit: '50',
             });
             const { response: resp, unauthenticated } = await fetchPoolWithTokenRefresh(`/api/admin/trivia-pool-curate?${params.toString()}`);
+            if (requestId !== workbenchRequestRef.current) return;
             if (unauthenticated || !resp) {
                 redirectToPoolLogin();
                 return;
             }
             const payload = await resp.json().catch(() => null);
+            if (requestId !== workbenchRequestRef.current) return;
             if (!resp.ok || !payload?.success) {
-                setWorkbenchError(payload?.error || 'Unable To Load Pool Curation Workbench');
-                setWorkbenchLoading(false);
+                const lookupErrors = {
+                    invalid_question_id: 'Enter One Complete Question ID (UUID).',
+                    question_not_found: 'No Question Was Found With That ID.',
+                    operator_capability_required: 'Question Curation Access Is Required To Find A Question By ID.',
+                    question_lookup_unavailable: 'The Question Could Not Be Loaded. Try Again.',
+                    question_eligibility_unavailable: 'The Question Status Could Not Be Loaded. Try Again.',
+                };
+                setWorkbenchError((mode === 'question_lookup' && lookupErrors[payload?.error])
+                    || payload?.error || 'Unable To Load Pool Curation Workbench');
                 return;
             }
-            setWorkbenchData(payload);
+            setWorkbenchData((previous) => ({
+                ...previous, ...payload,
+                ...(calibrationOnly ? { queue: previous?.queue } : {}),
+            }));
             setQueueLoaded(true);
-            setSelectedIds([]);
         } catch (_err) {
-            setWorkbenchError('Unable To Load Pool Curation Workbench');
+            if (requestId === workbenchRequestRef.current) {
+                setWorkbenchError('Unable To Load Pool Curation Workbench');
+            }
         } finally {
-            setWorkbenchLoading(false);
+            if (requestId === workbenchRequestRef.current) setWorkbenchLoading(false);
         }
-    }, [minShown, queueCategory, queueMode, thinCategoriesFirst]);
+    }, [lookupQuestionId, minShown, queueCategory, queueMode, thinCategoriesFirst]);
 
     const loadWatchdog = useCallback(async () => {
         watchdogAttemptedRef.current = true;
@@ -630,10 +656,10 @@ export default function TriviaPoolDashboard({
 
     const queueItems = useMemo(() => workbenchData?.queue?.items || [], [workbenchData]);
     const visibleQueueItems = useMemo(
-        () => (mobileCompactOnly
+        () => (mobileCompactOnly && queueMode !== 'question_lookup'
             ? queueItems.filter((item) => item?.mobileReadability?.compact !== false)
             : queueItems),
-        [mobileCompactOnly, queueItems]
+        [mobileCompactOnly, queueItems, queueMode]
     );
     const calibrationOutliers = useMemo(() => workbenchData?.calibration?.outliers || [], [workbenchData]);
     const calibrationSummary = useMemo(() => workbenchData?.calibration?.summary || {}, [workbenchData]);
@@ -707,6 +733,7 @@ export default function TriviaPoolDashboard({
                 text: `Re-Tiered ${totalUpdated} High-Confidence Questions. Receipts: ${receipts.join(', ') || 'Recorded'}`,
             });
             try {
+                if (queueMode === 'question_lookup') await loadWorkbench({ calibrationOnly: true });
                 await Promise.all([
                     loadWorkbench(),
                     refreshPoolStatus(),
@@ -1194,6 +1221,7 @@ export default function TriviaPoolDashboard({
                                 <button
                                     type="button"
                                     aria-pressed={thinCategoriesFirst}
+                                    disabled={queueMode === 'question_lookup'}
                                     onClick={() => {
                                         const nextThin = !thinCategoriesFirst;
                                         setThinCategoriesFirst(nextThin);
@@ -1212,6 +1240,7 @@ export default function TriviaPoolDashboard({
                                     type="button"
                                     aria-pressed={mobileCompactOnly}
                                     data-mobile-compact-filter="true"
+                                    disabled={queueMode === 'question_lookup'}
                                     onClick={() => setMobileCompactOnly((prev) => !prev)}
                                     style={{
                                         minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
@@ -1224,6 +1253,7 @@ export default function TriviaPoolDashboard({
                                 </button>
                                 <select
                                     aria-label="Filter Curation Category"
+                                    disabled={queueMode === 'question_lookup'}
                                     value={queueCategory}
                                     onChange={(e) => {
                                         const nextCat = e.target.value;
@@ -1254,6 +1284,46 @@ export default function TriviaPoolDashboard({
                             </div>
                         </div>
 
+                        <form
+                            aria-label="Find Trivia Question By ID"
+                            onSubmit={async (event) => {
+                                event.preventDefault();
+                                const questionId = questionLookupInput.trim().toLowerCase();
+                                setLookupQuestionId(questionId);
+                                setQueueMode('question_lookup');
+                                setMobileCompactOnly(false);
+                                await loadWorkbench({ mode: 'question_lookup', questionId });
+                            }}
+                            style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end', marginBottom: 16 }}
+                        >
+                            <label htmlFor="trivia-question-lookup" style={{ flex: '1 1 260px', minWidth: 0, fontSize: 13, color: '#bdd0e2' }}>
+                                Question ID
+                                <input
+                                    id="trivia-question-lookup"
+                                    type="text"
+                                    required
+                                    maxLength={64}
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    value={questionLookupInput}
+                                    onChange={(event) => setQuestionLookupInput(event.target.value)}
+                                    disabled={workbenchLoading || actionBusy}
+                                    placeholder="Full Question UUID"
+                                    style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 44, marginTop: 6, padding: '8px 10px', borderRadius: 6, background: '#0b1020', color: '#fff', border: '1px solid rgba(255,255,255,0.22)' }}
+                                />
+                            </label>
+                            <button
+                                type="submit"
+                                disabled={workbenchLoading || actionBusy}
+                                style={{ minHeight: 44, padding: '8px 14px', borderRadius: 6, border: '1px solid #86daff', background: 'rgba(12, 85, 192, 0.42)', color: '#f2f7ff', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                                Find Question
+                            </button>
+                            <p style={{ flexBasis: '100%', margin: 0, fontSize: 12, color: '#bdd0e2' }}>
+                                Enter A Full Question ID To Review An Audited Or Quarantined Question.
+                            </p>
+                        </form>
+
                         {/* Thin-Category Quick Filter Pills */}
                         <div
                             role="group"
@@ -1272,6 +1342,7 @@ export default function TriviaPoolDashboard({
                                         type="button"
                                         aria-pressed={isActive}
                                         data-thin-category-pill={pill.id}
+                                        disabled={queueMode === 'question_lookup'}
                                         onClick={() => {
                                             setQueueCategory(pill.id);
                                             setFocusedQueueIndex(0);
@@ -1555,6 +1626,11 @@ export default function TriviaPoolDashboard({
                                                         {item.qualityScore ?? 'Unset'}
                                                     </td>
                                                     <td style={{ padding: '10px 10px', fontSize: 12, verticalAlign: 'top', minWidth: 180 }}>
+                                                        {item.rejectReasons?.includes('quarantined') && (
+                                                            <div data-question-quarantined="true" style={{ marginBottom: 6, color: '#ff7a7a', fontWeight: 700 }}>
+                                                                Quarantined
+                                                            </div>
+                                                        )}
                                                         {auditPass ? (
                                                             <div>
                                                                 <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, background: 'rgba(74, 222, 128,0.18)', border: '1px solid rgba(74, 222, 128,0.45)', color: '#bbf7d0', fontSize: 12, fontWeight: 700 }}>
@@ -1606,7 +1682,7 @@ export default function TriviaPoolDashboard({
                                                         <div>{item.question}</div>
                                                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
                                                             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
-                                                                ID {item.questionId.slice(0, 8)} · Source {item.source}
+                                                                ID {queueMode === 'question_lookup' ? item.questionId : item.questionId.slice(0, 8)} · Source {item.source}
                                                             </div>
                                                             <button
                                                                 type="button"
@@ -1660,7 +1736,7 @@ export default function TriviaPoolDashboard({
                                 </label>
                                 <button
                                     type="button"
-                                    onClick={() => loadWorkbench({ mode: queueMode, category: queueCategory, min: minShown })}
+                                    onClick={() => loadWorkbench({ min: minShown, calibrationOnly: true })}
                                     disabled={workbenchLoading}
                                     style={{ minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(56,189,248,0.22)', color: '#e0f2fe', border: '1px solid #38bdf8' }}
                                 >

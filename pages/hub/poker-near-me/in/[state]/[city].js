@@ -64,6 +64,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       origin: requestOrigin(req),
       state,
       city: canonicalCity,
+      venues: result.venues,
       excludePath: canonicalPath,
     }).catch(() => []);
     return { props: { ...result, state, city: canonicalCity, searchLinks } };

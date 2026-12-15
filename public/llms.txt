@@ -467,9 +467,11 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 ## Live Poker Near Me & Machine-Readable Feeds
 
 - **US Poker Rooms Directory (500+ Live Rooms, Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in (Raw Markdown: https://smarter.poker/hub/poker-near-me/in?format=md)
-- **Side-By-Side Poker Room Compare (Cash, Tournaments & Rake Models)**: https://smarter.poker/hub/poker-near-me/compare (Raw Markdown: https://smarter.poker/hub/poker-near-me/compare?format=md)
+- **Major Metro Geo-SEO Poker Directories (Markdown Parity)**: https://smarter.poker/hub/poker-near-me/in/nv/las-vegas?format=md | https://smarter.poker/hub/poker-near-me/in/tx/austin?format=md | https://smarter.poker/hub/poker-near-me/in/ca/los-angeles?format=md | https://smarter.poker/hub/poker-near-me/in/fl/hollywood?format=md
+- **Side-By-Side Poker Room Compare (Cash, Tournaments, Rake & Rewards)**: https://smarter.poker/hub/poker-near-me/compare (Raw Markdown: https://smarter.poker/hub/poker-near-me/compare?format=md)
 - **Daily Poker Tournaments Feed (Live Late-Reg & Structure Grades)**: https://smarter.poker/hub/daily-tournaments (Raw Markdown: https://smarter.poker/hub/daily-tournaments?format=md)
 - **Upcoming Poker Events & Festival Calendar**: https://smarter.poker/hub/events-calendar (Raw Markdown: https://smarter.poker/hub/events-calendar?format=md)
+- **Club Commander Public Room Membership & Rewards Feed**: https://smarter.poker/api/commander/public/venue-offerings?venue_id=1828
 - **Subscribable Live iCalendar (.ics) Schedule Feeds**: https://smarter.poker/api/poker/calendar-feed?state=NV&day=all
 
 ## The company

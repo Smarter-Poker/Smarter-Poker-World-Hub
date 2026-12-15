@@ -26,6 +26,7 @@ import PrintScheduleButton from '../../../src/components/poker-near-me/PrintSche
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
 import RakeCostCalculator from '../../../src/components/poker-near-me/RakeCostCalculator';
 import RoadTripCorridorPlanner from '../../../src/components/poker-near-me/RoadTripCorridorPlanner';
+import { fetchVenueOfferings } from '../../../src/lib/poker-near-me/venueOfferings.mjs';
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
@@ -120,6 +121,7 @@ export default function PokerRoomComparePage({
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
   const [liveByVenueId, setLiveByVenueId] = useState({});
   const [tourneyCountByVenueId, setTourneyCountByVenueId] = useState({});
+  const [offeringsByVenueId, setOfferingsByVenueId] = useState({});
   const [metricsLoading, setMetricsLoading] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [userCoords, setUserCoords] = useState(null);
@@ -205,6 +207,7 @@ export default function PokerRoomComparePage({
     if (!selectedVenues.length) {
       setLiveByVenueId({});
       setTourneyCountByVenueId({});
+      setOfferingsByVenueId({});
       setMetricsLoading(false);
       return;
     }
@@ -212,30 +215,35 @@ export default function PokerRoomComparePage({
     setMetricsLoading(true);
     Promise.all(
       selectedVenues.map(async (v) => {
-        const [lt, dt] = await Promise.all([
+        const [lt, dt, offerings] = await Promise.all([
           fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}&compact=1`)
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
           fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=50&compact=1`)
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
+          fetchVenueOfferings(v.id),
         ]);
         return {
           id: v.id,
           live: Array.isArray(lt?.venues) ? lt.venues.find((x) => String(x.venue_id) === String(v.id)) || null : null,
           tournaments: Array.isArray(dt?.tournaments) ? dt.tournaments : [],
+          offerings: offerings || null,
         };
       }),
     ).then((results) => {
       if (cancelled) return;
       const nextLive = {};
       const nextT = {};
+      const nextOff = {};
       for (const r of results) {
         nextLive[r.id] = r.live;
         nextT[r.id] = r.tournaments;
+        nextOff[r.id] = r.offerings;
       }
       setLiveByVenueId(nextLive);
       setTourneyCountByVenueId(nextT);
+      setOfferingsByVenueId(nextOff);
       setMetricsLoading(false);
     });
     return () => { cancelled = true; };
@@ -385,15 +393,16 @@ export default function PokerRoomComparePage({
         : null;
       const live = liveByVenueId[v.id] || null;
       const tourneys = tourneyCountByVenueId[v.id] || [];
+      const offerings = offeringsByVenueId[v.id] || null;
       const runningTables = live?.live_count_known && Number(live.tables_running_total) > 0 ? Number(live.tables_running_total) : 0;
       const topGtd = tourneys.reduce((max, t) => Math.max(max, Number(t.guaranteed) || 0), 0);
-      return { v, distMi, live, tourneys, runningTables, topGtd };
+      return { v, distMi, live, tourneys, offerings, runningTables, topGtd };
     });
     if (sortByNearest && userCoords) {
       list.sort((a, b) => (a.distMi ?? 99999) - (b.distMi ?? 99999));
     }
     return list;
-  }, [selectedVenues, userCoords, liveByVenueId, tourneyCountByVenueId, sortByNearest]);
+  }, [selectedVenues, userCoords, liveByVenueId, tourneyCountByVenueId, offeringsByVenueId, sortByNearest]);
 
   const bestMetrics = useMemo(() => {
     if (enrichedVenues.length < 2) return { bestTablesId: null, bestGtdId: null, closestId: null, shortestWaitId: null };
@@ -641,7 +650,7 @@ export default function PokerRoomComparePage({
             </div>
           ) : (
             <section className="pnm-cmp-grid" aria-label="Room Comparison Grid">
-              {enrichedVenues.map(({ v, distMi, live, tourneys, topGtd }) => {
+              {enrichedVenues.map(({ v, distMi, live, tourneys, offerings, topGtd }) => {
                 const openInfo = getVenueOpenStatus(v);
                 const rules = describeVenueVisitorRules(v);
                 const amenities = extractVenueAmenities(v);
@@ -723,7 +732,7 @@ export default function PokerRoomComparePage({
                               return pressure ? (
                                 <span
                                   data-testid="compare-waitlist-pressure"
-                                  style={{ marginLeft: '6px', padding: '2px 7px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: pressure.tier === 'walk_in' ? 'rgba(52, 211, 153, 0.18)' : 'rgba(56, 189, 248, 0.16)', color: pressure.tier === 'walk_in' ? '#6ee7b7' : '#bae6fd' }}
+                                  style={{ marginLeft: '6px', padding: '2px 7px', borderRadius: '999px', fontSize: '12px', fontWeight: 700, background: pressure.tier === 'walk_in' ? 'rgba(52, 211, 153, 0.18)' : 'rgba(56, 189, 248, 0.16)', color: pressure.tier === 'walk_in' ? '#6ee7b7' : '#bae6fd' }}
                                 >
                                   {pressure.label}
                                 </span>
@@ -777,6 +786,32 @@ export default function PokerRoomComparePage({
                           <dd>
                             {rules?.badge || v.venue_type || 'Poker Room'}
                             {amenities.length > 0 ? ` · ${amenities.slice(0, 3).map((a) => a.label).join(' · ')}` : ''}
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row" data-testid="compare-membership-rewards">
+                          <dt>Memberships &amp; Rewards</dt>
+                          <dd>
+                            {offerings ? (
+                              <>
+                                {[
+                                  offerings.plans?.length > 0
+                                    ? offerings.plans.slice(0, 2).map((p) => `${p.name}${p.price ? ` (${p.price})` : ''}`).join(' · ')
+                                    : null,
+                                  offerings.rewards
+                                    ? `${offerings.rewards.name || 'Rewards Ladder'}${offerings.rewards.pointsPerHour > 0 ? ` (${offerings.rewards.pointsPerHour} Pts/Hr)` : ''}`
+                                    : null,
+                                ].filter(Boolean).join(' · ')}
+                                {' · '}
+                                <Link
+                                  href={`/commander/rewards/${encodeURIComponent(String(v.id))}`}
+                                  style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}
+                                >
+                                  View Program
+                                </Link>
+                              </>
+                            ) : (
+                              'Check Room Desk For Comp Program'
+                            )}
                           </dd>
                         </div>
                       </dl>

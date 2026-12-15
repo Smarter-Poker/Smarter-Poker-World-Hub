@@ -117,7 +117,7 @@ const HANDLER_AUTHORISED = Object.freeze({
     check: /await requireTriviaOperator\(req, res, client\)/,
   },
   'pages/api/admin/trivia-question-edit.js': {
-    why: 'platform admin or trivia operator (curator/supervisor) with MFA on save',
+    why: 'platform admin or trivia operator (curator/supervisor); exact preview/save content policy keeps verified session and curation authority',
     check: /await requireTriviaQuestionEditor\(req, res, client\)/,
   },
   'pages/api/admin/trivia-question-reports.js': {
