@@ -20,6 +20,7 @@ import {
   buildTrainingAdminCoverageSummary,
   formatTrainingAdminCoverageCsv,
   searchTrainingReviewInventory,
+  summarizeQuestionConfusionFlags,
 } from '../src/lib/training/adminReviewInventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -293,6 +294,7 @@ async function loadAdminInventoryHandler({
       buildTrainingAdminCoverageSummary,
       formatTrainingAdminCoverageCsv,
       searchTrainingReviewInventory,
+      summarizeQuestionConfusionFlags,
     },
   };
 
@@ -428,4 +430,16 @@ test('admin-inventory API enforces 401/403/405 fail-closed and serves verified a
   assert.equal(resGoodPost.body.action, 'quarantine_recommended');
   assert.equal(resGoodPost.body.updatedCount, 1);
   assert.match(resGoodPost.body.resolution, /quarantine_recommended: Check river EV \(by admin-1\)/);
+
+  // Automated confusion detection flags high-miss spots (>= 5 attempts, >= 65% miss rate)
+  const confusion = summarizeQuestionConfusionFlags([
+    ...Array.from({ length: 5 }, (_, i) => ({ game_id: 'cash-002', question_id: 'q-hard', answer_id: i < 4 ? 'fold' : 'call', is_correct: i === 4, answered_at: '2026-12-15T00:00:00Z' })),
+    ...Array.from({ length: 3 }, () => ({ game_id: 'cash-002', question_id: 'q-small', answer_id: 'fold', is_correct: false, answered_at: '2026-12-15T00:00:00Z' })),
+    ...Array.from({ length: 6 }, () => ({ game_id: 'cash-002', question_id: 'q-easy', answer_id: 'bet', is_correct: true, answered_at: '2026-12-15T00:00:00Z' })),
+  ]);
+  assert.equal(confusion.flaggedCount, 1);
+  assert.equal(confusion.items[0].questionId, 'q-hard');
+  assert.equal(confusion.items[0].missRatePct, 80);
+  assert.equal(confusion.items[0].topWrongAnswerId, 'fold');
+  assert.equal(confusion.items[0].topWrongSharePct, 100);
 });

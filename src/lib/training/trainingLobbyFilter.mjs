@@ -9,7 +9,7 @@
 import { isFixedFlopGame } from './pioV31GameIds.mjs';
 import { resolvePresetForGame, VARIANT_METADATA } from './trainingPresets.mjs';
 
-import { reviewedGameId } from './trainingReviewCoverage.mjs';
+import { reviewedGameId, trainingTruthClassificationForGame } from './trainingReviewCoverage.mjs';
 
 // This is a catalog check only. The server still validates each delivered question.
 export function canStartTrainingGame(game) {
@@ -95,6 +95,7 @@ export const DEFAULT_LOBBY_FILTERS = Object.freeze({
   statusFilter: 'ALL',
   accessFilter: 'ALL',
   answerSource: 'ALL',
+  truthClassification: 'ALL',
   variant: 'ALL',
   query: '',
   sortKey: 'recommended',
@@ -184,6 +185,8 @@ export function buildLobbyGameMeta(game) {
     .filter(Boolean)
     .join(' '));
 
+  const truthClassification = trainingTruthClassificationForGame(game.id);
+
   return {
     id: game.id,
     category,
@@ -199,6 +202,7 @@ export function buildLobbyGameMeta(game) {
     plaqueLabel,
     variantShort,
     preset,
+    truthClassification,
     vipOnly: Boolean(game.vipOnly),
     searchWords: words,
   };
@@ -216,6 +220,7 @@ export function countAdvancedFilters(filters) {
   if (filters.statusFilter && filters.statusFilter !== 'ALL') count += 1;
   if (filters.accessFilter && filters.accessFilter !== 'ALL') count += 1;
   if (filters.answerSource && filters.answerSource !== 'ALL') count += 1;
+  if (filters.truthClassification && filters.truthClassification !== 'ALL') count += 1;
   if (filters.variant && filters.variant !== 'ALL') count += 1;
   if (filters.sortKey && filters.sortKey !== 'recommended') count += 1;
   return count;
@@ -291,6 +296,7 @@ export function filterAndSortTrainingGames(library, filters, ctx = {}) {
     // supplies the resolver; without one this filter cannot be applied.
     const answerSource = typeof ctx.getAnswerSource === 'function' ? ctx.getAnswerSource(game.id) : null;
     if (f.answerSource !== 'ALL' && answerSource && answerSource !== f.answerSource) continue;
+    if (f.truthClassification && f.truthClassification !== 'ALL' && meta.truthClassification?.code !== f.truthClassification) continue;
 
     if (f.variant !== 'ALL') {
       if (game.isCatalogExercise && f.variant !== meta.preset?.variant) continue;

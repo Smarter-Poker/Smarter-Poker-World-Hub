@@ -354,3 +354,30 @@ export function computeEloUpdate(ratingA, ratingB, scoreA, kFactor = 32) {
     deltaB: nextB - ratingB,
   };
 }
+
+/**
+ * Real-Time Assistance (RTA) protection guardrail for custom solver lookup
+ * endpoints. Blocks solver-matrix lookups while the authenticated account is
+ * actively seated (not left, not sitting out) at a live Club Arena table.
+ */
+export function evaluateActiveTableRtaGate(seatRows = []) {
+  const activeSeats = (Array.isArray(seatRows) ? seatRows : []).filter((row) => {
+    if (!row || typeof row !== 'object') return false;
+    if (row.left_at !== null && row.left_at !== undefined) return false;
+    if (row.is_sitting_out === true) return false;
+    const status = String(row.status || '').trim().toLowerCase();
+    if (status === 'left' || status === 'eliminated' || status === 'sitting_out') return false;
+    return Boolean(row.table_id || row.id);
+  });
+
+  if (activeSeats.length === 0) {
+    return { blocked: false, reason: null, activeTableCount: 0 };
+  }
+
+  return {
+    blocked: true,
+    reason: 'ACTIVE_LIVE_TABLE_SEAT',
+    activeTableCount: activeSeats.length,
+    disclosure: 'Custom solver matrix lookups are paused while your account is actively seated at a live Club Arena table to preserve fair play.',
+  };
+}

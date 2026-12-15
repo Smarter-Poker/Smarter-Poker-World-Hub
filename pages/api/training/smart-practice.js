@@ -26,7 +26,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { runTrainingPersistenceQuery } from '../../../src/lib/training/trainingPersistence.mjs';
-import { assessSampleConfidence, summarizeSm2DueLeaks } from '../../../src/lib/training/sm2LeakQueue.mjs';
+import { assessSampleConfidence, buildWeeklyLeakDigest, summarizeSm2DueLeaks } from '../../../src/lib/training/sm2LeakQueue.mjs';
+import { scoreStarterDiagnostic } from '../../../src/lib/training/wave16Core.mjs';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -43,10 +44,6 @@ function getSupabase() {
 // ●● Position and street config ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 const POSITIONS = ['BTN', 'CO', 'HJ', 'MP', 'UTG', 'SB', 'BB'];
 const STREETS = ['PREFLOP', 'FLOP', 'TURN', 'RIVER'];
-
-function countSm2DueSpots(answers, bridgedLeakRows, gameIdFilter = null, nowMs = Date.now()) {
-    return summarizeSm2DueLeaks(answers, bridgedLeakRows, { gameIdFilter, nowMs }).totalDue;
-}
 
 function measuredSolverEvLoss(answer) {
     const rawValue = answer?.ev_loss;
@@ -362,14 +359,28 @@ export default async function handler(req, res) {
 
             const sessions = sessResult.data || [];
             const answers = ansResult.data || [];
-            const spacedRepDue = countSm2DueSpots(answers, bridgeResult.data || [], rawGameId);
+            const sm2DueSummary = summarizeSm2DueLeaks(answers, bridgeResult.data || [], { gameIdFilter: rawGameId });
+            const spacedRepDue = sm2DueSummary.totalDue;
 
             const recommendations = buildRecommendations(sessions, answers, spacedRepDue);
+            const weeklyDigest = buildWeeklyLeakDigest({
+                answers,
+                bridgedLeakRows: bridgeResult.data || [],
+                sm2DueSummary,
+            });
+            const starterPlacement = answers.length <= 5
+                ? scoreStarterDiagnostic(answers.map((a) => ({
+                    category: a.street === 'preflop' ? 'preflop' : a.street === 'flop' ? 'flop' : 'turn_river',
+                    isCorrect: Boolean(a.is_correct),
+                })))
+                : null;
 
             return res.status(200).json({
                 success: true,
                 recommendation: recommendations[0] || null,
                 alternatives: recommendations.slice(1),
+                weeklyDigest,
+                ...(starterPlacement ? { starterPlacement } : {}),
                 analytics: {
                     totalSessions: sessions.length,
                     totalHands: answers.length,

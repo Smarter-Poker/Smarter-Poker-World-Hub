@@ -347,6 +347,39 @@ test('Law 2: Wave 16 Core Engine & Math Laws + curriculumLite parity', async () 
   assert.equal(defaultPrefs.untimedMode, false);
   assert.equal(defaultPrefs.decisionTimerSeconds, 30);
 
+  // 2g-2. scoreStarterDiagnostic (zero fabricated scores) & lobby truthClassification filter
+  const { filterAndSortTrainingGames } = await import('../src/lib/training/trainingLobbyFilter.mjs');
+  const starterLow = core.scoreStarterDiagnostic([
+    { category: 'preflop', isCorrect: false },
+    { category: 'pot_odds', isCorrect: false },
+    { category: 'flop', isCorrect: true },
+  ]);
+  assert.equal(starterLow.completedCount, 3);
+  assert.equal(starterLow.accuracyPct, 33);
+  assert.equal(starterLow.recommendedDifficulty, 'simple');
+  assert.deepEqual(starterLow.recommendedGames.slice(0, 2), ['cash-001', 'adv-006']);
+  assert.match(starterLow.caveat, /3 of 5/);
+
+  const starterHigh = core.scoreStarterDiagnostic([
+    { category: 'preflop', isCorrect: true },
+    { category: 'flop', isCorrect: true },
+    { category: 'turn_river', isCorrect: true },
+    { category: 'pot_odds', isCorrect: true },
+    { category: 'mental_game', isCorrect: false },
+  ]);
+  assert.equal(starterHigh.accuracyPct, 80);
+  assert.equal(starterHigh.recommendedDifficulty, 'exact');
+  assert.equal(starterHigh.recommendedGames[0], 'psy-001');
+
+  const solverOnly = filterAndSortTrainingGames(TRAINING_LIBRARY, { truthClassification: 'SOLVER_VERIFIED' });
+  assert.equal(solverOnly.length, 4);
+  const compOnly = filterAndSortTrainingGames(TRAINING_LIBRARY, { truthClassification: 'SOLVER_COMPARISON' });
+  assert.equal(compOnly.length, 1);
+  const conceptOnly = filterAndSortTrainingGames(TRAINING_LIBRARY, { truthClassification: 'EDUCATIONAL_CONCEPT' });
+  assert.equal(conceptOnly.length, 20);
+  const mathOnly = filterAndSortTrainingGames(TRAINING_LIBRARY, { truthClassification: 'MATHEMATICALLY_EXACT' });
+  assert.equal(mathOnly.length, 82);
+
   // 2h. buildForensicSpotReportBundle (PII/token sanitization)
   const bundle = core.buildForensicSpotReportBundle({
     question: makeValidFlopQuestion(),

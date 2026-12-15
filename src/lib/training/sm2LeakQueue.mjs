@@ -154,3 +154,109 @@ export function assessSampleConfidence(sampleCount, { minModerate = 5, minHigh =
   };
 }
 
+/**
+ * Build a bounded 7-day player leak and confidence calibration digest from
+ * immutable `training_answers` rows and SM-2 due summary.
+ */
+export function buildWeeklyLeakDigest({
+  answers = [],
+  bridgedLeakRows = [],
+  sm2DueSummary = null,
+  windowDays = 7,
+  nowMs = Date.now(),
+} = {}) {
+  const safeDays = Math.max(1, Math.min(30, Number.parseInt(windowDays, 10) || 7));
+  const cutoffMs = nowMs - safeDays * 86_400_000;
+  const recent = [];
+
+  for (const row of Array.isArray(answers) ? answers : []) {
+    const ts = Date.parse(row?.answered_at || row?.created_at || '');
+    if (Number.isFinite(ts) && ts >= cutoffMs) {
+      recent.push(row);
+    }
+  }
+
+  const decisionsInWindow = recent.length;
+  const correctInWindow = recent.filter((r) => r?.is_correct === true).length;
+  const accuracyPct = decisionsInWindow > 0 ? Math.round((correctInWindow / decisionsInWindow) * 100) : null;
+
+  const leakBuckets = new Map();
+  let calCount = 0;
+  let brierSum = 0;
+  let overconfidentMissCount = 0;
+  let underconfidentHitCount = 0;
+  let wellCalibratedCount = 0;
+
+  for (const row of recent) {
+    const cal = row?.evidence_metadata?.confidenceCalibration;
+    if (cal && typeof cal === 'object' && Number.isFinite(Number(cal.brierScore))) {
+      calCount += 1;
+      brierSum += Number(cal.brierScore);
+      if (cal.status === 'overconfident_miss') overconfidentMissCount += 1;
+      else if (cal.status === 'underconfident_hit') underconfidentHitCount += 1;
+      else if (cal.status === 'well_calibrated') wellCalibratedCount += 1;
+    }
+
+    const isMiss = row?.is_correct === false
+      || ['blunder', 'mistake', 'wrong', 'inaccuracy'].includes(String(row?.classification || '').toLowerCase());
+    if (!isMiss || !row?.game_id) continue;
+
+    const gameId = String(row.game_id);
+    const street = String(row.street || row.evidence_metadata?.street || 'general').toLowerCase();
+    const position = String(row.hero_position || row.evidence_metadata?.heroPosition || 'ANY').toUpperCase();
+    const key = `${gameId}::${street}::${position}`;
+    let bucket = leakBuckets.get(key);
+    if (!bucket) {
+      bucket = {
+        gameId,
+        street,
+        position,
+        missCount: 0,
+        measuredEvSum: 0,
+        measuredEvCount: 0,
+        drillHref: `/hub/training/arena/${encodeURIComponent(gameId)}`,
+      };
+      leakBuckets.set(key, bucket);
+    }
+    bucket.missCount += 1;
+    if (row.solver_verified === true && row.ev_loss_measured === true && Number.isFinite(Number(row.ev_loss))) {
+      bucket.measuredEvSum += Math.max(0, Number(row.ev_loss));
+      bucket.measuredEvCount += 1;
+    }
+  }
+
+  const topLeaks = [...leakBuckets.values()]
+    .sort((a, b) => (b.missCount - a.missCount) || (b.measuredEvSum - a.measuredEvSum) || a.gameId.localeCompare(b.gameId))
+    .slice(0, 3)
+    .map((b) => ({
+      gameId: b.gameId,
+      street: b.street,
+      position: b.position,
+      missCount: b.missCount,
+      avgEvLossBb: b.measuredEvCount > 0 ? Number((b.measuredEvSum / b.measuredEvCount).toFixed(2)) : null,
+      drillHref: b.drillHref,
+    }));
+
+  const resolvedSm2 = sm2DueSummary || summarizeSm2DueLeaks(answers, bridgedLeakRows, { nowMs });
+
+  return {
+    windowDays: safeDays,
+    decisionsInWindow,
+    accuracyPct,
+    sm2DueTotal: resolvedSm2.totalDue,
+    topLeaks,
+    calibration: {
+      sampleCount: calCount,
+      avgBrierScore: calCount > 0 ? Number((brierSum / calCount).toFixed(4)) : null,
+      overconfidentMissCount,
+      underconfidentHitCount,
+      wellCalibratedCount,
+    },
+    sampleConfidence: assessSampleConfidence(decisionsInWindow, {
+      minModerate: 10,
+      minHigh: 30,
+      unit: 'weekly decisions',
+    }),
+  };
+}
+

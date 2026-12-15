@@ -28,7 +28,7 @@ const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
 const { readPioV31Spot, pioV31ComboIndex, PIO_V31_COMBO_ORDER } = await load('src/lib/training/pioV31Spot.mjs');
 const { buildPioV31RangeMatrix, buildPioV31WhyAnalysis } = await load('src/lib/training/pioV31WhyEngine.mjs');
-const { computeSm2LeakSchedule, summarizeSm2DueLeaks, assessSampleConfidence } = await load('src/lib/training/sm2LeakQueue.mjs');
+const { computeSm2LeakSchedule, summarizeSm2DueLeaks, assessSampleConfidence, buildWeeklyLeakDigest } = await load('src/lib/training/sm2LeakQueue.mjs');
 const {
   exactRemainingCombos,
   exactRangeComboCount,
@@ -298,7 +298,27 @@ test('6. Unified SM-2 due-leak summarizer & sample-confidence contract wire smar
 
   const smartSrc = read('pages/api/training/smart-practice.js');
   assert.match(smartSrc, /summarizeSm2DueLeaks/);
+  assert.match(smartSrc, /buildWeeklyLeakDigest/);
   const recSrc = read('pages/api/training/recommendations.js');
   assert.match(recSrc, /summarizeSm2DueLeaks/);
   assert.match(recSrc, /assessSampleConfidence/);
+
+  const digest = buildWeeklyLeakDigest({
+    nowMs,
+    answers: [
+      { game_id: 'cash-002', question_id: 'q-1', is_correct: false, classification: 'blunder', ev_loss: 0.8, solver_verified: true, ev_loss_measured: true, street: 'flop', hero_position: 'BTN', answered_at: '2026-12-14T12:00:00.000Z', evidence_metadata: { confidenceCalibration: { brierScore: 0.81, status: 'overconfident_miss' } } },
+      { game_id: 'cash-002', question_id: 'q-2', is_correct: true, classification: 'best', ev_loss: 0, solver_verified: true, ev_loss_measured: true, street: 'flop', hero_position: 'BTN', answered_at: '2026-12-14T13:00:00.000Z', evidence_metadata: { confidenceCalibration: { brierScore: 0.01, status: 'well_calibrated' } } },
+      { game_id: 'cash-002', question_id: 'q-old', is_correct: false, classification: 'blunder', ev_loss: 1.5, solver_verified: true, ev_loss_measured: true, street: 'river', hero_position: 'BB', answered_at: '2026-11-01T00:00:00.000Z' },
+    ],
+  });
+  assert.equal(digest.decisionsInWindow, 2);
+  assert.equal(digest.accuracyPct, 50);
+  assert.equal(digest.topLeaks.length, 1);
+  assert.equal(digest.topLeaks[0].gameId, 'cash-002');
+  assert.equal(digest.topLeaks[0].avgEvLossBb, 0.8);
+  assert.equal(digest.topLeaks[0].drillHref, '/hub/training/arena/cash-002');
+  assert.equal(digest.calibration.sampleCount, 2);
+  assert.equal(digest.calibration.overconfidentMissCount, 1);
+  assert.equal(digest.calibration.wellCalibratedCount, 1);
+  assert.equal(digest.calibration.avgBrierScore, 0.41);
 });
