@@ -1,11 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { TRAVEL_HUB_PRESETS } from '../../lib/poker-near-me/homeMarket.mjs';
 import { findRoomsAlongCorridor, haversineDistanceMi } from '../../lib/poker-near-me/roadTripPlanner.mjs';
 import { formatDistance, formatRadiusOption } from '../../lib/poker-near-me/constants.mjs';
+import { writePnmOfflineCache, readPnmOfflineCache } from '../../lib/poker-near-me/offlineCache';
 import useDistanceUnit from '../../hooks/useDistanceUnit';
 
 const US_HUBS = TRAVEL_HUB_PRESETS.filter((p) => !p.country || p.country === 'US');
+
+function cleanIcsLine(s) {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, ' ').trim();
+}
 
 /**
  * Multi-Stop Poker Road-Trip Corridor Planner.
@@ -15,7 +20,27 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
   const [originId, setOriginId] = useState('dallas');
   const [destId, setDestId] = useState('austin');
   const [maxDetourMi, setMaxDetourMi] = useState(40);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [tripSavedOffline, setTripSavedOffline] = useState(false);
+  const [offlineStops, setOfflineStops] = useState([]);
   const distanceUnit = useDistanceUnit();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const qFrom = sp.get('corridorFrom');
+      const qTo = sp.get('corridorTo');
+      const qDetour = Number(sp.get('corridorDetour'));
+      if (qFrom && US_HUBS.some((h) => h.id === qFrom)) setOriginId(qFrom);
+      if (qTo && US_HUBS.some((h) => h.id === qTo)) setDestId(qTo);
+      if ([25, 40, 80].includes(qDetour)) setMaxDetourMi(qDetour);
+    } catch { /* ignore */ }
+    const saved = readPnmOfflineCache('corridor_trip_v1', { allowExpiredWhenOffline: true });
+    if (Array.isArray(saved?.data?.stops) && saved.data.stops.length > 0) {
+      setOfflineStops(saved.data.stops);
+    }
+  }, []);
 
   const origin = US_HUBS.find((h) => h.id === originId) || US_HUBS[0];
   const dest = US_HUBS.find((h) => h.id === destId) || US_HUBS[2];
@@ -25,12 +50,86 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
     return Math.round(haversineDistanceMi(origin.lat, origin.lng, dest.lat, dest.lng));
   }, [origin, dest]);
 
-  const stops = useMemo(
+  const computedStops = useMemo(
     () => findRoomsAlongCorridor(venues, origin, dest, maxDetourMi, 10),
     [venues, origin, dest, maxDetourMi],
   );
+  const stops = computedStops.length > 0 ? computedStops : (venues.length === 0 ? offlineStops : []);
 
-  if (!Array.isArray(venues) || venues.length === 0) return null;
+  const handleCopyCorridorLink = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('corridorFrom', originId);
+      url.searchParams.set('corridorTo', destId);
+      url.searchParams.set('corridorDetour', String(maxDetourMi));
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url.toString()).catch(() => {});
+      }
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2500);
+    } catch { /* ignore */ }
+  };
+
+  const handleSaveTripOffline = () => {
+    if (stops.length === 0) return;
+    writePnmOfflineCache('corridor_trip_v1', {
+      originId,
+      destId,
+      maxDetourMi,
+      routeMiles,
+      stops: stops.slice(0, 10).map((s) => ({
+        id: s.id,
+        slug: s.slug || null,
+        name: s.name || '',
+        city: s.city || '',
+        state: s.state || '',
+        phone: s.phone || null,
+        latitude: s.latitude ?? null,
+        longitude: s.longitude ?? null,
+        _detourMi: s._detourMi ?? 0,
+      })),
+    });
+    setTripSavedOffline(true);
+    setTimeout(() => setTripSavedOffline(false), 2500);
+  };
+
+  const handleExportCorridorIcs = () => {
+    if (typeof window === 'undefined' || stops.length === 0) return;
+    const todayIso = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Smarter.Poker//Road Trip Corridor//EN',
+      'CALSCALE:GREGORIAN',
+    ];
+    stops.slice(0, 10).forEach((s, idx) => {
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:corridor-${originId}-${destId}-${s.id || idx}@smarter.poker`);
+      lines.push(`DTSTAMP:${stamp}`);
+      lines.push(`DTSTART;VALUE=DATE:${todayIso}`);
+      lines.push(`SUMMARY:${cleanIcsLine(`${s.name || 'Poker Room'} (Corridor Stop ${idx + 1})`)}`);
+      lines.push(`LOCATION:${cleanIcsLine([s.name, s.city, s.state].filter(Boolean).join(', '))}`);
+      if (Number.isFinite(Number(s.latitude)) && Number.isFinite(Number(s.longitude))) {
+        lines.push(`GEO:${Number(s.latitude).toFixed(4)};${Number(s.longitude).toFixed(4)}`);
+      }
+      lines.push(`DESCRIPTION:${cleanIcsLine(`Detour ${s._detourMi ?? 0} mi off ${origin?.label || originId} to ${dest?.label || destId} corridor | https://smarter.poker/hub/venues/${s.slug || s.id}`)}`);
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8;' });
+    const dlUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = `poker-corridor-${originId}-to-${destId}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
+  };
+
+  if ((!Array.isArray(venues) || venues.length === 0) && offlineStops.length === 0) return null;
 
   return (
     <section
@@ -127,11 +226,69 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
         </p>
       ) : (
         <>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px', marginBottom: '10px' }}>
+            <button
+              type="button"
+              data-testid="corridor-export-ics-btn"
+              onClick={handleExportCorridorIcs}
+              style={{
+                minHeight: '44px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                background: 'rgba(15, 23, 42, 0.88)',
+                color: '#e0f2fe',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Export Corridor ICS
+            </button>
+            <button
+              type="button"
+              data-testid="corridor-copy-link-btn"
+              onClick={handleCopyCorridorLink}
+              style={{
+                minHeight: '44px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                background: 'rgba(15, 23, 42, 0.88)',
+                color: '#e0f2fe',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {linkCopied ? 'Corridor Link Copied' : 'Copy Corridor Link'}
+            </button>
+            <button
+              type="button"
+              data-testid="corridor-save-offline-btn"
+              onClick={handleSaveTripOffline}
+              style={{
+                minHeight: '44px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(52, 211, 153, 0.4)',
+                background: 'rgba(15, 23, 42, 0.88)',
+                color: '#a7f3d0',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {tripSavedOffline ? 'Trip Saved Offline' : 'Save Trip Offline'}
+            </button>
             <Link
               href={`/hub/daily-tournaments?plan=${encodeURIComponent(JSON.stringify(stops.slice(0, 10).map((s) => ({
                 venue_id: s.id ?? null,
                 venue_name: s.name || '',
+                city: s.city || '',
+                state: s.state || '',
+                latitude: s.latitude ?? null,
+                longitude: s.longitude ?? null,
                 tournament_name: 'Road Trip Session Stop',
                 start_time: '',
                 event_date: null,

@@ -220,8 +220,12 @@ async function handler(req, res) {
       res.setHeader('Vary', 'Accept-Encoding');
       if (req.query._rt) {
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+        res.setHeader('CDN-Cache-Control', 'private, no-store');
+        res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
       } else {
         res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=1800');
+        res.setHeader('CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+        res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
         
         // Memory Cache Check
         if (routeCache.has(routeCacheKey)) {
@@ -1227,6 +1231,8 @@ async function handler(req, res) {
     const isDegraded = Object.values(sourceDegraded).some(Boolean);
     if (isDegraded) {
       res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('CDN-Cache-Control', 'private, no-store');
+      res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
     }
 
     let etag = null;

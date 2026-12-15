@@ -708,9 +708,21 @@ export default function PokerNearMeLobby() {
       if (dayFilter) url += `?day=${encodeURIComponent(dayFilter)}`;
       const data = await cachedFetch(url);
       if (fetchDailySeqRef.current !== currentSeq) return;
-      if (data?.data) setDailyTournaments(data.data);
-      else if (data?.tournaments) setDailyTournaments(data.tournaments);
-      else if (Array.isArray(data)) setDailyTournaments(data);
+      const rawRows = data?.data || data?.tournaments || (Array.isArray(data) ? data : null);
+      if (rawRows) {
+        const vmMap = data?.venueMeta && typeof data.venueMeta === 'object' ? data.venueMeta : null;
+        setDailyTournaments(vmMap ? rawRows.map((row) => {
+          const vm = row?.venue_id != null ? vmMap[String(row.venue_id)] : null;
+          if (!vm) return row;
+          return {
+            ...row,
+            logo_url: row.logo_url || vm.logo || null,
+            venue_slug: row.venue_slug || vm.slug || null,
+            latitude: row.latitude ?? vm.lat ?? null,
+            longitude: row.longitude ?? vm.lng ?? null,
+          };
+        }) : rawRows);
+      }
       // Use authoritative count from API (includes venue daily + charity + tour series events).
       // [BUG FIX] This used to run for every call, including the day-tab calls
       // the Daily pod makes via onDayChange — so browsing to Saturday rewrote

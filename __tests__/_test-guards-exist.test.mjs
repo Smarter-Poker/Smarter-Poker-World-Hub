@@ -1662,3 +1662,5 @@ import './trivia-master-wave-j-forensic-hardening-20261212.test.mjs';
 import './trivia-master-wave-k-laws-20261212.test.mjs';
 // Poker Near Me Phase 22: ICU cache, ETag 304 SWR, SQL date bounds, map bbox, Commander Compare/offline offerings, full player loop, Geo-SEO/AEO Markdown, and 8-route E2E gates.
 import './pnm-phase22-ecosystem-perf-hardening.law.test.mjs';
+// Poker Near Me Phase 23: Edge CDN headers, live-tables 15s snapshot cache, venueMeta logo dedup, ETag SWR rollout, Player Radar, Corridor ICS/offline, Commander deep links, and coverage-floor verification.
+import './pnm-phase23-cdn-payload-player-loop.law.test.mjs';
