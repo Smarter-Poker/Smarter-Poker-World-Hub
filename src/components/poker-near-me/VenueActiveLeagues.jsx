@@ -46,7 +46,7 @@ const BRAND_PILL = {
   border: '1px solid rgba(134, 218, 255, 0.38)',
   background: 'rgba(16, 84, 174, 0.28)',
   color: '#86DAFF',
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 700,
 };
 
@@ -69,7 +69,7 @@ const SEASON_BADGE = {
   border: '1px solid rgba(134, 218, 255, 0.35)',
   background: '#0A1628',
   color: '#86DAFF',
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 700,
 };
 
@@ -81,7 +81,7 @@ const FORMULA_BADGE = {
   border: '1px solid rgba(68, 94, 119, 0.85)',
   background: '#0D192E',
   color: '#BDD0E2',
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 700,
 };
 
@@ -93,7 +93,7 @@ const STATUS_BADGE_ACTIVE = {
   border: '1px solid rgba(77, 198, 96, 0.45)',
   background: 'rgba(77, 198, 96, 0.14)',
   color: '#4DC660',
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 800,
 };
 
@@ -105,7 +105,7 @@ const STATUS_BADGE_UPCOMING = {
   border: '1px solid rgba(134, 218, 255, 0.45)',
   background: 'rgba(16, 84, 174, 0.32)',
   color: '#86DAFF',
-  fontSize: '11px',
+  fontSize: '12px',
   fontWeight: 800,
 };
 
