@@ -1597,6 +1597,7 @@ import './world-hub-phase19-complete-us-series-tours.law.test.mjs';
 import './world-hub-phase20-homepage-pagerank-and-ai-manifests.law.test.mjs';
 import './world-hub-phase21-forensic-hardening-and-wiring.law.test.mjs';
 import './world-hub-phase22-md-mcp-cities-ics-embeds.law.test.mjs';
+import './world-hub-phase23-click-to-user-conversion-engine.law.test.mjs';
 // 2026-12-11: Shadow Ninja is the default poker avatar when a user does not select one.
 import './default-poker-avatar-is-ninja.test.mjs';
 import './world-hub-phase17-entity-and-category-hubs.law.test.mjs';
@@ -1609,6 +1610,8 @@ import './commander-web-serial-policy.test.mjs';
 import './commander-zxing-proxy.test.mjs';
 // 2026-12-13: Club Commander member invite claim, club auto-connect, and post-auth profile photo redirect.
 import './commander-member-invite.test.mjs';
+// 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
+import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -144,7 +144,7 @@ test('bounded profile initialization preserves POST payload and earned welcome b
     const request = h.requests[index(h, 'ensure-profile')];
     assert.equal(request.options.method, 'POST');
     assert.equal(JSON.parse(request.options.body).user_id, A.id);
-    await h.reply(index(h, 'ensure-profile'), { created: true, welcomePackage: { granted: true } });
+    await h.reply(index(h, 'ensure-profile'), { created: true, welcomePackage: { granted: true, diamonds: 500 } });
     assert.equal(h.value.showWelcomeModal, true);
     await h.reply(index(h, 'check-status'), { isVip: false });
     assert.deepEqual(h.proofs, [{ id: A.id, vip: false }]);

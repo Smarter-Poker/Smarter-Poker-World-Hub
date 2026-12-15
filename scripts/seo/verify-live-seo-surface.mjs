@@ -1890,6 +1890,51 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 78. Phase 23: Best Poker Players renders interactive GOAT Championship Spot Quiz above the fold
+  {
+    const res = await fetchImpl(`${origin}/learn/best-poker-players`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = res.status === 200 ? await res.text() : '';
+    const ok = res.status === 200 && html.includes('goat-bracelet-spot-quiz');
+    record('phase23-goat-bracelet-spot-quiz', ok, `status=${res.status} hasQuiz=${html.includes('goat-bracelet-spot-quiz')}`);
+  }
+
+  // 79. Phase 23: Above-the-fold Schedule Alert Bar renders on 2027 Series, State Daily, and City Daily hubs
+  {
+    const [s27Res, stRes, cityRes] = await Promise.all([
+      fetchImpl(`${origin}/poker-series/2027/rungood-poker-series-2027-schedule`),
+      fetchImpl(`${origin}/daily-tournaments/nevada`),
+      fetchImpl(`${origin}/daily-tournaments/nevada/las-vegas`),
+    ]);
+    const [s27Html, stHtml, cityHtml] = await Promise.all([
+      s27Res.status === 200 ? s27Res.text() : Promise.resolve(''),
+      stRes.status === 200 ? stRes.text() : Promise.resolve(''),
+      cityRes.status === 200 ? cityRes.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      s27Html.includes('smarter-schedule-alert-bar') &&
+      stHtml.includes('smarter-schedule-alert-bar') &&
+      cityHtml.includes('smarter-schedule-alert-bar');
+    record(
+      'phase23-schedule-alert-bars-live',
+      ok,
+      `s27=${s27Html.includes('smarter-schedule-alert-bar')} state=${stHtml.includes('smarter-schedule-alert-bar')} city=${cityHtml.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 80. Phase 23: /api/health/signup attribution excludes synthetic PostDeploy/crest_cert probe accounts
+  {
+    const res = await fetchImpl(`${origin}/api/health/signup`);
+    const data = res.status === 200 ? await res.json().catch(() => null) : null;
+    const ok = res.status === 200 && Boolean(data?.attribution?.available);
+    record(
+      'phase23-signup-health-attribution-live',
+      ok,
+      `status=${res.status} total7d=${data?.attribution?.totalSignups ?? 'na'}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

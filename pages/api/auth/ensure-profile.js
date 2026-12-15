@@ -565,6 +565,14 @@ export default async function handler(req, res) {
             })();
           }
 
+          // Owner alert when a real independent user joins (not via owner link, not in any club)
+          try {
+              const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+              await notifyOwnerOfIndependentSignup(getSupabase(), authUser, { profile: newProfile });
+          } catch (alertErr) {
+              console.warn('[ANTIGRAVITY] Owner independent-signup alert failed (non-fatal):', alertErr?.message || alertErr);
+          }
+
           return res.json({
               status: 'CREATED',
               profile: newProfile,

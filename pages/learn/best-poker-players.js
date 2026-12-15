@@ -16,6 +16,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterGoatBraceletSpotQuiz from '../../src/components/seo/SmarterGoatBraceletSpotQuiz';
 import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 import { SITE_URL, LEARN_URL, ORGANIZATION_ID } from '../../src/lib/learn/learnSite.js';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -320,6 +321,8 @@ export default function BestPokerPlayersPage() {
           </table>
           </div>
         </section>
+
+        <SmarterGoatBraceletSpotQuiz context="best-players-quiz" />
 
         <SmarterConversionCta
           eyebrow="Free Smarter.Poker GTO Training"
