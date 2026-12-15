@@ -296,6 +296,16 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
         withAttributionNonce: (u) => u,
       };
     }
+    if (name === '../../lib/acquisition/emailValidation.mjs') {
+      return {
+        validateSignupEmail: (raw) => ({
+          valid: /^[^\s@]+@[^\s@]+\.[a-z]{2,24}$/i.test(String(raw || '').trim()),
+          email: String(raw || '').trim().toLowerCase(),
+          suggestion: null,
+          error: null,
+        }),
+      };
+    }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterQuickSignupSheet import: ${name}`);
   });

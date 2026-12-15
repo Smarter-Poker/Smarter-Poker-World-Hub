@@ -441,7 +441,6 @@ function isSyntheticProbeUser(user) {
     email.endsWith('.test') ||
     email.endsWith('@hydra.bot') ||
     email.endsWith('@smarter.poker') ||
-    email.endsWith('@example.com') ||
     email.endsWith('@mail.tm') ||
     email.startsWith('signup_probe')
   ) {
