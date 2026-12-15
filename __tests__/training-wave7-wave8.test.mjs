@@ -26,6 +26,8 @@ import {
   buildGroundedMatrixAnswer,
   computeLeakIndexFromAnswers,
   computeEloUpdate,
+  validateFollowUpHandContext,
+  validateJarvisExplanationText,
 } from '../src/lib/training/wave8Logic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -348,4 +350,97 @@ test('5. Wave 7+8 Arena UX, Trust Drawer, Live Stakes, Colorblind, Pillar Nav, a
 
   const customRakeSrc = readText('pages/hub/training/custom-rake.js');
   assert.match(customRakeSrc, /\/api\/training\/rake-comparison/);
+});
+
+test('6. Jarvis T08.01-T08.11 regression library: uncertainty, immutable context, level parity, and no profit guarantees', () => {
+  const prohibitedSamples = [
+    'This c-bet is a guaranteed profit play in every cash game.',
+    'Following this line is risk-free profit over time.',
+    'This solver move is 100% profitable and cannot lose.',
+    'Betting 33% here always wins in real games.',
+  ];
+  for (const sample of prohibitedSamples) {
+    const verdict = validateJarvisExplanationText(sample);
+    assert.equal(verdict.valid, false, `Expected refusal for prohibited claim: ${sample}`);
+    assert.ok(verdict.violations.length >= 1);
+  }
+  assert.equal(validateJarvisExplanationText('Bet 33% at 65% frequency (+2.1 BB EV in this equilibrium node).').valid, true);
+
+  // Immutable follow-up hand context lock (T08.09 / T08.10)
+  const originalCtx = { artifactId: 'art-1', board: ['As', 'Kd', '7c'], holding: ['Ah', 'Kh'], heroPosition: 'BTN' };
+  assert.equal(validateFollowUpHandContext(originalCtx, originalCtx).valid, true);
+  assert.deepEqual(
+    validateFollowUpHandContext(originalCtx, { ...originalCtx, holding: ['Qs', 'Js'] }),
+    { valid: false, mismatches: ['holding'] },
+  );
+  assert.deepEqual(
+    validateFollowUpHandContext(originalCtx, { ...originalCtx, board: ['As', 'Kd', '2c'], heroPosition: 'CO' }),
+    { valid: false, mismatches: ['heroPosition', 'board'] },
+  );
+
+  // Incomplete-info disclosure, unmodeled holding refusal, and beginner/intermediate/advanced parity (T08.04 / T08.05 / T08.07)
+  const sampleAnalysis = {
+    holding: ['Ah', 'Kh'],
+    handClass: 'AKs',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    mdfPct: 66.7,
+    potOddsPct: 25.0,
+    topValueBlockedPct: 18.4,
+    totalBlockedPct: 7.5,
+    rangeAdvantage: {
+      heroRangeEquityPct: 54.2,
+      villainRangeEquityPct: 45.8,
+      equityDeltaPct: 8.4,
+      heroNutSharePct: 14.5,
+      villainNutSharePct: 8.2,
+      nutAdvantageGapPct: 6.3,
+    },
+    bullets: [],
+    matrix: {
+      board: ['As', 'Kd', '7c'],
+      potBb: 5.5,
+      toCallBb: 0,
+      actions: [
+        { id: 'bet_180', label: 'Bet 1.8 BB (33% Pot)', frequencyPct: 65 },
+        { id: 'check', label: 'Check', frequencyPct: 35 },
+      ],
+      grid: {
+        AKs: {
+          combos: 2,
+          evBb: 4.1,
+          dominantAction: 'bet_180',
+          frequencies: { bet_180: 65, check: 35 },
+          suitCombos: [
+            { cards: ['Ah', 'Kh'], frequencies: { bet_180: 70, check: 30 }, evBb: 4.2 },
+            { cards: ['Ac', 'Kc'], frequencies: { bet_180: 60, check: 40 }, evBb: 4.0 },
+          ],
+        },
+      },
+    },
+  };
+
+  // Unmodeled holding must disclose incomplete coverage instead of inventing frequencies
+  const unmodeled = buildGroundedMatrixAnswer(sampleAnalysis, 'What should 72o do here?', '72o');
+  assert.equal(unmodeled.uncertaintyDisclosed, true);
+  assert.match(unmodeled.answer, /Incomplete node coverage: 72o has no reached weight/);
+
+  // Live reads / ICM / future runouts must trigger explicit model-boundary caveat
+  const boundary = buildGroundedMatrixAnswer(sampleAnalysis, 'How should I adjust for live opponent tells and ICM bubble pressure?');
+  assert.equal(boundary.uncertaintyDisclosed, true);
+  assert.match(boundary.answer, /Model boundary:.*variance/);
+
+  // Beginner, intermediate, and advanced levels preserve exact solver frequencies and pass claim check
+  for (const level of ['beginner', 'intermediate', 'advanced']) {
+    const out = buildGroundedMatrixAnswer(sampleAnalysis, 'Why bet AKs?', 'AKs', { educationalLevel: level });
+    assert.equal(out.educationalLevel, level);
+    assert.match(out.answer, /Bet 1\.8 BB \(33% Pot\): 65%/);
+    assert.equal(validateJarvisExplanationText(out.answer).valid, true);
+    assert.deepEqual(out.immutableContext.board, ['As', 'Kd', '7c']);
+  }
+
+  // ask-matrix route enforces context lock with 409 JARVIS_CONTEXT_MISMATCH
+  const askMatrixSrc = readText('pages/api/training/ask-matrix.js');
+  assert.match(askMatrixSrc, /validateFollowUpHandContext/);
+  assert.match(askMatrixSrc, /JARVIS_CONTEXT_MISMATCH/);
 });

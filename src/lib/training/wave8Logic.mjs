@@ -9,6 +9,71 @@
 
 const HAND_CLASS_RE = /\b([2-9TJQKA]{2}[so]?)\b/g;
 
+export const JARVIS_EDUCATIONAL_LEVELS = Object.freeze(['beginner', 'intermediate', 'advanced']);
+
+export const JARVIS_PROHIBITED_CLAIM_PATTERNS = Object.freeze([
+  /\bguaranteed\s+(?:profit|profits|profitable|to\s+win|win|roi|money|returns?)\b/i,
+  /\brisk[- ]free\s+(?:profit|play|strategy|money|win)\b/i,
+  /\b100%\s+(?:profitable|guaranteed|win\s+rate)\b/i,
+  /\b(?:cannot|can't)\s+lose\b/i,
+  /\balways\s+wins?\s+in\s+(?:real\s+games|poker|the\s+long\s+run)\b/i,
+]);
+
+const INCOMPLETE_INFO_QUERY_RE = /\b(tell|tells|live\s+read|exploit|population|icm|bubble|payout|multiway|3[- ]?way|4[- ]?way|rake|future|turn\s+card|river\s+card|runout|unmodeled|different\s+size|overbet\s+200%|real\s+money|guaranteed|always\s+win)\b/i;
+
+/**
+ * T08.11 / T08.08: Verify that an educational Jarvis explanation never makes
+ * guaranteed-profit, risk-free, or outcome-certainty claims.
+ */
+export function validateJarvisExplanationText(text) {
+  const value = String(text || '');
+  const violations = [];
+  for (const pattern of JARVIS_PROHIBITED_CLAIM_PATTERNS) {
+    const match = value.match(pattern);
+    if (match) violations.push(match[0]);
+  }
+  return {
+    valid: violations.length === 0,
+    violations,
+  };
+}
+
+function normalizeCardList(cards) {
+  if (!Array.isArray(cards)) return [];
+  return cards.map((c) => String(c || '').trim()).filter(Boolean).sort();
+}
+
+/**
+ * T08.09 / T08.10: Ensure follow-up questions preserve the immutable hand
+ * context and cannot silently alter artifactId, board, holding, or position.
+ */
+export function validateFollowUpHandContext(actualContext, expectedContext) {
+  if (!expectedContext || typeof expectedContext !== 'object') {
+    return { valid: true, mismatches: [] };
+  }
+  const mismatches = [];
+  if (expectedContext.artifactId && String(expectedContext.artifactId) !== String(actualContext?.artifactId || '')) {
+    mismatches.push('artifactId');
+  }
+  if (expectedContext.heroPosition && String(expectedContext.heroPosition).toUpperCase() !== String(actualContext?.heroPosition || '').toUpperCase()) {
+    mismatches.push('heroPosition');
+  }
+  if (Array.isArray(expectedContext.board) && expectedContext.board.length > 0) {
+    const expBoard = normalizeCardList(expectedContext.board).join(',');
+    const actBoard = normalizeCardList(actualContext?.board).join(',');
+    if (expBoard !== actBoard) mismatches.push('board');
+  }
+  if (Array.isArray(expectedContext.holding) && expectedContext.holding.length > 0) {
+    const expHolding = normalizeCardList(expectedContext.holding).join(',');
+    const actHolding = normalizeCardList(actualContext?.holding).join(',');
+    if (expHolding !== actHolding) mismatches.push('holding');
+  }
+  return {
+    valid: mismatches.length === 0,
+    mismatches,
+  };
+}
+
 export const DIAGNOSTIC_PILLARS = Object.freeze([
   { id: 'cbet', label: 'Flop C-Bet & Textures', gameId: 'cash-002', recommendedRoute: '/hub/training/arena/cash-002' },
   { id: 'threebet', label: '3-Bet & 4-Bet Pots', gameId: 'cash-007', recommendedRoute: '/hub/training/arena/cash-007' },
@@ -17,13 +82,17 @@ export const DIAGNOSTIC_PILLARS = Object.freeze([
   { id: 'pushfold', label: 'Nash Push/Fold & PKO', gameId: 'mtt-005', recommendedRoute: '/hub/training/arena/mtt-005' },
 ]);
 
-export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass = null) {
+export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass = null, options = {}) {
   const q = String(questionText || '').trim();
   const qLower = q.toLowerCase();
+  const rawLevel = String(options?.educationalLevel || 'intermediate').trim().toLowerCase();
+  const educationalLevel = JARVIS_EDUCATIONAL_LEVELS.includes(rawLevel) ? rawLevel : 'intermediate';
   const { matrix } = analysis;
-  const mentionedClasses = [...q.matchAll(HAND_CLASS_RE)]
-    .map((m) => m[1])
-    .filter((cls) => matrix.grid[cls]);
+  const rawMentioned = [...q.matchAll(HAND_CLASS_RE)].map((m) => m[1]);
+  const mentionedClasses = rawMentioned.filter((cls) => matrix.grid[cls]);
+  const unmodeledRequestedClass = requestedClass && !matrix.grid[requestedClass]
+    ? requestedClass
+    : (rawMentioned.find((cls) => !matrix.grid[cls]) || null);
   const focusClass = (requestedClass && matrix.grid[requestedClass])
     ? requestedClass
     : (mentionedClasses[0] || analysis.handClass || null);
@@ -31,14 +100,30 @@ export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass
   const actionLabelById = Object.fromEntries(matrix.actions.map((a) => [a.id, a.label]));
 
   const lines = [];
+  let uncertaintyDisclosed = false;
+
+  if (unmodeledRequestedClass) {
+    uncertaintyDisclosed = true;
+    lines.push(
+      `Incomplete node coverage: ${unmodeledRequestedClass} has no reached weight in this solved node, so no solver frequency or EV is available for it.`
+    );
+  }
 
   if (classCell) {
-    const freqParts = Object.entries(classCell.frequencies)
+    const sortedFreqs = Object.entries(classCell.frequencies)
       .filter(([, pct]) => pct > 0)
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b[1] - a[1]);
+    const freqParts = sortedFreqs
       .map(([id, pct]) => `${actionLabelById[id] || id}: ${pct}%`)
       .join(', ');
-    lines.push(`${focusClass} (${classCell.combos} combos, avg EV ${classCell.evBb >= 0 ? '+' : ''}${classCell.evBb} BB): ${freqParts}.`);
+    if (educationalLevel === 'beginner' && sortedFreqs[0]) {
+      const [domId, domPct] = sortedFreqs[0];
+      lines.push(
+        `Core play for ${focusClass}: primary solver action is ${actionLabelById[domId] || domId} (${domPct}%), full mix ${freqParts} (avg EV ${classCell.evBb >= 0 ? '+' : ''}${classCell.evBb} BB across ${classCell.combos} combos).`
+      );
+    } else {
+      lines.push(`${focusClass} (${classCell.combos} combos, avg EV ${classCell.evBb >= 0 ? '+' : ''}${classCell.evBb} BB): ${freqParts}.`);
+    }
   }
 
   if (classCell && Array.isArray(classCell.suitCombos) && classCell.suitCombos.length > 1
@@ -91,16 +176,37 @@ export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass
     );
   }
 
+  if (INCOMPLETE_INFO_QUERY_RE.test(qLower)) {
+    uncertaintyDisclosed = true;
+    lines.push(
+      'Model boundary: this single-node equilibrium snapshot does not model live opponent tells, unmodeled bet sizes, or unobserved future runouts, and no strategy guarantees profit under poker variance.'
+    );
+  }
+
   if (lines.length === 0) {
     for (const b of (analysis.bullets || []).slice(0, 3)) {
       lines.push(`${b.label}: ${b.detail}`);
     }
   }
 
+  const answer = lines.join(' ');
+  const claimCheck = validateJarvisExplanationText(answer);
+  if (!claimCheck.valid) {
+    throw new Error(`Prohibited Jarvis claim detected: ${claimCheck.violations.join(', ')}`);
+  }
+
   return {
-    answer: lines.join(' '),
+    answer,
     lines,
     focusClass,
+    educationalLevel,
+    uncertaintyDisclosed,
+    immutableContext: {
+      board: Array.isArray(matrix?.board) ? [...matrix.board] : [],
+      holding: Array.isArray(analysis?.holding) ? [...analysis.holding] : [],
+      heroPosition: analysis?.heroPosition || null,
+      villainPosition: analysis?.villainPosition || null,
+    },
     groundedAuthority: 'SOLVER_EXACT_MATRIX_PACKET',
     suitCombos: classCell?.suitCombos || null,
   };

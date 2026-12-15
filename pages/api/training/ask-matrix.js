@@ -14,7 +14,10 @@ import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/util
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31WhyAnalysis } from '../../../src/lib/training/pioV31WhyEngine.mjs';
-import { buildGroundedMatrixAnswer } from '../../../src/lib/training/wave8Logic.mjs';
+import {
+  buildGroundedMatrixAnswer,
+  validateFollowUpHandContext,
+} from '../../../src/lib/training/wave8Logic.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CARD_RE = /^[2-9TJQKA][cdhs]$/;
@@ -71,6 +74,8 @@ export default async function handler(req, res) {
       ? body.question.replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400)
       : '';
     const requestedClass = sanitizeParam(body.handClass, 8);
+    const educationalLevel = sanitizeParam(body.educationalLevel, 16) || 'intermediate';
+    const expectedContext = body.expectedContext && typeof body.expectedContext === 'object' ? body.expectedContext : null;
     const holding = parseHolding(body.cards || body.heroCards || body.holding);
 
     if (!artifactId && !scenarioHash) {
@@ -109,7 +114,20 @@ export default async function handler(req, res) {
       return res.status(422).json({ success: false, error: 'Unable to analyze solver node' });
     }
 
-    const grounded = buildGroundedMatrixAnswer(analysis, question, requestedClass);
+    const grounded = buildGroundedMatrixAnswer(analysis, question, requestedClass, { educationalLevel });
+    const immutableContext = {
+      artifactId: row.id,
+      ...grounded.immutableContext,
+    };
+    const contextCheck = validateFollowUpHandContext(immutableContext, expectedContext);
+    if (!contextCheck.valid) {
+      return res.status(409).json({
+        success: false,
+        code: 'JARVIS_CONTEXT_MISMATCH',
+        error: 'Follow-up question context does not match the original immutable hand.',
+        mismatches: contextCheck.mismatches,
+      });
+    }
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({
       success: true,
@@ -117,6 +135,7 @@ export default async function handler(req, res) {
       scenarioHash: row.scenario_hash,
       solverVersion: row.solver_version,
       ...grounded,
+      immutableContext,
     });
   } catch (err) {
     reportApiError(err, req);
