@@ -207,12 +207,16 @@ test('when GH_PAT returns 401 and a distinct fallback GITHUB_TOKEN works, GitHub
   assert.equal(serialized.includes(BACKUP), false);
 });
 
-test('buildExpiringTokenAlerts warns 14 days before a manual Vercel token expires and ignores long-lived or browser tokens', () => {
+test('buildExpiringTokenAlerts warns 14 days before a manual Vercel token expires and ignores non-expiring (null/0), long-lived or browser tokens', () => {
   const now = Date.UTC(2026, 11, 15, 0, 0, 0);
   const alerts = pw.buildExpiringTokenAlerts({
     now,
     items: [
       { provider: 'vercel', kind: 'token', key: 'tok_soon', detail: { name: 'ops-token', origin: 'manual', expiresAt: now + 7 * 86_400_000 } },
+      { provider: 'vercel', kind: 'token', key: 'tok_never_null', detail: { name: 'antigravity-agent', origin: 'manual', expiresAt: null } },
+      { provider: 'vercel', kind: 'token', key: 'tok_never_undef', detail: { name: 'claude-code', origin: 'manual' } },
+      { provider: 'vercel', kind: 'token', key: 'tok_never_empty', detail: { name: 'empty-exp', origin: 'manual', expiresAt: '' } },
+      { provider: 'vercel', kind: 'token', key: 'tok_zero', detail: { name: 'zero-exp', origin: 'manual', expiresAt: 0 } },
       { provider: 'vercel', kind: 'token', key: 'tok_far', detail: { name: 'long-token', origin: 'manual', expiresAt: now + 60 * 86_400_000 } },
       { provider: 'vercel', kind: 'token', key: 'tok_web', detail: { name: 'Chrome login', origin: 'github', expiresAt: now + 3 * 86_400_000 } },
     ],
