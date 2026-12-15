@@ -86,6 +86,12 @@ async function loadCalendarFeedModule(mockSupabaseClient) {
         for (const [k, v] of Object.entries(seriesRouteIdentity)) this.setExport(k, v);
       });
     }
+    if (specifier.includes('commanderTournamentBridge')) {
+      const commanderTournamentBridge = await import('../src/lib/poker-near-me/commanderTournamentBridge.mjs');
+      return new vm.SyntheticModule(Object.keys(commanderTournamentBridge), function () {
+        for (const [k, v] of Object.entries(commanderTournamentBridge)) this.setExport(k, v);
+      });
+    }
     if (isServiceRoleKeySpecifier(specifier)) {
       return new vm.SyntheticModule(Object.keys(SERVICE_ROLE_KEY_DOUBLE), function () {
         for (const [k, v] of Object.entries(SERVICE_ROLE_KEY_DOUBLE)) this.setExport(k, v);
