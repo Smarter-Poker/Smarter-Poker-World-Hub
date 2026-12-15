@@ -11,6 +11,8 @@ import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
   TrainingAnswerContractError,
+  classifyDecisionSeverityTier,
+  evaluateConfidenceCalibration,
   gradeTrainingAnswer,
 } from '../../../src/lib/training/answerGradingContract.mjs';
 import {
@@ -183,6 +185,28 @@ function buildRecordedAnswerResponse({
     || canonicalQuestion?.scenarioHash
     || null;
 
+  const resolvedEvLossMeasured = Boolean(storedOr(
+    'ev_loss_measured',
+    'evLossMeasured',
+    verified ? canonicalGrade.evLossMeasured : false,
+  ));
+  const resolvedSelectedFrequency = verified
+    ? storedOr('selected_frequency', 'selectedFrequency', canonicalGrade.selectedFrequency)
+    : null;
+  const resolvedOptimalFrequency = verified
+    ? storedOr('optimal_frequency', 'optimalFrequency', canonicalGrade.optimalFrequency)
+    : null;
+  const resolvedSeverityTier = classifyDecisionSeverityTier({
+    solverVerified: verified,
+    classification: persistedClassification,
+    isCorrect: resolvedIsCorrect,
+    selectedFrequency: resolvedSelectedFrequency,
+    optimalFrequency: resolvedOptimalFrequency,
+    evLoss: persistedEVLoss,
+    evLossMeasured: resolvedEvLossMeasured,
+  });
+  const resolvedConfidenceCalibration = storedOr('', 'confidenceCalibration', null);
+
   return {
     success: true,
     idempotentReplay,
@@ -200,11 +224,9 @@ function buildRecordedAnswerResponse({
     evidence: {
       solverVerified: verified,
       classification: persistedClassification,
-      evLossMeasured: Boolean(storedOr(
-        'ev_loss_measured',
-        'evLossMeasured',
-        verified ? canonicalGrade.evLossMeasured : false,
-      )),
+      severityTier: resolvedSeverityTier,
+      ...(resolvedConfidenceCalibration ? { confidenceCalibration: resolvedConfidenceCalibration } : {}),
+      evLossMeasured: resolvedEvLossMeasured,
       isCorrect: resolvedIsCorrect,
       gradeMode: storedOr('', 'gradeMode', answerContract?.gradeMode || null),
       difficultyMode: storedOr('', 'difficultyMode', answerContract?.difficultyMode || receiptPayload.difficultyMode),
@@ -214,12 +236,8 @@ function buildRecordedAnswerResponse({
         'canonicalSolverClassification',
         canonicalSolverGrade.classification,
       ),
-      selectedFrequency: verified
-        ? storedOr('selected_frequency', 'selectedFrequency', canonicalGrade.selectedFrequency)
-        : null,
-      optimalFrequency: verified
-        ? storedOr('optimal_frequency', 'optimalFrequency', canonicalGrade.optimalFrequency)
-        : null,
+      selectedFrequency: resolvedSelectedFrequency,
+      optimalFrequency: resolvedOptimalFrequency,
       evLoss: persistedEVLoss,
       optimalAction: storedOr('', 'optimalAction', canonicalSolverGrade.optimalAction),
     },
@@ -598,6 +616,12 @@ export default async function handler(req, res) {
         ? Math.max(0, Math.min(300000, Math.round(Number(rawDecisionMs))))
         : null;
 
+      const rawConfidenceInput = req.body?.confidencePct ?? req.body?.confidence;
+      const confidenceCalibration = evaluateConfidenceCalibration({
+        confidencePct: rawConfidenceInput,
+        isCorrect: Boolean(canonicalGrade.isCorrect),
+      });
+
       const evidenceRow = {
         ...baseRow,
         submission_id: String(receiptPayload.jti).slice(0, 180),
@@ -623,6 +647,7 @@ export default async function handler(req, res) {
           format: canonicalScenario.format || submittedFormat || canonicalQuestion?.format || null,
           decisionMs: clampedDecisionMs,
           timeSpentMs: clampedDecisionMs,
+          ...(confidenceCalibration ? { confidenceCalibration } : {}),
           ...(verified ? { sourceChecksum: canonicalGrade.sourceChecksum } : {}),
           ...(verified ? {} : { reason: 'question_not_solver_verified' }),
         },
