@@ -418,6 +418,7 @@ export default function PokerNearMeLocationPage({
           This wrapper is a styling anchor only - `display: contents`, so it
           adds no box - and it keeps the corrections on the location routes
           instead of every deep route that shares the deck. */}
+      <SkipToMainLink targetId="main-content" />
       <div className="pnm-location-hero">
         <DeepRouteSignalDeck
           kind="location"
@@ -456,6 +457,7 @@ export default function PokerNearMeLocationPage({
                 href={venues.length >= 2
                   ? `/hub/poker-near-me/compare?venues=${encodeURIComponent(venues.slice(0, 3).map((v) => v.id).filter(Boolean).join(','))}`
                   : '/hub/poker-near-me/compare'}
+                data-testid="location-compare-top3-link"
               >
                 Compare Top Rooms
               </Link>
@@ -464,7 +466,6 @@ export default function PokerNearMeLocationPage({
         />
       </div>
 
-      <SkipToMainLink targetId="main-content" />
       <PokerNearMeRecentRail currentHref={currentPath} />
 
       <main id="main-content" className="pnm-location-listing__main">

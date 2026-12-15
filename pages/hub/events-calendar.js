@@ -462,6 +462,13 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Schedule PDF
               </a>
             )}
+            <Link
+              href={`/hub/bankroll-manager?view=log-session&category=poker_mtt${event.venue_id ? `&venue_id=${encodeURIComponent(String(event.venue_id))}` : ''}${event.venue_name ? `&venue_name=${encodeURIComponent(String(event.venue_name).slice(0, 120))}` : ''}${event.buy_in > 0 ? `&buy_in=${encodeURIComponent(String(Math.round(event.buy_in)))}` : ''}${event.event_name ? `&description=${encodeURIComponent(String(event.event_name).slice(0, 160))}` : ''}${event.game_type ? `&game_type=${encodeURIComponent(String(event.game_type).slice(0, 40))}` : ''}`}
+              className="ev-venue-link"
+              data-testid="ec-log-tournament-link"
+            >
+              Log Tournament
+            </Link>
           </div>
         )}
 
@@ -841,6 +848,28 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   const [urlHydrated, setUrlHydrated] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
   useEffect(() => { setHasHydrated(true); }, []);
+
+  // Desktop power-user keyboard shortcuts: '/' focuses search, m/l/c switches Map/List/Calendar
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      if (e.key === '/') {
+        const input = document.getElementById('ec-search-input');
+        if (input) { e.preventDefault(); input.focus(); }
+      } else if (e.key === 'm' || e.key === 'M') {
+        setViewMode('map');
+      } else if (e.key === 'l' || e.key === 'L') {
+        setViewMode('list');
+      } else if (e.key === 'c' || e.key === 'C') {
+        setViewMode('calendar');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Hydrate shareable filter query parameters on initial route readiness.
   // Using React state (not a ref) guarantees the sync effect below runs

@@ -36,6 +36,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const errors = [];
   const results = [];
+  const a11yIssues = [];
 
   // Desktop pass (1280x900)
   const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -46,7 +47,20 @@ async function main() {
     for (const sel of route.selectors) {
       await desktopPage.waitForSelector(sel, { state: 'attached', timeout: 20000 });
     }
-    results.push({ path: route.path, viewport: 'desktop', ok: true });
+    const a11y = await desktopPage.evaluate(() => {
+      const mains = document.querySelectorAll('main#main-content');
+      const h1s = document.querySelectorAll('h1');
+      const skipLink = document.querySelector('a[href="#main-content"]');
+      return {
+        mainCount: mains.length,
+        hasH1: h1s.length > 0,
+        skipTargetOk: !skipLink || Boolean(document.getElementById('main-content')),
+      };
+    });
+    if (a11y.mainCount !== 1 || !a11y.hasH1 || !a11y.skipTargetOk) {
+      a11yIssues.push({ path: route.path, ...a11y });
+    }
+    results.push({ path: route.path, viewport: 'desktop', ok: true, a11yOk: a11y.mainCount === 1 && a11y.hasH1 && a11y.skipTargetOk });
   }
 
   // Interactive E2E assertions on Desktop
@@ -179,12 +193,14 @@ async function main() {
     interactions,
     pageErrors: errors.length,
     mobileOverflows,
+    a11yIssues,
     results,
   }, null, 2));
 
-  if (errors.length > 0 || mobileOverflows.length > 0) {
+  if (errors.length > 0 || mobileOverflows.length > 0 || a11yIssues.length > 0) {
     if (errors.length > 0) console.error('PAGE_ERRORS:', errors);
     if (mobileOverflows.length > 0) console.error('MOBILE_OVERFLOWS:', mobileOverflows);
+    if (a11yIssues.length > 0) console.error('A11Y_ISSUES:', a11yIssues);
     process.exit(1);
   }
 }

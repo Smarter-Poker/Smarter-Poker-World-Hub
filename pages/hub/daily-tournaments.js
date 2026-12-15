@@ -979,6 +979,34 @@ export default function DailyTournaments() {
         setVisibleCount(60);
     }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
 
+    // Power-user keyboard shortcut: '/' focuses venue/tournament search
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onSlashKey = (e) => {
+            if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+            const tag = (e.target?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+            const input = document.getElementById('venue-search');
+            if (input) { e.preventDefault(); input.focus(); }
+        };
+        window.addEventListener('keydown', onSlashKey);
+        return () => window.removeEventListener('keydown', onSlashKey);
+    }, []);
+
+    const top3CompareHref = useMemo(() => {
+        const ids = [];
+        for (const t of sortedTournaments) {
+            const vid = t?.venue_id != null && /^\d+$/.test(String(t.venue_id)) ? String(t.venue_id) : null;
+            if (vid && !ids.includes(vid)) {
+                ids.push(vid);
+                if (ids.length >= 3) break;
+            }
+        }
+        return ids.length >= 2
+            ? `/hub/poker-near-me/compare?mode=tournaments&venues=${encodeURIComponent(ids.join(','))}`
+            : '/hub/poker-near-me/compare?mode=tournaments';
+    }, [sortedTournaments]);
+
     const handleExportPlanIcs = useCallback(() => {
         if (typeof window === 'undefined' || !plannedEvents.length) return;
         const now = new Date();
@@ -1445,6 +1473,20 @@ export default function DailyTournaments() {
                         </button>
 
                         <PrintScheduleButton label="Print Schedule" />
+
+                        <Link href={top3CompareHref} legacyBehavior>
+                            <a className="pnm-filter-select dt-subscribe-link" data-testid="daily-compare-top3-link">
+                                Compare Top 3
+                            </a>
+                        </Link>
+
+                        <a
+                            href={`webcal://smarter.poker/api/poker/calendar-feed${selectedState ? `?state=${encodeURIComponent(selectedState)}` : ''}`}
+                            className="pnm-filter-select dt-subscribe-link"
+                            data-testid="daily-webcal-subscribe-link"
+                        >
+                            Subscribe Calendar
+                        </a>
 
                         {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all' || timeSlotFilter !== 'all' || valueOnly) ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>

@@ -1680,3 +1680,4 @@ import './world-hub-phase27-state-ctr-embed-admin.law.test.mjs';
 // Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
 import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';
+import './pnm-phase26-intelligence-a11y-seo.law.test.mjs';
