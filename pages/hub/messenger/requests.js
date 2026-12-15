@@ -314,7 +314,7 @@ export default function MessageRequests() {
                     )}
 
                     {loading ? (
-                        <div style={styles.loadingContainer}>
+                        <div key="requests-loading" style={styles.loadingContainer}>
                             <div style={styles.spinner}>
                                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0084FF" strokeWidth="2">
                                     <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
@@ -324,7 +324,7 @@ export default function MessageRequests() {
                         </div>
                     ) : !user ? (
                         // Sign-in prompt BEFORE the zero-state - see blocked.js.
-                        <div style={styles.emptyState}>
+                        <div key="requests-signed-out" style={styles.emptyState}>
                             <h2 style={styles.emptyTitle}>Sign In Required</h2>
                             <p style={styles.emptyText}>
                                 Sign In To See Who Has Messaged You.
@@ -334,7 +334,7 @@ export default function MessageRequests() {
                             </Link>
                         </div>
                     ) : loadError ? (
-                        <div role="alert" style={styles.emptyState}>
+                        <div key="requests-error" role="alert" style={styles.emptyState}>
                             <h2 style={styles.emptyTitle}>Unable To Load Requests</h2>
                             <p style={styles.emptyText}>{loadError}</p>
                             <button
@@ -350,7 +350,7 @@ export default function MessageRequests() {
                             </button>
                         </div>
                     ) : requests.length === 0 ? (
-                        <div style={styles.emptyState}>
+                        <div key="requests-empty" style={styles.emptyState}>
                             <div style={{
                                 width: 80, height: 80, borderRadius: '50%',
                                 background: 'rgba(0, 132, 255, 0.1)',
@@ -371,7 +371,7 @@ export default function MessageRequests() {
                             </Link>
                         </div>
                     ) : (
-                        <div style={styles.requestsList}>
+                        <div key="requests-list" style={styles.requestsList}>
                             {requests.map(request => (
                                 <div key={request.id} style={styles.requestCard}>
                                     <div style={styles.requestHeader}>

@@ -17,18 +17,23 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
 
-const SOURCE_RE = /\.(?:js|jsx|ts|tsx)$/;
+const SOURCE_RE = /\.(?:js|jsx|ts|tsx|mjs|cjs)$/;
+const TARGET_DIRS = ['pages', 'src', 'app', 'lib', 'vendor/commander-shared/src'];
 
 export function collectTargetFiles(rootDir = REPO_ROOT, explicitFiles = []) {
   if (explicitFiles.length > 0) {
     return explicitFiles.map((f) => resolve(rootDir, f));
   }
-  const inv = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'pages', 'src'], {
+  const existingDirs = TARGET_DIRS.filter((dir) => existsSync(resolve(rootDir, dir)));
+  if (existingDirs.length === 0) {
+    return [];
+  }
+  const inv = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...existingDirs], {
     cwd: rootDir,
     encoding: 'utf8',
     maxBuffer: 20 * 1024 * 1024,
@@ -47,18 +52,23 @@ export function collectTargetFiles(rootDir = REPO_ROOT, explicitFiles = []) {
 export async function checkReactHooksRules({ rootDir = REPO_ROOT, files } = {}) {
   const rootRequire = createRequire(resolve(rootDir, 'package.json'));
   const { ESLint } = rootRequire('eslint');
-  const nextCoreMod = await import('eslint-config-next/core-web-vitals');
+  const nextCoreEntry = pathToFileURL(rootRequire.resolve('eslint-config-next/core-web-vitals')).href;
+  const nextCoreMod = await import(nextCoreEntry);
   const nextConfigs = nextCoreMod.default ?? nextCoreMod;
   const nextBase = nextConfigs.find((c) => c?.plugins?.['react-hooks']);
   const nextTs = nextConfigs.find((c) => c?.name === 'next/typescript');
   if (!nextBase?.plugins?.['react-hooks'] || !nextBase?.languageOptions?.parser) {
     throw new Error('eslint-config-next/core-web-vitals did not expose react-hooks plugin/parser');
   }
+  if (!nextTs?.languageOptions?.parser) {
+    throw new Error('eslint-config-next/core-web-vitals did not expose next/typescript parser');
+  }
   const reactHooks = nextBase.plugins['react-hooks'];
 
   const targetFiles = collectTargetFiles(rootDir, files ?? []);
   const eslint = new ESLint({
     cwd: rootDir,
+    allowInlineConfig: false,
     overrideConfigFile: true,
     overrideConfig: [
       {
@@ -69,18 +79,14 @@ export async function checkReactHooksRules({ rootDir = REPO_ROOT, files } = {}) 
           'react-hooks/rules-of-hooks': 'error',
         },
       },
-      ...(nextTs?.languageOptions
-        ? [
-            {
-              files: ['**/*.{ts,tsx}'],
-              languageOptions: nextTs.languageOptions,
-              plugins: { 'react-hooks': reactHooks },
-              rules: {
-                'react-hooks/rules-of-hooks': 'error',
-              },
-            },
-          ]
-        : []),
+      {
+        files: ['**/*.{ts,tsx}'],
+        languageOptions: nextTs.languageOptions,
+        plugins: { 'react-hooks': reactHooks },
+        rules: {
+          'react-hooks/rules-of-hooks': 'error',
+        },
+      },
     ],
   });
 
@@ -99,12 +105,12 @@ export async function checkReactHooksRules({ rootDir = REPO_ROOT, files } = {}) 
   const recordResults = (results, displayPathOverride = null) => {
     for (const res of results) {
       for (const msg of res.messages) {
-        if (msg.ruleId === 'react-hooks/rules-of-hooks') {
+        if (msg.fatal === true || msg.ruleId === 'react-hooks/rules-of-hooks') {
           violations.push({
             file: displayPathOverride ?? relative(rootDir, res.filePath),
-            line: msg.line,
-            column: msg.column,
-            message: msg.message,
+            line: msg.line ?? 0,
+            column: msg.column ?? 0,
+            message: msg.fatal === true ? `[parse error] ${msg.message}` : msg.message,
           });
         }
       }

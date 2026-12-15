@@ -115,14 +115,14 @@ export default function BlockedUsers() {
                     )}
 
                     {loading ? (
-                        <div style={styles.loadingContainer}>
+                        <div key="blocked-loading" style={styles.loadingContainer}>
                             <p style={styles.loadingText}>Loading Blocked Users...</p>
                         </div>
                     ) : !user ? (
                         // Sign-in prompt BEFORE the zero-state: signed out, this
                         // page asserted "No Blocked Users", which is a claim about
                         // an account it never looked at.
-                        <div style={styles.emptyState}>
+                        <div key="blocked-signed-out" style={styles.emptyState}>
                             <h2 style={styles.emptyTitle}>Sign In Required</h2>
                             <p style={styles.emptyText}>Sign In To See Who You Have Blocked.</p>
                             <Link href="/auth/login" style={{ color: '#0084FF', fontWeight: 600 }}>
@@ -130,7 +130,7 @@ export default function BlockedUsers() {
                             </Link>
                         </div>
                     ) : loadError ? (
-                        <div role="alert" style={styles.emptyState}>
+                        <div key="blocked-error" role="alert" style={styles.emptyState}>
                             <h2 style={styles.emptyTitle}>Unable To Load Blocked Users</h2>
                             <p style={styles.emptyText}>{loadError}</p>
                             <button type="button" onClick={loadBlockedUsers} style={styles.retryButton}>
@@ -138,7 +138,7 @@ export default function BlockedUsers() {
                             </button>
                         </div>
                     ) : blockedUsers.length === 0 ? (
-                        <div style={styles.emptyState}>
+                        <div key="blocked-empty" style={styles.emptyState}>
                             <h2 style={styles.emptyTitle}>No Blocked Users</h2>
                             <p style={styles.emptyText}>Users You Block Will Appear Here. Blocked Users Cannot:</p>
                             <ul style={styles.infoList}>
@@ -148,7 +148,7 @@ export default function BlockedUsers() {
                             </ul>
                         </div>
                     ) : (
-                        <div style={styles.blockedList}>
+                        <div key="blocked-list" style={styles.blockedList}>
                             {blockedUsers.map(item => (
                                 <div key={item.blocked_id} style={styles.userCard}>
                                     <img

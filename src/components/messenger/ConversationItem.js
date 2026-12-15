@@ -177,14 +177,16 @@ export function ConversationItem({
                     {/* The preview truncates; the time never does. */}
                     <span data-user-content style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                         {showDraft ? (
-                            <>
+                            <span key="draft-preview">
                                 <span style={{ color: C.red, fontWeight: 600 }}>Draft: </span>
-                                {activeDraft}
-                            </>
-                        ) : messengerPreviewText(lastMsg || '')}
+                                <span>{activeDraft}</span>
+                            </span>
+                        ) : (
+                            <span key="last-message-preview">{messengerPreviewText(lastMsg || '')}</span>
+                        )}
                     </span>
                     {conversation.last_message_at && (
-                        <span style={{ color: C.textSec, flexShrink: 0, whiteSpace: 'pre' }}> · {timeAgo(conversation.last_message_at)}</span>
+                        <span style={{ color: C.textSec, flexShrink: 0, whiteSpace: 'pre' }}>{` · ${timeAgo(conversation.last_message_at)}`}</span>
                     )}
                 </div>
             </div>

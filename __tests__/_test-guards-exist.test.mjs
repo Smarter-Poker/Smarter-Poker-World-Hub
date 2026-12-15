@@ -1699,3 +1699,5 @@ import './pnm-phase27-forensic-hardening.law.test.mjs';
 import './global-header-chrome-layers.law.test.mjs';
 // 2026-12-15: World Hub home (/hub) mounts no floating top-band resume/countdown bars under UniversalHeader.
 import './hub-home-no-floating-header-bars.law.test.mjs';
+// 2026-12-15: Messenger DOM reconciliation safety law (hardens Android Chrome NotFoundError removeChild).
+import './messenger-dom-reconcile-safety.law.test.mjs';

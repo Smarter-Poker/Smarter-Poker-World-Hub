@@ -37,4 +37,47 @@ describe('Messenger DOM Reconciliation Safety Law (hardens Dec 15 Android Chrome
       /<span>\{`\$\{messageSearchResults\.length\} \$\{messageSearchResults\.length === 1 \? 'result' : 'results'\}`\}<\/span>/
     );
   });
+
+  it('keys top-level, sidebar, and shared-media branches in pages/hub/messenger.js with no duplicate @keyframes pulse', () => {
+    assert.match(src, /<Fragment key="messenger-loading">/);
+    assert.match(src, /<Fragment key="messenger-signed-out">/);
+    assert.match(src, /<Fragment key="messenger-authenticated">/);
+    assert.match(src, /<div key="inbox-loading"/);
+    assert.match(src, /<div key="inbox-error"/);
+    assert.match(src, /<div key="inbox-empty"/);
+    assert.match(src, /<Fragment key="inbox-list">/);
+    assert.match(src, /<div key="shared-media-empty"/);
+    assert.match(src, /<div key="shared-media-grid"/);
+    const pulseMatches = src.match(/@keyframes\s+pulse\b/g) || [];
+    assert.equal(pulseMatches.length, 1, 'messenger.js must not declare duplicate @keyframes pulse blocks');
+  });
+
+  it('hoists MessageStatusIcon out of MessageBubble render so status ticks never unmount/remount every render', () => {
+    const bubbleSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/MessageBubble.js'), 'utf8');
+    assert.doesNotMatch(bubbleSrc, /const\s+StatusIcon\s*=\s*\(\)\s*=>/);
+    assert.match(bubbleSrc, /function\s+MessageStatusIcon\s*\(/);
+    assert.match(bubbleSrc, /<MessageStatusIcon\b/);
+    assert.match(bubbleSrc, /<span key="message-time">\{formatMessageTime/);
+    assert.match(bubbleSrc, /<span key="unsent-message"/);
+    assert.match(bubbleSrc, /<MessageContent key="message-content"/);
+  });
+
+  it('keys status/empty/loading transitions and wraps text siblings in MessengerChat, MessengerDock, and ConversationItem', () => {
+    const chatSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/dock/MessengerChat.jsx'), 'utf8');
+    assert.match(chatSrc, /<p key="dock-loading"/);
+    assert.match(chatSrc, /<p key="dock-empty"/);
+    assert.match(chatSrc, /<span key="status-sending">Sending\.\.\.<\/span>/);
+    assert.match(chatSrc, /<button key="status-failed"/);
+    assert.match(chatSrc, /<span key="status-read">Seen<\/span>/);
+    assert.match(chatSrc, /<span key="status-sent">Sent<\/span>/);
+
+    const dockSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/dock/MessengerDock.jsx'), 'utf8');
+    assert.match(dockSrc, /<section key="dock-inbox"/);
+    assert.match(dockSrc, /<p key="dock-inbox-loading"/);
+    assert.match(dockSrc, /<p key="dock-inbox-empty"/);
+
+    const itemSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/ConversationItem.js'), 'utf8');
+    assert.match(itemSrc, /<span key="draft-preview">/);
+    assert.match(itemSrc, /<span key="last-message-preview">/);
+  });
 });
