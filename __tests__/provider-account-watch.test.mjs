@@ -206,3 +206,20 @@ test('when GH_PAT returns 401 and a distinct fallback GITHUB_TOKEN works, GitHub
   assert.equal(serialized.includes(EXPIRED), false);
   assert.equal(serialized.includes(BACKUP), false);
 });
+
+test('buildExpiringTokenAlerts warns 14 days before a manual Vercel token expires and ignores long-lived or browser tokens', () => {
+  const now = Date.UTC(2026, 11, 15, 0, 0, 0);
+  const alerts = pw.buildExpiringTokenAlerts({
+    now,
+    items: [
+      { provider: 'vercel', kind: 'token', key: 'tok_soon', detail: { name: 'ops-token', origin: 'manual', expiresAt: now + 7 * 86_400_000 } },
+      { provider: 'vercel', kind: 'token', key: 'tok_far', detail: { name: 'long-token', origin: 'manual', expiresAt: now + 60 * 86_400_000 } },
+      { provider: 'vercel', kind: 'token', key: 'tok_web', detail: { name: 'Chrome login', origin: 'github', expiresAt: now + 3 * 86_400_000 } },
+    ],
+  });
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].alertname, pw.TOKEN_EXPIRING_ALERT_NAME);
+  assert.equal(alerts[0].severity, 'warning');
+  assert.equal(alerts[0].payload.token_id, 'tok_soon');
+  assert.equal(alerts[0].payload.days_remaining, 7);
+});

@@ -1,0 +1,54 @@
+name: Provider Account Watch Post-Deploy Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/security/providerAccountWatch.mjs'
+      - 'pages/api/internal/provider-account-watch.js'
+      - 'scripts/ci/vercel-env-baseline.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-account-watch-post-deploy-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Verify provider-account-watch coverage live
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call read-only provider-account-watch probe
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::notice::CRON_SECRET is not configured in Actions secrets; skipping live probe."
+            exit 0
+          fi
+          body_file=$(mktemp)
+          http_code=$(curl -sS -o "$body_file" -w "%{http_code}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://smarter.poker/api/internal/provider-account-watch?trigger=probe")
+          echo "HTTP status: ${http_code}"
+          if [ "$http_code" != "200" ]; then
+            echo "::error::provider-account-watch probe returned HTTP ${http_code}"
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const endpoints = data?.coverage?.endpoints || {};
+            const authErrors = Object.entries(endpoints).filter(([, s]) => s === 401 || s === 403);
+            console.log("Complete kinds:", (data?.coverage?.complete || []).join(", "));
+            console.log("Auth errors (401/403):", authErrors.length);
+            if (authErrors.length > 0) {
+              console.error("Failing endpoints:", authErrors.map(([k, v]) => `${k}=${v}`).join(", "));
+              process.exit(1);
+            }
+          ' "$body_file"
