@@ -11,6 +11,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import {
@@ -496,6 +497,11 @@ export default function CityDailyTournamentsPage({
             </div>
           </section>
         ) : null}
+
+        <SmarterScheduleEmbedBox
+          embedUrl={`https://smarter.poker/embed/daily-tournaments?state=${stateMeta.code}&city=${encodeURIComponent(citySlug)}`}
+          label={`Embed Live ${cityName}, ${stateMeta.code} Daily Poker Tournaments On Your Site`}
+        />
 
         <div style={{ marginTop: 32 }}>
           <SmarterAccountUnlockGate

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   SERIES_2027_BASE_PATH,
@@ -168,6 +169,12 @@ export default function PokerSeries2027IndexPage() {
             </article>
           ))}
         </section>
+
+        <SmarterScheduleEmbedBox
+          embedUrl="https://smarter.poker/embed/series-2027"
+          label="Embed Live 2027 Major Poker Series Schedules On Your Site"
+          height={420}
+        />
 
         <SmarterAccountUnlockGate
           context="poker-series-2027-index"

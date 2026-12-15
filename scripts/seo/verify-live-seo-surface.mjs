@@ -1993,6 +1993,46 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 86. Phase 27: State daily tournaments hub emits dynamic starting buy-in CTR metadata & lowest-buy-in FAQPage
+  {
+    const res = await fetchImpl(`${origin}/daily-tournaments/nevada`);
+    const html = res.status === 200 ? await res.text() : '';
+    const hasFaq = /What Is The Lowest Buy-In Daily Poker Tournament In Nevada/i.test(html);
+    const hasStartingFrom = /Starting From \$/i.test(html);
+    const ok = res.status === 200 && hasFaq && hasStartingFrom;
+    record(
+      'phase27-state-tournaments-dynamic-ctr-faq',
+      ok,
+      `status=${res.status} faq=${hasFaq} startingFrom=${hasStartingFrom}`,
+    );
+  }
+
+  // 87. Phase 27: 1-Click zero-cookie schedule embed snippet box renders on state, city & 2027 series hubs
+  {
+    const [rSt, rCity, rS27] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments/nevada`),
+      fetchImpl(`${origin}/daily-tournaments/nevada/las-vegas`),
+      fetchImpl(`${origin}/poker-series/2027`),
+    ]);
+    const [hSt, hCity, hS27] = await Promise.all([
+      rSt.status === 200 ? rSt.text() : Promise.resolve(''),
+      rCity.status === 200 ? rCity.text() : Promise.resolve(''),
+      rS27.status === 200 ? rS27.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rSt.status === 200 &&
+      rCity.status === 200 &&
+      rS27.status === 200 &&
+      hSt.includes('smarter-schedule-embed-box') &&
+      hCity.includes('smarter-schedule-embed-box') &&
+      hS27.includes('smarter-schedule-embed-box');
+    record(
+      'phase27-schedule-embed-box-live',
+      ok,
+      `state=${hSt.includes('smarter-schedule-embed-box')} city=${hCity.includes('smarter-schedule-embed-box')} s27=${hS27.includes('smarter-schedule-embed-box')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

@@ -58,7 +58,7 @@ export async function getServerSideProps({ req, res }) {
     }
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
 
-    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel] = await Promise.all([
+    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -68,7 +68,18 @@ export async function getServerSideProps({ req, res }) {
             ? Promise.resolve().then(() => loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 6500 }))
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
+        adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
     ]);
+
+    const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
+    const kingsClubInvites = {
+        total: offerRows.length,
+        pending: offerRows.filter((r) => r.status === 'pending').length,
+        claimed: offerRows.filter((r) => r.status === 'claimed').length,
+        emails_sent: offerRows.filter((r) => Boolean(r.email_sent_at)).length,
+        email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
+        sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
+    };
 
     return {
         props: {
@@ -80,6 +91,7 @@ export async function getServerSideProps({ req, res }) {
             growth,
             attribution,
             seoFunnel,
+            kingsClubInvites,
             googleOneTapConfigured,
         },
     };
@@ -130,6 +142,7 @@ export default function SignupHealthDashboard(props) {
         error: props.error || null,
         generatedAt: props.generatedAt || null,
         growth: props.growth || null,
+        kingsClubInvites: props.kingsClubInvites || null,
         attribution: props.attribution || props.data?.attribution || null,
         seoFunnel: props.seoFunnel || props.data?.seoFunnel || null,
     });
@@ -172,6 +185,7 @@ export default function SignupHealthDashboard(props) {
                         growth: json.growth,
                         attribution: json.attribution || healthProbe?.attribution || null,
                         seoFunnel: json.seoFunnel || healthProbe?.seoFunnel || null,
+                        kingsClubInvites: json.kingsClubInvites || null,
                     });
                 }
             } catch (e) {
@@ -222,6 +236,34 @@ export default function SignupHealthDashboard(props) {
             </header>
 
             <GrowthScorecard report={state.growth} />
+
+            {state.kingsClubInvites ? (
+                <section
+                    aria-label="KINGS CLUB 25-Chip Invite Funnel"
+                    data-testid="kings-club-invite-funnel-card"
+                    className={consoleStyles.panel}
+                    style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+                >
+                    <h2 style={{ ...S.h2, marginBottom: 8, color: '#f2f7ff' }}>
+                        KINGS CLUB 25-Chip Independent Invite Funnel
+                    </h2>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+                        {[
+                            { label: 'Total Invited', value: state.kingsClubInvites.total },
+                            { label: 'Emails Sent', value: state.kingsClubInvites.emails_sent },
+                            { label: 'Pending Join', value: state.kingsClubInvites.pending },
+                            { label: 'Joined & Claimed', value: state.kingsClubInvites.claimed },
+                            { label: 'SMS Sent', value: state.kingsClubInvites.sms_sent },
+                            { label: 'Skipped / Errors', value: state.kingsClubInvites.email_errors },
+                        ].map((k) => (
+                            <div key={k.label} style={{ background: '#071321', border: '1px solid #1e3a5f', borderRadius: 0, padding: '10px 12px' }}>
+                                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{k.label}</div>
+                                <div style={{ fontSize: 22, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>{Number(k.value || 0)}</div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            ) : null}
 
             <AttributionScorecard
                 attribution={state.attribution}
