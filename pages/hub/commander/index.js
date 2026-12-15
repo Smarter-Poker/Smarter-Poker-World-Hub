@@ -3,6 +3,7 @@
  * UI: Dark industrial sci-fi gaming UI with metallic chrome frames
  */
 import { useState, useEffect, useRef } from 'react';
+import useSWR from 'swr';
 import LocationEnableModal from '../../../src/components/ui/LocationEnableModal';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -12,7 +13,8 @@ import VenueCard from '../../../src/components/commander/player/VenueCard';
 import WaitlistCard from '../../../src/components/commander/player/WaitlistCard';
 import CommanderPageShell, { commanderPageLayout } from '../../../src/components/commander/CommanderPageShell';
 import { supabase } from '../../../src/lib/supabase';
-import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
+import { mapMyLeagueRows, formatMyLeagueRank, safeText } from '../../../src/lib/commanderLeagueDisplay';
 // NOTE: PushNotificationProvider removed - _app.js OneSignalProvider covers all pages globally
 
 export default function CommanderHub() {
@@ -27,6 +29,32 @@ export default function CommanderHub() {
   const [locationLoading, setLocationLoading] = useState(false);
   const [liveGames, setLiveGames] = useState([]);
   const [hasClubPage, setHasClubPage] = useState(null); // null=loading, false=no page, string=page id
+  const [mounted, setMounted] = useState(false);
+  const [signedInUserId, setSignedInUserId] = useState(null);
+
+  useEffect(() => {
+    setMounted(true);
+    const authUser = getAuthUser();
+    if (authUser?.id) setSignedInUserId(authUser.id);
+  }, []);
+
+  const { data: myActiveLeagues = [] } = useSWR(mounted && signedInUserId ? 'https://commander.smarter.poker/api/commander/leagues/active' : null, async (url) => {
+    const token = await getFreshAccessToken();
+    if (!token) return [];
+    const headers = { Authorization: `Bearer ${token}` };
+    let res = await fetch(url, { headers }).catch(() => null);
+    if (!res?.ok) {
+      res = await fetch('/api/commander/leagues/my', { headers }).catch(() => null);
+    }
+    if (!res?.ok) return [];
+    try {
+      const json = await res.json();
+      const rawRows = json?.data?.leagues || json?.leagues || [];
+      return mapMyLeagueRows(rawRows).filter((l) => l.status === 'active').slice(0, 3);
+    } catch (_) {
+      return [];
+    }
+  }, { refreshInterval: 60000, revalidateOnFocus: false });
 
   async function fetchVenues() {
     try {
@@ -292,6 +320,63 @@ export default function CommanderHub() {
               </Link>
             ))}
           </section>
+
+          {/* My Active Leagues */}
+          {Array.isArray(myActiveLeagues) && myActiveLeagues.length > 0 && (
+            <section
+              data-testid="hub-home-my-active-leagues"
+              aria-label="My Active Leagues"
+              className="cmd-panel p-4 space-y-3 border-[#22D3EE]/35"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+                  <h2 className="text-base font-bold text-white">My Active Leagues</h2>
+                </div>
+                <Link
+                  href="/hub/commander/leagues"
+                  className="text-xs font-semibold text-[#86DAFF] hover:underline"
+                >
+                  All Leagues
+                </Link>
+              </div>
+              <div className="divide-y divide-[#445E77]/60">
+                {myActiveLeagues.slice(0, 3).map((league) => (
+                  <div key={league.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-white truncate">
+                        {safeText(league.name, 'Poker League')}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#0D192E] text-[#22D3EE] border border-[#22D3EE]/40">
+                          {formatMyLeagueRank(league.rank, league.total_players)}
+                        </span>
+                        {league.clinched ? (
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40">
+                            Clinched
+                          </span>
+                        ) : league.qualified ? (
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
+                            Qualified
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#1054AE]/25 text-[#86DAFF] border border-[#1981EC]/50">
+                            In Contention
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <Link
+                      href={`/hub/commander/leagues/${league.id}`}
+                      className="cmd-btn cmd-btn-secondary px-3 py-2 text-xs font-semibold shrink-0 whitespace-nowrap"
+                    >
+                      View My Season
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* My Waitlists */}
           {myWaitlists.length > 0 && (

@@ -11,7 +11,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../../src/components/seo/HubPageSummary';
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
-import { Trophy, Users, Calendar, CalendarPlus, ChevronRight, Search, DollarSign, Award, Layers, AlertCircle, RefreshCw, Crown } from 'lucide-react';
+import { Trophy, Users, Calendar, CalendarPlus, ChevronRight, ChevronDown, Search, DollarSign, Award, Layers, AlertCircle, RefreshCw, Crown } from 'lucide-react';
 import SkeletonLoader from '../../../../src/components/ui/SkeletonLoader';
 import { usePersistedState } from '../../../../src/hooks/usePersistedState';
 import { getFreshAccessToken } from '../../../../src/lib/authUtils';
@@ -29,6 +29,8 @@ import {
   buildLeaguesDirectorySchemas,
   buildLeagueCalendarUrl,
   formatDivisionLabel,
+  buildVenueCareerLeaderboardUrl,
+  normalizeCareerLeaders,
   LeagueLoadError,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
@@ -41,6 +43,104 @@ async function fetchLeagueRankings(url) {
   if (!res?.ok) throw new LeagueLoadError(res?.status || 0);
   const body = await res.json();
   return normalizeLeagueRankings(body?.success === false ? {} : (body?.data ?? body), RANKINGS_SHOWN);
+}
+
+// Public, no auth: All-Time Venue Career Leaders for a specific venue.
+async function fetchVenueCareerLeaders(url) {
+  const res = await fetch(url).catch(() => null);
+  if (!res?.ok) throw new LeagueLoadError(res?.status || 0);
+  const body = await res.json();
+  return normalizeCareerLeaders(body?.success === false ? {} : (body?.data ?? body));
+}
+
+function AllTimeVenueLeadersSection({ venues, selectedVenueId, onSelectVenue, mounted }) {
+  const [open, setOpen] = useState(false);
+  const activeVenueId = selectedVenueId || venues[0]?.id || '';
+  const { data: careerData, error: careerError, isLoading: careerLoading } = useSWR(mounted && open && activeVenueId ? buildVenueCareerLeaderboardUrl(activeVenueId, 15) : null, fetchVenueCareerLeaders);
+
+  if (!activeVenueId) return null;
+  const leaders = careerData?.leaders || [];
+  const seasonsCounted = careerData?.seasons_counted || 0;
+
+  return (
+    <section aria-label="All-Time Venue Leaders" data-testid="all-time-venue-leaders" className="cmd-panel p-4 space-y-3">
+      <button
+        type="button"
+        data-testid="all-time-venue-leaders-toggle"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 text-left"
+      >
+        <span className="flex items-center gap-2 font-semibold text-white">
+          <Crown className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+          <span>All-Time Venue Leaders</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 text-[#9FB3C8] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="pt-2 border-t border-[#445E77]/60 space-y-3">
+          {venues.length > 1 && (
+            <div>
+              <label htmlFor="venue-career-select" className="block text-xs text-[#9FB3C8] mb-1">
+                Select Venue
+              </label>
+              <select
+                id="venue-career-select"
+                value={activeVenueId}
+                onChange={(e) => onSelectVenue(e.target.value)}
+                className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white focus:outline-none focus:border-[#22D3EE]"
+              >
+                {venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {seasonsCounted > 0 && (
+            <p className="text-xs text-[#9FB3C8]">
+              Across {seasonsCounted.toLocaleString()} {seasonsCounted === 1 ? 'Season' : 'Seasons'}
+            </p>
+          )}
+
+          {careerLoading ? (
+            <p className="text-sm text-[#9FB3C8]">Loading Venue Leaders...</p>
+          ) : careerError ? (
+            <p className="text-sm text-[#9FB3C8]">Venue Leaders Could Not Load</p>
+          ) : leaders.length === 0 ? (
+            <p className="text-sm text-[#9FB3C8]">No Career Leaders Recorded Yet</p>
+          ) : (
+            <ol className="divide-y divide-[#445E77]/60">
+              {leaders.map((leader, idx) => (
+                <li key={`${leader.rank}-${leader.player_name}-${idx}`} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${leader.rank === 1
+                      ? 'bg-[#22D3EE] text-[#040D18]'
+                      : 'bg-[#0D192E] text-[#9FB3C8] border border-[#445E77]'
+                      }`}>
+                      {leader.rank}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white truncate">{leader.player_name}</p>
+                      <p className="text-xs text-[#9FB3C8] truncate">
+                        {leader.titles} {leader.titles === 1 ? 'Title' : 'Titles'} · {leader.career_wins} {leader.career_wins === 1 ? 'Win' : 'Wins'}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-sm font-bold text-[#22D3EE] shrink-0">
+                    {leader.lifetime_points.toLocaleString()} Pts
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </section>
+  );
 }
 
 function ErrorPanel({ message, onRetry }) {
@@ -102,7 +202,7 @@ function LeagueRankingsSection({ data, error, loading, onRetry }) {
                     {r.league_leads > 0 ? ` · Leads ${r.league_leads}` : ''}
                   </p>
                   {r.best_finish && (
-                    <p className="text-[11px] text-[#8FA6BE] truncate">
+                    <p className="text-xs text-[#8FA6BE] truncate">
                       Best: {formatOrdinal(r.best_finish.rank)}{r.best_finish.field ? ` Of ${r.best_finish.field}` : ''}
                       {r.best_finish.league ? ` In ${r.best_finish.league}` : ''}
                     </p>
@@ -286,6 +386,7 @@ export default function LeaguesPage() {
   const router = useRouter();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCareerVenueId, setSelectedCareerVenueId] = useState('');
   const [filter, setFilter] = usePersistedState('sp-filters-commander-leagues', 'all');
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -314,6 +415,22 @@ export default function LeaguesPage() {
   }, { refreshInterval: 60000, revalidateOnFocus: true });
   const leagues = swrData?.leagues || [];
   const myLeagues = swrData?.myLeagues || [];
+
+  const venueOptions = [];
+  const seenVenueIds = new Set();
+  const orderedForVenues = [
+    ...leagues.filter((l) => l.status === 'active'),
+    ...leagues.filter((l) => l.status !== 'active'),
+  ];
+  for (const l of orderedForVenues) {
+    const vid = safeText(l?.venue_id, '').trim();
+    if (!vid || seenVenueIds.has(vid)) continue;
+    seenVenueIds.add(vid);
+    venueOptions.push({
+      id: vid,
+      name: safeText(l?.name, 'Poker Venue'),
+    });
+  }
 
   const {
     data: rankingsData,
@@ -469,6 +586,13 @@ export default function LeaguesPage() {
               <p className="text-[#9FB3C8]">No Leagues Found</p>
             </div>
           )}
+
+          <AllTimeVenueLeadersSection
+            venues={venueOptions}
+            selectedVenueId={selectedCareerVenueId}
+            onSelectVenue={setSelectedCareerVenueId}
+            mounted={mounted}
+          />
 
           <LeagueRankingsSection
             data={rankingsData}

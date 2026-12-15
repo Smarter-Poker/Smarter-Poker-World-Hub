@@ -101,6 +101,10 @@ import {
   formatDivisionLabel,
   formatMilestoneBadges,
   formatDisputeStatus,
+  buildLeagueCsvDownloadUrl,
+  buildVenueCareerLeaderboardUrl,
+  normalizeCareerLeaders,
+  normalizeBubbleWatch,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
 const VALID_TABS = new Set(['mine', 'standings', 'events', 'awards', 'scoring']);
@@ -153,6 +157,162 @@ async function fetchMyLeagueJson(url) {
   }
 }
 
+async function fetchCareerLeaders(url) {
+  const res = await fetch(url).catch(() => null);
+  if (!res?.ok) throw new LeagueLoadError(res?.status || 0);
+  const body = await res.json();
+  return normalizeCareerLeaders(body?.success === false ? {} : (body?.data ?? body));
+}
+
+function BubbleWatchStrip({ bubbleWatch, t }) {
+  const topClimbers = bubbleWatch?.top_climbers || [];
+  const bubblePlayers = bubbleWatch?.bubble_players || [];
+  const newlyClinched = bubbleWatch?.newly_clinched || [];
+  if (topClimbers.length === 0 && bubblePlayers.length === 0) return null;
+
+  return (
+    <div
+      data-testid="bubble-watch-strip"
+      className="cmd-panel p-3.5 border-[#22D3EE]/35 space-y-2.5"
+      aria-label="Biggest Movers And Bubble Watch"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-[#22D3EE] shrink-0" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-white">{t('Biggest Movers & Bubble Watch')}</h3>
+        </div>
+        {newlyClinched.length > 0 && (
+          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[#4DC660]/20 text-[#4DC660] border border-[#4DC660]/40 shrink-0">
+            {newlyClinched.length} Newly Clinched
+          </span>
+        )}
+      </div>
+
+      {topClimbers.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-[#9FB3C8]">Top Climbers</p>
+          <div className="flex flex-wrap gap-1.5">
+            {topClimbers.slice(0, 3).map((c, idx) => (
+              <span
+                key={`${c.player_name}-${idx}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0D192E] text-white border border-[#445E77]"
+              >
+                <span className="truncate max-w-[140px]">{c.player_name}</span>
+                {c.rank_delta > 0 && (
+                  <span className="inline-flex items-center font-semibold text-[#4DC660]">
+                    <ArrowUp className="w-3 h-3" aria-hidden="true" />
+                    {c.rank_delta}
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {bubblePlayers.length > 0 && (
+        <div className="space-y-1.5 pt-1.5 border-t border-[#445E77]/50">
+          <p className="text-xs font-semibold text-[#9FB3C8]">Bubble Watch</p>
+          <div className="flex flex-wrap gap-1.5">
+            {bubblePlayers.slice(0, 4).map((p, idx) => (
+              <span
+                key={`${p.player_name}-${idx}`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#0D192E] text-[#CBD5E1] border border-[#22D3EE]/35"
+              >
+                {p.rank ? <span className="font-semibold text-[#22D3EE]">#{p.rank}</span> : null}
+                <span className="truncate max-w-[120px] text-white">{p.player_name}</span>
+                {p.points_from_cut !== null && p.points_from_cut !== undefined ? (
+                  <span className="text-[#86DAFF]">
+                    {p.points_from_cut === 0
+                      ? 'On Cut'
+                      : p.points_from_cut > 0
+                        ? `${p.points_from_cut.toLocaleString()} Pts Back`
+                        : `+${Math.abs(p.points_from_cut).toLocaleString()} Pts`}
+                  </span>
+                ) : (
+                  <span className="text-[#86DAFF]">{p.points.toLocaleString()} Pts</span>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AllTimeCareerLeadersSection({ venueId, mounted, t }) {
+  const [open, setOpen] = useState(false);
+  const { data: careerData, error: careerError, isLoading: careerLoading } = useSWR(mounted && open && venueId ? buildVenueCareerLeaderboardUrl(venueId, 20) : null, fetchCareerLeaders);
+
+  if (!venueId) return null;
+  const leaders = careerData?.leaders || [];
+  const seasonsCounted = careerData?.seasons_counted || 0;
+
+  return (
+    <div className="cmd-panel p-4 space-y-3" data-testid="all-time-career-leaders">
+      <button
+        type="button"
+        data-testid="all-time-career-leaders-toggle"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 text-left"
+      >
+        <span className="flex items-center gap-2 font-semibold text-white">
+          <Crown className="w-5 h-5 text-[#22D3EE]" aria-hidden="true" />
+          <span>{t('All-Time Career Leaders')}</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 text-[#9FB3C8] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="pt-2 border-t border-[#445E77]/60 space-y-2.5">
+          {seasonsCounted > 0 && (
+            <p className="text-xs text-[#9FB3C8]">
+              Across {seasonsCounted.toLocaleString()} {seasonsCounted === 1 ? 'Season' : 'Seasons'}
+            </p>
+          )}
+          {careerLoading ? (
+            <p className="text-sm text-[#9FB3C8]">Loading Career Leaders...</p>
+          ) : careerError ? (
+            <p className="text-sm text-[#9FB3C8]">Career Leaders Could Not Load</p>
+          ) : leaders.length === 0 ? (
+            <p className="text-sm text-[#9FB3C8]">No Career Leaders Recorded Yet</p>
+          ) : (
+            <div className="divide-y divide-[#445E77]/60">
+              {leaders.map((leader, idx) => (
+                <div key={`${leader.rank}-${leader.player_name}-${idx}`} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${leader.rank === 1
+                      ? 'bg-[#22D3EE] text-[#040D18]'
+                      : 'bg-[#0D192E] text-[#9FB3C8] border border-[#445E77]'
+                      }`}>
+                      {leader.rank}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white truncate">{leader.player_name}</p>
+                      <p className="text-xs text-[#9FB3C8] truncate">
+                        {leader.titles} {leader.titles === 1 ? 'Title' : 'Titles'} · {leader.career_wins} {leader.career_wins === 1 ? 'Win' : 'Wins'}
+                        {leader.career_final_tables > 0 ? ` · ${leader.career_final_tables} FTs` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold text-[#22D3EE]">{leader.lifetime_points.toLocaleString()} Pts</p>
+                    {leader.best_season_points > 0 && (
+                      <p className="text-xs text-[#8FA6BE]">Best {leader.best_season_points.toLocaleString()}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RankHistoryChart({ history }) {
   const chart = buildRankChart(history, { width: 320, height: 120, padding: 14 });
   if (!chart) return null;
@@ -191,7 +351,7 @@ function RankHistoryChart({ history }) {
 function ChanceTile({ label, value }) {
   return (
     <div className="cmd-panel p-3 text-center">
-      <p className="text-[11px] text-[#9FB3C8]">{label}</p>
+      <p className="text-xs text-[#9FB3C8]">{label}</p>
       <p className="text-xl font-bold text-[#22D3EE] mt-0.5">{formatChancePercent(value)}</p>
     </div>
   );
@@ -1015,7 +1175,7 @@ function RankDeltaBadge({ delta }) {
 function QualificationBadge({ qualified, clinched }) {
   if (clinched) {
     return (
-      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40">
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40">
         <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
         Clinched
       </span>
@@ -1023,7 +1183,7 @@ function QualificationBadge({ qualified, clinched }) {
   }
   if (qualified) {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
         Qualified
       </span>
     );
@@ -1090,7 +1250,7 @@ function StandingRow({ entry, rank, isCurrentUser, cfg, lang = 'en' }) {
             ))}
           </div>
           {teamName && (
-            <p className="text-[11px] text-[#86DAFF] truncate mt-0.5">
+            <p className="text-xs text-[#86DAFF] truncate mt-0.5">
               Team: {teamName}
             </p>
           )}
@@ -1123,7 +1283,7 @@ function CutLineDivider({ cutLinePoints }) {
       aria-label="Championship Cut Line"
     >
       <span className="h-px flex-1 bg-[#22D3EE]/40" />
-      <span className="text-[11px] font-semibold tracking-wide text-[#22D3EE] whitespace-nowrap">
+      <span className="text-xs font-semibold tracking-wide text-[#22D3EE] whitespace-nowrap">
         Championship Cut Line
         {Number.isFinite(Number(cutLinePoints)) && Number(cutLinePoints) > 0
           ? ` - ${Number(cutLinePoints).toLocaleString()} Pts`
@@ -1153,7 +1313,7 @@ function EventCard({ event }) {
               {event.name}
             </p>
             {isMajor && (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#22D3EE]/15 text-[#86DAFF] border border-[#22D3EE]/40">
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-semibold bg-[#22D3EE]/15 text-[#86DAFF] border border-[#22D3EE]/40">
                 <Zap className="w-3 h-3" aria-hidden="true" />
                 {event.multiplier}x Points
               </span>
@@ -1369,6 +1529,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
       summary: summaryObj,
       pagination: sd.pagination || null,
       liveProjected: sd.live_projected || null,
+      bubbleWatch: normalizeBubbleWatch(sd.bubble_watch),
       secondaryAwards: sd.secondary_awards || null,
       teamStandings: Array.isArray(sd.team_standings) ? sd.team_standings : [],
       hallOfFame: normalizeHallOfFame(sd.hall_of_fame),
@@ -1404,6 +1565,9 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const accruedPrizePool = swrData?.accruedPrizePool || 0;
   const pagination = swrData?.pagination || null;
   const liveProjected = swrData?.liveProjected || null;
+  const bubbleWatch = swrData?.bubbleWatch || normalizeBubbleWatch(null);
+  const venueId = safeText(league?.venue_id || summary?.venue_id, '').trim();
+  const csvDownloadUrl = buildLeagueCsvDownloadUrl(id);
 
   // Privacy-safe sponsor impression beacon (fires once per mounted league view)
   useEffect(() => {
@@ -1927,6 +2091,22 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                 </div>
               )}
 
+              <BubbleWatchStrip bubbleWatch={bubbleWatch} t={t} />
+
+              {csvDownloadUrl && (
+                <div className="flex justify-end">
+                  <a
+                    href={csvDownloadUrl}
+                    download
+                    data-testid="download-standings-csv-btn"
+                    className="cmd-btn h-11 px-3.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 text-white"
+                  >
+                    <Download className="w-4 h-4 text-[#86DAFF]" aria-hidden="true" />
+                    <span>{t('Download Standings CSV')}</span>
+                  </a>
+                </div>
+              )}
+
               {showStandingsSearchOrPaging && (
                 <form
                   onSubmit={(e) => {
@@ -2056,6 +2236,8 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
                   </button>
                 </div>
               )}
+
+              <AllTimeCareerLeadersSection venueId={venueId} mounted={mounted} t={t} />
             </section>
           )}
 

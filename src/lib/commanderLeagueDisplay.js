@@ -1625,6 +1625,10 @@ export const LEAGUE_UI_ES = Object.freeze({
   'Live As-It-Stands': 'En Vivo Proyectado',
   'Previous': 'Anterior',
   'Next': 'Siguiente',
+  'Download Standings CSV': 'Descargar Clasificacion CSV',
+  'Biggest Movers & Bubble Watch': 'Mayores Ascensos Y Zona De Corte',
+  'All-Time Career Leaders': 'Lideres Historicos De Carrera',
+  'All-Time Venue Leaders': 'Lideres Historicos Del Club',
 });
 
 /**
@@ -1900,4 +1904,154 @@ export function formatDisputeStatus(status, lang = 'en') {
     return isEs ? 'Desestimado' : 'Dismissed';
   }
   return isEs ? 'Abierto' : 'Open';
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7 Career Leaderboard, Public CSV Export & Bubble Watch Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Build the Commander public standings CSV download URL for a league.
+ */
+export function buildLeagueCsvDownloadUrl(leagueId) {
+  const id = safeText(leagueId, '').trim();
+  if (!id) return '';
+  return `https://commander.smarter.poker/api/commander/public/league-standings?league_id=${encodeURIComponent(id)}&format=csv`;
+}
+
+/**
+ * Build the Commander public venue all-time career leaderboard URL.
+ */
+export function buildVenueCareerLeaderboardUrl(venueId, limit = 25) {
+  const id = safeText(venueId, '').trim();
+  if (!id) return '';
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(toSafeNumber(limit, 25)) || 25));
+  return `https://commander.smarter.poker/api/commander/public/league-career?venue_id=${encodeURIComponent(id)}&limit=${encodeURIComponent(safeLimit)}`;
+}
+
+/**
+ * Safely normalize the venue all-time career leaderboard payload.
+ */
+export function normalizeCareerLeaders(payload) {
+  const unwrapped = payload && typeof payload === 'object' && !Array.isArray(payload)
+    ? (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data) && !Array.isArray(payload.leaders)
+      ? payload.data
+      : payload)
+    : null;
+
+  const seasonsCounted = Math.max(0, Math.trunc(toSafeNumber(unwrapped?.seasons_counted, 0)));
+  const rawLeaders = Array.isArray(payload)
+    ? payload
+    : (Array.isArray(unwrapped?.leaders) ? unwrapped.leaders : []);
+
+  const leaders = [];
+  for (let i = 0; i < rawLeaders.length; i++) {
+    const row = rawLeaders[i];
+    if (!row || typeof row !== 'object') continue;
+    const playerName = safeText(row.player_name ?? row.name, '').trim();
+    if (!playerName) continue;
+    leaders.push({
+      rank: toPositiveIntOrNull(row.rank) ?? (leaders.length + 1),
+      player_name: playerName,
+      titles: Math.max(0, Math.trunc(toSafeNumber(row.titles, 0))),
+      lifetime_points: Math.max(0, Math.round(toSafeNumber(row.lifetime_points ?? row.points, 0))),
+      career_wins: Math.max(0, Math.trunc(toSafeNumber(row.career_wins ?? row.wins, 0))),
+      career_final_tables: Math.max(0, Math.trunc(toSafeNumber(row.career_final_tables ?? row.final_tables, 0))),
+      best_season_points: Math.max(0, Math.round(toSafeNumber(row.best_season_points, 0))),
+    });
+  }
+
+  return {
+    seasons_counted: seasonsCounted,
+    leaders,
+  };
+}
+
+/**
+ * Safely normalize the public-standings bubble_watch payload.
+ */
+export function normalizeBubbleWatch(payload) {
+  const empty = {
+    leader: null,
+    top_climbers: [],
+    newly_clinched: [],
+    bubble_players: [],
+  };
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return empty;
+
+  const src = payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+    && !payload.leader && !payload.top_climbers && !payload.newly_clinched && !payload.bubble_players
+    ? payload.data
+    : payload;
+
+  let leader = null;
+  if (src.leader && typeof src.leader === 'object') {
+    const leaderName = safeText(src.leader.player_name ?? src.leader.name, '').trim();
+    if (leaderName) {
+      leader = {
+        player_name: leaderName,
+        rank: toPositiveIntOrNull(src.leader.rank) ?? 1,
+        points: Math.max(0, Math.round(toSafeNumber(src.leader.points, 0))),
+        events_played: Math.max(0, Math.trunc(toSafeNumber(src.leader.events_played, 0))),
+        wins: Math.max(0, Math.trunc(toSafeNumber(src.leader.wins, 0))),
+      };
+    }
+  }
+
+  const topClimbers = (Array.isArray(src.top_climbers) ? src.top_climbers : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const playerName = safeText(item.player_name ?? item.name, '').trim();
+      if (!playerName) return null;
+      return {
+        player_name: playerName,
+        rank: toPositiveIntOrNull(item.rank),
+        rank_delta: Math.trunc(toSafeNumber(item.rank_delta ?? item.delta, 0)),
+        points: Math.max(0, Math.round(toSafeNumber(item.points, 0))),
+      };
+    })
+    .filter(Boolean);
+
+  const newlyClinched = (Array.isArray(src.newly_clinched) ? src.newly_clinched : [])
+    .map((item) => {
+      if (typeof item === 'string') {
+        const name = item.trim();
+        return name ? { player_name: name, rank: null, points: 0 } : null;
+      }
+      if (!item || typeof item !== 'object') return null;
+      const playerName = safeText(item.player_name ?? item.name, '').trim();
+      if (!playerName) return null;
+      return {
+        player_name: playerName,
+        rank: toPositiveIntOrNull(item.rank),
+        points: Math.max(0, Math.round(toSafeNumber(item.points, 0))),
+      };
+    })
+    .filter(Boolean);
+
+  const bubblePlayers = (Array.isArray(src.bubble_players) ? src.bubble_players : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const playerName = safeText(item.player_name ?? item.name, '').trim();
+      if (!playerName) return null;
+      const rawGap = item.points_from_cut ?? item.gap ?? item.points_to_cut;
+      return {
+        player_name: playerName,
+        rank: toPositiveIntOrNull(item.rank),
+        points: Math.max(0, Math.round(toSafeNumber(item.points, 0))),
+        points_from_cut: rawGap === null || rawGap === undefined || rawGap === ''
+          ? null
+          : Math.round(toSafeNumber(rawGap, 0)),
+        qualified: Boolean(item.qualified),
+        clinched: Boolean(item.clinched),
+      };
+    })
+    .filter(Boolean);
+
+  return {
+    leader,
+    top_climbers: topClimbers,
+    newly_clinched: newlyClinched,
+    bubble_players: bubblePlayers,
+  };
 }
