@@ -18,6 +18,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { resolveConceptToolBridge } from '../../src/lib/seo/conceptToolBridge.mjs';
@@ -200,6 +201,12 @@ function PokerRuleDetailPage({ rule, peerRules = [], glossaryTerms = [] }) {
             </div>
 
             <h1 style={styles.h1}>{rule.h1}</h1>
+
+            <SmarterScheduleAlertBar
+              variant="learn"
+              label={rule.h1}
+              redirectPath={`/rules/${rule.slug}`}
+            />
 
             <div id="quick-answer-summary" style={styles.summaryBox}>
               <div style={styles.summaryLabel}>10-SECOND FLOOR QUICK-RULING CARD (CITING {rule.tdaRef})</div>

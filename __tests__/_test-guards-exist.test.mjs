@@ -1683,6 +1683,8 @@ import './world-hub-phase28-gsc-canonical-bing-cro.law.test.mjs';
 import './world-hub-phase29-calculator-cro-embed-flywheel.law.test.mjs';
 // Phase 30: Above-the-fold CRO alert bars on all /compare/[slug] pages, /compare/decision-matrix, /freerolls, and /tools/rake-calculator.
 import './world-hub-phase30-compare-freerolls-rake-cro.law.test.mjs';
+// Phase 31: Above-the-fold CRO alert bars on all /rules/[slug], /glossary/[term], /learn/[topic], and flagship best-free comparison hubs.
+import './world-hub-phase31-rules-glossary-learn-bestfree-cro.law.test.mjs';
 // Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
 import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';

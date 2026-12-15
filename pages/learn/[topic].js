@@ -30,6 +30,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 import { firstThatFits, fitMetaDescription } from '../../src/lib/seo/titleFit.js';
 import {
@@ -264,6 +265,12 @@ export default function LessonPage({ lesson, related, glossary, cta }) {
           <h1 style={styles.h1}>{lesson.title}</h1>
 
           <p style={styles.lead}>{lesson.summary}</p>
+
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label={lesson.title}
+            redirectPath={`/learn/${lesson.slug}`}
+          />
 
           <p style={styles.meta}>
             <Link href={learnCategoryPath(lesson.category)} style={styles.inlineLink}>
