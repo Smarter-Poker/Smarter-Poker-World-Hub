@@ -13,6 +13,7 @@ import { serviceRoleKeyOrNull } from '../../../../src/lib/server/serviceRoleKey'
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
+import { handleCommanderLinkClick } from '../../../../src/lib/commander/openClubCommander';
 import { stateCodeToName, stateCodeToSlug, US_STATES_BY_CODE,
   isGroupPubliclyVisible,
 } from '../../../../src/lib/home-games/locationUtils';
@@ -252,6 +253,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
               </Link>
               <Link
                 href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
+                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
                 className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
               >
                 Host Your Own →
@@ -303,7 +305,11 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
               ) : (
                 <p className="text-[#94A3B8]">
                   No Public Home Games Have Been Listed Yet.{' '}
-                  <Link href="https://commander.smarter.poker/commander/register?tier=home_game" className="text-[#C4B5FD] underline hover:text-white">
+                  <Link
+                    href="https://commander.smarter.poker/commander/register?tier=home_game"
+                    onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game')}
+                    className="text-[#C4B5FD] underline hover:text-white"
+                  >
                     Be The First To Host One
                   </Link>
                   .
@@ -323,7 +329,11 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
             </p>
             <p className="text-[#94A3B8]">
               If You Run A Home Game And Want To Attract New Players, Listing Is{' '}
-              <Link href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate" className="text-[#C4B5FD] underline hover:text-white">100% Free</Link>.
+              <Link
+                href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
+                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
+                className="text-[#C4B5FD] underline hover:text-white"
+              >100% Free</Link>.
               Public Pages Are Discoverable On Google, Indexed On Smarter.Poker, And Shareable Via QR Code.
             </p>
           </section>

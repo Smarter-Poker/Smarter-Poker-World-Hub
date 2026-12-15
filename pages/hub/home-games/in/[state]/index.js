@@ -12,6 +12,7 @@
 //   - Breadcrumbs + neighbor-state suggestions for internal linking
 
 import { serviceRoleKeyOrNull } from '../../../../../src/lib/server/serviceRoleKey';
+import { handleCommanderLinkClick } from '../../../../../src/lib/commander/openClubCommander';
 import Head from 'next/head';
 import Link from 'next/link';
 import { createClient } from '@supabase/supabase-js';
@@ -619,6 +620,7 @@ export default function HomeGamesByState({
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
                 href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
+                onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
                 className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-medium text-sm transition-colors"
               >
                 Host In {stateName} →

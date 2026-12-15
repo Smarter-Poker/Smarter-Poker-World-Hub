@@ -62,6 +62,24 @@ export function resolveCommanderHref(path = '/commander/login', win = typeof win
   return `${COMMANDER_ORIGIN}${normalized}`;
 }
 
+/**
+ * Client-side onClick interceptor for SSR-rendered SEO links pointing to
+ * https://commander.smarter.poker/commander/... — preserves identical SSR/SEO
+ * HTML while keeping installed Home Screen PWAs same-origin and chromeless.
+ */
+export function handleCommanderLinkClick(event, path = '/commander/login', win = typeof window !== 'undefined' ? window : null) {
+  if (!isInstalledStandalonePwa(win)) return false;
+  if (event && typeof event.preventDefault === 'function') {
+    event.preventDefault();
+  }
+  const raw = String(path || '/commander/login').trim();
+  const normalized = raw.startsWith('/') ? raw : `/${raw}`;
+  if (win?.location) {
+    win.location.href = normalized;
+  }
+  return true;
+}
+
 export async function openClubCommander() {
   // Inside an installed Home Screen PWA (iPadOS/iOS/Android), jumping to a
   // second origin (commander.smarter.poker) exits the PWA scope and forces
