@@ -135,6 +135,7 @@ import './phases-27-34-aeo.test.mjs';
 import './pages-routes-are-claimed-once.test.mjs';
 import './phases-35-50-aeo.test.mjs';
 import './pnm-commander-bridge-hardening.law.test.mjs';
+import './pnm-commander-ecosystem-phase29.law.test.mjs';
 /**
  * META-GUARD: __tests__/_test-guards-exist.test.mjs
  * ─────────────────────────────────────────────────────────────────────────

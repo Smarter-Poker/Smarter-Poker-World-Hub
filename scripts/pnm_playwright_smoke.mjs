@@ -29,6 +29,7 @@ const ROUTES = [
   { path: '/hub/tours/WSOP', selectors: ['[data-testid="festival-budget-estimator"]', 'main#main-content'] },
   { path: '/hub/poker-near-me/in/nv/las-vegas', selectors: ['main#main-content', 'a[href*="/hub/daily-tournaments"]', 'a[href*="/hub/poker-near-me/compare"]'] },
   { path: '/hub/events-calendar', selectors: ['[data-testid="calendar-weekend-filter-btn"]', 'main#main-content'] },
+  { path: '/hub/poker-near-me/claim-venue', selectors: ['main#main-content', 'input#pnm-claim-search'] },
 ];
 
 async function main() {

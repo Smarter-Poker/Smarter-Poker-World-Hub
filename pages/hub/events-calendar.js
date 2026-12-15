@@ -343,6 +343,15 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
             <span className="ev-source" data-source={event.source || 'daily'}>
               {sourceLabel}
             </span>
+            {event.is_commander_tournament && (
+              <span
+                className="ev-source"
+                data-testid="ec-commander-verified-badge"
+                style={{ borderColor: 'rgba(56, 189, 248, 0.55)', background: 'rgba(14, 165, 233, 0.18)', color: '#e0f2fe' }}
+              >
+                Official Commander{Number(event.current_entries) > 0 ? ` • ${Number(event.current_entries)} Entries` : ''}
+              </span>
+            )}
 
             <h3 className="ev-name">
               {href ? (

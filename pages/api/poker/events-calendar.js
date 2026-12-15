@@ -790,6 +790,7 @@ async function handler(req, res) {
               commander_tournament_id: ct.commander_tournament_id,
               is_commander_tournament: true,
               commander_enabled: true,
+              current_entries: ct.current_entries || null,
               event_date: ct.event_date,
               is_recurring: false,
               recurrence_label: null,

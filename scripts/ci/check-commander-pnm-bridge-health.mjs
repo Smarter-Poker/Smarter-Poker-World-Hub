@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+/**
+ * Read-Only Club Commander <-> Poker Near Me Bridge Health Audit
+ * --------------------------------------------------------------
+ * Checks for cross-surface sync drift:
+ *   1. Commander-enabled venues that are accidentally suppressed or inactive.
+ *   2. Duplicate active venues in the same city + normalized name where one is
+ *      Commander-enabled and another holds the older listing.
+ *   3. Public Commander home groups whose linked social_pages row is private.
+ *
+ * Usage:
+ *   node scripts/ci/check-commander-pnm-bridge-health.mjs [--json]
+ * Exits 0 if healthy or if Supabase service credentials are not present in CI.
+ */
+import { createClient } from '@supabase/supabase-js';
+
+const asJson = process.argv.includes('--json');
+
+export function normalizeVenueKey(name, city, state) {
+  const cleanName = String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\b(the|poker|room|card|club|casino|resort|hotel)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const cleanCity = String(city || '').toLowerCase().trim();
+  const cleanState = String(state || '').toUpperCase().trim();
+  return `${cleanState}|${cleanCity}|${cleanName}`;
+}
+
+export function analyzeBridgeHealth({ venues = [], homeGroups = [], socialPages = [] }) {
+  const hiddenCommanderVenues = venues
+    .filter((v) => v.commander_enabled === true && (v.is_active === false || v.is_suppressed === true))
+    .map((v) => ({ id: v.id, name: v.name, city: v.city, state: v.state, is_active: v.is_active, is_suppressed: v.is_suppressed }));
+
+  const byKey = new Map();
+  for (const v of venues) {
+    if (v.is_active === false || v.is_suppressed === true || v.canonical_venue_id != null) continue;
+    const key = normalizeVenueKey(v.name, v.city, v.state);
+    if (!key || key.endsWith('|')) continue;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(v);
+  }
+  const duplicateCommanderPairs = [];
+  for (const [key, list] of byKey.entries()) {
+    if (list.length > 1 && list.some((v) => v.commander_enabled === true)) {
+      duplicateCommanderPairs.push({
+        key,
+        venues: list.map((v) => ({ id: v.id, name: v.name, commander_enabled: Boolean(v.commander_enabled), is_claimed: Boolean(v.is_claimed) })),
+      });
+    }
+  }
+
+  const socialByGroupId = new Map();
+  for (const sp of socialPages) {
+    if (sp && sp.linked_entity_type === 'home_group') {
+      socialByGroupId.set(String(sp.linked_entity_id), sp);
+    }
+  }
+  const visibilityMismatchHomeGroups = homeGroups
+    .filter((g) => g.is_active === true && g.is_private === false)
+    .filter((g) => socialByGroupId.get(String(g.id))?.is_public === false)
+    .map((g) => ({ id: g.id, name: g.name, city: g.city, state: g.state }));
+
+  return {
+    ok: hiddenCommanderVenues.length === 0 && duplicateCommanderPairs.length === 0 && visibilityMismatchHomeGroups.length === 0,
+    hiddenCommanderVenues,
+    duplicateCommanderPairs,
+    visibilityMismatchHomeGroups,
+  };
+}
+
+async function main() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    const out = { skipped: true, reason: 'Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY' };
+    console.log(asJson ? JSON.stringify(out, null, 2) : `[bridge-health] skipped: ${out.reason}`);
+    return;
+  }
+  const sb = createClient(url, key);
+  const [vRes, hgRes, spRes] = await Promise.all([
+    sb.from('poker_venues').select('id, name, city, state, commander_enabled, is_claimed, is_active, is_suppressed, canonical_venue_id').limit(5000),
+    sb.from('commander_home_groups').select('id, name, city, state, is_active, is_private').eq('is_active', true).eq('is_private', false).limit(1000),
+    sb.from('social_pages').select('linked_entity_id, linked_entity_type, is_public').eq('linked_entity_type', 'home_group').limit(1000),
+  ]);
+  const report = analyzeBridgeHealth({
+    venues: vRes.data || [],
+    homeGroups: hgRes.data || [],
+    socialPages: spRes.data || [],
+  });
+  console.log(JSON.stringify(report, null, 2));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error('[bridge-health] fatal:', err?.message || err);
+    process.exit(1);
+  });
+}
