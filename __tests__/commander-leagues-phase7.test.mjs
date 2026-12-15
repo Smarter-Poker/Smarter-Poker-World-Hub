@@ -40,30 +40,30 @@ function assertNoProhibitedPaletteHues(sourceText, label) {
 test('buildLeagueCsvDownloadUrl and buildVenueCareerLeaderboardUrl build encoded Commander URLs safely', () => {
   assert.equal(
     buildLeagueCsvDownloadUrl('11111111-2222-4333-8444-555555555555'),
-    'https://commander.smarter.poker/api/commander/public/league-standings?league_id=11111111-2222-4333-8444-555555555555&format=csv'
+    '/api/commander/public/league-standings?league_id=11111111-2222-4333-8444-555555555555&format=csv'
   );
   assert.equal(
     buildLeagueCsvDownloadUrl('league with spaces & /chars'),
-    'https://commander.smarter.poker/api/commander/public/league-standings?league_id=league%20with%20spaces%20%26%20%2Fchars&format=csv'
+    '/api/commander/public/league-standings?league_id=league%20with%20spaces%20%26%20%2Fchars&format=csv'
   );
   assert.equal(buildLeagueCsvDownloadUrl(''), '');
   assert.equal(buildLeagueCsvDownloadUrl(null), '');
 
   assert.equal(
     buildVenueCareerLeaderboardUrl('venue-42'),
-    'https://commander.smarter.poker/api/commander/public/league-career?venue_id=venue-42&limit=25'
+    '/api/commander/public/league-career?venue_id=venue-42&limit=25'
   );
   assert.equal(
     buildVenueCareerLeaderboardUrl('venue-42', 20),
-    'https://commander.smarter.poker/api/commander/public/league-career?venue_id=venue-42&limit=20'
+    '/api/commander/public/league-career?venue_id=venue-42&limit=20'
   );
   assert.equal(
     buildVenueCareerLeaderboardUrl('venue-42', 15),
-    'https://commander.smarter.poker/api/commander/public/league-career?venue_id=venue-42&limit=15'
+    '/api/commander/public/league-career?venue_id=venue-42&limit=15'
   );
   assert.equal(
     buildVenueCareerLeaderboardUrl('venue-42', 999),
-    'https://commander.smarter.poker/api/commander/public/league-career?venue_id=venue-42&limit=100'
+    '/api/commander/public/league-career?venue_id=venue-42&limit=100'
   );
   assert.equal(buildVenueCareerLeaderboardUrl('  '), '');
   assert.equal(buildVenueCareerLeaderboardUrl(undefined), '');
@@ -210,7 +210,7 @@ test('pages/hub/commander/leagues/index.js wires All-Time Venue Leaders with hyd
 test('pages/hub/commander/index.js wires hydration-gated My Active Leagues summary card', () => {
   const homeSrc = read('pages/hub/commander/index.js');
 
-  assert.match(homeSrc, /useSWR\(mounted && signedInUserId \? 'https:\/\/commander\.smarter\.poker\/api\/commander\/leagues\/active' : null/);
+  assert.match(homeSrc, /useSWR\(mounted && signedInUserId \? '\/api\/commander\/leagues\/my' : null/);
   assert.match(homeSrc, /data-testid="hub-home-my-active-leagues"/);
   assert.match(homeSrc, /My Active Leagues/);
   assert.match(homeSrc, /View My Season/);

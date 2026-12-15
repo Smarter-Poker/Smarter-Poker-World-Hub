@@ -38,14 +38,10 @@ export default function CommanderHub() {
     if (authUser?.id) setSignedInUserId(authUser.id);
   }, []);
 
-  const { data: myActiveLeagues = [] } = useSWR(mounted && signedInUserId ? 'https://commander.smarter.poker/api/commander/leagues/active' : null, async (url) => {
+  const { data: myActiveLeagues = [] } = useSWR(mounted && signedInUserId ? '/api/commander/leagues/my' : null, async (url) => {
     const token = await getFreshAccessToken();
     if (!token) return [];
-    const headers = { Authorization: `Bearer ${token}` };
-    let res = await fetch(url, { headers }).catch(() => null);
-    if (!res?.ok) {
-      res = await fetch('/api/commander/leagues/my', { headers }).catch(() => null);
-    }
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
     if (!res?.ok) return [];
     try {
       const json = await res.json();

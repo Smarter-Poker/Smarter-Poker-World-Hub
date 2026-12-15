@@ -105,10 +105,11 @@ import {
   buildVenueCareerLeaderboardUrl,
   normalizeCareerLeaders,
   normalizeBubbleWatch,
+  shortenPublicName,
+  resolveLeagueVenueId,
 } from '../../../../src/lib/commanderLeagueDisplay';
 
 const VALID_TABS = new Set(['mine', 'standings', 'events', 'awards', 'scoring']);
-const COMMANDER_API_ORIGIN = 'https://commander.smarter.poker';
 const STANDINGS_PAGE_SIZE = 25;
 
 function fireSponsorBeacon(leagueId, eventType) {
@@ -118,7 +119,7 @@ function fireSponsorBeacon(leagueId, eventType) {
     event_type: eventType,
     surface: 'hub',
   });
-  const endpoint = `${COMMANDER_API_ORIGIN}/api/commander/public/league-sponsor-track`;
+  const endpoint = '/api/commander/public/league-sponsor-track';
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       const blob = new Blob([payload], { type: 'application/json' });
@@ -243,7 +244,7 @@ function BubbleWatchStrip({ bubbleWatch, t }) {
 
 function AllTimeCareerLeadersSection({ venueId, mounted, t }) {
   const [open, setOpen] = useState(false);
-  const { data: careerData, error: careerError, isLoading: careerLoading } = useSWR(mounted && open && venueId ? buildVenueCareerLeaderboardUrl(venueId, 20) : null, fetchCareerLeaders);
+  const { data: careerData, error: careerError, isLoading: careerLoading, mutate: retryCareerLeaders } = useSWR(mounted && open && venueId ? buildVenueCareerLeaderboardUrl(venueId, 20) : null, fetchCareerLeaders);
 
   if (!venueId) return null;
   const leaders = careerData?.leaders || [];
@@ -275,7 +276,18 @@ function AllTimeCareerLeadersSection({ venueId, mounted, t }) {
           {careerLoading ? (
             <p className="text-sm text-[#9FB3C8]">Loading Career Leaders...</p>
           ) : careerError ? (
-            <p className="text-sm text-[#9FB3C8]">Career Leaders Could Not Load</p>
+            <div className="flex items-center justify-between gap-3" role="alert">
+              <p className="text-sm text-[#9FB3C8]">Career Leaders Could Not Load</p>
+              <button
+                type="button"
+                data-testid="all-time-career-leaders-retry"
+                onClick={() => retryCareerLeaders()}
+                className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                {t('Retry')}
+              </button>
+            </div>
           ) : leaders.length === 0 ? (
             <p className="text-sm text-[#9FB3C8]">No Career Leaders Recorded Yet</p>
           ) : (
@@ -326,9 +338,9 @@ function RankHistoryChart({ history }) {
     >
       <line x1="14" y1="14" x2={chart.width - 14} y2="14" stroke="#445E77" strokeOpacity="0.5" strokeDasharray="3 3" />
       <line x1="14" y1={chart.height - 14} x2={chart.width - 14} y2={chart.height - 14} stroke="#445E77" strokeOpacity="0.5" strokeDasharray="3 3" />
-      <text x={chart.width - 14} y="10" textAnchor="end" fontSize="9" fill="#8FA6BE">#{chart.bestRank}</text>
+      <text x={chart.width - 14} y="12" textAnchor="end" fontSize="12" fill="#8FA6BE">#{chart.bestRank}</text>
       {chart.worstRank !== chart.bestRank && (
-        <text x={chart.width - 14} y={chart.height - 2} textAnchor="end" fontSize="9" fill="#8FA6BE">#{chart.worstRank}</text>
+        <text x={chart.width - 14} y={chart.height - 2} textAnchor="end" fontSize="12" fill="#8FA6BE">#{chart.worstRank}</text>
       )}
       {chart.points.length > 1 && (
         <polyline points={chart.polyline} fill="none" stroke="#22D3EE" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
@@ -517,6 +529,8 @@ function NotificationPrefsPanel({ leagueId, mounted, t }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -531,37 +545,40 @@ function NotificationPrefsPanel({ leagueId, mounted, t }) {
     let active = true;
     (async () => {
       setLoading(true);
+      setLoadError('');
       setError('');
       try {
         const token = await getFreshAccessToken();
         if (!token) {
-          if (active) setError('Sign In To Manage Notification Preferences');
+          if (active) setLoadError('Sign In To Manage Notification Preferences');
           return;
         }
         const res = await fetch(
-          `${COMMANDER_API_ORIGIN}/api/commander/leagues/notification-prefs?league_id=${encodeURIComponent(leagueId)}`,
+          `/api/commander/leagues/notification-prefs?league_id=${encodeURIComponent(leagueId)}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
-        if (res.ok) {
-          const json = await res.json();
-          const prefs = json?.data?.prefs || json?.data || {};
-          if (active) {
-            if (typeof prefs.reminders === 'boolean') setReminders(prefs.reminders);
-            if (typeof prefs.cut_line_alerts === 'boolean') setCutLineAlerts(prefs.cut_line_alerts);
-            if (typeof prefs.dispute_updates === 'boolean') setDisputeUpdates(prefs.dispute_updates);
-            if (typeof prefs.quiet_hours_start === 'string' && prefs.quiet_hours_start) setQuietStart(prefs.quiet_hours_start);
-            if (typeof prefs.quiet_hours_end === 'string' && prefs.quiet_hours_end) setQuietEnd(prefs.quiet_hours_end);
-          }
+        if (!res.ok) {
+          if (active) setLoadError('Could Not Load Notification Preferences');
+          return;
         }
-        if (active) setLoaded(true);
+        const json = await res.json();
+        const prefs = json?.data?.prefs || json?.data || {};
+        if (active) {
+          setReminders(Boolean(prefs.reminders_enabled ?? prefs.reminders ?? true));
+          setCutLineAlerts(Boolean(prefs.cutline_alerts_enabled ?? prefs.cut_line_alerts ?? true));
+          setDisputeUpdates(Boolean(prefs.dispute_updates_enabled ?? prefs.dispute_updates ?? true));
+          if (typeof prefs.quiet_hours_start === 'string' && prefs.quiet_hours_start) setQuietStart(prefs.quiet_hours_start);
+          if (typeof prefs.quiet_hours_end === 'string' && prefs.quiet_hours_end) setQuietEnd(prefs.quiet_hours_end);
+          setLoaded(true);
+        }
       } catch (_) {
-        if (active) setError('Could Not Load Notification Preferences');
+        if (active) setLoadError('Could Not Load Notification Preferences');
       } finally {
         if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
-  }, [mounted, open, loaded, leagueId]);
+  }, [mounted, open, loaded, leagueId, retryCount]);
 
   async function handleSave(e) {
     e.preventDefault();
@@ -574,14 +591,14 @@ function NotificationPrefsPanel({ leagueId, mounted, t }) {
         setError('Sign In To Save Notification Preferences');
         return;
       }
-      const res = await fetch(`${COMMANDER_API_ORIGIN}/api/commander/leagues/notification-prefs`, {
+      const res = await fetch('/api/commander/leagues/notification-prefs', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           league_id: leagueId,
-          reminders,
-          cut_line_alerts: cutLineAlerts,
-          dispute_updates: disputeUpdates,
+          reminders_enabled: reminders,
+          cutline_alerts_enabled: cutLineAlerts,
+          dispute_updates_enabled: disputeUpdates,
           quiet_hours_start: quietStart,
           quiet_hours_end: quietEnd,
         }),
@@ -618,6 +635,19 @@ function NotificationPrefsPanel({ leagueId, mounted, t }) {
         <form onSubmit={handleSave} className="space-y-3 pt-2 border-t border-[#445E77]/60">
           {loading ? (
             <p className="text-sm text-[#9FB3C8]">Loading Preferences...</p>
+          ) : loadError ? (
+            <div className="flex items-center justify-between gap-3" role="alert">
+              <p className="text-sm text-[#EF4444]">{loadError}</p>
+              <button
+                type="button"
+                data-testid="notification-prefs-retry"
+                onClick={() => setRetryCount((c) => c + 1)}
+                className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                {t('Retry')}
+              </button>
+            </div>
           ) : (
             <>
               <label className="flex items-center justify-between gap-3 text-sm text-white">
@@ -690,9 +720,10 @@ function NotificationPrefsPanel({ leagueId, mounted, t }) {
   );
 }
 
-function TeamCaptainRosterRequestPanel({ leagueId, t }) {
+function TeamCaptainRosterRequestPanel({ leagueId, defaultTeamName = '', t }) {
   const [open, setOpen] = useState(false);
-  const [requestType, setRequestType] = useState('add');
+  const [teamName, setTeamName] = useState(defaultTeamName);
+  const [requestType, setRequestType] = useState('add_player');
   const [targetPlayer, setTargetPlayer] = useState('');
   const [replacingPlayer, setReplacingPlayer] = useState('');
   const [notes, setNotes] = useState('');
@@ -700,17 +731,28 @@ function TeamCaptainRosterRequestPanel({ leagueId, t }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    if (defaultTeamName && !teamName) {
+      setTeamName(defaultTeamName);
+    }
+  }, [defaultTeamName, teamName]);
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setSuccess('');
+    const team = teamName.trim();
     const target = targetPlayer.trim();
     const replacing = replacingPlayer.trim();
+    if (!team) {
+      setError('Enter Team Name');
+      return;
+    }
     if (!target) {
       setError('Enter Target Player Name');
       return;
     }
-    if (requestType === 'substitute' && !replacing) {
+    if (requestType === 'substitute_player' && !replacing) {
       setError('Enter Replacing Player Name');
       return;
     }
@@ -721,14 +763,15 @@ function TeamCaptainRosterRequestPanel({ leagueId, t }) {
         setError('Sign In To Submit A Roster Request');
         return;
       }
-      const res = await fetch(`${COMMANDER_API_ORIGIN}/api/commander/leagues/roster-request`, {
+      const res = await fetch('/api/commander/leagues/roster-request', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           league_id: leagueId,
+          team_name: team,
           request_type: requestType,
           target_player_name: target,
-          ...(requestType === 'substitute' ? { replacing_player_name: replacing } : {}),
+          ...(requestType === 'substitute_player' ? { replacing_player_name: replacing } : {}),
           notes: notes.trim(),
         }),
       });
@@ -768,6 +811,20 @@ function TeamCaptainRosterRequestPanel({ leagueId, t }) {
       {open && (
         <form onSubmit={handleSubmit} className="space-y-3 pt-2 border-t border-[#445E77]/60">
           <div>
+            <label htmlFor="roster-team-name" className="block text-xs text-[#9FB3C8] mb-1">
+              Team Name
+            </label>
+            <input
+              id="roster-team-name"
+              type="text"
+              required
+              value={teamName}
+              onChange={(e) => { setTeamName(e.target.value); setError(''); setSuccess(''); }}
+              placeholder="Your Team Name"
+              className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
+            />
+          </div>
+          <div>
             <label htmlFor="roster-request-type" className="block text-xs text-[#9FB3C8] mb-1">
               Request Type
             </label>
@@ -777,9 +834,9 @@ function TeamCaptainRosterRequestPanel({ leagueId, t }) {
               onChange={(e) => { setRequestType(e.target.value); setError(''); setSuccess(''); }}
               className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white focus:outline-none focus:border-[#22D3EE]"
             >
-              <option value="add">Add Player</option>
-              <option value="substitute">Substitute Player</option>
-              <option value="remove">Remove Player</option>
+              <option value="add_player">Add Player</option>
+              <option value="substitute_player">Substitute Player</option>
+              <option value="remove_player">Remove Player</option>
             </select>
           </div>
           <div>
@@ -789,13 +846,14 @@ function TeamCaptainRosterRequestPanel({ leagueId, t }) {
             <input
               id="roster-target-player"
               type="text"
+              required
               value={targetPlayer}
               onChange={(e) => { setTargetPlayer(e.target.value); setError(''); setSuccess(''); }}
               placeholder="Player Display Name"
               className="w-full h-11 rounded-lg bg-[#0D192E] border border-[#445E77] px-3 text-sm text-white placeholder-[#8FA6BE] focus:outline-none focus:border-[#22D3EE]"
             />
           </div>
-          {requestType === 'substitute' && (
+          {requestType === 'substitute_player' && (
             <div>
               <label htmlFor="roster-replacing-player" className="block text-xs text-[#9FB3C8] mb-1">
                 Replacing Player
@@ -827,7 +885,7 @@ function TeamCaptainRosterRequestPanel({ leagueId, t }) {
           {success && !error && <p className="text-sm text-[#4DC660]" role="status">{success}</p>}
           <button
             type="submit"
-            disabled={sending}
+            disabled={sending || !teamName.trim() || !targetPlayer.trim()}
             className="cmd-btn cmd-btn-primary w-full h-11 text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {sending ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : 'Submit Roster Request'}
@@ -859,7 +917,7 @@ function MySeasonPanel({
 
   const mergedMyRow = myStandingRow || me;
   const pathToClinch = computePathToClinch(clinchBoard, mergedMyRow, cfg);
-  const playerNameForCard = safeText(mergedMyRow?.player_name || me?.player_name, '').trim();
+  const playerNameForCard = shortenPublicName(mergedMyRow?.player_name || me?.player_name);
   const wrappedCardUrl = leagueId
     ? `/api/og/league-wrapped/${encodeURIComponent(leagueId)}${playerNameForCard ? `?player=${encodeURIComponent(playerNameForCard)}` : ''}`
     : '';
@@ -1132,7 +1190,11 @@ function MySeasonPanel({
       <NotificationPrefsPanel leagueId={leagueId} mounted={mounted} t={t} />
 
       {cfg?.teams_enabled && (
-        <TeamCaptainRosterRequestPanel leagueId={leagueId} t={t} />
+        <TeamCaptainRosterRequestPanel
+          leagueId={leagueId}
+          defaultTeamName={safeText(myStandingRow?.team_name, '').trim()}
+          t={t}
+        />
       )}
 
       <QuestionMyPoints
@@ -1202,7 +1264,7 @@ function StandingRow({ entry, rank, isCurrentUser, cfg, lang = 'en' }) {
   const finalTables = Number(entry.final_tables) || 0;
   const earnings = Number(entry.earnings) || 0;
   const streakWeeks = Number(entry.streak_weeks) || 0;
-  const divisionLabel = formatDivisionLabel(entry.division || (entry.wildcard ? 'wildcard' : ''), lang);
+  const divisionLabel = formatDivisionLabel((entry.wildcard_seat || entry.wildcard) ? 'wildcard' : entry.division, lang);
   const milestoneBadges = formatMilestoneBadges(entry, lang).slice(0, 2);
   const teamName = safeText(entry.team_name, '').trim();
 
@@ -1566,7 +1628,7 @@ export default function LeagueDetailPage({ initialId = null, initialSeoLeague = 
   const pagination = swrData?.pagination || null;
   const liveProjected = swrData?.liveProjected || null;
   const bubbleWatch = swrData?.bubbleWatch || normalizeBubbleWatch(null);
-  const venueId = safeText(league?.venue_id || summary?.venue_id, '').trim();
+  const venueId = resolveLeagueVenueId(league, summary);
   const csvDownloadUrl = buildLeagueCsvDownloadUrl(id);
 
   // Privacy-safe sponsor impression beacon (fires once per mounted league view)

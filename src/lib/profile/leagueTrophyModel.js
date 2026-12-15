@@ -89,8 +89,9 @@ export function isPubliclyVisibleLeague(league) {
   if (typeof rawScoring === 'string' && rawScoring.trim().startsWith('{')) {
     try { rawScoring = JSON.parse(rawScoring); } catch { rawScoring = null; }
   }
-  if (rawScoring && typeof rawScoring === 'object' && rawScoring.public_standings === false) {
-    return false;
+  if (rawScoring && typeof rawScoring === 'object') {
+    if (rawScoring.public_standings === false) return false;
+    if (Boolean(rawScoring.practice)) return false;
   }
   return true;
 }

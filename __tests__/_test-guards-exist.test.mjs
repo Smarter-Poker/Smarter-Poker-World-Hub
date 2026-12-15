@@ -4,6 +4,7 @@ import './commander-league-player-hardening.test.mjs';
 import './commander-leagues-ecosystem.test.mjs';
 import './commander-leagues-phase6.test.mjs';
 import './commander-leagues-phase7.test.mjs';
+import './commander-leagues-hardening.law.test.mjs';
 import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
