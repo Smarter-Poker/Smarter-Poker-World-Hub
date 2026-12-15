@@ -612,7 +612,7 @@ function SeriesSummary({ series }) {
   const stateDirectoryPath = typeof series.stateDirectoryPath === 'string' ? series.stateDirectoryPath : null;
   return (
     <section className="series-summary" aria-label="Series Summary">
-      <h1>{seriesHeading(series) || series.name}</h1>
+      <h1>{(typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name}</h1>
       {factKernel && <p className="series-aeo-kernel">{factKernel}</p>}
       <dl className="stats-grid-dl">
         {place && (
@@ -1456,7 +1456,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             <span className="status-badge" data-tone={status.tone || 'neutral'}>{status.label}</span>
           </div>
 
-          <h1 className="series-title">{decodeHtml(seriesHeading(series) || series.name)}</h1>
+          <h1 className="series-title">{decodeHtml((typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name)}</h1>
 
           {/* Action Buttons */}
           <div className="action-buttons">
@@ -1549,7 +1549,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
 
         <SmarterScheduleAlertBar
           variant="series"
-          label={decodeHtml(seriesHeading(series) || series.name)}
+          label={decodeHtml((typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name)}
           redirectPath={`/hub/series/${encodeURIComponent(String(series.id || id || ''))}`}
         />
 
