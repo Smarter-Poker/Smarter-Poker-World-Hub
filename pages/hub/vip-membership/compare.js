@@ -94,7 +94,7 @@ export default function VipComparePage() {
               : `${plan.interval === 'year' ? '365 Days' : '30 Days'} Of Full VIP Access`,
             ...(!lifetime ? ['Extends Existing Access Instead Of Replacing It'] : []),
             ...(plan.interval === 'month' && cardReady
-              ? ['New Subscribers: $1 First Month Of VIP Includes 500 Diamonds And 25 Chips']
+              ? ['First-Time VIP Card Offer: $1 First Month Includes 500 Diamonds And 25 Chips']
               : []),
             ...(lifetime
               ? [

@@ -40,7 +40,7 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   offerLine: '$1 First Month Of VIP Includes 500 Diamonds And 25 Chips',
   offerShort: '$1 VIP: 500 Diamonds + 25 Chips',
   offerIncludes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
-  offerChipsNote: '25 Chips Are For New Players, Once Per Account.',
+  offerChipsNote: '25 Chips Available Once Per Account With Verified Phone.',
   offerCta: 'Join VIP For $1',
   // Phone verification only.
   phoneTitle: 'Verify Your Phone For A Free VIP Month',

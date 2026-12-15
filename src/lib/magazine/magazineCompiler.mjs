@@ -1144,7 +1144,7 @@ export function buildMagazineManifestFromVault({
             ctaUrl: promoSignupUrl,
             qrUrl: promoSignupUrl,
             paragraphs: [
-                'Create your free account via the QR code or link on this page and verify your phone for 1 month of VIP free. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), new players only.',
+                'Create your free account via the QR code or link on this page and verify your phone for 1 month of VIP free. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
                 'Take a seat in 24/7 No-Limit Holdem, PLO4, PLO5, private 1v1 Heads-Up matches, and 3-handed Spin games with sub-second dealing and live Bad Beat Jackpot pools.',
             ],
             stats: [

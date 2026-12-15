@@ -32,12 +32,12 @@ export function welcomeChoiceCopy(introState) {
             ? {
                 title: VIP_SIGNUP_PROMO_COPY.offerTitle,
                 line: `1 Month Of VIP, ${P.diamonds} Diamonds And ${P.chips} Chips`,
-                note: `Card Needed. Then $20/Month, Cancel Anytime. The ${P.chips} Chips Are For New Players, Once Per Account.`,
+                note: `Card Needed. Then $20/Month, Cancel Anytime. Available Once Per Account With A Verified Phone.`,
             }
             : {
                 title: 'Join VIP',
                 line: '$20/Month, Cancel Anytime',
-                note: `The $1 First Month With ${P.diamonds} Diamonds And ${P.chips} Chips Is For New Subscribers.`,
+                note: `The $1 First Month With ${P.diamonds} Diamonds And ${P.chips} Chips Is Available Once Per Account For First-Time VIP Card Subscribers.`,
             },
         phone: {
             title: 'Verify Phone Only',
