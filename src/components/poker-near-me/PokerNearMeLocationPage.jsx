@@ -404,6 +404,7 @@ export default function PokerNearMeLocationPage({
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializePokerJsonLd(locationFaqJsonLd) }} />
         )}
       </Head>
+      <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={2} onMenuClick={() => setMenuOpen(true)} />
       <PokerNearMeFamilyNav />
       <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
@@ -418,7 +419,6 @@ export default function PokerNearMeLocationPage({
           This wrapper is a styling anchor only - `display: contents`, so it
           adds no box - and it keeps the corrections on the location routes
           instead of every deep route that shares the deck. */}
-      <SkipToMainLink targetId="main-content" />
       <div className="pnm-location-hero">
         <DeepRouteSignalDeck
           kind="location"
@@ -453,14 +453,19 @@ export default function PokerNearMeLocationPage({
               <Link href={stateCode ? `/hub/events-calendar?state=${encodeURIComponent(stateCode)}` : '/hub/events-calendar'}>
                 Events Calendar
               </Link>
-              <Link
-                href={venues.length >= 2
-                  ? `/hub/poker-near-me/compare?venues=${encodeURIComponent(venues.slice(0, 3).map((v) => v.id).filter(Boolean).join(','))}`
-                  : '/hub/poker-near-me/compare'}
-                data-testid="location-compare-top3-link"
-              >
-                Compare Top Rooms
-              </Link>
+              {(() => {
+                const topCompareIds = venues.slice(0, 3).map((v) => v?.id).filter((id) => id != null && String(id).trim() !== '');
+                return (
+                  <Link
+                    href={topCompareIds.length >= 2
+                      ? `/hub/poker-near-me/compare?venues=${encodeURIComponent(topCompareIds.join(','))}`
+                      : '/hub/poker-near-me/compare'}
+                    data-testid="location-compare-top3-link"
+                  >
+                    Compare Top Rooms
+                  </Link>
+                );
+              })()}
             </div>
           )}
         />

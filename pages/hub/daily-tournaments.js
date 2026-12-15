@@ -270,10 +270,10 @@ export default function DailyTournaments() {
                 setCalendarOpen(false);
                 return;
             }
-            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !submitModalOpen && !calendarOpen) {
                 const tag = (e.target?.tagName || '').toLowerCase();
-                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.target?.isContentEditable) {
-                    const searchEl = document.querySelector('.dt-search-input, input[aria-label*="Search"], input[placeholder*="Search"]');
+                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.target?.isContentEditable && !e.target?.closest?.('[role="dialog"], [aria-modal="true"]')) {
+                    const searchEl = document.getElementById('venue-search') || document.querySelector('.dt-search-input, input[aria-label*="Search"], input[placeholder*="Search"]');
                     if (searchEl && typeof searchEl.focus === 'function') {
                         e.preventDefault();
                         searchEl.focus();
@@ -979,20 +979,6 @@ export default function DailyTournaments() {
         setVisibleCount(60);
     }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, timeSlotFilter, valueOnly, distanceFilter]);
 
-    // Power-user keyboard shortcut: '/' focuses venue/tournament search
-    useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
-        const onSlashKey = (e) => {
-            if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
-            const tag = (e.target?.tagName || '').toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
-            const input = document.getElementById('venue-search');
-            if (input) { e.preventDefault(); input.focus(); }
-        };
-        window.addEventListener('keydown', onSlashKey);
-        return () => window.removeEventListener('keydown', onSlashKey);
-    }, []);
-
     const top3CompareHref = useMemo(() => {
         const ids = [];
         for (const t of sortedTournaments) {
@@ -1481,7 +1467,7 @@ export default function DailyTournaments() {
                         </Link>
 
                         <a
-                            href={`webcal://smarter.poker/api/poker/calendar-feed${selectedState ? `?state=${encodeURIComponent(selectedState)}` : ''}`}
+                            href={`webcal://smarter.poker/api/poker/calendar-feed?${selectedState?.abbr ? `state=${encodeURIComponent(selectedState.abbr)}` : `day=${encodeURIComponent(selectedDay || 'today')}`}`}
                             className="pnm-filter-select dt-subscribe-link"
                             data-testid="daily-webcal-subscribe-link"
                         >
@@ -1959,21 +1945,21 @@ export default function DailyTournaments() {
                                         placeholder="Poker Room Or Casino Name"
                                         value={submitForm.room}
                                         onChange={(e) => setSubmitForm((f) => ({ ...f, room: e.target.value }))}
-                                        style={{ minHeight: '44px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
+                                        style={{ minHeight: '44px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff', fontSize: '16px' }}
                                     />
                                     <input
                                         type="text"
                                         placeholder="City, State (e.g. Austin, TX)"
                                         value={submitForm.cityState}
                                         onChange={(e) => setSubmitForm((f) => ({ ...f, cityState: e.target.value }))}
-                                        style={{ minHeight: '44px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
+                                        style={{ minHeight: '44px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff', fontSize: '16px' }}
                                     />
                                     <textarea
                                         rows={3}
                                         placeholder="Days, Start Times, Buy-Ins, Or Link To Schedule"
                                         value={submitForm.details}
                                         onChange={(e) => setSubmitForm((f) => ({ ...f, details: e.target.value }))}
-                                        style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff' }}
+                                        style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#1e293b', color: '#ffffff', fontSize: '16px' }}
                                     />
                                     {submitError && (
                                         <p role="alert" style={{ color: '#fca5a5', fontSize: '12px', margin: 0 }}>
@@ -2615,10 +2601,10 @@ export default function DailyTournaments() {
 
                     /* ═══ Ink-Friendly Print Schedule View (@media print) ═══ */
                     @media print {
-                        .controls-bar, .dt-toolbar-row, .pnm-filter-row, .card-actions,
-                        .dt-search-row, .dt-plan-tray, .day-tabs, .calendar-modal-overlay,
-                        nav, header, footer { display: none !important; }
-                        .daily-tournaments-page, .dt-layout, .tournament-card {
+                        .space-bg, .space-overlay, .dt-header, .day-selector, .calendar-btn,
+                        .filters-dropdown-group, .card-actions, [data-testid="daily-session-plan-tray"],
+                        .cal-overlay, nav, header, footer { display: none !important; }
+                        .dt-page, .dt-layout, .tournament-card {
                             background: #ffffff !important;
                             color: #111827 !important;
                             box-shadow: none !important;
@@ -2827,7 +2813,7 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                     <span className="card-time">
                         {formatTime(t.start_time)}
                         {(() => {
-                            const tzAbbr = formatRoomTimezoneAbbr(t.state, t.timezone);
+                            const tzAbbr = formatRoomTimezoneAbbr(t.state, t.timezone || t.venue_timezone);
                             return tzAbbr ? <span className="card-tz" data-testid="daily-card-tz"> {tzAbbr}</span> : null;
                         })()}
                     </span>

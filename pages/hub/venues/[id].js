@@ -2702,7 +2702,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           <>
             {(isShowingOfflineCache || isNetworkOffline) && (
               <VenueOfflineBanner
-                cachedAt={offlineFallback?.savedAt}
+                cachedAt={offlineFallback?.cachedAt}
                 isExpired={Boolean(offlineFallback?.expired)}
                 stateCode={venue?.state || null}
                 onRetry={function () { if (typeof window !== 'undefined') window.location.reload(); }}
@@ -2955,9 +2955,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                       margin: '10px 0 14px',
                       padding: '10px 14px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(251, 191, 36, 0.4)',
-                      background: 'rgba(120, 53, 15, 0.28)',
-                      color: '#fef3c7',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.92)',
+                      color: '#e0f2fe',
                       fontSize: '13px',
                       fontWeight: 600,
                     }}
@@ -5416,7 +5416,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           gap: 13px;
           border: 1px solid rgba(75, 168, 214, 0.42);
           border-radius: 3px;
-          background: linear-gradient(90deg, rgba(28, 21, 9, 0.96), rgba(7, 10, 14, 0.96));
+          background: linear-gradient(90deg, rgba(12, 24, 38, 0.96), rgba(7, 10, 14, 0.96));
           box-shadow: inset 0 1px rgba(255, 255, 255, 0.04), 0 14px 28px rgba(0, 0, 0, 0.28);
         }
         .venue-location-integrity__signal {
@@ -5425,7 +5425,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
           flex: 0 0 11px;
           transform: rotate(45deg);
           border: 1px solid #4ba8d6;
-          background: #2b210e;
+          background: #0f2537;
           box-shadow: 0 0 12px rgba(75, 168, 214, 0.45);
         }
         .venue-location-integrity strong {

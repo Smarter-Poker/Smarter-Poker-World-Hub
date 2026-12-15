@@ -130,9 +130,9 @@ function nextIsoDayCompact(ymdDash) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET') {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('Allow', 'GET');
+    res.setHeader('Allow', 'GET, HEAD');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
   if (!applyRateLimit(req, res, { max: 40, windowMs: 60_000, keyPrefix: 'pnm-calendar-feed' })) {
@@ -521,6 +521,9 @@ export default async function handler(req, res) {
 
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-schedule.ics"');
+    if (req.method === 'HEAD' && typeof res.end === 'function') {
+      return res.status(200).end();
+    }
     return res.status(200).send(ics);
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;

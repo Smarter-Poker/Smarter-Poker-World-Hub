@@ -48,19 +48,23 @@ async function main() {
       await desktopPage.waitForSelector(sel, { state: 'attached', timeout: 20000 });
     }
     const a11y = await desktopPage.evaluate(() => {
-      const mains = document.querySelectorAll('main#main-content');
-      const h1s = document.querySelectorAll('h1');
+      const allMains = document.querySelectorAll('main');
+      const mainById = document.querySelectorAll('main#main-content');
+      const h1s = Array.from(document.querySelectorAll('h1'));
+      const hasNonEmptyH1 = h1s.some((el) => (el.textContent || '').trim().length > 0);
       const skipLink = document.querySelector('a[href="#main-content"]');
       return {
-        mainCount: mains.length,
-        hasH1: h1s.length > 0,
+        mainCount: allMains.length,
+        mainIdCount: mainById.length,
+        hasH1: hasNonEmptyH1,
         skipTargetOk: !skipLink || Boolean(document.getElementById('main-content')),
       };
     });
-    if (a11y.mainCount !== 1 || !a11y.hasH1 || !a11y.skipTargetOk) {
+    const a11yOk = a11y.mainCount === 1 && a11y.mainIdCount === 1 && a11y.hasH1 && a11y.skipTargetOk;
+    if (!a11yOk) {
       a11yIssues.push({ path: route.path, ...a11y });
     }
-    results.push({ path: route.path, viewport: 'desktop', ok: true, a11yOk: a11y.mainCount === 1 && a11y.hasH1 && a11y.skipTargetOk });
+    results.push({ path: route.path, viewport: 'desktop', ok: true, a11yOk });
   }
 
   // Interactive E2E assertions on Desktop
@@ -116,6 +120,10 @@ async function main() {
   await desktopPage.waitForSelector('[data-testid="daily-plan-copy-link"]', { state: 'attached', timeout: 10000 });
   await desktopPage.waitForSelector('[data-testid="daily-plan-export-ics"]', { state: 'attached', timeout: 10000 });
   await desktopPage.waitForSelector('[data-testid="daily-plan-save-offline-btn"]', { state: 'attached', timeout: 10000 });
+  const webcalHref = await desktopPage.locator('[data-testid="daily-webcal-subscribe-link"]').first().getAttribute('href');
+  if (!webcalHref || webcalHref.includes('object') || !/\?(state=[A-Z]{2}|day=)/.test(webcalHref)) {
+    throw new Error(`Invalid daily-webcal-subscribe-link href: ${webcalHref}`);
+  }
   const reportBtn = desktopPage.locator('[data-testid="daily-report-outdated-btn"]').first();
   await reportBtn.waitFor({ state: 'visible', timeout: 15000 });
   await reportBtn.click();

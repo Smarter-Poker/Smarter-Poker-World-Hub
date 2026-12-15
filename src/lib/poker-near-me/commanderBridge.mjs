@@ -178,12 +178,16 @@ export function sortVenuesByLiveMetric(venues, sortKey) {
   });
 }
 
-async function safeQuery(fn, fallback = []) {
+async function safeQuery(fn, fallback = [], onError = null) {
   try {
     const res = await fn();
-    if (res && res.error) return fallback;
+    if (res && res.error) {
+      if (typeof onError === 'function') onError(res.error);
+      return fallback;
+    }
     return res?.data ?? fallback;
-  } catch {
+  } catch (err) {
+    if (typeof onError === 'function') onError(err);
     return fallback;
   }
 }
@@ -196,6 +200,9 @@ async function safeQuery(fn, fallback = []) {
  * private home-game street addresses or gate codes.
  */
 export async function fetchCommanderLiveBridge(supabase, options = {}) {
+  let degraded = false;
+  const markDegraded = () => { degraded = true; };
+  const runBridgeQuery = (fn, fallback = []) => safeQuery(fn, fallback, markDegraded);
   const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const todayDate = new Date(nowMs - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -204,11 +211,11 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
   const freshSinceIso = new Date(nowMs - LIVE_FLOOR_FRESH_MS).toISOString();
 
   if (!supabase || typeof supabase.from !== 'function') {
-    return { commanderVenues: [], commanderGamesFlat: [], homeGameVenues: [], homeGamesFlat: [] };
+    return { commanderVenues: [], commanderGamesFlat: [], homeGameVenues: [], homeGamesFlat: [], degraded: true };
   }
 
   const [cmdTables, cmdSessions, cmdWaitlist, upcomingHomeGames] = await Promise.all([
-    safeQuery(() => {
+    runBridgeQuery(() => {
       let q = supabase
         .from('commander_tables')
         .select('id, venue_id, table_number, table_name, max_seats, status, mode, table_purpose, game_type, stakes, tournament_id')
@@ -217,7 +224,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
       return q;
     }),
-    safeQuery(() => {
+    runBridgeQuery(() => {
       let q = supabase
         .from('commander_table_sessions')
         .select('id, venue_id, table_number, seat_number, player_name, status, started_at')
@@ -227,7 +234,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
       if (Number.isFinite(filterVenueId) && filterVenueId > 0) q = q.eq('venue_id', filterVenueId);
       return q;
     }),
-    safeQuery(() => {
+    runBridgeQuery(() => {
       let q = supabase
         .from('commander_waitlist')
         .select('id, venue_id, game_type, stakes, player_name, status, signup_method, created_at, checked_in_at, position')
@@ -240,7 +247,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     }),
     filterVenueId
       ? Promise.resolve([])
-      : safeQuery(() =>
+      : runBridgeQuery(() =>
           supabase
             .from('commander_home_games')
             .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, rsvp_yes, max_players, status')
@@ -275,7 +282,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
 
   const [venueRows, homeGroupRows] = await Promise.all([
     venueIds.length > 0
-      ? safeQuery(() =>
+      ? runBridgeQuery(() =>
           supabase
             .from('poker_venues')
             .select('id, name, slug, city, state, latitude, longitude, venue_type, commander_enabled, is_active, is_suppressed')
@@ -286,7 +293,7 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
         )
       : Promise.resolve([]),
     homeGroupIds.length > 0
-      ? safeQuery(() =>
+      ? runBridgeQuery(() =>
           supabase
             .from('commander_home_groups')
             .select('id, name, city, state, latitude, longitude, default_game_type, default_stakes, is_active, is_private')
@@ -550,5 +557,5 @@ export async function fetchCommanderLiveBridge(supabase, options = {}) {
     });
   }
 
-  return { commanderVenues, commanderGamesFlat, homeGameVenues, homeGamesFlat };
+  return { commanderVenues, commanderGamesFlat, homeGameVenues, homeGamesFlat, degraded };
 }

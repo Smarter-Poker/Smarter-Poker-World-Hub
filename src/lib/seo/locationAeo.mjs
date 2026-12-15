@@ -17,7 +17,8 @@ function clean(str) {
  * Builds conversational PAA questions and answers for a state or city poker directory.
  */
 export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCount, topVenues = [] }) {
-  const loc = city ? `${clean(city)}, ${clean(stateName || stateCode)}` : clean(stateName || stateCode || 'The United States');
+  const stateLabel = clean(stateName || stateCode);
+  const loc = city ? (stateLabel ? `${clean(city)}, ${stateLabel}` : clean(city)) : (stateLabel || 'The United States');
   const count = Number(venueCount) || 0;
   const venuesSample = topVenues.slice(0, 3).map((v) => clean(v.name)).filter(Boolean);
   const sampleList = venuesSample.length > 0 ? venuesSample.join(', ') : 'licensed cardrooms';
@@ -26,7 +27,7 @@ export function buildLocationPaaQuestions({ stateName, stateCode, city, venueCou
 
   if (city) {
     questions.push({
-      question: `Are There Poker Rooms In ${clean(city)}, ${clean(stateName || stateCode)}?`,
+      question: `Are There Poker Rooms In ${loc}?`,
       answer: count > 0
         ? `Yes, there ${count === 1 ? 'is 1 listed poker room' : `are ${count} listed poker rooms`} operating in ${loc}, including ${sampleList}. View complete addresses, live game limits, and daily tournament schedules on Smarter.Poker.`
         : `Poker rooms and card clubs in ${loc} are cataloged on Smarter.Poker with directions, phone contacts, and operating schedules.`,

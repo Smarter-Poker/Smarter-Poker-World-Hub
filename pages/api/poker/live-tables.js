@@ -712,6 +712,7 @@ export default async function handler(req, res) {
         nowMs: responseNow,
         venueId: venueIdParam && /^\d+$/.test(String(venueIdParam).trim()) ? String(venueIdParam).trim() : null,
       });
+      if (commanderBridge?.degraded) commanderDegraded = true;
     } catch (cmdErr) {
       commanderDegraded = true;
       console.warn('[live-tables] Commander live bridge skipped (non-fatal):', cmdErr?.message || cmdErr);
@@ -1104,6 +1105,9 @@ export default async function handler(req, res) {
       const liveInm = String(req.headers?.['if-none-match'] || '').trim();
       if (liveInm && liveInm === liveEtag && typeof res.end === 'function') {
         return res.status(304).end();
+      }
+      if (req.method === 'HEAD' && typeof res.end === 'function') {
+        return res.status(200).end();
       }
       return res.status(200).json(livePayload);
   } catch (err) {

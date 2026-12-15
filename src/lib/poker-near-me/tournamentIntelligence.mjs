@@ -14,7 +14,7 @@ const STATE_NAME_TO_ABBR = {
   ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA', 'rhode island': 'RI',
   'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT',
   vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI',
-  wyoming: 'WY',
+  wyoming: 'WY', 'washington dc': 'DC', 'district of columbia': 'DC',
 };
 
 const STATE_TZ_ABBR = {
@@ -49,6 +49,19 @@ export function formatRoomTimezoneAbbr(state, timezone) {
     if (/^(PT|MT|CT|ET|AKT|HT|PST|PDT|MST|MDT|CST|CDT|EST|EDT)$/i.test(tz)) {
       return tz.toUpperCase();
     }
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date());
+      const tzName = parts.find((p) => p.type === 'timeZoneName')?.value || '';
+      if (/^(EST|EDT)$/i.test(tzName)) return 'ET';
+      if (/^(CST|CDT)$/i.test(tzName)) return 'CT';
+      if (/^(MST|MDT)$/i.test(tzName)) return 'MT';
+      if (/^(PST|PDT)$/i.test(tzName)) return 'PT';
+      if (/^(AKST|AKDT)$/i.test(tzName)) return 'AKT';
+      if (/^(HST|HDT)$/i.test(tzName)) return 'HT';
+      if (tzName && !/^GMT/i.test(tzName)) return tzName;
+    } catch {
+      // Invalid IANA string — fall back to state map
+    }
   }
   const st = typeof state === 'string' ? state.trim().toUpperCase() : '';
   return STATE_TZ_ABBR[st] || '';
@@ -77,7 +90,7 @@ export function parseNaturalTournamentQuery(raw, nowDate = new Date()) {
   let format = null;
 
   // 1. Buy-in cap: "under $200", "under 150", "<= $300", "max $500", "<250"
-  const underMatch = working.match(/\b(?:under|below|max|<=?)\s*\$?\s*(\d{2,5})\b/i);
+  const underMatch = working.match(/(?:\b(?:under|below|max)\b|<=?)\s*\$?\s*(\d{2,5})\b/i);
   if (underMatch) {
     const num = Number(underMatch[1]);
     if (Number.isFinite(num) && num >= 10 && num <= 50000) {
@@ -86,8 +99,8 @@ export function parseNaturalTournamentQuery(raw, nowDate = new Date()) {
     }
   }
 
-  // 2. Buy-in floor: "over $500", "min $300", "$500+"
-  const overMatch = working.match(/\b(?:over|above|min|>=?)\s*\$?\s*(\d{2,5})\b/i) || working.match(/\$(\d{2,5})\+/);
+  // 2. Buy-in floor: "over $500", "min $300", ">= $500", "$500+" (never "$100+20" fee notation)
+  const overMatch = working.match(/(?:\b(?:over|above|min)\b|>=?)\s*\$?\s*(\d{2,5})\b/i) || working.match(/\$(\d{2,5})\+(?!\d)/);
   if (overMatch) {
     const num = Number(overMatch[1]);
     if (Number.isFinite(num) && num >= 10 && num <= 50000) {
@@ -157,15 +170,21 @@ export function parseNaturalTournamentQuery(raw, nowDate = new Date()) {
   }
 
   // 7. State name ("in Texas", "in Nevada", "in Florida", or trailing 2-letter "in TX")
-  const inStateFull = working.match(/\bin\s+([a-z]+(?:\s+[a-z]+)?)\b/i);
-  if (inStateFull) {
-    const cand = inStateFull[1].toLowerCase().trim();
+  for (const m of working.matchAll(/\bin(?=\s+([a-z]+(?:\s+[a-z]+)?)\b)/gi)) {
+    const cand = m[1].toLowerCase().trim();
+    const firstWord = cand.split(/\s+/)[0];
     if (STATE_NAME_TO_ABBR[cand]) {
       state = STATE_NAME_TO_ABBR[cand];
-      working = working.replace(inStateFull[0], ' ');
+      working = working.replace(new RegExp(`\\bin\\s+${cand.replace(/\s+/g, '\\s+')}\\b`, 'i'), ' ');
+      break;
+    } else if (STATE_NAME_TO_ABBR[firstWord]) {
+      state = STATE_NAME_TO_ABBR[firstWord];
+      working = working.replace(new RegExp(`\\bin\\s+${firstWord}\\b`, 'i'), ' ');
+      break;
     } else if (cand.length === 2 && STATE_TZ_ABBR[cand.toUpperCase()]) {
       state = cand.toUpperCase();
-      working = working.replace(inStateFull[0], ' ');
+      working = working.replace(new RegExp(`\\bin\\s+${cand}\\b`, 'i'), ' ');
+      break;
     }
   }
 
@@ -270,7 +289,8 @@ function parseLateRegMinutes(lateReg, levelDurationMinutes) {
   if (lateReg == null) return null;
   const s = String(lateReg).trim().toLowerCase();
   if (!s) return null;
-  const lvlMatch = s.match(/^(?:lvl|level|through\s+level|thru\s+lvl|reg\s+thru\s+lvl)?\s*(\d{1,2})$/i);
+  const lvlMatch = s.match(/(?:lvl|level|through\s+level|thru\s+level|thru\s+lvl|reg\s+thru\s+lvl)\s*(\d{1,2})\b/i)
+    || s.match(/\b(\d{1,2})\s*levels?\b/i);
   if (lvlMatch) {
     const lvls = parseInt(lvlMatch[1], 10);
     const perLvl = Number(levelDurationMinutes) > 0 ? Number(levelDurationMinutes) : 20;
@@ -278,8 +298,13 @@ function parseLateRegMinutes(lateReg, levelDurationMinutes) {
   }
   const hrMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
   if (hrMatch) return Math.round(parseFloat(hrMatch[1]) * 60);
-  const minMatch = s.match(/(\d{2,3})\s*(?:m|min|mins|minute|minutes)\b/);
+  const minMatch = s.match(/(\d{1,3})\s*(?:m|min|mins|minute|minutes)\b/);
   if (minMatch) return parseInt(minMatch[1], 10);
+  if (/^\d{1,2}$/.test(s)) {
+    const lvls = parseInt(s, 10);
+    const perLvl = Number(levelDurationMinutes) > 0 ? Number(levelDurationMinutes) : 20;
+    if (lvls > 0 && lvls <= 24) return lvls * perLvl;
+  }
   return null;
 }
 
@@ -313,7 +338,10 @@ export function computeLateRegStatus(t, nowDate = new Date(), timezone = null) {
     nowMin = safeNow.getHours() * 60 + safeNow.getMinutes();
   }
 
-  const diffToStart = startMin - nowMin;
+  let diffToStart = startMin - nowMin;
+  // Normalize across midnight boundary (e.g. 11:30 PM start checked at 12:15 AM -> -45m)
+  if (diffToStart > 720) diffToStart -= 1440;
+  else if (diffToStart < -720) diffToStart += 1440;
   if (diffToStart > 0 && diffToStart <= 120) {
     return {
       state: 'starting_soon',
@@ -350,7 +378,7 @@ export function buildBankrollSessionHandoffUrl(t) {
   const params = new URLSearchParams();
   params.set('view', 'log-session');
   params.set('category', 'poker_mtt');
-  if (t?.venue_id != null && /^\d+$/.test(String(t.venue_id))) {
+  if (t?.venue_id != null && /^\d+$/.test(String(t.venue_id)) && Number(t.venue_id) > 0) {
     params.set('venue_id', String(t.venue_id));
   }
   if (t?.venue_name) params.set('venue_name', String(t.venue_name).slice(0, 120));
