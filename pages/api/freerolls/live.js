@@ -98,22 +98,24 @@ export function sanitizeWinnerSpotlight(fr, venue = null) {
   const progressiveAccrued = Math.max(0, Number(fr?.progressive_pool_accrued) || 0);
   const effectivePool = Math.round((basePool + progressiveAccrued) * 100) / 100;
 
-  const rawWinners = Array.isArray(recap.winners)
-    ? recap.winners
-    : Array.isArray(recap.top_finishers)
-      ? recap.top_finishers
-      : [];
+  const rawWinners = Array.isArray(recap.winners_summary)
+    ? recap.winners_summary
+    : Array.isArray(recap.winners)
+      ? recap.winners
+      : Array.isArray(recap.top_finishers)
+        ? recap.top_finishers
+        : [];
 
   const topFinishers = rawWinners
     .slice(0, 3)
     .map((entry, idx) => {
       if (!entry || typeof entry !== 'object') return null;
-      const name = String(entry.player_name || entry.name || '').trim();
+      const name = String(entry.player_name || entry.display_name || entry.name || '').trim();
       if (!name) return null;
       return {
-        place: Number(entry.place || entry.finish || idx + 1) || (idx + 1),
+        place: Number(entry.finish_position ?? entry.place ?? entry.finish ?? idx + 1) || (idx + 1),
         player_name: name,
-        payout: Math.max(0, Number(entry.payout ?? entry.prize ?? entry.amount ?? 0) || 0),
+        payout: Math.max(0, Number(entry.payout_amount ?? entry.payout ?? entry.prize ?? entry.amount ?? 0) || 0),
       };
     })
     .filter(Boolean);
@@ -131,6 +133,7 @@ export function sanitizeWinnerSpotlight(fr, venue = null) {
   const winningPayout = Math.max(
     0,
     Number(
+      recap.champion_payout ??
       recap.first_place_prize ??
       recap.winning_payout ??
       recap.prize_amount ??
@@ -141,9 +144,15 @@ export function sanitizeWinnerSpotlight(fr, venue = null) {
 
   const entrantsCount = Math.max(
     0,
-    Number(recap.entrants_count ?? recap.field_size ?? recap.total_entries ?? 0) || 0
+    Number(
+      recap.total_field ??
+      recap.entrants_count ??
+      recap.field_size ??
+      recap.total_entries ??
+      0
+    ) || 0
   );
-  const completedAt = recap.completed_at || fr.scheduled_date || null;
+  const completedAt = recap.completed_at || recap.generated_at || fr.scheduled_date || null;
   const headline = String(recap.headline || recap.summary || '').trim() || null;
 
   return {
@@ -426,25 +435,44 @@ export async function fetchLiveCommanderFreerolls(
   }
 
   // Batch count qualified non-alternate seats WITHOUT reading any player PII
+  // Paginate .range(offset, offset + 999) per chunk to avoid silent 1000-row PostgREST truncation.
   const freerollIds = filteredRows.map(({ fr }) => fr.id);
   const qualifiedCounts = new Map();
+  const QUAL_PAGE_SIZE = 1000;
 
   for (let start = 0; start < freerollIds.length; start += 100) {
-    const { data: qualRows, error: qualError } = await supabase
-      .from('commander_freeroll_qualifications')
-      .select('freeroll_id')
-      .in('freeroll_id', freerollIds.slice(start, start + 100))
-      .eq('is_qualified', true)
-      .eq('is_alternate', false);
+    const chunkIds = freerollIds.slice(start, start + 100);
+    let offset = 0;
+    while (true) {
+      let qualQuery = supabase
+        .from('commander_freeroll_qualifications')
+        .select('freeroll_id')
+        .in('freeroll_id', chunkIds)
+        .eq('is_qualified', true)
+        .eq('is_alternate', false);
 
-    if (qualError) {
-      throw new Error(`commander_freeroll_qualifications query failed: ${qualError.message}`);
-    }
+      const hasRange = typeof qualQuery.range === 'function';
+      if (hasRange) {
+        qualQuery = qualQuery.range(offset, offset + QUAL_PAGE_SIZE - 1);
+      }
 
-    for (const qr of Array.isArray(qualRows) ? qualRows : []) {
-      const fid = qr?.freeroll_id;
-      if (!fid) continue;
-      qualifiedCounts.set(fid, (qualifiedCounts.get(fid) || 0) + 1);
+      const { data: qualRows, error: qualError } = await qualQuery;
+
+      if (qualError) {
+        throw new Error(`commander_freeroll_qualifications query failed: ${qualError.message}`);
+      }
+
+      const batch = Array.isArray(qualRows) ? qualRows : [];
+      for (const qr of batch) {
+        const fid = qr?.freeroll_id;
+        if (!fid) continue;
+        qualifiedCounts.set(fid, (qualifiedCounts.get(fid) || 0) + 1);
+      }
+
+      if (!hasRange || batch.length < QUAL_PAGE_SIZE) {
+        break;
+      }
+      offset += QUAL_PAGE_SIZE;
     }
   }
 
@@ -464,6 +492,12 @@ export async function fetchLiveCommanderFreerolls(
       label: formatQualificationLabel(fr),
     };
     const sponsor = sanitizeSponsor(fr.settings);
+    const rawDurationHours = Number(
+      fr?.settings?.tournament_config?.duration_hours ?? fr?.settings?.duration_hours
+    );
+    const durationHours = Number.isFinite(rawDurationHours) && rawDurationHours > 0
+      ? rawDurationHours
+      : null;
     const publicStandingsUrl = `/commander/freerolls/public/${encodeURIComponent(fr.id)}`;
     const calendarIcsUrl = fr.venue_id
       ? `/api/calendar/freerolls.ics?venue_id=${encodeURIComponent(fr.venue_id)}`
@@ -479,6 +513,7 @@ export async function fetchLiveCommanderFreerolls(
       description: fr.description || null,
       status: fr.status || 'upcoming',
       scheduled_date: fr.scheduled_date || null,
+      duration_hours: durationHours,
       prize_pool: basePool,
       progressive_pool_accrued: progressiveAccrued,
       effective_prize_pool: effectivePool,

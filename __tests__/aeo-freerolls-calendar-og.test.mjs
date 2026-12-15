@@ -66,7 +66,7 @@ test('pages/api/calendar/freerolls.ics handler serves calendar feed with correct
   assert.equal(statusCode, 200);
   assert.equal(headers['Content-Type'], 'text/calendar; charset=utf-8');
   assert.equal(headers['Content-Disposition'], 'attachment; filename="smarter-poker-freerolls.ics"');
-  assert.ok(headers['Cache-Control'].includes('s-maxage=86400'));
+  assert.ok(headers['Cache-Control'].includes('s-maxage=300'));
   assert.ok(typeof responseData === 'string');
   assert.ok(responseData.includes('BEGIN:VCALENDAR'));
   assert.ok(responseData.includes('Morning Free Buy (NLH)'));

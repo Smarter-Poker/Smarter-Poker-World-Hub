@@ -41,6 +41,7 @@ export function createFreerollsCalendarHandler({
     try {
       const venueId = scalarQuery(req?.query?.venue_id);
       let liveFreerolls = [];
+      let liveFetchFailed = false;
 
       try {
         const result = await fetchWithTimeout(
@@ -53,16 +54,28 @@ export function createFreerollsCalendarHandler({
       } catch (_) {
         // Best-effort live enrichment: fall back cleanly to static Free Buy schedule.
         liveFreerolls = [];
+        liveFetchFailed = true;
       }
 
-      const icsContent = buildFreerollsIcs({ liveFreerolls });
+      const venueName = venueId
+        ? String(liveFreerolls[0]?.venue?.name || '').trim()
+        : '';
+      const calendarName = venueId
+        ? (venueName ? `${venueName} Freerolls | Smarter.Poker` : `Venue ${venueId} Freerolls | Smarter.Poker`)
+        : null;
+
+      const icsContent = buildFreerollsIcs({
+        liveFreerolls,
+        includeDailyOnline: !venueId,
+        calendarName,
+      });
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="smarter-poker-freerolls.ics"');
       res.setHeader(
         'Cache-Control',
-        venueId
-          ? 'public, s-maxage=300, stale-while-revalidate=900'
-          : 'public, s-maxage=86400, stale-while-revalidate=86400'
+        liveFetchFailed
+          ? 'public, s-maxage=60'
+          : 'public, s-maxage=300, stale-while-revalidate=900'
       );
       return res.status(200).send(icsContent);
     } catch (error) {
