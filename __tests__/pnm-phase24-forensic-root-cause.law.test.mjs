@@ -104,3 +104,11 @@ test('Phase 24 Law 6: events-calendar hydrates ?view= and ?q= searchInput, poker
   assert.match(smoke, /events_calendar_view_deep_link/, 'Playwright smoke must verify /hub/events-calendar?view=calendar renders ARIA grid');
   assert.match(smoke, /daily-report-outdated-btn/, 'Playwright smoke must exercise Report Outdated modal');
 });
+
+test('Phase 24 Law 7: events-calendar date formatters and last_verified tooltip are timezone-deterministic for SSR/hydration parity', () => {
+  const ecPage = read('pages/hub/events-calendar.js');
+  assert.doesNotMatch(ecPage, /new Date\(event\.last_verified\)\.toLocaleDateString\(\)/, 'last_verified tooltip must not use local toLocaleDateString() during SSR/hydration');
+  assert.match(ecPage, /new Date\(Date\.UTC\(year, month \+ 1, 0\)\)\.getUTCDate\(\)/, 'getDaysInMonth must use UTC');
+  assert.match(ecPage, /new Date\(Date\.UTC\(year, month, 1\)\)\.getUTCDay\(\)/, 'getFirstDayOfMonth must use UTC');
+  assert.match(ecPage, /new Date\(dateStr \+ 'T12:00:00Z'\)/, 'formatDate/formatDateFull must parse UTC noon');
+});

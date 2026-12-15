@@ -190,14 +190,14 @@ function formatMoney(amount) {
 
 function formatDate(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr + 'T12:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const d = new Date(dateStr + 'T12:00:00Z');
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 function formatDateFull(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr + 'T12:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const d = new Date(dateStr + 'T12:00:00Z');
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
 function formatTime(timeStr) {
@@ -230,8 +230,8 @@ function getDateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function getDaysInMonth(year, month) { return new Date(year, month + 1, 0).getDate(); }
-function getFirstDayOfMonth(year, month) { return new Date(year, month, 1).getDay(); }
+function getDaysInMonth(year, month) { return new Date(Date.UTC(year, month + 1, 0)).getUTCDate(); }
+function getFirstDayOfMonth(year, month) { return new Date(Date.UTC(year, month, 1)).getUTCDay(); }
 
 /* ───── Source Labels ───── */
 const SOURCE_LABELS = {
@@ -404,7 +404,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           {event.is_stale && (
             <span
               className="ev-meta-item ev-stale"
-              title={event.last_verified ? `Last verified ${new Date(event.last_verified).toLocaleDateString()}` : 'Not recently verified'}
+              title={event.last_verified ? `Last Verified ${String(event.last_verified).slice(0, 10)}` : 'Not Recently Verified'}
             >
               Unverified
             </span>
@@ -995,8 +995,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     const matchesDayFilter = (eventDate) => {
       if (!dayOfWeek) return true;
       if (!eventDate) return false;
-      const d = new Date(eventDate + 'T12:00:00');
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+      const d = new Date(eventDate + 'T12:00:00Z');
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase();
       if (dayOfWeek === 'weekend') {
         return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
       }
@@ -1032,8 +1032,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       const dateKey = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       let matchesDay = true;
       if (dayOfWeek) {
-        const dt = new Date(dateKey + 'T12:00:00');
-        const dayName = dt.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        const dt = new Date(dateKey + 'T12:00:00Z');
+        const dayName = dt.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase();
         matchesDay = dayOfWeek === 'weekend'
           ? (dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday')
           : dayName === dayOfWeek.toLowerCase();
@@ -1048,8 +1048,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     return (selectedDateData?.events || []).filter(e => {
       if (e.event_date !== selectedCalDate) return false;
       if (dayOfWeek) {
-        const d = new Date(e.event_date + 'T12:00:00');
-        const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+        const d = new Date(e.event_date + 'T12:00:00Z');
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase();
         if (dayOfWeek === 'weekend') {
           if (dayName !== 'friday' && dayName !== 'saturday' && dayName !== 'sunday') return false;
         } else if (dayName !== dayOfWeek.toLowerCase()) {
