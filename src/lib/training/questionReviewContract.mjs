@@ -10,6 +10,86 @@ const result = (eligible, reason) => Object.freeze({ eligible, reason });
 const text = (value) => String(value ?? '').trim();
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 
+// Only the immutable, source-owned ledger is registered. Mutable editorial
+// ledgers remain live inputs to the pure evaluator and are never cached.
+const staticReviewIndexes = new WeakMap();
+const validReviewLedger = ledger => ledger?.contractVersion === TRAINING_QUESTION_REVIEW_VERSION && Array.isArray(ledger.reviews);
+const reviewIndexKey = (id, fingerprint) => JSON.stringify([id, fingerprint]);
+const indexableReview = entry => entry && typeof entry.questionId === 'string'
+  && entry.questionId.trim() && typeof entry.questionFingerprint === 'string' && SHA256.test(entry.questionFingerprint);
+
+function freezeReviewData(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return;
+  seen.add(value);
+  for (const child of Object.values(value)) freezeReviewData(child, seen);
+  Object.freeze(value);
+}
+
+function buildReviewIndex(ledger) {
+  const byFingerprint = new Map();
+  const byGame = new Map();
+  for (const entry of ledger.reviews) {
+    if (!indexableReview(entry)) continue;
+    const key = reviewIndexKey(entry.questionId, entry.questionFingerprint);
+    let bucket = byFingerprint.get(key);
+    if (!bucket) {
+      bucket = { entries: [], revoked: false, approvalCounts: new Map() };
+      byFingerprint.set(key, bucket);
+    }
+    bucket.entries.push(entry);
+    if (entry.status === 'revoked') bucket.revoked = true;
+    if (entry.status === 'approved') {
+      bucket.approvalCounts.set(entry.gameId, (bucket.approvalCounts.get(entry.gameId) || 0) + 1);
+    }
+  }
+  // Preserve source order and the original candidate semantics. A revocation
+  // applies across games; duplicate approvals are ambiguous within a game.
+  for (const entry of ledger.reviews) {
+    if (!indexableReview(entry) || entry.status !== 'approved') continue;
+    const bucket = byFingerprint.get(reviewIndexKey(entry.questionId, entry.questionFingerprint));
+    if (bucket.revoked || bucket.approvalCounts.get(entry.gameId) !== 1) continue;
+    let ids = byGame.get(entry.gameId);
+    if (!ids) { ids = new Set(); byGame.set(entry.gameId, ids); }
+    ids.add(entry.questionId);
+  }
+  return { byFingerprint, byGame };
+}
+
+/** Bind the trusted source ledger once. The index is private and cannot grant approval. */
+export function indexStaticTrainingReviewLedger(ledger) {
+  if (!validReviewLedger(ledger) || !Object.isFrozen(ledger) || !Object.isFrozen(ledger.reviews)) {
+    throw new TypeError('Expected an immutable static Training review ledger');
+  }
+  if (staticReviewIndexes.has(ledger)) return;
+  // The original export freezes its array, not its records. Freeze the nested
+  // source data before caching any selector so a revocation cannot become stale.
+  freezeReviewData(ledger);
+  staticReviewIndexes.set(ledger, buildReviewIndex(ledger));
+}
+
+/** Return detached candidate IDs; each delivered body still needs full review. */
+export function trainingReviewCandidateIds(ledger, gameId) {
+  if (!validReviewLedger(ledger)) return [];
+  const index = staticReviewIndexes.get(ledger);
+  if (index) return [...(index.byGame.get(gameId) || [])];
+  // Keep the inexpensive single-game query for mutable editorial/test ledgers.
+  const reviews = ledger.reviews.filter(indexableReview);
+  const keyOf = entry => reviewIndexKey(entry.questionId, entry.questionFingerprint);
+  const revoked = new Set(reviews.filter(entry => entry.status === 'revoked').map(keyOf));
+  const approvals = reviews.filter(entry => entry.status === 'approved' && entry.gameId === gameId);
+  const counts = new Map();
+  for (const entry of approvals) counts.set(keyOf(entry), (counts.get(keyOf(entry)) || 0) + 1);
+  return [...new Set(approvals.filter(entry => !revoked.has(keyOf(entry)) && counts.get(keyOf(entry)) === 1)
+    .map(entry => entry.questionId))];
+}
+
+function matchingReviewRecords(ledger, questionId, fingerprint) {
+  const index = staticReviewIndexes.get(ledger);
+  if (index) return index.byFingerprint.get(reviewIndexKey(questionId, fingerprint))?.entries || [];
+  return ledger.reviews.filter(entry => entry?.questionId === questionId && entry.questionFingerprint === fingerprint);
+}
+
+
 function instructionalText(value) {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.map(instructionalText).join(' ');
@@ -69,6 +149,35 @@ export function trainingQuestionHasFourChoices(question) {
     && ids.includes(text(question.correctAnswer));
 }
 
+// Authored lessons retain four choices. A sparse exact solver node instead
+// owns its entire recorded legal action set, never a padded or truncated subset.
+export function trainingQuestionHasReviewedChoices(question) {
+  if (trainingQuestionHasFourChoices(question)) return true;
+  const options = question?.options;
+  const policy = question?.solverPolicy;
+  if (!Array.isArray(options) || ![2, 3].includes(options.length)
+    || standaloneConcept(question)
+    || question.dataQuality !== 'SOLVER_EXACT' || policy?.kind !== 'exact'
+    || policy.qualitySeal !== 'SOLVER_EXACT' || policy.fallbackReason !== null
+    || policy.validDomain?.completeKey !== true || !Array.isArray(policy.actions)
+    || policy.actions.length !== options.length
+    || policy.actions.some((action) => action?.legal !== true)) return false;
+  const ids = options.map((option) => text(option?.id));
+  const labels = options.map((option) => text(option?.text).replace(/\s+/g, ' ').toLowerCase());
+  return ids.every(Boolean) && labels.every(Boolean)
+    && new Set(ids.map((id) => id.toLowerCase())).size === options.length
+    && new Set(labels).size === options.length
+    && ids.includes(text(question.correctAnswer))
+    && options.every((option) => option.contractDistractor !== true
+      && policy.actions.some((action) => action.id === option.id && action.label === option.text));
+}
+
+function reviewedChoiceFailureReason(question) {
+  return question?.solverPolicy?.kind === 'exact' && [2, 3].includes(question?.options?.length)
+    ? 'complete_reviewed_solver_choices_required'
+    : 'four_distinct_reviewed_choices_required';
+}
+
 export function reviewedPresentationMatches(canonical, served) {
   const content = (question) => ({
     question: question?.question,
@@ -84,7 +193,7 @@ export function reviewedPresentationMatches(canonical, served) {
     actionEVs: question?.actionEVs,
     evData: question?.evData,
   });
-  return trainingQuestionHasFourChoices(served)
+  return trainingQuestionHasReviewedChoices(canonical) && trainingQuestionHasReviewedChoices(served)
     && reviewDigest(content(canonical)) === reviewDigest(content(served));
 }
 
@@ -179,7 +288,7 @@ export function reviewedHandAccounting(question) {
 }
 
 export function trainingQuestionReviewPrerequisites(question) {
-  if (!trainingQuestionHasFourChoices(question)) return result(false, 'four_distinct_reviewed_choices_required');
+  if (!trainingQuestionHasReviewedChoices(question)) return result(false, reviewedChoiceFailureReason(question));
   if (!text(question?.question) || !text(question?.explanation)) return result(false, 'prompt_or_explanation_missing');
   if (standaloneConcept(question)) {
     if (question.solverPolicy?.kind !== 'curated') return result(false, 'concept_review_evidence_mismatch');
@@ -191,10 +300,11 @@ export function trainingQuestionReviewPrerequisites(question) {
   const actions = (Array.isArray(policy?.actions) ? policy.actions : []).filter((action) => action && action.legal !== false);
   const signatures = actions.map((action) => JSON.stringify([action.family, action.size?.chips ?? null])).sort();
   const legalSignatures = (Array.isArray(policy?.key?.legalActions) ? policy.key.legalActions : []).filter(Boolean).map((action) => JSON.stringify([action.action, action.exactChips ?? null])).sort();
-  if (policy?.kind !== 'exact' || actions.length !== 4
-    || new Set(actions.map((action) => action.id)).size !== 4 || new Set(signatures).size !== 4
+  const choiceCount = question.options.length;
+  if (policy?.kind !== 'exact' || actions.length !== choiceCount
+    || new Set(actions.map((action) => action.id)).size !== choiceCount || new Set(signatures).size !== choiceCount
     || question.options.some((option) => !actions.some((action) => action.id === option.id && action.label === option.text))
-    || JSON.stringify(signatures) !== JSON.stringify(legalSignatures)) return fail('four_evidence_matched_legal_actions_required');
+    || JSON.stringify(signatures) !== JSON.stringify(legalSignatures)) return fail(choiceCount === 4 ? 'four_evidence_matched_legal_actions_required' : 'complete_evidence_matched_legal_actions_required');
   const accounting = reviewedHandAccounting(question);
   if (!accounting.eligible) return accounting;
   const icmClaim = claimsIcmUtility(question);
@@ -207,11 +317,10 @@ export function trainingQuestionReviewPrerequisites(question) {
 /** Pure evaluator; runtime callers use the trusted static-ledger wrapper. */
 export function evaluateTrainingQuestionReview(question, ledger, gameId = question?.gameId) {
   const fail = (reason) => result(false, reason);
-  if (!text(question?.id) || !trainingQuestionHasFourChoices(question)) return fail('four_distinct_reviewed_choices_required');
-  if (ledger?.contractVersion !== TRAINING_QUESTION_REVIEW_VERSION || !Array.isArray(ledger.reviews)) return fail('review_ledger_invalid');
+  if (!text(question?.id) || !trainingQuestionHasReviewedChoices(question)) return fail(reviewedChoiceFailureReason(question));
+  if (!validReviewLedger(ledger)) return fail('review_ledger_invalid');
   const fingerprints = trainingQuestionReviewFingerprints(question);
-  const matches = ledger.reviews.filter((entry) => entry.questionId === String(question.id)
-    && entry.questionFingerprint === fingerprints.questionFingerprint);
+  const matches = matchingReviewRecords(ledger, String(question.id), fingerprints.questionFingerprint);
   if (matches.some((entry) => entry.status === 'revoked')) return fail('question_review_revoked');
   const approvals = matches.filter((entry) => entry.status === 'approved' && entry.gameId === gameId);
   if (approvals.length !== 1) return fail('individual_question_review_required');

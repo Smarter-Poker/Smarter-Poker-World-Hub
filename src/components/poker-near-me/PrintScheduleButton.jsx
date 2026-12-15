@@ -74,6 +74,8 @@ export default function PrintScheduleButton({
           [data-testid="pnm-mobile-action-bar"],
           .no-print,
           .pnm-family-nav,
+          .pnm-console-family-nav,
+          .pnm-sd-top,
           .ec-map-view-controls,
           .ec-filter-bar,
           .ec-day-selector,

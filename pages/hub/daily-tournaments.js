@@ -30,7 +30,7 @@ import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineB
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
 import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
-import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates } from '../../src/lib/poker-near-me/offlineCache';
+import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates, etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import { describeLateRegWindow, gradeTournamentStructure, findBustOutBackups } from '../../src/lib/poker-near-me/tournamentValue.mjs';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
@@ -242,12 +242,13 @@ export default function DailyTournaments() {
     const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
     const [valueOnly, setValueOnly] = useState(false);
     const [submitModalOpen, setSubmitModalOpen] = useState(false);
-    const [submitForm, setSubmitForm] = useState({ room: '', cityState: '', details: '' });
+    const [submitForm, setSubmitForm] = useState({ room: '', cityState: '', details: '', venueId: null });
     const [submitStatus, setSubmitStatus] = useState('idle'); // 'idle' | 'submitting' | 'sent' | 'error'
     const [submitError, setSubmitError] = useState('');
     const [submitReference, setSubmitReference] = useState('');
     const [visibleCount, setVisibleCount] = useState(60);
     const [plannedEvents, setPlannedEvents] = useState([]);
+    const cloudPlanMetaRef = useRef({ id: null, revision: 0, hydrated: false });
     const distanceUnit = useDistanceUnit();
     const [searchQuery, setSearchQuery] = useState('');
     // Calendar state
@@ -288,6 +289,7 @@ export default function DailyTournaments() {
         setViewerNow(now);
         setSelectedDay(day => day || DAYS[now.getDay()]);
         setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+        const tick = setInterval(() => setViewerNow(new Date()), 60000);
         try {
             const urlParams = new URLSearchParams(window.location.search || '');
             const sharedPlanRaw = urlParams.get('plan');
@@ -296,6 +298,7 @@ export default function DailyTournaments() {
                 if (Array.isArray(decoded) && decoded.length > 0) {
                     const sanitized = decoded.slice(0, 12).map((p) => ({
                         _planKey: String(p._planKey || `${p.venue_id || p.venue_name || ''}|${p.start_time || ''}|${p.tournament_name || ''}|${p.buy_in || ''}`),
+                        id: p.id ?? null,
                         venue_id: p.venue_id ?? null,
                         venue_name: String(p.venue_name || '').slice(0, 120),
                         tournament_name: String(p.tournament_name || 'Daily Tournament').slice(0, 140),
@@ -303,10 +306,14 @@ export default function DailyTournaments() {
                         event_date: p.event_date ? String(p.event_date).slice(0, 10) : null,
                         buy_in: Number(p.buy_in) || 0,
                         guaranteed: Number(p.guaranteed) || 0,
+                        city: p.city ? String(p.city).slice(0, 60) : null,
+                        state: p.state ? String(p.state).slice(0, 8) : null,
+                        latitude: p.latitude != null && Number.isFinite(Number(p.latitude)) ? Number(p.latitude) : null,
+                        longitude: p.longitude != null && Number.isFinite(Number(p.longitude)) ? Number(p.longitude) : null,
                     }));
                     setPlannedEvents(sanitized);
                     window.localStorage?.setItem('sp_pnm_daily_plan_v1', JSON.stringify(sanitized));
-                    return;
+                    return () => clearInterval(tick);
                 }
             }
             const savedPlan = window.localStorage?.getItem('sp_pnm_daily_plan_v1');
@@ -315,6 +322,55 @@ export default function DailyTournaments() {
                 if (Array.isArray(parsed)) setPlannedEvents(parsed.slice(0, 12));
             }
         } catch { /* non-fatal */ }
+        // Best-effort signed-in cross-device sync via existing player-plans search contract
+        import('../../src/services/pokerNearMePlayerPlanning')
+            .then(({ listPlayerPlans }) => listPlayerPlans('search'))
+            .then((res) => {
+                if (!res?.ok || !Array.isArray(res.data?.plans)) return;
+                const cloudRow = res.data.plans.find((pl) => pl.name === 'My Daily Session Plan');
+                if (cloudRow) {
+                    cloudPlanMetaRef.current = { id: cloudRow.id, revision: Number(cloudRow.revision) || 1, hydrated: true };
+                } else {
+                    cloudPlanMetaRef.current.hydrated = true;
+                }
+            })
+            .catch(() => {});
+        return () => clearInterval(tick);
+    }, []);
+
+    const syncCloudPlan = useCallback((nextList) => {
+        if (typeof window === 'undefined' || !cloudPlanMetaRef.current.hydrated) return;
+        import('../../src/services/pokerNearMePlayerPlanning')
+            .then(async ({ mutatePlayerPlan }) => {
+                const meta = cloudPlanMetaRef.current;
+                if (!nextList.length) {
+                    if (!meta.id) return;
+                    const res = await mutatePlayerPlan({ action: 'delete', id: meta.id, expected_revision: meta.revision });
+                    if (res?.ok) cloudPlanMetaRef.current = { id: null, revision: 0, hydrated: true };
+                    return;
+                }
+                const compactTokens = nextList.slice(0, 12).map((p) => `${p.id || p.venue_id || 0}@${(p.start_time || '').replace(/\s+/g, '')}`).join(',').slice(0, 185);
+                const doc = {
+                    schemaVersion: 1,
+                    query: `plan_v1:${compactTokens}`,
+                    filters: { state: '', game: '', stakes: '', date: '', type: 'tournaments' },
+                    location: null,
+                };
+                if (!meta.id) {
+                    const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
+                    if (!id) return;
+                    const res = await mutatePlayerPlan({ action: 'create', id, kind: 'search', name: 'My Daily Session Plan', document: doc });
+                    if (res?.ok && res.data?.plan) {
+                        cloudPlanMetaRef.current = { id: res.data.plan.id, revision: Number(res.data.plan.revision) || 1, hydrated: true };
+                    }
+                } else {
+                    const res = await mutatePlayerPlan({ action: 'update', id: meta.id, name: 'My Daily Session Plan', document: doc, expected_revision: meta.revision });
+                    if (res?.ok && res.data?.plan) {
+                        cloudPlanMetaRef.current = { id: res.data.plan.id, revision: Number(res.data.plan.revision) || (meta.revision + 1), hydrated: true };
+                    }
+                }
+            })
+            .catch(() => {});
     }, []);
 
     const togglePlannedEvent = useCallback((t) => {
@@ -326,6 +382,7 @@ export default function DailyTournaments() {
                 ? prev.filter((p) => p._planKey !== key)
                 : [...prev.slice(0, 11), {
                     _planKey: key,
+                    id: t.id ?? null,
                     venue_id: t.venue_id ?? null,
                     venue_name: t.venue_name || '',
                     tournament_name: t.tournament_name || 'Daily Tournament',
@@ -333,16 +390,22 @@ export default function DailyTournaments() {
                     event_date: t.event_date || null,
                     buy_in: Number(t.buy_in) || 0,
                     guaranteed: Number(t.guaranteed) || 0,
+                    city: t.city || null,
+                    state: t.state || null,
+                    latitude: t.latitude != null && Number.isFinite(Number(t.latitude)) ? Number(t.latitude) : null,
+                    longitude: t.longitude != null && Number.isFinite(Number(t.longitude)) ? Number(t.longitude) : null,
                 }];
             try { window.localStorage?.setItem('sp_pnm_daily_plan_v1', JSON.stringify(next)); } catch { /* non-fatal */ }
+            syncCloudPlan(next);
             return next;
         });
-    }, []);
+    }, [syncCloudPlan]);
 
     const clearPlannedEvents = useCallback(() => {
         setPlannedEvents([]);
         try { window.localStorage?.removeItem('sp_pnm_daily_plan_v1'); } catch { /* non-fatal */ }
-    }, []);
+        syncCloudPlan([]);
+    }, [syncCloudPlan]);
 
     const plannedKeySet = useMemo(() => new Set(plannedEvents.map((p) => p._planKey)), [plannedEvents]);
     const [planLinkCopied, setPlanLinkCopied] = useState(false);
@@ -369,8 +432,14 @@ export default function DailyTournaments() {
                 if (!sameDay) continue;
                 const ma = toMins(a.start_time);
                 const mb = toMins(b.start_time);
-                if (ma !== null && mb !== null && Math.abs(ma - mb) <= 90) {
-                    out.push(`${a.venue_name || a.tournament_name} (${a.start_time}) vs ${b.venue_name || b.tournament_name} (${b.start_time})`);
+                if (ma === null || mb === null) continue;
+                const diff = Math.abs(ma - mb);
+                const hasBothCoords = a.latitude != null && a.longitude != null && b.latitude != null && b.longitude != null;
+                const distMi = hasBothCoords ? haversine(Number(a.latitude), Number(a.longitude), Number(b.latitude), Number(b.longitude)) : 0;
+                const estDriveMin = Number.isFinite(distMi) && distMi > 2 ? Math.round((distMi / 45) * 60) : 0;
+                if (diff <= 90 + estDriveMin) {
+                    const driveSuffix = estDriveMin > 0 ? ` (~${Math.round(distMi)} Mi / ${estDriveMin}m Drive)` : '';
+                    out.push(`${a.venue_name || a.tournament_name} (${a.start_time}) vs ${b.venue_name || b.tournament_name} (${b.start_time})${driveSuffix}`);
                 }
             }
         }
@@ -450,6 +519,10 @@ export default function DailyTournaments() {
         if (typeof q.buyin === 'string' && q.buyin) {
             const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
             if (matchedRange) setSelectedBuyin(matchedRange);
+        } else if (typeof q.maxBuyin === 'string' && /^\d+$/.test(q.maxBuyin)) {
+            const maxNum = Number(q.maxBuyin);
+            const matchedRange = BUYIN_RANGES.find((r) => r.max === maxNum) || { label: `Up To $${maxNum}`, min: null, max: maxNum };
+            setSelectedBuyin(matchedRange);
         }
         setUrlHydrated(true);
     }, [urlHydrated, router?.isReady, router?.query]);
@@ -494,9 +567,7 @@ export default function DailyTournaments() {
         '/api/poker/live-tables?countsOnly=1',
         async (url) => {
             try {
-                const r = await fetch(url);
-                if (!r.ok) return null;
-                return await r.json();
+                return await etagFetchJson(url);
             } catch {
                 return null;
             }
@@ -516,6 +587,35 @@ export default function DailyTournaments() {
         }
         return m;
     }, [liveTablesData]);
+
+    const estimatedCashByVenueId = useMemo(() => {
+        const m = new Map();
+        const rows = Array.isArray(liveTablesData?.venues) ? liveTablesData.venues : [];
+        for (const v of rows) {
+            const vid = Number(v?.venue_id ?? v?.id);
+            const isEst = v?.live_count_known === true && (v?.is_simulated === true || v?.data_mode === 'estimated');
+            const simCount = Number(v?.tables_running_simulated ?? v?.tables_running_total ?? 0);
+            if (Number.isFinite(vid) && vid > 0 && isEst && Number.isFinite(simCount) && simCount > 0) {
+                m.set(vid, simCount);
+            }
+        }
+        return m;
+    }, [liveTablesData]);
+
+    const handleReportOutdated = useCallback((t) => {
+        if (!t) return;
+        const vid = Number(t.venue_id);
+        setSubmitForm({
+            room: t.venue_name || '',
+            cityState: [t.city, t.state].filter(Boolean).join(', '),
+            details: `Outdated Schedule Report: ${t.tournament_name || 'Daily Tournament'} (${formatTime(t.start_time) || 'TBD'}, $${t.buy_in || 0})`,
+            venueId: Number.isFinite(vid) && vid > 0 ? vid : null,
+        });
+        setSubmitStatus('idle');
+        setSubmitError('');
+        setSubmitReference('');
+        setSubmitModalOpen(true);
+    }, []);
 
     // [B14 FIX] useMemo prevents swrParams from rebuilding on every render
     // — only recalculates when actual filter dependencies change, preventing SWR key churn
@@ -549,9 +649,7 @@ export default function DailyTournaments() {
     const [offlineDailyFallback, setOfflineDailyFallback] = useState(null);
     const { data: liveSwrData, error, isLoading: scheduleLoading, isValidating, mutate: refreshTournaments } = useSWR(
         selectedDay ? `/api/poker/daily-tournaments?${swrParams}` : null,
-        (url) => fetch(url).then(async r => {
-            const d = await r.json().catch(() => null);
-            if (!r.ok) throw new Error(d?.error || `Schedule returned ${r.status}`);
+        (url) => etagFetchJson(url).then((d) => {
             // BUG FIX: SWR gracefully passes soft 200 JSON errors. Force strict extraction.
             if (d && d.success === false) throw new Error(d.error || 'Failed to fetch API events');
             if (d?.tournaments?.length > 0 && offlineCacheKey) {
@@ -1409,6 +1507,30 @@ export default function DailyTournaments() {
                                     </div>
                                 )}
                                 {(() => {
+                                    if (!viewerNow) return null;
+                                    const startedEvt = plannedEvents.find((p) => {
+                                        const win = describeLateRegWindow(p, null, viewerNow);
+                                        return win && (win.status === 'started' || win.status === 'closed');
+                                    });
+                                    if (!startedEvt) return null;
+                                    return (
+                                        <div
+                                            data-testid="daily-post-session-prompt"
+                                            style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(52, 211, 153, 0.4)', background: 'rgba(6, 78, 59, 0.4)', color: '#d1fae5', fontSize: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
+                                        >
+                                            <span>Finished {startedEvt.venue_name || startedEvt.tournament_name}? Log Your Cash Or Bust In One Tap:</span>
+                                            <Link
+                                                href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(startedEvt.venue_id || '')}&venue_name=${encodeURIComponent(startedEvt.venue_name || '')}&buy_in=${encodeURIComponent(startedEvt.buy_in || 0)}&description=${encodeURIComponent(startedEvt.tournament_name || 'Daily Tournament')}`}
+                                                legacyBehavior
+                                            >
+                                                <a style={{ minHeight: '44px', padding: '0 12px', borderRadius: '8px', background: '#059669', color: '#ffffff', fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+                                                    Log Result In Bankroll
+                                                </a>
+                                            </Link>
+                                        </div>
+                                    );
+                                })()}
+                                {(() => {
                                     const backups = findBustOutBackups(plannedEvents, sortedTournaments, 3);
                                     if (!backups.length) return null;
                                     return (
@@ -1479,7 +1601,10 @@ export default function DailyTournaments() {
                                                     isPlanned={plannedKeySet.has(planKey)}
                                                     isHighlighted={isHighlighted}
                                                     liveCashTables={liveCashByVenueId.get(Number(t.venue_id)) || 0}
+                                                    estimatedCashTables={estimatedCashByVenueId.get(Number(t.venue_id)) || 0}
+                                                    viewerNow={viewerNow}
                                                     onTogglePlan={togglePlannedEvent}
+                                                    onReportOutdated={handleReportOutdated}
                                                 />
                                             );
                                         });
@@ -1608,13 +1733,17 @@ export default function DailyTournaments() {
                                         setSubmitStatus('submitting');
                                         setSubmitError('');
                                         try {
-                                            const searchRes = await fetch(`/api/poker/venues?search=${encodeURIComponent(roomName)}&limit=1`);
-                                            const searchJson = searchRes.ok ? await searchRes.json() : null;
-                                            const matchedVenue = Array.isArray(searchJson?.data) && searchJson.data[0]?.id ? searchJson.data[0] : null;
-                                            if (!matchedVenue) {
-                                                setSubmitStatus('error');
-                                                setSubmitError('Could Not Match That Room In Our Directory Yet. Please Check The Room Name Or Browse All US Rooms.');
-                                                return;
+                                            let targetVenueId = submitForm.venueId;
+                                            if (!targetVenueId) {
+                                                const searchRes = await fetch(`/api/poker/venues?search=${encodeURIComponent(roomName)}&limit=1`);
+                                                const searchJson = searchRes.ok ? await searchRes.json() : null;
+                                                const matchedVenue = Array.isArray(searchJson?.data) && searchJson.data[0]?.id ? searchJson.data[0] : null;
+                                                if (!matchedVenue) {
+                                                    setSubmitStatus('error');
+                                                    setSubmitError('Could Not Match That Room In Our Directory Yet. Please Check The Room Name Or Browse All US Rooms.');
+                                                    return;
+                                                }
+                                                targetVenueId = matchedVenue.id;
                                             }
                                             const detailText = [
                                                 `Missing Schedule Tip For ${roomName}`,
@@ -1625,7 +1754,7 @@ export default function DailyTournaments() {
                                                 method: 'POST',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({
-                                                    venue_id: matchedVenue.id,
+                                                    venue_id: targetVenueId,
                                                     field: 'other',
                                                     details: detailText.slice(0, 1000),
                                                     tournament: roomName.slice(0, 200),
@@ -1639,7 +1768,7 @@ export default function DailyTournaments() {
                                             }
                                             setSubmitReference(reportJson.reference || '');
                                             setSubmitStatus('sent');
-                                            setSubmitForm({ room: '', cityState: '', details: '' });
+                                            setSubmitForm({ room: '', cityState: '', details: '', venueId: null });
                                         } catch {
                                             setSubmitStatus('error');
                                             setSubmitError('Network Error Submitting Schedule Tip. Please Try Again.');
@@ -2465,7 +2594,7 @@ export default function DailyTournaments() {
 }
 
 // Tournament Card Component (memoized to prevent full-list re-renders on filter ticks)
-const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, onTogglePlan = null }) {
+const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = false, isHighlighted = false, liveCashTables = 0, estimatedCashTables = 0, viewerNow = null, onTogglePlan = null, onReportOutdated = null }) {
     const [copiedLink, setCopiedLink] = useState(false);
     const t = tournament;
     const isHomeGame = Boolean(t.is_home_game);
@@ -2474,6 +2603,14 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
     const structureHref = t.structure_sheet_url && /^https?:\/\//i.test(String(t.structure_sheet_url).trim())
         ? String(t.structure_sheet_url).trim()
         : null;
+    const lateRegWin = viewerNow ? describeLateRegWindow(t, t.timezone || t.venue_timezone, viewerNow) : null;
+    const isBountyEvt = Number(t.bounty_amount) > 0 || /bounty|pko/i.test(`${t.tournament_name || ''} ${t.format || ''}`);
+    const isTurboEvt = Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15;
+    const warmupHref = isBountyEvt
+        ? '/hub/training/bounty-trainer'
+        : isTurboEvt
+            ? '/hub/training/quick-warmup?stack=20bb'
+            : '/hub/training/tournament-prep';
 
     return (
         <div
@@ -2511,9 +2648,18 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                             </span>
                         )}
                         {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
-                        {liveCashTables > 0 && (
+                        {liveCashTables > 0 ? (
                             <span className="tag" data-testid="daily-live-cash-pill" style={{ borderColor: 'rgba(52, 211, 153, 0.45)', color: '#6ee7b7' }}>
                                 {liveCashTables} Live Cash {liveCashTables === 1 ? 'Table' : 'Tables'}
+                            </span>
+                        ) : estimatedCashTables > 0 ? (
+                            <span className="tag" data-testid="daily-est-cash-pill" style={{ borderColor: 'rgba(56, 189, 248, 0.4)', color: '#bae6fd' }}>
+                                ~{estimatedCashTables} Est. Cash {estimatedCashTables === 1 ? 'Table' : 'Tables'}
+                            </span>
+                        ) : null}
+                        {lateRegWin?.status === 'late_reg_open' && Number(lateRegWin.minutesRemaining) > 0 && (
+                            <span className="tag" data-testid="daily-latereg-countdown" style={{ borderColor: 'rgba(52, 211, 153, 0.5)', background: 'rgba(6, 78, 59, 0.45)', color: '#6ee7b7' }}>
+                                Late Reg Closes In {lateRegWin.minutesRemaining >= 60 ? `${Math.floor(lateRegWin.minutesRemaining / 60)}h ${lateRegWin.minutesRemaining % 60}m` : `${lateRegWin.minutesRemaining}m`}
                             </span>
                         )}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
@@ -2553,6 +2699,27 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                     <a href={safeHref(t.pokerAtlasUrl)} target="_blank" rel="noopener noreferrer" className="card-link">
                         View Details
                     </a>
+                )}
+                {t.commander_enabled && isRealVenue && !isHomeGame && (
+                    <Link href={`/hub/commander/check-in/${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                        <a className="card-link" data-testid="daily-commander-checkin-link">Check-In &amp; Remind</a>
+                    </Link>
+                )}
+                <Link href={warmupHref} legacyBehavior>
+                    <a className="card-link" data-testid="daily-warmup-link">
+                        {isBountyEvt ? 'PKO Warmup' : isTurboEvt ? '20BB Warmup' : 'GTO Warmup'}
+                    </a>
+                </Link>
+                {typeof onReportOutdated === 'function' && isRealVenue && (
+                    <button
+                        type="button"
+                        className="card-link"
+                        data-testid="daily-report-outdated-btn"
+                        onClick={() => onReportOutdated(t)}
+                        style={{ cursor: 'pointer' }}
+                    >
+                        Report Outdated
+                    </button>
                 )}
                 <Link
                     href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(t.venue_id || '')}&venue_name=${encodeURIComponent(t.venue_name || '')}&buy_in=${encodeURIComponent(t.buy_in || '')}&description=${encodeURIComponent(t.tournament_name || '')}`}

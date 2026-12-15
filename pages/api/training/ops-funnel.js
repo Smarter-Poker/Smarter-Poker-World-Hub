@@ -76,16 +76,21 @@ export default async function handler(req, res) {
       eventsQuery = eventsQuery.eq('user_id', user.id);
     }
 
+    const reportLimit = 250;
+    let reportsQuery = supabase
+      .from('training_question_reports')
+      .select('id, game_id, question_id, reason, created_at, resolved_at')
+      .order('created_at', { ascending: false })
+      .limit(reportLimit);
+    if (!isAdmin) {
+      reportsQuery = reportsQuery.eq('user_id', user.id);
+    }
+
     const [eventsOutcome, reportsOutcome] = await Promise.all([
       eventsQuery,
-      supabase
-        .from('training_question_reports')
-        .select('id, game_id, question_id, reason, created_at, resolved_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(250)
+      reportsQuery
         .then((result) => result)
-        .catch(() => ({ data: [], error: { message: 'reports_unavailable' } })),
+        .catch(() => ({ data: null, error: { message: 'reports_unavailable' } })),
     ]);
 
     if (eventsOutcome.error) {
@@ -94,9 +99,8 @@ export default async function handler(req, res) {
     }
 
     const events = Array.isArray(eventsOutcome.data) ? eventsOutcome.data : [];
-    const reports = !reportsOutcome?.error && Array.isArray(reportsOutcome?.data)
-      ? reportsOutcome.data
-      : [];
+    const reportsAvailable = !reportsOutcome?.error && Array.isArray(reportsOutcome?.data);
+    const reports = reportsAvailable ? reportsOutcome.data : [];
 
     const decisionLatencySamples = [];
     const sessionDurationSamples = [];
@@ -200,6 +204,12 @@ export default async function handler(req, res) {
       },
       topGames,
       topReportedSpots,
+      reportCoverage: {
+        scope: isAdmin ? 'global' : 'user',
+        available: reportsAvailable,
+        sampleCount: reportsAvailable ? reports.length : null,
+        limit: reportLimit,
+      },
     });
   } catch (err) {
     try { reportApiError(err, req); } catch (_reportErr) {

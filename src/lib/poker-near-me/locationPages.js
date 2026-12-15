@@ -46,6 +46,7 @@ function normalizeVenue(row) {
     hours_weekday: row.hours_weekday || null,
     hours_weekend: row.hours_weekend || null,
     timezone: row.timezone || null,
+    commander_enabled: row.commander_enabled === true,
     commander_venue_id: row.commander_venue_id || null,
     stakes_cash: Array.isArray(row.stakes_cash) ? row.stakes_cash.filter((s) => typeof s === 'string').slice(0, 8) : [],
     // The game pages (intentPages.mjs) list rooms by the games they spread.

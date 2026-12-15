@@ -27,7 +27,7 @@ function dailyHydrationFixture() {
     'lucide-react': { Calendar: chrome, X: chrome, ChevronLeft: chrome, ChevronRight: chrome },
     '../../src/lib/poker-near-me/scheduleTemporal.mjs': { sourceVerificationTime: () => null },
     '../../src/lib/poker-near-me/scheduleIntelligence.mjs': { detectHolidayScheduleWarning: () => null },
-    '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [] },
+    '../../src/lib/poker-near-me/offlineCache': { isBrowserOffline: () => false, getSavedOfflineState: () => null, listSavedOfflineStates: () => [], etagFetchJson: async () => null },
     '../../src/lib/poker-near-me/tournamentValue.mjs': { describeLateRegWindow: () => null, gradeTournamentStructure: () => null },
     '../../src/hooks/useDistanceUnit': () => 'mi',
     '../../src/lib/poker-near-me/constants.mjs': { formatRadiusOption: (m) => `${m} Mi` },

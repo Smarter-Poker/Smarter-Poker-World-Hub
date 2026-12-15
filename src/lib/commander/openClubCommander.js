@@ -36,7 +36,27 @@ export async function getCommanderSsoUrl() {
   return res.ok && body?.url ? body.url : null;
 }
 
+export function isInstalledStandalonePwa(win = typeof window !== 'undefined' ? window : null) {
+  if (!win) return false;
+  if (win.navigator?.standalone === true) return true;
+  if (typeof win.matchMedia === 'function') {
+    if (win.matchMedia('(display-mode: standalone)').matches) return true;
+    if (win.matchMedia('(display-mode: fullscreen)').matches) return true;
+  }
+  return false;
+}
+
 export async function openClubCommander() {
+  // Inside an installed Home Screen PWA (iPadOS/iOS/Android), jumping to a
+  // second origin (commander.smarter.poker) exits the PWA scope and forces
+  // iPadOS to open an out-of-scope SFSafariViewController bar with the URL
+  // pinned across the top. Stay same-origin on /commander/login (which is
+  // proxied by vercel.json and shares this origin's smarter-poker-auth
+  // session) so Commander opens chromeless and signed in.
+  if (isInstalledStandalonePwa()) {
+    window.location.href = '/commander/login';
+    return;
+  }
   let target = COMMANDER_LOGIN_URL;
   try {
     const url = await getCommanderSsoUrl();

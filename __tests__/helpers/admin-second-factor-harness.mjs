@@ -130,6 +130,9 @@ export async function loadMiddleware() {
     if (specifier === './src/lib/adminMfaProof.js') {
       return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
     }
+    if (specifier === './src/lib/trivia/contentOperationPolicy.mjs') {
+      return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
+    }
     if (specifier === './src/lib/academy/paidAcademyEntry.mjs') {
       // The real paid-landing rule (zero imports). It only ever redirects a
       // GET of /, /hub, /hub/training or /learn, so it answers null on every

@@ -7,7 +7,9 @@ import path from 'node:path';
 import {
   TRAINING_QUESTION_REVIEW_VERSION, evaluateTrainingQuestionReview, reviewDigest,
   trainingQuestionReviewFingerprints, trainingQuestionHasFourChoices,
+  trainingQuestionHasReviewedChoices, trainingQuestionReviewPrerequisites,
   reviewedHandAccounting, reviewedPresentationMatches, validateReviewedRoundVariety,
+  indexStaticTrainingReviewLedger,
 } from '../src/lib/training/questionReviewContract.mjs';
 import {
   assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions,
@@ -22,6 +24,7 @@ import {
 } from '../src/lib/training/gradingReceipt.mjs';
 import { buildTrainingQuestionSnapshot, createTrainingAttemptDeliveryService, prepareTrainingAttemptDelivery } from '../src/lib/training/trainingAttemptDelivery.mjs';
 import { enforceTrainingQuestionContract } from '../src/lib/training/questionContract.mjs';
+import { applyDifficultyToQuestion } from '../src/lib/training/difficultyQuestionContract.mjs';
 import { candidateReviewPackage, runReviewCommand, validateReviewPackage } from '../scripts/training-question-review.mjs';
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from '../src/lib/training/approvedQuestionReviews.mjs';
 import { getPsychologyQuestions } from '../src/data/psychologyQuestionBank.js';
@@ -265,6 +268,90 @@ test('exactly four distinct evidence-matched actions are required, without padde
   const wrongLabel = clone(question);
   wrongLabel.options[1].text = 'Raise 2 BB';
   assert.equal(reason(wrongLabel, ledger(approval(wrongLabel))), 'four_evidence_matched_legal_actions_required');
+});
+
+
+function sparseReviewedHand(choiceCount) {
+  // Test-only recorded state. The real ledger is never modified by these tests.
+  const question = hand();
+  const policy = question.solverPolicy;
+  question.dataQuality = 'SOLVER_EXACT';
+  policy.qualitySeal = 'SOLVER_EXACT';
+  policy.fallbackReason = null;
+  policy.validDomain = { completeKey: true };
+  question.options = question.options.slice(0, choiceCount);
+  policy.actions = policy.actions.slice(0, choiceCount);
+  policy.key.legalActions = policy.key.legalActions.slice(0, choiceCount);
+  policy.distribution = Object.fromEntries(question.options.map((option, index) =>
+    [option.id, index === 0 ? 0.7 : 0.3 / (choiceCount - 1)]));
+  question.gtoFrequencies = Object.fromEntries(question.options.map((option, index) =>
+    [option.id, index === 0 ? 70 : 30 / (choiceCount - 1)]));
+  return enforceTrainingQuestionContract(question);
+}
+
+test('complete two- and three-action exact nodes can be reviewed without invented choices', () => {
+  for (const count of [2, 3]) {
+    const question = sparseReviewedHand(count);
+    assert.equal(question.options.length, count);
+    assert.equal(question.questionContract.valid, true);
+    assert.equal(trainingQuestionHasFourChoices(question), false);
+    assert.equal(trainingQuestionHasReviewedChoices(question), true);
+    assert.equal(trainingQuestionReviewPrerequisites(question).eligible, true);
+    const approved = approval(question);
+    assert.equal(evaluateTrainingQuestionReview(question, ledger(approved)).eligible, true);
+    assert.equal(evaluateTrainingQuestionReview(question, ledger()).eligible, false);
+    assert.equal(reason(question, ledger(approved, { ...approved, status: 'revoked' })), 'question_review_revoked');
+    for (const mode of ['simple', 'grouped', 'exact']) {
+      const served = applyDifficultyToQuestion(question, mode);
+      assert.deepEqual(served.options.map(option => option.id), question.options.map(option => option.id));
+      assert.equal(reviewedPresentationMatches(question, served), true);
+    }
+  }
+});
+
+test('sparse review rejects truncated, altered, padded, unsealed and incomplete decisions', () => {
+  for (const count of [2, 3]) {
+    const question = sparseReviewedHand(count);
+    const mutations = [
+      q => { q.solverPolicy.actions.push({ id: 'extra', label: 'Bet 8 BB', family: 'bet', legal: true }); },
+      q => { q.solverPolicy.actions[0].legal = false; },
+      q => { q.options[1].id = q.options[0].id.toUpperCase(); },
+      q => { q.options[1].text = q.options[0].text; },
+      q => { q.options[1].text = 'Unsolved size'; },
+      q => { q.options[1].contractDistractor = true; },
+      q => { q.correctAnswer = 'not-served'; },
+      q => { q.solverPolicy.qualitySeal = 'CURATED'; },
+      q => { q.solverPolicy.fallbackReason = 'missing_source'; },
+      q => { q.solverPolicy.validDomain.completeKey = false; },
+      q => { q.solverPolicy.key.legalActions.pop(); },
+      q => { q.solverPolicy.key.stackVector.pop(); },
+      q => { q.solverPolicy.key.blinds.bigBlindAnte = 0; },
+      q => { q.question += ' Use ICM to decide.'; },
+    ];
+    for (const mutate of mutations) {
+      const changed = clone(question);
+      mutate(changed);
+      assert.equal(trainingQuestionReviewPrerequisites(changed).eligible, false);
+      assert.equal(evaluateTrainingQuestionReview(changed, ledger(approval(changed))).eligible, false);
+      assert.equal(reviewedPresentationMatches(question, changed), false);
+    }
+    const approved = approval(question);
+    const changedExplanation = clone(question);
+    changedExplanation.explanation += ' Changed after review.';
+    assert.equal(evaluateTrainingQuestionReview(changedExplanation, ledger(approved)).eligible, false);
+  }
+  const authored = concept();
+  authored.options.pop();
+  assert.equal(trainingQuestionHasReviewedChoices(authored), false);
+  assert.equal(trainingQuestionReviewPrerequisites(authored).eligible, false);
+});
+
+test('four-choice authored and solver review remains compatible with the original fingerprints', () => {
+  for (const question of [concept(), hand()]) {
+    assert.equal(trainingQuestionHasReviewedChoices(question), true);
+    assert.equal(evaluateTrainingQuestionReview(question, ledger(approval(question))).eligible, true);
+    assert.equal(reviewedPresentationMatches(question, clone(question)), true);
+  }
 });
 
 test('tournament accounting requires the real BBA in both pot and remaining BB stack', () => {
@@ -633,4 +720,74 @@ for (const gameId of Array.from({ length: 20 }, (_, i) => 'psy-' + String(i+1).p
   });
   assert.equal(new Set(questions.map(q => q.id)).size, 30);
   assert.equal(validateReviewedRoundVariety(questions).eligible, true);
+});
+
+
+test('static review index preserves exact review decisions, revocations and candidate order', () => {
+  const question = concept();
+  const approved = approval(question);
+  const otherGame = { ...approved, gameId: 'other-game' };
+  const changed = { ...approved, solutionFingerprint: 'b'.repeat(64) };
+  const cases = [
+    [approved],
+    [approved, otherGame],
+    [approved, { ...otherGame, status: 'revoked' }],
+    [approved, { ...approved }],
+    [changed],
+    [approved, { ...approved, questionFingerprint: 'c'.repeat(64), status: 'revoked' }],
+    [{ ...approved, questionId: 'different-question' }, approved],
+    [null, { ...approved, questionFingerprint: 'not-a-checksum' }, approved],
+    [{ ...approved, questionFingerprint: Object(approved.questionFingerprint) }],
+  ];
+  for (const records of cases) {
+    const mutable = ledger(...structuredClone(records));
+    const expected = evaluateTrainingQuestionReview(question, mutable);
+    const games = [question.gameId, 'other-game', 'absent'];
+    const before = games.map(game => reviewedTrainingQuestionCandidateIds(mutable, game));
+    const immutable = Object.freeze({ ...mutable, reviews: Object.freeze(mutable.reviews) });
+    indexStaticTrainingReviewLedger(immutable);
+    assert.deepEqual(evaluateTrainingQuestionReview(question, immutable), expected);
+    assert.deepEqual(games.map(game => reviewedTrainingQuestionCandidateIds(immutable, game)), before);
+    const detached = reviewedTrainingQuestionCandidateIds(immutable, question.gameId);
+    detached.push('fabricated');
+    assert.deepEqual(reviewedTrainingQuestionCandidateIds(immutable, question.gameId), before[0]);
+    assert.ok(immutable.reviews.filter(Boolean).every(Object.isFrozen));
+    assert.ok(Object.isFrozen(immutable.reviews.find(record => record?.evidence).evidence.checks));
+  }
+});
+
+test('unregistered mutable editorial ledgers immediately observe changes and revocations', () => {
+  const question = concept();
+  const approved = approval(question);
+  const mutable = ledger(approved);
+  assert.equal(evaluateTrainingQuestionReview(question, mutable).eligible, true);
+  assert.throws(() => indexStaticTrainingReviewLedger(mutable), /immutable static/);
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds(mutable, question.gameId), [question.id]);
+  mutable.reviews.push({ ...approved, status: 'revoked', gameId: 'other-game' });
+  assert.equal(evaluateTrainingQuestionReview(question, mutable).reason, 'question_review_revoked');
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds(mutable, question.gameId), []);
+});
+
+test('static index matches the live 107-game ledger and a 47500-record synthetic scale fixture', () => {
+  const actual = APPROVED_TRAINING_QUESTION_REVIEWS;
+  const actualGames = [...new Set(actual.reviews.map(entry => entry.gameId))];
+  const liveCopy = ledger(...actual.reviews);
+  for (const game of actualGames) {
+    assert.deepEqual(reviewedTrainingQuestionCandidateIds(actual, game), reviewedTrainingQuestionCandidateIds(liveCopy, game));
+  }
+  assert.ok(actualGames.length >= 107);
+  const synthetic = ledger(...Array.from({ length: 47_500 }, (_, i) => ({
+    questionId: 'synthetic-' + i, questionFingerprint: i.toString(16).padStart(64, '0'),
+    status: 'approved', gameId: 'scale-' + (i % 107),
+  })));
+  const victim = synthetic.reviews[0];
+  synthetic.reviews.push({ ...victim, status: 'revoked', gameId: 'other-game' });
+  synthetic.reviews.push({ ...synthetic.reviews[1] });
+  const immutable = Object.freeze({ ...synthetic, reviews: Object.freeze(synthetic.reviews) });
+  indexStaticTrainingReviewLedger(immutable);
+  for (const game of ['scale-0', 'scale-1', 'scale-106', 'missing']) {
+    assert.deepEqual(reviewedTrainingQuestionCandidateIds(immutable, game), reviewedTrainingQuestionCandidateIds(synthetic, game));
+  }
+  assert.equal(reviewedTrainingQuestionCandidateIds(immutable, 'scale-0').includes(victim.questionId), false);
+  assert.equal(reviewedTrainingQuestionCandidateIds(immutable, 'scale-1').includes('synthetic-1'), false);
 });

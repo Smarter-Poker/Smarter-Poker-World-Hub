@@ -31,9 +31,41 @@ function consoleNavClassName(className) {
  * It deliberately owns no data or page state; it only provides stable routes
  * so the independent pages keep their existing handlers and fetch lifecycles.
  */
+const CARRY_PATHS = new Set([
+  '/hub/poker-near-me/lobby',
+  '/hub/poker-near-me/venues',
+  '/hub/poker-near-me/live-games',
+  '/hub/poker-near-me/map',
+  '/hub/events-calendar',
+  '/hub/poker-near-me/series',
+  '/hub/poker-tours',
+]);
+
+function buildCarriedQuerySuffix(query) {
+  if (!query || typeof query !== 'object') return '';
+  const params = new URLSearchParams();
+  const scalar = (val) => (typeof val === 'string' ? val.trim() : '');
+  const state = scalar(query.state).toUpperCase();
+  if (/^[A-Z]{2}$/.test(state)) params.set('state', state);
+  const game = scalar(query.game || query.gameType);
+  if (game && game !== 'all' && game.length <= 32) params.set('game', game);
+  const maxBuyin = scalar(query.maxBuyin);
+  if (/^\d{1,7}$/.test(maxBuyin)) params.set('maxBuyin', maxBuyin);
+  const day = scalar(query.day);
+  if (day && day !== 'all' && day.length <= 16) params.set('day', day);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
 export default function PokerNearMeFamilyNav({ className = '' }) {
   const router = useRouter();
   const path = (router.asPath || router.pathname || '').split('?')[0];
+  const carriedSuffix = buildCarriedQuerySuffix(router?.query);
+  const resolvedLinks = FAMILY_LINKS.map((link) => ({
+    ...link,
+    baseHref: link.href,
+    href: carriedSuffix && CARRY_PATHS.has(link.href) ? `${link.href}${carriedSuffix}` : link.href,
+  }));
 
   // Painted blank plates carry the permanent material and lighting. Route
   // labels and active/live state remain real DOM content so navigation stays
@@ -46,11 +78,11 @@ export default function PokerNearMeFamilyNav({ className = '' }) {
     >
       <span className="pnm-console-family-nav__label" aria-hidden="true">Discovery Deck</span>
       <div className="pnm-console-family-nav__rail">
-        {FAMILY_LINKS.map((item) => {
+        {resolvedLinks.map((item) => {
           const active = item.matches.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
           return (
             <Link
-              key={item.href}
+              key={item.baseHref}
               href={item.href}
               prefetch={false}
               className={`pnm-console-family-nav__link${active ? ' is-active' : ''}${item.live ? ' is-live' : ''}`}

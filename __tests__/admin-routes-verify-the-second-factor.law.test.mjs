@@ -103,6 +103,26 @@ test('every admin and clawbot route is exported through withAdminSecondFactor an
   }
 });
 
+test('only the two existing Trivia content handlers opt into their exact owner-approved policy', () => {
+  const expected = [
+    'pages/api/admin/trivia-pool-curate.js',
+    'pages/api/admin/trivia-question-edit.js',
+  ];
+  const optedIn = ALL.filter((file) => /secondFactor:\s*'trivia-content'/.test(read(file)));
+  assert.deepEqual(optedIn, expected);
+  for (const file of expected) {
+    const source = read(file);
+    const route = file.replace(/^pages/, '').replace(/\.js$/, '');
+    assert.ok(source.includes(`triviaContentRoute: '${route}'`), `${file} binds its own exact route`);
+    assert.match(source, /adminSession:\s*'handler'/);
+    assert.match(source, /p_operator_id: operator\.user\.id/, 'the verified operator owns the immutable audit');
+  }
+  const proof = read('__tests__/trivia-mfa-gate-fortress-laws.test.mjs');
+  assert.match(proof, /loadMiddleware/);
+  assert.match(proof, /loadRoute/);
+  assert.match(read('__tests__/_test-guards-exist.test.mjs'), /import '\.\/trivia-mfa-gate-fortress-laws\.test\.mjs'/);
+});
+
 test('every operator-console route is exported through the operator wrapper, which applies the operator second-factor rule on writes', () => {
   const files = ALL.filter((file) => file.startsWith('pages/api/horses/'));
   assert.ok(files.length >= 29);

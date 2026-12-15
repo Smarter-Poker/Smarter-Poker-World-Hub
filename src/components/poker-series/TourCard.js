@@ -249,12 +249,20 @@ function TourCard({
                 const displayStops = matchedStops || (series.length > 0 ? series : null);
                 if (!displayStops || displayStops.length === 0) {
                     if (searchQuery || dateRangeCutoff != null) return null;
+                    const cadenceNote = typeof tour.typical_schedule === 'string'
+                        ? tour.typical_schedule
+                        : (tour.typical_schedule?.season_note || '');
                     return (
                         <div className="tour-card-series" data-testid="tour-schedule-tba">
                             <div className="tour-series-header">
                                 <PokerNearMeConsoleIcon name="calendar" className="tour-card-glyph" />
                                 Schedule TBA
                             </div>
+                            {cadenceNote && (
+                                <div className="tour-series-more" data-testid="tour-schedule-cadence">
+                                    {cadenceNote}
+                                </div>
+                            )}
                         </div>
                     );
                 }

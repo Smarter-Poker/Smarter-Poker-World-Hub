@@ -105,7 +105,7 @@ async function main() {
     }
   }
 
-  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, sitemapRes, dailyTel, toursTel, seriesTel, liveCountsTel] = await Promise.all([
+  const [compareOgOk, passportOgOk, planOgOk, planMobileOgOk, compareMdRes, calRes, sitemapRes, geoCityHtmlRes, geoCityMdRes, dailyMdRes, llmsRes, offeringsRes, dailyTel, toursTel, seriesTel, liveCountsTel] = await Promise.all([
     probePng(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`),
     probePng(`${origin}/api/og/passport-card?rooms=5&states=3`),
     probePng(`${origin}/api/og/plan-card?title=7PM%20Daily&venue=Bellagio&buyin=%24200`),
@@ -113,6 +113,11 @@ async function main() {
     fetch(`${origin}/hub/poker-near-me/compare?format=md`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/api/poker/calendar-feed?venue_id=1828`, { signal: AbortSignal.timeout(15000) }),
     fetch(`${origin}/sitemap_index.xml`, { signal: AbortSignal.timeout(15000) }),
+    fetch(`${origin}/hub/poker-near-me/in/nv/las-vegas`, { signal: AbortSignal.timeout(20000) }),
+    fetch(`${origin}/hub/poker-near-me/in/nv/las-vegas?format=md`, { signal: AbortSignal.timeout(20000) }),
+    fetch(`${origin}/hub/daily-tournaments?format=md`, { signal: AbortSignal.timeout(15000) }),
+    fetch(`${origin}/llms.txt`, { signal: AbortSignal.timeout(15000) }),
+    fetch(`${origin}/api/commander/public/venue-offerings?venue_id=1828`, { signal: AbortSignal.timeout(15000) }),
     probeApiTelemetry(`${origin}/api/poker/daily-tournaments?day=all`, { maxBytes: 2500000 }),
     probeApiTelemetry(`${origin}/api/poker/tours?limit=100`, { maxBytes: 500000 }),
     probeApiTelemetry(`${origin}/api/poker/series?limit=100`, { maxBytes: 1000000 }),
@@ -126,6 +131,18 @@ async function main() {
   const calendarFeedOk = calRes.status === 200 && calCt.includes('text/calendar') && calText.includes('BEGIN:VCALENDAR');
   const sitemapText = await sitemapRes.text();
   const sitemapIndexOk = sitemapRes.status === 200 && sitemapText.includes('<sitemapindex');
+  const geoCityHtml = await geoCityHtmlRes.text();
+  const geoCitySeoOk = geoCityHtmlRes.status === 200 && geoCityHtml.includes('application/ld+json') && geoCityHtml.includes('/hub/daily-tournaments') && geoCityHtml.includes('/hub/poker-near-me/compare');
+  const geoCityMdCt = (geoCityMdRes.headers.get('content-type') || '').toLowerCase();
+  const geoCityMdText = await geoCityMdRes.text();
+  const geoCityMdOk = geoCityMdRes.status === 200 && geoCityMdCt.includes('text/markdown') && geoCityMdText.includes('Las Vegas');
+  const dailyMdCt = (dailyMdRes.headers.get('content-type') || '').toLowerCase();
+  const dailyMdText = await dailyMdRes.text();
+  const dailyMdOk = dailyMdRes.status === 200 && dailyMdCt.includes('text/markdown') && dailyMdText.trim().length > 50;
+  const llmsText = await llmsRes.text();
+  const llmsTxtOk = llmsRes.status === 200 && llmsText.includes('/hub/poker-near-me/in/nv/las-vegas?format=md');
+  const offeringsJson = await offeringsRes.json().catch(() => null);
+  const commanderOfferingsFeedOk = offeringsRes.status === 200 && typeof offeringsJson?.success === 'boolean';
   const payloadBudgetsOk = dailyTel.withinBudget && toursTel.withinBudget && seriesTel.withinBudget && liveCountsTel.withinBudget && liveCountsTel.status === 200;
 
   const report = {
@@ -143,6 +160,11 @@ async function main() {
     compareMdOk,
     calendarFeedOk,
     sitemapIndexOk,
+    geoCitySeoOk,
+    geoCityMdOk,
+    dailyMdOk,
+    llmsTxtOk,
+    commanderOfferingsFeedOk,
     payloadBudgetsOk,
     apiTelemetry: {
       dailyTournaments: dailyTel,
@@ -152,7 +174,7 @@ async function main() {
     },
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !payloadBudgetsOk) {
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !geoCitySeoOk || !geoCityMdOk || !dailyMdOk || !llmsTxtOk || !commanderOfferingsFeedOk || !payloadBudgetsOk) {
     process.exit(1);
   }
 }

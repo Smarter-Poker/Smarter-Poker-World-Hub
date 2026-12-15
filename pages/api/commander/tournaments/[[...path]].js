@@ -17,6 +17,11 @@
  * next.config rewrites /api/commander/:path* to /api/:path* - so the
  * canonical upstream base is https://commander.smarter.poker/api/tournaments.
  *
+ * Production routing: vercel.json's broad Commander rewrite takes precedence
+ * over this local catch-all. The exact my-checkin exception reaches the
+ * unshadowed commander-player-checkin/[id] entry point, which delegates here.
+ * Staff and unrelated tournament paths retain the canonical external rewrite.
+ *
  * ROUTES COVERED (optional catch-all; undefined path = the list endpoint)
  *   GET    /api/commander/tournaments?status=active
  *   GET    /api/commander/tournaments/my
