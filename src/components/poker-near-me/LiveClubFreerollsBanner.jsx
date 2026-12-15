@@ -277,7 +277,7 @@ export default function LiveClubFreerollsBanner({
                     border: '1px solid rgba(78, 156, 255, 0.35)',
                     borderRadius: 0,
                     color: '#BACCDD',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     textDecoration: 'none',
                   };
