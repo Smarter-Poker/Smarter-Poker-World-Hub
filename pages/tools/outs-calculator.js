@@ -18,6 +18,8 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -264,6 +266,11 @@ export default function OutsCalculatorPage({
 
         {!isEmbed && (
           <>
+            <SmarterScheduleAlertBar
+              variant="tool"
+              label="Poker Outs Calculator"
+              redirectPath="/tools/outs-calculator"
+            />
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
               <strong>Direct Answer:</strong> With <strong>47 Unseen Cards On The Flop</strong> And <strong>46 On The Turn</strong>, A 9-Out Flush Draw Hits On The Turn <strong>19.15% Of The Time</strong>, On The River <strong>19.57% Of The Time</strong>, And Across Both Streets Combined <strong>34.97% Of The Time</strong> (Versus 36.0% Using The Rule Of 4).
             </p>
@@ -511,6 +518,13 @@ export default function OutsCalculatorPage({
               variant="calculator-pro"
               context="tools-outs-calculator"
               redirectPath={canonicalPath}
+            />
+            <SmarterScheduleEmbedBox
+              embedUrl="https://smarter.poker/tools/outs-calculator?embed=1"
+              label="Embed This Free Outs Calculator On Your Site"
+              iframeTitle="Smarter.Poker Free Outs Calculator"
+              description="Paste This Zero-Cookie Iframe On Any Poker Blog, Forum Guide, Or Club Site To Give Readers An Interactive Outs Calculator."
+              height={560}
             />
           </div>
         )}

@@ -25,6 +25,8 @@ import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 import {
@@ -149,6 +151,12 @@ export default function LearnIndex({ count, groups }) {
             secondaryLabel="Try Felt Lab"
           />
 
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label="Poker Strategy & GTO"
+            redirectPath="/learn"
+          />
+
           <p style={styles.lead}>
             {count} Free Poker Strategy Lessons, Each One A Complete Answer To A Single Question With The Chart Or
             Table On The Page. Nothing Is Behind A Sign In: Read The Answer First, Then Practise It In The Matching
@@ -248,6 +256,14 @@ export default function LearnIndex({ count, groups }) {
             context="learn-index"
             title="Save Strategy Lessons, Unlock Printable Cheat Sheets & Track Leaks Free"
             redirectPath={LEARN_PATH}
+          />
+
+          <SmarterScheduleEmbedBox
+            embedUrl="https://smarter.poker/embed/poker-academy-spot"
+            label="Embed A Free Interactive Poker Quiz On Your Site"
+            iframeTitle="Smarter.Poker Interactive Poker Academy Quiz"
+            description="Paste This Zero-Cookie Iframe On Any Poker Blog, College Club Page, Or Coaching Site To Embed An Interactive 5-Spot Poker Quiz."
+            height={520}
           />
 
           <GeoCitationCapsule

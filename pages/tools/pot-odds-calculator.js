@@ -16,6 +16,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
@@ -181,6 +182,12 @@ export default function PotOddsCalculatorPage({
         <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
           Poker Pot Odds, Required Equity &amp; Minimum Defense Frequency (MDF) Calculator
         </h1>
+
+        <SmarterScheduleAlertBar
+          variant="tool"
+          label="Pot Odds & MDF Calculator"
+          redirectPath="/tools/pot-odds-calculator"
+        />
 
         <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
           Pot Odds Measure The Ratio Of The Current Pot To The Cost Of A Call, Determining The Exact Break-Even Equity Required To Continue Profitably. Enter Any Pot Size, Facing Bet, And Draw Outs Below To Calculate Required Calling Equity, Minimum Defense Frequency (MDF), Polarized Bluff Ratios, And Exact Hypergeometric Draw Probabilities.
