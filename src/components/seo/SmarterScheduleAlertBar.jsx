@@ -64,6 +64,22 @@ export default function SmarterScheduleAlertBar({
       subcopy: 'Bookmark Completed Lessons, Unlock Printable Charts & Drill 107 Free GTO Training Games.',
       ctaText: 'Track Study Free',
     },
+    compare: {
+      unlockKey: 'compare-free-trial',
+      source: 'compare-page-top-bar',
+      eyebrow: '100% Free Alternative',
+      heading: 'Try Smarter.Poker Free & Unlock 30 Days Free VIP',
+      subcopy: 'Get 100+ Free Academy Lessons, 52 Zero-Paywall Calculators & 520+ Verified US Poker Rooms In One Account.',
+      ctaText: 'Start Free Account',
+    },
+    freerolls: {
+      unlockKey: 'freerolls-daily-alert',
+      source: 'freerolls-top-bar',
+      eyebrow: '5 Daily Free Tournaments',
+      heading: 'Get Daily Freeroll Start Alerts & Claim 30 Days Free VIP',
+      subcopy: 'Register In 10 Seconds For Zero-Buy-In Daily Multi-Table Tournaments Directly In Your Browser.',
+      ctaText: 'Join Next Freeroll Free',
+    },
     'series-2027': {
       unlockKey: 'series-2027-alert',
       source: 'series-2027-alert-bar',

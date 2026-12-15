@@ -2162,6 +2162,52 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 94. Phase 30: All /compare/[slug] & /compare/decision-matrix pages render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rGto, rMatrix] = await Promise.all([
+      fetchImpl(`${origin}/compare/smarter-poker-vs-gto-wizard`),
+      fetchImpl(`${origin}/compare/decision-matrix`),
+    ]);
+    const [hGto, hMatrix] = await Promise.all([
+      rGto.status === 200 ? rGto.text() : Promise.resolve(''),
+      rMatrix.status === 200 ? rMatrix.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rGto.status === 200 &&
+      rMatrix.status === 200 &&
+      hGto.includes('smarter-schedule-alert-bar') &&
+      hMatrix.includes('smarter-schedule-alert-bar');
+    record(
+      'phase30-compare-cro-bars-live',
+      ok,
+      `gtoWizard=${hGto.includes('smarter-schedule-alert-bar')} matrix=${hMatrix.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 95. Phase 30: ChatGPT #2 converting hub (/freerolls) renders above-the-fold SmarterScheduleAlertBar
+  {
+    const rFr = await fetchImpl(`${origin}/freerolls`);
+    const hFr = rFr.status === 200 ? await rFr.text() : '';
+    const ok = rFr.status === 200 && hFr.includes('smarter-schedule-alert-bar');
+    record(
+      'phase30-freerolls-cro-bar-live',
+      ok,
+      `status=${rFr.status} alert=${hFr.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 96. Phase 30: /tools/rake-calculator renders above-the-fold SmarterScheduleAlertBar
+  {
+    const rRake = await fetchImpl(`${origin}/tools/rake-calculator`);
+    const hRake = rRake.status === 200 ? await rRake.text() : '';
+    const ok = rRake.status === 200 && hRake.includes('smarter-schedule-alert-bar');
+    record(
+      'phase30-rake-calculator-cro-bar-live',
+      ok,
+      `status=${rRake.status} alert=${hRake.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

@@ -15,6 +15,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import GeoCitationCapsule, { geoClaimSchema } from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
@@ -435,6 +436,12 @@ export default function PokerDecisionMatrixPage() {
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Poker Decision Matrix"
+          redirectPath="/compare/decision-matrix"
+        />
 
         <GeoCitationCapsule
           title="Smarter.Poker 20-Scenario Software & Market Recommendation Benchmark"
