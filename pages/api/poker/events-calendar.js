@@ -183,9 +183,9 @@ const CACHE_TTL_MS = 60000; // 60 seconds
 
 async function handler(req, res) {
     try {
-      if (req.method !== 'GET') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.setHeader('Cache-Control', 'private, no-store');
-        res.setHeader('Allow', 'GET');
+        res.setHeader('Allow', 'GET, HEAD');
         return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -438,7 +438,7 @@ async function handler(req, res) {
 
     const buildVenueQuery = () => {
       let query = sb.from('poker_venues')
-        .select('id, name, city, state, latitude, longitude, logo_url, venue_type, timezone, is_active, is_suppressed, canonical_venue_id')
+        .select('id, name, city, state, latitude, longitude, logo_url, venue_type, timezone, is_active, is_suppressed, canonical_venue_id, source, data_quality')
         .eq('is_active', true)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .is('canonical_venue_id', null)
@@ -1266,6 +1266,9 @@ async function handler(req, res) {
       }
     }
 
+    if (req.method === 'HEAD' && typeof res.end === 'function') {
+      return res.status(200).end();
+    }
     return res.status(200).json(responsePayload);
   } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;

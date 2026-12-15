@@ -536,6 +536,12 @@ export default async function handler(req, res) {
     // CDN cache: fresh for 120s, serve stale up to 600s. The list branch
     // narrows this below once it knows whether the answer carries Home Games
     // (venueCacheControl, src/lib/poker-near-me/venueApiCache.mjs).
+    const setNoStoreHeaders = () => {
+      if (res.headersSent) return;
+      res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      res.setHeader('CDN-Cache-Control', 'private, no-store');
+      res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
+    };
     if (req.method === 'GET' || req.method === 'HEAD') {
       const ccVal = req.query?._rt ? 'private, no-store, max-age=0' : venueCacheControl({ req });
       res.setHeader('Cache-Control', ccVal);
@@ -569,7 +575,12 @@ export default async function handler(req, res) {
               if (directory.snapshot?.generated_at) {
                   res.setHeader('X-PNM-Snapshot-Generated-At', directory.snapshot.generated_at);
               }
+              if (directory.degraded) {
+                  res.setHeader('CDN-Cache-Control', 'private, no-store');
+                  res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
+              }
               if (directory.degraded) res.setHeader('Cache-Control', 'no-store');
+              if (req.method === 'HEAD' && typeof res.end === 'function') return res.status(200).end();
               return res.status(200).json({ success: true, ...directory, data: redactPublicVenues(directory.data), home_groups: [], total_home_groups: 0 });
           } catch (directoryError) {
               if (sendServiceKeyMissing(res, directoryError)) return;
@@ -727,7 +738,7 @@ export default async function handler(req, res) {
               const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedId);
               if (isUuid) {
                   // Phase 41: Native UUID lookup for Home Games (commander_home_groups)
-                  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+                  setNoStoreHeaders();
                   const { data: homeGroup, error: homeGroupError } = await sb.from('commander_home_groups').select(`
                       id, name, description, tagline, city, state, latitude, longitude,
                       profile_photo_url, cover_photo_url, default_game_type, default_stakes,
@@ -2459,7 +2470,7 @@ export default async function handler(req, res) {
               console.warn('[venues] fallback filter failed:', fallbackErr?.message || fallbackErr);
               fallbackVenues = [];
           }
-          if (!res.headersSent) res.setHeader('Cache-Control', 'no-store');
+          setNoStoreHeaders();
           return res.status(200).json({
               success: true,
               degraded: true,
@@ -2479,6 +2490,8 @@ export default async function handler(req, res) {
     console.warn('[API Error]', err);
     if (!res.headersSent) {
       res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('CDN-Cache-Control', 'private, no-store');
+      res.setHeader('Vercel-CDN-Cache-Control', 'private, no-store');
       return res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }

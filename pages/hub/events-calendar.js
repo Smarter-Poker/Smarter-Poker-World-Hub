@@ -462,15 +462,18 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Schedule PDF
               </a>
             )}
-            <Link
-              href={`/hub/bankroll-manager?view=log-session&category=poker_mtt${event.venue_id ? `&venue_id=${encodeURIComponent(String(event.venue_id))}` : ''}${event.venue_name ? `&venue_name=${encodeURIComponent(String(event.venue_name).slice(0, 120))}` : ''}${event.buy_in > 0 ? `&buy_in=${encodeURIComponent(String(Math.round(event.buy_in)))}` : ''}${event.event_name ? `&description=${encodeURIComponent(String(event.event_name).slice(0, 160))}` : ''}${event.game_type ? `&game_type=${encodeURIComponent(String(event.game_type).slice(0, 40))}` : ''}`}
-              className="ev-venue-link"
-              data-testid="ec-log-tournament-link"
-            >
-              Log Tournament
-            </Link>
           </div>
         )}
+
+        <div className="ev-meta" style={{ marginTop: 4 }}>
+          <Link
+            href={`/hub/bankroll-manager?view=log-session&category=poker_mtt${event.venue_id != null && /^\d+$/.test(String(event.venue_id)) && Number(event.venue_id) > 0 ? `&venue_id=${encodeURIComponent(String(event.venue_id))}` : ''}${event.venue_name ? `&venue_name=${encodeURIComponent(String(event.venue_name).slice(0, 120))}` : ''}${event.buy_in > 0 ? `&buy_in=${encodeURIComponent(String(Math.round(event.buy_in)))}` : ''}${event.event_name ? `&description=${encodeURIComponent(String(event.event_name).slice(0, 160))}` : ''}${event.game_type ? `&game_type=${encodeURIComponent(String(event.game_type).slice(0, 40))}` : ''}`}
+            className="ev-venue-link"
+            data-testid="ec-log-tournament-link"
+          >
+            Log Tournament
+          </Link>
+        </div>
 
         {/* Tour badge row */}
         {(event.tour_code || (event.stop_name && event.source === 'tour')) && (
@@ -853,9 +856,9 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onKeyDown = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || showLocationModal || menuOpen) return;
       const tag = (e.target?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable || e.target?.closest?.('[role="dialog"], [aria-modal="true"]')) return;
       if (e.key === '/') {
         const input = document.getElementById('ec-search-input');
         if (input) { e.preventDefault(); input.focus(); }
@@ -869,7 +872,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [showLocationModal, menuOpen]);
 
   // Hydrate shareable filter query parameters on initial route readiness.
   // Using React state (not a ref) guarantees the sync effect below runs

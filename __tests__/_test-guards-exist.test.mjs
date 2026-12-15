@@ -1683,3 +1683,4 @@ import './world-hub-phase28-gsc-canonical-bing-cro.law.test.mjs';
 import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';
 import './pnm-phase26-intelligence-a11y-seo.law.test.mjs';
+import './pnm-phase27-forensic-hardening.law.test.mjs';

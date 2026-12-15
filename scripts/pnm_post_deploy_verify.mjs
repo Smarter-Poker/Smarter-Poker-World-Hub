@@ -171,7 +171,7 @@ async function main() {
   const offeringsJson = await offeringsRes.json().catch(() => null);
   const commanderOfferingsFeedOk = offeringsRes.status === 200 && typeof offeringsJson?.success === 'boolean';
   const payloadBudgetsOk = dailyTel.status === 200 && dailyTel.withinBudget && dailyTel.hasEtag && toursTel.status === 200 && toursTel.withinBudget && toursTel.hasEtag && seriesTel.status === 200 && seriesTel.withinBudget && seriesTel.hasEtag && liveCountsTel.status === 200 && liveCountsTel.withinBudget && liveCountsTel.hasEtag && eventsCalTel.status === 200 && eventsCalTel.withinBudget && eventsCalTel.hasEtag && venuesTel.status === 200 && venuesTel.withinBudget && venuesTel.hasEtag;
-  const etag304Ok = dailyTel.etag304Ok && liveCountsTel.etag304Ok && eventsCalTel.etag304Ok;
+  const etag304Ok = dailyTel.etag304Ok && toursTel.etag304Ok && seriesTel.etag304Ok && liveCountsTel.etag304Ok && eventsCalTel.etag304Ok && venuesTel.etag304Ok;
   const coverageFloorsOk = canary.passed >= 24 && canary.failed === 0 && dailyTel.bytes >= 100000 && toursTel.bytes >= 20000 && seriesTel.bytes >= 10000 && venuesTel.bytes >= 20000;
 
   const report = {
@@ -208,7 +208,7 @@ async function main() {
     },
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !geoCitySeoOk || !geoCityMdOk || !geoWeekendMdOk || !dailyMdOk || !llmsTxtOk || !commanderOfferingsFeedOk || !payloadBudgetsOk || !coverageFloorsOk) {
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !planMobileOgOk || !compareMdOk || !calendarFeedOk || !sitemapIndexOk || !geoCitySeoOk || !geoCityMdOk || !geoWeekendMdOk || !dailyMdOk || !llmsTxtOk || !commanderOfferingsFeedOk || !payloadBudgetsOk || !etag304Ok || !coverageFloorsOk) {
     process.exit(1);
   }
 }

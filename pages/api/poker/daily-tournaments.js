@@ -1194,6 +1194,9 @@ async function handler(req, res) {
                   return res.status(304).end();
               }
           }
+          if (req.method === 'HEAD' && typeof res.end === 'function') {
+              return res.status(200).end();
+          }
           return res.status(200).json(payload);
 
       } catch (error) {

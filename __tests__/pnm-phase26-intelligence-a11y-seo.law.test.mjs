@@ -25,7 +25,7 @@ test('Phase 26 Law 3: daily-tournaments wires Compare Top 3 Tonight, Webcal Subs
   assert.match(dtPage, /data-testid="daily-compare-top3-link"/, 'daily-tournaments must expose Compare Top 3 auto-shortlist link');
   assert.match(dtPage, /data-testid="daily-webcal-subscribe-link"/, 'daily-tournaments must expose Webcal Subscribe Calendar link');
   assert.match(dtPage, /webcal:\/\/smarter\.poker\/api\/poker\/calendar-feed/, 'Webcal subscribe link must target /api/poker/calendar-feed');
-  assert.match(dtPage, /e\.key !== '\/'[\s\S]*?venue-search/, 'daily-tournaments must support / keyboard shortcut to focus search');
+  assert.match(dtPage, /e\.key === '\/'[\s\S]*?venue-search/, 'daily-tournaments must support / keyboard shortcut to focus search');
 });
 
 test('Phase 26 Law 4: PokerNearMeLocationPage places SkipToMainLink before hero, exposes Compare Top 3 testid, and Playwright smoke enforces WCAG landmark audit', () => {
