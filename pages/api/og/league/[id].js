@@ -74,7 +74,7 @@ async function loadLeagueFromSupabase(supabase, id) {
   if (missingProfileIds.length > 0) {
     const { data: profiles } = await supabase
       .from('profiles')
-      .select('id, display_name, username, full_name')
+      .select('id, display_name, username')
       .in('id', missingProfileIds.slice(0, 3));
     for (const p of Array.isArray(profiles) ? profiles : []) {
       profileMap.set(String(p.id), redactPublicDisplayName(p));
