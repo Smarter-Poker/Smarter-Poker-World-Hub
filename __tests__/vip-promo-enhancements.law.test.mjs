@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
     VIP_NOTICE_TYPES,
     buildVipRenewalRewardNotice,
 } from '../src/lib/store/vipLifecycleNotices.mjs';
 
-const REPO = resolve(new URL('..', import.meta.url).pathname);
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel) => readFileSync(resolve(REPO, rel), 'utf8');
 
 test('VerificationConsole never flashes phone-welcome artwork while checking auth', () => {
