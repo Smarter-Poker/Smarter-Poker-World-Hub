@@ -922,3 +922,55 @@ test('Law 9: Wave T engines, health timeout safeguard, dashboard wiring, and 18-
     assert.match(canarySrc, /\/hub\/training\/drills\/cash-002/);
   }
 });
+
+test('Law 10: Wave U API Timeout Guards, DB Index Migration, Jarvis Curriculum & 20-Check Canary', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+
+  // 10a. API timeout guards on spot-of-the-day & ops-funnel
+  const spotSrc = readText('pages/api/training/spot-of-the-day.js');
+  assert.match(spotSrc, /SPOT_DB_TIMEOUT_MS/);
+  assert.match(spotSrc, /Promise\.race\(/);
+  assert.match(spotSrc, /X-Spot-Fallback/);
+
+  const funnelSrc = readText('pages/api/training/ops-funnel.js');
+  assert.match(funnelSrc, /OPS_FUNNEL_TIMEOUT_MS/);
+  assert.match(funnelSrc, /Promise\.race\(/);
+  assert.match(funnelSrc, /TRAINING_FUNNEL_TIMEOUT/);
+
+  // 10b. Deterministic Jarvis 3-step adaptive study curriculum & quick prompts
+  const curr = core.buildJarvisStudyCurriculum({
+    topLeak: { gameId: 'cash-002', variant: 'nlh', street: 'river', position: 'BB', avgEvLossBb: 0.62 },
+    hasVerifiedLeak: true,
+    drillHref: '/hub/training/arena/cash-002?street=river',
+  });
+  assert.equal(curr.basis, 'verified-history');
+  assert.equal(curr.steps.length, 3);
+  assert.equal(curr.steps[0].href, '/hub/training/glossary?section=methodology');
+  assert.match(curr.steps[1].href, /^\/hub\/training\/spot-lab\?street=river&position=BB/);
+  assert.equal(curr.steps[2].href, '/hub/training/arena/cash-002?street=river');
+  assert.match(curr.steps[2].summary, /0\.62 BB\/hand/);
+  assert.equal(curr.quickPrompts.length, 3);
+  assert.ok(curr.quickPrompts.every((p) => typeof p.prompt === 'string' && p.prompt.includes('BB')));
+
+  // 10c. Jarvis page wiring
+  const jarvisSrc = readText('pages/hub/training/jarvis.js');
+  assert.match(jarvisSrc, /buildJarvisStudyCurriculum/);
+  assert.match(jarvisSrc, /data-jarvis-study-curriculum="true"/);
+  assert.match(jarvisSrc, /data-jarvis-quick-prompts="true"/);
+
+  // 10d. DB index migration (when full repo migrations dir is present)
+  if (fs.existsSync(absPath('supabase/migrations'))) {
+    const migPath = 'supabase/migrations/20261215203000_training_events_reports_indexes.sql';
+    assert.ok(fs.existsSync(absPath(migPath)), `Missing Wave U index migration: ${migPath}`);
+    const migSql = readText(migPath);
+    assert.match(migSql, /idx_training_events_type_created/);
+    assert.match(migSql, /idx_training_question_reports_created/);
+  }
+
+  // 10e. 20-check canary coverage
+  if (fs.existsSync(absPath('scripts/ci/training-post-deploy-canary.mjs'))) {
+    const canarySrc = readText('scripts/ci/training-post-deploy-canary.mjs');
+    assert.match(canarySrc, /\/hub\/training\/jarvis/);
+    assert.match(canarySrc, /\/hub\/training\/session-dashboard/);
+  }
+});

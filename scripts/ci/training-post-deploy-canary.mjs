@@ -229,6 +229,31 @@ export async function runTrainingPostDeployCanary({
     return { status: res.status, truthCode: 'SOLVER_VERIFIED' };
   });
 
+  // 9. Wave U Jarvis Adaptive Curriculum & Session Dashboard SSR checks
+  await runCheck('SSR GET /hub/training/jarvis (200 + Study Curriculum)', async () => {
+    const res = await timedFetch('/hub/training/jarvis', {
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (res.status !== 200) throw new Error(`Expected HTTP 200, received ${res.status}`);
+    const html = await res.text();
+    if (!html.includes('data-jarvis-study-curriculum="true"') || !html.includes('data-jarvis-quick-prompts="true"')) {
+      throw new Error('Missing Wave U study curriculum or quick prompts markers on /hub/training/jarvis');
+    }
+    return { status: res.status, hasStudyCurriculum: true };
+  });
+
+  await runCheck('SSR GET /hub/training/session-dashboard (200)', async () => {
+    const res = await timedFetch('/hub/training/session-dashboard', {
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (res.status !== 200) throw new Error(`Expected HTTP 200, received ${res.status}`);
+    const html = await res.text();
+    if (!html.includes('__NEXT_DATA__')) {
+      throw new Error('Missing Next.js SSR payload on /hub/training/session-dashboard');
+    }
+    return { status: res.status };
+  });
+
   const passedCount = checks.filter((c) => c.ok).length;
   const failedCount = checks.length - passedCount;
 

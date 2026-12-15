@@ -25,6 +25,7 @@ import TrainingSignInPrompt from '../../../src/components/training/TrainingSignI
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTrainingLaunchContract.mjs';
 import { analyzeVerifiedTrainingWeaknesses } from '../../../src/lib/training/weaknessAnalysis.mjs';
+import { buildJarvisStudyCurriculum } from '../../../src/lib/training/wave16Core.mjs';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
 // TRAIN-WIRE-EMPTY-5d — adoption: shared empty-state primitive
 
@@ -271,6 +272,34 @@ export default function JarvisDashboard() {
     [topLeak],
   );
 
+  const studyCurriculum = useMemo(
+    () =>
+      buildJarvisStudyCurriculum({
+        topLeak,
+        hasVerifiedLeak: leakAnalysis.hasVerifiedLeak,
+        drillHref: topLeakDrillHref,
+      }),
+    [topLeak, leakAnalysis.hasVerifiedLeak, topLeakDrillHref],
+  );
+
+  const handleSelectQuickPrompt = (item) => {
+    if (!item?.prompt) return;
+    setCoachingHandoff({
+      context: 'curriculum',
+      badge: 'Adaptive Study Curriculum',
+      summary: `${studyCurriculum.variant} | ${studyCurriculum.position} | ${String(studyCurriculum.street).toUpperCase()}`,
+      returnHref: '/hub/training/session-dashboard',
+      returnLabel: 'Open Session Dashboard',
+    });
+    setCoachPrompt(item.prompt);
+    setCoachAnswer(null);
+    setCoachError(null);
+    setCoachNeedsSignIn(false);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   useEffect(() => {
     const _c = new AbortController();
 
@@ -497,6 +526,75 @@ export default function JarvisDashboard() {
             >
               Drill Priority #1 Leak In Club Arena ({String(topLeak.variant).toUpperCase()} · {String(topLeak.street).toUpperCase()} · {topLeak.position}) →
             </button>
+          </section>
+
+          {/* Wave U: 3-Step Adaptive Study Plan + One-Click Grounded Jarvis Prompts */}
+          <section
+            className={`sd-panel ${s.panel}`}
+            aria-labelledby="jarvis-curriculum-title"
+            data-jarvis-study-curriculum="true"
+          >
+            <div className={s.panelHead}>
+              <p className={s.eyebrow}>3-Step Adaptive Study Plan</p>
+              <span className={s.tag}>
+                {studyCurriculum.variant} · {studyCurriculum.position} · {String(studyCurriculum.street).toUpperCase()}
+              </span>
+            </div>
+            <h2 id="jarvis-curriculum-title" className={s.sectionTitle}>
+              Concept To Solver To Live Drill
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+              {studyCurriculum.steps.map((step) => (
+                <div
+                  key={step.id}
+                  style={{
+                    background: 'rgba(15, 23, 42, 0.78)',
+                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    borderRadius: 8,
+                    padding: 12,
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>
+                    Step {step.stepNumber}: {step.phaseLabel}
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc' }}>
+                    {step.title}
+                  </div>
+                  <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
+                    {step.summary}
+                  </p>
+                  <Link
+                    href={step.href}
+                    className={`sd-button ${s.button}`}
+                    style={{ textDecoration: 'none', textAlign: 'center', marginTop: 4 }}
+                  >
+                    {step.ctaLabel}
+                  </Link>
+                </div>
+              ))}
+            </div>
+
+            <div data-jarvis-quick-prompts="true" style={{ marginTop: 12, display: 'grid', gap: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>
+                One-Click Grounded Coaching Questions
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {studyCurriculum.quickPrompts.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`sd-button ${s.button}`}
+                    data-jarvis-quick-prompt-id={item.id}
+                    onClick={() => handleSelectQuickPrompt(item)}
+                    style={{ borderRadius: 8, fontSize: 12 }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </section>
 
           {loading ? (
