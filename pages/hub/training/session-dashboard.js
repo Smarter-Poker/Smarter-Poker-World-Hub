@@ -668,13 +668,16 @@ export default function SessionDashboard() {
     const handsToday = sessions
       .filter((s) => String(s?.created_at || '').startsWith(todayPrefix))
       .reduce((sum, s) => sum + (Number(s?.hands_played) || 0), 0);
+    const activeDays = new Set(
+      sessions.map((s) => String(s?.created_at || '').slice(0, 10)).filter((d) => d.length === 10),
+    ).size;
     return evaluateDailyStudyGoal({
       handsToday,
       goalTier: studyGoalTier,
-      currentStreak: streakInfo?.current || 0,
-      streakFreezeAvailable: (streakInfo?.current || 0) >= 7,
+      currentStreak: activeDays,
+      streakFreezeAvailable: activeDays >= 7,
     });
-  }, [sessions, studyGoalTier, streakInfo]);
+  }, [sessions, studyGoalTier]);
 
   useEffect(() => () => { adminSequence.current += 1; }, [opsOwnerId]);
 
