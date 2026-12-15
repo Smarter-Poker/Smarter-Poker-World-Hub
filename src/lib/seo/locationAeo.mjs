@@ -97,6 +97,7 @@ export function buildLocationFaqJsonLd({ stateName, stateCode, city, venueCount,
   const url = clean(canonicalUrl);
 
   return {
+    '@context': 'https://schema.org',
     '@type': 'FAQPage',
     '@id': `${url}#faq`,
     mainEntity: questions.map((item) => ({

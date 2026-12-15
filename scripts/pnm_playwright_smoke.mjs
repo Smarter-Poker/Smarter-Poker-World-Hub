@@ -134,7 +134,40 @@ async function main() {
     }
     results.push({ path: route.path, viewport: 'mobile', ok: !overflow, ...metrics });
   }
+
+  // 6. Mobile 390px interactive modal open/close + zero horizontal overflow
+  await mobilePage.goto(`${origin}/hub/daily-tournaments`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const mobileReportBtn = mobilePage.locator('[data-testid="daily-report-outdated-btn"]').first();
+  await mobileReportBtn.waitFor({ state: 'visible', timeout: 15000 });
+  await mobileReportBtn.click();
+  await mobilePage.waitForSelector('[data-testid="daily-submit-schedule-modal"]', { state: 'visible', timeout: 10000 });
+  const mobileModalMetrics = await mobilePage.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (mobileModalMetrics.scrollWidth > mobileModalMetrics.innerWidth + 2) {
+    mobileOverflows.push({ path: '/hub/daily-tournaments#report-modal', ...mobileModalMetrics });
+  }
+  const closeModalBtn = mobilePage.locator('button[aria-label="Close Submit Schedule Modal"]').first();
+  if (await closeModalBtn.count()) {
+    await closeModalBtn.click();
+    await mobilePage.waitForSelector('[data-testid="daily-submit-schedule-modal"]', { state: 'hidden', timeout: 10000 });
+  }
+  interactions.push({ name: 'mobile_daily_report_modal_and_overflow', ok: mobileModalMetrics.scrollWidth <= mobileModalMetrics.innerWidth + 2 });
   await mobilePage.close();
+
+  // 7. Offline fallback verification (cached venue banner on browser offline event)
+  const offlineCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const offlinePage = await offlineCtx.newPage();
+  offlinePage.on('pageerror', (e) => errors.push(`offline[${offlinePage.url()}]: ${String(e)}`));
+  await offlinePage.goto(`${origin}/hub/venues/bellagio-poker-room`, { waitUntil: 'load', timeout: 30000 });
+  await offlinePage.waitForSelector('main#main-content', { state: 'attached', timeout: 15000 });
+  await offlineCtx.setOffline(true);
+  await offlinePage.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await offlinePage.waitForSelector('[data-testid="venue-offline-banner"]', { state: 'visible', timeout: 10000 });
+  interactions.push({ name: 'offline_venue_cache_banner', ok: true });
+  await offlineCtx.setOffline(false);
+  await offlineCtx.close();
 
   await browser.close();
   console.log(JSON.stringify({

@@ -415,6 +415,8 @@ async function handler(req, res) {
     // suppressed, not retired into a canonical row, not excluded). A closed
     // room's rows used to keep flowing here by fuzzy venue-name match.
     const listedVenuesById = new Map();
+    const venueTodayById = new Map();
+    const nowMs = Date.now();
     // Per-source degradation flags. A failed PostgREST query used to be
     // indistinguishable from "no tournaments anywhere": the loops destructured
     // only `{ data }`, so an error produced `undefined`, the loop broke, and the
@@ -438,6 +440,8 @@ async function handler(req, res) {
       let query = sb.from('poker_venues')
         .select('id, name, city, state, latitude, longitude, logo_url, venue_type, timezone, is_active, is_suppressed, canonical_venue_id')
         .eq('is_active', true)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .is('canonical_venue_id', null)
         .order('id', { ascending: true });
       if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
       if (safeCity) query = query.ilike('city', `%${safeCity}%`);
@@ -474,6 +478,8 @@ async function handler(req, res) {
       let query = sb.from('poker_series')
         .select('id, series_uid, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, tour, series_type, events_count, total_events, event_count, is_featured, short_name, logo_url, website, schedule_pdf_url, structure_pdf_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
+        .lte('start_date', rangeEndKey)
+        .or(`end_date.gte.${rangeStartKey},end_date.is.null`)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         // in-list: bounded static constant SERVABLE_SERIES_QUALITIES (3 entries)
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
@@ -491,6 +497,8 @@ async function handler(req, res) {
       let query = sb.from('tournament_series')
         .select('id, series_uid, name, short_name, venue, venue_name, city, state, start_date, end_date, main_event_buyin, main_event_guaranteed, total_events, events_count, tour_code, series_type, is_featured, website, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
         .not('start_date', 'is', null)
+        .lte('start_date', rangeEndKey)
+        .or(`end_date.gte.${rangeStartKey},end_date.is.null`)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         // in-list: bounded static constant SERVABLE_SERIES_QUALITIES (3 entries)
         .in('data_quality', SERVABLE_SERIES_QUALITIES)
@@ -553,8 +561,8 @@ async function handler(req, res) {
       runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
       includeDaily
         ? Promise.all([
-            runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
-            runSafeFetch(() => fetchAllRows(buildDailyRecurringQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })),
+            runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 6 })),
+            runSafeFetch(() => fetchAllRows(buildDailyRecurringQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 6 })),
           ]).then(([datedRes, recRes]) => {
             if (datedRes?.__threw) return datedRes;
             if (recRes?.__threw) return recRes;
@@ -579,7 +587,11 @@ async function handler(req, res) {
         console.warn('[events-calendar] poker_venues incomplete:', venueResult.error?.message || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`);
       } else {
         for (const v of venueResult.rows) {
-          if (isListedRoom(v)) listedVenuesById.set(Number(v.id), v);
+          if (isListedRoom(v)) {
+            const vid = Number(v.id);
+            listedVenuesById.set(vid, v);
+            venueTodayById.set(vid, venueTodayIso(v, now));
+          }
           venueLocations[v.id] = v;
           if (v.name) {
             const cleanName = v.name.toLowerCase().trim();
@@ -655,9 +667,10 @@ async function handler(req, res) {
             // heuristic midnight/promotion/time-parser artifacts fail closed.
             if (!isServableDailyTournamentStartTime(t)) continue;
 
-            const venueInfo = listedVenuesById.get(Number(t.venue_id));
+            const venueIdNum = Number(t.venue_id);
+            const venueInfo = listedVenuesById.get(venueIdNum);
             if (!venueInfo) continue;
-            const venueToday = venueTodayIso(venueInfo, now);
+            const venueToday = venueTodayById.get(venueIdNum) ?? venueTodayIso(venueInfo, now);
 
             if (safeState && venueInfo?.state?.toUpperCase() !== safeState.toUpperCase()) continue;
             if (safeCity && !venueInfo?.city?.toLowerCase().includes(safeCity.toLowerCase())) continue;
@@ -731,7 +744,7 @@ async function handler(req, res) {
                 // Unknown timestamp is treated as stale (do not imply freshness we lack).
                 last_verified: t.scrape_timestamp || null,
                 is_stale: t.scrape_timestamp
-                  ? (Date.now() - new Date(t.scrape_timestamp).getTime()) > 30 * 24 * 60 * 60 * 1000
+                  ? (nowMs - new Date(t.scrape_timestamp).getTime()) > 30 * 24 * 60 * 60 * 1000
                   : true,
               });
             }
@@ -1129,28 +1142,27 @@ async function handler(req, res) {
       return true;
     });
 
-    // Sort
-    switch (sort) {
-      case 'buyin':
-        allEvents.sort((a, b) => (a.buy_in || 0) - (b.buy_in || 0));
-        break;
-      case 'buyin_desc':
-        allEvents.sort((a, b) => (b.buy_in || 0) - (a.buy_in || 0));
-        break;
-      case 'distance':
-        allEvents.sort((a, b) => (a.distance_mi ?? 99999) - (b.distance_mi ?? 99999));
-        break;
-      case 'time':
-        allEvents.sort((a, b) => parseTimeMinutes(a.start_time) - parseTimeMinutes(b.start_time));
-        break;
-      case 'date':
-      default:
+    // Sort (precompute start_time minutes once per event to avoid repeated regex work in comparator)
+    if (sort === 'time' || sort === 'date' || !['buyin', 'buyin_desc', 'distance'].includes(sort)) {
+      const sortMinByEvent = new WeakMap();
+      for (const ev of allEvents) {
+        sortMinByEvent.set(ev, parseTimeMinutes(ev.start_time));
+      }
+      if (sort === 'time') {
+        allEvents.sort((a, b) => sortMinByEvent.get(a) - sortMinByEvent.get(b));
+      } else {
         allEvents.sort((a, b) => {
           const dateComp = (a.event_date || 'zzzz').localeCompare(b.event_date || 'zzzz');
           if (dateComp !== 0) return dateComp;
-          return parseTimeMinutes(a.start_time) - parseTimeMinutes(b.start_time);
+          return sortMinByEvent.get(a) - sortMinByEvent.get(b);
         });
-        break;
+      }
+    } else if (sort === 'buyin') {
+      allEvents.sort((a, b) => (a.buy_in || 0) - (b.buy_in || 0));
+    } else if (sort === 'buyin_desc') {
+      allEvents.sort((a, b) => (b.buy_in || 0) - (a.buy_in || 0));
+    } else if (sort === 'distance') {
+      allEvents.sort((a, b) => (a.distance_mi ?? 99999) - (b.distance_mi ?? 99999));
     }
 
     const totalCount = allEvents.length;

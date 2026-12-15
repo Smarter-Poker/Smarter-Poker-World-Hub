@@ -44,11 +44,28 @@ async function probePng(url) {
   return res.status === 200 && ct.includes('image/png') && buf.length >= 100 && buf.subarray(0, 4).equals(PNG_MAGIC);
 }
 
-async function probeApiTelemetry(url, { maxBytes = null } = {}) {
+async function probeApiTelemetry(url, { maxBytes = null, probe304 = true } = {}) {
   const start = Date.now();
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
   const buf = await res.arrayBuffer();
   const bytes = buf.byteLength;
+  const etag = res.headers.get('etag') || null;
+  let etag304Status = null;
+  let etag304LatencyMs = null;
+  if (probe304 && etag && res.status === 200) {
+    const revalStart = Date.now();
+    try {
+      const res304 = await fetch(url, {
+        headers: { 'If-None-Match': etag },
+        signal: AbortSignal.timeout(15000),
+      });
+      etag304Status = res304.status;
+      etag304LatencyMs = Date.now() - revalStart;
+      if (res304.body) await res304.body.cancel().catch(() => {});
+    } catch {
+      etag304Status = null;
+    }
+  }
   return {
     status: res.status,
     latencyMs: Date.now() - start,
@@ -57,7 +74,10 @@ async function probeApiTelemetry(url, { maxBytes = null } = {}) {
     vercelCache: res.headers.get('x-vercel-cache') || null,
     cacheControl: res.headers.get('cache-control') || null,
     cdnCacheControl: res.headers.get('cdn-cache-control') || res.headers.get('vercel-cdn-cache-control') || null,
-    hasEtag: Boolean(res.headers.get('etag')),
+    hasEtag: Boolean(etag),
+    etag304Status,
+    etag304Ok: etag304Status === 304,
+    etag304LatencyMs,
   };
 }
 
@@ -151,6 +171,7 @@ async function main() {
   const offeringsJson = await offeringsRes.json().catch(() => null);
   const commanderOfferingsFeedOk = offeringsRes.status === 200 && typeof offeringsJson?.success === 'boolean';
   const payloadBudgetsOk = dailyTel.status === 200 && dailyTel.withinBudget && dailyTel.hasEtag && toursTel.status === 200 && toursTel.withinBudget && toursTel.hasEtag && seriesTel.status === 200 && seriesTel.withinBudget && seriesTel.hasEtag && liveCountsTel.status === 200 && liveCountsTel.withinBudget && liveCountsTel.hasEtag && eventsCalTel.status === 200 && eventsCalTel.withinBudget && eventsCalTel.hasEtag && venuesTel.status === 200 && venuesTel.withinBudget && venuesTel.hasEtag;
+  const etag304Ok = dailyTel.etag304Ok && liveCountsTel.etag304Ok && eventsCalTel.etag304Ok;
   const coverageFloorsOk = canary.passed >= 24 && canary.failed === 0 && dailyTel.bytes >= 100000 && toursTel.bytes >= 20000 && seriesTel.bytes >= 10000 && venuesTel.bytes >= 20000;
 
   const report = {
@@ -175,6 +196,7 @@ async function main() {
     llmsTxtOk,
     commanderOfferingsFeedOk,
     payloadBudgetsOk,
+    etag304Ok,
     coverageFloorsOk,
     apiTelemetry: {
       dailyTournaments: dailyTel,
