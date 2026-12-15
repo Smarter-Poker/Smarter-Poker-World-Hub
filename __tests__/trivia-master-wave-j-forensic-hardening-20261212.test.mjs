@@ -299,7 +299,7 @@ test('WAVE J LAW 8: PvP real action=rematch + live rematch toast + single-query 
     assert.match(read('pages/api/trivia/pvp/rivalries.js'), /trivia_pvp_rivalries_v1/);
     assert.match(read('pages/api/trivia/pvp/ratings.js'), /trivia_pvp_ratings_leaderboard_v1/);
 
-    assert.match(read('pages/hub/index.js'), /topOffset/);
+    assert.doesNotMatch(read('pages/hub/index.js'), /AcademyContinueHubCard|SeatTicketCountdownPill|top:\s*['"]54px['"]/);
     assert.match(read('pages/hub/user/[username].js'), /TriviaReadinessCard/);
     assert.doesNotMatch(read('pages/hub/profile.js'), /TriviaReadinessCard/);
     const statsPage = read('pages/hub/trivia/stats.js');

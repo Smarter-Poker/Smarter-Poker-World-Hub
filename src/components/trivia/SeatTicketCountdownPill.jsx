@@ -101,7 +101,7 @@ export default function SeatTicketCountdownPill({
     nowMs: nowMsOverride = null,
     onVisibilityChange = null,
     placement = 'inline',
-    topOffset = '54px',
+    topOffset = 'calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + 8px)',
 }) {
     const envTournamentsDisabled = (
         (typeof process !== 'undefined' && process?.env?.TRIVIA_TOURNAMENTS_ENABLED === 'false')
@@ -289,7 +289,7 @@ export default function SeatTicketCountdownPill({
                 data-seat-ticket-top-band="true"
                 style={{
                     position: 'fixed',
-                    top: topOffset || '54px',
+                    top: topOffset || 'calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + 8px)',
                     left: '12px',
                     right: '12px',
                     zIndex: 8895,

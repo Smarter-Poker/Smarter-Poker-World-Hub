@@ -6,9 +6,10 @@
  *   8. Zero-friction guest Lesson 1 -> signup carryover (`guestCarryover.mjs`)
  *      with honest pending reward copy, server-acknowledged-only forgetting,
  *      failure preservation, and concurrent claim deduplication.
- *   9. Lightweight client-only World Hub home resume bar (`hubResumeState.mjs`
- *      + `AcademyContinueHubCard.jsx`) with zero SSR/LCP impact and zero DOM
- *      for fresh visitors, graduates, or dismissed states.
+ *   9. Lightweight client-only Academy resume state (`hubResumeState.mjs`)
+ *      with zero SSR/LCP impact. The floating World Hub top-band card was
+ *      removed per owner direction (2026-12-15) so nothing peeks beneath
+ *      UniversalHeader on /hub.
  *  10. Mid-course fast-track skip prompt (`fastTrackOffer.mjs`) for early
  *      Chapter 1 learners acing lessons/quizzes, user-scoped dismissal.
  *  11. Academy -> GTO Training bridge (`trainingBridge.mjs`) verified 100%
@@ -324,16 +325,14 @@ test('Item #9: readHubResumeState returns null for fresh visitors, graduates, ot
   assert.equal(lv.href, '/hub/training/academy/phase-1/course-1-2?lesson=lesson-1-2-2&page=3');
 });
 
-test('Item #9: pages/hub/index.js loads AcademyContinueHubCard dynamically with ssr:false and zero network calls', () => {
+test('Item #9: pages/hub/index.js does not mount floating AcademyContinueHubCard under UniversalHeader (Dan 2026-12-15)', () => {
   const hubIndex = read('pages/hub/index.js');
-  assert.match(
-    hubIndex,
-    /const AcademyContinueHubCard = dynamic\(\s*\(\) => import\('\.\.\/\.\.\/src\/components\/training\/academy\/AcademyContinueHubCard'\),\s*\{\s*ssr:\s*false\s*\}\s*\);/
+  assert.doesNotMatch(hubIndex, /AcademyContinueHubCard/);
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'src/components/training/academy/AcademyContinueHubCard.jsx')),
+    false,
+    'AcademyContinueHubCard.jsx must be removed so no floating resume bar peeks under UniversalHeader on /hub'
   );
-  assert.match(hubIndex, /<AcademyContinueHubCard\b/);
-  const card = read('src/components/training/academy/AcademyContinueHubCard.jsx');
-  assert.doesNotMatch(card, /\bfetch\(|authedFetch|supabase/, 'zero blocking network calls on World Hub home');
-  assert.match(card, /if \(suppressed \|\| !resume\) return null;/, 'zero DOM for fresh visitors and graduates');
 });
 
 // ─── Item #10: Mid-Course Fast-Track Skip Prompt ─────────────────────────────
@@ -561,7 +560,6 @@ test('Item #12: coachRecentHands attaches an anonymized sampleHand from the cost
 
 test('All Lane C new/edited UI files uphold #SmarterDesign palette, >=44px targets, >=12px text, <=8px radius, and zero emojis', () => {
   const uiFiles = [
-    'src/components/training/academy/AcademyContinueHubCard.jsx',
     'src/components/training/academy/AcademyCourseDesk.jsx',
     'src/components/training/academy/AcademyCourseDesk.module.css',
     'src/components/training/academy/AcademyCourseDeskExtras.jsx',
