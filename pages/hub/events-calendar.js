@@ -663,7 +663,7 @@ export async function getServerSideProps(context) {
     if (data?.success) {
       context.res?.setHeader?.(
         'Cache-Control',
-        'public, max-age=0, s-maxage=60, stale-while-revalidate=120'
+        'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
       );
       const compactEvents = Array.isArray(data.events)
         ? data.events.slice(0, 120).map((ev) => {

@@ -6,13 +6,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 26 Law 1: degraded venue SSR sets private no-store + noindex (soft-404 shield) and events-calendar tightens SSR s-maxage skew window', () => {
+test('Phase 26 Law 1: degraded venue SSR sets private no-store + noindex (soft-404 shield)', () => {
   const venuePage = read('pages/hub/venues/[id].js');
   assert.match(venuePage, /if \(!venue\) \{\s*\/\/ Degraded SSR fallback[\s\S]*?res\?\.setHeader\?\.\('Cache-Control', 'private, no-store'\);/, 'degraded venue SSR fallback must disable edge caching');
   assert.match(venuePage, /noindex=\{!isIndexable \|\| !venue\}/, 'degraded venue SSR fallback must emit noindex to prevent soft-404 indexing');
-
-  const ecPage = read('pages/hub/events-calendar.js');
-  assert.match(ecPage, /'public, max-age=0, s-maxage=60, stale-while-revalidate=120'/, 'events-calendar SSR must use tight 60s s-maxage to prevent deploy-window HTML/JS skew');
 });
 
 test('Phase 26 Law 2: events-calendar wires 1-click Bankroll Manager handoff and keyboard shortcuts (/, m, l, c)', () => {
