@@ -27,7 +27,7 @@ const SNOOZE_KEY = 'sp_welcome_nudge_snoozed_until';
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const VISIBLE_MS = 8000;
 
-export default function WelcomePackageNudge({ eligible, userId }) {
+export default function WelcomePackageNudge({ eligible, userId, isVip = false }) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
 
@@ -64,9 +64,15 @@ export default function WelcomePackageNudge({ eligible, userId }) {
 
     const go = () => {
         setOpen(false);
-        try { capture('welcome_nudge_tapped', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
-        router.push('/hub/verify-phone');
+        try { capture('welcome_nudge_tapped', { surface: 'hub', pendingVipChips: isVip }); } catch (_e) { /* best-effort */ }
+        router.push(isVip ? '/hub/verify-phone?choice=phone' : '/hub/verify-phone');
     };
+
+    const title = isVip ? 'Claim Your 25 VIP Signup Chips' : 'Claim Your Free VIP Month';
+    const sub = isVip ? 'Verify Your Phone Number To Unlock Your 25 Chips' : 'Verify Your Phone For A Free VIP Month';
+    const aria = isVip
+        ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
+        : 'Claim Your Free VIP Month: Verify Your Phone Number';
 
     return (
         <div style={styles.wrap} role="status" aria-live="polite">
@@ -77,11 +83,11 @@ export default function WelcomePackageNudge({ eligible, userId }) {
                 }
             `}</style>
             <div style={styles.card}>
-                <button type="button" onClick={go} style={styles.body} aria-label="Claim your free VIP month: verify your phone number">
+                <button type="button" onClick={go} style={styles.body} aria-label={aria}>
                     <span style={styles.icon}><ShieldCheck size={18} strokeWidth={2} aria-hidden="true" /></span>
                     <span style={styles.text}>
-                        <span style={styles.title}>Claim Your Free VIP Month</span>
-                        <span style={styles.sub}>Verify Your Phone For A Free VIP Month</span>
+                        <span style={styles.title}>{title}</span>
+                        <span style={styles.sub}>{sub}</span>
                     </span>
                 </button>
                 <button type="button" onClick={dismiss} style={styles.close} aria-label="Not Now">

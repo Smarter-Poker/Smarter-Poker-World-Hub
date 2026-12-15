@@ -24,6 +24,7 @@ import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 export const VIP_NOTICE_TYPES = Object.freeze({
     introConfirmation: 'vip_intro_confirmation',
     firstRenewalReminder: 'vip_first_renewal_reminder',
+    renewalReward: 'vip_renewal_reward',
     paymentFailed: 'vip_payment_failed',
 });
 
@@ -238,6 +239,56 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
  * Notice 3. A renewal invoice was not paid.
  * `invoice` is the signed `invoice.payment_failed` object; one notice per
  * invoice however many times Stripe retries it.
+ */
+/**
+ * Paid recurring VIP renewal receipt: tells the member that their paid renewal
+ * went through and their 20 Promo Chips + 500 Diamonds have been credited.
+ */
+export function buildVipRenewalRewardNotice({ subscription, invoice, tier, status } = {}) {
+    const subscriptionId = objectId(subscription);
+    const invoiceId = objectId(invoice);
+    const amount = formatNoticeUsd(invoice?.amount_paid);
+    if (!subscriptionId
+        || !invoiceId
+        || status !== 'active'
+        || objectId(invoice?.subscription) !== subscriptionId
+        || invoice?.billing_reason !== 'subscription_cycle'
+        || invoice?.paid !== true
+        || !amount) {
+        return null;
+    }
+    const nextDate = formatNoticeDate(subscription?.current_period_end);
+    const nextLine = nextDate
+        ? `Your Next Renewal Is Scheduled For ${nextDate}.`
+        : 'You Can Manage Your Plan Anytime In The VIP Command Center.';
+    return composeNotice({
+        type: VIP_NOTICE_TYPES.renewalReward,
+        dedupeKey: `${VIP_NOTICE_TYPES.renewalReward}:${invoiceId}`,
+        title: 'VIP Renewed: +20 Promo Chips & +500 Diamonds',
+        message: `Your ${amount} VIP Renewal Went Through. 20 Promo Chips And 500 Diamonds Have Been Added To Your Account.`,
+        headline: 'VIP Renewed: +20 Promo Chips & +500 Diamonds',
+        lines: [
+            `Your ${amount} Smarter.Poker VIP Renewal Payment Went Through.`,
+            '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account As Your Paid Renewal Reward.',
+            nextLine,
+        ],
+        ctaLabel: 'Open VIP Command Center',
+        finePrint: FINE_PRINT,
+        data: {
+            source: 'vip_lifecycle',
+            stripe_subscription_id: subscriptionId,
+            stripe_invoice_id: invoiceId,
+            tier: tier || null,
+            amount_paid_cents: Number(invoice.amount_paid),
+            renewal_promo_chips: 20,
+            renewal_diamonds: 500,
+        },
+    });
+}
+
+/**
+ * Payment-failed notice: sent once per unpaid renewal invoice, even if Stripe
+ * retries it.
  */
 export function buildVipPaymentFailedNotice({ subscription, invoice, status } = {}) {
     const subscriptionId = objectId(subscription);

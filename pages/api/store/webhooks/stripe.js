@@ -21,6 +21,7 @@ import {
     buildVipFirstRenewalReminderNotice,
     buildVipIntroConfirmationNotice,
     buildVipPaymentFailedNotice,
+    buildVipRenewalRewardNotice,
     deliverVipLifecycleNotice,
 } from '../../../../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
@@ -1572,6 +1573,12 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
         const promo = await applyVipPromoAward(getSupabase(), outcome, invoice);
         if (promo.kind) console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
         await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
+            subscription: outcome.subscription,
+            invoice,
+            tier: outcome.tier,
+            status: outcome.status,
+        }));
+        await sendVipLifecycleNotice(outcome, () => buildVipRenewalRewardNotice({
             subscription: outcome.subscription,
             invoice,
             tier: outcome.tier,
