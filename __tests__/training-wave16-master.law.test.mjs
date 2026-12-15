@@ -660,3 +660,119 @@ test('Law 6: Zero Em/En Dashes, Zero Banned Colors, Live E2E Shell Guard & TS Co
     assert.doesNotMatch(src, BANNED_COLOR_RE, `${rel} must contain ZERO banned gold/amber/purple/pink hex colors`);
   }
 });
+
+// =============================================================================
+// LAW 7: Wave O-R Arena Controls, Confidence & Severity Wiring, Methodology,
+//        Anki TSV Export, Club Arena Matcher, Ledger Integrity & RTA Gate
+// =============================================================================
+
+test('Law 7: Wave O-R engines, UI wiring, ledger integrity audit, and RTA/admin fail-closed contracts', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+  const wave8 = await import('../src/lib/training/wave8Logic.mjs');
+
+  // 7a. Fatigue/tilt pacing alert
+  const steady = [
+    { isCorrect: true, decisionMs: 6500 },
+    { isCorrect: true, decisionMs: 7000 },
+    { isCorrect: false, decisionMs: 6200 },
+    { isCorrect: true, decisionMs: 6800 },
+    { isCorrect: true, decisionMs: 6400 },
+    { isCorrect: false, decisionMs: 5900 },
+  ];
+  assert.equal(core.evaluateSessionFatigueAlert(steady).shouldAlert, false);
+
+  const tilted = [
+    { isCorrect: true, decisionMs: 8000 },
+    { isCorrect: true, decisionMs: 7500 },
+    { isCorrect: false, decisionMs: 1100 },
+    { isCorrect: false, decisionMs: 900 },
+    { isCorrect: true, decisionMs: 1200 },
+    { isCorrect: false, decisionMs: 1000 },
+    { isCorrect: false, decisionMs: 850 },
+  ];
+  const fatigue = core.evaluateSessionFatigueAlert(tilted);
+  assert.equal(fatigue.shouldAlert, true);
+  assert.equal(fatigue.severity, 'high');
+  assert.equal(fatigue.recentMisses, 4);
+
+  // 7b. Stakes EV translation & pot-odds scratchpad
+  assert.ok(core.STAKES_PRESETS.length >= 4);
+  assert.equal(core.formatEvLossInStakes(0.45, 0).displayLabel, '-0.45 BB');
+  const twoFive = core.formatEvLossInStakes(0.4, 5);
+  assert.equal(twoFive.perHandDollars, 2);
+  assert.equal(twoFive.per100HandsDollars, 200);
+
+  const halfPot = core.computePotOddsScratchpad({ potSize: 10, betSize: 5 });
+  assert.equal(halfPot.ok, true);
+  assert.equal(halfPot.breakEvenEquityPct, 25);
+  assert.equal(halfPot.mdfPct, 66.7);
+  assert.equal(core.computePotOddsScratchpad({ potSize: 0, betSize: 5 }).ok, false);
+
+  // 7c. Formula-safe PII-free Anki TSV & honest Club Arena matcher
+  const tsv = core.buildAnkiStudyDeckTsv([
+    { gameId: '=cash-002', position: 'BTN', street: 'flop', evLossBb: 0.35, correctConcept: '+Bet 33% Pot' },
+  ]);
+  assert.match(tsv, /^#separator:tab/m);
+  assert.ok(tsv.includes("'=cash-002"));
+  assert.ok(!tsv.includes('\u2014'));
+
+  const riverMatch = core.matchClubArenaHandToTrainingGame({ gameType: 'cash', street: 'river', potType: 'srp', effectiveStackBb: 100 });
+  assert.equal(riverMatch.gameId, 'cash-012');
+  assert.match(riverMatch.caveat, /not a live solver calculation/i);
+
+  // 7d. UI wiring checks
+  const arena = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(arena, /data-arena-a11y-reduced-motion="true"/);
+  assert.match(arena, /data-arena-a11y-handedness="true"/);
+  assert.match(arena, /data-arena-a11y-untimed="true"/);
+  assert.match(arena, /data-arena-stakes-ev-toggle="true"/);
+  assert.match(arena, /data-arena-pot-odds-scratchpad-toggle="true"/);
+  assert.match(arena, /data-arena-confidence-picker="true"/);
+  assert.match(arena, /data-training-severity-tier=/);
+  assert.match(arena, /!untimedMode && !externalModalOpen/);
+
+  const hook = readText('src/hooks/useGTOTrainer.js');
+  assert.match(hook, /confidencePct/);
+  assert.match(hook, /serverEvidence:\s*\{/);
+
+  const entry = readText('src/components/training/TrainingGameEntry.jsx');
+  assert.match(entry, /\/hub\/training\/methodology/);
+
+  const methodology = readText('pages/hub/training/methodology.js');
+  assert.match(methodology, /data-training-methodology-hero="true"/);
+  assert.match(methodology, /data-training-board-texture-explorer="true"/);
+  assert.match(methodology, /countLabel\(item\.games,\s*'Game'\)/);
+
+  const dashboard = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashboard, /data-training-export-anki="true"/);
+  assert.match(dashboard, /data-training-club-arena-matcher="true"/);
+  assert.match(dashboard, /data-admin-health-check="true"/);
+  assert.match(dashboard, /\/api\/training\/admin-inventory\?view=health/);
+
+  // 7e. RTA gate & admin-inventory health view fail-closed checks
+  const blocked = wave8.evaluateActiveTableRtaGate([
+    { table_id: 'tbl-live-1', status: 'active', is_sitting_out: false, left_at: null },
+  ]);
+  assert.equal(blocked.blocked, true);
+  assert.equal(blocked.reason, 'ACTIVE_LIVE_TABLE_SEAT');
+  assert.equal(wave8.evaluateActiveTableRtaGate([{ table_id: 'tbl-live-1', status: 'active', is_sitting_out: true, left_at: null }]).blocked, false);
+  assert.equal(wave8.evaluateActiveTableRtaGate([]).blocked, false);
+
+  const adminSrc = readText('pages/api/training/admin-inventory.js');
+  assert.match(adminSrc, /if \(view === 'health'\)/);
+  assert.match(adminSrc, /duplicateActiveApprovals/);
+
+  // 7f. Full ledger integrity audit (when full scripts/ci checkout is present)
+  const auditScript = absPath('scripts/ci/audit-training-ledger-integrity.mjs');
+  if (fs.existsSync(auditScript)) {
+    const { execFileSync } = await import('node:child_process');
+    const rawOut = execFileSync(process.execPath, [auditScript], { encoding: 'utf8' });
+    const audit = JSON.parse(rawOut);
+    assert.equal(audit.ok, true, `Ledger integrity audit failed: ${(audit.failures || []).join('; ')}`);
+    assert.equal(audit.totalGames, 107);
+    assert.equal(audit.playableGames, 107);
+    assert.equal(audit.duplicateActiveApprovals, 0);
+    assert.equal(audit.invalidFingerprints, 0);
+    assert.equal(audit.leakedRevokedSelections, 0);
+  }
+});
