@@ -69,7 +69,7 @@ export default function SmarterScheduleAlertBar({
       source: 'compare-page-top-bar',
       eyebrow: '100% Free Alternative',
       heading: 'Try Smarter.Poker Free & Unlock 30 Days Free VIP',
-      subcopy: 'Get 100+ Free Academy Lessons, 52 Zero-Paywall Calculators & 520+ Verified US Poker Rooms In One Account.',
+      subcopy: 'Get 100+ Free Academy Lessons, 52 Zero-Paywall Calculators & Live US Poker Room Schedules In One Account.',
       ctaText: 'Start Free Account',
     },
     freerolls: {
