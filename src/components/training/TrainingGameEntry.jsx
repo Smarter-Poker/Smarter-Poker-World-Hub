@@ -87,6 +87,9 @@ export default function TrainingGameEntry({
               <Link href="/hub/training" className="sd-button">
                 <ArrowLeft size={16} aria-hidden /> Back To Training Games
               </Link>
+              <Link href="/hub/training/glossary?section=methodology" className="sd-button" data-training-methodology-link="true">
+                Proof Of Math
+              </Link>
             </div>
             <TrainingImageHeader slug={slug} title={title} help={description} titleId="training-game-title" />
           </div>

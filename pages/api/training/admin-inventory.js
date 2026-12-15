@@ -262,6 +262,59 @@ export default async function handler(req, res) {
       });
     }
 
+    if (view === 'health') {
+      const summary = buildTrainingAdminCoverageSummary({
+        library: TRAINING_LIBRARY,
+        ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
+        reportRows: [],
+      });
+      const cacheCountsOutcome = await supabase
+        .rpc('training_solver_cache_game_counts_v1')
+        .then((result) => result)
+        .catch(() => ({ data: null, error: { message: 'cache_counts_unavailable' } }));
+      const cacheAvailable = !cacheCountsOutcome?.error && Array.isArray(cacheCountsOutcome?.data);
+      const cacheRows = cacheAvailable ? cacheCountsOutcome.data : [];
+      const cacheBelowFloorCount = cacheAvailable
+        ? cacheRows.filter((row) => Number(row.active_count ?? row.question_count ?? row.count ?? 0) < 20).length
+        : null;
+
+      const ledgerEntries = Array.isArray(APPROVED_TRAINING_QUESTION_REVIEWS)
+        ? APPROVED_TRAINING_QUESTION_REVIEWS
+        : (Array.isArray(APPROVED_TRAINING_QUESTION_REVIEWS?.reviews) ? APPROVED_TRAINING_QUESTION_REVIEWS.reviews : []);
+      const seenActiveKeys = new Set();
+      let duplicateActiveApprovals = 0;
+      for (const entry of ledgerEntries) {
+        if (!entry || entry.status !== 'approved') continue;
+        const key = `${entry.gameId || ''}::${entry.questionId || ''}`;
+        if (seenActiveKeys.has(key)) duplicateActiveApprovals += 1;
+        seenActiveKeys.add(key);
+      }
+
+      const healthy = Boolean(
+        summary.totals.playableGames === summary.totals.totalGames
+        && summary.totals.gamesBelowMinimum === 0
+        && summary.totals.projectionMismatchCount === 0
+        && duplicateActiveApprovals === 0
+        && (cacheBelowFloorCount === null || cacheBelowFloorCount === 0),
+      );
+
+      return res.status(200).json({
+        success: true,
+        view: 'health',
+        checkedAt: new Date().toISOString(),
+        healthy,
+        totalGames: summary.totals.totalGames,
+        playableGames: summary.totals.playableGames,
+        totalApproved: summary.totals.totalApproved,
+        totalRevoked: summary.totals.totalRevoked,
+        gamesBelowMinimum: summary.totals.gamesBelowMinimum,
+        projectionMismatchCount: summary.totals.projectionMismatchCount,
+        duplicateActiveApprovals,
+        cacheAvailable,
+        cacheBelowFloorCount,
+      });
+    }
+
     const reportLimit = 500;
     const reportsOutcome = await supabase
       .from('training_question_reports')

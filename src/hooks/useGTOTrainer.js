@@ -1787,6 +1787,9 @@ export default function useGTOTrainer(
         timeSpentMs: Number.isFinite(Number(submission.timeSpentMs))
           ? Math.max(50, Math.round(Number(submission.timeSpentMs)))
           : null,
+        ...(Number.isFinite(Number(submission.confidencePct))
+          ? { confidencePct: Math.min(100, Math.max(0, Math.round(Number(submission.confidencePct)))) }
+          : {}),
       };
       let lastNetworkFailure = false;
       try {
@@ -1821,6 +1824,9 @@ export default function useGTOTrainer(
                 bettingStructure: submissionPayload.bettingStructure,
                 format: submissionPayload.format,
                 timeSpentMs: submissionPayload.timeSpentMs,
+                ...(submissionPayload.confidencePct !== undefined
+                  ? { confidencePct: submissionPayload.confidencePct }
+                  : {}),
               }),
             });
           } catch (networkErr) {
@@ -2103,6 +2109,9 @@ export default function useGTOTrainer(
         ...(Number.isFinite(Number(meta?.decisionMs)) && Number(meta.decisionMs) > 0
           ? { decisionTimeMs: Math.max(50, Math.round(Number(meta.decisionMs))) }
           : {}),
+        ...(Number.isFinite(Number(meta?.confidencePct))
+          ? { confidencePct: Math.min(100, Math.max(0, Math.round(Number(meta.confidencePct)))) }
+          : {}),
       };
       const submissionLease = captureTrainingLease();
       if (
@@ -2151,6 +2160,10 @@ export default function useGTOTrainer(
             },
           } : {}),
           scenario: revealedScenario,
+          serverEvidence: {
+            severityTier: serverEvidence.severityTier || null,
+            confidenceCalibration: serverEvidence.confidenceCalibration || null,
+          },
           _gradingContext: publicQuestion._gradingContext,
           _retryCount: Math.max(Number(publicQuestion?._retryCount) || 0, Number(entry?.retryCountAtSubmit) || 0),
         };
