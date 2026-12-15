@@ -4,9 +4,9 @@
  *
  * WHY: mounted once in pages/_app.js so every World Hub page tells the
  * player the truth when the network is gone, instead of each page inventing
- * its own error state (or none). It sits under the iPhone notch via
- * env(safe-area-inset-top) and above the header (z 1000 is the toast layer
- * in src/components/sandbox/paTokens.js, and this is a status toast).
+ * its own error state (or none). It anchors directly below --sp-header-height
+ * (falling back to env(safe-area-inset-top) on headerless routes) so it is
+ * never hidden behind UniversalHeader (z 10050) and never appears above it.
  *
  * The Retry button is 44px tall (global touch rule) and calls `onRetry`;
  * with no handler it reloads the page, which is what a player would do by
@@ -38,7 +38,7 @@ export default function OfflineBar({ onRetry }) {
       data-offline-bar="true"
       style={{
         position: 'fixed',
-        top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+        top: 'calc(var(--sp-header-height, env(safe-area-inset-top, 0px)) + 8px)',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 1000,

@@ -300,7 +300,15 @@ export default function GuestConversionBar() {
 
         .sd-guest-bar--below-header {
           top: var(--sp-header-height, calc(100vw * 168 / 1648));
+          margin-top: var(
+            --sp-header-height,
+            calc(env(safe-area-inset-top, 0px) + clamp(58px, 10.2vw, 168px))
+          );
           padding-top: 0;
+        }
+
+        :global(body:has(.sd-guest-bar--below-header) .approved-global-header__clearance) {
+          display: none;
         }
 
         .sd-guest-bar__inner {
