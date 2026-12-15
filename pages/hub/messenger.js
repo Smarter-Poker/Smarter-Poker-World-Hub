@@ -3265,15 +3265,15 @@ function MessengerPage() {
                     </div>
                     <ContinuityStatus controller={continuity} theme={C} />
                     {showSavedMessages && <section aria-label="Saved Messages List" style={{ padding: '8px 16px', color: C.text, borderBottom: `1px solid ${C.border}` }}>
-                        {continuity.loading ? <p>Loading Saved Messages...</p> : continuity.errors.has('read') ? <p>Saved Messages Are Unavailable.</p>
-                            : continuity.saved.length === 0 ? <p>No Saved Messages Yet</p> : continuity.saved.map(item => <div key={item.messageId} style={{ marginBottom: 12 }}>
+                        {continuity.loading ? <p key="saved-loading"><span>Loading Saved Messages...</span></p> : continuity.errors.has('read') ? <p key="saved-error"><span>Saved Messages Are Unavailable.</span></p>
+                            : continuity.saved.length === 0 ? <p key="saved-empty"><span>No Saved Messages Yet</span></p> : <div key="saved-list">{continuity.saved.map(item => <div key={item.messageId} style={{ marginBottom: 12 }}>
                                 <button type="button" aria-label="Open Saved Message" disabled={!item.message || item.message.is_deleted} onClick={() => openSavedMessage(item)}
                                     style={{ border: 0, background: 'none', color: C.text, textAlign: 'left', cursor: 'pointer', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                    {item.message && !item.message.is_deleted ? (messengerPreviewText(item.message.content || '', 120) || 'Saved Message') : 'Message Is No Longer Available'}
+                                    <span>{item.message && !item.message.is_deleted ? (messengerPreviewText(item.message.content || '', 120) || 'Saved Message') : 'Message Is No Longer Available'}</span>
                                 </button>
                                 <button type="button" aria-label="Remove Saved Message" onClick={() => continuity.write(item.conversationId, 'saved', { messageId: item.messageId, saved: false })}
-                                    style={continuityButtonStyle}>Remove</button>
-                            </div>)}
+                                    style={continuityButtonStyle}><span>Remove</span></button>
+                            </div>)}</div>}
                         {continuity.hasMoreSaved && !continuity.loading && <button type="button" style={continuityButtonStyle} onClick={() => continuity.read(null, continuity.nextSavedCursor)}>Load More Saved Messages</button>}
                     </section>}
                     {/* Header - SmarterPoker Messenger Style */}
@@ -3297,7 +3297,7 @@ function MessengerPage() {
                             {totalUnreadCount > 0 && (
                                 <button type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
                                     aria-label="Mark All Messages As Read" style={{ ...continuityButtonStyle, opacity: markingAllRead ? 0.6 : 1 }}>
-                                    {markingAllRead ? 'Marking...' : 'Mark All Read'}
+                                    <span key={markingAllRead ? 'marking' : 'idle'}>{markingAllRead ? 'Marking...' : 'Mark All Read'}</span>
                                 </button>
                             )}
                         </div>
@@ -3498,20 +3498,20 @@ function MessengerPage() {
                                             textTransform: 'uppercase',
                                             color: C.textSec,
                                         }}>
-                                            Messages
-                                            {messageHitsLoading || messageHitsError ? '' : ` (${messageHits.length})`}
+                                            <span>Messages</span>
+                                            {!messageHitsLoading && !messageHitsError && <span key="hit-count">{` (${messageHits.length})`}</span>}
                                         </div>
 
                                         {messageHitsLoading && (
-                                            <div style={{ padding: '6px 16px', fontSize: 13, color: C.textSec }}>
-                                                Searching...
+                                            <div key="hits-loading" style={{ padding: '6px 16px', fontSize: 13, color: C.textSec }}>
+                                                <span>Searching...</span>
                                             </div>
                                         )}
 
-                                        {messageHitsError && <div role="status" style={{ padding: '6px 16px', fontSize: 13, color: C.textSec }}>{messageHitsError}</div>}
+                                        {messageHitsError && <div key="hits-error" role="status" style={{ padding: '6px 16px', fontSize: 13, color: C.textSec }}><span>{messageHitsError}</span></div>}
                                         {!messageHitsLoading && !messageHitsError && messageHits.length === 0 && (
-                                            <div style={{ padding: '6px 16px', fontSize: 13, color: C.textSec }}>
-                                                No Messages Match That.
+                                            <div key="hits-empty" style={{ padding: '6px 16px', fontSize: 13, color: C.textSec }}>
+                                                <span>No Messages Match That.</span>
                                             </div>
                                         )}
 
@@ -3693,7 +3693,7 @@ function MessengerPage() {
                                     }, prefillText || '');
                                 }} />
                         ) : activeConversation ? (
-                            <>
+                            <Fragment key={`conv:${activeConversation.id}`}>
                                 {/* Chat Header */}
                                 <div data-messenger-chat-header style={{
                                     padding: isMobile ? '8px 8px 8px 4px' : '10px 16px',
@@ -3738,15 +3738,17 @@ function MessengerPage() {
                                             {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
                                         </div>}
                                         <div style={{ fontSize: 12, color: isActiveOtherOnline ? C.green : C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {activeConversation.isAccounting ? 'Invoices And Accounting Discussions' : isActiveOtherOnline ? 'Active Now' : otherUserLastSeen ? `Active ${(() => {
-                                                const diff = Date.now() - new Date(otherUserLastSeen).getTime();
-                                                const mins = Math.floor(diff / 60000);
-                                                if (mins < 1) return 'just now';
-                                                if (mins < 60) return `${mins}m ago`;
-                                                const hrs = Math.floor(mins / 60);
-                                                if (hrs < 24) return `${hrs}h ago`;
-                                                return `${Math.floor(hrs / 24)}d ago`;
-                                            })()}` : 'Offline'}
+                                            <span key={activeConversation.isAccounting ? 'acct' : isActiveOtherOnline ? 'online' : otherUserLastSeen ? 'seen' : 'offline'}>
+                                                {activeConversation.isAccounting ? 'Invoices And Accounting Discussions' : isActiveOtherOnline ? 'Active Now' : otherUserLastSeen ? `Active ${(() => {
+                                                    const diff = Date.now() - new Date(otherUserLastSeen).getTime();
+                                                    const mins = Math.floor(diff / 60000);
+                                                    if (mins < 1) return 'just now';
+                                                    if (mins < 60) return `${mins}m ago`;
+                                                    const hrs = Math.floor(mins / 60);
+                                                    if (hrs < 24) return `${hrs}h ago`;
+                                                    return `${Math.floor(hrs / 24)}d ago`;
+                                                })()}` : 'Offline'}
+                                            </span>
                                         </div>
                                     </div>
 
@@ -3846,8 +3848,10 @@ function MessengerPage() {
                                             </div>
 
                                             {messageSearchQuery.trim().length >= 2 && (
-                                                <div role="status" style={{ padding: '6px 0', fontSize: 13, color: C.textSec }}>
-                                                    {conversationSearch.loading ? 'Searching...' : conversationSearch.error || (messageSearchResults.length === 0 ? 'No Messages Match That.' : '')}
+                                                <div key="conv-search-status" role="status" style={{ padding: '6px 0', fontSize: 13, color: C.textSec }}>
+                                                    <span key={conversationSearch.loading ? 'loading' : conversationSearch.error ? 'error' : messageSearchResults.length === 0 ? 'empty' : 'ok'}>
+                                                        {conversationSearch.loading ? 'Searching...' : conversationSearch.error || (messageSearchResults.length === 0 ? 'No Messages Match That.' : '')}
+                                                    </span>
                                                 </div>
                                             )}
                                             {/* Search Results Dropdown */}
@@ -3865,7 +3869,7 @@ function MessengerPage() {
                                                     zIndex: 100,
                                                 }}>
                                                     <div style={{ padding: '8px 12px', fontSize: 12, color: C.textSec, borderBottom: `1px solid ${C.border}` }}>
-                                                        {messageSearchResults.length} result{messageSearchResults.length !== 1 ? 's' : ''}
+                                                        <span>{`${messageSearchResults.length} ${messageSearchResults.length === 1 ? 'result' : 'results'}`}</span>
                                                     </div>
                                                     {messageSearchResults.map(result => (
                                                         <div
@@ -3915,10 +3919,12 @@ function MessengerPage() {
                                         justifyContent: 'center',
                                         gap: 8,
                                     }}>
-                                        <span style={{ animation: connectionStatus === 'reconnecting' ? 'pulse 1.5s infinite' : 'none' }}>
+                                        <span key={`icon-${connectionStatus}`} style={{ animation: connectionStatus === 'reconnecting' ? 'pulse 1.5s infinite' : 'none' }}>
                                             {connectionStatus === 'reconnecting' ? '⟳' : '!'}
                                         </span>
-                                        {connectionStatus === 'reconnecting' ? 'Reconnecting...' : 'Connection Lost'}
+                                        <span key={`label-${connectionStatus}`}>
+                                            {connectionStatus === 'reconnecting' ? 'Reconnecting...' : 'Connection Lost'}
+                                        </span>
                                     </div>
                                 )}
 
@@ -3960,17 +3966,17 @@ function MessengerPage() {
                                 }}>
                                     {/* Loading older messages indicator */}
                                     {loadingOlderMessages && (
-                                        <div style={{ textAlign: 'center', padding: '12px 0', color: C.textSec, fontSize: 13 }}>
-                                            Loading Older Messages...
+                                        <div key="loading-older" style={{ textAlign: 'center', padding: '12px 0', color: C.textSec, fontSize: 13 }}>
+                                            <span>Loading Older Messages...</span>
                                         </div>
                                     )}
                                     {/* Accounting conversations describe documents, not a synthetic user. */}
                                     {activeConversation.isAccounting ? (
-                                        <AccountingConversationIntroduction title={activeTitle} theme={C} />
-                                    ) : <div style={{ textAlign: 'center', marginBottom: 24, padding: '0 20px' }}>
+                                        <AccountingConversationIntroduction key="intro-accounting" title={activeTitle} theme={C} />
+                                    ) : <div key="intro-member" style={{ textAlign: 'center', marginBottom: 24, padding: '0 20px' }}>
                                         <Avatar src={otherUser?.avatar_url} name={activeTitle} size={80} showOnline={false} />
-                                        <div style={{ marginTop: 12, fontWeight: 600, fontSize: 17 }}>{activeTitle}</div>
-                                        <div style={{ color: C.textSec, fontSize: 13 }}>Smarter.Poker Member</div>
+                                        <div style={{ marginTop: 12, fontWeight: 600, fontSize: 17 }}><span>{activeTitle}</span></div>
+                                        <div style={{ color: C.textSec, fontSize: 13 }}><span>Smarter.Poker Member</span></div>
                                         {otherUser?.username && <Link href={`/hub/user/${otherUser.username}`} style={{
                                             display: 'inline-block',
                                             marginTop: 12,
@@ -3984,18 +3990,28 @@ function MessengerPage() {
                                         }}>View Profile</Link>}
                                     </div>}
 
+                                    {/* Keyed state containers + element-wrapped text prevent
+                                        NotFoundError(removeChild) when browser auto-translate
+                                        (e.g. Chrome Android Translate) wraps text nodes in <font>
+                                        before React transitions loading -> empty -> messages. */}
                                     {loadingMessages ? (
-                                        <div style={{ textAlign: 'center', padding: 40, color: C.textSec }}>
-                                            Loading Messages...
+                                        <div key="loading-messages" style={{ textAlign: 'center', padding: 40, color: C.textSec }}>
+                                            <span>Loading Messages...</span>
                                         </div>
                                     ) : messages.length === 0 ? (
-                                        <div style={{ textAlign: 'center', padding: 40, color: C.textSec }}>
-                                            {activeConversation.isAccounting ? 'No Accounting Documents Or Discussions Yet' : <>
-                                                <div style={{ fontSize: 32, marginBottom: 8 }}>👋</div>
-                                                Say Hi To Start The Conversation!
-                                            </>}
+                                        <div key="empty-messages" style={{ textAlign: 'center', padding: 40, color: C.textSec }}>
+                                            {activeConversation.isAccounting ? (
+                                                <span key="empty-accounting">No Accounting Documents Or Discussions Yet</span>
+                                            ) : (
+                                                <div key="empty-dm">
+                                                    <div style={{ fontSize: 32, marginBottom: 8 }}>👋</div>
+                                                    <div><span>Say Hi To Start The Conversation!</span></div>
+                                                </div>
+                                            )}
                                         </div>
-                                    ) : (() => {
+                                    ) : (
+                                        <div key="message-list">
+                                        {(() => {
                                         const _today = new Date();
                                         const _yesterday = new Date(_today);
                                         _yesterday.setDate(_today.getDate() - 1);
@@ -4071,12 +4087,16 @@ function MessengerPage() {
                                                 </Fragment>
                                             );
                                         })
-                                    ); })()}
+                                        ); })()}
+                                        </div>
+                                    )}
                                     {/* Typing indicator */}
                                     {otherTyping && <TypingIndicator name={otherUser?.display_name || otherUser?.username} theme={C} />}
                                     {hasNewerMessages && <button type="button" disabled={loadingNewerMessages} onClick={loadNewerMessages}
                                         style={{ ...continuityButtonStyle, display: 'block', margin: '12px auto' }}>
-                                        {loadingNewerMessages ? 'Loading Newer Messages...' : 'Load Newer Messages'}
+                                        <span key={loadingNewerMessages ? 'loading-newer' : 'load-newer'}>
+                                            {loadingNewerMessages ? 'Loading Newer Messages...' : 'Load Newer Messages'}
+                                        </span>
                                     </button>}
                                     <div ref={messagesEndRef} />
                                 </div>
@@ -4127,9 +4147,9 @@ function MessengerPage() {
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             color: 'white', fontSize: 9, fontWeight: 700
                                         }}>
-                                            {!clubPage.avatar_url && (clubPage.name?.[0] || 'C')}
+                                            {!clubPage.avatar_url && <span>{clubPage.name?.[0] || 'C'}</span>}
                                         </div>
-                                        <span style={{ fontWeight: 600 }}>Messaging As {clubPage.name}</span>
+                                        <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>
                                 )}
                                 {/* Message Input */}
@@ -4142,7 +4162,7 @@ function MessengerPage() {
                                         borderLeft: `3px solid ${C.blue}`,
                                     }}>
                                         <div style={{ flex: 1, overflow: 'hidden' }}>
-                                            <div style={{ fontSize: 11, color: C.blue, fontWeight: 600 }}>Replying To {replyToMessage.profiles?.username || 'Message'}</div>
+                                            <div style={{ fontSize: 11, color: C.blue, fontWeight: 600 }}><span>{`Replying To ${replyToMessage.profiles?.username || 'Message'}`}</span></div>
                                             <div style={{
                                                 fontSize: 13, color: C.textSec,
                                                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -4353,10 +4373,10 @@ function MessengerPage() {
                                         onClose={() => setGalleryViewerItem(null)}
                                     />
                                 )}
-                            </>
+                            </Fragment>
                         ) : (
                             /* No conversation selected */
-                            <div style={{
+                            <div key="no-conversation" style={{
                                 flex: 1,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -4365,8 +4385,8 @@ function MessengerPage() {
                                 color: C.textSec,
                             }}>
                                 <div style={{ fontSize: 80, marginBottom: 16 }}></div>
-                                <h2 style={{ margin: 0, color: C.text, fontWeight: 600 }}>Select A Conversation</h2>
-                                <p style={{ marginTop: 8, color: C.textSec }}>Choose From Your Existing Chats Or Search For Someone New</p>
+                                <h2 style={{ margin: 0, color: C.text, fontWeight: 600 }}><span>Select A Conversation</span></h2>
+                                <p style={{ marginTop: 8, color: C.textSec }}><span>Choose From Your Existing Chats Or Search For Someone New</span></p>
                             </div>
                         )}
                 </main >

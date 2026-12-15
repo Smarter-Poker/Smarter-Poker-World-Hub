@@ -231,6 +231,14 @@ jobs:
           node scripts/ci/check-vercelignore-parity.mjs --merge-against "origin/${{ github.base_ref || 'main' }}"
           node --test __tests__/module-parse-and-bindings.law.test.mjs
 
+      # CHECK 28B (Dec 14 /auth/login React #321 & Dec 15 /hub/messenger removeChild):
+      # Enforce React Rules of Hooks with zero allowlist across pages/ and src/,
+      # and verify Messenger DOM reconciliation safety invariants.
+      - name: "CHECK 28B: React Rules of Hooks & Messenger DOM Reconciliation Safety"
+        run: |
+          node scripts/ci/check-react-hooks-rules.mjs
+          node --test __tests__/react-hooks-rules-gate.test.mjs __tests__/messenger-dom-reconcile-safety.law.test.mjs
+
       # CHECK 29 (incident 86bcafc1 / VercelDeploymentFailed): Every pre-build
       # test executed by Vercel (`scripts["build:vercel"]`) must also gate PRs
       # inside Pre-Deploy Safety Checks under BOTH Vercel's NODE_ENV=production
