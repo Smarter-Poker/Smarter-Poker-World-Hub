@@ -16,6 +16,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterGoatBraceletSpotQuiz from '../../src/components/seo/SmarterGoatBraceletSpotQuiz';
 import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 import { SITE_URL, LEARN_URL, ORGANIZATION_ID } from '../../src/lib/learn/learnSite.js';
@@ -272,6 +273,12 @@ export default function BestPokerPlayersPage() {
         <h1 style={{ fontSize: 34, fontWeight: 800, color: '#f2f7ff', margin: '0 0 14px 0', lineHeight: 1.2 }}>
           Best Poker Players Of All Time: Top 10 Legends &amp; Modern Pros
         </h1>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Poker Pro Study & GTO"
+          redirectPath="/learn/best-poker-players"
+        />
 
         <p
           id="quick-answer-summary"

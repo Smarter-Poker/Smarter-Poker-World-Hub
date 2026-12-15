@@ -1690,6 +1690,8 @@ import './world-hub-phase30-compare-freerolls-rake-cro.law.test.mjs';
 import './world-hub-phase31-rules-glossary-learn-bestfree-cro.law.test.mjs';
 // Phase 32: Above-the-fold CRO alert bars across all remaining 8 commercial best-free hubs and the master /tools hub.
 import './world-hub-phase32-all-bestfree-tools-hub-cro.law.test.mjs';
+// Phase 33: Above-the-fold CRO alert bars across poker-rooms state/city guides, poker-series guides, /games/[variant], and /learn/best-poker-players.
+import './world-hub-phase33-rooms-guides-games-players-cro.law.test.mjs';
 // Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
 import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';

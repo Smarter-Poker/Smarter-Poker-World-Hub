@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
@@ -239,6 +240,12 @@ export default function USStatePokerDetailPage({
           <p style={styles.lead}>
             <strong>Direct State Summary:</strong> {stateGuide.summary}
           </p>
+
+          <SmarterScheduleAlertBar
+            variant="map"
+            label={`${stateGuide.name} Poker Rooms`}
+            redirectPath={`/poker-rooms/states/${stateGuide.slug}`}
+          />
 
           <div style={styles.metricsGrid}>
             <div style={styles.metricCard}>

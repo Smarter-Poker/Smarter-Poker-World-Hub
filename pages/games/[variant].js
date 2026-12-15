@@ -18,6 +18,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterLearnBridgeCard from '../../src/components/seo/SmarterLearnBridgeCard';
 import {
   GAMES_AS_OF,
@@ -135,6 +136,12 @@ export default function PokerVariantDetailPage({ variant, peerVariants = [] }) {
             </div>
 
             <h1 style={styles.h1}>{variant.h1}</h1>
+
+            <SmarterScheduleAlertBar
+              variant="learn"
+              label={variant.h1}
+              redirectPath={`/games/${variant.slug}`}
+            />
 
             <div id="quick-answer-summary" style={styles.summaryBox}>
               <div style={styles.summaryLabel}>OFFICIAL VARIANT DEFINITION</div>

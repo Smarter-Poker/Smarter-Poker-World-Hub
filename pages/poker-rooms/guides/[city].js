@@ -15,6 +15,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
@@ -189,6 +190,12 @@ function PokerMarketCityGuidePage({ guide }) {
         <p id="quick-answer-summary" style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
           <strong>Direct Market Overview:</strong> {guide.summary}
         </p>
+
+        <SmarterScheduleAlertBar
+          variant="map"
+          label={guide.h1}
+          redirectPath={`/poker-rooms/guides/${guide.slug}`}
+        />
 
         {/* Regional Market KPI Grid */}
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16, marginBottom: 32 }}>
