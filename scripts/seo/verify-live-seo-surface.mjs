@@ -2208,6 +2208,62 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 97. Phase 31: /rules/[slug] and /glossary/[term] render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rRule, rGloss] = await Promise.all([
+      fetchImpl(`${origin}/rules/texas-holdem`),
+      fetchImpl(`${origin}/glossary/gto`),
+    ]);
+    const [hRule, hGloss] = await Promise.all([
+      rRule.status === 200 ? rRule.text() : Promise.resolve(''),
+      rGloss.status === 200 ? rGloss.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rRule.status === 200 &&
+      rGloss.status === 200 &&
+      hRule.includes('smarter-schedule-alert-bar') &&
+      hGloss.includes('smarter-schedule-alert-bar');
+    record(
+      'phase31-rules-and-glossary-cro-bars-live',
+      ok,
+      `rule=${hRule.includes('smarter-schedule-alert-bar')} glossary=${hGloss.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 98. Phase 31: /learn/[topic] strategy lessons render above-the-fold SmarterScheduleAlertBar
+  {
+    const rLesson = await fetchImpl(`${origin}/learn/pot-odds`);
+    const hLesson = rLesson.status === 200 ? await rLesson.text() : '';
+    const ok = rLesson.status === 200 && hLesson.includes('smarter-schedule-alert-bar');
+    record(
+      'phase31-learn-topic-cro-bar-live',
+      ok,
+      `status=${rLesson.status} alert=${hLesson.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 99. Phase 31: Flagship best-free comparison hubs render above-the-fold SmarterScheduleAlertBar
+  {
+    const [rCourses, rGto] = await Promise.all([
+      fetchImpl(`${origin}/compare/best-free-poker-courses`),
+      fetchImpl(`${origin}/compare/best-free-gto-wizard-alternatives`),
+    ]);
+    const [hCourses, hGto] = await Promise.all([
+      rCourses.status === 200 ? rCourses.text() : Promise.resolve(''),
+      rGto.status === 200 ? rGto.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rCourses.status === 200 &&
+      rGto.status === 200 &&
+      hCourses.includes('smarter-schedule-alert-bar') &&
+      hGto.includes('smarter-schedule-alert-bar');
+    record(
+      'phase31-best-free-hubs-cro-bars-live',
+      ok,
+      `courses=${hCourses.includes('smarter-schedule-alert-bar')} gto=${hGto.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 
 const PAGE_PATH = '/compare/best-free-poker-courses';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -128,6 +129,12 @@ export default function BestFreePokerCoursesPage() {
             Most Poker Training Sites Charge Hundreds Per Year And Lock Their Practice Tools Behind Subscriptions. Here Is How Smarter.Poker’s 100% Free Interactive Poker Academy Compares Against Paid Platforms.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Best Free Poker Courses"
+          redirectPath={PAGE_PATH}
+        />
 
         <section aria-labelledby="courses-list" style={{ marginBottom: 28 }}>
           <h2 id="courses-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top Online Poker Courses Compared</h2>

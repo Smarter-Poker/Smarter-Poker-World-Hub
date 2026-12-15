@@ -23,6 +23,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { resolveConceptToolBridge } from '../../src/lib/seo/conceptToolBridge.mjs';
@@ -204,6 +205,12 @@ export default function GlossaryTermPage({ term, related, products, lessons = []
           <h1 style={styles.h1}>{term.term}</h1>
 
           <p style={styles.lead}>{term.definition}</p>
+
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label={term.term}
+            redirectPath={`/glossary/${term.slug}`}
+          />
 
           <p style={styles.category}>
             Category:{' '}
