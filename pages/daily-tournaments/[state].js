@@ -4,6 +4,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import {
@@ -245,6 +246,14 @@ export default function StateDailyTournamentsPage({
         ? `There Are ${gtdCount.toLocaleString()} Guaranteed Prize Pool Daily And Weekly Tournaments Listed In ${stateMeta.name}. You Can Filter By Guarantee, Buy-In, And Day Of Week In Our Interactive Daily Tournament Finder.`
         : `Use The Smarter.Poker Interactive Daily Tournament Finder To Filter ${stateMeta.name} Schedules By Guarantee, Buy-In, Game Type, And Start Time.`,
     },
+    ...(minBuyIn
+      ? [
+          {
+            q: `What Is The Lowest Buy-In Daily Poker Tournament In ${stateMeta.name}?`,
+            a: `Verified Daily Poker Tournaments In ${stateMeta.name} Start From $${minBuyIn.toLocaleString()} Across ${totalVenues} Active Poker Rooms.`,
+          },
+        ]
+      : []),
   ];
 
   const topEvents = venueGroups
@@ -311,8 +320,16 @@ export default function StateDailyTournamentsPage({
   return (
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
-        title={`${stateMeta.name} Daily Poker Tournaments`}
-        description={`Live ${stateMeta.name} (${stateMeta.code}) Daily And Nightly Poker Tournament Schedules Across ${totalVenues || 'All'} Rooms. Compare Buy-Ins, Start Times, Guarantees, And Venue Details.`}
+        title={
+          totalTournaments > 0 && minBuyIn
+            ? `${stateMeta.name} Daily Poker Tournaments: ${totalTournaments.toLocaleString()} Games From $${minBuyIn.toLocaleString()}`
+            : `${stateMeta.name} Daily Poker Tournaments`
+        }
+        description={
+          totalTournaments > 0 && minBuyIn
+            ? `${totalTournaments.toLocaleString()} Live ${stateMeta.name} (${stateMeta.code}) Daily Poker Tournaments Starting From $${minBuyIn.toLocaleString()} Across ${totalVenues || 'All'} Rooms With Buy-Ins, Guarantees, And Start Times.`
+            : `Live ${stateMeta.name} (${stateMeta.code}) Daily And Nightly Poker Tournament Schedules Across ${totalVenues || 'All'} Rooms. Compare Buy-Ins, Start Times, Guarantees, And Venue Details.`
+        }
         canonical={pagePath}
         ogImage={`/api/og/tool-card?tool=venues&title=${encodeURIComponent(`${stateMeta.name} Daily Poker Tournaments`)}&subtitle=${encodeURIComponent(`${totalTournaments.toLocaleString()} Schedules Across ${totalVenues} Rooms`)}&badge=${encodeURIComponent(`${stateMeta.code} Live Schedule`)}`}
         jsonLd={jsonLd}
@@ -596,6 +613,11 @@ export default function StateDailyTournamentsPage({
             ))}
           </div>
         </section>
+
+        <SmarterScheduleEmbedBox
+          embedUrl={`https://smarter.poker/embed/daily-tournaments?state=${stateMeta.code}`}
+          label={`Embed Live ${stateMeta.name} Daily Poker Tournaments On Your Site`}
+        />
 
         <SmarterAccountUnlockGate variant="video-drill" />
       </main>
