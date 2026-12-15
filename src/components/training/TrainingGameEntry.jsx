@@ -64,6 +64,10 @@ export default function TrainingGameEntry({
   const title = game?.isCatalogExercise ? game.name : entryTitle;
   const description = game?.isCatalogExercise ? game.focus
     : hrefGameId === 'adv-006' ? 'Calculate Break-Even Equity And Call EV For River Bets With Stated Odds.' : entryDescription;
+  const seoMetaDescription =
+    typeof entryDescription === 'string' && entryDescription.trim().length >= 110
+      ? entryDescription.trim()
+      : description;
   const facts = game?.isCatalogExercise || game?.category === 'PSYCHOLOGY' || ['adv-002', 'adv-006', 'adv-013'].includes(hrefGameId) ? [] : [
     config?.format && { label: 'Table Format', value: config.format },
     config?.stackDepth && { label: 'Stack Depth', value: config.stackDepth.replace(/BB/g, ' BB') },
@@ -71,7 +75,7 @@ export default function TrainingGameEntry({
 
   return (
     <>
-      <SEOHead title={title} description={description} canonical={canonical} noindex={!indexable} />
+      <SEOHead title={title} description={seoMetaDescription} canonical={canonical} noindex={!indexable} />
       <div className={s.shell}>
         <main className={s.page}>
           <div className="sp-training-head">

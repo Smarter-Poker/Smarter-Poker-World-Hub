@@ -103,8 +103,20 @@ const SEO_SINGLE_PREFIXES = new Set([
   'glossary',
   'poker-series',
   'freerolls',
+  'daily-tournaments',
+  'es',
+  'pt',
 ]);
-const SEO_HUB_PREFIXES = new Set(['series', 'venues', 'poker-near-me', 'poker-series', 'poker-tours']);
+const SEO_HUB_PREFIXES = new Set([
+  'series',
+  'venues',
+  'poker-near-me',
+  'poker-series',
+  'poker-tours',
+  'poker-academy',
+  'daily-tournaments',
+  'events-calendar',
+]);
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 const SAFE_FIRST_SEGMENT_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 const SAFE_UNLOCK_KEY_RE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -418,7 +430,21 @@ export function summarizeSignupAttribution(users, options = {}) {
 
 function isSyntheticProbeUser(user) {
   const email = cleanLower(user?.email || '');
-  if (email.endsWith('.invalid') || email.endsWith('.local') || email.endsWith('@hydra.bot') || email.endsWith('@smarter.poker')) {
+  // Tombstoned/anonymized PostDeploy & crest_cert probe accounts store a raw
+  // base64 hash in auth.users.email with no "@" sign. Exclude them cleanly.
+  if (email && !email.includes('@')) {
+    return true;
+  }
+  if (
+    email.endsWith('.invalid') ||
+    email.endsWith('.local') ||
+    email.endsWith('.test') ||
+    email.endsWith('@hydra.bot') ||
+    email.endsWith('@smarter.poker') ||
+    email.endsWith('@example.com') ||
+    email.endsWith('@mail.tm') ||
+    email.startsWith('signup_probe')
+  ) {
     return true;
   }
   const meta = extractUserMeta(user);

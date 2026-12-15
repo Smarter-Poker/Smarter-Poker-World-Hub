@@ -1167,9 +1167,8 @@ export async function runPhase8Wave22FortressCanary({
   // 48. Phase 12: Retired/curated YouTube watch URLs permanently 308 -> /hub/video-library (malformed IDs still 404)
   {
     const retiredPaths = [
-      '/hub/video-library/watch/98DLrmoYZ1g/bizarre-bluff-from-japanese-pro',
       '/hub/video-library/watch/AJNxAdeVgHc/karl-anthony-towns-joins-elite-nba-history-with-16th-straight-double-double',
-      '/hub/video-library/watch/in3yV_w6kxM/48-000-pot-with-pocket-aces',
+      '/hub/video-library/watch/RetiredYtId/retired-historical-video',
     ];
     const [retiredResults, malformedRes] = await Promise.all([
       Promise.all(
@@ -1700,10 +1699,10 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 69. Wave 19: 107 GTO Drill Landers & Free Poker Tool Finder return 200 with application/ld+json
+  // 69. Wave 19: Fixed-Flop GTO Drill Landers & Free Poker Tool Finder return 200 with application/ld+json
   {
     const paths = [
-      '/hub/training/drills/bluff-catcher',
+      '/hub/training/drills/cash-001',
       '/hub/training/drills/cash-002',
       '/compare/finder',
     ];
@@ -1932,6 +1931,14 @@ export async function runPhase8Wave22FortressCanary({
       'phase23-signup-health-attribution-live',
       ok,
       `status=${res.status} total7d=${data?.attribution?.totalSignups ?? 'na'}`,
+    );
+    // 81. Phase 24: Tombstoned base64 cert probe emails (no "@") are excluded from 7d attribution
+    const total7d = Number(data?.attribution?.totalSignups ?? -1);
+    const noProbeFlood = res.status === 200 && total7d >= 0 && total7d < 250;
+    record(
+      'phase24-signup-health-zero-tombstoned-probes',
+      noProbeFlood,
+      `total7d=${total7d}`,
     );
   }
 

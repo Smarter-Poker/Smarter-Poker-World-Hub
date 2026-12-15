@@ -43,6 +43,7 @@ import { runLifecycleRetention } from '../../../src/lib/promoCampaigns/lifecycle
 import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRunner.mjs';
 import { notify } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
+import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -172,6 +173,22 @@ async function handler(req, res) {
             console.error('[academy-reminders]', academyReminders.error);
         }
 
+        // Phase 24: KINGS CLUB 25-chip invite offers (auto-claim for any invited
+        // player who joined via any door + one-time branded Resend email & SMS).
+        // Rides this hourly schedule (zero net-new crons). Isolated try/catch.
+        let kingsClubInvites = null;
+        try {
+            kingsClubInvites = await runKingsClubInviteOffers(sb, {
+                sendEmail: sendBulkEmail,
+                sendSms,
+                log: (m) => console.log(m),
+                deadline: startedAt + 295_000,
+            });
+        } catch (e) {
+            kingsClubInvites = { error: String(e?.message || e) };
+            console.error('[kings-club-invites]', kingsClubInvites.error);
+        }
+
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -180,9 +197,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

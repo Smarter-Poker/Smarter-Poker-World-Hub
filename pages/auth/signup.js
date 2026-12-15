@@ -26,6 +26,7 @@ import {
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
+import { validateSignupEmail } from '../../src/lib/acquisition/emailValidation.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
 import { arenaInviteFromQuery, isArenaInviteCode, readArenaInvite, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
 import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
@@ -905,8 +906,9 @@ export default function SignUpPage() {
       return;
     }
 
-    if (!isValidEmail(formData.email.trim())) {
-      setError('Please Enter A Valid Email Address');
+    const emailCheck = validateSignupEmail(formData.email.trim());
+    if (!emailCheck.valid || !isValidEmail(formData.email.trim())) {
+      setError(emailCheck.error || 'Please Enter A Valid Email Address');
       setLoading(false);
       return;
     }
