@@ -251,7 +251,7 @@ export async function fetchMyFreerollsProgress(
     try {
       const { data: attRows, error: attError } = await supabase
         .from('commander_freeroll_attendance')
-        .select('id, qualification_id, freeroll_id, checked_in_at, status')
+        .select('qualification_id, registered_at, checked_in_at')
         .in('qualification_id', qualIds.slice(start, start + 100));
 
       if (!attError && Array.isArray(attRows)) {
@@ -335,7 +335,11 @@ export async function fetchMyFreerollsProgress(
       ironman_bonus_chips: ironmanBonusChips,
       referral_bonus_chips: referralBonusChips,
       checked_in: Boolean(attendance?.checked_in_at),
-      attendance_status: attendance?.status || null,
+      attendance_status: attendance?.checked_in_at
+        ? 'checked_in'
+        : attendance?.registered_at
+          ? 'registered'
+          : null,
       qr_payload: `FREEROLL:${fr.id}:${cleanUserId}`,
       public_standings_url: `/commander/freerolls/public/${encodeURIComponent(fr.id)}`,
       pnm_venue_url: venue

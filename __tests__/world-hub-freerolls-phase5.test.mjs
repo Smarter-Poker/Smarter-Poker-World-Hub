@@ -303,7 +303,7 @@ test('/api/freerolls/my-progress aggregates cross-club progress, seat draws, QR 
   ];
 
   const attendance = [
-    { id: 'att-1', qualification_id: 'q-1', freeroll_id: 'fr-active-1', checked_in_at: '2026-12-28T18:30:00Z', status: 'checked_in' },
+    { qualification_id: 'q-1', registered_at: '2026-12-28T17:00:00Z', checked_in_at: '2026-12-28T18:30:00Z' },
   ];
 
   const fakeDb = createFakeSupabase({
