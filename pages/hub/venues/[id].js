@@ -110,6 +110,11 @@ const NextStartingEventBanner = dynamic(
   { ssr: false }
 );
 
+const LiveClubFreerollsBanner = dynamic(
+  () => import('../../../src/components/poker-near-me/LiveClubFreerollsBanner'),
+  { ssr: false }
+);
+
 const VenueTrustBreakdown = dynamic(
   () => import('../../../src/components/poker-near-me/VenueTrustBreakdown'),
   { ssr: false }
@@ -4623,6 +4628,16 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
             </section>
+            )}
+
+            {/* ============================================ */}
+            {/* LIVE CLUB COMMANDER FREEROLLS SECTION         */}
+            {/* ============================================ */}
+            {venue?.id && (
+              <LiveClubFreerollsBanner
+                venueId={venue.id}
+                title="Live Club Freerolls At This Room"
+              />
             )}
 
             {/* ============================================ */}
