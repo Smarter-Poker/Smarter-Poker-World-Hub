@@ -1,4 +1,5 @@
 import * as reviewCoverage from '../src/lib/training/trainingReviewCoverage.mjs';
+import * as wave16Core from '../src/lib/training/wave16Core.mjs';
 import * as sm2LeakQueue from '../src/lib/training/sm2LeakQueue.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -89,6 +90,7 @@ function loadReadApi(relativePath, resultsByTable) {
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/training/trainingReviewCoverage.mjs': reviewCoverage,
+    '../../../src/lib/training/wave16Core.mjs': wave16Core,
     '../../../src/data/TRAINING_LIBRARY': {
       TRAINING_LIBRARY: [{ id: 'cash-999', name: 'Unreviewed', category: 'Cash', difficulty: 1 },
         { id: 'cash-001', name: 'Preflop Math', category: 'Cash', difficulty: 2 },
