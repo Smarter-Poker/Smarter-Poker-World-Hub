@@ -492,6 +492,18 @@ test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Color
           { status: 200, headers: { 'Content-Type': 'text/html' } },
         );
       }
+      if (parsed.pathname === '/hub/training/jarvis') {
+        return new Response(
+          '<html><body><section data-jarvis-study-curriculum="true"><div data-jarvis-quick-prompts="true"></div></section></body></html>',
+          { status: 200, headers: { 'Content-Type': 'text/html' } },
+        );
+      }
+      if (parsed.pathname === '/hub/training/session-dashboard') {
+        return new Response(
+          '<html><body><script id="__NEXT_DATA__" type="application/json">{}</script></body></html>',
+          { status: 200, headers: { 'Content-Type': 'text/html' } },
+        );
+      }
       return new Response(
         '<html><head><script type="application/ld+json">{"@type":"WebPage"}</script></head></html>',
         { status: 200, headers: { 'Content-Type': 'text/html' } },
@@ -502,7 +514,7 @@ test('Law 6: Canary, E2E Specs, TS Contracts, Zero Em Dashes & Zero Banned Color
       fetchImpl: mockFetch,
     });
     assert.equal(receipt.ok, true, `Canary must pass all checks: ${JSON.stringify(receipt.checks.filter((c) => !c.ok))}`);
-    assert.equal(receipt.checks.length, 18, 'Canary must execute all 18 checks including Wave T Proof Of Math & admin health fail-closed');
+    assert.equal(receipt.checks.length, 20, 'Canary must execute all 20 checks including Wave U Jarvis & Session Dashboard SSR');
   }
 
   // e2e/* is excluded from Vercel upload by .vercelignore; enforce in full repo / CI checkouts.

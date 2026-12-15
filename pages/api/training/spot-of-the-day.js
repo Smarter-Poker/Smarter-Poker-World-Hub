@@ -35,6 +35,7 @@ function hashString(input) {
 }
 
 export const SPOT_CACHE_TTL_MS = 15 * 60 * 1000;
+export const SPOT_DB_TIMEOUT_MS = 5_000;
 const TOP_CANDIDATE_BATCH_SIZE = 5;
 let _spotCache = null; // { dateCST, at, payload }
 let _spotInFlight = null;
@@ -187,6 +188,7 @@ export default async function handler(req, res) {
 
     let payload = null;
     let usedFallback = false;
+    let fallbackReason = null;
 
     const VALIDATED_INDEX_BUCKETS = [
       { gameType: 'gto_v31_cash', stackDepth: 80 },
@@ -264,21 +266,41 @@ export default async function handler(req, res) {
         });
         _spotInFlight = { dateCST, promise };
       }
-      payload = await _spotInFlight.promise;
+      let timeoutHandle = null;
+      const timeoutPromise = new Promise((_, reject) => {
+        timeoutHandle = setTimeout(() => {
+          const timeoutErr = new Error('SPOT_DB_TIMEOUT');
+          timeoutErr.code = 'SPOT_DB_TIMEOUT';
+          reject(timeoutErr);
+        }, SPOT_DB_TIMEOUT_MS);
+      });
+      try {
+        payload = await Promise.race([_spotInFlight.promise, timeoutPromise]);
+      } finally {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      }
       if (payload) {
         _spotCache = { dateCST, at: Date.now(), payload };
       }
     } catch (dbErr) {
-      reportApiError(dbErr, req);
+      if (dbErr?.code === 'SPOT_DB_TIMEOUT') {
+        fallbackReason = 'timeout';
+      } else {
+        reportApiError(dbErr, req);
+      }
       console.warn('[SpotOfTheDay] Falling back to deterministic catalog summary:', dbErr?.message || dbErr);
     }
 
     if (!payload) {
       usedFallback = true;
+      if (!fallbackReason) fallbackReason = 'empty';
       payload = buildFallbackPayload(dateCST);
     }
 
     res.setHeader('X-Spot-Cache', 'MISS');
+    if (fallbackReason) {
+      res.setHeader('X-Spot-Fallback', fallbackReason);
+    }
     res.setHeader(
       'Cache-Control',
       usedFallback

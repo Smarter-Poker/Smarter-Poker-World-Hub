@@ -15,6 +15,7 @@ import { TRAINING_JOURNEY_STAGES } from '../../../src/lib/training/trainingJourn
 
 const CANONICAL_STAGE_SET = new Set(TRAINING_JOURNEY_STAGES);
 const FAILURE_STAGE_SET = new Set(TRAINING_JOURNEY_STAGES.filter((s) => s.endsWith('-failed')));
+export const OPS_FUNNEL_TIMEOUT_MS = 6_500;
 
 let _supabase = null;
 function getSupabase() {
@@ -86,12 +87,42 @@ export default async function handler(req, res) {
       reportsQuery = reportsQuery.eq('user_id', user.id);
     }
 
-    const [eventsOutcome, reportsOutcome] = await Promise.all([
+    let timeoutHandle = null;
+    const queriesPromise = Promise.all([
       eventsQuery,
       reportsQuery
         .then((result) => result)
         .catch(() => ({ data: null, error: { message: 'reports_unavailable' } })),
     ]);
+
+    let eventsOutcome;
+    let reportsOutcome;
+    try {
+      if (typeof setTimeout === 'function') {
+        const timeoutPromise = new Promise((_, reject) => {
+          timeoutHandle = setTimeout(() => {
+            const timeoutErr = new Error('TRAINING_FUNNEL_TIMEOUT');
+            timeoutErr.code = 'TRAINING_FUNNEL_TIMEOUT';
+            reject(timeoutErr);
+          }, OPS_FUNNEL_TIMEOUT_MS);
+        });
+        [eventsOutcome, reportsOutcome] = await Promise.race([queriesPromise, timeoutPromise]);
+      } else {
+        [eventsOutcome, reportsOutcome] = await queriesPromise;
+      }
+    } catch (raceErr) {
+      if (raceErr?.code === 'TRAINING_FUNNEL_TIMEOUT') {
+        console.warn('[OpsFunnel] Query exceeded timeout budget:', OPS_FUNNEL_TIMEOUT_MS);
+        return res.status(503).json({
+          success: false,
+          code: 'TRAINING_FUNNEL_TIMEOUT',
+          error: 'Training funnel telemetry timed out. Please retry.',
+        });
+      }
+      throw raceErr;
+    } finally {
+      if (timeoutHandle && typeof clearTimeout === 'function') clearTimeout(timeoutHandle);
+    }
 
     if (eventsOutcome.error) {
       console.warn('[OpsFunnel] training_events query failed:', eventsOutcome.error.message);

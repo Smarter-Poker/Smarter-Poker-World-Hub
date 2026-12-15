@@ -1671,3 +1671,106 @@ export function buildSpoilerFreeSpotCardUrl({
   params.set('spoilerFree', '1');
   return `/api/og/training-daily-card?${params.toString()}`;
 }
+
+// ============================================================================
+// WAVE U - JARVIS ADAPTIVE 3-STEP STUDY CURRICULUM & QUICK COACHING PROMPTS
+// ============================================================================
+
+const STREET_FOCUS_MAP = Object.freeze({
+  preflop: {
+    conceptTitle: 'Preflop Opening And 3-Bet Range Geometry',
+    conceptSummary: 'Review baseline open-raise thresholds, blocker selection, and stack-depth adjustments before drilling.',
+    promptFocus: 'preflop range construction and 3-bet/call thresholds',
+  },
+  flop: {
+    conceptTitle: 'Flop C-Bet Frequency And Board Texture Mechanics',
+    conceptSummary: 'Compare range advantage vs nut advantage across dry, paired, and connected flop textures.',
+    promptFocus: 'flop continuation-bet sizing, range advantage, and check-back protection',
+  },
+  turn: {
+    conceptTitle: 'Turn Polarization And Equity Denial',
+    conceptSummary: 'Study how geometric turn sizing polarizes value and bluffs when pot-to-stack ratios compress.',
+    promptFocus: 'turn barrel selection, card-removal blockers, and pot geometry',
+  },
+  river: {
+    conceptTitle: 'River Bluff-Catching And Minimum Defense Frequency',
+    conceptSummary: 'Anchor river decisions around pot odds, blocker effects, and unexploitable bluff-to-value ratios.',
+    promptFocus: 'river bluff-catching indifference, blocker priority, and value-bet thinness',
+  },
+});
+
+export function buildJarvisStudyCurriculum({
+  topLeak = null,
+  hasVerifiedLeak = false,
+  drillHref = '/hub/training/arena/cash-002',
+} = {}) {
+  const leak = topLeak && typeof topLeak === 'object' ? topLeak : {};
+  const variant = sanitizeAsciiText(String(leak.variant || 'nlh').toUpperCase(), 16) || 'NLH';
+  const streetKey = String(leak.street || 'flop').toLowerCase().trim();
+  const streetInfo = STREET_FOCUS_MAP[streetKey] || STREET_FOCUS_MAP.flop;
+  const streetLabel = streetKey.charAt(0).toUpperCase() + streetKey.slice(1);
+  const position = sanitizeAsciiText(String(leak.position || 'BTN').toUpperCase(), 12) || 'BTN';
+  const gameId = sanitizeAsciiText(String(leak.gameId || 'cash-002'), 64) || 'cash-002';
+  const avgEvLossBb = Number.isFinite(Number(leak.avgEvLossBb)) ? Number(Number(leak.avgEvLossBb).toFixed(2)) : 0;
+  const safeDrillHref = typeof drillHref === 'string' && drillHref.startsWith('/') ? drillHref : `/hub/training/arena/${encodeURIComponent(gameId)}`;
+
+  const steps = [
+    {
+      stepNumber: 1,
+      id: 'concept',
+      phaseLabel: 'Concept Study',
+      title: streetInfo.conceptTitle,
+      summary: streetInfo.conceptSummary,
+      href: '/hub/training/glossary?section=methodology',
+      ctaLabel: 'Open Math Reference',
+    },
+    {
+      stepNumber: 2,
+      id: 'range',
+      phaseLabel: 'Range Inspection',
+      title: `Inspect ${position} ${streetLabel} 13x13 Solver Matrix`,
+      summary: `Compare exact PioSOLVER frequencies, equity distribution, and nut share for ${variant} ${position} ${streetLabel} nodes.`,
+      href: `/hub/training/spot-lab?street=${encodeURIComponent(streetKey)}&position=${encodeURIComponent(position)}`,
+      ctaLabel: 'Open Spot Lab',
+    },
+    {
+      stepNumber: 3,
+      id: 'drill',
+      phaseLabel: 'Targeted Drill',
+      title: `Drill ${variant} ${position} ${streetLabel} (${gameId})`,
+      summary: hasVerifiedLeak
+        ? `Target your verified ${avgEvLossBb} BB/hand leak with immediate server-graded EV feedback.`
+        : 'Complete 10 calibrated hands to establish your verified position-by-street baseline.',
+      href: safeDrillHref,
+      ctaLabel: 'Launch Targeted Drill',
+    },
+  ];
+
+  const quickPrompts = [
+    {
+      id: 'principles',
+      label: `Top 3 ${position} ${streetLabel} Principles`,
+      prompt: `Break down the top 3 GTO principles for ${variant} ${position} ${streetLabel} play, focusing on ${streetInfo.promptFocus}.`,
+    },
+    {
+      id: 'blockers',
+      label: `${streetLabel} Blocker Priority`,
+      prompt: `Which suit and rank blockers matter most when choosing between betting, calling, and folding from ${position} on the ${streetLabel} in ${variant}?`,
+    },
+    {
+      id: 'mistakes',
+      label: 'Common Pool Leaks',
+      prompt: `What are the most costly mistakes players make from ${position} on the ${streetLabel} in ${variant}, and how should I verify my adjustments without over-folding or over-bluffing?`,
+    },
+  ];
+
+  return {
+    basis: hasVerifiedLeak ? 'verified-history' : 'baseline-calibration',
+    variant,
+    street: streetKey,
+    position,
+    gameId,
+    steps,
+    quickPrompts,
+  };
+}
