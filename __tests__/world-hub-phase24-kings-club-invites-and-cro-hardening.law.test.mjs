@@ -113,37 +113,35 @@ test('Phase 24: kingsClubInviteOffers builds branded messages, claims joins, sen
             return {
               eq() {
                 return {
-                  or() {
+                  async limit() {
                     return {
-                      async limit() {
-                        return {
-                          data: [
-                            {
-                              id: 'offer-1',
-                              user_id: 'u-1',
-                              club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4',
-                              invite_code: 'ZG9YGMZ',
-                              amount: 25,
-                              email_sent_at: null,
-                              email_error: null,
-                              sms_sent_at: null,
-                              sms_error: null,
-                            },
-                            {
-                              id: 'offer-2',
-                              user_id: 'u-2',
-                              club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4',
-                              invite_code: 'ZG9YGMZ',
-                              amount: 25,
-                              email_sent_at: null,
-                              email_error: null,
-                              sms_sent_at: null,
-                              sms_error: null,
-                            },
-                          ],
-                          error: null,
-                        };
-                      },
+                      data: [
+                        {
+                          id: 'offer-1',
+                          user_id: 'u-1',
+                          club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4',
+                          invite_code: 'ZG9YGMZ',
+                          amount: 25,
+                          note: '',
+                          email_sent_at: null,
+                          email_error: null,
+                          sms_sent_at: null,
+                          sms_error: null,
+                        },
+                        {
+                          id: 'offer-2',
+                          user_id: 'u-2',
+                          club_id: 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4',
+                          invite_code: 'ZG9YGMZ',
+                          amount: 25,
+                          note: '',
+                          email_sent_at: null,
+                          email_error: null,
+                          sms_sent_at: null,
+                          sms_error: null,
+                        },
+                      ],
+                      error: null,
                     };
                   },
                 };
@@ -182,7 +180,9 @@ test('Phase 24: kingsClubInviteOffers builds branded messages, claims joins, sen
   };
 
   const res = await runKingsClubInviteOffers(mockSb, {
+    autoSeedIndependent: false,
     sendEmail: async (payload) => {
+      assert.ok(Array.isArray(payload.to), 'delivery.mjs sendBulkEmail requires to to be an Array');
       sentEmails.push(payload);
       return { ok: true, id: 'email-1' };
     },
@@ -196,7 +196,7 @@ test('Phase 24: kingsClubInviteOffers builds branded messages, claims joins, sen
   assert.equal(res.emails_sent, 1);
   assert.equal(res.emails_skipped_invalid, 1);
   assert.equal(res.sms_sent, 1);
-  assert.equal(sentEmails[0].to, 'keith557444@gmail.com');
+  assert.deepEqual(sentEmails[0].to, ['keith557444@gmail.com']);
   assert.equal(sentSms[0].to, '+18042145540');
   assert.ok(updates.some((u) => u.id === 'offer-2' && String(u.patch.email_error || '').startsWith('invalid_email:')));
 });
