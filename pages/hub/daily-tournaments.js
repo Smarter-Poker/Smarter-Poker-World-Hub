@@ -586,7 +586,7 @@ export default function DailyTournaments() {
                     const radar = JSON.parse(rawRadar);
                     if (radar?.state && typeof radar.state === 'string') {
                         const up = radar.state.trim().toUpperCase();
-                        if (/^[A-Z]{2}$/.test(up)) setSelectedState({ abbr: up, name: STATE_NAMES[up] || up });
+                        if (US_STATES_BY_CODE[up]) setSelectedState({ abbr: up, name: US_STATES_BY_CODE[up] });
                     }
                     if (radar?.game && radar.game !== 'all') setSelectedGameType(radar.game);
                     if (radar?.buyin && radar.buyin !== 'All Buy-Ins') {
@@ -1478,7 +1478,7 @@ export default function DailyTournaments() {
                                 {radarSavedToast ? 'Default Poker Radar Saved' : 'Save As Default Radar'}
                             </button>
                             <span role="status" aria-live="polite" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
-                                {scheduleLoading ? 'Loading Daily Tournaments' : `${filteredTournaments.length.toLocaleString()} Daily Tournaments Shown`}
+                                {scheduleLoading ? 'Loading Daily Tournaments' : `${sortedTournaments.length.toLocaleString()} Daily Tournaments Shown`}
                             </span>
                         </div>
                         {!liveSwrData && offlineDailyFallback && (

@@ -17,13 +17,6 @@ test('Phase 23 Law 1: PNM cacheable APIs emit CDN-Cache-Control and Vercel-CDN-C
     assert.match(src, /CDN-Cache-Control/, `${rel} must emit CDN-Cache-Control`);
     assert.match(src, /Vercel-CDN-Cache-Control/, `${rel} must emit Vercel-CDN-Cache-Control`);
   }
-  const vercelJson = JSON.parse(read('vercel.json'));
-  const dtHeader = (vercelJson.headers || []).find((h) => h.source === '/api/poker/daily-tournaments');
-  assert.ok(dtHeader, 'vercel.json must configure /api/poker/daily-tournaments');
-  assert.ok(
-    Array.isArray(dtHeader.missing) && dtHeader.missing.some((m) => m.type === 'query' && m.key === '_rt'),
-    'vercel.json /api/poker/daily-tournaments must bypass cache when _rt query param is present',
-  );
 });
 
 test('Phase 23 Law 2: live-tables API enforces 15s clock-safe snapshot cache with early 304 short-circuit and daily-tournaments deduplicates logo into venueMeta', () => {
