@@ -45,7 +45,56 @@ const DAILY_SCHEDULE = FREE_BUY_SCHEDULE.map((ev) => ({
 
 const FREEROLL_SPOTS_KEY = 'sp_saved_spots_v1';
 
+function getStoredFreerollAccessToken() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const storage = window.localStorage;
+    if (!storage) return null;
+    const explicit = storage.getItem('smarter-poker-auth');
+    if (explicit) {
+      try {
+        const parsed = JSON.parse(explicit);
+        const token =
+          parsed?.access_token ||
+          parsed?.currentSession?.access_token ||
+          parsed?.session?.access_token ||
+          null;
+        if (typeof token === 'string' && token.trim().length > 10) {
+          return token.trim();
+        }
+      } catch (_) {
+        /* ignore malformed JSON */
+      }
+    }
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key && /^sb-.*-auth-token$/.test(key)) {
+        const raw = storage.getItem(key);
+        if (raw && raw !== '{}' && raw !== 'null') {
+          try {
+            const parsed = JSON.parse(raw);
+            const token =
+              parsed?.access_token ||
+              parsed?.currentSession?.access_token ||
+              parsed?.session?.access_token ||
+              null;
+            if (typeof token === 'string' && token.trim().length > 10) {
+              return token.trim();
+            }
+          } catch (_) {
+            /* ignore malformed JSON */
+          }
+        }
+      }
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
+
 function hasStoredFreerollAuth() {
+  if (getStoredFreerollAccessToken()) return true;
   if (typeof window === 'undefined') return false;
   try {
     const storage = window.localStorage;
@@ -352,8 +401,464 @@ function formatLiveStatusBadge(status) {
   return { label: 'Upcoming', color: '#4E9CFF', bg: 'rgba(78, 156, 255, 0.14)', border: 'rgba(78, 156, 255, 0.4)' };
 }
 
+function formatBadgeStyle(tier) {
+  if (tier === 'gold') {
+    return {
+      color: '#F59E0B',
+      bg: 'rgba(245, 158, 11, 0.14)',
+      border: 'rgba(245, 158, 11, 0.45)',
+    };
+  }
+  if (tier === 'green') {
+    return {
+      color: '#00E676',
+      bg: 'rgba(0, 230, 118, 0.14)',
+      border: 'rgba(0, 230, 118, 0.45)',
+    };
+  }
+  return {
+    color: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.14)',
+    border: 'rgba(56, 189, 248, 0.45)',
+  };
+}
+
+function MyCrossClubFreerollsSection() {
+  const [hasSession, setHasSession] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [cards, setCards] = useState([]);
+  const [badges, setBadges] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [openQrId, setOpenQrId] = useState(null);
+
+  useEffect(() => {
+    const token = getStoredFreerollAccessToken();
+    if (!token) {
+      setHasSession(false);
+      return;
+    }
+
+    let active = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    setHasSession(true);
+    setLoading(true);
+
+    fetch('/api/freerolls/my-progress', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      ...(controller ? { signal: controller.signal } : {}),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!active) return;
+        const data = payload?.data || null;
+        if (!data) {
+          setCards([]);
+          setBadges([]);
+          setSummary(null);
+          return;
+        }
+        setCards(Array.isArray(data.freerolls) ? data.freerolls : []);
+        setBadges(Array.isArray(data.badges) ? data.badges : []);
+        setSummary(data.summary || null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCards([]);
+        setBadges([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (controller) controller.abort();
+    };
+  }, []);
+
+  if (!hasSession) return null;
+
+  return (
+    <section
+      id="my-free-rolls"
+      aria-label="My Free Rolls Across All Clubs"
+      data-testid="wh-my-freerolls-section"
+      style={{
+        marginBottom: '48px',
+        padding: '24px',
+        backgroundColor: '#101924',
+        border: '1px solid #233547',
+        borderRadius: 0,
+        scrollMarginTop: '80px',
+      }}
+    >
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        flexWrap: 'wrap',
+        gap: '14px',
+        marginBottom: '18px',
+      }}>
+        <div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: '#00E676', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
+            <Award size={15} color="#00E676" />
+            <span>PLAYER CROSS-CLUB DASHBOARD</span>
+          </div>
+          <h2 style={{ fontSize: '24px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 6px' }}>
+            My Free Rolls Across All Clubs
+          </h2>
+          <p style={{ color: '#8BA5C2', fontSize: '14px', margin: 0 }}>
+            Track Live Qualification Progress, Table Assignments, Achievement Badges, And QR Check-In Passes Across Every Listed Club Commander Room.
+          </p>
+        </div>
+
+        {summary && (
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{
+              padding: '8px 14px',
+              backgroundColor: '#0B1118',
+              border: '1px solid #1E2D3D',
+              borderRadius: 0,
+            }}>
+              <div style={{ fontSize: '11px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Active Qualifiers</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#4E9CFF' }}>{Number(summary.active_count) || 0}</div>
+            </div>
+            <div style={{
+              padding: '8px 14px',
+              backgroundColor: '#0B1118',
+              border: '1px solid #1E2D3D',
+              borderRadius: 0,
+            }}>
+              <div style={{ fontSize: '11px', color: '#7E9BB8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Qualified</div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: '#00E676' }}>{Number(summary.total_qualified) || 0}</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Player Achievement Badges */}
+      {badges.length > 0 && (
+        <div
+          data-testid="wh-my-freerolls-badges"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '10px',
+            marginBottom: '18px',
+            padding: '12px 14px',
+            backgroundColor: '#0D1620',
+            border: '1px solid #1B2939',
+            borderRadius: 0,
+          }}
+        >
+          {badges.map((badge) => {
+            const bStyle = formatBadgeStyle(badge.tier);
+            return (
+              <span
+                key={badge.id}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: 0,
+                  backgroundColor: bStyle.bg,
+                  border: `1px solid ${bStyle.border}`,
+                  color: bStyle.color,
+                  fontSize: '12px',
+                  fontWeight: 700,
+                }}
+              >
+                <Sparkles size={13} />
+                <span>{badge.label}</span>
+                {badge.detail && (
+                  <span style={{ color: '#BACCDD', fontWeight: 600 }}>
+                    ({badge.detail})
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {loading ? (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: '20px',
+            backgroundColor: '#0D1620',
+            border: '1px solid #1E2D3D',
+            borderRadius: 0,
+            color: '#8BA5C2',
+            fontSize: '14px',
+            textAlign: 'center',
+          }}
+        >
+          Loading Your Cross-Club Freeroll Progress...
+        </div>
+      ) : cards.length === 0 ? (
+        <div
+          data-testid="wh-my-freerolls-empty"
+          style={{
+            padding: '20px',
+            backgroundColor: '#0D1620',
+            border: '1px solid #1E2D3D',
+            borderRadius: 0,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ color: '#BACCDD', fontSize: '14px' }}>
+            You Have No Active Club Commander Freeroll Qualifiers Yet. Play Live Sessions At Any Listed Room To Track Automatic Progress Here.
+          </div>
+          <Link
+            href="/hub/poker-near-me/lobby"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '9px 14px',
+              borderRadius: 0,
+              backgroundColor: '#1877F2',
+              color: '#FFFFFF',
+              textDecoration: 'none',
+              fontSize: '13px',
+              fontWeight: 700,
+            }}
+          >
+            <MapPin size={14} />
+            <span>Browse Listed Clubs</span>
+          </Link>
+        </div>
+      ) : (
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
+          gap: '16px',
+        }}>
+          {cards.map((card) => {
+            const pct = Math.min(100, Math.max(0, Number(card.pct_complete) || 0));
+            const cityState = [card.venue_city, card.venue_state].filter(Boolean).join(', ');
+            const hasSeat = card.seat_draw_table != null || card.seat_draw_seat != null;
+            const qrVisible = openQrId === card.freeroll_id;
+            const statusLabel = card.is_qualified
+              ? (card.is_alternate ? 'Qualified Alternate' : 'Qualified')
+              : `${pct}% Complete`;
+            const statusColor = card.is_qualified ? '#00E676' : '#38bdf8';
+
+            return (
+              <article
+                key={card.freeroll_id}
+                data-testid={`wh-my-freeroll-card-${card.freeroll_id}`}
+                style={{
+                  backgroundColor: '#0D1620',
+                  border: card.is_qualified ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid #1E2D3D',
+                  borderRadius: 0,
+                  padding: '18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  minWidth: 0,
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '10px' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#EBF3FC' }}>{card.venue_name}</div>
+                      {cityState && (
+                        <div style={{ fontSize: '12px', color: '#7E9BB8' }}>{cityState}</div>
+                      )}
+                    </div>
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: 0,
+                      backgroundColor: card.is_qualified ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                      border: card.is_qualified ? '1px solid rgba(0, 230, 118, 0.45)' : '1px solid rgba(56, 189, 248, 0.45)',
+                      color: statusColor,
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      whiteSpace: 'nowrap',
+                    }}>
+                      {statusLabel}
+                    </span>
+                  </div>
+
+                  <h3 style={{ fontSize: '17px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 6px', lineHeight: 1.3 }}>
+                    {card.freeroll_name}
+                  </h3>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', fontSize: '12px', color: '#BACCDD', marginBottom: '10px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <Clock size={13} color="#4E9CFF" />
+                      <span>{formatScheduledDateTime(card.scheduled_date)}</span>
+                    </span>
+                    {Number(card.effective_prize_pool) > 0 && (
+                      <span style={{ fontWeight: 800, color: '#00E676' }}>
+                        ${Number(card.effective_prize_pool).toLocaleString('en-US')} Pool
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Live Progress Bar */}
+                  <div style={{ marginBottom: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8BA5C2', marginBottom: '5px' }}>
+                      <span>
+                        {card.qualification_type === 'tournament_points'
+                          ? `${card.points_earned} / ${card.threshold} Points`
+                          : `${card.hours_logged} / ${card.threshold} Hours`}
+                      </span>
+                      <span style={{ fontWeight: 700, color: statusColor }}>{pct}%</span>
+                    </div>
+                    <div style={{ width: '100%', height: '8px', backgroundColor: '#162332', border: '1px solid #1E2D3D', borderRadius: 0, overflow: 'hidden' }}>
+                      <div style={{
+                        width: `${pct}%`,
+                        height: '100%',
+                        backgroundColor: card.is_qualified ? '#00E676' : '#38bdf8',
+                      }} />
+                    </div>
+                  </div>
+
+                  {/* Assigned Seat Draw + Streak / Bonus Chips */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {hasSeat && (
+                      <span
+                        data-testid={`wh-seat-draw-${card.freeroll_id}`}
+                        style={{
+                          padding: '4px 9px',
+                          backgroundColor: 'rgba(0, 230, 118, 0.14)',
+                          border: '1px solid rgba(0, 230, 118, 0.45)',
+                          borderRadius: 0,
+                          color: '#00E676',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                        }}
+                      >
+                        Table {card.seat_draw_table ?? 'TBA'} · Seat {card.seat_draw_seat ?? 'TBA'}
+                      </span>
+                    )}
+                    {Number(card.streak_weeks) > 0 && (
+                      <span style={{
+                        padding: '4px 9px',
+                        backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                        border: '1px solid rgba(245, 158, 11, 0.4)',
+                        borderRadius: 0,
+                        color: '#F59E0B',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                      }}>
+                        {card.streak_weeks}-Week Streak
+                      </span>
+                    )}
+                    {Number(card.ironman_bonus_chips) > 0 && (
+                      <span style={{
+                        padding: '4px 9px',
+                        backgroundColor: 'rgba(78, 156, 255, 0.14)',
+                        border: '1px solid rgba(78, 156, 255, 0.4)',
+                        borderRadius: 0,
+                        color: '#4E9CFF',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                      }}>
+                        +{Number(card.ironman_bonus_chips).toLocaleString('en-US')} Ironman Chips
+                      </span>
+                    )}
+                    {Number(card.referral_bonus_chips) > 0 && (
+                      <span style={{
+                        padding: '4px 9px',
+                        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        borderRadius: 0,
+                        color: '#38bdf8',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                      }}>
+                        +{Number(card.referral_bonus_chips).toLocaleString('en-US')} Referral Chips
+                      </span>
+                    )}
+                  </div>
+
+                  {qrVisible && (
+                    <div
+                      data-testid={`wh-qr-pass-${card.freeroll_id}`}
+                      style={{
+                        marginTop: '10px',
+                        padding: '10px 12px',
+                        backgroundColor: '#0B1118',
+                        border: '1px solid #38bdf8',
+                        borderRadius: 0,
+                      }}
+                    >
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#38bdf8', marginBottom: '4px' }}>
+                        Club Commander Floor Check-In Pass
+                      </div>
+                      <code style={{ fontSize: '12px', color: '#EBF3FC', wordBreak: 'break-all' }}>
+                        {card.qr_payload}
+                      </code>
+                    </div>
+                  )}
+                </div>
+
+                {/* QR Pass + Live Standings Links */}
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid #1B2939' }}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenQrId(qrVisible ? null : card.freeroll_id)}
+                    style={{
+                      flex: '1 1 120px',
+                      padding: '8px 12px',
+                      borderRadius: 0,
+                      backgroundColor: qrVisible ? 'rgba(0, 230, 118, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                      border: qrVisible ? '1px solid rgba(0, 230, 118, 0.45)' : '1px solid rgba(56, 189, 248, 0.45)',
+                      color: qrVisible ? '#00E676' : '#38bdf8',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {qrVisible ? 'Hide QR Pass' : 'Show QR Pass'}
+                  </button>
+                  <a
+                    href={card.public_standings_url}
+                    style={{
+                      flex: '1 1 140px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      padding: '8px 12px',
+                      borderRadius: 0,
+                      backgroundColor: '#1877F2',
+                      color: '#FFFFFF',
+                      textDecoration: 'none',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span>Live Standings</span>
+                    <ExternalLink size={12} />
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function LiveCardroomFreerollsSection() {
   const [liveEvents, setLiveEvents] = useState([]);
+  const [winnerSpotlights, setWinnerSpotlights] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedState, setSelectedState] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -377,11 +882,14 @@ function LiveCardroomFreerollsSection() {
       .then((payload) => {
         if (!active) return;
         const list = Array.isArray(payload?.data?.freerolls) ? payload.data.freerolls : [];
+        const spotlights = Array.isArray(payload?.data?.winner_spotlights) ? payload.data.winner_spotlights : [];
         setLiveEvents(list);
+        setWinnerSpotlights(spotlights);
       })
       .catch(() => {
         if (!active) return;
         setLiveEvents([]);
+        setWinnerSpotlights([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -928,6 +1436,104 @@ function LiveCardroomFreerollsSection() {
           })}
         </div>
       )}
+
+      {/* Recent Club Freeroll Champions Spotlight Strip */}
+      {winnerSpotlights.length > 0 && (
+        <div
+          data-testid="wh-winner-spotlights-section"
+          style={{
+            marginTop: '32px',
+            padding: '22px',
+            backgroundColor: '#101924',
+            border: '1px solid #233547',
+            borderRadius: 0,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#F59E0B', fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', marginBottom: '6px' }}>
+            <Trophy size={15} color="#F59E0B" />
+            <span>CLUB COMMANDER HALL OF CHAMPIONS</span>
+          </div>
+          <h3 style={{ fontSize: '21px', fontWeight: 800, color: '#FFFFFF', margin: '0 0 14px' }}>
+            Recent Club Freeroll Champions
+          </h3>
+
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
+            gap: '14px',
+          }}>
+            {winnerSpotlights.map((sp) => {
+              const spVenue = sp?.venue || null;
+              const spCityState = [spVenue?.city, spVenue?.state].filter(Boolean).join(', ');
+              return (
+                <article
+                  key={sp.id}
+                  data-testid={`wh-winner-spotlight-card-${sp.id}`}
+                  style={{
+                    backgroundColor: '#0D1620',
+                    border: '1px solid #1E2D3D',
+                    borderRadius: 0,
+                    padding: '16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#4E9CFF' }}>
+                        {spVenue?.name || 'Club Commander Room'}
+                      </span>
+                      {spCityState && (
+                        <span style={{ fontSize: '11px', color: '#7E9BB8' }}>{spCityState}</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#FFFFFF', marginBottom: '4px' }}>
+                      {sp.champion_name}
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#BACCDD', marginBottom: '8px' }}>
+                      {sp.freeroll_name}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '12px' }}>
+                      {Number(sp.winning_payout) > 0 && (
+                        <span style={{ fontWeight: 800, color: '#00E676' }}>
+                          ${Number(sp.winning_payout).toLocaleString('en-US')} Top Prize
+                        </span>
+                      )}
+                      {Number(sp.entrants_count) > 0 && (
+                        <span style={{ color: '#8BA5C2' }}>
+                          {Number(sp.entrants_count)} Entrants
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <a
+                    href={sp.public_standings_url}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      padding: '8px 12px',
+                      borderRadius: 0,
+                      backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                      border: '1px solid rgba(245, 158, 11, 0.4)',
+                      color: '#F59E0B',
+                      textDecoration: 'none',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span>View Final Results</span>
+                    <ExternalLink size={12} />
+                  </a>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -1323,7 +1929,10 @@ export default function FreerollsPage() {
           </div>
         </section>
 
-          {/* Live Club Commander Cardroom Freerolls Discovery */}
+        {/* Signed-In Cross-Club My Free Rolls Dashboard */}
+        <MyCrossClubFreerollsSection />
+
+        {/* Live Club Commander Cardroom Freerolls Discovery */}
         <LiveCardroomFreerollsSection />
 
         {/* Daily Schedule Section */}
