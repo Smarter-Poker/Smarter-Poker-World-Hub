@@ -112,3 +112,10 @@ test('Phase 24 Law 7: events-calendar date formatters and last_verified tooltip 
   assert.match(ecPage, /new Date\(Date\.UTC\(year, month, 1\)\)\.getUTCDay\(\)/, 'getFirstDayOfMonth must use UTC');
   assert.match(ecPage, /new Date\(dateStr \+ 'T12:00:00Z'\)/, 'formatDate/formatDateFull must parse UTC noon');
 });
+
+test('Phase 24 Law 8: events-calendar aligns first hydration render with SSR fallbackData so warm sp_swr_cache_v1 never causes React #425/#418/#423', () => {
+  const ecPage = read('pages/hub/events-calendar.js');
+  assert.match(ecPage, /const \[hasHydrated, setHasHydrated\] = useState\(false\);/, 'events-calendar must track hasHydrated for SSR-aligned hydration');
+  assert.match(ecPage, /const loading = !hasHydrated \? !fallbackData : swrLoading;/, 'loading state must align with SSR fallbackData until post-hydration');
+  assert.match(ecPage, /const effectiveData = !hasHydrated \? fallbackData : \(apiData \|\| offlineFallbackData\);/, 'effectiveData must align with SSR fallbackData until post-hydration');
+});
